@@ -270,20 +270,6 @@ fn semantic_button(button: WindowMouseButton) -> UiPointerButton {
     }
 }
 
-/// Whether `window` is the one the platform is delivering keystrokes to.
-///
-/// Retained keys and text belong to this window, and losing focus gates their
-/// delivery until the backend reports focus again.
-pub(super) fn window_holds_keyboard_focus(
-    world: &acacia_ecs::World,
-    window: acacia_window::WindowId,
-) -> bool {
-    world
-        .get_resource::<WindowInputFrames>()
-        .and_then(|frames| frames.get(window).map(|frame| frame.focused()))
-        .unwrap_or(true)
-}
-
 /// The held-buttons bit one semantic button occupies. `None` has no bit.
 fn pointer_button_bit(button: UiPointerButton) -> Option<UiPointerButtons> {
     match button {

@@ -135,10 +135,9 @@ pub(super) fn release_stale(world: &mut World) {
 /// A capture is held while the window still reports its pointer holding a
 /// button, the canvas it was taken on is still mounted, and the element still
 /// accepts input. A pointer that lifts, one the window stopped reporting at
-/// all, a window that lost focus and released everything it held, a canvas
-/// that was unmounted and a control that was disabled mid-press all end a
-/// capture the same way, and all end it after the frame was routed -- so the
-/// release itself still reaches the element that was holding the pointer.
+/// all, a canvas that was unmounted and a control that was disabled mid-press
+/// end a capture after routing, so a normal release still reaches its holder.
+/// Window focus loss cancels captures before routing its synthetic releases.
 ///
 /// `held` names, for every window routed this frame, the pointers it still
 /// reports holding a button. A window missing from it reported nothing at all,

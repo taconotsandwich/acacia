@@ -1,6 +1,6 @@
 use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerType};
 
-use super::frame::{read_pointer_frames, window_holds_keyboard_focus, RoutedFrame};
+use super::frame::{read_pointer_frames, RoutedFrame};
 use super::publish::{invoke, pointer_facts, push_focus_change, push_number_changed};
 use super::reduce;
 use super::scrolling::Scrolling;
@@ -22,9 +22,9 @@ pub(super) fn route_window(
     let scale = frame_context.window_scale(window);
     let pointers = read_pointer_frames(world, window, scale)?;
     let pointer = pointers.primary();
-    // Only this window's keys and text reach its focused field. A field left
-    // focused after its window loses focus receives no further editing input.
-    let takes_keys = window_holds_keyboard_focus(world, window);
+    if super::cancel::required(world, window) {
+        return super::cancel::window(world, window, canvases, keyboard.modifiers, &pointer, now);
+    }
 
     // A world-space canvas is placed in the scene, so every pointer's canvas
     // position is a raycast through the placement. The cast reads the world,
@@ -64,13 +64,10 @@ pub(super) fn route_window(
         // canvas answers for it however many are mounted.
         let navigating = keyboard
             .navigation
-            .filter(|_| takes_keys)
             .zip(navigate::answering_canvas(&store, canvases));
         // A chord means one command however many canvases the window holds, so
         // exactly one of them answers for it, the same way.
-        let commanding = takes_keys
-            .then(|| shortcut::answering_canvas(&store, canvases, keyboard))
-            .flatten();
+        let commanding = shortcut::answering_canvas(&store, canvases, keyboard);
         // What the window has open over it. A modal popup owns the pointer
         // while it is up, and a press away from every popup closes the ones
         // that dismiss that way -- both are the window's answer rather than a
@@ -455,15 +452,7 @@ pub(super) fn route_window(
             // preedit outside the DOM value, and edit by grapheme boundaries.
             // Only the window the keys are going to edits: a field left focused
             // on another window keeps what it holds, caret and all.
-            if !takes_keys {
-                if let Some(focused) = state.focused_node.filter(|&node| {
-                    control_kind(state.view(), node) == Some(ControlKind::TextInput)
-                }) {
-                    text_edit::clear_text_composition(state, focused);
-                }
-                state.pending_paste = None;
-            }
-            if let Some(focused) = state.focused_node.filter(|_| takes_keys) {
+            if let Some(focused) = state.focused_node {
                 let is_editable = control_kind(state.view(), focused)
                     == Some(ControlKind::TextInput)
                     && !state.is_disabled(focused);
@@ -481,28 +470,23 @@ pub(super) fn route_window(
                 }
             }
 
-            if takes_keys {
-                super::panels::keyboard(state, stream.as_deref_mut(), entity, keyboard);
-                if let Some((owner, value)) = super::split::keyboard(state, keyboard) {
-                    push_number_changed(
-                        stream.as_deref_mut(),
-                        entity,
-                        UiActionSource::new(state, owner),
-                        window,
-                        modifiers,
-                        value,
-                    );
-                }
+            super::panels::keyboard(state, stream.as_deref_mut(), entity, keyboard);
+            if let Some((owner, value)) = super::split::keyboard(state, keyboard) {
+                push_number_changed(
+                    stream.as_deref_mut(),
+                    entity,
+                    UiActionSource::new(state, owner),
+                    window,
+                    modifiers,
+                    value,
+                );
             }
 
             // Native slider stepping: arrow/page/home/end keys nudge a focused
             // slider through the shared step math and stream the clamped result via
             // the same value-attribute write path as a pointer drag. The keys are
             // the focused window's, so a slider on any other window does not move.
-            if let (Some(op), Some(focused)) = (
-                keyboard.slider_step.filter(|_| takes_keys),
-                state.focused_node,
-            ) {
+            if let (Some(op), Some(focused)) = (keyboard.slider_step, state.focused_node) {
                 let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider)
                     && !state.is_disabled(focused);
                 if is_slider {
@@ -519,9 +503,7 @@ pub(super) fn route_window(
                 }
             }
 
-            if takes_keys {
-                super::select::keyboard(state, stream.as_deref_mut(), entity, keyboard, now);
-            }
+            super::select::keyboard(state, stream.as_deref_mut(), entity, keyboard, now);
 
             // Native scrolling by key: the stepping keys a slider did not take
             // reach the box the focused element sits in.
@@ -530,10 +512,10 @@ pub(super) fn route_window(
                 stream.as_deref_mut(),
                 entity,
                 modifiers,
-                keyboard.slider_step.filter(|_| takes_keys),
+                keyboard.slider_step,
             );
             if !jumped {
-                scrolling.keys(state, keyboard.slider_step.filter(|_| takes_keys));
+                scrolling.keys(state, keyboard.slider_step);
             }
 
             // Keyboard focus navigation. A canvas that navigated has taken the
@@ -562,7 +544,7 @@ pub(super) fn route_window(
                     modifiers,
                     target,
                 );
-            } else if takes_keys && commanding.is_none() {
+            } else if commanding.is_none() {
                 if let Some(target) = super::publish::keyboard_target(state, keyboard) {
                     invoke(
                         state,
@@ -628,7 +610,7 @@ pub(super) fn route_window(
             &popups,
             &presses,
             keyboard,
-            takes_keys && !field_escape_consumed,
+            !field_escape_consumed,
         );
     }
 
