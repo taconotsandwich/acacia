@@ -44,7 +44,7 @@ impl fmt::Display for BusId {
 }
 
 pub use clip::{AudioClip, AudioClipData, AudioClipLoadType, AudioCodec};
-pub use clock::DspClock;
+pub use clock::{BeatClock, DspClock, Quantization};
 pub use command::{AudioCommand, SpatialParams, VoiceStart};
 pub use components::{
     AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,

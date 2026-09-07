@@ -46,7 +46,7 @@ fn empty_and_non_finite_points_are_rejected() {
 
 #[test]
 fn deserialized_points_are_validated_too() {
-    let mut value = to_value(&curve(vec![(0.0, 0.0), (1.0, 1.0)])).expect("curve serializes");
+    let mut value = to_value(curve(vec![(0.0, 0.0), (1.0, 1.0)])).expect("curve serializes");
     value["points"] = Value::Array(vec![
         Value::Array(vec![Value::from(1.0), Value::from(1.0)]),
         Value::Array(vec![Value::from(0.0), Value::from(0.0)]),
@@ -68,7 +68,7 @@ fn targets_serialize_as_snake_case_variants() {
     let round_tripped: Automation = acacia_binary::from_value(value).expect("value decodes");
     assert_eq!(round_tripped, curve);
 
-    let value = to_value(&self::curve(vec![(0.0, 0.0)])).expect("curve serializes");
+    let value = to_value(self::curve(vec![(0.0, 0.0)])).expect("curve serializes");
     assert_eq!(value["target"], Value::from("volume"));
 }
 

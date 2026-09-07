@@ -96,7 +96,7 @@ fn footstep_event_round_trips_through_the_binary_value_form() {
 
 #[test]
 fn optional_sections_default_when_absent() {
-    let mut value = to_value(&footstep_event()).expect("definition serializes");
+    let mut value = to_value(footstep_event()).expect("definition serializes");
     let table = value.as_table_mut().expect("definition is a table");
     for key in [
         "parameters",
@@ -136,7 +136,7 @@ fn event_loader_rejects_bytes_that_are_not_a_binary_value() {
 
 #[test]
 fn unknown_instrument_type_names_the_field() {
-    let mut value = to_value(&footstep_event()).expect("definition serializes");
+    let mut value = to_value(footstep_event()).expect("definition serializes");
     value["instrument"]["type"] = Value::from("granular");
     let text = invalid_event_text(AudioEventDefinition::from_value(value).unwrap_err());
     assert!(text.contains("instrument.type"), "{text}");

@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use acacia_app::{App, Plugin};
 use acacia_loader::server::AssetServer;
 
-use crate::clock::DspClock;
+use crate::clock::{BeatClock, DspClock};
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::command::AudioCommand;
 #[cfg(feature = "dimension-2d")]
@@ -246,6 +246,20 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     refresh_audio_mixer_state_with_config(&mut app.world, &effective_config);
     if let Some((control, generation)) = process_lifecycle {
         register_process_audio_lifecycle(app, control, generation);
+    }
+
+    if let Some(clock) = app
+        .world
+        .get_resource::<AudioClock>()
+        .map(|audio_clock| Arc::clone(&audio_clock.0))
+    {
+        let needs_beat_clock = app
+            .world
+            .get_resource::<BeatClock>()
+            .is_none_or(|beat_clock| !beat_clock.uses_clock(&clock));
+        if needs_beat_clock {
+            app.add_resource(BeatClock::new(clock));
+        }
     }
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

@@ -94,7 +94,7 @@ fn flags_round_trip_as_flag_names() {
 
 #[test]
 fn flags_default_to_empty_when_absent() {
-    let mut value = to_value(&continuous(0.0, 1.0, 0.5)).expect("parameter serializes");
+    let mut value = to_value(continuous(0.0, 1.0, 0.5)).expect("parameter serializes");
     value
         .as_table_mut()
         .expect("parameter is a table")
