@@ -14,6 +14,7 @@ use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 mod clock;
 mod discovery;
 mod effects;
+mod events;
 mod global;
 mod listener;
 mod mixer;

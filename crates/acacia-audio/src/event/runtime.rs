@@ -224,6 +224,21 @@ impl AudioEvents {
         id: AudioEventId,
         placement: Placement,
     ) -> Result<(), AudioError> {
+        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+        let valid = match placement {
+            #[cfg(feature = "dimension-3d")]
+            Placement::At3D(position) => position.is_finite(),
+            #[cfg(feature = "dimension-2d")]
+            Placement::At2D(position) => position.is_finite(),
+            #[cfg(feature = "dimension-3d")]
+            Placement::Attached3D(_) => true,
+            #[cfg(feature = "dimension-2d")]
+            Placement::Attached2D(_) => true,
+        };
+        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+        if !valid {
+            return Err(invalid("event position must be finite"));
+        }
         self.instance_mut(id)?.placement = Some(placement);
         Ok(())
     }

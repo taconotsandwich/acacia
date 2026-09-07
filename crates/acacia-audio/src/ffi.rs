@@ -42,6 +42,8 @@ pub use routing::*;
 mod effects;
 pub use effects::*;
 mod clock;
+mod event;
+pub use event::*;
 mod discovery;
 mod spatial;
 mod value;
@@ -114,6 +116,33 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_event_create,
+        acacia_audio_event_start,
+        acacia_audio_event_stop,
+        acacia_audio_event_key_off,
+        acacia_audio_event_pause,
+        acacia_audio_event_resume,
+        acacia_audio_event_release,
+        acacia_audio_event_is_released,
+        acacia_audio_event_get_state,
+        acacia_audio_event_get_paused,
+        acacia_audio_event_get_volume,
+        acacia_audio_event_set_volume,
+        acacia_audio_event_get_pitch,
+        acacia_audio_event_set_pitch,
+        acacia_audio_event_get_timeline_position,
+        acacia_audio_event_get_error,
+        acacia_audio_event_set_programmer_clip,
+        acacia_audio_event_set_parameter,
+        acacia_audio_event_get_parameter,
+        acacia_audio_set_global_parameter,
+        acacia_audio_get_global_parameter,
+        acacia_audio_event_set_parameter_label,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_event_set_position2d,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_event_set_position3d,
+        acacia_audio_event_attach,
         acacia_audio_clock_get_bpm,
         acacia_audio_clock_set_bpm,
         acacia_audio_clock_get_signature,

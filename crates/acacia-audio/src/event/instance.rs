@@ -103,6 +103,9 @@ impl EventInstance {
     pub fn state(&self) -> EventState {
         self.state
     }
+    pub fn is_released(&self) -> bool {
+        self.released
+    }
     pub fn volume(&self) -> f32 {
         self.volume
     }

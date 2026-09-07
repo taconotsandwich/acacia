@@ -4,6 +4,13 @@ internal static unsafe class AudioInterop
 {
     internal delegate int TextReader(uint id, IntPtr buffer, int capacity);
 
+    internal static bool ReadBool(byte value, string operation) => value switch
+    {
+        0 => false,
+        1 => true,
+        _ => throw new InvalidOperationException(NativeErrors.Describe(operation)),
+    };
+
     internal static void Check(StatusCode status, string operation)
     {
         if (status != StatusCode.Ok)

@@ -634,3 +634,229 @@ params = [
     { name = "sample", type = "*mut u64" },
     { name = "seconds", type = "*mut f64" },
 ]
+
+[[functions]]
+name = "acacia_audio_event_create"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "asset", type = "u64" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_start"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "quantization", type = "u8" },
+    { name = "beat_multiple", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_event_stop"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "fade_ms", type = "u32" },
+    { name = "shape", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_event_key_off"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_pause"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_resume"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_is_released"
+package = "acacia-audio"
+returns = "u8"
+params = [
+    { name = "id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_state"
+package = "acacia-audio"
+returns = "u8"
+params = [
+    { name = "id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_paused"
+package = "acacia-audio"
+returns = "u8"
+params = [
+    { name = "id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_volume"
+package = "acacia-audio"
+returns = "f32"
+params = [
+    { name = "id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_set_volume"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "volume", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_pitch"
+package = "acacia-audio"
+returns = "f32"
+params = [
+    { name = "id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_set_pitch"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "pitch", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_timeline_position"
+package = "acacia-audio"
+returns = "f64"
+params = [
+    { name = "id", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_error"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_set_programmer_clip"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "asset", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_event_set_parameter"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "value", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_parameter"
+package = "acacia-audio"
+returns = "f32"
+params = [
+    { name = "id", type = "u32" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_set_global_parameter"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "value", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_get_global_parameter"
+package = "acacia-audio"
+returns = "f32"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_set_parameter_label"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "label", type = "*const u8" },
+    { name = "label_len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_set_position2d"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "position", type = "Vec2" },
+]
+
+[[functions]]
+name = "acacia_audio_event_set_position3d"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "position", type = "Vec3" },
+]
+
+[[functions]]
+name = "acacia_audio_event_attach"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+]

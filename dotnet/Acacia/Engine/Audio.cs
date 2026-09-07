@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>Typed entry point for one-shot and spawned audio playback.</summary>
-public static class Audio
+public static partial class Audio
 {
     /// <summary>Play a loaded non-spatial sound and return a lightweight voice handle.</summary>
     public static AudioVoice Play(AudioAsset sound, in AudioPlayOptions options = default)
