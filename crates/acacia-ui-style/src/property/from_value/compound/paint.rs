@@ -64,10 +64,8 @@ fn radius(value: UiLengthPercentage) -> Option<LengthPercentage> {
     axis(value)
 }
 
-fn corner(value: UiPosition2) -> Option<LengthPercentage> {
-    let x = radius(value.x)?;
-    let y = radius(value.y)?;
-    (x == y).then_some(x)
+fn corner(value: UiPosition2) -> Option<[LengthPercentage; 2]> {
+    Some([radius(value.x)?, radius(value.y)?])
 }
 
 pub(super) fn clip(value: UiClipPath, arena: &[u8]) -> Option<ClipPath> {

@@ -5,7 +5,8 @@ use crate::clip::ClipShape;
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UiClipMaskUniform {
     pub rect: [f32; 4],
-    pub radii: [f32; 4],
+    pub radii_x: [f32; 4],
+    pub radii_y: [f32; 4],
     /// Kind, polygon vertex count, even-odd flag, first vertex.
     pub params: [u32; 4],
 }
@@ -14,14 +15,16 @@ impl UiClipMaskUniform {
     pub fn of(shape: &ClipShape, point_offset: u32) -> Option<Self> {
         let mut mask = Self {
             rect: [0.0; 4],
-            radii: [0.0; 4],
+            radii_x: [0.0; 4],
+            radii_y: [0.0; 4],
             params: [0; 4],
         };
         match shape {
             ClipShape::Everything | ClipShape::Rect(_) => return None,
             ClipShape::RoundedRect { rect, radii } => {
                 mask.rect = *rect;
-                mask.radii = *radii;
+                mask.radii_x = radii.map(|radius| radius[0]);
+                mask.radii_y = radii.map(|radius| radius[1]);
                 mask.params[0] = 1;
             }
             ClipShape::Ellipse { center, radii } => {
@@ -31,7 +34,8 @@ impl UiClipMaskUniform {
                     radii[0] * 2.0,
                     radii[1] * 2.0,
                 ];
-                mask.radii = [radii[0], radii[1], 0.0, 0.0];
+                mask.radii_x[0] = radii[0];
+                mask.radii_y[0] = radii[1];
                 mask.params[0] = 2;
             }
             ClipShape::Polygon { points, even_odd } => {

@@ -31,9 +31,12 @@ pub enum ClipShape {
     /// hardware fast path.
     Rect([f32; 4]),
     /// A rectangle whose corners are rounded by `[top_left, top_right,
-    /// bottom_right, bottom_left]`, in pixels. CSS's corner overlap rule is
+    /// bottom_right, bottom_left]` horizontal/vertical pairs, in pixels. CSS's corner overlap rule is
     /// applied before a shape is built, so the radii here already fit.
-    RoundedRect { rect: [f32; 4], radii: [f32; 4] },
+    RoundedRect {
+        rect: [f32; 4],
+        radii: [[f32; 2]; 4],
+    },
     /// An axis-aligned ellipse. A circle is the case where the two radii agree,
     /// so `circle()` and `ellipse()` are one shape with one containment rule
     /// rather than two spellings of it.
@@ -294,8 +297,12 @@ impl ClipShape {
     /// A rounded rectangle, or the plain rectangle it is when no corner is
     /// rounded. Naming the square case keeps it on the scissor fast path
     /// however it was written.
-    pub fn rounded_rect(rect: [f32; 4], radii: [f32; 4]) -> Self {
-        if radii.iter().all(|radius| *radius <= 0.0) {
+    pub fn rounded_rect(rect: [f32; 4], radii: [[f32; 2]; 4]) -> Self {
+        let radii = constrain_corner_radii(radii, rect[2], rect[3]);
+        if radii
+            .iter()
+            .all(|radius| radius[0] <= 0.0 || radius[1] <= 0.0)
+        {
             Self::Rect(rect)
         } else {
             Self::RoundedRect { rect, radii }
@@ -333,6 +340,25 @@ impl ClipShape {
             Self::Polygon { points, .. } => polygon_bounds(points),
         }
     }
+}
+
+/// Apply CSS's shared corner-overlap scale to horizontal and vertical radii.
+pub fn constrain_corner_radii(radii: [[f32; 2]; 4], width: f32, height: f32) -> [[f32; 2]; 4] {
+    let radii = radii.map(|radius| radius.map(|value| value.max(0.0)));
+    let [tl, tr, br, bl] = radii;
+    let mut scale = 1.0f64;
+    for (a, b, extent) in [
+        (tl[0], tr[0], width),
+        (bl[0], br[0], width),
+        (tl[1], bl[1], height),
+        (tr[1], br[1], height),
+    ] {
+        let sum = f64::from(a) + f64::from(b);
+        if sum > 0.0 {
+            scale = scale.min(f64::from(extent.max(0.0)) / sum);
+        }
+    }
+    radii.map(|radius| radius.map(|value| (f64::from(value) * scale) as f32))
 }
 
 impl ClipBounds {
@@ -380,43 +406,41 @@ fn rect_contains([x, y, width, height]: [f32; 4], [px, py]: [f32; 2]) -> bool {
 }
 
 /// Inside the rectangle, and inside the arc of whichever corner claims the
-/// point. A corner only claims points inside its own square, so the straight
+/// point. A corner only claims points inside its own rectangle, so the straight
 /// stretches of every edge never consult an arc at all.
-fn rounded_rect_contains(rect: [f32; 4], radii: [f32; 4], [px, py]: [f32; 2]) -> bool {
+fn rounded_rect_contains(rect: [f32; 4], radii: [[f32; 2]; 4], [px, py]: [f32; 2]) -> bool {
     if !rect_contains(rect, [px, py]) {
         return false;
     }
     let [x, y, width, height] = rect;
-    let limit = (width * 0.5).min(height * 0.5);
-    let [top_left, top_right, bottom_right, bottom_left] =
-        radii.map(|radius| radius.clamp(0.0, limit));
+    let [top_left, top_right, bottom_right, bottom_left] = radii;
     let right = x + width;
     let bottom = y + height;
-    if px < x + top_left && py < y + top_left {
-        return within(px, py, x + top_left, y + top_left, top_left);
+    if px < x + top_left[0] && py < y + top_left[1] {
+        return ellipse_contains([x + top_left[0], y + top_left[1]], top_left, [px, py]);
     }
-    if px > right - top_right && py < y + top_right {
-        return within(px, py, right - top_right, y + top_right, top_right);
-    }
-    if px > right - bottom_right && py > bottom - bottom_right {
-        return within(
-            px,
-            py,
-            right - bottom_right,
-            bottom - bottom_right,
-            bottom_right,
+    if px > right - top_right[0] && py < y + top_right[1] {
+        return ellipse_contains(
+            [right - top_right[0], y + top_right[1]],
+            top_right,
+            [px, py],
         );
     }
-    if px < x + bottom_left && py > bottom - bottom_left {
-        return within(px, py, x + bottom_left, bottom - bottom_left, bottom_left);
+    if px > right - bottom_right[0] && py > bottom - bottom_right[1] {
+        return ellipse_contains(
+            [right - bottom_right[0], bottom - bottom_right[1]],
+            bottom_right,
+            [px, py],
+        );
+    }
+    if px < x + bottom_left[0] && py > bottom - bottom_left[1] {
+        return ellipse_contains(
+            [x + bottom_left[0], bottom - bottom_left[1]],
+            bottom_left,
+            [px, py],
+        );
     }
     true
-}
-
-fn within(px: f32, py: f32, cx: f32, cy: f32, radius: f32) -> bool {
-    let dx = px - cx;
-    let dy = py - cy;
-    dx * dx + dy * dy <= radius * radius
 }
 
 fn ellipse_contains([cx, cy]: [f32; 2], [rx, ry]: [f32; 2], [px, py]: [f32; 2]) -> bool {

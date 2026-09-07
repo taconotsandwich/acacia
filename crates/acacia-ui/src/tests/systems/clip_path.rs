@@ -71,7 +71,7 @@ fn rounding_an_inset_asks_for_more_than_a_scissor() {
         draw_list.clips.shape(batch.clip),
         &acacia_ui_paint::ClipShape::RoundedRect {
             rect: [10.0, 10.0, 80.0, 80.0],
-            radii: [20.0; 4],
+            radii: [[20.0; 2]; 4],
         }
     );
     assert!(!draw_list.clips.is_rectangular(batch.clip));
@@ -80,6 +80,38 @@ fn rounding_an_inset_asks_for_more_than_a_scissor() {
         Some([10, 10, 80, 80]),
         "the corners are cut inside the scissor, not by it"
     );
+}
+
+#[test]
+fn elliptical_inset_radii_resolve_against_each_reference_axis_and_hit_the_same_shape() {
+    let (world, entity) = clipped_canvas(concat!(
+        "<style>#shape { left: 0; top: 0; width: 200px; height: 100px;",
+        " clip-path: inset(10px round 25% / 20%); background-color: red; }</style>",
+        "<div id=\"shape\"></div>"
+    ));
+    let draw_list = world.resource::<UiDrawList>();
+    let clip = draw_list.batches[0].clip;
+    assert_eq!(
+        draw_list.clips.shape(clip),
+        &acacia_ui_paint::ClipShape::RoundedRect {
+            rect: [10.0, 10.0, 180.0, 80.0],
+            radii: [[50.0, 20.0]; 4],
+        }
+    );
+    let shape = node_index(&world, entity, "#shape");
+    let state = canvas(&world, entity);
+    for (point, reachable) in [
+        ([12.0, 12.0], false),
+        ([12.0, 28.0], true),
+        ([60.0, 11.0], true),
+        ([9.0, 50.0], false),
+    ] {
+        assert_eq!(
+            hit_test_canvas_at(&state, point) == Some(shape),
+            reachable,
+            "{point:?}"
+        );
+    }
 }
 
 /// The pointer is answered from the shape, so a corner the circle cut away is

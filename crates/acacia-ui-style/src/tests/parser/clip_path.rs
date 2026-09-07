@@ -40,7 +40,7 @@ fn an_inset_reads_its_edges_the_way_margin_does() {
         clip_path("inset(10px)"),
         Some(ClipPath::Inset {
             insets: Sides::all(clip_px(10.0)),
-            radii: Corners::all(clip_px(0.0)),
+            radii: Corners::all([clip_px(0.0); 2]),
         })
     );
 
@@ -74,12 +74,38 @@ fn an_inset_may_round_its_corners() {
     assert_eq!(
         radii,
         Corners {
-            top_left: clip_px(4.0),
-            top_right: clip_px(8.0),
-            bottom_right: clip_px(4.0),
-            bottom_left: clip_px(8.0),
+            top_left: [clip_px(4.0); 2],
+            top_right: [clip_px(8.0); 2],
+            bottom_right: [clip_px(4.0); 2],
+            bottom_left: [clip_px(8.0); 2],
         }
     );
+}
+
+#[test]
+fn inset_radii_expand_each_axis_independently() {
+    let Some(ClipPath::Inset { radii, .. }) = clip_path("inset(0 round 40% 20% / 10px 20px 30px)")
+    else {
+        panic!("slash separates the horizontal and vertical radii");
+    };
+    assert_eq!(
+        radii,
+        Corners {
+            top_left: [clip_pct(40.0), clip_px(10.0)],
+            top_right: [clip_pct(20.0), clip_px(20.0)],
+            bottom_right: [clip_pct(40.0), clip_px(30.0)],
+            bottom_left: [clip_pct(20.0), clip_px(20.0)],
+        }
+    );
+    for value in [
+        "inset(0 round -1px)",
+        "inset(0 round 1px / -1%)",
+        "inset(0 round 1px /)",
+        "inset(0 round / 1px)",
+        "inset(0 round 1px / 2px / 3px)",
+    ] {
+        assert_eq!(clip_path(value), None, "{value}");
+    }
 }
 
 /// A shape that says nothing about where it sits is centred, so the one rule

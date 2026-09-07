@@ -39,7 +39,7 @@ pub(crate) fn clip_path_shape(style: &ComputedStyle, border_box: [f32; 4]) -> Op
 /// against the axis they move along and cannot pull the box past itself.
 fn inset_shape(
     insets: &Sides<LengthPercentage>,
-    radii: &Corners<LengthPercentage>,
+    radii: &Corners<[LengthPercentage; 2]>,
     [x, y, width, height]: [f32; 4],
 ) -> ClipShape {
     let left = resolve_lp(&insets.left, width);
@@ -52,18 +52,14 @@ fn inset_shape(
         (width - left - right).max(0.0),
         (height - top - bottom).max(0.0),
     ];
-    // The radii belong to the inset rectangle rather than to the box it came
-    // from, and they bend to the same corner overlap rule `border-radius` does.
-    let radii = constrain_corner_radii(
-        [
-            resolve_lp(&radii.top_left, rect[2]),
-            resolve_lp(&radii.top_right, rect[2]),
-            resolve_lp(&radii.bottom_right, rect[2]),
-            resolve_lp(&radii.bottom_left, rect[2]),
-        ],
-        rect[2],
-        rect[3],
-    );
+    // Percentages use the reference box; overlap is constrained to the inset box.
+    let radii = [
+        radii.top_left,
+        radii.top_right,
+        radii.bottom_right,
+        radii.bottom_left,
+    ]
+    .map(|[x, y]| [resolve_lp(&x, width), resolve_lp(&y, height)]);
     ClipShape::rounded_rect(rect, radii)
 }
 

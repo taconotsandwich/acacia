@@ -309,3 +309,30 @@ fn malformed_compound_payloads_are_refused_before_writing() {
         Err(UiValueRefusal::UnsupportedValue)
     );
 }
+
+#[test]
+fn typed_inset_keeps_elliptical_corner_radii() {
+    let pair = |x, y| UiPosition2 {
+        x: UiLengthPercentage::px(x),
+        y: UiLengthPercentage::percent(y),
+    };
+    equivalent(
+        "clip-path",
+        UiStyleValueData::ClipPath(UiClipPath::new(UiClipPathData::Inset(UiClipInset {
+            edges: UiEdgeSizes {
+                top: UiLengthPercentage::px(2.0),
+                right: UiLengthPercentage::px(2.0),
+                bottom: UiLengthPercentage::px(2.0),
+                left: UiLengthPercentage::px(2.0),
+            },
+            radii: UiCornerRadii {
+                top_left: pair(40.0, 10.0),
+                top_right: pair(30.0, 20.0),
+                bottom_right: pair(20.0, 25.0),
+                bottom_left: pair(10.0, 40.0),
+            },
+        }))),
+        &[],
+        "inset(2px round 40px 30px 20px 10px / 10% 20% 25% 40%)",
+    );
+}

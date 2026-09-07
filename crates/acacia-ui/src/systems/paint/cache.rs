@@ -82,7 +82,8 @@ fn paint_backdrop(
     builder.set_transform(coordinates.batch_transform());
     builder.push_clip_shape(ClipShape::rounded_rect(
         border,
-        super::geometry::constrained_corner_radii(style, layout.width, layout.height),
+        super::geometry::constrained_corner_radii(style, layout.width, layout.height)
+            .map(|radius| [radius; 2]),
     ));
     let shape = clip_path_shape(style, border);
     let shape_pushed = shape.is_some();

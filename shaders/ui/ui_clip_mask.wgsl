@@ -23,8 +23,9 @@ struct UiClipView {
 struct UiClipMask {
     // The bounding box: origin then size. The quad covers this.
     rect: vec4<f32>,
-    // A rounded rectangle's four corner radii, or an ellipse's two in `xy`.
-    radii: vec4<f32>,
+    // Four horizontal/vertical corner radii; an ellipse uses the first pair.
+    radii_x: vec4<f32>,
+    radii_y: vec4<f32>,
     // (kind, polygon point count, even-odd, first vertex).
     params: vec4<u32>,
 }
@@ -93,40 +94,40 @@ fn rect_contains(point: vec2<f32>) -> bool {
         && point.y >= rect.y && point.y <= rect.y + rect.w;
 }
 
-fn within(point: vec2<f32>, center: vec2<f32>, radius: f32) -> bool {
-    let delta = point - center;
-    return dot(delta, delta) <= radius * radius;
+fn within(point: vec2<f32>, center: vec2<f32>, radii: vec2<f32>) -> bool {
+    let delta = (point - center) / radii;
+    return dot(delta, delta) <= 1.0;
 }
 
 // Inside the rectangle, and inside the arc of whichever corner claims the
-// point. A corner only claims points inside its own square, so the straight
+// point. A corner only claims points inside its own rectangle, so the straight
 // stretches of every edge never consult an arc at all.
 fn rounded_rect_contains(point: vec2<f32>) -> bool {
     if (!rect_contains(point)) {
         return false;
     }
     let rect = mask.rect;
-    let limit = min(rect.z * 0.5, rect.w * 0.5);
-    let radii = clamp(mask.radii, vec4<f32>(0.0), vec4<f32>(limit));
+    let rx = mask.radii_x;
+    let ry = mask.radii_y;
     let right = rect.x + rect.z;
     let bottom = rect.y + rect.w;
-    if (point.x < rect.x + radii.x && point.y < rect.y + radii.x) {
-        return within(point, vec2<f32>(rect.x + radii.x, rect.y + radii.x), radii.x);
+    if (point.x < rect.x + rx.x && point.y < rect.y + ry.x) {
+        return within(point, vec2<f32>(rect.x + rx.x, rect.y + ry.x), vec2<f32>(rx.x, ry.x));
     }
-    if (point.x > right - radii.y && point.y < rect.y + radii.y) {
-        return within(point, vec2<f32>(right - radii.y, rect.y + radii.y), radii.y);
+    if (point.x > right - rx.y && point.y < rect.y + ry.y) {
+        return within(point, vec2<f32>(right - rx.y, rect.y + ry.y), vec2<f32>(rx.y, ry.y));
     }
-    if (point.x > right - radii.z && point.y > bottom - radii.z) {
-        return within(point, vec2<f32>(right - radii.z, bottom - radii.z), radii.z);
+    if (point.x > right - rx.z && point.y > bottom - ry.z) {
+        return within(point, vec2<f32>(right - rx.z, bottom - ry.z), vec2<f32>(rx.z, ry.z));
     }
-    if (point.x < rect.x + radii.w && point.y > bottom - radii.w) {
-        return within(point, vec2<f32>(rect.x + radii.w, bottom - radii.w), radii.w);
+    if (point.x < rect.x + rx.w && point.y > bottom - ry.w) {
+        return within(point, vec2<f32>(rect.x + rx.w, bottom - ry.w), vec2<f32>(rx.w, ry.w));
     }
     return true;
 }
 
 fn ellipse_contains(point: vec2<f32>) -> bool {
-    let radii = mask.radii.xy;
+    let radii = vec2<f32>(mask.radii_x.x, mask.radii_y.x);
     if (radii.x <= 0.0 || radii.y <= 0.0) {
         return false;
     }

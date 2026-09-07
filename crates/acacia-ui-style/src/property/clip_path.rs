@@ -47,7 +47,7 @@ pub enum ClipPath {
     /// are square.
     Inset {
         insets: Sides<LengthPercentage>,
-        radii: Corners<LengthPercentage>,
+        radii: Corners<[LengthPercentage; 2]>,
     },
     Circle {
         radius: ShapeRadius,

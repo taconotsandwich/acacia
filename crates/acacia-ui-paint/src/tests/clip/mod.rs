@@ -168,7 +168,10 @@ fn a_rounded_rectangle_cuts_only_its_corners() {
     let mut tree = ClipTree::new();
     let rounded = tree.push_shape(
         ClipId::ROOT,
-        ClipShape::rounded_rect([0.0, 0.0, 100.0, 100.0], [20.0, 0.0, 0.0, 0.0]),
+        ClipShape::rounded_rect(
+            [0.0, 0.0, 100.0, 100.0],
+            [[20.0; 2], [0.0; 2], [0.0; 2], [0.0; 2]],
+        ),
     );
 
     assert_eq!(tree.scissor(rounded), Some([0, 0, 100, 100]));
@@ -188,17 +191,42 @@ fn a_rounded_rectangle_cuts_only_its_corners() {
 fn rounding_nothing_leaves_a_plain_rectangle() {
     let rect = [0.0, 0.0, 10.0, 10.0];
     assert_eq!(
-        ClipShape::rounded_rect(rect, [0.0; 4]),
+        ClipShape::rounded_rect(rect, [[0.0; 2]; 4]),
         ClipShape::Rect(rect)
     );
 
     let mut tree = ClipTree::new();
-    let clip = tree.push_shape(ClipId::ROOT, ClipShape::rounded_rect(rect, [0.0; 4]));
+    let clip = tree.push_shape(ClipId::ROOT, ClipShape::rounded_rect(rect, [[0.0; 2]; 4]));
     assert!(tree.is_rectangular(clip));
     assert_eq!(
         clip,
         tree.push_rect(ClipId::ROOT, rect),
         "and it is the same node the plain rectangle states"
+    );
+}
+
+#[test]
+fn corner_overlap_scales_both_axes_without_capping_individual_corners() {
+    let shape = ClipShape::rounded_rect(
+        [0.0, 0.0, 100.0, 50.0],
+        [[80.0, 10.0], [0.0; 2], [0.0; 2], [0.0; 2]],
+    );
+    assert!(!shape.contains([20.0, 1.0]));
+    assert!(shape.contains([2.0, 9.0]));
+    assert_eq!(
+        super::constrain_corner_radii([[80.0, 20.0]; 4], 100.0, 50.0),
+        [[50.0, 12.5]; 4]
+    );
+    assert_eq!(
+        super::constrain_corner_radii([[f32::MAX; 2]; 4], 100.0, 50.0),
+        [[25.0; 2]; 4]
+    );
+    let mask = super::UiClipMaskUniform::of(&shape, 0).unwrap();
+    assert_eq!(mask.radii_x, [80.0, 0.0, 0.0, 0.0]);
+    assert_eq!(mask.radii_y, [10.0, 0.0, 0.0, 0.0]);
+    assert_eq!(
+        ClipShape::rounded_rect([0.0, 0.0, 100.0, 50.0], [[20.0, 0.0]; 4]),
+        ClipShape::Rect([0.0, 0.0, 100.0, 50.0])
     );
 }
 
@@ -321,7 +349,7 @@ fn isolated_content_keeps_only_clips_inside_its_boundary() {
         boundary,
         ClipShape::RoundedRect {
             rect: [-8.0, -4.0, 50.0, 40.0],
-            radii: [3.0; 4],
+            radii: [[3.0; 2]; 4],
         },
     );
     assert_eq!(

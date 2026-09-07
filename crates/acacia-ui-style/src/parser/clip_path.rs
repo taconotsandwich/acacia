@@ -36,7 +36,7 @@ fn read_shape(name: &str, input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
     }
 }
 
-/// `inset( <length-percentage>{1,4} [ round <length-percentage>{1,4} ]? )`.
+/// `inset( <length-percentage>{1,4} [ round <radius>{1,4} [ / <radius>{1,4} ]? ]? )`.
 ///
 /// The insets read like `margin`: one value for every edge, then two, three or
 /// four in the usual order. The radii after `round` read like `border-radius`.
@@ -46,18 +46,33 @@ fn read_inset(input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
         .try_parse(|i| i.expect_ident_matching("round"))
         .is_ok()
     {
-        let (top_left, top_right, bottom_right, bottom_left) =
-            expand_four(parse_shorthand_lp(input)?)?;
+        let x = read_corner_radii(input)?;
+        let y = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
+            read_corner_radii(input)?
+        } else {
+            x
+        };
         Corners {
-            top_left,
-            top_right,
-            bottom_right,
-            bottom_left,
+            top_left: [x[0], y[0]],
+            top_right: [x[1], y[1]],
+            bottom_right: [x[2], y[2]],
+            bottom_left: [x[3], y[3]],
         }
     } else {
-        Corners::all(LengthPercentage::Px(0.0))
+        Corners::all([LengthPercentage::Px(0.0); 2])
     };
     Ok(ClipPath::Inset { insets, radii })
+}
+
+fn read_corner_radii(input: &mut Parser<'_, '_>) -> Result<[LengthPercentage; 4], ()> {
+    let values = parse_shorthand_lp(input)?;
+    if values.iter().any(|value| match value {
+        LengthPercentage::Px(value) | LengthPercentage::Percent(value) => *value < 0.0,
+    }) {
+        return Err(());
+    }
+    let (tl, tr, br, bl) = expand_four(values)?;
+    Ok([tl, tr, br, bl])
 }
 
 /// `circle( <shape-radius>? [ at <position> ]? )`.

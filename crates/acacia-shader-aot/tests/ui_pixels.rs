@@ -5,6 +5,56 @@ use acacia_ui_paint::{UiFilterOp, UiLayerEffect};
 use ui_pixels::{assert_pixel, render, scene};
 
 #[test]
+fn production_elliptical_corners_match_hit_testing_on_every_canvas() {
+    use acacia_ui_paint::clip::{ClipId, ClipShape};
+    use ui_pixels::{render_in, CanvasMode};
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shape = ClipShape::rounded_rect(
+        [16.0, 16.0, 24.0, 24.0],
+        [[20.0, 4.0], [4.0, 16.0], [12.0, 6.0], [3.0, 12.0]],
+    );
+    for mode in [
+        CanvasMode::Overlay,
+        CanvasMode::Camera { screen_rect: None },
+        CanvasMode::World {
+            projection: glam::Mat4::IDENTITY,
+            depth_test: true,
+        },
+    ] {
+        for isolated in [false, true] {
+            let mut effects = Vec::new();
+            // Match ui_paint_system: camera and world canvases always own a surface.
+            if !matches!(mode, CanvasMode::Overlay) {
+                effects.push(UiLayerEffect::None);
+            }
+            if isolated {
+                effects.push(UiLayerEffect::None);
+            }
+            let mut list = scene(&effects);
+            let clip = list.clips.push_shape(ClipId::ROOT, shape.clone());
+            list.batches[0].clip = clip;
+            if isolated {
+                let layer = list.layers.resolve_order().next().unwrap();
+                list.layers.set_boundary_clip(layer, clip);
+            }
+            let pixels = render_in(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm, mode);
+            for y in 17..39 {
+                for x in 17..39 {
+                    let red = if shape.contains([x as f32 + 0.5, y as f32 + 0.5]) {
+                        255
+                    } else {
+                        0
+                    };
+                    assert_pixel(&pixels, [x, y], [red, 0, 0, 255], 1);
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn production_ui_effects_and_clips_match_on_camera_and_world_canvases() {
     use acacia_ui_paint::clip::{ClipId, ClipShape};
     use ui_pixels::{render_in, CanvasMode};

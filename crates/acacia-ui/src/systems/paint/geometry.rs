@@ -445,22 +445,8 @@ pub(super) fn constrained_corner_radii(style: &ComputedStyle, w: f32, h: f32) ->
 /// contour grown outwards, so both follow the same rule instead of two
 /// spellings of it.
 pub(super) fn constrain_corner_radii(radii: [f32; 4], w: f32, h: f32) -> [f32; 4] {
-    let [tl, tr, br, bl] = radii.map(|r| r.max(0.0));
-
-    let ratio = |sum: f32, len: f32| {
-        if sum > len && sum > 0.0 {
-            len / sum
-        } else {
-            1.0
-        }
-    };
-    let f = 1.0f32
-        .min(ratio(tl + tr, w)) // top edge
-        .min(ratio(bl + br, w)) // bottom edge
-        .min(ratio(tl + bl, h)) // left edge
-        .min(ratio(tr + br, h)); // right edge
-
-    [tl * f, tr * f, br * f, bl * f]
+    acacia_ui_paint::clip::constrain_corner_radii(radii.map(|radius| [radius; 2]), w, h)
+        .map(|radius| radius[0])
 }
 
 /// Emit border geometry into `rects`.
