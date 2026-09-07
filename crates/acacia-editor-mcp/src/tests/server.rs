@@ -9,6 +9,48 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixListener;
 
 #[tokio::test]
+async fn invalid_tool_arguments_are_rejected_while_the_editor_is_busy() {
+    let server = EditorMcpServer::new(ShellProxy::new("/unused.sock".into()));
+    let (server_end, client_end) = tokio::io::duplex(1 << 16);
+    let (running, client) = tokio::join!(server.clone().serve(server_end), ().serve(client_end));
+    let running = running.unwrap();
+    let client = client.unwrap();
+    let connection = server.proxy.lock().await;
+    tokio::time::pause();
+    for (name, arguments, expected) in [
+        ("editor.nope", json!({}), "unknown tool"),
+        ("editor.select", json!({}), "requires a string 'node'"),
+        ("editor.describe", json!({ "api": 42 }), "string 'api'"),
+    ] {
+        let request =
+            CallToolRequestParams::new(name).with_arguments(arguments.as_object().unwrap().clone());
+        let context =
+            RequestContext::new(rmcp::model::RequestId::Number(1), running.peer().clone());
+        let response =
+            tokio::time::timeout(Duration::from_secs(1), server.call_tool(request, context))
+                .await
+                .expect("invalid calls must not wait for the editor")
+                .unwrap();
+        let CallToolResponse::Complete(response) = response else {
+            panic!("invalid calls must return a tool error");
+        };
+        let response = serde_json::to_value(response).unwrap();
+        assert_eq!(response["isError"], true, "{response}");
+        assert!(
+            response["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains(expected),
+            "{response}"
+        );
+    }
+    tokio::time::resume();
+    drop(connection);
+    client.cancel().await.unwrap();
+    running.cancel().await.unwrap();
+}
+
+#[tokio::test]
 async fn an_expired_queued_edit_cannot_start_when_the_connection_becomes_available() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");

@@ -264,16 +264,11 @@ fn has_alternatives(ty: &str) -> bool {
     false
 }
 
-/// Map a tool call into the live-control request line, forward it, and shape the
-/// reply into an MCP `tools/call` result (`{content, isError}`). Bad arguments or
-/// a socket failure become an `isError` text result rather than a protocol error,
-/// so the agent sees a readable message.
-pub async fn call_tool(proxy: &mut ShellProxy, name: &str, arguments: &Value) -> Value {
-    let request = match build_request(name, arguments) {
-        Ok(request) => request,
-        Err(message) => return error_result(&message),
-    };
-    let reply = match proxy.request(&request).await {
+/// Forward a validated tool call and shape its reply into an MCP `tools/call`
+/// result. Socket failures become `isError` text results so the caller sees the
+/// failure message.
+pub async fn call_tool(proxy: &mut ShellProxy, name: &str, request: &EditorHostRequest) -> Value {
+    let reply = match proxy.request(request).await {
         Ok(reply) => reply,
         Err(err) => return error_result(&format!("editor control socket error: {err}")),
     };
@@ -307,7 +302,7 @@ pub async fn call_tool(proxy: &mut ShellProxy, name: &str, arguments: &Value) ->
 }
 
 /// Build the canonical `{api,arguments}` request for a tool call.
-fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, String> {
+pub fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, String> {
     let get_str = |key: &str| args.get(key).and_then(Value::as_str);
     match name {
         "editor.dispatch" => {
@@ -328,18 +323,25 @@ fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, String> 
                 args.get("arguments").cloned().unwrap_or_else(|| json!({})),
             )
         }
-        "editor.describe" => match get_str("api") {
-            Some(api) => editor_request(api::HEADLESS_DESCRIBE_ROUTE, json!({ "api": api })),
+        "editor.describe" => match args.get("api") {
+            Some(Value::String(api)) => {
+                editor_request(api::HEADLESS_DESCRIBE_ROUTE, json!({ "api": api }))
+            }
+            Some(_) => {
+                Err("editor.describe requires a string 'api' argument when provided".to_string())
+            }
             None => editor_request(api::HEADLESS_DESCRIBE_ROUTES, json!({})),
         },
         "editor.viewport.render_frame" => live_request(api::VIEWPORT_RENDER_FRAME, args.clone()),
         "editor.game_view.render_frame" => live_request(api::GAME_VIEW_RENDER_FRAME, args.clone()),
         "editor.game_view.play" => live_request(api::GAME_VIEW_PLAY, args.clone()),
         "editor.select" => {
+            validate_exposed_arguments(name, args, SELECT_ARGUMENTS)?;
             let node = get_str("node").ok_or("editor.select requires a string 'node' argument")?;
             editor_request(api::WORLD_SELECTION_SET, json!({ "node": node }))
         }
         "editor.set_property" => {
+            validate_exposed_arguments(name, args, SET_PROPERTY_ARGUMENTS)?;
             let node =
                 get_str("node").ok_or("editor.set_property requires a string 'node' argument")?;
             let component = get_str("componentType")
@@ -362,6 +364,23 @@ fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, String> 
         }
         other => Err(format!("unknown tool '{other}'")),
     }
+}
+
+fn validate_exposed_arguments(
+    name: &str,
+    args: &Value,
+    exposed: &[ToolArgument],
+) -> Result<(), String> {
+    let fields = args
+        .as_object()
+        .ok_or_else(|| format!("{name} arguments must be an object"))?;
+    if let Some(unexpected) = fields
+        .keys()
+        .find(|key| !exposed.iter().any(|argument| argument.name == key.as_str()))
+    {
+        return Err(format!("{name} does not accept a '{unexpected}' argument"));
+    }
+    Ok(())
 }
 
 fn editor_request(api: impl Into<String>, arguments: Value) -> Result<EditorHostRequest, String> {

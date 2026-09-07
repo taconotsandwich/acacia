@@ -31,6 +31,36 @@ fn describe_lists_all_without_api_and_one_with() {
 }
 
 #[test]
+fn tool_arguments_reject_a_non_string_route_description() {
+    for api in [Value::Null, json!(42), json!([]), json!({})] {
+        let error = build_request("editor.describe", &json!({ "api": api })).unwrap_err();
+        assert!(error.contains("string 'api'"), "{error}");
+    }
+}
+
+#[test]
+fn tool_arguments_reject_fields_the_schema_forbids() {
+    for (tool, arguments, field) in [
+        (
+            "editor.select",
+            json!({ "node": "n1", "nodes": ["n2"] }),
+            "nodes",
+        ),
+        (
+            "editor.set_property",
+            json!({ "node": "n1", "componentType": "C", "path": "field", "value": 3, "undo": false }),
+            "undo",
+        ),
+    ] {
+        let error = build_request(tool, &arguments).unwrap_err();
+        assert!(
+            error.contains(&format!("does not accept a '{field}'")),
+            "{error}"
+        );
+    }
+}
+
+#[test]
 fn sugar_tools_map_to_their_routes() {
     let select = build_request("editor.select", &json!({ "node": "n1" })).unwrap();
     let select = request_json(&select);

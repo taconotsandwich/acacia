@@ -68,9 +68,15 @@ impl ServerHandler for EditorMcpServer {
     ) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.into_owned();
         let arguments = Value::Object(request.arguments.unwrap_or_default());
+        let request = match tools::build_request(&name, &arguments) {
+            Ok(request) => request,
+            Err(message) => {
+                return Ok(CallToolResult::error(vec![ContentBlock::text(message)]).into())
+            }
+        };
         let operation = async {
             let mut proxy = self.proxy.lock().await;
-            tools::call_tool(&mut proxy, &name, &arguments).await
+            tools::call_tool(&mut proxy, &name, &request).await
         };
         // Poll cancellation and the deadline before the operation. Timeout's
         // inner-first polling could submit an expired edit when the mutex and
