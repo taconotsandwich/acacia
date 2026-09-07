@@ -50,6 +50,32 @@ fn item(state: &MountedUiInstance, value: i64, local_id: &str) -> acacia_ui_api:
 }
 
 #[test]
+fn local_selectors_use_live_state_inside_their_own_projected_record() {
+    let mut state = mount();
+    replace_presentation_collection(
+        &mut state,
+        collection(),
+        vec![record(1, "first"), record(2, "second")],
+    )
+    .unwrap();
+    let row = item(&state, 2, "row");
+    let field = state.resolve(item(&state, 2, "field")).unwrap();
+    let label = state.resolve(item(&state, 2, "label")).unwrap();
+    state.write_class(row, "editing", true).unwrap();
+    assert_eq!(
+        state.find_local_selector(field, ":scope.editing > label + input"),
+        Some(field)
+    );
+    assert_eq!(state.find_local_selector(field, "#label"), Some(label));
+    assert_eq!(state.find_local_selector(field, "#list"), None);
+    let list = state
+        .resolve(state.element_handle("list").unwrap())
+        .unwrap();
+    assert_eq!(state.find_local_selector(list, "#field"), None);
+    assert_eq!(state.find_local_selector(field, "label["), None);
+}
+
+#[test]
 fn collection_bindings_write_both_text_slots_without_mutating_the_document() {
     let mut state = mount();
     let authored_nodes = state.document.dom.nodes.len();

@@ -81,7 +81,9 @@ fn fixture() -> Fixture {
     let action = strings.intern("data-action");
     let play = strings.intern("play");
     let text = strings.intern("hi");
-    let selector = strings.intern(".a");
+    let selector = acacia_ui_style::parse_selector_list(".a")
+        .unwrap()
+        .remove(0);
     let href = strings.intern("ui/theme.css");
     let owner = strings.intern("acacia-video");
     let extension = strings.intern("acacia-video.ui");
@@ -128,7 +130,6 @@ fn fixture() -> Fixture {
         root: BODY,
         rules: vec![CompiledStyleRule {
             selector,
-            specificity: 1 << 10,
             order: 0,
             condition: None,
             containers: Vec::new(),

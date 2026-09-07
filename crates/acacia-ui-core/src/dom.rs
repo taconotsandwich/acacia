@@ -1,4 +1,5 @@
 use acacia_ui_style::Declaration;
+mod select;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DomNodeKind {
@@ -143,14 +144,13 @@ impl DomTree {
         &mut self.nodes[index as usize]
     }
 
-    /// Simple CSS selector matching. Supports: tag name, .class, #id.
     /// Walks the tree depth-first, returns the first match.
     pub fn query_selector(&self, selector: &str) -> Option<u32> {
-        let selector = selector.trim();
+        let selectors = acacia_ui_style::parse_selector_list(selector).ok()?;
         let mut stack = vec![self.root];
         while let Some(idx) = stack.pop() {
             let node = &self.nodes[idx as usize];
-            if node.is_element() && matches_simple_selector(node, selector) {
+            if node.is_element() && selectors.iter().any(|selector| selector.matches(self, idx)) {
                 return Some(idx);
             }
             // Push children in reverse so we process left-to-right
@@ -193,14 +193,4 @@ fn node_content_matches(left: &DomNode, right: &DomNode) -> bool {
         && left.inline_style == right.inline_style
         && left.parent == right.parent
         && left.children == right.children
-}
-
-fn matches_simple_selector(node: &DomNode, selector: &str) -> bool {
-    if let Some(id) = selector.strip_prefix('#') {
-        node.id.as_deref() == Some(id)
-    } else if let Some(class) = selector.strip_prefix('.') {
-        node.classes.iter().any(|c| c == class)
-    } else {
-        node.tag == selector
-    }
 }

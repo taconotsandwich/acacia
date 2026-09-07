@@ -5,7 +5,7 @@ use acacia_ui_style::{
 };
 
 use super::{parts, CompiledUiDocument};
-use crate::compiled::{CompiledStringId, CompiledStyleRule};
+use crate::compiled::CompiledStyleRule;
 
 struct BoxQuery(ContainerBox);
 impl QueryContainers for BoxQuery {
@@ -18,8 +18,7 @@ impl QueryContainers for BoxQuery {
 fn compiled_conditions_preserve_evaluation_and_dependencies() {
     let mut parts = parts();
     parts.rules.push(CompiledStyleRule {
-        selector: CompiledStringId::new(1),
-        specificity: 1,
+        selector: acacia_ui_style::parse_selector_list("body").unwrap().remove(0),
         order: 0,
         condition: Some(parse_media_condition(
             "(min-width: 600px) and ((prefers-reduced-motion: reduce) or (min-resolution: 2dppx))"

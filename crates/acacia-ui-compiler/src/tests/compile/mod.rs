@@ -217,10 +217,10 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
     );
     let document = compile(markup).expect("the document compiles");
 
-    let selectors: Vec<&str> = document
+    let selectors: Vec<String> = document
         .rules()
         .iter()
-        .map(|rule| document.string(rule.selector))
+        .map(|rule| rule.selector.to_string())
         .collect();
     assert_eq!(
         selectors,
@@ -229,7 +229,7 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
     );
     let orders: Vec<u32> = document.rules().iter().map(|rule| rule.order).collect();
     assert_eq!(orders, [0, 1, 2]);
-    assert!(document.rules()[0].specificity > 0);
+    assert!(document.rules()[0].selector.specificity() > 0);
     assert_eq!(
         document.stylesheet_links().collect::<Vec<_>>(),
         ["theme.css"]
@@ -255,12 +255,12 @@ fn a_media_block_compiles_its_condition_beside_every_rule_it_holds() {
     );
     let document = compile(markup).expect("the document compiles");
 
-    let rules: Vec<(&str, Option<String>)> = document
+    let rules: Vec<(String, Option<String>)> = document
         .rules()
         .iter()
         .map(|rule| {
             (
-                document.string(rule.selector),
+                rule.selector.to_string(),
                 rule.condition.as_ref().map(ToString::to_string),
             )
         })
@@ -268,9 +268,9 @@ fn a_media_block_compiles_its_condition_beside_every_rule_it_holds() {
     assert_eq!(
         rules,
         [
-            (".panel", None),
-            (".panel", Some("(min-width: 640px)".to_owned())),
-            (".wide", Some("(min-width: 640px)".to_owned())),
+            (".panel".to_owned(), None),
+            (".panel".to_owned(), Some("(min-width: 640px)".to_owned())),
+            (".wide".to_owned(), Some("(min-width: 640px)".to_owned())),
         ],
         "every rule of a block carries the block's condition, written the way the runtime reads it back"
     );
@@ -287,12 +287,12 @@ fn a_container_block_compiles_its_condition_beside_every_rule_it_holds() {
     );
     let document = compile(markup).expect("the document compiles");
 
-    let rules: Vec<(&str, Option<String>, Vec<String>)> = document
+    let rules: Vec<(String, Option<String>, Vec<String>)> = document
         .rules()
         .iter()
         .map(|rule| {
             (
-                document.string(rule.selector),
+                rule.selector.to_string(),
                 rule.condition.as_ref().map(ToString::to_string),
                 rule.containers.iter().map(ToString::to_string).collect(),
             )
@@ -301,7 +301,7 @@ fn a_container_block_compiles_its_condition_beside_every_rule_it_holds() {
     assert_eq!(
         rules,
         [(
-            ".panel",
+            ".panel".to_owned(),
             Some("(min-width: 600px)".to_owned()),
             vec!["card (min-width: 640px)".to_owned()],
         )],

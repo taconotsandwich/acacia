@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::LazyLock;
 
 use acacia_ui_api::UiPropertyId;
-use selectors::context::SelectorCaches;
 
 use crate::computed::ComputedStyle;
 use crate::custom::{self, CustomDependencies, CustomProperties};
@@ -10,10 +9,7 @@ use crate::media::container::QueryContainers;
 use crate::media::MediaEnvironment;
 use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
-use crate::selector::{
-    pseudo_element_specificity_if_matches, selector_specificity_if_matches, DomAccess,
-    PseudoElement, UiElement,
-};
+use crate::selector::{DomAccess, PseudoElement};
 use crate::specified::{Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
 use crate::units;
 
@@ -134,11 +130,6 @@ impl StyleResolver {
         stylesheets: &[Stylesheet],
         scope: StyleContext<'_>,
     ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
-        let element = UiElement {
-            dom,
-            index: node_index,
-        };
-        let mut caches = SelectorCaches::default();
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
 
@@ -146,10 +137,10 @@ impl StyleResolver {
         Self::collect_matches(
             &UA_STYLESHEET,
             CascadeOrigin::UserAgent,
-            &element,
+            dom,
+            node_index,
             None,
             scope,
-            &mut caches,
             &mut matched,
             &mut order,
         );
@@ -159,10 +150,10 @@ impl StyleResolver {
             Self::collect_matches(
                 stylesheet,
                 CascadeOrigin::Author,
-                &element,
+                dom,
+                node_index,
                 None,
                 scope,
-                &mut caches,
                 &mut matched,
                 &mut order,
             );
@@ -209,11 +200,6 @@ impl StyleResolver {
         stylesheets: &[Stylesheet],
         scope: StyleContext<'_>,
     ) -> Option<ComputedStyle> {
-        let element = UiElement {
-            dom,
-            index: node_index,
-        };
-        let mut caches = SelectorCaches::default();
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
 
@@ -221,10 +207,10 @@ impl StyleResolver {
             Self::collect_matches(
                 stylesheet,
                 CascadeOrigin::Author,
-                &element,
+                dom,
+                node_index,
                 Some(slot),
                 scope,
-                &mut caches,
                 &mut matched,
                 &mut order,
             );
@@ -253,10 +239,10 @@ impl StyleResolver {
     fn collect_matches<'a>(
         stylesheet: &'a Stylesheet,
         origin: CascadeOrigin,
-        element: &UiElement<'_>,
+        dom: &dyn DomAccess,
+        node_index: u32,
         slot: Option<PseudoElement>,
         scope: StyleContext<'_>,
-        caches: &mut SelectorCaches,
         matched: &mut Vec<MatchedDeclaration<'a>>,
         order: &mut usize,
     ) {
@@ -264,16 +250,13 @@ impl StyleResolver {
             // A rule written under a condition reaches the cascade only while
             // that condition holds, so a block that is not in force matches
             // nothing rather than losing to something later.
-            if !rule.applies_in(scope.media) || !rule.applies_to(scope.containers, element.index) {
+            if !rule.applies_in(scope.media) || !rule.applies_to(scope.containers, node_index) {
                 continue;
             }
-            for selector in rule.selectors.slice() {
-                let matched_here = match slot {
-                    Some(slot) => {
-                        pseudo_element_specificity_if_matches(selector, slot, element, caches)
-                    }
-                    None => selector_specificity_if_matches(selector, element, caches),
-                };
+            for selector in &rule.selectors {
+                let matched_here = selector
+                    .matches_pseudo(dom, node_index, slot)
+                    .then(|| selector.specificity());
                 if let Some(spec) = matched_here {
                     for declaration in &rule.declarations {
                         matched.push(MatchedDeclaration {
@@ -416,9 +399,8 @@ pub fn any_rule_targets(stylesheets: &[Stylesheet], slot: PseudoElement) -> bool
     stylesheets.iter().any(|stylesheet| {
         stylesheet.rules.iter().any(|rule| {
             rule.selectors
-                .slice()
                 .iter()
-                .any(|selector| selector.pseudo_element() == Some(&slot))
+                .any(|selector| selector.pseudo_element() == Some(slot))
         })
     })
 }
@@ -477,14 +459,12 @@ pub fn condition_flip_readers(
         return Vec::new();
     }
 
-    let mut caches = SelectorCaches::default();
     let mut readers = Vec::new();
     for index in 0..node_count {
-        let element = UiElement { dom, index };
         let matched = flipped.iter().any(|rule| {
-            rule.selectors.slice().iter().any(|selector| {
-                selector_specificity_if_matches(selector, &element, &mut caches).is_some()
-            })
+            rule.selectors
+                .iter()
+                .any(|selector| selector.matches(dom, index))
         });
         if matched {
             readers.push(index);
@@ -518,15 +498,14 @@ pub fn container_flip_readers(
         return Vec::new();
     }
 
-    let mut caches = SelectorCaches::default();
     let mut readers = Vec::new();
     for index in 0..node_count {
-        let element = UiElement { dom, index };
         let flipped = conditional.iter().any(|rule| {
             rule.applies_to(previous, index) != rule.applies_to(current, index)
-                && rule.selectors.slice().iter().any(|selector| {
-                    selector_specificity_if_matches(selector, &element, &mut caches).is_some()
-                })
+                && rule
+                    .selectors
+                    .iter()
+                    .any(|selector| selector.matches(dom, index))
         });
         if flipped {
             readers.push(index);

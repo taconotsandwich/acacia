@@ -11,7 +11,7 @@ use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
 use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
-use acacia_ui_style::{parse_style_rule, StyleParseError, StyleRule, Stylesheet};
+use acacia_ui_style::{StyleRule, Stylesheet};
 
 use crate::compiled::{
     writable_text_slot, CompiledBindingKind, CompiledBindingTarget, CompiledNodeId,
@@ -346,15 +346,11 @@ fn compiled_stylesheet(compiled: &CompiledUiDocument) -> Stylesheet {
     rules.sort_by_key(|rule| rule.order);
     let rules: Vec<StyleRule> = rules
         .into_iter()
-        .filter_map(|rule| {
-            let selector = compiled.string(rule.selector);
-            let condition = rule.condition.clone();
-            let containers = rule.containers.clone();
-            let declarations = rule.declarations.clone();
-            kept(
-                selector,
-                parse_style_rule(selector, condition, containers, declarations),
-            )
+        .map(|rule| StyleRule {
+            selectors: vec![rule.selector.clone()],
+            condition: rule.condition.clone(),
+            containers: rule.containers.clone(),
+            declarations: rule.declarations.clone(),
         })
         .collect();
     Stylesheet {
@@ -384,27 +380,6 @@ fn compiled_keyframes(compiled: &CompiledUiDocument) -> Vec<KeyframesRule> {
                 .collect(),
         })
         .collect()
-}
-
-/// What reading part of a compiled rule produced, or nothing and a line saying
-/// which rule was dropped.
-///
-/// A rule whose condition cannot be read is dropped rather than applied
-/// unconditionally: the author asked for it under that condition, not
-/// everywhere. The compiler wrote every one of these in the form this parser
-/// produces, so a rejection here means the bytes disagree with the runtime's
-/// grammar.
-fn kept<T>(selector: &str, read: Result<T, StyleParseError>) -> Option<T> {
-    match read {
-        Ok(value) => Some(value),
-        Err(error) => {
-            tracing::warn!(
-                target: "acacia_ui::css",
-                "dropped compiled rule `{selector}`: {error}"
-            );
-            None
-        }
-    }
 }
 
 /// Loads the compiled bytes an import wrote into the document a canvas mounts.

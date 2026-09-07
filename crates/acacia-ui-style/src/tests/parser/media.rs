@@ -92,13 +92,13 @@ fn a_rule_applies_only_on_a_surface_its_condition_holds_on() {
 fn a_stored_rule_comes_back_asking_what_it_was_written_with() {
     let sheet = parse_stylesheet("@media (max-width: 480px) { .x:hover { color: red; } }").unwrap();
     let rule = &sheet.rules[0];
-    let selector = rule.canonical_selectors().remove(0);
+    let selector = rule.selectors.clone().remove(0);
     let condition =
         crate::parser::parse_media_condition(&rule.condition.as_ref().unwrap().to_string())
             .expect("a condition writes itself back as text this parser reads");
 
     let restored = crate::parser::parse_style_rule(
-        &selector.text,
+        &selector.to_string(),
         Some(condition),
         Vec::new(),
         rule.declarations.clone(),

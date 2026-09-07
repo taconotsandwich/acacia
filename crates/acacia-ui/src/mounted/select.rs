@@ -9,7 +9,26 @@
 use acacia_ui_api::UiStateId;
 use acacia_ui_style::{Declaration, DomAccess, PseudoState};
 
-use super::MountedDom;
+use super::{MountedDom, MountedUiInstance};
+
+impl MountedUiInstance {
+    pub(crate) fn find_local_selector(&self, origin: u32, source: &str) -> Option<u32> {
+        let selectors = acacia_ui_style::parse_selector_list(source).ok()?;
+        let (scope, range) = if let Some((view, item)) = self.projected_item(origin) {
+            let item = &self.collections.projection(view)?.items[item];
+            (item.root, item.root..item.root + item.length)
+        } else {
+            (self.dom.root, 0..self.document.dom.nodes.len() as u32)
+        };
+        let view = self.view();
+        range.into_iter().find(|&node| {
+            self.dom.nodes[node as usize].is_element()
+                && selectors
+                    .iter()
+                    .any(|selector| selector.matches_in(&view, node, scope))
+        })
+    }
+}
 
 impl DomAccess for MountedDom<'_> {
     fn tag(&self, idx: u32) -> &str {

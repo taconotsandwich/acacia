@@ -24,12 +24,10 @@ impl DocumentBuilder<'_> {
             let (stylesheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
             self.report_css(&diagnostics, line);
             for rule in &stylesheet.rules {
-                for selector in rule.canonical_selectors() {
+                for selector in &rule.selectors {
                     let order = self.rules.len() as u32;
-                    let text = self.strings.intern(&selector.text);
                     self.rules.push(CompiledStyleRule {
-                        selector: text,
-                        specificity: selector.specificity,
+                        selector: selector.clone(),
                         order,
                         condition: rule.condition.clone(),
                         containers: rule.containers.clone(),

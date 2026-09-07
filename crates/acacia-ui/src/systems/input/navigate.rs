@@ -143,7 +143,7 @@ pub(crate) fn focus_step(state: &MountedUiInstance, step: UiFocusDirection) -> O
     let from = from?;
     match override_selector(view, from, step) {
         Some(selector) => {
-            let named = state.dom().query_selector(selector.trim())?;
+            let named = state.find_local_selector(from, selector)?;
             in_scope(view, scope, named)
         }
         None => spatial(state, scope, from, step),

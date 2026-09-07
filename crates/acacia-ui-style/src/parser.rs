@@ -1,19 +1,16 @@
 use acacia_ui_api::UiStateId;
-use cssparser::ToCss;
 use cssparser::{
     AtRuleParser, BasicParseErrorKind, CowRcStr, DeclarationParser, ParseError, ParseErrorKind,
     Parser, ParserInput, QualifiedRuleParser, RuleBodyItemParser, SourceLocation, StyleSheetParser,
     Token,
 };
-use selectors::parser::{Component, ParseRelative, Selector};
-use selectors::SelectorList;
 
 use crate::keyframes::KeyframesRule;
 use crate::media::container::{ContainerCondition, QueryContainers};
 use crate::media::parse::{container_condition, media_condition};
 use crate::media::{MediaCondition, MediaEnvironment};
 use crate::property::*;
-use crate::selector::{AcaciaSelector, PseudoClass, SelectorParser};
+use crate::selector::{parse_selectors, CanonicalSelector};
 use crate::specified::{self, Declaration, SpecifiedOrigin};
 
 pub(crate) mod advanced;
@@ -120,7 +117,7 @@ impl std::fmt::Display for CssDiagnostic {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct StyleRule {
-    pub selectors: SelectorList<AcaciaSelector>,
+    pub selectors: Vec<CanonicalSelector>,
     pub declarations: Vec<Declaration>,
     /// The media condition the rule was written under, when it stands inside
     /// a `@media` block. A rule written outside one applies on every surface.
@@ -154,68 +151,13 @@ impl StyleRule {
             .all(|condition| condition.matches(containers, element))
     }
 
-    /// Each selector this rule carries, in canonical text and with the
-    /// specificity the cascade orders by.
-    ///
-    /// Consumers that store rules outside this crate keep selectors in this
-    /// form: the text round-trips through the same parser, and the
-    /// specificity never has to be recomputed.
-    pub fn canonical_selectors(&self) -> Vec<CanonicalSelector> {
-        self.selectors
-            .slice()
-            .iter()
-            .map(|selector| CanonicalSelector {
-                text: selector.to_css_string(),
-                specificity: selector.specificity(),
-            })
-            .collect()
-    }
-
-    /// The custom states this rule's selectors ask about, each named once.
-    ///
-    /// A `:state(name)` carries the identifier the name was interned under
-    /// rather than the name, so a reader that wants names asks the store for
-    /// them. Authoring is the caller: an inspector saying which states a
-    /// document's rules key off reads them from the rules the engine parsed,
-    /// so a state exists exactly when a rule asks about it and no second
-    /// spelling of `:state()` is kept anywhere.
     pub fn custom_states(&self) -> Vec<UiStateId> {
         let mut states = Vec::new();
-        for selector in self.selectors.slice() {
-            collect_custom_states(selector, &mut states);
+        for selector in &self.selectors {
+            selector.collect_custom_states(&mut states);
         }
         states
     }
-}
-
-/// Append every custom state `selector` asks about that is not already listed.
-fn collect_custom_states(selector: &Selector<AcaciaSelector>, states: &mut Vec<UiStateId>) {
-    for component in selector.iter_raw_match_order() {
-        match component {
-            Component::NonTSPseudoClass(PseudoClass::State(state)) => {
-                if !states.contains(state) {
-                    states.push(*state);
-                }
-            }
-            // `:not()` is the one selector list this parser builds, and a
-            // state written inside one is still a state the rule reads.
-            Component::Negation(nested) => {
-                for selector in nested.slice() {
-                    collect_custom_states(selector, states);
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
-/// One selector of a rule, as text and specificity.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CanonicalSelector {
-    /// The selector in canonical form.
-    pub text: String,
-    /// The specificity the cascade orders by.
-    pub specificity: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -268,14 +210,7 @@ pub fn parse_inline_style(style: &str) -> Vec<Declaration> {
     parse_inline_style_with_diagnostics(style).0
 }
 
-/// Rebuild a rule from a canonical selector, the media condition it was
-/// written under, and declarations parsed earlier.
-///
-/// This is how a consumer that stored rules outside this crate — a compiled
-/// document, say — gets them back: the selector text produced by
-/// [`StyleRule::canonical_selectors`] and the condition text a
-/// [`MediaCondition`] writes itself as both round-trip through the same
-/// parser, and the declarations are carried across as they were parsed.
+/// Parse an authored selector list and attach already parsed declarations.
 pub fn parse_style_rule(
     selector: &str,
     condition: Option<MediaCondition>,
@@ -284,7 +219,7 @@ pub fn parse_style_rule(
 ) -> Result<StyleRule, StyleParseError> {
     let mut input = ParserInput::new(selector);
     let mut parser = Parser::new(&mut input);
-    let selectors = SelectorList::parse(&SelectorParser, &mut parser, ParseRelative::No)
+    let selectors = parse_selectors(&mut parser)
         .map_err(|error| StyleParseError::Parse(format!("{error:?}")))?;
     Ok(StyleRule {
         selectors,
@@ -483,7 +418,7 @@ struct TopLevelParser {
 type CssParseError<'i> = ParseError<'i, DropPayload>;
 
 impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
-    type Prelude = SelectorList<AcaciaSelector>;
+    type Prelude = Vec<CanonicalSelector>;
     type QualifiedRule = Vec<StyleRule>;
     type Error = DropPayload;
 
@@ -491,9 +426,9 @@ impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
         &mut self,
         input: &mut Parser<'i, 't>,
     ) -> Result<Self::Prelude, CssParseError<'i>> {
-        SelectorList::parse(&SelectorParser, input, ParseRelative::No).map_err(|e| ParseError {
+        parse_selectors(input).map_err(|_| ParseError {
             kind: ParseErrorKind::Custom(DropPayload::UnsupportedSelector),
-            location: e.location,
+            location: input.current_source_location(),
         })
     }
 

@@ -9,6 +9,7 @@
 //! is refused at the parse, so a rule written against a selector nothing here
 //! answers is dropped with a diagnostic rather than silently never matching.
 
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 use acacia_ui_api::UiStateId;
@@ -18,7 +19,7 @@ use selectors::parser::{self, NonTSPseudoClass};
 use super::atoms::AcaciaSelector;
 use crate::custom_state::{custom_state_name, intern_custom_state};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PseudoClass {
     Hover,
     Active,
@@ -40,7 +41,7 @@ pub enum PseudoClass {
     /// `:state(name)`, carrying the identifier the name was interned under
     /// rather than the name itself, so matching compares two numbers and the
     /// state a runtime surface set is the state the selector asks about.
-    State(UiStateId),
+    State(#[serde(with = "super::state_name")] UiStateId),
 }
 
 impl ToCss for PseudoClass {
@@ -103,7 +104,7 @@ impl NonTSPseudoClass for PseudoClass {
 /// no box, no place in the layout tree and no children. What they share is the
 /// only thing this type is for: each is addressed through its element and is
 /// never matched as the element itself.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum PseudoElement {
     /// The derived box before the element's own content.
     Before,

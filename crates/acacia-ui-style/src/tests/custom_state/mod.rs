@@ -125,15 +125,15 @@ fn a_state_selector_is_written_back_as_the_name_the_author_wrote() {
     let sheet =
         parse_stylesheet(".panel:state(open) { opacity: 0.5; }").expect("test css must parse");
     let rule = sheet.rules.first().expect("the rule is not dropped");
-    let canonical = rule.canonical_selectors();
+    let canonical = rule.selectors.clone();
     let selector = canonical.first().expect("the rule carries one selector");
 
-    assert_eq!(selector.text, ".panel:state(open)");
+    assert_eq!(selector.to_string(), ".panel:state(open)");
 
     // The canonical text is what a compiled document stores, so it has to
     // parse back into the same match.
     let dom = StateDom::new("div").with_class("panel").with_state("open");
-    assert!(matches(&dom, &selector.text));
+    assert!(matches(&dom, &selector.to_string()));
 }
 
 #[test]

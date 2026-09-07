@@ -23,9 +23,7 @@ pub type CompiledDeclaration = acacia_ui_style::Declaration;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CompiledStyleRule {
     /// The rule's selector, in canonical form.
-    pub selector: CompiledStringId,
-    /// The selector's specificity.
-    pub specificity: u32,
+    pub selector: acacia_ui_style::CanonicalSelector,
     /// The rule's position in the document's authored order.
     pub order: u32,
     /// The media condition the rule was written under, in canonical form, or

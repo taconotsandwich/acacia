@@ -13,6 +13,7 @@ use super::{
 use crate::authoring::core_authoring_fragment;
 
 mod conditions;
+mod selectors;
 
 const BODY: CompiledNodeId = CompiledNodeId::new(0);
 const LABEL: CompiledNodeId = CompiledNodeId::new(1);

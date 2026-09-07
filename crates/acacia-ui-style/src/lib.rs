@@ -38,8 +38,7 @@ pub use media::{HoverKind, MediaCondition, MediaEnvironment, MediaFacts, Pointer
 pub use parser::{
     parse_container_condition, parse_inline_style, parse_inline_style_with_diagnostics,
     parse_media_condition, parse_style_rule, parse_stylesheet, parse_stylesheet_with_diagnostics,
-    CanonicalSelector, CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule,
-    Stylesheet,
+    CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule, Stylesheet,
 };
 pub use property::registry::{
     damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand, longhand_css_name,
@@ -63,7 +62,8 @@ pub use property::{
 };
 pub use pseudo::PseudoState;
 pub use selector::{
-    match_selector_text, DomAccess, PseudoElement, SelectorMatch, SelectorMatchError,
+    match_selector_text, parse_selector_list, CanonicalSelector, DomAccess, PseudoElement,
+    SelectorMatch, SelectorMatchError,
 };
 pub use specified::{
     presentation_declaration, presentation_declarations, ComputedValue, Declaration,
