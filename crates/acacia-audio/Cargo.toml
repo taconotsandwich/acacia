@@ -25,7 +25,7 @@ default = []
 vorbis = ["dep:lewton"]
 wav = ["dep:hound"]
 convolution = ["dep:rustfft"]
-flac = ["dep:claxon"]
+flac = ["dep:symphonia", "symphonia/flac"]
 opus = ["dep:ropus", "dep:ogg"]
 # In-house decoder; the format is small enough that no crate is needed.
 qoa = []
@@ -89,7 +89,7 @@ serde.workspace             = true
 bitflags.workspace          = true
 lewton                      = { workspace = true, optional = true }
 hound                       = { workspace = true, optional = true }
-claxon                      = { workspace = true, optional = true }
+symphonia                   = { workspace = true, optional = true }
 ogg                         = { workspace = true, optional = true }
 ropus                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true

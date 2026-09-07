@@ -65,3 +65,38 @@ fn seek_matches_full_decode_tail() {
     );
     assert_eq!(actual, expected[TARGET * CHANNELS..]);
 }
+
+#[test]
+fn random_seeks_include_packet_edges_eof_and_unknown_duration() {
+    let expected = decode_all(FlacDecoder::new(TONE_FLAC).unwrap());
+    for unknown_duration in [false, true] {
+        let mut bytes = TONE_FLAC.to_vec();
+        if unknown_duration {
+            // STREAMINFO stores the total sample count in these low 36 bits.
+            bytes[21] &= 0xf0;
+            bytes[22..26].fill(0);
+        }
+        let mut decoder = FlacDecoder::new(&bytes).unwrap();
+        assert_eq!(
+            decoder.total_frames(),
+            (!unknown_duration).then_some(FRAMES as u64)
+        );
+        let mut chunk = [0.0; 97 * CHANNELS];
+        for target in [FRAMES - 1, 0, 4095, 4096, 4097, 8192, 5, FRAMES - 97] {
+            assert_eq!(decoder.seek(target as u64).unwrap(), target as u64);
+            let frames = decoder.decode(&mut chunk, 97).unwrap();
+            assert_eq!(frames, 97.min(FRAMES - target));
+            assert_eq!(
+                &chunk[..frames * CHANNELS],
+                &expected[target * CHANNELS..(target + frames) * CHANNELS]
+            );
+        }
+        if !unknown_duration {
+            assert_eq!(decoder.seek(u64::MAX).unwrap(), FRAMES as u64);
+            assert_eq!(decoder.decode(&mut chunk, 97).unwrap(), 0);
+            assert_eq!(decoder.seek(0).unwrap(), 0);
+            assert_eq!(decoder.decode(&mut chunk, 97).unwrap(), 97);
+            assert_eq!(&chunk, &expected[..chunk.len()]);
+        }
+    }
+}

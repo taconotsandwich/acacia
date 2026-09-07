@@ -1,34 +1,37 @@
-//! FLAC decoding through claxon, one block per read.
+//! FLAC decoding with indexed or binary-search seeking through Symphonia.
 
+use std::fs::File;
+use std::io::Cursor;
 use std::sync::Arc;
 
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
+use symphonia::core::codecs::audio::AudioDecoder as SymphoniaAudioDecoder;
+use symphonia::core::formats::{FormatReader, SeekMode, SeekTo, TrackType};
+use symphonia::core::io::{MediaSource, MediaSourceStream};
+use symphonia::core::units::Timestamp;
+use symphonia::default::{codecs, formats};
 
 use crate::clip::AudioClip;
 use crate::error::AudioError;
 use crate::stream::decoder::AudioDecoder;
-use crate::stream::source::{StreamReader, StreamSource};
+use crate::stream::source::StreamSource;
 use crate::stream::{decode_error, load_clip};
 use crate::AudioCodec;
 
-type Reader = claxon::FlacReader<StreamReader>;
-
 pub struct FlacDecoder {
-    source: StreamSource,
-    reader: Reader,
-    block: Vec<i32>,
+    reader: formats::FlacReader<'static>,
+    decoder: codecs::FlacDecoder,
     pcm: Vec<f32>,
     pcm_start: usize,
     pcm_frames: usize,
     position: u64,
     sample_rate: u32,
     channels: u16,
-    scale: f32,
     total_frames: Option<u64>,
 }
 
-fn open(source: &StreamSource) -> Result<Reader, AudioError> {
-    claxon::FlacReader::new(source.open()?).map_err(|e| AudioError::Decode(format!("FLAC: {e}")))
+fn flac_error(error: impl std::fmt::Display) -> AudioError {
+    AudioError::Decode(format!("FLAC: {error}"))
 }
 
 impl FlacDecoder {
@@ -37,55 +40,69 @@ impl FlacDecoder {
     }
 
     pub fn from_source(source: StreamSource) -> Result<Self, AudioError> {
-        let reader = open(&source)?;
-        let info = reader.streaminfo();
-        let channels = u16::try_from(info.channels)
-            .ok()
-            .filter(|channels| (1..=8).contains(channels))
-            .ok_or_else(|| decode_error("FLAC channel count is out of range"))?;
-        if info.sample_rate == 0 {
-            return Err(decode_error("FLAC sample rate is zero"));
-        }
-        if !(4..=32).contains(&info.bits_per_sample) {
-            return Err(decode_error("FLAC bit depth is out of range"));
-        }
-        let scale = 1.0 / (1u64 << (info.bits_per_sample - 1)) as f32;
+        // MediaSourceStream owns buffering, so file inputs need no second buffer.
+        let source: Box<dyn MediaSource> = match source {
+            StreamSource::Bytes(bytes) => Box::new(Cursor::new(bytes)),
+            StreamSource::Path(path) => Box::new(File::open(path).map_err(flac_error)?),
+        };
+        let reader = formats::FlacReader::try_new(
+            MediaSourceStream::new(source, Default::default()),
+            Default::default(),
+        )
+        .map_err(flac_error)?;
+        let track = reader
+            .default_track(TrackType::Audio)
+            .ok_or_else(|| decode_error("FLAC audio track is missing"))?;
+        let params = track
+            .codec_params
+            .as_ref()
+            .and_then(|params| params.audio())
+            .ok_or_else(|| decode_error("FLAC audio parameters are missing"))?;
+        let channels = params
+            .channels
+            .as_ref()
+            .map(|channels| channels.count())
+            .filter(|count| (1..=8).contains(count))
+            .ok_or_else(|| decode_error("FLAC channel count is out of range"))?
+            as u16;
+        let sample_rate = params
+            .sample_rate
+            .filter(|rate| *rate > 0)
+            .ok_or_else(|| decode_error("FLAC sample rate is zero"))?;
+        let total_frames = track.num_frames;
+        let decoder =
+            codecs::FlacDecoder::try_new(params, &Default::default()).map_err(flac_error)?;
         Ok(Self {
-            source,
             reader,
-            block: Vec::new(),
+            decoder,
             pcm: Vec::new(),
             pcm_start: 0,
             pcm_frames: 0,
             position: 0,
-            sample_rate: info.sample_rate,
+            sample_rate,
             channels,
-            scale,
-            total_frames: info.samples,
+            total_frames,
         })
     }
 
-    /// Decode the next block into `pcm`; false at end of stream.
     fn fill_block(&mut self) -> Result<bool, AudioError> {
-        let buffer = std::mem::take(&mut self.block);
-        let block = match self.reader.blocks().read_next_or_eof(buffer) {
-            Ok(Some(block)) => block,
-            Ok(None) => return Ok(false),
-            Err(error) => return Err(AudioError::Decode(error.to_string())),
+        let Some(packet) = self.reader.next_packet().map_err(flac_error)? else {
+            return Ok(false);
         };
-        let channels = usize::from(self.channels);
-        if block.channels() as usize != channels {
-            return Err(decode_error("FLAC block changes channel count"));
+        let buffer = self.decoder.decode(&packet).map_err(flac_error)?;
+        if buffer.spec().rate() != self.sample_rate
+            || buffer.spec().channels().count() != usize::from(self.channels)
+        {
+            return Err(decode_error(
+                "FLAC block changes sample rate or channel count",
+            ));
         }
-        let frames = block.duration() as usize;
-        self.pcm.resize(frames * channels, 0.0);
-        for channel in 0..channels {
-            let samples = block.channel(channel as u32);
-            for (frame, sample) in samples.iter().enumerate() {
-                self.pcm[frame * channels + channel] = *sample as f32 * self.scale;
-            }
+        let frames = buffer.frames();
+        if frames == 0 {
+            return Err(decode_error("FLAC block has no audio frames"));
         }
-        self.block = block.into_buffer();
+        self.pcm.resize(buffer.samples_interleaved(), 0.0);
+        buffer.copy_to_slice_interleaved(&mut self.pcm);
         self.pcm_start = 0;
         self.pcm_frames = frames;
         Ok(true)
@@ -113,23 +130,42 @@ impl AudioDecoder for FlacDecoder {
         Ok(written)
     }
 
-    /// claxon exposes no seek: a backward seek reopens the stream at its first
-    /// frame and every seek then decodes forward to the target. The streaming
-    /// worker seeks on loop restarts and explicit repositioning only, so one
-    /// linear decode there costs less than maintaining a frame index over the
-    /// FLAC sync codes would.
     fn seek(&mut self, sample_position: u64) -> Result<u64, AudioError> {
-        let target = match self.total_frames {
-            Some(total) => sample_position.min(total),
-            None => sample_position,
-        };
-        if target < self.position {
-            self.reader = open(&self.source)?;
-            self.block.clear();
-            self.pcm_start = 0;
-            self.pcm_frames = 0;
-            self.position = 0;
+        let target = self
+            .total_frames
+            .map_or(sample_position, |total| sample_position.min(total));
+        if target >= self.position
+            && target - self.position <= (self.pcm_frames - self.pcm_start) as u64
+        {
+            self.pcm_start += (target - self.position) as usize;
+            self.position = target;
+            return Ok(target);
         }
+        // Seeking to EOF means finding the last packet and consuming its tail;
+        // the format reader seeks to packets containing samples, not past them.
+        let seek_sample = self
+            .total_frames
+            .map_or(target, |total| target.min(total.saturating_sub(1)));
+        let timestamp = i64::try_from(seek_sample)
+            .map_err(|_| decode_error("FLAC seek position is out of range"))?;
+        let seeked = self
+            .reader
+            .seek(
+                SeekMode::Accurate,
+                SeekTo::Timestamp {
+                    ts: Timestamp::new(timestamp),
+                    track_id: 0,
+                },
+            )
+            .map_err(flac_error)?;
+        let actual = u64::try_from(seeked.actual_ts.get())
+            .ok()
+            .filter(|actual| *actual <= target)
+            .ok_or_else(|| decode_error("FLAC seek skipped the requested sample"))?;
+        self.decoder.reset();
+        self.pcm_start = 0;
+        self.pcm_frames = 0;
+        self.position = actual;
         while self.position < target {
             if self.pcm_start == self.pcm_frames && !self.fill_block()? {
                 break;
@@ -145,11 +181,9 @@ impl AudioDecoder for FlacDecoder {
     fn total_frames(&self) -> Option<u64> {
         self.total_frames
     }
-
     fn sample_rate(&self) -> u32 {
         self.sample_rate
     }
-
     fn channels(&self) -> u16 {
         self.channels
     }

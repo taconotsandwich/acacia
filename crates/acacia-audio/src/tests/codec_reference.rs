@@ -23,12 +23,16 @@ fn ffmpeg(arguments: &[&str], output: &Path) {
 }
 
 fn write_signal(path: &Path, rate: u32, channels: u16) {
+    write_signal_with_depth(path, rate, channels, 16);
+}
+
+fn write_signal_with_depth(path: &Path, rate: u32, channels: u16, bits: u16) {
     let mut writer = hound::WavWriter::create(
         path,
         hound::WavSpec {
             channels,
             sample_rate: rate,
-            bits_per_sample: 16,
+            bits_per_sample: bits,
             sample_format: hound::SampleFormat::Int,
         },
     )
@@ -42,7 +46,7 @@ fn write_signal(path: &Path, rate: u32, channels: u16) {
                 * (0.45 * (std::f64::consts::TAU * frequency * time).sin()
                     + 0.15 * (std::f64::consts::TAU * (720.0 * time + 113.0 * time * time)).sin());
             writer
-                .write_sample((value * f64::from(i16::MAX)).round() as i16)
+                .write_sample((value * ((1u64 << (bits - 1)) - 1) as f64).round() as i32)
                 .unwrap();
         }
     }
@@ -150,8 +154,8 @@ fn opus_matches_libopus_across_rates_channels_frames_and_seeks() {
 }
 
 #[test]
-#[ignore = "seek contention measurement: generates long FLAC with ffmpeg; run on the build host"]
-fn measure_flac_seek_while_another_stream_plays() {
+#[ignore = "seek contention acceptance: generates long FLAC with ffmpeg; run on the build host"]
+fn flac_seek_does_not_starve_another_stream() {
     for (rate, channels) in [(48_000, 2), (96_000, 8), (192_000, 8)] {
         measure_flac_seek(rate, channels);
     }
@@ -236,9 +240,61 @@ fn measure_flac_seek(rate: u32, channels: u16) {
         std::thread::sleep(next_callback.saturating_duration_since(Instant::now()));
     }
     println!("FLAC_SEEK rate={rate} channels={channels} duration_ms={:.2} missing_frames={missing} max_consumer_gap_ms={:.2} reserve_ms=750", started.elapsed().as_secs_f64() * 1_000.0, max_gap.as_secs_f64() * 1_000.0);
+    assert_eq!(
+        missing, 0,
+        "FLAC seeking starved an unrelated playing stream"
+    );
     assert_eq!(diagnostics.snapshot().voices_rejected, 0);
     drop(reader);
     drop(monitor);
     drop(seeked);
     drop(driver);
+}
+
+#[test]
+#[ignore = "FLAC PCM reference acceptance: requires ffmpeg; run on the build host"]
+fn flac_matches_reference_across_depths_rates_channels_and_seeks() {
+    use crate::stream::flac::FlacDecoder;
+    let directory = tempfile::tempdir().unwrap();
+    for (rate, channels, bits) in [
+        (44_100, 1, 16),
+        (48_000, 2, 24),
+        (96_000, 6, 16),
+        (192_000, 8, 24),
+    ] {
+        let input = directory.path().join("input.wav");
+        let encoded = directory.path().join("encoded.flac");
+        let reference = directory.path().join("reference.f32");
+        write_signal_with_depth(&input, rate, channels, bits);
+        ffmpeg(&["-i", input.to_str().unwrap(), "-c:a", "flac"], &encoded);
+        ffmpeg(
+            &["-i", encoded.to_str().unwrap(), "-f", "f32le"],
+            &reference,
+        );
+        let expected = read_pcm(&reference);
+        let mut decoder = FlacDecoder::from_source(StreamSource::Path(encoded)).unwrap();
+        assert_eq!(decoder.sample_rate(), rate);
+        assert_eq!(decoder.channels(), channels);
+        let total = expected.len() / usize::from(channels);
+        assert_eq!(decoder.total_frames(), Some(total as u64));
+        let mut actual = vec![0.0; expected.len()];
+        assert_eq!(decoder.decode(&mut actual, total).unwrap(), total);
+        assert_eq!(
+            actual, expected,
+            "FLAC PCM differs at {rate} Hz, {channels} channels, {bits} bits"
+        );
+        for target in [0, 191, total / 2 + 37, total - 1023, 4096, 5, total] {
+            assert_eq!(decoder.seek(target as u64).unwrap(), target as u64);
+            let frames = decoder.decode(&mut actual, 997).unwrap();
+            assert_eq!(frames, 997.min(total - target));
+            let count = frames * usize::from(channels);
+            let start = target * usize::from(channels);
+            assert_eq!(
+                &actual[..count],
+                &expected[start..start + count],
+                "FLAC seek differs at {target}"
+            );
+        }
+        println!("FLAC_REFERENCE rate={rate} channels={channels} bits={bits} frames={total} pcm=exact seeks=7");
+    }
 }
