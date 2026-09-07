@@ -11,10 +11,7 @@ use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
 use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
-use acacia_ui_style::{
-    parse_container_condition, parse_media_condition, parse_style_rule, StyleParseError, StyleRule,
-    Stylesheet,
-};
+use acacia_ui_style::{parse_style_rule, StyleParseError, StyleRule, Stylesheet};
 
 use crate::compiled::{
     writable_text_slot, CompiledBindingKind, CompiledBindingTarget, CompiledNodeId,
@@ -351,18 +348,8 @@ fn compiled_stylesheet(compiled: &CompiledUiDocument) -> Stylesheet {
         .into_iter()
         .filter_map(|rule| {
             let selector = compiled.string(rule.selector);
-            let condition = match rule.condition {
-                Some(text) => Some(kept(
-                    selector,
-                    parse_media_condition(compiled.string(text)),
-                )?),
-                None => None,
-            };
-            let containers = rule
-                .containers
-                .iter()
-                .map(|&text| kept(selector, parse_container_condition(compiled.string(text))))
-                .collect::<Option<Vec<_>>>()?;
+            let condition = rule.condition.clone();
+            let containers = rule.containers.clone();
             let declarations = rule.declarations.clone();
             kept(
                 selector,

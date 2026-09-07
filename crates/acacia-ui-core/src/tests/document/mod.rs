@@ -3,7 +3,8 @@ use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_api::{merge_authoring_fragments, UiAuthoringDigest, UiBindingId};
 use acacia_ui_style::{
-    parse_inline_style, parse_stylesheet, CssProperty, MediaEnvironment, Viewport,
+    parse_container_condition, parse_inline_style, parse_media_condition, parse_stylesheet,
+    CssProperty, MediaEnvironment, Viewport,
 };
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
@@ -65,10 +66,6 @@ struct Fixture {
     parts: CompiledUiDocumentParts,
     owner: CompiledStringId,
     extension: CompiledStringId,
-    /// A media condition, in the canonical form a compiler writes.
-    condition: CompiledStringId,
-    /// A container condition, in that same form.
-    container: CompiledStringId,
     /// A binding name, interned in the document's own string table.
     binding: CompiledStringId,
 }
@@ -88,8 +85,6 @@ fn fixture() -> Fixture {
     let href = strings.intern("ui/theme.css");
     let owner = strings.intern("acacia-video");
     let extension = strings.intern("acacia-video.ui");
-    let condition = strings.intern(CONDITION);
-    let container = strings.intern(CONTAINER);
     let binding = strings.intern("tone");
 
     let parts = CompiledUiDocumentParts {
@@ -162,8 +157,6 @@ fn fixture() -> Fixture {
         parts,
         owner,
         extension,
-        condition,
-        container,
         binding,
     }
 }
@@ -285,7 +278,7 @@ fn compiled_rules_rebuild_the_stylesheet_the_author_wrote() {
 fn a_compiled_rule_is_rebuilt_under_the_condition_it_was_written_in() {
     let fixture = fixture();
     let mut parts = fixture.parts;
-    parts.rules[0].condition = Some(fixture.condition);
+    parts.rules[0].condition = Some(parse_media_condition(CONDITION).unwrap());
     let projected = UIDocument::from_compiled(&document(parts));
 
     let rule = &projected.stylesheets[0].rules[0];
@@ -306,7 +299,7 @@ fn a_compiled_rule_is_rebuilt_under_the_condition_it_was_written_in() {
 fn a_compiled_rule_is_rebuilt_under_the_container_it_was_written_in() {
     let fixture = fixture();
     let mut parts = fixture.parts;
-    parts.rules[0].containers = vec![fixture.container];
+    parts.rules[0].containers = vec![parse_container_condition(CONTAINER).unwrap()];
     let projected = UIDocument::from_compiled(&document(parts));
 
     let rule = &projected.stylesheets[0].rules[0];
@@ -318,32 +311,6 @@ fn a_compiled_rule_is_rebuilt_under_the_container_it_was_written_in() {
         [CONTAINER],
         "a stored container condition comes back asking what it was written with"
     );
-}
-
-#[test]
-fn a_compiled_rule_whose_container_cannot_be_read_is_dropped() {
-    let fixture = fixture();
-    let mut parts = fixture.parts;
-    // Any string in the table that is not a container query: a rule written
-    // inside a box is not one that applies outside every box, so a document
-    // whose bytes disagree with this grammar loses the rule.
-    parts.rules[0].containers = vec![parts.rules[0].selector];
-    let projected = UIDocument::from_compiled(&document(parts));
-
-    assert!(projected.stylesheets[0].rules.is_empty());
-}
-
-#[test]
-fn a_compiled_rule_whose_condition_cannot_be_read_is_dropped() {
-    let fixture = fixture();
-    let mut parts = fixture.parts;
-    // Any string in the table that is not a condition: a rule that says it
-    // applies somewhere is not a rule that applies everywhere, so a document
-    // whose bytes disagree with this grammar loses the rule.
-    parts.rules[0].condition = Some(parts.rules[0].selector);
-    let projected = UIDocument::from_compiled(&document(parts));
-
-    assert!(projected.stylesheets[0].rules.is_empty());
 }
 
 #[test]

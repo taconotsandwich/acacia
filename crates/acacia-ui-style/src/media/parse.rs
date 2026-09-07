@@ -27,7 +27,9 @@ pub(crate) fn media_condition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Medi
     while input.try_parse(|i| i.expect_comma()).is_ok() {
         queries.push(query(input)?);
     }
-    Ok(MediaCondition::new(Node::any(queries)))
+    let root = Node::any(queries);
+    root.validate(false).map_err(|_| ())?;
+    Ok(MediaCondition::new(root))
 }
 
 /// One query: a media type with an optional condition on it, or a condition.
@@ -84,10 +86,9 @@ pub(crate) fn container_condition<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<ContainerCondition, ()> {
     let name = input.try_parse(container_name).ok();
-    Ok(ContainerCondition::new(
-        name,
-        condition(input, Nesting::Container)?,
-    ))
+    let root = condition(input, Nesting::Container)?;
+    root.validate(true).map_err(|_| ())?;
+    Ok(ContainerCondition::new(name, root))
 }
 
 /// The container name a prelude may open with.

@@ -12,6 +12,7 @@
 //! name the query asks for; a query nothing above answers reaches nothing,
 //! because a question with no answer is not a yes.
 
+use serde::{Deserialize, Deserializer, Serialize};
 use std::fmt;
 
 use super::{MediaEnvironment, MediaFacts, Node};
@@ -57,10 +58,11 @@ impl QueryContainers for () {
 /// written as. A question about the inline axis is written back as the axis it
 /// measures, which on a runtime that lays every box out with its inline axis
 /// horizontal is `width`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ContainerCondition {
     name: Option<String>,
     root: Node,
+    #[serde(skip)]
     facts: MediaFacts,
 }
 
@@ -119,4 +121,24 @@ pub(crate) fn is_reserved_container_name(name: &str) -> bool {
     RESERVED
         .iter()
         .any(|reserved| name.eq_ignore_ascii_case(reserved))
+}
+
+impl<'de> Deserialize<'de> for ContainerCondition {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Data {
+            name: Option<String>,
+            root: Node,
+        }
+        let data = Data::deserialize(deserializer)?;
+        data.root.validate(true).map_err(serde::de::Error::custom)?;
+        if data
+            .name
+            .as_deref()
+            .is_some_and(|name| name.is_empty() || is_reserved_container_name(name))
+        {
+            return Err(serde::de::Error::custom("invalid container name"));
+        }
+        Ok(Self::new(data.name, data.root))
+    }
 }

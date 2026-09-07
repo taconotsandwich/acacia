@@ -358,12 +358,6 @@ impl Checker<'_> {
     fn styles(&self) -> Checked {
         for rule in &self.parts.rules {
             self.string(rule.selector)?;
-            if let Some(condition) = rule.condition {
-                self.string(condition)?;
-            }
-            for container in &rule.containers {
-                self.string(*container)?;
-            }
         }
         for keyframes in &self.parts.keyframes {
             self.string(keyframes.name)?;

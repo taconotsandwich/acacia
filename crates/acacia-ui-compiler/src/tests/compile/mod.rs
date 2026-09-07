@@ -255,13 +255,13 @@ fn a_media_block_compiles_its_condition_beside_every_rule_it_holds() {
     );
     let document = compile(markup).expect("the document compiles");
 
-    let rules: Vec<(&str, Option<&str>)> = document
+    let rules: Vec<(&str, Option<String>)> = document
         .rules()
         .iter()
         .map(|rule| {
             (
                 document.string(rule.selector),
-                rule.condition.map(|text| document.string(text)),
+                rule.condition.as_ref().map(ToString::to_string),
             )
         })
         .collect();
@@ -269,8 +269,8 @@ fn a_media_block_compiles_its_condition_beside_every_rule_it_holds() {
         rules,
         [
             (".panel", None),
-            (".panel", Some("(min-width: 640px)")),
-            (".wide", Some("(min-width: 640px)")),
+            (".panel", Some("(min-width: 640px)".to_owned())),
+            (".wide", Some("(min-width: 640px)".to_owned())),
         ],
         "every rule of a block carries the block's condition, written the way the runtime reads it back"
     );
@@ -287,17 +287,14 @@ fn a_container_block_compiles_its_condition_beside_every_rule_it_holds() {
     );
     let document = compile(markup).expect("the document compiles");
 
-    let rules: Vec<(&str, Option<&str>, Vec<&str>)> = document
+    let rules: Vec<(&str, Option<String>, Vec<String>)> = document
         .rules()
         .iter()
         .map(|rule| {
             (
                 document.string(rule.selector),
-                rule.condition.map(|text| document.string(text)),
-                rule.containers
-                    .iter()
-                    .map(|&text| document.string(text))
-                    .collect(),
+                rule.condition.as_ref().map(ToString::to_string),
+                rule.containers.iter().map(ToString::to_string).collect(),
             )
         })
         .collect();
@@ -305,8 +302,8 @@ fn a_container_block_compiles_its_condition_beside_every_rule_it_holds() {
         rules,
         [(
             ".panel",
-            Some("(min-width: 600px)"),
-            vec!["card (min-width: 640px)"],
+            Some("(min-width: 600px)".to_owned()),
+            vec!["card (min-width: 640px)".to_owned()],
         )],
         "a rule carries every block it stands inside, each written the way the runtime reads it back"
     );

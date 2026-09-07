@@ -17,15 +17,17 @@
 //! reads and answers those, so both kinds of condition share one grammar, one
 //! question tree and one evaluator.
 
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 use crate::units::{SafeArea, Side, Viewport};
 
 pub mod container;
 pub(crate) mod parse;
+mod serialized;
 
 /// What the reader points at the document with.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PointerKind {
     /// Nothing points: the document is driven by keys or a gamepad alone.
     None,
@@ -49,7 +51,7 @@ impl PointerKind {
 
 /// Whether the reader can hover over the document without committing to a
 /// press.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HoverKind {
     /// Nothing hovers: a press is the first thing an element hears about.
     None,
@@ -69,7 +71,7 @@ impl HoverKind {
 }
 
 /// Which way round the box the document is laid out in stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 enum Orientation {
     /// At least as tall as it is wide.
     Portrait,
@@ -195,12 +197,12 @@ bitflags::bitflags! {
 
 /// A compiled `@media` prelude: the questions it asks, and the facts they read.
 ///
-/// The text a condition is written back as is the text this parser reads, so a
-/// condition stored outside this crate — in a compiled document, say — comes
-/// back as the same questions it was written as.
-#[derive(Debug, Clone, PartialEq)]
+/// Serialization carries the question tree and reconstructs its dependencies.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(transparent)]
 pub struct MediaCondition {
     root: Node,
+    #[serde(skip)]
     facts: MediaFacts,
 }
 
@@ -250,7 +252,7 @@ impl fmt::Display for MediaCondition {
 /// answer yes and `print` the answer no, decided where the condition is read.
 /// Folding them there is also what keeps a constant out of the middle of a
 /// tree, so every combination writes itself back as CSS a reader can parse.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 enum Node {
     /// An answer that does not depend on the surface.
     Constant(bool),
@@ -377,7 +379,7 @@ impl fmt::Display for Enclosed<'_> {
 }
 
 /// What a feature's value is compared against.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 enum Bound {
     /// Written without a value, which asks whether the feature is worth
     /// anything at all.
@@ -414,7 +416,7 @@ impl Bound {
 }
 
 /// One media feature: what it asks about, and what it asks of it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 enum Feature {
     /// `width`, in layout pixels.
     Width(Bound),

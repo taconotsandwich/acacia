@@ -91,7 +91,7 @@ impl SafeArea {
 }
 
 /// One edge of the surface, which one safe-area inset is measured in from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Side {
     Top,
     Right,

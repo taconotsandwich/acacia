@@ -12,6 +12,8 @@ use super::{
 };
 use crate::authoring::core_authoring_fragment;
 
+mod conditions;
+
 const BODY: CompiledNodeId = CompiledNodeId::new(0);
 const LABEL: CompiledNodeId = CompiledNodeId::new(1);
 const TEXT: CompiledNodeId = CompiledNodeId::new(2);
@@ -314,44 +316,6 @@ fn every_node_carries_its_provenance() {
     assert_eq!(
         error(parts),
         CompiledUiDocumentError::SourceLineCountMismatch { nodes: 3, lines: 2 }
-    );
-}
-
-#[test]
-fn a_rule_condition_names_a_string_in_the_table() {
-    let mut parts = parts();
-    let condition = parts.strings.len() as u32;
-    parts.rules.push(super::CompiledStyleRule {
-        selector: super::CompiledStringId::new(0),
-        specificity: 0,
-        order: 0,
-        condition: Some(super::CompiledStringId::new(condition)),
-        containers: Vec::new(),
-        declarations: Vec::new(),
-    });
-
-    assert_eq!(
-        error(parts),
-        CompiledUiDocumentError::StringOutOfRange { id: condition }
-    );
-}
-
-#[test]
-fn a_rule_container_condition_names_a_string_in_the_table() {
-    let mut parts = parts();
-    let container = parts.strings.len() as u32;
-    parts.rules.push(super::CompiledStyleRule {
-        selector: super::CompiledStringId::new(0),
-        specificity: 0,
-        order: 0,
-        condition: None,
-        containers: vec![super::CompiledStringId::new(container)],
-        declarations: Vec::new(),
-    });
-
-    assert_eq!(
-        error(parts),
-        CompiledUiDocumentError::StringOutOfRange { id: container }
     );
 }
 

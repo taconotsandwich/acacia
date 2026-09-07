@@ -19,9 +19,7 @@ pub type CompiledDeclaration = acacia_ui_style::Declaration;
 /// computed, so the cascade orders them without recomputing anything. The
 /// selector is stored in canonical form, which is what the matcher reads when
 /// the document is loaded, and a rule written under `@media` or `@container`
-/// carries those conditions the same way: as the canonical text each condition
-/// writes itself as, read back by the same parser that read the authored
-/// prelude.
+/// carries their compiled question trees.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CompiledStyleRule {
     /// The rule's selector, in canonical form.
@@ -32,11 +30,10 @@ pub struct CompiledStyleRule {
     pub order: u32,
     /// The media condition the rule was written under, in canonical form, or
     /// `None` for a rule that applies to every surface.
-    pub condition: Option<CompiledStringId>,
+    pub condition: Option<acacia_ui_style::MediaCondition>,
     /// The container conditions the rule was written under, outermost first,
     /// in canonical form. Empty for a rule written under no `@container`.
-    #[serde(default)]
-    pub containers: Vec<CompiledStringId>,
+    pub containers: Vec<acacia_ui_style::ContainerCondition>,
     /// The rule's declarations, in authored order.
     pub declarations: Vec<CompiledDeclaration>,
 }
