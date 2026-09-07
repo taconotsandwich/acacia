@@ -50,7 +50,7 @@ pub struct UiItemBinding {
 }
 
 /// One element that projects a collection.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct UiCollectionView {
     /// The mounted element the records are projected into.
     pub element: u32,
@@ -60,6 +60,8 @@ pub struct UiCollectionView {
     pub name: String,
     /// Which of the document's templates each record is projected through.
     pub template: u32,
+    /// The compiled row extent and overscan policy.
+    pub layout: Option<crate::compiled::collection::CompiledListLayout>,
 }
 
 /// One record field the document's templates read.

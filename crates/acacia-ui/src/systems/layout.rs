@@ -19,6 +19,7 @@ use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 use super::style::{media_for_canvas, UiMediaPreferences};
 use super::{mark_canvas_layout_dirty, ui_frame_context};
 
+mod collections;
 mod viewport;
 mod visual_order;
 
@@ -84,6 +85,7 @@ pub fn ui_layout_system(world: &mut World) {
         loop {
             super::inline_layout::prepare_inline_layout_styles(state);
             visual_order::refresh_visual_order(state);
+            collections::prepare(state);
             compute_canvas_layout(state, font_system.as_deref_mut(), canvas_w, canvas_h);
             if let Some(font_system) = font_system.as_deref_mut() {
                 let max_passes = state.inline_layout.contexts.len() + 1;
@@ -96,7 +98,9 @@ pub fn ui_layout_system(world: &mut World) {
                     compute_canvas_layout(state, Some(font_system), canvas_w, canvas_h);
                 }
             }
-            if super::controls::split::settle(state) {
+            let split_changed = super::controls::split::settle(state);
+            let collection_changed = collections::settle(state);
+            if split_changed || collection_changed {
                 super::style::resolve_styles_for_canvas(state, media, time_secs);
                 continue;
             }

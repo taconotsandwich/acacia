@@ -110,6 +110,7 @@ impl ProjectedItem {
 /// The copies one view projects through, and which record holds each.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct UiProjection {
+    pub(crate) rows: super::virtual_list::VirtualRows,
     /// Every copy ever materialized for this view, in the order taken.
     pub(crate) items: Vec<ProjectedItem>,
     /// Which copy each key is projected through, in projected order.

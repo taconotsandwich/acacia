@@ -214,7 +214,14 @@ const SLOT_ATTRIBUTES: &[&str] = &["slot"];
 /// element repeats, the template it repeats, and the key that names each
 /// repetition. The key stands on the template's own root because it identifies
 /// one record, not the element the records are projected into.
-const COLLECTION_ATTRIBUTES: &[&str] = &["data-items", "data-item-template", "data-item-key"];
+const COLLECTION_ATTRIBUTES: &[&str] = &[
+    "data-items",
+    "data-item-template",
+    "data-item-key",
+    "item-height",
+    "estimated-item-height",
+    "overscan",
+];
 
 /// What the engine does with an authored element.
 ///
@@ -282,6 +289,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (COMPONENT_ELEMENTS, COMPONENT_SCENARIO),
         (SLOT_ELEMENTS, SLOT_SCENARIO),
         (TEMPLATE_ELEMENTS, COLLECTION_SCENARIO),
+        (&["list-view"][..], COLLECTION_SCENARIO),
     ];
     for (names, scenario) in elements {
         fragment = entries(fragment, UiAuthoringEntryKind::Element, names, scenario);

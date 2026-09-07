@@ -102,7 +102,7 @@ pub struct CompiledItemBinding {
 }
 
 /// One element that projects a collection.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CompiledCollectionView {
     /// The element `data-items` stands on.
     pub element: CompiledNodeId,
@@ -112,6 +112,36 @@ pub struct CompiledCollectionView {
     pub name: CompiledStringId,
     /// Which template each record is projected through.
     pub template: u32,
+    /// The row extent and overscan policy of a virtualized collection.
+    pub layout: Option<CompiledListLayout>,
+}
+
+/// How a collection measures rows before deciding which copies to mount.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum CompiledListLayout {
+    /// Every row occupies the same authored height.
+    Fixed { height: f32, overscan: u32 },
+    /// Rows begin at an estimate and retain their measured height by key.
+    Variable { estimate: f32, overscan: u32 },
+}
+
+impl CompiledListLayout {
+    pub fn estimate(self) -> f32 {
+        match self {
+            Self::Fixed { height, .. } => height,
+            Self::Variable { estimate, .. } => estimate,
+        }
+    }
+
+    pub fn overscan(self) -> usize {
+        match self {
+            Self::Fixed { overscan, .. } | Self::Variable { overscan, .. } => overscan as usize,
+        }
+    }
+
+    pub fn is_valid(self) -> bool {
+        self.estimate().is_finite() && self.estimate() > 0.0
+    }
 }
 
 /// One record field the document reads.

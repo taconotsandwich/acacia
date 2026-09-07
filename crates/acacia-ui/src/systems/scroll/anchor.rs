@@ -47,6 +47,9 @@ pub(crate) fn capture(state: &MountedUiInstance) -> Vec<ScrollAnchor> {
     let view = state.scroll_view();
     let mut anchors = Vec::new();
     for node in 0..state.node_count() as u32 {
+        if state.nodes[node as usize].virtual_extent.is_some() {
+            continue;
+        }
         let overflow = view.dom.style(node).overflow();
         if !overflow.x.scrolls() && !overflow.y.scrolls() {
             continue;

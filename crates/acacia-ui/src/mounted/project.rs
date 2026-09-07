@@ -126,7 +126,7 @@ impl MountedUiInstance {
 
     /// Project `records` into the view at `index`, reporting whether the tree
     /// changed shape and whether any binding wrote.
-    fn project_view(
+    pub(crate) fn project_view(
         &mut self,
         index: usize,
         element: u32,
@@ -137,6 +137,41 @@ impl MountedUiInstance {
             return (false, false);
         };
         let mut projection = std::mem::take(slot);
+        let previous_offsets = projection.rows.offsets.clone();
+        let indices = if let Some(layout) = self.document.collection_views[index].layout {
+            let node = &self.nodes[element as usize];
+            let viewport = node
+                .taffy_node
+                .map(|id| {
+                    let layout = self.layout_tree.layout(id);
+                    [layout.width, layout.height]
+                })
+                .unwrap_or([0.0, 0.0]);
+            let gap = match node.computed_style.row_gap {
+                acacia_ui_style::LengthPercentage::Px(px) => px.max(0.0),
+                acacia_ui_style::LengthPercentage::Percent(value) => {
+                    (value * viewport[1] / 100.0).max(0.0)
+                }
+            };
+            let offset =
+                projection
+                    .rows
+                    .sync(records, layout, gap, node.scroll_offset[1], viewport);
+            self.nodes[element as usize].scroll_offset[1] = offset;
+            self.nodes[element as usize].virtual_extent = Some(projection.rows.total());
+            projection.rows.indices.clone()
+        } else {
+            (0..records.len()).collect()
+        };
+        let visible: Vec<_> = indices
+            .iter()
+            .map(|&index| records[index].clone())
+            .collect();
+        let geometry_changed = previous_offsets != projection.rows.offsets;
+        if geometry_changed {
+            self.nodes[element as usize].mark(DirtyFlags::LAYOUT_DIRTY);
+        }
+        let records = visible.as_slice();
         let reassigned = projection
             .mounted
             .iter()
@@ -147,8 +182,8 @@ impl MountedUiInstance {
         if let Some(slot) = self.collections.projection_mut(index) {
             *slot = projection;
         }
-        let wrote = self.write_items(index, template, records);
-        (moved, wrote)
+        let wrote = self.write_items(index, template, records, &indices);
+        (moved, wrote || geometry_changed)
     }
 
     /// Decide which copy each record is projected through.
@@ -264,6 +299,7 @@ impl MountedUiInstance {
         view: usize,
         template: &UiItemTemplate,
         records: &[UiCollectionRecord],
+        indices: &[usize],
     ) -> bool {
         let mut wrote = false;
         for (position, record) in records.iter().enumerate() {
@@ -276,7 +312,7 @@ impl MountedUiInstance {
             };
             let root = projection.items[item].root;
             for (index, binding) in template.bindings.iter().enumerate() {
-                let Some(value) = item_value(binding, record, position) else {
+                let Some(value) = item_value(binding, record, indices[position]) else {
                     continue;
                 };
                 let previous = self
@@ -314,7 +350,12 @@ impl MountedUiInstance {
     /// derived boxes, the visual order, the shaping and geometry caches --
     /// goes with it, and every node is left to be resolved, laid out and
     /// painted again.
-    fn rebuild_layout_scaffold(&mut self) {
+    pub(crate) fn rebuild_layout_scaffold(&mut self) {
+        for index in 0..self.document.collection_views.len() {
+            if let Some(projection) = self.collections.projection_mut(index) {
+                projection.rows.spacer = None;
+            }
+        }
         self.generated.clear();
         self.layout_tree = LayoutTree::new();
         for index in 0..self.nodes.len() {

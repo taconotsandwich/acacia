@@ -35,6 +35,7 @@ include!("text_input_variants.rs");
 include!("scrolling.rs");
 include!("scrollbars.rs");
 include!("scroll_anchoring.rs");
+mod virtual_list;
 include!("scroll_into_view.rs");
 include!("overflow.rs");
 include!("clip_tree.rs");

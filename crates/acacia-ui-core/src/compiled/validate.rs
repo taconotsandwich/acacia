@@ -245,6 +245,11 @@ impl Checker<'_> {
             }
         }
         for view in &self.parts.collection_views {
+            if view.layout.is_some_and(|layout| !layout.is_valid()) {
+                return Err(CompiledUiDocumentError::InvalidCollectionLayout {
+                    node: view.element.index(),
+                });
+            }
             self.element(view.element)?;
             self.string(view.name)?;
             self.template(view.template)?;

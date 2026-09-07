@@ -22,6 +22,7 @@ mod recycle;
 mod select;
 mod selection;
 mod values;
+pub(crate) mod virtual_list;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;

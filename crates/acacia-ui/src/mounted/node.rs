@@ -25,6 +25,8 @@ pub struct MountedNode {
     pub taffy_node: Option<taffy::NodeId>,
     /// How far this node has scrolled its own content.
     pub scroll_offset: [f32; 2],
+    /// Full derived row extent, including rows outside the mounted viewport.
+    pub(crate) virtual_extent: Option<f32>,
     /// The box a `@container` rule written under this node reads, as the last
     /// layout measured it, or `None` while this node is not a query container.
     pub container: Option<acacia_ui_style::ContainerBox>,
@@ -101,6 +103,7 @@ impl MountedNode {
             computed_style: ComputedStyle::default(),
             taffy_node: None,
             scroll_offset: [0.0, 0.0],
+            virtual_extent: None,
             container: None,
             values: Vec::new(),
             text: None,

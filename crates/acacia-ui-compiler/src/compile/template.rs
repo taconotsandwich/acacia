@@ -263,12 +263,59 @@ impl DocumentBuilder<'_> {
             );
             return;
         }
+        let layout = self.collection_layout(element, range);
         self.collection_views.push(CompiledCollectionView {
             element: id,
             collection,
             name,
             template: position,
+            layout,
         });
+    }
+
+    fn collection_layout(
+        &mut self,
+        element: &UiSourceElement,
+        range: UiSourceRange,
+    ) -> Option<acacia_ui_core::compiled::collection::CompiledListLayout> {
+        use acacia_ui_core::compiled::collection::CompiledListLayout;
+        let attributes = ["item-height", "estimated-item-height", "overscan"];
+        if element.tag != "list-view" {
+            if attributes
+                .iter()
+                .any(|name| element.attribute(name).is_some())
+            {
+                self.error(range, UiCompileErrorKind::InvalidListLayout);
+            }
+            return None;
+        }
+        let values = attributes.map(|name| {
+            element
+                .attribute(name)
+                .map(|value| self.substitute(value, range))
+        });
+        let parsed = (|| {
+            if values[0].is_some() && values[1].is_some() {
+                return None;
+            }
+            let overscan = values[2].as_deref().unwrap_or("2").parse::<u32>().ok()?;
+            let layout = if let Some(height) = &values[0] {
+                CompiledListLayout::Fixed {
+                    height: height.parse().ok()?,
+                    overscan,
+                }
+            } else {
+                CompiledListLayout::Variable {
+                    estimate: values[1].as_deref().unwrap_or("24").parse().ok()?,
+                    overscan,
+                }
+            };
+            layout.is_valid().then_some(layout)
+        })();
+        if parsed.is_none() {
+            self.error(range, UiCompileErrorKind::InvalidListLayout);
+        }
+        parsed
     }
 
     /// The field `name` names, declaring it when nothing has read it yet.

@@ -12,6 +12,8 @@ pub enum CompiledUiDocumentError {
         "compiled ui document: binding target '{target}' on node {node} cannot carry this value"
     )]
     InvalidBindingTarget { node: u32, target: String },
+    #[error("compiled ui document: invalid collection layout at node {node}")]
+    InvalidCollectionLayout { node: u32 },
     #[error("compiled ui document: {0}")]
     Decode(String),
     #[error("compiled ui document: schema version {found}, expected {expected}")]

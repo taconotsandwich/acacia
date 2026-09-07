@@ -19,6 +19,42 @@ const ROW: &str = "<ui-template name=\"row\">\
 const LIST: &str = "<div data-items=\"rows\" data-item-template=\"row\"></div>";
 
 #[test]
+fn virtual_list_configuration_is_typed_and_rejects_invalid_extents() {
+    use acacia_ui_core::compiled::collection::CompiledListLayout;
+    let markup = |attributes: &str| {
+        document(
+            ROW,
+            &format!(
+        "<list-view data-items=\"rows\" data-item-template=\"row\" {attributes}></list-view>"),
+        )
+    };
+    let compiled = compile(&markup("item-height=\"32\" overscan=\"3\"")).unwrap();
+    assert_eq!(
+        compiled.collection_views()[0].layout,
+        Some(CompiledListLayout::Fixed {
+            height: 32.0,
+            overscan: 3
+        })
+    );
+    assert_eq!(
+        CompiledUiDocument::from_bytes(&compiled.to_bytes())
+            .unwrap()
+            .collection_views(),
+        compiled.collection_views()
+    );
+    for attributes in [
+        "item-height=\"0\"",
+        "item-height=\"NaN\"",
+        "item-height=\"-3\"",
+        "estimated-item-height=\"inf\"",
+        "overscan=\"-1\"",
+        "item-height=\"20\" estimated-item-height=\"30\"",
+    ] {
+        assert!(compile(&markup(attributes)).is_err(), "{attributes}");
+    }
+}
+
+#[test]
 fn template_local_ids_are_scoped_to_their_definition() {
     let compiled = compile(&document(
         "<ui-template name=\"a\"><div data-item-key=\"$key\" data-acacia-id=\"row\"></div></ui-template><ui-template name=\"b\"><div data-item-key=\"$key\" data-acacia-id=\"row\"></div></ui-template>",
