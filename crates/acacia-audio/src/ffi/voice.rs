@@ -2,14 +2,17 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 
-use crate::{AudioState, Fade, VoiceId, VoiceState};
+use crate::{AudioState, VoiceId, VoiceState};
 
 use super::status_from_audio_error;
 
 #[no_mangle]
-pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32, shape: u8) -> StatusCode {
     with_audio_state_mut(|state| {
-        state.stop(VoiceId(voice_id), Fade::linear(fade_ms as f32 / 1_000.0))
+        state.stop(
+            VoiceId(voice_id),
+            super::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+        )
     })
 }
 
@@ -24,8 +27,19 @@ pub extern "C" fn acacia_audio_voice_resume(voice_id: u32) -> StatusCode {
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_audio_voice_set_volume(voice_id: u32, volume: f32) -> StatusCode {
-    with_audio_state_mut(|state| state.set_volume(VoiceId(voice_id), volume, Fade::NONE))
+pub extern "C" fn acacia_audio_voice_set_volume(
+    voice_id: u32,
+    volume: f32,
+    fade_ms: u32,
+    shape: u8,
+) -> StatusCode {
+    with_audio_state_mut(|state| {
+        state.set_volume(
+            VoiceId(voice_id),
+            volume,
+            super::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+        )
+    })
 }
 
 #[no_mangle]

@@ -188,7 +188,10 @@ pub(super) unsafe fn audio_source_play<D: AudioSourceFfiDomain>(
         };
         let position = D::position(world, e);
         let mut resolved =
-            unsafe { resolve_play_options(options, Some(&component_defaults), true) };
+            match unsafe { resolve_play_options(options, Some(&component_defaults), true) } {
+                Ok(options) => options,
+                Err(error) => return status_from_audio_error(error),
+            };
         resolved.placement = Some(D::placement(position));
 
         match world.resource_mut::<AudioState>().play(&clip, &resolved) {

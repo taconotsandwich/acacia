@@ -76,8 +76,11 @@ internal static class AudioGuards
         return (uint)milliseconds;
     }
 
-    internal static void RequireFade(AudioFade fade, string name) =>
+    internal static void RequireFade(AudioFade fade, string name)
+    {
         _ = SecondsToMilliseconds(fade.Seconds, name);
+        EnumGuards.ThrowIfUndefined(fade.Shape, name);
+    }
 
     internal static AudioAttenuation RequireAttenuation(AudioAttenuation attenuation, string name)
     {

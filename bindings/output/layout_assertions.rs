@@ -237,6 +237,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, loop_enabled) == 24);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, priority) == 25);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, attenuation_mode) == 26);
+    assert!(std::mem::offset_of!(FfiAudioPlayOptions, fade_in_shape) == 27);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, fade_in_seconds) == 28);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, attenuation_min_distance) == 32);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, attenuation_max_distance) == 36);

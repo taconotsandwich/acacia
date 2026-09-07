@@ -228,6 +228,20 @@ public class AudioApiTests
     }
 
     [Fact]
+    public void FadeShapes_MarshalAndRejectUndefinedValues()
+    {
+        AudioFade[] fades = [AudioFade.Linear(0.25f), AudioFade.EaseIn(0.25f), AudioFade.EaseOut(0.25f), AudioFade.SCurve(0.25f)];
+        for (int index = 0; index < fades.Length; index++)
+        {
+            FfiAudioPlayOptions options = FfiAudioPlayOptions.From(new AudioPlayOptions { FadeIn = fades[index] });
+            Assert.Equal((byte)index, options.FadeInShape);
+            Assert.Equal(0.25f, options.FadeInSeconds);
+            Assert.Equal((uint)FfiAudioPlayOptionFlags.FadeIn, options.Flags);
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { FadeIn = new AudioFade { Shape = (FadeShape)255 } }));
+    }
+
+    [Fact]
     public void FfiAudioPlayOptions_LayoutIsStable()
     {
         Assert.Equal(40, Marshal.SizeOf<FfiAudioPlayOptions>());
@@ -240,6 +254,7 @@ public class AudioApiTests
         Assert.Equal(24, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.LoopEnabled)).ToInt32());
         Assert.Equal(25, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Priority)).ToInt32());
         Assert.Equal(26, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.AttenuationMode)).ToInt32());
+        Assert.Equal(27, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.FadeInShape)).ToInt32());
         Assert.Equal(28, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.FadeInSeconds)).ToInt32());
         Assert.Equal(32, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.AttenuationMinDistance)).ToInt32());
         Assert.Equal(36, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.AttenuationMaxDistance)).ToInt32());

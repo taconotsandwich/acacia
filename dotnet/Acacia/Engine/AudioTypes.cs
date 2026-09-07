@@ -64,20 +64,35 @@ public enum AudioAttenuationMode : byte
     Logarithmic = 3,
 }
 
-/// <summary>Linear fade duration.</summary>
+public enum FadeShape : byte
+{
+    Linear,
+    EaseIn,
+    EaseOut,
+    SCurve,
+}
+
+/// <summary>Fade duration and curve.</summary>
 public readonly record struct AudioFade
 {
     /// <summary>Fade duration in seconds.</summary>
     public float Seconds { get; init; }
+    public FadeShape Shape { get; init; }
 
     public static AudioFade Immediate => default;
 
-    public static AudioFade Linear(float seconds)
+    public static AudioFade Linear(float seconds) => Create(seconds, FadeShape.Linear);
+    public static AudioFade EaseIn(float seconds) => Create(seconds, FadeShape.EaseIn);
+    public static AudioFade EaseOut(float seconds) => Create(seconds, FadeShape.EaseOut);
+    public static AudioFade SCurve(float seconds) => Create(seconds, FadeShape.SCurve);
+
+    private static AudioFade Create(float seconds, FadeShape shape)
     {
-        AudioGuards.RequireFade(new AudioFade { Seconds = seconds }, nameof(seconds));
+        AudioGuards.RequireFade(new AudioFade { Seconds = seconds, Shape = shape }, nameof(seconds));
         return new AudioFade
         {
             Seconds = seconds,
+            Shape = shape,
         };
     }
 }
@@ -164,6 +179,7 @@ internal struct FfiAudioPlayOptions
     public byte LoopEnabled;
     public byte Priority;
     public byte AttenuationMode;
+    public byte FadeInShape;
     public float FadeInSeconds;
     public float AttenuationMinDistance;
     public float AttenuationMaxDistance;
@@ -221,6 +237,7 @@ internal struct FfiAudioPlayOptions
         {
             flags |= FfiAudioPlayOptionFlags.FadeIn;
             ffi.FadeInSeconds = fadeIn.Seconds;
+            ffi.FadeInShape = (byte)fadeIn.Shape;
         }
 
         if (options.Attenuation is { } attenuation)

@@ -1,5 +1,5 @@
 use super::{status_from_audio_error, FFI_ERROR_BOOL};
-use crate::{AudioError, AudioMixer, BusId, Fade};
+use crate::{AudioError, AudioMixer, BusId};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
 use acacia_scripting_core::StatusCode;
@@ -30,8 +30,19 @@ fn read_bus<T>(bus: u32, read: impl FnOnce(&crate::mixer::control::BusControl) -
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_audio_mixer_set_bus_volume(bus_id: u32, volume: f32) -> StatusCode {
-    mutate(|mixer| mixer.set_bus_volume(BusId(bus_id), volume, Fade::NONE))
+pub extern "C" fn acacia_audio_mixer_set_bus_volume(
+    bus_id: u32,
+    volume: f32,
+    fade_ms: u32,
+    shape: u8,
+) -> StatusCode {
+    mutate(|mixer| {
+        mixer.set_bus_volume(
+            BusId(bus_id),
+            volume,
+            super::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+        )
+    })
 }
 
 #[no_mangle]

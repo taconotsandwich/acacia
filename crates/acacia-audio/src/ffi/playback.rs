@@ -36,7 +36,10 @@ pub unsafe extern "C" fn acacia_audio_play(
     };
 
     match with_world_mut(|world| {
-        let resolved = unsafe { resolve_play_options(options, None, false) };
+        let resolved = match unsafe { resolve_play_options(options, None, false) } {
+            Ok(options) => options,
+            Err(error) => return status_from_audio_error(error),
+        };
         match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {
                 unsafe { *out_voice_id = voice_id.0 };
@@ -70,7 +73,10 @@ fn play_spatial_audio_at(
     };
 
     match with_world_mut(|world| {
-        let mut resolved = unsafe { resolve_play_options(options, None, true) };
+        let mut resolved = match unsafe { resolve_play_options(options, None, true) } {
+            Ok(options) => options,
+            Err(error) => return status_from_audio_error(error),
+        };
         resolved.placement = Some(placement);
         match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {

@@ -22,6 +22,7 @@ pub struct FfiAudioPlayOptions {
     pub loop_enabled: u8,
     pub priority: u8,
     pub attenuation_mode: u8,
+    pub fade_in_shape: u8,
     pub fade_in_seconds: f32,
     pub attenuation_min_distance: f32,
     pub attenuation_max_distance: f32,
@@ -31,7 +32,7 @@ pub(crate) unsafe fn resolve_play_options(
     options: *const FfiAudioPlayOptions,
     defaults: Option<&AudioSourceSettings>,
     force_spatial: bool,
-) -> PlayOptions {
+) -> Result<PlayOptions, crate::AudioError> {
     let mut resolved = PlayOptions::default();
     if let Some(defaults) = defaults {
         resolved.bus = defaults.bus;
@@ -55,7 +56,7 @@ pub(crate) unsafe fn resolve_play_options(
     }
 
     if options.is_null() {
-        return resolved;
+        return Ok(resolved);
     }
 
     let ffi = *options;
@@ -98,16 +99,28 @@ pub(crate) unsafe fn resolve_play_options(
         });
     }
     if ffi.flags & PLAY_OPT_FADE_IN != 0 {
-        resolved.fade_in = Fade::linear(
-            if ffi.fade_in_seconds.is_finite() && ffi.fade_in_seconds > 0.0 {
-                ffi.fade_in_seconds
-            } else {
-                0.0
-            },
-        );
+        resolved.fade_in = resolve_fade(ffi.fade_in_seconds, ffi.fade_in_shape)?;
     }
 
-    resolved
+    Ok(resolved)
+}
+
+pub(super) fn resolve_fade(seconds: f32, shape: u8) -> Result<Fade, crate::AudioError> {
+    let shape = match shape {
+        0 => crate::FadeShape::Linear,
+        1 => crate::FadeShape::EaseIn,
+        2 => crate::FadeShape::EaseOut,
+        3 => crate::FadeShape::SCurve,
+        _ => {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "fade shape",
+                reason: "must be in 0..=3",
+            })
+        }
+    };
+    let fade = Fade { seconds, shape };
+    fade.validate()?;
+    Ok(fade)
 }
 
 fn attenuation_model_from_u8(value: u8) -> AttenuationModel {
@@ -117,5 +130,31 @@ fn attenuation_model_from_u8(value: u8) -> AttenuationModel {
         2 => AttenuationModel::InverseSquared,
         3 => AttenuationModel::Logarithmic,
         _ => AttenuationModel::InverseSquared,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn authored_fade_shape_crosses_play_options_and_invalid_values_fail() {
+        let mut options = FfiAudioPlayOptions {
+            flags: PLAY_OPT_FADE_IN,
+            fade_in_shape: 3,
+            fade_in_seconds: 0.25,
+            ..Default::default()
+        };
+        assert_eq!(
+            unsafe { resolve_play_options(&options, None, false) }
+                .unwrap()
+                .fade_in,
+            Fade::s_curve(0.25)
+        );
+        options.fade_in_shape = 255;
+        assert!(unsafe { resolve_play_options(&options, None, false) }.is_err());
+        options.fade_in_shape = 0;
+        options.fade_in_seconds = f32::NAN;
+        assert!(unsafe { resolve_play_options(&options, None, false) }.is_err());
     }
 }

@@ -17,13 +17,16 @@ public sealed class AudioBus : IEquatable<AudioBus>
             AudioGuards.RequireNonNegative(volume, nameof(Volume));
             return volume;
         }
-        set
-        {
-            AudioGuards.RequireNonNegative(value, nameof(value));
-            StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_volume(Id.Value, value);
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio bus volume change failed", status));
-        }
+        set => FadeVolumeTo(value, AudioFade.Immediate);
+    }
+
+    public void FadeVolumeTo(float volume, AudioFade fade)
+    {
+        AudioGuards.RequireNonNegative(volume, nameof(volume));
+        AudioGuards.RequireFade(fade, nameof(fade));
+        StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_volume(Id.Value, volume, AudioVoice.SecondsToMilliseconds(fade.Seconds), (byte)fade.Shape);
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Audio bus volume change failed", status));
     }
 
     /// <summary>Bus volume in decibels. Values at or below -80 dB are silent.</summary>

@@ -39,14 +39,14 @@ fn virtual_voice(volume: f32, pitch: f32) -> VirtualVoice {
 fn voice_stop_sends_command() {
     let (mut world, rx) = voice_world();
     set_world_ptr(&mut world as *mut World);
-    let status = acacia_audio_voice_stop(42, 100);
+    let status = acacia_audio_voice_stop(42, 100, 2);
     assert_eq!(status, StatusCode::Ok);
     let cmd = rx.try_recv().unwrap();
     let AudioCommand::StopVoice { voice_id, fade } = cmd else {
         panic!("expected StopVoice command");
     };
     assert_eq!(voice_id, VoiceId(42));
-    assert_eq!(fade, Fade::linear(0.1));
+    assert_eq!(fade, Fade::ease_out(0.1));
     clear_world_ptr();
 }
 
@@ -86,7 +86,7 @@ fn voice_resume_sends_command() {
 fn voice_set_volume_sends_command() {
     let (mut world, rx) = voice_world();
     set_world_ptr(&mut world as *mut World);
-    let status = acacia_audio_voice_set_volume(5, 0.75);
+    let status = acacia_audio_voice_set_volume(5, 0.75, 200, 1);
     assert_eq!(status, StatusCode::Ok);
     let cmd = rx.try_recv().unwrap();
     let AudioCommand::SetVoiceVolume {
@@ -99,7 +99,7 @@ fn voice_set_volume_sends_command() {
     };
     assert_eq!(voice_id, VoiceId(5));
     assert!((volume - 0.75).abs() < f32::EPSILON);
-    assert_eq!(fade, Fade::NONE);
+    assert_eq!(fade, Fade::ease_in(0.2));
     clear_world_ptr();
 }
 
@@ -146,7 +146,7 @@ fn voice_is_finished_active_returns_false() {
 #[test]
 fn no_world_voice_stop_returns_error() {
     clear_world_ptr();
-    assert_eq!(acacia_audio_voice_stop(1, 0), StatusCode::InternalError);
+    assert_eq!(acacia_audio_voice_stop(1, 0, 0), StatusCode::InternalError);
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn disconnected_queue_returns_pool_full() {
 
     set_world_ptr(&mut world as *mut World);
 
-    let status = acacia_audio_voice_stop(1, 0);
+    let status = acacia_audio_voice_stop(1, 0, 0);
     assert_eq!(status, StatusCode::PoolFull);
 
     let status = acacia_audio_voice_pause(1);
@@ -202,7 +202,7 @@ fn disconnected_queue_returns_pool_full() {
     let status = acacia_audio_voice_resume(1);
     assert_eq!(status, StatusCode::PoolFull);
 
-    let status = acacia_audio_voice_set_volume(1, 0.5);
+    let status = acacia_audio_voice_set_volume(1, 0.5, 0, 0);
     assert_eq!(status, StatusCode::PoolFull);
 
     let status = acacia_audio_voice_set_pitch(1, 1.5);

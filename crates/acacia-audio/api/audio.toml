@@ -50,6 +50,7 @@ returns = "StatusCode"
 params = [
     { name = "voice_id", type = "u32" },
     { name = "fade_ms", type = "u32" },
+    { name = "shape", type = "u8" },
 ]
 doc = "Stop a voice with optional fade-out."
 
@@ -71,6 +72,8 @@ returns = "StatusCode"
 params = [
     { name = "voice_id", type = "u32" },
     { name = "volume", type = "f32" },
+    { name = "fade_ms", type = "u32" },
+    { name = "shape", type = "u8" },
 ]
 doc = "Set voice volume."
 
@@ -109,6 +112,8 @@ returns = "StatusCode"
 params = [
     { name = "bus_id", type = "u32" },
     { name = "volume", type = "f32" },
+    { name = "fade_ms", type = "u32" },
+    { name = "shape", type = "u8" },
 ]
 doc = "Set the volume of a bus."
 

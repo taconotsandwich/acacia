@@ -2541,18 +2541,18 @@ internal static partial class NativeMethods
     /// <summary>Stop a voice with optional fade-out.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_voice_stop_native(uint voice_id, uint fade_ms);
+    private static partial StatusCode acacia_audio_voice_stop_native(uint voice_id, uint fade_ms, byte shape);
 
-    internal static StatusCode acacia_audio_voice_stop(uint voice_id, uint fade_ms)
+    internal static StatusCode acacia_audio_voice_stop(uint voice_id, uint fade_ms, byte shape)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_voice_stop_native(voice_id, fade_ms);
+            return acacia_audio_voice_stop_native(voice_id, fade_ms, shape);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_voice_stop_native(voice_id, fade_ms);
+            return acacia_audio_voice_stop_native(voice_id, fade_ms, shape);
         }
         finally
         {
@@ -2613,18 +2613,18 @@ internal static partial class NativeMethods
     /// <summary>Set voice volume.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_voice_set_volume_native(uint voice_id, float volume);
+    private static partial StatusCode acacia_audio_voice_set_volume_native(uint voice_id, float volume, uint fade_ms, byte shape);
 
-    internal static StatusCode acacia_audio_voice_set_volume(uint voice_id, float volume)
+    internal static StatusCode acacia_audio_voice_set_volume(uint voice_id, float volume, uint fade_ms, byte shape)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_voice_set_volume_native(voice_id, volume);
+            return acacia_audio_voice_set_volume_native(voice_id, volume, fade_ms, shape);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_voice_set_volume_native(voice_id, volume);
+            return acacia_audio_voice_set_volume_native(voice_id, volume, fade_ms, shape);
         }
         finally
         {
@@ -2733,18 +2733,18 @@ internal static partial class NativeMethods
     /// <summary>Set the volume of a bus.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_set_bus_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_mixer_set_bus_volume_native(uint bus_id, float volume);
+    private static partial StatusCode acacia_audio_mixer_set_bus_volume_native(uint bus_id, float volume, uint fade_ms, byte shape);
 
-    internal static StatusCode acacia_audio_mixer_set_bus_volume(uint bus_id, float volume)
+    internal static StatusCode acacia_audio_mixer_set_bus_volume(uint bus_id, float volume, uint fade_ms, byte shape)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_mixer_set_bus_volume_native(bus_id, volume);
+            return acacia_audio_mixer_set_bus_volume_native(bus_id, volume, fade_ms, shape);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_mixer_set_bus_volume_native(bus_id, volume);
+            return acacia_audio_mixer_set_bus_volume_native(bus_id, volume, fade_ms, shape);
         }
         finally
         {
