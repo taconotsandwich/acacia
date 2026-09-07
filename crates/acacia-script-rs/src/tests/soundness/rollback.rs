@@ -32,9 +32,9 @@ const PANICKING_HOOK: &str = "test_game::PanickingAttachHook";
 
 thread_local! {
     /// The prototype `Instantiator::awake` clones, staged by each test.
-    static PROTOTYPE: Cell<Option<Entity>> = Cell::new(None);
+    static PROTOTYPE: Cell<Option<Entity>> = const { Cell::new(None) };
     /// The clone root the last `Instantiator::awake` reserved.
-    static RESERVED_ROOT: Cell<Option<Entity>> = Cell::new(None);
+    static RESERVED_ROOT: Cell<Option<Entity>> = const { Cell::new(None) };
 }
 
 /// Reserves a recursive clone of the staged prototype, then panics.

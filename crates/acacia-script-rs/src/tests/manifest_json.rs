@@ -107,16 +107,17 @@ fn canonical_document_sorts_scripts_and_object_keys() {
 /// document instead of loading the plugin.
 #[test]
 fn a_parsed_document_projects_the_node_reference_fields() {
-    let mut scripts = Vec::new();
-    scripts.push(script_json(
-        "fixture::Alpha",
-        &[
-            ("target", "node_ref"),
-            ("speed", "f32"),
-            ("owner", "node_ref"),
-        ],
-    ));
-    scripts.push(script_json("fixture::Zulu", &[("label", "string")]));
+    let scripts = vec![
+        script_json(
+            "fixture::Alpha",
+            &[
+                ("target", "node_ref"),
+                ("speed", "f32"),
+                ("owner", "node_ref"),
+            ],
+        ),
+        script_json("fixture::Zulu", &[("label", "string")]),
+    ];
     let document = ScriptManifestJson {
         schema: SCRIPT_MANIFEST_JSON_SCHEMA,
         abi_revision: SCRIPT_ABI_REVISION,

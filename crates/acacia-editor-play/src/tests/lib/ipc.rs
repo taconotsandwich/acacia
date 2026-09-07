@@ -354,7 +354,8 @@ fn navmesh_bake_request_round_trips_geometry_and_parameters() {
 
 #[test]
 fn argumentless_requests_round_trip_to_their_own_variant() {
-    let cases: [(Request, fn(&Request) -> bool); 7] = [
+    type RequestCase = (Request, fn(&Request) -> bool);
+    let cases: [RequestCase; 7] = [
         (Request::Exit, |request| matches!(request, Request::Exit)),
         (Request::Snapshot, |request| {
             matches!(request, Request::Snapshot)

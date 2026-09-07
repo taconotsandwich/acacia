@@ -83,9 +83,7 @@ impl DeserializeFields for Demo {
 /// Run the thunk over `Demo` and return `(status, instance)`.
 fn run_thunk(payload: &[u8]) -> (DeserializeStatus, Demo) {
     let mut demo = Demo::default();
-    // SAFETY: `demo` is a live, initialized `Demo`; `payload` is valid for its
-    // length; the pointer is not aliased for the duration of the call.
-    let status = field_deserialize_thunk::<Demo>(&mut demo, payload.as_ref());
+    let status = field_deserialize_thunk::<Demo>(&mut demo, payload);
     (status, demo)
 }
 
