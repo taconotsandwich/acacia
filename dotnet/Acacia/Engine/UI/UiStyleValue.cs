@@ -52,12 +52,7 @@ public enum UiLengthPercentageUnit : uint
 /// kind. This is the value the engine's own property registry reads, so a
 /// style write composes no CSS and the engine parses none.
 /// </summary>
-/// <remarks>
-/// Every payload a style longhand accepts today fits in sixteen bytes, which
-/// is what this carries; the record on the wire is
-/// <see cref="ByteLength"/> bytes with its tail zeroed.
-/// </remarks>
-public readonly struct UiStyleValue
+public readonly partial struct UiStyleValue
 {
     /// <summary>Byte length of the wire record.</summary>
     public const int ByteLength = 112;
@@ -65,15 +60,29 @@ public readonly struct UiStyleValue
     /// <summary>Where the payload starts in the wire record.</summary>
     private const int PayloadOffset = 8;
 
-    private readonly ulong _low;
-    private readonly ulong _high;
+    private readonly byte[]? _payload;
+    private readonly byte[]? _arena;
 
     private UiStyleValue(UiStyleValueKind kind, ulong low, ulong high)
     {
         Kind = kind;
-        _low = low;
-        _high = high;
+        _payload = new byte[16];
+        BinaryPrimitives.WriteUInt64LittleEndian(_payload, low);
+        BinaryPrimitives.WriteUInt64LittleEndian(_payload.AsSpan(8), high);
+        _arena = null;
     }
+
+    private UiStyleValue(UiStyleValueKind kind, byte[] payload, byte[]? arena = null)
+    {
+        Kind = kind;
+        _payload = payload;
+        _arena = arena;
+    }
+
+    public int ArenaByteLength => _arena?.Length ?? 0;
+    internal ReadOnlySpan<byte> Arena => _arena;
+
+    public void WriteArenaTo(Span<byte> destination) => Arena.CopyTo(destination);
 
     /// <summary>Which payload this value carries.</summary>
     public UiStyleValueKind Kind { get; }
@@ -135,15 +144,15 @@ public readonly struct UiStyleValue
     }
 
     /// <summary>
-    /// A string that lives in the arena travelling with the value, given as the
-    /// byte offset it starts at and how many bytes it is.
+    /// A literal UTF-8 string owned by the value's arena.
     /// </summary>
-    internal static UiStyleValue Text(int offset, int byteLength)
+    public static UiStyleValue Text(string text)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(offset);
-        ArgumentOutOfRangeException.ThrowIfNegative(byteLength);
-        ulong reference = (uint)offset | ((ulong)(uint)byteLength << 32);
-        return new UiStyleValue(UiStyleValueKind.String, reference, 0);
+        ArgumentNullException.ThrowIfNull(text);
+        byte[] arena = System.Text.Encoding.UTF8.GetBytes(text);
+        byte[] payload = new byte[8];
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(4), checked((uint)arena.Length));
+        return new UiStyleValue(UiStyleValueKind.String, payload, arena);
     }
 
     /// <summary>
@@ -159,8 +168,7 @@ public readonly struct UiStyleValue
                 nameof(destination));
         destination[..ByteLength].Clear();
         BinaryPrimitives.WriteUInt32LittleEndian(destination, (uint)Kind);
-        BinaryPrimitives.WriteUInt64LittleEndian(destination[PayloadOffset..], _low);
-        BinaryPrimitives.WriteUInt64LittleEndian(destination[(PayloadOffset + 8)..], _high);
+        _payload.AsSpan().CopyTo(destination[PayloadOffset..]);
     }
 
     private static ulong PackLength(float value, UiLengthPercentageUnit unit)

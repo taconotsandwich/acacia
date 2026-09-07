@@ -90,37 +90,7 @@ public sealed partial class UiPresentation
         value.WriteTo(encoded);
         fixed (byte* idPtr = idBytes)
         fixed (byte* valuePtr = encoded)
-        {
-            StatusCode status = NativeMethods.acacia_ui_presentation_set_style(
-                _canvas.Inner,
-                (nint)idPtr,
-                idBytes.Length,
-                (uint)property,
-                (nint)valuePtr,
-                encoded.Length,
-                IntPtr.Zero,
-                0);
-            return HandleMutationStatus(status, "Failed to set UI presentation style");
-        }
-    }
-
-    /// <summary>
-    /// Write a literal string onto one canonical longhand, such as generated
-    /// content. The text travels beside the value as the bytes the value
-    /// refers to; the engine copies what it keeps.
-    /// </summary>
-    public unsafe bool TrySetStyle(string elementId, UiPropertyId property, string text)
-    {
-        EnumGuards.ThrowIfUndefined(property, nameof(property));
-        byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
-        ArgumentNullException.ThrowIfNull(text);
-        byte[] arena = Encoding.UTF8.GetBytes(text);
-        EntityGuards.EnsureAlive(_canvas.Inner);
-        Span<byte> encoded = stackalloc byte[UiStyleValue.ByteLength];
-        UiStyleValue.Text(0, arena.Length).WriteTo(encoded);
-        fixed (byte* idPtr = idBytes)
-        fixed (byte* valuePtr = encoded)
-        fixed (byte* arenaPtr = arena)
+        fixed (byte* arenaPtr = value.Arena)
         {
             StatusCode status = NativeMethods.acacia_ui_presentation_set_style(
                 _canvas.Inner,
@@ -130,10 +100,18 @@ public sealed partial class UiPresentation
                 (nint)valuePtr,
                 encoded.Length,
                 (nint)arenaPtr,
-                arena.Length);
+                value.ArenaByteLength);
             return HandleMutationStatus(status, "Failed to set UI presentation style");
         }
     }
+
+    /// <summary>
+    /// Write a literal string onto one canonical longhand, such as generated
+    /// content. The text travels beside the value as the bytes the value
+    /// refers to; the engine copies what it keeps.
+    /// </summary>
+    public bool TrySetStyle(string elementId, UiPropertyId property, string text) =>
+        TrySetStyle(elementId, property, UiStyleValue.Text(text));
 
     /// <summary>
     /// Clear one canonical longhand's runtime override, handing that longhand
