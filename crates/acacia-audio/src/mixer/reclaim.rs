@@ -1,4 +1,15 @@
-use crossbeam_channel::{Receiver, Sender, TrySendError};
+use std::sync::{Arc, Mutex};
+
+pub(crate) type ReclaimSender = rtrb::Producer<Reclaim>;
+
+#[derive(Clone, Debug)]
+pub(crate) struct ReclaimReceiver(Arc<Mutex<rtrb::Consumer<Reclaim>>>);
+
+impl ReclaimReceiver {
+    pub(crate) fn try_recv(&self) -> Result<Reclaim, rtrb::PopError> {
+        self.0.try_lock().map_err(|_| rtrb::PopError::Empty)?.pop()
+    }
+}
 
 use super::diagnostics::AudioDiagnostics;
 use super::state::ActiveVoice;
@@ -15,11 +26,12 @@ pub(crate) enum Reclaim {
     Effect(Box<dyn crate::dsp::DspEffect>),
     Graph(Box<crate::mixer::graph::BusGraph>),
     StreamConsumer(crate::voice::stream::StreamingVoiceConsumer),
+    RuntimeUpdate(Box<crate::transport::RuntimeUpdate>),
 }
 
 #[derive(Debug)]
 pub(crate) struct Reclaimer {
-    sender: Sender<Reclaim>,
+    sender: ReclaimSender,
     pending: Box<[Option<Reclaim>]>,
     diagnostics: AudioDiagnostics,
     voice_reserve: usize,
@@ -27,7 +39,7 @@ pub(crate) struct Reclaimer {
 
 impl Reclaimer {
     pub(crate) fn new(
-        sender: Sender<Reclaim>,
+        sender: ReclaimSender,
         physical_voices: usize,
         diagnostics: AudioDiagnostics,
     ) -> Self {
@@ -55,13 +67,16 @@ impl Reclaimer {
     }
 
     pub(crate) fn retry_pending(&mut self) {
+        if self.sender.is_abandoned() {
+            return;
+        }
         for slot in &mut self.pending {
             let Some(reclaim) = slot.take() else {
                 continue;
             };
-            match self.sender.try_send(reclaim) {
+            match self.sender.push(reclaim) {
                 Ok(()) => {}
-                Err(TrySendError::Full(reclaim) | TrySendError::Disconnected(reclaim)) => {
+                Err(rtrb::PushError::Full(reclaim)) => {
                     *slot = Some(reclaim);
                     break;
                 }
@@ -70,9 +85,13 @@ impl Reclaimer {
     }
 
     pub(crate) fn defer(&mut self, reclaim: Reclaim) {
-        let reclaim = match self.sender.try_send(reclaim) {
-            Ok(()) => return,
-            Err(TrySendError::Full(reclaim) | TrySendError::Disconnected(reclaim)) => reclaim,
+        let reclaim = if self.sender.is_abandoned() {
+            reclaim
+        } else {
+            match self.sender.push(reclaim) {
+                Ok(()) => return,
+                Err(rtrb::PushError::Full(reclaim)) => reclaim,
+            }
         };
         let slot = self
             .pending
@@ -83,11 +102,12 @@ impl Reclaimer {
     }
 }
 
-pub(crate) fn reclaim_channel(physical_voices: usize) -> (Sender<Reclaim>, Receiver<Reclaim>) {
-    crossbeam_channel::bounded(reclaim_capacity(physical_voices))
+pub(crate) fn reclaim_channel(physical_voices: usize) -> (ReclaimSender, ReclaimReceiver) {
+    let (sender, receiver) = rtrb::RingBuffer::new(reclaim_capacity(physical_voices));
+    (sender, ReclaimReceiver(Arc::new(Mutex::new(receiver))))
 }
 
-pub(crate) fn drain_reclaims(receiver: &Receiver<Reclaim>) -> usize {
+pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
     let mut drained = 0;
     while let Ok(reclaim) = receiver.try_recv() {
         match reclaim {
@@ -97,6 +117,7 @@ pub(crate) fn drain_reclaims(receiver: &Receiver<Reclaim>) -> usize {
             Reclaim::Effect(effect) => drop(effect),
             Reclaim::Graph(graph) => drop(graph),
             Reclaim::StreamConsumer(stream) => drop(stream),
+            Reclaim::RuntimeUpdate(update) => drop(update),
         }
         drained += 1;
     }

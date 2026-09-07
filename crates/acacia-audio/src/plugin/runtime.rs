@@ -1,19 +1,5 @@
 use super::*;
 
-pub(super) fn drain_retired_runtime_commands(
-    receiver: &crossbeam_channel::Receiver<RuntimeAudioCommand>,
-) -> usize {
-    let mut drained = 0;
-    while let Ok(command) = receiver.try_recv() {
-        command
-            .command
-            .report_retired(crate::PlaybackState::Stopped, 0);
-        drop(command);
-        drained += 1;
-    }
-    drained
-}
-
 #[cfg(target_arch = "wasm32")]
 pub(super) fn start_process_audio_reclaim_drainer() -> Result<(), String> {
     let receiver = PROCESS_AUDIO_RECLAIM_RX
@@ -38,9 +24,7 @@ pub(super) fn start_process_audio_reclaim_drainer() -> Result<(), String> {
 }
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-fn spawn_process_audio_reclaim_drainer(
-    receiver: crossbeam_channel::Receiver<Reclaim>,
-) -> Result<(), String> {
+fn spawn_process_audio_reclaim_drainer(receiver: ReclaimReceiver) -> Result<(), String> {
     use wasm_bindgen::{closure::Closure, JsCast};
 
     let window = web_sys::window()
@@ -75,8 +59,9 @@ pub(super) fn drain_no_output_audio_commands(
         active_generation,
     } = &mut *sink;
     let mixer = engine.get_mut().expect("disabled audio engine lock");
+    let command_rx = command_rx.get_mut().expect("disabled audio receiver lock");
     synchronize_no_output_generation(runtime_control, active_generation, mixer);
-    while let Ok(queued) = command_rx.try_recv() {
+    while let Ok(queued) = command_rx.pop() {
         synchronize_no_output_generation(runtime_control, active_generation, mixer);
         mixer.drain_reclaims();
         if queued.generation == *active_generation {

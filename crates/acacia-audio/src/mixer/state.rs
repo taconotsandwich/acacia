@@ -1,7 +1,5 @@
 use std::sync::Arc;
 
-use crossbeam_channel::Receiver;
-
 use crate::clock::DspClock;
 use crate::command::SpatialParams;
 use crate::config::AudioConfig;
@@ -9,7 +7,9 @@ use crate::mixer::bus::Bus;
 use crate::mixer::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
 use crate::mixer::graph::BusGraph;
 use crate::mixer::limits::RenderLimits;
-use crate::mixer::reclaim::{drain_reclaims, reclaim_channel, Reclaim, Reclaimer};
+use crate::mixer::reclaim::{
+    drain_reclaims, reclaim_channel, Reclaim, ReclaimReceiver, ReclaimSender, Reclaimer,
+};
 use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 use crate::spatial::ListenerState;
 use crate::voice::fade::FadeState;
@@ -21,6 +21,7 @@ use crate::{BusId, VoiceId};
 #[derive(Debug)]
 pub struct ActiveVoice {
     pub monitor: Option<crate::VoiceMonitor>,
+    pub(crate) marker_writer: Option<crate::voice::monitor::MarkerWriter>,
     pub id: VoiceId,
     pub sample_source: VoiceSampleSource,
     pub release_source: Option<StreamingVoiceSource>,
@@ -72,7 +73,7 @@ pub struct MixerEngine {
     spatializer: crate::spatial::hrtf::Spatializer,
     diagnostics: AudioDiagnostics,
     reclaimer: Reclaimer,
-    local_reclaim_rx: Option<Receiver<Reclaim>>,
+    local_reclaim_rx: Option<ReclaimReceiver>,
     default_speed_of_sound: f32,
 }
 
@@ -99,6 +100,25 @@ impl RenderScratch {
 }
 
 impl MixerEngine {
+    pub(crate) fn apply_runtime_update(
+        &mut self,
+        receiver: &mut crate::transport::RuntimeReceiver,
+        mut update: Box<crate::transport::RuntimeUpdate>,
+        generation: u64,
+    ) {
+        if update.generation == generation {
+            let next = update
+                .receiver
+                .take()
+                .expect("runtime update owns a receiver");
+            update.receiver = Some(std::mem::replace(receiver, next));
+            let graph = update.graph.take().expect("runtime update owns its graph");
+            self.apply_command(crate::AudioCommand::SetBusGraph { graph })
+                .expect("runtime update admission reserves two reclaims");
+        }
+        self.reclaimer.defer(Reclaim::RuntimeUpdate(update));
+    }
+
     /// Build standalone mixer state. Reclaimed payloads remain queued until
     /// `drain_reclaims` is called or the mixer is dropped off the audio thread.
     pub fn new_from_config(config: &AudioConfig) -> Self {
@@ -117,7 +137,7 @@ impl MixerEngine {
     pub(crate) fn new_realtime(
         config: &AudioConfig,
         diagnostics: AudioDiagnostics,
-        reclaim_tx: crossbeam_channel::Sender<Reclaim>,
+        reclaim_tx: ReclaimSender,
     ) -> Self {
         Self::build(config, diagnostics, reclaim_tx, None)
     }
@@ -125,8 +145,8 @@ impl MixerEngine {
     fn build(
         config: &AudioConfig,
         diagnostics: AudioDiagnostics,
-        reclaim_tx: crossbeam_channel::Sender<Reclaim>,
-        local_reclaim_rx: Option<Receiver<Reclaim>>,
+        reclaim_tx: ReclaimSender,
+        local_reclaim_rx: Option<ReclaimReceiver>,
     ) -> Self {
         let limits = RenderLimits::new(config.buffer_size as usize, 2);
         let master_id = BusId(0);

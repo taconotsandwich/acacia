@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use crossbeam_channel::{Receiver, Sender};
+use crossbeam_channel::Sender;
 use glam::Vec3;
 
 use crate::clock::DspClock;
@@ -12,7 +12,8 @@ use crate::command::AudioCommand;
 use crate::command::SpatialParams;
 use crate::config::AudioConfig;
 use crate::mixer::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
-use crate::mixer::reclaim::{drain_reclaims, reclaim_channel, Reclaim};
+use crate::mixer::reclaim::{drain_reclaims, reclaim_channel, ReclaimReceiver};
+use crate::transport::{RuntimeMailbox, RuntimeSender};
 use crate::voice::pool::VoicePool;
 use crate::VoiceId;
 
@@ -41,7 +42,7 @@ pub struct AudioState {
     pub voice_pool: VoicePool,
     pub tracked_audio_sources: HashMap<AudioSourceKey, Vec<VoiceId>>,
     diagnostics: AudioDiagnostics,
-    reclaim_rx: Receiver<Reclaim>,
+    reclaim_rx: ReclaimReceiver,
     clock: Arc<DspClock>,
     master_volume: f32,
     speed_of_sound: f32,
@@ -61,11 +62,12 @@ pub(crate) struct RuntimeAudioCommand {
 #[derive(Clone)]
 enum AudioCommandSender {
     Direct(Sender<AudioCommand>),
-    Runtime(Sender<RuntimeAudioCommand>),
+    Runtime(RuntimeSender),
 }
 
 #[derive(Clone)]
 pub(crate) struct AudioRuntimeControl {
+    pub(crate) updates: Arc<RuntimeMailbox>,
     generation: Arc<AtomicU64>,
     render: Arc<std::sync::Mutex<Option<crate::mixer::control::RenderResources>>>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -75,6 +77,7 @@ pub(crate) struct AudioRuntimeControl {
 impl AudioRuntimeControl {
     pub(crate) fn new() -> Self {
         Self {
+            updates: Arc::new(RuntimeMailbox::default()),
             generation: Arc::new(AtomicU64::new(0)),
             render: Arc::new(std::sync::Mutex::new(None)),
             #[cfg(not(target_arch = "wasm32"))]
@@ -87,7 +90,7 @@ impl AudioRuntimeControl {
         &self,
         capacity: usize,
         diagnostics: AudioDiagnostics,
-        reclaim_rx: Receiver<Reclaim>,
+        reclaim_rx: ReclaimReceiver,
     ) -> Result<Arc<crate::stream::worker::StreamDriver>, crate::AudioError> {
         let mut streams = self
             .streams
@@ -164,10 +167,10 @@ impl AudioState {
 
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn from_runtime(
-        command_tx: Sender<RuntimeAudioCommand>,
+        command_tx: RuntimeSender,
         clock: Arc<DspClock>,
         diagnostics: AudioDiagnostics,
-        reclaim_rx: Receiver<Reclaim>,
+        reclaim_rx: ReclaimReceiver,
         runtime_control: AudioRuntimeControl,
         runtime_generation: u64,
         runtime_config_frozen: bool,
@@ -190,7 +193,7 @@ impl AudioState {
         command_tx: AudioCommandSender,
         clock: Arc<DspClock>,
         diagnostics: AudioDiagnostics,
-        reclaim_rx: Receiver<Reclaim>,
+        reclaim_rx: ReclaimReceiver,
         runtime_control: Option<AudioRuntimeControl>,
         runtime_generation: u64,
         runtime_config_frozen: bool,
@@ -219,10 +222,10 @@ impl AudioState {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn replace_runtime(
         &mut self,
-        command_tx: Sender<RuntimeAudioCommand>,
+        command_tx: RuntimeSender,
         clock: Arc<DspClock>,
         diagnostics: AudioDiagnostics,
-        reclaim_rx: Receiver<Reclaim>,
+        reclaim_rx: ReclaimReceiver,
         runtime_control: AudioRuntimeControl,
         runtime_generation: u64,
         runtime_config_frozen: bool,
@@ -268,6 +271,7 @@ impl AudioState {
     pub fn diagnostics(&self) -> AudioDiagnosticsSnapshot {
         self.diagnostics.snapshot()
     }
+
     pub(crate) fn clock_handle(&self) -> Arc<DspClock> {
         Arc::clone(&self.clock)
     }

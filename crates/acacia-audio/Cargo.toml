@@ -93,6 +93,7 @@ claxon                      = { workspace = true, optional = true }
 ogg                         = { workspace = true, optional = true }
 ropus                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true
+rtrb.workspace = true
 rustfft                     = { workspace = true, optional = true }
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
@@ -110,7 +111,6 @@ serde_json.workspace = true
 proptest.workspace = true
 insta.workspace    = true
 hound.workspace    = true
-rtrb.workspace     = true
 toml = { workspace = true, features = ["parse"] }
 uuid.workspace     = true
 tempfile.workspace = true

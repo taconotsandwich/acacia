@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crossbeam_channel::{Receiver, Sender};
 
 use crate::mixer::diagnostics::AudioDiagnostics;
-use crate::mixer::reclaim::{drain_reclaims, Reclaim};
+use crate::mixer::reclaim::{drain_reclaims, ReclaimReceiver};
 use crate::voice::stream::{streaming_voice_with_latency, StreamingVoiceConsumer};
 use crate::{AudioCodec, AudioError};
 
@@ -24,14 +24,14 @@ pub(crate) struct StreamDriver {
 struct WebDriver {
     receiver: Receiver<StreamRequest>,
     set: StreamSet,
-    reclaim_rx: Receiver<Reclaim>,
+    reclaim_rx: ReclaimReceiver,
 }
 
 impl StreamDriver {
     pub(crate) fn new(
         capacity: usize,
         diagnostics: AudioDiagnostics,
-        reclaim_rx: Receiver<Reclaim>,
+        reclaim_rx: ReclaimReceiver,
     ) -> Result<Self, AudioError> {
         let capacity = capacity.clamp(1, 256);
         let (sender, receiver) = crossbeam_channel::bounded(capacity);
@@ -131,7 +131,7 @@ mod tests;
 fn run(
     mut set: StreamSet,
     receiver: Receiver<StreamRequest>,
-    reclaim_rx: Receiver<Reclaim>,
+    reclaim_rx: ReclaimReceiver,
     capacity: usize,
 ) {
     use crossbeam_channel::RecvTimeoutError;

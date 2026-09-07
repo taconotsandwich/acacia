@@ -365,16 +365,20 @@ fn render_voice_to_scratch(
     }
     if let Some(monitor) = &voice.monitor {
         let rate = f64::from(voice.clip_sample_rate);
-        monitor.record_progress(crate::voice::monitor::RenderProgress {
-            start: progress_start / rate,
-            end: ((voice.playback_position / clip_channels) as f64 + voice.resample_phase) / rate,
-            step: f64::from(effective_src_rate) / f64::from(shape.sample_rate) / rate,
-            frames: scratch.channel_matched.len() / shape.channels,
-            dsp_sample: shape.dsp_sample,
-            loop_region: progress_loop
-                .map(|region| region.start as f64 / rate..region.end as f64 / rate),
-            looping: voice.looping,
-        });
+        monitor.record_progress(
+            crate::voice::monitor::RenderProgress {
+                start: progress_start / rate,
+                end: ((voice.playback_position / clip_channels) as f64 + voice.resample_phase)
+                    / rate,
+                step: f64::from(effective_src_rate) / f64::from(shape.sample_rate) / rate,
+                frames: scratch.channel_matched.len() / shape.channels,
+                dsp_sample: shape.dsp_sample,
+                loop_region: progress_loop
+                    .map(|region| region.start as f64 / rate..region.end as f64 / rate),
+                looping: voice.looping,
+            },
+            voice.marker_writer.as_mut(),
+        );
     }
     scratch.processed.resize(shape.sample_count, 0.0);
     apply_voice_gains(voice, shape, listener, scratch, spatial_state);

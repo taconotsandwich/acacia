@@ -48,7 +48,7 @@ pub(super) fn send_command(
                     generation,
                     command,
                 })
-                .map_err(|error| error.into_inner().command)
+                .map_err(|error| error.command)
         }
     };
     if result.is_err() {

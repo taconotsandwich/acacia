@@ -4,6 +4,7 @@ use std::sync::{
 };
 
 mod timeline;
+pub(crate) use timeline::MarkerWriter;
 use timeline::PlaybackTimeline;
 pub(crate) use timeline::RenderProgress;
 pub use timeline::VoiceMarker;
@@ -87,8 +88,16 @@ impl VoiceMonitor {
         self.0.timeline.dropped()
     }
 
-    pub(crate) fn record_progress(&self, progress: RenderProgress) {
-        self.0.timeline.record(progress);
+    pub(crate) fn take_marker_writer(&self) -> Option<MarkerWriter> {
+        self.0.timeline.take_marker_writer()
+    }
+
+    pub(crate) fn record_progress(
+        &self,
+        progress: RenderProgress,
+        writer: Option<&mut MarkerWriter>,
+    ) {
+        self.0.timeline.record(progress, writer);
     }
 
     pub fn read(&self) -> VoiceStatus {
@@ -118,12 +127,11 @@ impl VoiceMonitor {
             if old_state >= PlaybackState::Finished as u64 || old_state == state as u64 {
                 return;
             }
-            match self.0.status.compare_exchange_weak(
-                current,
-                next,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            ) {
+            match self
+                .0
+                .status
+                .compare_exchange(current, next, Ordering::AcqRel, Ordering::Acquire)
+            {
                 Ok(_) => return,
                 Err(observed) => current = observed,
             }

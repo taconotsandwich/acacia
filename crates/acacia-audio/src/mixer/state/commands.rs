@@ -418,6 +418,10 @@ impl MixerEngine {
         let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
         let volume = sanitize_volume(start.volume);
         ActiveVoice {
+            marker_writer: start
+                .monitor
+                .as_ref()
+                .and_then(crate::VoiceMonitor::take_marker_writer),
             monitor: start.monitor,
             id,
             sample_source,

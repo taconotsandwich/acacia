@@ -17,6 +17,7 @@ mod resample;
 pub mod spatial;
 pub mod state;
 pub mod stream;
+mod transport;
 pub mod voice;
 
 use serde::{Deserialize, Serialize};

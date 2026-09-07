@@ -1,6 +1,9 @@
 use crate::resample::snap_source_frame as snap_frame;
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
+
+pub(crate) type MarkerWriter = Box<rtrb::Producer<VoiceMarker>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VoiceMarker {
@@ -21,8 +24,8 @@ pub(crate) struct RenderProgress {
 struct Markers {
     positions: Box<[(f64, u32)]>,
     sample_rate: f64,
-    sender: crossbeam_channel::Sender<VoiceMarker>,
-    receiver: crossbeam_channel::Receiver<VoiceMarker>,
+    writer: crate::transport::Mailbox<rtrb::Producer<VoiceMarker>>,
+    receiver: Mutex<rtrb::Consumer<VoiceMarker>>,
     dropped: AtomicU64,
     started: AtomicBool,
 }
@@ -49,13 +52,14 @@ impl PlaybackTimeline {
                 })
                 .collect();
             positions.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-            let (sender, receiver) =
-                crossbeam_channel::bounded((positions.len() * 4).clamp(64, 4096));
+            let (sender, receiver) = rtrb::RingBuffer::new((positions.len() * 4).clamp(64, 4096));
+            let writer = crate::transport::Mailbox::default();
+            writer.put(Box::new(sender));
             Markers {
                 positions: positions.into_boxed_slice(),
                 sample_rate: f64::from(rate),
-                sender,
-                receiver,
+                writer,
+                receiver: Mutex::new(receiver),
                 dropped: AtomicU64::new(0),
                 started: AtomicBool::new(false),
             }
@@ -79,7 +83,10 @@ impl PlaybackTimeline {
         self.sustaining.load(Ordering::Acquire)
     }
     pub(super) fn poll_marker(&self) -> Option<VoiceMarker> {
-        self.markers.as_ref()?.receiver.try_recv().ok()
+        self.markers.as_ref()?.receiver.try_lock().ok()?.pop().ok()
+    }
+    pub(super) fn take_marker_writer(&self) -> Option<MarkerWriter> {
+        self.markers.as_ref()?.writer.take()
     }
     pub(super) fn dropped(&self) -> u64 {
         self.markers
@@ -87,7 +94,7 @@ impl PlaybackTimeline {
             .map_or(0, |markers| markers.dropped.load(Ordering::Relaxed))
     }
 
-    pub(super) fn record(&self, progress: RenderProgress) {
+    pub(super) fn record(&self, progress: RenderProgress, writer: Option<&mut MarkerWriter>) {
         let advanced = if progress.looping {
             progress.frames as f64 * progress.step
         } else {
@@ -108,6 +115,9 @@ impl PlaybackTimeline {
         let Some(markers) = &self.markers else {
             return;
         };
+        let Some(writer) = writer else {
+            return;
+        };
         if progress.frames == 0 || advanced <= 0.0 {
             return;
         }
@@ -124,7 +134,7 @@ impl PlaybackTimeline {
             });
         let mut include_start = !markers.started.swap(true, Ordering::Relaxed);
         loop {
-            if markers.sender.is_full() {
+            if writer.is_full() {
                 markers.dropped.fetch_add(
                     markers.count_remaining(start, remaining, include_start, region.as_ref()),
                     Ordering::Relaxed,
@@ -149,9 +159,8 @@ impl PlaybackTimeline {
                 if frame > progress.frames {
                     continue;
                 }
-                if markers
-                    .sender
-                    .try_send(VoiceMarker {
+                if writer
+                    .push(VoiceMarker {
                         index,
                         dsp_sample: progress.dsp_sample.saturating_add(frame as u64),
                     })
@@ -216,5 +225,50 @@ impl Markers {
             false,
             true,
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn marker_publication_does_not_wait_for_a_reader_and_has_one_writer() {
+        let timeline = PlaybackTimeline::new(&[0.0, 0.001], 48_000, 0.0, 0.0);
+        let mut writer = timeline.take_marker_writer().unwrap();
+        assert!(timeline.take_marker_writer().is_none());
+        let reader = timeline.markers.as_ref().unwrap().receiver.lock().unwrap();
+        let operations = crate::test_allocation::measure_memory_operations(|| {
+            timeline.record(
+                RenderProgress {
+                    start: 0.0,
+                    end: 0.002,
+                    step: 1.0 / 48_000.0,
+                    frames: 96,
+                    dsp_sample: 100,
+                    loop_region: None,
+                    looping: false,
+                },
+                Some(&mut writer),
+            );
+        });
+        assert_eq!(operations.allocations, 0);
+        assert_eq!(operations.deallocations, 0);
+        drop(reader);
+        assert_eq!(
+            timeline.poll_marker(),
+            Some(VoiceMarker {
+                index: 0,
+                dsp_sample: 100
+            })
+        );
+        assert_eq!(
+            timeline.poll_marker(),
+            Some(VoiceMarker {
+                index: 1,
+                dsp_sample: 148
+            })
+        );
+        assert!(timeline.poll_marker().is_none());
     }
 }

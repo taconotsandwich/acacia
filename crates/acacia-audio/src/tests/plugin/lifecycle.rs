@@ -20,7 +20,7 @@ fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
     let config = AudioConfig::default();
     let control = AudioRuntimeControl::new();
     let generation = control.begin_generation();
-    let (command_tx, command_rx) = crossbeam_channel::bounded(1);
+    let (command_tx, mut command_rx) = runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
     let state = AudioState::from_runtime(
         command_tx,
@@ -43,7 +43,7 @@ fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
         .resource::<AudioState>()
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect("the reinstalled runtime remains live");
-    assert_eq!(command_rx.try_recv().unwrap().generation, generation);
+    assert_eq!(command_rx.pop().unwrap().generation, generation);
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn audio_shutdown_retires_its_guard_without_state_and_only_once() {
     let config = AudioConfig::default();
     let control = AudioRuntimeControl::new();
     let generation = control.begin_generation();
-    let (command_tx, _command_rx) = crossbeam_channel::bounded(1);
+    let (command_tx, _command_rx) = runtime_channel(1);
     let diagnostics = AudioDiagnostics::default();
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
     let clock = Arc::new(DspClock::new(config.sample_rate));
@@ -102,7 +102,7 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
     };
     let control = AudioRuntimeControl::new();
     let generation = control.begin_generation();
-    let (command_tx, _command_rx) = crossbeam_channel::bounded(1);
+    let (command_tx, _command_rx) = runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(runtime_config.physical_voices as usize);
     let state = AudioState::from_runtime(
         command_tx,
@@ -162,7 +162,7 @@ fn no_output_drain_resets_generation_and_reclaims_stale_commands() {
     let config = AudioConfig::default();
     let control = AudioRuntimeControl::new();
     let old_generation = control.begin_generation();
-    let (command_tx, command_rx) = crossbeam_channel::bounded(2);
+    let (command_tx, command_rx) = runtime_channel(2);
     let clip_data: Arc<[f32]> = Arc::from([0.25]);
     command_tx
         .try_send(RuntimeAudioCommand {
@@ -191,7 +191,7 @@ fn no_output_drain_resets_generation_and_reclaims_stale_commands() {
     let mut app = App::new();
     app.add_resource(AudioNoOutputSink {
         engine: Mutex::new(mixer),
-        command_rx,
+        command_rx: Mutex::new(command_rx),
         runtime_control: control,
         active_generation: old_generation,
     });
@@ -205,35 +205,6 @@ fn no_output_drain_resets_generation_and_reclaims_stale_commands() {
     assert_eq!(mixer.speed_of_sound, 123.0);
     assert!(mixer.active_voices.is_empty());
     assert_eq!(Arc::strong_count(&clip_data), 1);
-}
-
-#[test]
-fn setup_drain_frees_capacity_before_a_new_runtime_generation_sends() {
-    let (command_tx, command_rx) = crossbeam_channel::bounded(1);
-    let stale_samples: Arc<[f32]> = Arc::from([0.25]);
-    let stale_samples_weak = Arc::downgrade(&stale_samples);
-    command_tx
-        .try_send(RuntimeAudioCommand {
-            generation: 1,
-            command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(7),
-                source: crate::VoiceSource::Buffer,
-                clip_data: stale_samples,
-                clip_sample_rate: 48_000,
-                clip_channels: 1,
-                start: crate::VoiceStart::default(),
-            },
-        })
-        .unwrap();
-
-    assert_eq!(drain_retired_runtime_commands(&command_rx), 1);
-    assert!(stale_samples_weak.upgrade().is_none());
-    command_tx
-        .try_send(RuntimeAudioCommand {
-            generation: 2,
-            command: AudioCommand::SetMasterVolume { volume: 0.5 },
-        })
-        .expect("the new generation can use the reclaimed queue slot");
 }
 
 #[test]

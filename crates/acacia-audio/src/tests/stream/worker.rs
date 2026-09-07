@@ -1,4 +1,5 @@
 use super::*;
+use crate::mixer::reclaim::{reclaim_channel, Reclaim};
 use crate::state::AudioRuntimeControl;
 use crate::DspEffect;
 use std::time::Duration;
@@ -38,7 +39,7 @@ impl DspEffect for DropNotice {
 #[test]
 fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     let control = AudioRuntimeControl::new();
-    let (reclaim_tx, reclaim_rx) = crossbeam_channel::bounded(4);
+    let (mut reclaim_tx, reclaim_rx) = reclaim_channel(2);
     let (notice_tx, notice_rx) = crossbeam_channel::bounded(4);
     let diagnostics = AudioDiagnostics::default();
     let driver = control
@@ -46,7 +47,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
         .unwrap();
     let first_generation = control.begin_generation();
     reclaim_tx
-        .send(Reclaim::Effect(Box::new(DropNotice(notice_tx.clone()))))
+        .push(Reclaim::Effect(Box::new(DropNotice(notice_tx.clone()))))
         .unwrap();
     let worker_thread = notice_rx.recv_timeout(Duration::from_secs(5)).unwrap();
     assert_ne!(worker_thread, std::thread::current().id());
@@ -55,7 +56,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     control.retire(first_generation);
 
     reclaim_tx
-        .send(Reclaim::Effect(Box::new(DropNotice(notice_tx.clone()))))
+        .push(Reclaim::Effect(Box::new(DropNotice(notice_tx.clone()))))
         .unwrap();
     assert_eq!(
         notice_rx.recv_timeout(Duration::from_secs(5)).unwrap(),
@@ -67,7 +68,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     let next = control.stream_driver(2, diagnostics, reclaim_rx).unwrap();
     assert!(Arc::ptr_eq(&weak.upgrade().unwrap(), &next));
     reclaim_tx
-        .send(Reclaim::Effect(Box::new(DropNotice(notice_tx))))
+        .push(Reclaim::Effect(Box::new(DropNotice(notice_tx))))
         .unwrap();
     assert_eq!(
         notice_rx.recv_timeout(Duration::from_secs(5)).unwrap(),
