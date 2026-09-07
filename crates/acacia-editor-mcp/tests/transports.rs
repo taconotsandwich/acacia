@@ -5,7 +5,7 @@ use rmcp::model::CallToolRequestParams;
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::ServiceExt;
 use serde_json::json;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
@@ -142,6 +142,55 @@ async fn http_process_rejects_an_untrusted_host_header() {
         .unwrap()
         .unwrap();
     assert!(response.starts_with("HTTP/1.1 403"), "{response}");
+    process.stop().await;
+}
+
+#[tokio::test]
+async fn http_process_validates_browser_origins_and_accepts_native_clients() {
+    let dir = tempfile::tempdir().unwrap();
+    let (process, uri) = McpProcess::http(&dir.path().join("unused.sock")).await;
+    let address = uri
+        .strip_prefix("http://")
+        .unwrap()
+        .strip_suffix("/mcp")
+        .unwrap();
+    let origin = format!("http://{address}");
+    let body = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": { "name": "origin-test", "version": "0" }
+        }
+    })
+    .to_string();
+    for (origin, status) in [
+        (Some("https://untrusted.invalid"), "403"),
+        (Some("null"), "403"),
+        (Some("http://127.0.0.1:0"), "403"),
+        (Some(origin.as_str()), "200"),
+        (None, "200"),
+    ] {
+        let response = timeout(DEADLINE, async {
+            let mut connection = TcpStream::connect(address).await.unwrap();
+            let origin = origin
+                .map(|value| format!("Origin: {value}\r\n"))
+                .unwrap_or_default();
+            let request = format!(
+                "POST /mcp HTTP/1.1\r\nHost: {address}\r\n{origin}Content-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            connection.write_all(request.as_bytes()).await.unwrap();
+            let mut response = String::new();
+            BufReader::new(connection).read_line(&mut response).await.unwrap();
+            response
+        })
+        .await
+        .unwrap();
+        assert!(
+            response.starts_with(&format!("HTTP/1.1 {status}")),
+            "{origin:?}: {response}"
+        );
+    }
     process.stop().await;
 }
 

@@ -58,21 +58,33 @@ fn router(socket: PathBuf, address: SocketAddr) -> Router {
     Router::new().nest_service(MCP_PATH, service)
 }
 
-/// The SDK validates the inbound `Host` against a loopback-only list, which is
-/// the DNS-rebinding defence a locally bound server wants and the default here.
-/// A bind the operator asked for elsewhere has to be reachable under that
-/// address to be of any use, and a wildcard bind can be reached under every
-/// address the machine answers to, so the list follows what was asked for.
+/// Trust loopback hosts and the selected bind address. A wildcard bind accepts
+/// native clients under any hostname, but still restricts browser origins to
+/// known hosts at this listener's port. Native clients need no Origin header.
 fn config(address: SocketAddr) -> StreamableHttpServerConfig {
-    let config = StreamableHttpServerConfig::default();
-    let address = address.ip();
-    if address.is_loopback() {
-        return config;
+    let mut config = StreamableHttpServerConfig::default();
+    let ip = address.ip().to_string();
+    if !address.ip().is_unspecified() && !config.allowed_hosts.contains(&ip) {
+        config.allowed_hosts.push(ip);
     }
-    if address.is_unspecified() {
-        return config.disable_allowed_hosts();
+    config.allowed_origins = config
+        .allowed_hosts
+        .iter()
+        .map(|host| {
+            let host = if host.contains(':') {
+                format!("[{host}]")
+            } else {
+                host.clone()
+            };
+            format!("http://{host}:{}", address.port())
+        })
+        .collect();
+    if address.ip().is_unspecified() {
+        config = config.disable_allowed_hosts();
     }
-    let mut hosts = config.allowed_hosts.clone();
-    hosts.push(address.to_string());
-    config.with_allowed_hosts(hosts)
+    config
 }
+
+#[cfg(test)]
+#[path = "tests/http.rs"]
+mod tests;
