@@ -259,7 +259,7 @@ fn render(plugins: &[ResolvedNativePlugin], server: bool) -> Result<(String, Str
             .cargo_manifest
             .get("lib")
             .and_then(|lib| lib.get("crate-type"))
-            .map_or(true, |kinds| {
+            .is_none_or(|kinds| {
                 kinds.as_array().is_some_and(|kinds| {
                     kinds
                         .iter()
