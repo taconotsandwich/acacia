@@ -168,7 +168,10 @@ pub(super) fn enter_play(
 /// variant travels the same route in-process and from the play child, which
 /// serializes it whole.
 pub(super) fn play_error_requires_native_plugin_build(error: &PlayError) -> bool {
-    matches!(error, PlayError::NativePluginNotBuilt { .. })
+    matches!(
+        error,
+        PlayError::NativePluginNotBuilt { .. } | PlayError::NativeScriptsNotBuilt { .. }
+    )
 }
 
 /// Exit play mode: tear the runtime session down, return to edit mode, and restore

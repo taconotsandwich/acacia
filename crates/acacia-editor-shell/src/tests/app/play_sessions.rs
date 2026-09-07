@@ -205,7 +205,7 @@ fn editor_application_is_the_sole_lifecycle_root() {
         "the application aggregate must retain its lifecycle-owned state"
     );
     assert!(
-        application.contains(".install_play_backend(PlayChild::spawn())"),
+        application.contains(".install_play_backend(PlayChild::new())"),
         "the session must uniquely own the play child that serves the visible runtime"
     );
     assert!(

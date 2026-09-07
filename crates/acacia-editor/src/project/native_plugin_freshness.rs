@@ -80,8 +80,18 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
     }
 
     for plugin in plugins {
-        let artifact =
-            acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug");
+        let artifact = if plugin.carries_rust_scripts() {
+            match acacia_project::native_plugins::play_image::ProjectPlayImage::load(project_dir) {
+                Ok(image) => image.executable,
+                Err(_) => {
+                    return NativePluginBuildState::NeverBuilt {
+                        plugin: plugin.package_name,
+                    }
+                }
+            }
+        } else {
+            acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")
+        };
         let Some(built) = modified_time(&artifact) else {
             return NativePluginBuildState::NeverBuilt {
                 plugin: plugin.package_name,

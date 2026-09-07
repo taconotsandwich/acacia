@@ -185,7 +185,7 @@ impl EditorApplication {
         let profiler_ui = Rc::new(RefCell::new(ProfilerUiState::default()));
         session
             .borrow_mut()
-            .install_play_backend(PlayChild::spawn())
+            .install_play_backend(PlayChild::new())
             .map_err(std::io::Error::other)?;
         sync_play_session_state(
             &window,

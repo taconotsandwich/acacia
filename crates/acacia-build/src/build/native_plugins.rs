@@ -11,9 +11,8 @@ use acacia_scripting_core::ScriptReferenceFieldRegistry;
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
-    runtime_toolchain::configure_runtime_build_env,
-    script_manifest_inspect::inspect_plugin_script_manifest, workspace_root, BuildContext,
-    CliError,
+    project_play::build_project_play_image, runtime_toolchain::configure_runtime_build_env,
+    workspace_root, BuildContext, CliError,
 };
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
@@ -97,6 +96,34 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         script_host_count,
     )?;
 
+    let script_plugins = plugins
+        .iter()
+        .filter(|(_, scripts)| *scripts)
+        .map(|(plugin, _)| plugin.clone())
+        .collect::<Vec<_>>();
+    if !script_plugins.is_empty() {
+        let (host, host_triple) = inspection_host(ctx, &target_triple)?;
+        let inspected = build_project_play_image(
+            &ctx.project_dir,
+            &script_plugins,
+            host,
+            &host_triple,
+            release,
+            ctx.is_server(),
+        )?;
+        merge_script_reference_fields(
+            &mut ctx.script_reference_fields,
+            "project scripts",
+            &inspected.reference_fields,
+        )?;
+        if !embedded {
+            let document = "rust-scripts.json";
+            snapshot_native_plugin_artifact(&inspected.document, &plugins_out.join(document))
+                .map_err(CliError::Other)?;
+            script_manifests.insert("project-scripts".to_owned(), format!("plugins/{document}"));
+        }
+    }
+
     for (plugin, carries_rust_scripts) in plugins {
         let key = &plugin.key;
         let crate_dir = &plugin.crate_dir;
@@ -117,29 +144,11 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             };
             embedded_names.push(key.clone());
             eprintln!("  selected native plugin '{key}' for the embedded host cargo graph");
-            if host_plugin.carries_rust_scripts {
-                let (inspect_target, inspect_triple) = inspection_host(ctx, &target_triple)?;
-                let artifact_lock =
-                    acquire_native_plugin_build_lock(crate_dir, &inspect_triple, profile_subdir)?;
-                let inspected = inspect_plugin_script_manifest(
-                    &plugin,
-                    inspect_target,
-                    &inspect_triple,
-                    profile_subdir,
-                    release,
-                    ctx.is_server(),
-                )?;
-                drop(artifact_lock);
-                merge_script_reference_fields(
-                    &mut ctx.script_reference_fields,
-                    key,
-                    &inspected.reference_fields,
-                )?;
-                eprintln!(
-                    "  inspected native plugin '{key}' through the script manifest its own image published"
-                );
-            }
             embedded_plugin = Some(host_plugin);
+            continue;
+        }
+
+        if carries_rust_scripts {
             continue;
         }
 
@@ -180,29 +189,6 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         let filename = dylib_filename_for_target(library_name, ctx.target)?;
         snapshot_native_plugin_artifact(&src, &plugins_out.join(&filename))
             .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
-        if carries_rust_scripts {
-            let inspected = inspect_plugin_script_manifest(
-                &plugin,
-                ctx.target,
-                &target_triple,
-                profile_subdir,
-                release,
-                ctx.is_server(),
-            )?;
-            merge_script_reference_fields(
-                &mut ctx.script_reference_fields,
-                key,
-                &inspected.reference_fields,
-            )?;
-            // The document travels with the snapshot it describes, so a
-            // consumer of the built data directory reads the plugin's scripts
-            // without the plugin.
-            let document = format!("{library_name}.scripts.json");
-            snapshot_native_plugin_artifact(&inspected.document, &plugins_out.join(&document))
-                .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
-            script_manifests.insert(key.clone(), format!("plugins/{document}"));
-            eprintln!("  published native plugin '{key}' scripts -> plugins/{document}");
-        }
         outputs.insert(key.clone(), format!("plugins/{filename}"));
         eprintln!("  built native plugin '{key}' -> plugins/{filename}");
         drop(artifact_lock);
@@ -213,29 +199,6 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     ctx.embedded_native_plugins = embedded_names;
     ctx.embedded_native_plugin = embedded_plugin;
     Ok(())
-}
-
-/// The key a plugin manifest declares its `acacia-dylib` dependency under, if
-/// it declares one. The generated script manifest inspection crate mirrors that
-/// dependency so the plugin's dylib support compiles with `std` in the image,
-/// which is what the no-std host's probe used to select through `--features`.
-pub(super) fn dylib_dependency_key(manifest: &toml::Value) -> Option<&str> {
-    dependency_key_for_package(manifest, "acacia-dylib")
-}
-
-fn dependency_key_for_package<'a>(manifest: &'a toml::Value, package: &str) -> Option<&'a str> {
-    manifest
-        .get("dependencies")?
-        .as_table()?
-        .iter()
-        .find_map(|(key, dependency)| {
-            let declared_package = dependency
-                .as_table()
-                .and_then(|dependency| dependency.get("package"))
-                .and_then(toml::Value::as_str)
-                .unwrap_or(key);
-            (declared_package == package).then_some(key.as_str())
-        })
 }
 
 pub(super) fn validate_rust_script_product(
@@ -251,9 +214,9 @@ pub(super) fn validate_rust_script_product(
         ));
     }
     let graph = if server { "server" } else { "client" };
-    if enabled && script_host_count != 1 {
+    if enabled && script_host_count == 0 {
         return Err(CliError::Other(format!(
-            "Rust scripting requires exactly one script-bearing native plugin, but the resolved {graph} graph contains {script_host_count}"
+            "Rust scripting requires at least one script-bearing native plugin, but the resolved {graph} graph contains {script_host_count}"
         )));
     }
     if !enabled && script_host_count != 0 {

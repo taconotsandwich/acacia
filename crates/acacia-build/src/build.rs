@@ -65,6 +65,8 @@ mod package_dependencies;
 mod packages;
 #[path = "build/progress.rs"]
 mod progress;
+#[path = "build/project_play.rs"]
+mod project_play;
 #[path = "build/release_profile.rs"]
 mod release_profile;
 #[path = "build/runtime.rs"]
@@ -75,8 +77,6 @@ mod runtime_manifest;
 mod runtime_stage;
 #[path = "build/runtime_toolchain.rs"]
 mod runtime_toolchain;
-#[path = "build/script_manifest_inspect.rs"]
-mod script_manifest_inspect;
 #[path = "build/scripting_package.rs"]
 mod scripting_package;
 #[path = "build/shader_validation.rs"]

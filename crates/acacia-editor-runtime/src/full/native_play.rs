@@ -21,13 +21,15 @@ pub(super) fn dylib_path(plugin: &ResolvedNativePlugin) -> PathBuf {
     acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")
 }
 
-/// Load every plugin's prebuilt dev dylib into `app` and wire the Rust scripts
-/// they register.
+/// Load native extensions, then register the Rust scripts linked into this image.
 pub(super) fn load_and_wire(
     app: &mut App,
     plugins: &[ResolvedNativePlugin],
 ) -> Result<(), PlayError> {
     for plugin in plugins {
+        if plugin.carries_rust_scripts() {
+            continue;
+        }
         // The refusal names the package (what the user typed into Cargo.toml),
         // but the artifact on disk is named after the crate's `[lib].name` -
         // which only defaults to the dash-replaced package name.

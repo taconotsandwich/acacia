@@ -109,7 +109,7 @@ fn editor_application_constructs_runs_and_shuts_down_one_owned_graph() {
             "ProjectWindowCoordinator::from_current_process()?",
             "create_startup_renderers(",
             "RenderCoordinator::new(",
-            ".install_play_backend(PlayChild::spawn())",
+            ".install_play_backend(PlayChild::new())",
             "BackgroundWorkCoordinator::new(",
             "PlayPresentation::new(&session, &render, &dock)",
             "ActionContext::compose(ActionState {",

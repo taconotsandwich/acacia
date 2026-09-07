@@ -9,9 +9,10 @@ use acacia_asset::{hash_file, Sha256Digest};
 
 use crate::manifest::ProjectManifest;
 
+pub mod play_image;
 mod runtime_build;
 
-pub use runtime_build::build_runtime_plugin_dylibs;
+pub use runtime_build::build_runtime_plugins;
 
 #[derive(Clone, Debug)]
 pub struct ResolvedNativePlugin {
@@ -23,6 +24,30 @@ pub struct ResolvedNativePlugin {
 }
 
 impl ResolvedNativePlugin {
+    pub fn carries_rust_scripts(&self) -> bool {
+        fn declares(dependencies: &toml::Value) -> bool {
+            dependencies.as_table().is_some_and(|dependencies| {
+                dependencies.iter().any(|(name, dependency)| {
+                    name == "acacia-script-rs"
+                        || dependency.get("package").and_then(toml::Value::as_str)
+                            == Some("acacia-script-rs")
+                })
+            })
+        }
+        self.cargo_manifest
+            .get("dependencies")
+            .is_some_and(declares)
+            || self
+                .cargo_manifest
+                .get("target")
+                .and_then(toml::Value::as_table)
+                .is_some_and(|targets| {
+                    targets
+                        .values()
+                        .any(|target| target.get("dependencies").is_some_and(declares))
+                })
+    }
+
     pub fn declares_cdylib(&self) -> bool {
         self.cargo_manifest
             .get("lib")

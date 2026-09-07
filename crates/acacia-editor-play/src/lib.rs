@@ -290,6 +290,11 @@ pub enum PlayError {
         dylib: PathBuf,
         crate_dir: PathBuf,
     },
+    #[error("project Rust scripts require a build in {}: {reason}", .project_root.display())]
+    NativeScriptsNotBuilt {
+        project_root: PathBuf,
+        reason: String,
+    },
     #[error("{0}")]
     Backend(String),
 }

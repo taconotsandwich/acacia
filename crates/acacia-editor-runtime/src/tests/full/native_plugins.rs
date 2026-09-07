@@ -140,13 +140,27 @@ fn assert_script_plugin_data_manifest(manifest: &serde_json::Value) {
     assert_eq!(fields[3]["defaultValue"], serde_json::json!([2, 5]));
 }
 
-/// Where the plugin rooted at `crate_dir` publishes its script manifest.
-fn published_document(crate_dir: &Path) -> std::path::PathBuf {
-    native_refresh::document_path(
-        crate_dir,
-        native_refresh::host_target_triple()
-            .expect("the test host is a platform the build targets"),
+fn published_document(project: &Path, crate_dir: &Path) -> std::path::PathBuf {
+    use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
+    let project = project.canonicalize().unwrap();
+    let root = image_root(&project);
+    let image_dir = root.join("images/fixture");
+    std::fs::create_dir_all(&image_dir).unwrap();
+    let executable = image_dir.join("play-fixture");
+    std::fs::write(&executable, "metadata-only fixture").unwrap();
+    let manifest = image_dir.join("scripts.json");
+    let image = ProjectPlayImage {
+        executable,
+        manifest: manifest.clone(),
+        project_root: project,
+        script_crates: vec![crate_dir.canonicalize().unwrap()],
+    };
+    std::fs::write(
+        root.join("current.json"),
+        serde_json::to_vec(&image).unwrap(),
     )
+    .unwrap();
+    manifest
 }
 
 /// Stage the fixture plugin as a crate of its own inside `project`, carrying the
@@ -164,7 +178,7 @@ fn stage_published_plugin(project: &Path, name: &str) -> std::path::PathBuf {
         crate_dir.join("Cargo.toml"),
     )
     .expect("stage the fixture manifest");
-    let document = published_document(&crate_dir);
+    let document = published_document(project, &crate_dir);
     let output = std::process::Command::new(&publisher)
         .arg(&document)
         .output()
@@ -393,7 +407,7 @@ fn refreshing_an_unbuilt_plugin_keeps_the_manifest_on_disk() {
     std::fs::create_dir_all(&plugin_dir).unwrap();
     std::fs::write(
         plugin_dir.join("Cargo.toml"),
-        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = \"*\"\n",
     )
     .unwrap();
     write_test_manifest(
@@ -476,7 +490,7 @@ fn refreshing_reports_an_unreadable_script_manifest() {
     std::fs::create_dir_all(&plugin_dir).unwrap();
     std::fs::write(
         plugin_dir.join("Cargo.toml"),
-        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = \"*\"\n",
     )
     .unwrap();
     write_test_manifest(
@@ -486,7 +500,7 @@ fn refreshing_reports_an_unreadable_script_manifest() {
     );
     let previous = r#"{"schemaVersion":1,"behaviors":[]}"#;
     let manifest_path = write_stale_manifest(project.path(), previous);
-    let document = published_document(&plugin_dir);
+    let document = published_document(project.path(), &plugin_dir);
     std::fs::create_dir_all(document.parent().unwrap()).unwrap();
 
     for (case, contents) in [
@@ -502,8 +516,8 @@ fn refreshing_reports_an_unreadable_script_manifest() {
             .expect_err("a stale or malformed script manifest must fail the refresh");
 
         assert!(
-            error.contains("ghost"),
-            "the {case} document's error must name the plugin: {error}"
+            error.contains("script metadata"),
+            "the {case} document's error must identify invalid script metadata: {error}"
         );
         assert_eq!(std::fs::read_to_string(&manifest_path).unwrap(), previous);
     }
@@ -517,20 +531,6 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     const ICON_FIELD: &str = "icon";
     const TEXTURES_FIELD: &str = "textures";
     const ASSET_TYPE: &str = "acacia.image.texture";
-
-    unsafe extern "C" fn construct(dst: *mut core::ffi::c_void) {
-        dst.cast::<u32>().write(7);
-    }
-
-    unsafe extern "C" fn drop_in_place(_: *mut core::ffi::c_void) {}
-
-    unsafe extern "C" fn deserialize(
-        _: *mut core::ffi::c_void,
-        _: *const u8,
-        _: usize,
-    ) -> acacia_script_rs::DeserializeStatus {
-        acacia_script_rs::DeserializeStatus::OK
-    }
 
     static FIELDS: [acacia_script_rs::FieldMeta; 3] = [
         acacia_script_rs::FieldMeta {
@@ -562,9 +562,8 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
         name: DATA_NAME,
         size: std::mem::size_of::<u32>(),
         align: std::mem::align_of::<u32>(),
-        construct,
-        drop_in_place,
-        deserialize,
+        construct: acacia_script_rs::__private::construct_thunk::<u32>,
+        deserialize: acacia_script_rs::__private::deserialize_thunk::<u32>,
         fields: &FIELDS,
         field_defaults: defaults,
     }];

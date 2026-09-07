@@ -42,6 +42,8 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 serde_json.workspace = true
 
 [dev-dependencies]
+acacia-editor = { path = "../acacia-editor" }
+acacia-project = { path = "../acacia-project" }
 # Only the test doubles name the node-file types the trait passes by reference.
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 tempfile.workspace = true

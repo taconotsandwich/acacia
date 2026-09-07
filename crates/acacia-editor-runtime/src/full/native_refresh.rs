@@ -1,26 +1,11 @@
-//! Refreshing a project's native (Rust) manifests outside play.
-//!
-//! The manifest is what tells the editor which Rust scripts a project has, so it
-//! has to exist before the first play session - otherwise a freshly opened
-//! project with built plugins shows no Rust scripts in the attach list.
-//!
-//! It is rebuilt from the script manifest each plugin's own image published when
-//! the project was built, never from the plugin artifact: no cargo, no world, no
-//! play session, and - unlike play mode, which does load the dylibs - no project
-//! code running inside the editor process at all. Reading a document is what
-//! makes a refresh cheap enough to be an ordinary editor operation, and it is
-//! why this path needs neither the script ABI nor any feature to be on.
+//! Refresh editor metadata from the same published image that runs project Play.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use acacia_project::native_plugins::ResolvedNativePlugin;
+use acacia_project::native_plugins::play_image::ProjectPlayImage;
 use acacia_script_manifest::{ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA};
 
 use super::{native_manifest, project_config, SCRIPTS_DIR};
-
-/// The artifact-layout directory of the dev profile, which is the only one an
-/// editor session reads: the editor builds and plays a project's plugins in dev.
-const DEV_PROFILE: &str = "debug";
 
 /// What a [`refresh_native_script_manifest`] call did.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -52,89 +37,35 @@ pub fn refresh_native_script_manifest(
         remove_stale_manifest(&scripts_dir)?;
         return Ok(NativeScriptManifestRefresh::NoPlugins);
     }
-    let triple = host_target_triple()?;
-    if let Some(plugin) = plugins
+    let scripts = plugins
         .iter()
-        .find(|plugin| !document_path(&plugin.crate_dir, triple).exists())
-    {
-        return Ok(NativeScriptManifestRefresh::NotBuilt {
-            plugin: plugin.package_name.clone(),
-        });
+        .filter(|plugin| plugin.carries_rust_scripts())
+        .count();
+    if scripts == 0 {
+        remove_stale_manifest(&scripts_dir)?;
+        return Ok(NativeScriptManifestRefresh::NoPlugins);
     }
-    let documents = plugins
-        .iter()
-        .map(|plugin| read_document(plugin, triple))
-        .collect::<Result<Vec<_>, String>>()?;
-    native_manifest::write_documents(&documents, &scripts_dir)?;
-    Ok(NativeScriptManifestRefresh::Written {
-        plugins: documents.len(),
-    })
-}
-
-/// Where the plugin rooted at `crate_dir` publishes its script manifest.
-///
-/// The one path rule, shared with the build that writes the file
-/// ([`acacia_dylib::script_manifest_output_path`]), so neither side can move the
-/// document without the other following.
-pub(super) fn document_path(crate_dir: &Path, target_triple: &str) -> PathBuf {
-    acacia_dylib::script_manifest_output_path(crate_dir, target_triple, DEV_PROFILE)
-}
-
-/// The target triple the build names a document's directory after.
-///
-/// A desktop build fixes one triple per host operating system rather than per
-/// architecture, so this is a mapping by OS and not by
-/// `std::env::consts::ARCH`; the spellings are the build's own, which is why
-/// Windows is the GNU ABI. Spelled here because the editor deliberately does not
-/// link the build tool.
-pub(super) fn host_target_triple() -> Result<&'static str, String> {
-    match std::env::consts::OS {
-        "macos" => Ok("aarch64-apple-darwin"),
-        "linux" => Ok("x86_64-unknown-linux-gnu"),
-        "windows" => Ok("x86_64-pc-windows-gnu"),
-        other => Err(format!(
-            "'{other}' is not a platform the build targets, so no native plugin can have \
-             published a script manifest for it"
-        )),
-    }
-}
-
-/// Read and validate one plugin's document.
-///
-/// The schema is the whole of the validation: the editor loads no plugin, so the
-/// script ABI revision the document also records is nothing this side can act on
-/// - the child that does load the plugin checks the revision at registration.
-///
-/// Every failure names the package the user declared, because the path it points
-/// at is inside a target directory the user never typed.
-fn read_document(
-    plugin: &ResolvedNativePlugin,
-    target_triple: &str,
-) -> Result<ScriptManifestJson, String> {
-    let name = &plugin.package_name;
-    let path = document_path(&plugin.crate_dir, target_triple);
-    let text = std::fs::read_to_string(&path).map_err(|error| {
-        format!(
-            "native plugin '{name}': reading its script manifest {}: {error}",
-            path.display()
-        )
-    })?;
-    let document: ScriptManifestJson = serde_json::from_str(&text).map_err(|error| {
-        format!(
-            "native plugin '{name}': its script manifest {} is not a manifest document: {error}; \
-             rebuild the project",
-            path.display()
-        )
-    })?;
+    let image = match ProjectPlayImage::load(project_root) {
+        Ok(image) => image,
+        Err(_) => {
+            return Ok(NativeScriptManifestRefresh::NotBuilt {
+                plugin: plugins
+                    .iter()
+                    .find(|plugin| plugin.carries_rust_scripts())
+                    .unwrap()
+                    .package_name
+                    .clone(),
+            })
+        }
+    };
+    let text = std::fs::read_to_string(&image.manifest).map_err(|error| error.to_string())?;
+    let document: ScriptManifestJson = serde_json::from_str(&text)
+        .map_err(|error| format!("invalid project script metadata: {error}"))?;
     if document.schema != SCRIPT_MANIFEST_JSON_SCHEMA {
-        return Err(format!(
-            "native plugin '{name}': its script manifest {} is schema {}, but this editor reads \
-             schema {SCRIPT_MANIFEST_JSON_SCHEMA}; rebuild the project",
-            path.display(),
-            document.schema
-        ));
+        return Err(format!("project script metadata has schema {}, expected {SCRIPT_MANIFEST_JSON_SCHEMA}; rebuild native scripts", document.schema));
     }
-    Ok(document)
+    native_manifest::write_documents(&[document], &scripts_dir)?;
+    Ok(NativeScriptManifestRefresh::Written { plugins: scripts })
 }
 
 fn remove_stale_manifest(scripts_dir: &Path) -> Result<(), String> {
