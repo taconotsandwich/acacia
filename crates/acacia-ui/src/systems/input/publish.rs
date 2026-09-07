@@ -35,12 +35,28 @@ pub(super) fn pointer_facts(
     }
 }
 
-/// Do what invoking `target` does beyond reporting the pointer that did it.
-///
-/// A click and a platform client's invoke request mean the same thing to a
-/// document: the authored command the element stands for is published, and a
-/// native toggle flips. The pointer facts are the caller's, because only a
-/// pointer has any.
+pub(super) fn keyboard_target(
+    state: &MountedUiInstance,
+    keyboard: &super::frame::KeyboardFrame,
+) -> Option<u32> {
+    if keyboard.modifiers != UiActionModifiers::default()
+        || !keyboard
+            .chords
+            .iter()
+            .any(|key| key.eq_ignore_ascii_case("Enter") || key.eq_ignore_ascii_case("Space"))
+    {
+        return None;
+    }
+    let target = state.focused_node?;
+    (matches!(
+        control_kind(state.view(), target),
+        Some(ControlKind::Button | ControlKind::Toggle)
+    ) && !is_within_disabled_control(state.view(), target)
+        && state.view().is_displayed(target))
+    .then_some(target)
+}
+
+/// Apply the shared control and popup behavior for pointer, keyboard, and accessibility invocation.
 pub(super) fn invoke(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
@@ -65,6 +81,11 @@ pub(super) fn invoke(
                 argument: UiOptionValue::none(),
             }),
         );
+    }
+    // A popup submitted or cancelled by what was invoked inside it says so and
+    // then goes, which is the whole of what invoking a dialog's buttons does.
+    if super::popup::submit_or_cancel(state, stream.as_deref_mut(), canvas, modifiers, target) {
+        return;
     }
     // Native toggle: invoking a two-state control flips it.
     let Some(control) = nearest_interactive_control(state.view(), target) else {

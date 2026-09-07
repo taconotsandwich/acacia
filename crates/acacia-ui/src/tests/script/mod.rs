@@ -32,6 +32,7 @@ include!("commands.rs");
 include!("geometry.rs");
 include!("snapshot.rs");
 include!("actions.rs");
+include!("popups.rs");
 
 /// The window every canvas here is placed on.
 const WINDOW: u64 = PRIMARY_WINDOW_ID.0;
@@ -141,9 +142,11 @@ fn frame(world: &mut World) {
     // A script's `Update` runs here: it reads the actions just published and
     // writes into the queue the next pass takes.
     ui_script_command_system(world);
+    crate::systems::ui_popup_state_system(world);
     ui_style_resolution_system(world);
     ui_layout_system(world);
     ui_text_shaping_system(world);
+    crate::systems::ui_popup_placement_system(world);
     ui_script_snapshot_system(world);
 }
 

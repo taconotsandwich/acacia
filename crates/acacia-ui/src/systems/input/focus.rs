@@ -200,7 +200,7 @@ pub(super) fn settle(world: &mut World, modifiers: UiActionModifiers) {
 /// away part-way through a frame -- a popup the same frame's press closed -- and
 /// focus belongs back where that trap took it from now rather than next frame.
 /// Both callers want the same act, so both call the same one.
-pub(super) fn settle_state(
+pub(crate) fn settle_state(
     state: &mut MountedUiInstance,
     stream: Option<&mut UiActionStream>,
     canvas: acacia_core::Entity,

@@ -34,6 +34,9 @@ const ACTION_SCENARIO: &str = "ui_actions";
 /// Coverage owner of the binding surface.
 const BINDING_SCENARIO: &str = "ui_bindings";
 
+/// Coverage owner of the popup surface.
+const POPUP_SCENARIO: &str = "ui_popups";
+
 /// Coverage owner of the accessibility surface.
 const ACCESSIBILITY_SCENARIO: &str = "ui_accessibility";
 
@@ -59,6 +62,14 @@ const TEXT_ELEMENTS: &[&str] = &["label", "p", "h1", "h2", "h3", "strong", "em"]
 
 /// Elements the native input path drives.
 const CONTROL_ELEMENTS: &[&str] = &["button", "input", "toggle", "slider"];
+
+/// Elements that mount as popups: a subgraph shown somewhere other than where
+/// it was written. The three are one manager told different things -- what a
+/// tooltip, a context menu and a dialog own while they are up, and what closes
+/// them, are the same three answers with different defaults -- so they are
+/// declared together and there is no fourth kind to add for the next widget
+/// that hovers over the document.
+const POPUP_ELEMENTS: &[&str] = &["tooltip", "context-menu", "dialog"];
 
 /// Elements the compiler reads as component definitions and instances.
 ///
@@ -110,6 +121,27 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "max",
     "step",
     SELECTION_MODE_ATTRIBUTE,
+];
+
+/// Attributes the popup manager reads: what a popup opens against and where,
+/// what it owns while it is up and what closes it, how long a tooltip waits
+/// before it shows, what a context menu is the menu of, and whether the popup
+/// is up at all.
+///
+/// `open` is the popup's state rather than a request: the manager writes it
+/// when a gesture or a command opens or closes one, and an author or a script
+/// that writes it opens or closes the popup by saying so.
+const POPUP_ATTRIBUTES: &[&str] = &[
+    "popup-anchor",
+    "popup-placement",
+    "popup-alignment",
+    "popup-offset",
+    "modal",
+    "dismiss-on-click-away",
+    "dismiss-on-escape",
+    "tooltip-delay",
+    "context-menu-for",
+    "open",
 ];
 
 /// Attributes the semantic tree reads: what an element is called, what it is,
@@ -204,6 +236,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (TEXT_ELEMENTS, TEXT_SCENARIO),
         (&["img"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
+        (POPUP_ELEMENTS, POPUP_SCENARIO),
         (COMPONENT_ELEMENTS, COMPONENT_SCENARIO),
         (SLOT_ELEMENTS, SLOT_SCENARIO),
     ];
@@ -216,6 +249,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (IMAGE_ATTRIBUTES, IMAGE_SCENARIO),
         (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
         (ACTION_ATTRIBUTES, ACTION_SCENARIO),
+        (POPUP_ATTRIBUTES, POPUP_SCENARIO),
         (ACCESSIBILITY_ATTRIBUTES, ACCESSIBILITY_SCENARIO),
         (FOCUS_ATTRIBUTES, FOCUS_SCENARIO),
         (COMPONENT_ATTRIBUTES, COMPONENT_SCENARIO),

@@ -33,7 +33,7 @@ use crate::css_loader::CascadingStyleSheets;
 use crate::document::UIDocument;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
-use crate::popup::UiPopupLayer;
+use crate::popup::{TooltipHover, UiPopupLayer};
 use crate::semantics::UiSemanticTree;
 use crate::systems::scroll::ScrollbarGrab;
 use crate::systems::{DragState, GestureState, UiFocusModality, UiFocusScopeFrame};
@@ -353,6 +353,11 @@ pub struct MountedUiInstance {
     /// node, so the pointer that took one is remembered here rather than in
     /// the capture book, which binds pointers to elements.
     pub(crate) scrollbar_grab: Option<ScrollbarGrab>,
+    /// The tooltip whose anchor the pointer is resting on, and when it
+    /// arrived. A tooltip waits before it shows, so the wait is a fact about
+    /// the canvas the pointer is over rather than about the tooltip, which is
+    /// not open yet and has nowhere to keep it.
+    pub(crate) tooltip_hover: Option<TooltipHover>,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     pub compositor_opacity: HashMap<u32, f32>,
     /// What each of the document's binding slots last committed, in slot order.
@@ -423,6 +428,7 @@ impl MountedUiInstance {
             gestures: GestureState::default(),
             drag: DragState::default(),
             scrollbar_grab: None,
+            tooltip_hover: None,
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
         }

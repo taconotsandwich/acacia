@@ -27,11 +27,15 @@ pub fn ui_input_system(world: &mut World) {
     // it is settled before the frame's input is routed rather than inside it.
     focus::settle(world, keyboard.modifiers);
     let frame_context = ui_frame_context(world);
+    let now = world
+        .get_resource::<acacia_app::Time>()
+        .map_or(0.0, |time| time.total_secs());
 
     let order = frame::routing_order(world);
     let mut answers: Vec<WindowAnswer> = Vec::new();
     for (window, canvases) in &order {
-        if let Some(answer) = route_window(world, &frame_context, &keyboard, *window, canvases) {
+        if let Some(answer) = route_window(world, &frame_context, &keyboard, *window, canvases, now)
+        {
             answers.push(answer);
         }
     }

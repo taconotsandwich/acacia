@@ -52,7 +52,8 @@ pub use mounted::{
 pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
 pub use plugin::UiPlugin;
 pub use popup::{
-    place_popup, OpenPopup, PlacedPopup, UiPopupAnchor, UiPopupBehavior, UiPopupLayer,
+    place_popup, OpenPopup, PlacedPopup, TooltipHover, UiPopupAnchor, UiPopupBehavior,
+    UiPopupLayer, UiPopupTag,
 };
 pub use presentation::{
     action_id_for_node, apply_presentation_bindings, clear_presentation_focus,
@@ -63,8 +64,9 @@ pub use presentation::{
     set_presentation_checked, set_presentation_class, set_presentation_enabled,
     set_presentation_number, set_presentation_selected_index, set_presentation_selected_key,
     set_presentation_selected_keys, set_presentation_state, set_presentation_style,
-    set_presentation_text, set_presentation_visible, try_presentation_focus,
-    try_presentation_scroll_into_view, UiBindingValue, UiBindingWrite,
+    set_presentation_text, set_presentation_visible, try_presentation_close_popup,
+    try_presentation_focus, try_presentation_open_popup, try_presentation_scroll_into_view,
+    UiBindingValue, UiBindingWrite,
 };
 pub use semantics::{
     UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree,

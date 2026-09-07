@@ -22,6 +22,7 @@
 //! module acts on it -- the router reads it, because a press and a key are
 //! things only the router sees.
 
+pub(crate) mod authored;
 mod place;
 
 use acacia_ui_api::{UiPopupPlacement, UiPopupSide};
@@ -30,6 +31,7 @@ use acacia_ui_style::Display;
 
 use crate::mounted::{MountedDom, MountedUiInstance};
 
+pub use authored::UiPopupTag;
 pub use place::{place_popup, PlacedPopup};
 
 /// What a popup opens against.
@@ -91,6 +93,21 @@ impl UiPopupBehavior {
     }
 }
 
+/// A tooltip's anchor being rested on, and when the pointer arrived.
+///
+/// A tooltip shows after a wait rather than at once, so something has to
+/// remember a hover that has not become a tooltip yet. It is kept on the canvas
+/// because the tooltip is not open and has no record of its own, and because a
+/// pointer rests on one anchor at a time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TooltipHover {
+    /// The tooltip the anchor under the pointer belongs to.
+    pub tooltip: u32,
+    /// When the pointer arrived, on the world clock.
+    pub since: f64,
+    pub dismissed: bool,
+}
+
 /// One popup, while it is open.
 #[derive(Clone, Copy, Debug)]
 pub struct OpenPopup {
@@ -102,6 +119,10 @@ pub struct OpenPopup {
     pub placement: UiPopupPlacement,
     /// What it owns while it is up, and what closes it.
     pub behavior: UiPopupBehavior,
+    /// The popup this one was opened from, when it was opened from one. A
+    /// popup that goes away takes what it opened with it, however deeply
+    /// nested: a submenu belongs to the menu it hangs off, not to the window.
+    pub owner: Option<u32>,
     /// Where the last placement pass put it, or `None` before the first one
     /// has run. An unplaced popup is drawn where it was authored, which is the
     /// only answer available until a frame has measured it.
@@ -175,6 +196,23 @@ impl UiPopupLayer {
             .map(|popup| popup.node)
     }
 
+    /// Every popup opened from `node`, directly or through one it opened.
+    ///
+    /// The deepest come first, so closing them in this order never leaves a
+    /// popup up whose owner has already gone.
+    pub(crate) fn owned_by(&self, node: u32) -> Vec<u32> {
+        let mut owned = Vec::new();
+        let mut frontier = vec![node];
+        while let Some(owner) = frontier.pop() {
+            for popup in self.open.iter().filter(|popup| popup.owner == Some(owner)) {
+                owned.push(popup.node);
+                frontier.push(popup.node);
+            }
+        }
+        owned.reverse();
+        owned
+    }
+
     /// Where `node`'s box sits while it is a placed popup.
     ///
     /// This is the one question the coordinate pass asks, and it answers
@@ -212,15 +250,39 @@ impl MountedUiInstance {
         placement: UiPopupPlacement,
         behavior: UiPopupBehavior,
     ) -> bool {
+        let owner = self.owner_for(anchor);
+        self.open_popup_owned(node, anchor, placement, behavior, owner)
+    }
+
+    /// Open `node` as a popup that `owner` owns, and report whether that
+    /// changed anything.
+    ///
+    /// A popup opened where a pointer was has no anchor element to be owned
+    /// through, so what opened it says: a context menu raised inside a dialog
+    /// belongs to that dialog and goes when it does.
+    pub fn open_popup_owned(
+        &mut self,
+        node: u32,
+        anchor: UiPopupAnchor,
+        placement: UiPopupPlacement,
+        behavior: UiPopupBehavior,
+        owner: Option<u32>,
+    ) -> bool {
         if node as usize >= self.nodes.len() {
             return false;
         }
+        // A popup that owned itself, directly or around a cycle, could never
+        // be closed: closing it would close it again. An anchor inside the
+        // popup it opens is an authoring mistake rather than an ownership.
+        let owner =
+            owner.filter(|&owner| owner != node && !self.popups.owned_by(node).contains(&owner));
         if let Some(popup) = self.popups.open.iter_mut().find(|open| open.node == node) {
             let moved = popup.anchor != anchor || popup.placement != placement;
-            let changed = moved || popup.behavior != behavior;
+            let changed = moved || popup.behavior != behavior || popup.owner != owner;
             popup.anchor = anchor;
             popup.placement = placement;
             popup.behavior = behavior;
+            popup.owner = owner;
             if moved {
                 popup.origin = None;
             }
@@ -231,9 +293,11 @@ impl MountedUiInstance {
             anchor,
             placement,
             behavior,
+            owner,
             origin: None,
             side: placement.side,
         });
+        self.set_value_at(node, authored::OPEN, "true");
         // Being projected is a used-value change -- the box leaves its
         // author's flow -- so the style pass has to say it again, and what it
         // says lays the document out and paints it once more.
@@ -247,9 +311,52 @@ impl MountedUiInstance {
             return false;
         };
         self.popups.open.remove(index);
+        self.set_value_at(node, authored::OPEN, "false");
+        if let Some(hover) = self
+            .tooltip_hover
+            .as_mut()
+            .filter(|hover| hover.tooltip == node)
+        {
+            hover.dismissed = true;
+        }
         self.mark_dirty(node, DirtyFlags::all());
         mark_subtree_repaint(self, node);
         true
+    }
+
+    /// Close `node` and everything it opened, answering what closed, deepest
+    /// first.
+    ///
+    /// A popup is a lid over the document and over the popups under it, so what
+    /// it opened cannot outlive it: a submenu of a menu that has gone would
+    /// stand over nothing, anchored to a box that is back in its author's flow.
+    pub fn close_popup_tree(&mut self, node: u32) -> Vec<u32> {
+        let mut closed = self.popups.owned_by(node);
+        closed.push(node);
+        closed.retain(|&node| self.close_popup(node));
+        closed
+    }
+
+    /// The popup an anchor sits inside, which is the popup that owns whatever
+    /// opens against it.
+    fn owner_for(&self, anchor: UiPopupAnchor) -> Option<u32> {
+        let UiPopupAnchor::Element(node) = anchor else {
+            return None;
+        };
+        self.innermost_popup(node)
+    }
+
+    /// The open popup `node` sits inside, innermost first, or `None` where it
+    /// sits in the document itself.
+    pub(crate) fn innermost_popup(&self, node: u32) -> Option<u32> {
+        let mut current = Some(node);
+        while let Some(idx) = current {
+            if self.popups.is_open(idx) {
+                return Some(idx);
+            }
+            current = self.view().parent(idx);
+        }
+        None
     }
 
     /// Close every popup, and report whether any was open. A document being
@@ -339,7 +446,10 @@ impl<'a> MountedDom<'a> {
     pub(crate) fn is_displayed(self, idx: u32) -> bool {
         let mut current = Some(idx);
         while let Some(node) = current {
-            if self.style(node).display == Display::None {
+            if self.style(node).display == Display::None
+                || !self.is_visible(node)
+                || (authored::tag(self, node).is_some() && !self.popups.is_open(node))
+            {
                 return false;
             }
             current = self.parent(node);

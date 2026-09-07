@@ -24,8 +24,8 @@ use crate::systems::{
     ui_action_stream_begin_frame_system, ui_animation_system, ui_canvas_sync_system,
     ui_css_load_system, ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system,
     ui_input_system, ui_layout_system, ui_paint_system, ui_popup_placement_system,
-    ui_semantics_system, ui_style_resolution_system, ui_text_shaping_system, ui_transition_system,
-    UiFrameContext, UiPointerCapture, UiTransitionScratch,
+    ui_popup_state_system, ui_semantics_system, ui_style_resolution_system, ui_text_shaping_system,
+    ui_transition_system, UiFrameContext, UiPointerCapture, UiTransitionScratch,
 };
 use acacia_ui_core::UIDocumentLoader;
 
@@ -184,6 +184,10 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // before anything reads the frame's style: a script's write is part of the
     // frame it was written on, not of the frame after it.
     app.add_exclusive_system(Phase::LateUpdate, ui_script_command_system);
+    // What a document says is open is what is open. It is settled before the
+    // frame's style resolves, so a popup that opened is laid out and drawn on
+    // the frame that opened it and a closed one leaves the flow at once.
+    app.add_exclusive_system(Phase::LateUpdate, ui_popup_state_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_load_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_restyle_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_style_resolution_system);

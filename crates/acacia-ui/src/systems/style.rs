@@ -291,7 +291,10 @@ pub(crate) fn resolve_styles_for_canvas(
         // makes one gate enough -- layout, paint, hit-testing and semantics
         // already read `display`, so none of them learns about the gate -- and
         // it is what the damage below costs the frame.
-        if !state.nodes[i].visible {
+        if !state.nodes[i].visible
+            || (crate::popup::authored::tag(state.view(), i as u32).is_some()
+                && !state.popups.is_open(i as u32))
+        {
             computed.display = Display::None;
         }
 

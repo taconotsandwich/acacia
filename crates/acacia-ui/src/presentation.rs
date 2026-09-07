@@ -11,6 +11,7 @@
 mod binding;
 mod focus;
 mod geometry;
+mod popup;
 mod scroll;
 mod selection;
 mod value;
@@ -28,6 +29,7 @@ pub use binding::{
 };
 pub use focus::{clear_presentation_focus, move_presentation_focus, try_presentation_focus};
 pub use geometry::{presentation_element_rect, presentation_hit_test};
+pub use popup::{try_presentation_close_popup, try_presentation_open_popup};
 pub use scroll::try_presentation_scroll_into_view;
 pub use selection::{
     presentation_selected_index, presentation_selected_key, presentation_selected_keys,

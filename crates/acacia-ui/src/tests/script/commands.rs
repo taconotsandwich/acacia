@@ -163,40 +163,21 @@ fn a_control_refuses_a_facet_it_does_not_have() {
 #[test]
 fn a_command_the_manifest_declares_but_this_runtime_does_not_implement_is_refused() {
     use acacia_ui_api::{
-        UiCommandPopupAnchor, UiCommandTarget, UiCommandTargetScroll, UiOptionElementId,
-        UiPresentationCommand, UiPresentationCommandData, UiScrollAlignment,
+        UiCommandTargetScroll, UiPresentationCommand, UiPresentationCommandData, UiScrollAlignment,
     };
 
     let (world, canvas) = world(CONTROLS);
     let caption = element(&world, canvas, "caption");
     let command = UiCommandId::new(1);
-    let target = UiCommandTarget {
-        command,
-        element: caption,
-    };
-    let declared = [
-        (
-            "open a popup",
-            UiPresentationCommandData::TryOpenPopup(UiCommandPopupAnchor {
-                command,
-                popup: caption,
-                anchor: UiOptionElementId::none(),
-            }),
-        ),
-        (
-            "close a popup",
-            UiPresentationCommandData::TryClosePopup(target),
-        ),
-        (
-            "scroll into view",
-            UiPresentationCommandData::TryScrollIntoView(UiCommandTargetScroll {
-                command,
-                element: caption,
-                block: UiScrollAlignment::Nearest,
-                inline: UiScrollAlignment::Nearest,
-            }),
-        ),
-    ];
+    let declared = [(
+        "scroll into view",
+        UiPresentationCommandData::TryScrollIntoView(UiCommandTargetScroll {
+            command,
+            element: caption,
+            block: UiScrollAlignment::Nearest,
+            inline: UiScrollAlignment::Nearest,
+        }),
+    )];
 
     for (what, data) in declared {
         let mut out = UiMessageArena::new();

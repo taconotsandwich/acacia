@@ -34,7 +34,8 @@ use crate::presentation::{
     set_presentation_binding, set_presentation_checked, set_presentation_class,
     set_presentation_enabled, set_presentation_number, set_presentation_selected_index,
     set_presentation_selected_key, set_presentation_selected_keys, set_presentation_style,
-    set_presentation_text, set_presentation_visible, try_presentation_focus, UiBindingWrite,
+    set_presentation_text, set_presentation_visible, try_presentation_close_popup,
+    try_presentation_focus, try_presentation_open_popup, UiBindingWrite,
 };
 
 /// Apply `commands` and answer one result per command, in the same order.
@@ -182,15 +183,14 @@ fn apply_one(
             args.window,
             [args.window_x, args.window_y],
         )),
-        // Scrolling an element into view, opening and closing popups, and
-        // replacing or diffing a collection are commands the manifest declares
-        // and this runtime does not yet implement. A declared command with no
-        // implementation is refused in the same closed terms as any other
-        // refusal, so a caller learns it now rather than watching for a change
-        // that never arrives.
+        Command::TryOpenPopup(args) => open_popup(store, stream, args.popup, args.anchor.get()),
+        Command::TryClosePopup(args) => close_popup(store, stream, args.element),
+        // Scrolling an element into view and replacing or diffing a collection
+        // are commands the manifest declares and this runtime does not yet
+        // implement. A declared command with no implementation is refused in
+        // the same closed terms as any other refusal, so a caller learns it now
+        // rather than watching for a change that never arrives.
         Command::TryScrollIntoView(_)
-        | Command::TryOpenPopup(_)
-        | Command::TryClosePopup(_)
         | Command::ReplaceCollection(_)
         | Command::ApplyCollectionDiff(_) => Err(UiCommandError::PropertyNotWritable),
     }
@@ -273,6 +273,35 @@ fn focus_element(
         .get_mut(canvas)
         .ok_or(UiCommandError::UnknownElement)?;
     try_presentation_focus(state, stream, canvas, element).map(|_| UiCommandResultValue::none())
+}
+
+/// Open a popup, publishing the open on the stream.
+fn open_popup(
+    store: &mut UiDocumentStore,
+    stream: Option<&mut UiActionStream>,
+    element: UiElementId,
+    anchor: Option<UiElementId>,
+) -> Result<UiCommandResultValue, UiCommandError> {
+    let canvas = owner(store, element)?;
+    let state = store
+        .get_mut(canvas)
+        .ok_or(UiCommandError::UnknownElement)?;
+    try_presentation_open_popup(state, stream, canvas, element, anchor)
+        .map(|_| UiCommandResultValue::none())
+}
+
+/// Close a popup and everything it opened, publishing each close on the stream.
+fn close_popup(
+    store: &mut UiDocumentStore,
+    stream: Option<&mut UiActionStream>,
+    element: UiElementId,
+) -> Result<UiCommandResultValue, UiCommandError> {
+    let canvas = owner(store, element)?;
+    let state = store
+        .get_mut(canvas)
+        .ok_or(UiCommandError::UnknownElement)?;
+    try_presentation_close_popup(state, stream, canvas, element)
+        .map(|_| UiCommandResultValue::none())
 }
 
 /// Clear focus on every canvas the window holds.

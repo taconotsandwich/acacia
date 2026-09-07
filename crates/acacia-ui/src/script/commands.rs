@@ -3,13 +3,13 @@
 use acacia_ecs::Resource;
 use acacia_ui_api::{
     UiBindingId, UiBindingUpdate, UiBool, UiCollectionKey, UiCommandBinding,
-    UiCommandBindingUpdates, UiCommandBindingValue, UiCommandHitTest, UiCommandId, UiCommandTarget,
-    UiCommandTargetClass, UiCommandTargetFlag, UiCommandTargetIndex, UiCommandTargetKey,
-    UiCommandTargetKeys, UiCommandTargetNumber, UiCommandTargetProperty, UiCommandTargetState,
-    UiCommandTargetStateFlag, UiCommandTargetStyle, UiCommandTargetText, UiCommandWindow,
-    UiCommandWindowDirection, UiElementId, UiFocusDirection, UiOptionCollectionKey, UiOptionI64,
-    UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiStateId, UiStyleValue,
-    UiValue,
+    UiCommandBindingUpdates, UiCommandBindingValue, UiCommandHitTest, UiCommandId,
+    UiCommandPopupAnchor, UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag,
+    UiCommandTargetIndex, UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber,
+    UiCommandTargetProperty, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetStyle,
+    UiCommandTargetText, UiCommandWindow, UiCommandWindowDirection, UiElementId, UiFocusDirection,
+    UiOptionCollectionKey, UiOptionI64, UiPresentationCommand, UiPresentationCommandData,
+    UiPropertyId, UiStateId, UiStyleValue, UiValue,
 };
 
 use super::arena::UiMessageArena;
@@ -391,6 +391,25 @@ impl UiPresentationCommands {
                 property,
             }),
         )
+    }
+
+    /// Open a popup, against `anchor` where one is named and against what the
+    /// popup itself is written to open against otherwise.
+    pub fn open_popup(&mut self, popup: UiElementId, anchor: Option<UiElementId>) -> UiCommandId {
+        let command = self.claim();
+        self.push(
+            command,
+            UiPresentationCommandData::TryOpenPopup(UiCommandPopupAnchor {
+                command,
+                popup,
+                anchor: anchor.into(),
+            }),
+        )
+    }
+
+    /// Close a popup, and everything it opened.
+    pub fn close_popup(&mut self, popup: UiElementId) -> UiCommandId {
+        self.target(popup, UiPresentationCommandData::TryClosePopup)
     }
 
     /// Move focus to an element.

@@ -8,7 +8,7 @@ use super::reduce;
 use super::scrolling::Scrolling;
 use super::system::WindowAnswer;
 use super::*;
-use super::{capture, drag, focus, frame, gesture, navigate, popup, shortcut, window};
+use super::{drag, focus, gesture, navigate, popup, shortcut, window};
 
 /// Route one frame of `window`'s own input through the canvases mounted on it,
 /// reporting what the window is left to be told. `None` where the window
@@ -19,6 +19,7 @@ pub(super) fn route_window(
     keyboard: &KeyboardFrame,
     window: WindowId,
     canvases: &[acacia_core::Entity],
+    now: f64,
 ) -> Option<WindowAnswer> {
     let scale = frame_context.window_scale(window);
     let pointers = read_pointer_frames(world, window, scale)?;
@@ -213,6 +214,24 @@ pub(super) fn route_window(
                 }
                 state.hovered_node = hovered_node;
             }
+
+            // What the pointer itself raises: the tooltip of what it is
+            // resting on, and the context menu of what it pressed. Both open
+            // through the manager every other popup opens through, so what
+            // they own and what closes them is decided in one place.
+            popup::triggers(
+                state,
+                stream.as_deref_mut(),
+                &mut presses,
+                entity,
+                popup::Pointing {
+                    hovered: hovered_node,
+                    position: canvas_position,
+                    down: pointer.down,
+                },
+                modifiers,
+                now,
+            );
 
             // Motion the pointer reports, addressed to the element it is
             // bound to: the hover pair above reports crossing a boundary, this
@@ -499,6 +518,17 @@ pub(super) fn route_window(
                     modifiers,
                     target,
                 );
+            } else if takes_keys && commanding.is_none() {
+                if let Some(target) = super::publish::keyboard_target(state, keyboard) {
+                    invoke(
+                        state,
+                        stream.as_deref_mut(),
+                        entity,
+                        window,
+                        modifiers,
+                        target,
+                    );
+                }
             }
 
             reduce::refresh_pseudo_states(
@@ -554,7 +584,6 @@ pub(super) fn route_window(
             &popups,
             &presses,
             keyboard,
-            window,
             takes_keys,
         );
     }

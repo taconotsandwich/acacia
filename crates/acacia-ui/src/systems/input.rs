@@ -48,6 +48,7 @@ mod window;
 pub use capture::UiPointerCapture;
 use clipboard::{apply_clipboard_frame, ClipboardIntent};
 pub(crate) use drag::DragState;
+pub(crate) use focus::settle_state as settle_popup_focus;
 pub use focus::{UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind};
 pub(crate) use gesture::GestureState;
 pub(super) use hit_test::canvas_pointer_position;
@@ -58,3 +59,10 @@ pub use platform::ui_accessibility_action_system;
 pub(crate) use publish::{push_focus_change, push_scroll};
 pub(crate) use reduce::{focus_target, seat_focus};
 pub use system::ui_input_system;
+
+pub(crate) fn settle_focus_after_layout(world: &mut World) {
+    let modifiers = acacia_ui_api::UiActionModifiers::default();
+    focus::settle(world, modifiers);
+    let order = frame::routing_order(world);
+    focus::settle_owners(world, &order, &[], modifiers);
+}

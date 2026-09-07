@@ -22,11 +22,12 @@
 //! menu with the very press that chose an item on it.
 
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiActionPopupClosed, UiPointerButton,
-    UiPopupCloseReason,
+    UiActionCommand, UiActionId, UiActionModifiers, UiActionPayloadData, UiOptionValue,
+    UiPointerButton, UiPopupCloseReason, UiPopupOpenReason,
 };
 
-use crate::popup::UiPopupBehavior;
+use crate::popup::{authored, TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupTag};
+use crate::systems::popup::{self as manager, PopupOpening};
 
 use super::focus;
 use super::frame::{KeyboardFrame, PointerFrame};
@@ -34,6 +35,9 @@ use super::*;
 
 /// The key that closes a popup, as the device names it.
 const ESCAPE: &str = "Escape";
+
+/// What a control inside a popup is written as when invoking it ends the popup.
+const SUBMISSION_TYPE: &str = "type";
 
 /// One open popup on the window being routed.
 #[derive(Clone, Copy)]
@@ -137,12 +141,16 @@ pub(super) struct PressWitness {
     pressed: bool,
     /// Whether any canvas saw it go down inside an open popup.
     on_popup: bool,
+    /// Whether the press raised a popup of its own. A secondary press that
+    /// opened a context menu is not a press away from the popups: it is what
+    /// put one of them there.
+    raised: bool,
 }
 
 impl PressWitness {
     /// Whether the frame's press landed away from every popup the window has.
     fn away(&self) -> bool {
-        self.pressed && !self.on_popup
+        self.pressed && !self.on_popup && !self.raised
     }
 }
 
@@ -159,7 +167,6 @@ pub(super) fn dismiss(
     stack: &PopupStack,
     presses: &PressWitness,
     keyboard: &KeyboardFrame,
-    window: WindowId,
     takes_keys: bool,
 ) {
     let escaped = takes_keys
@@ -182,7 +189,7 @@ pub(super) fn dismiss(
         } else {
             UiPopupCloseReason::ClickAway
         };
-        close(store, stream, *frame, window, keyboard.modifiers, reason);
+        close(store, stream, *frame, keyboard.modifiers, reason);
         if escaped {
             // One press of Escape closes one popup, however many are stacked.
             break;
@@ -195,38 +202,282 @@ fn close(
     store: &mut UiDocumentStore,
     stream: &mut Option<&mut UiActionStream>,
     frame: PopupFrame,
-    window: WindowId,
     modifiers: UiActionModifiers,
     reason: UiPopupCloseReason,
 ) {
     let Some(state) = store.get_mut(frame.canvas) else {
         return;
     };
-    let source = UiActionSource::new(state, frame.node);
-    if !state.close_popup(frame.node) {
-        return;
-    }
-    push_ui_action(
-        stream.as_mut().map(|stream| &mut **stream),
-        frame.canvas,
-        source,
-        window,
-        UiActionKind::PopupClosed,
-        modifiers,
-        UiActionPayloadData::PopupClosed(UiActionPopupClosed {
-            popup: source.element,
-            reason,
-        }),
-    );
-    // A modal popup owned the keys, and the scope frame recording where it took
-    // them from is popped by the same pass that pushed it. Settling here rather
-    // than leaving it to next frame's pass means the popup and the focus it
-    // borrowed go away together, so nothing is ever focused inside a popup that
-    // has closed.
-    focus::settle_state(
+    if !manager::close(
         state,
         stream.as_mut().map(|stream| &mut **stream),
         frame.canvas,
+        frame.node,
+        reason,
         modifiers,
+    ) {
+        return;
+    }
+}
+
+/// What the primary pointer is doing on one canvas, in the terms a popup
+/// trigger reads: what it is over, where it is, and what it pressed.
+#[derive(Clone, Copy)]
+pub(super) struct Pointing {
+    /// The node the pointer is over, after the modal gate had its say.
+    pub(super) hovered: Option<u32>,
+    /// Where it is, in canvas coordinates.
+    pub(super) position: Option<[f32; 2]>,
+    /// The button it pressed this frame, if it pressed one.
+    pub(super) down: Option<UiPointerButton>,
+}
+
+/// Open the popups this frame's pointer asked for on one canvas.
+///
+/// Two gestures raise a popup without anything being told to: resting on what a
+/// tooltip explains, and pressing the secondary button on what a context menu
+/// belongs to. Both are read here, where the pointer is, and both open through
+/// the one manager -- so a tooltip and a context menu own, place and dismiss by
+/// the same rules as a popup a command opened.
+pub(super) fn triggers(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionStream>,
+    witness: &mut PressWitness,
+    canvas: acacia_core::Entity,
+    pointing: Pointing,
+    modifiers: UiActionModifiers,
+    now: f64,
+) {
+    tooltips(
+        state,
+        stream.as_deref_mut(),
+        canvas,
+        pointing,
+        modifiers,
+        now,
     );
+    context_menu(state, stream, witness, canvas, pointing, modifiers);
+}
+
+/// Show the tooltip the pointer has been resting on long enough, and take away
+/// the one it has left.
+///
+/// The wait is what makes a tooltip a tooltip: a hint that appears the instant
+/// the pointer crosses it is noise, and one that stays after the pointer has
+/// gone is a lie. Both ends are the same fact -- where the pointer has been
+/// resting since -- so both are decided from it.
+fn tooltips(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    pointing: Pointing,
+    modifiers: UiActionModifiers,
+    now: f64,
+) {
+    let wanted = pointing.hovered.and_then(|node| tooltip_for(state, node));
+    if let Some(hover) = state
+        .tooltip_hover
+        .filter(|hover| wanted != Some(hover.tooltip))
+    {
+        // The pointer has left. A tooltip that was up goes with it, and one
+        // that was still waiting never arrives.
+        manager::close(
+            state,
+            stream.as_deref_mut(),
+            canvas,
+            hover.tooltip,
+            UiPopupCloseReason::Cancel,
+            modifiers,
+        );
+        state.tooltip_hover = None;
+    }
+    let Some(tooltip) = wanted else {
+        state.tooltip_hover = None;
+        return;
+    };
+    let hover = *state.tooltip_hover.get_or_insert(TooltipHover {
+        tooltip,
+        since: now,
+        dismissed: false,
+    });
+    if hover.dismissed
+        || state.popups.is_open(tooltip)
+        || now - hover.since < authored::tooltip_delay(state.view(), tooltip)
+    {
+        return;
+    }
+    let opening = PopupOpening::authored(state, tooltip, UiPopupOpenReason::Hover);
+    manager::open_as(state, stream, canvas, tooltip, opening, modifiers);
+}
+
+/// The tooltip the pointer is inside the anchor of, innermost first.
+///
+/// An anchor nested inside another anchor explains something more particular,
+/// so the tooltip of the box the pointer is actually in wins over the tooltip
+/// of the panel around it.
+fn tooltip_for(state: &MountedUiInstance, hovered: u32) -> Option<u32> {
+    let view = state.view();
+    let mut nearest: Option<(usize, u32)> = None;
+    for node in 0..view.len() as u32 {
+        if authored::tag(view, node) != Some(UiPopupTag::Tooltip) {
+            continue;
+        }
+        let Some(UiPopupAnchor::Element(anchor)) = authored::anchor(state, node) else {
+            continue;
+        };
+        let Some(steps) = steps_up(view, anchor, hovered) else {
+            continue;
+        };
+        if nearest.is_none_or(|(nearest, _)| steps < nearest) {
+            nearest = Some((steps, node));
+        }
+    }
+    nearest.map(|(_, node)| node)
+}
+
+/// How far `node` sits below `ancestor`, or `None` where it does not sit under
+/// it at all.
+fn steps_up(view: MountedDom<'_>, ancestor: u32, node: u32) -> Option<usize> {
+    let mut steps = 0;
+    let mut current = Some(node);
+    while let Some(idx) = current {
+        if idx == ancestor {
+            return Some(steps);
+        }
+        steps += 1;
+        current = view.parent(idx);
+    }
+    None
+}
+
+/// Raise the context menu of what the secondary button was pressed on, where it
+/// was pressed.
+///
+/// The menu opens at the pointer rather than against the element, because what
+/// a person asked about is the place they pressed. Only one context menu is up
+/// at a time: pressing again somewhere else replaces the one before it, which
+/// is the same menu answering about somewhere else rather than two menus
+/// disagreeing about what was asked.
+fn context_menu(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionStream>,
+    witness: &mut PressWitness,
+    canvas: acacia_core::Entity,
+    pointing: Pointing,
+    modifiers: UiActionModifiers,
+) {
+    let (Some(UiPointerButton::Secondary), Some(target), Some(position)) =
+        (pointing.down, pointing.hovered, pointing.position)
+    else {
+        return;
+    };
+    let Some(menu) = context_menu_for(state, target) else {
+        return;
+    };
+    let replaced: Vec<u32> = state
+        .popups
+        .iter()
+        .map(|popup| popup.node)
+        .filter(|&node| {
+            node != menu && authored::tag(state.view(), node) == Some(UiPopupTag::ContextMenu)
+        })
+        .collect();
+    for node in replaced {
+        manager::close(
+            state,
+            stream.as_deref_mut(),
+            canvas,
+            node,
+            UiPopupCloseReason::Replaced,
+            modifiers,
+        );
+    }
+    let mut opening = PopupOpening::authored(state, menu, UiPopupOpenReason::ContextPointer);
+    opening.anchor = UiPopupAnchor::Point(position);
+    opening.within = Some(target);
+    manager::open_as(state, stream, canvas, menu, opening, modifiers);
+    witness.raised = true;
+}
+
+/// The context menu `target` belongs to, innermost first.
+fn context_menu_for(state: &MountedUiInstance, target: u32) -> Option<u32> {
+    let view = state.view();
+    let mut nearest: Option<(usize, u32)> = None;
+    for node in 0..view.len() as u32 {
+        if authored::tag(view, node) != Some(UiPopupTag::ContextMenu) {
+            continue;
+        }
+        let Some(owner) = authored::context_target(state, node) else {
+            continue;
+        };
+        let Some(steps) = steps_up(view, owner, target) else {
+            continue;
+        };
+        if nearest.is_none_or(|(nearest, _)| steps < nearest) {
+            nearest = Some((steps, node));
+        }
+    }
+    nearest.map(|(_, node)| node)
+}
+
+/// Close the popup `target` sits in because a button inside it said so, and
+/// publish the submission or the cancellation.
+///
+/// A popup is submitted or cancelled by something inside it being invoked, and
+/// what makes a button one of those two is the `type` it is written with. Both
+/// are the same act with different meanings, so both go through here: the popup
+/// says what happened, and then it goes.
+pub(super) fn submit_or_cancel(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    modifiers: UiActionModifiers,
+    target: u32,
+) -> bool {
+    let Some(popup) = state.innermost_popup(target) else {
+        return false;
+    };
+    let Some((kind, reason)) = submission(state, popup, target) else {
+        return false;
+    };
+    let source = UiActionSource::new(state, popup);
+    push_ui_action(
+        stream.as_deref_mut(),
+        canvas,
+        source,
+        state.target_window,
+        kind,
+        modifiers,
+        UiActionPayloadData::Command(UiActionCommand {
+            // The button may also stand for a named command, which is what a
+            // consumer branches on when a dialog has more than one way out.
+            action: crate::action_id_for_node(state.dom(), target).unwrap_or(UiActionId::ZERO),
+            argument: UiOptionValue::none(),
+        }),
+    );
+    manager::close(state, stream, canvas, popup, reason, modifiers)
+}
+
+/// What invoking `target` means to the popup it sits in, when it means
+/// anything: the `type` written on it or on something it sits inside, up to the
+/// popup itself.
+fn submission(
+    state: &MountedUiInstance,
+    popup: u32,
+    target: u32,
+) -> Option<(UiActionKind, UiPopupCloseReason)> {
+    let view = state.view();
+    let mut current = Some(target);
+    while let Some(node) = current {
+        match view.value(node, SUBMISSION_TYPE).map(str::trim) {
+            Some("submit") => return Some((UiActionKind::Submit, UiPopupCloseReason::Submit)),
+            Some("cancel") => return Some((UiActionKind::Cancel, UiPopupCloseReason::Cancel)),
+            _ => {}
+        }
+        if node == popup {
+            return None;
+        }
+        current = view.parent(node);
+    }
+    None
 }
