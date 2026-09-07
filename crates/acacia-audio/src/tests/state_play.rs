@@ -65,7 +65,85 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
         assert_eq!(spatial.min_distance, attenuation.min_distance);
         assert_eq!(spatial.max_distance, attenuation.max_distance);
         assert_eq!(spatial.attenuation_model, attenuation.model);
+
+        let changed_cone = crate::DirectionalCone {
+            outer_gain: 0.5,
+            ..cone
+        };
+        let changed_occlusion = crate::OcclusionParams {
+            occlusion: 0.2,
+            obstruction: 0.8,
+        };
+        audio.set_cone(voice, Some(changed_cone)).unwrap();
+        audio.set_occlusion(voice, changed_occlusion).unwrap();
+        let operations = crate::test_allocation::measure_memory_operations(|| {
+            for command in receiver.try_iter() {
+                mixer.apply_command(command).unwrap();
+            }
+        });
+        assert_eq!(operations.allocations, 0);
+        assert_eq!(operations.deallocations, 0);
+        let spatial = mixer
+            .active_voices
+            .iter()
+            .next()
+            .unwrap()
+            .spatial
+            .as_ref()
+            .unwrap();
+        assert_eq!(spatial.cone, Some(changed_cone));
+        assert_eq!(spatial.occlusion, changed_occlusion);
+        assert_eq!(spatial.attenuation_model, attenuation.model);
+        audio.set_cone(voice, None).unwrap();
+        mixer.apply_command(receiver.recv().unwrap()).unwrap();
+        assert!(mixer
+            .active_voices
+            .iter()
+            .next()
+            .unwrap()
+            .spatial
+            .as_ref()
+            .unwrap()
+            .cone
+            .is_none());
     }
+}
+
+#[test]
+fn spatial_controls_reject_invalid_values_and_report_backpressure() {
+    let config = crate::AudioConfig::default();
+    let (sender, receiver) = crossbeam_channel::bounded(1);
+    let mut audio = AudioState::new(sender, &config);
+    let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
+    let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
+    assert!(matches!(
+        audio.set_cone(voice, None),
+        Err(AudioError::CommandQueueFull)
+    ));
+    receiver.recv().unwrap();
+    assert!(audio
+        .set_cone(
+            voice,
+            Some(crate::DirectionalCone {
+                inner_angle: 361.0,
+                ..Default::default()
+            })
+        )
+        .is_err());
+    assert!(audio
+        .set_occlusion(
+            voice,
+            crate::OcclusionParams {
+                occlusion: f32::NAN,
+                obstruction: 0.0
+            }
+        )
+        .is_err());
+    assert!(receiver.is_empty());
+    assert!(matches!(
+        audio.set_cone(VoiceId(u32::MAX), None),
+        Err(AudioError::NoVoiceSlot)
+    ));
 }
 
 #[test]

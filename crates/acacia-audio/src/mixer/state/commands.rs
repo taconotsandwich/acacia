@@ -181,6 +181,25 @@ impl MixerEngine {
                     spatial.velocity = glam::Vec3::ZERO;
                 }
             }
+            AudioCommand::SetVoiceCone { voice_id, cone } => {
+                if let Some(spatial) = self
+                    .voice_mut(&voice_id)
+                    .and_then(|voice| voice.spatial.as_mut())
+                {
+                    spatial.cone = cone;
+                }
+            }
+            AudioCommand::SetVoiceOcclusion {
+                voice_id,
+                occlusion,
+            } => {
+                if let Some(spatial) = self
+                    .voice_mut(&voice_id)
+                    .and_then(|voice| voice.spatial.as_mut())
+                {
+                    spatial.occlusion = occlusion;
+                }
+            }
             AudioCommand::SetVoiceSpatial { voice_id, spatial } => {
                 let replaced = if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.spatial.replace(spatial)

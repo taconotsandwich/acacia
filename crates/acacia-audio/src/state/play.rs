@@ -511,6 +511,8 @@ fn validate_render_format(
 }
 
 fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
+    super::spatial::validate_cone(options.cone)?;
+    super::spatial::validate_occlusion(options.occlusion)?;
     validate_non_negative(options.volume, "volume")?;
     validate_positive(options.pitch, "pitch")?;
     if !options.pan.is_finite() || !(-1.0..=1.0).contains(&options.pan) {

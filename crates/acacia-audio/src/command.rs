@@ -134,6 +134,14 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         position: Vec3,
     },
+    SetVoiceCone {
+        voice_id: VoiceId,
+        cone: Option<crate::DirectionalCone>,
+    },
+    SetVoiceOcclusion {
+        voice_id: VoiceId,
+        occlusion: crate::OcclusionParams,
+    },
     UpdateVoice {
         voice_id: VoiceId,
         volume: f32,

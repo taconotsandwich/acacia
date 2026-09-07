@@ -339,6 +339,7 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
 
 mod play;
 mod playback;
+mod spatial;
 pub use play::{Placement, PlayOptions};
 
 #[cfg(test)]
