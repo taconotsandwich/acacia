@@ -20,10 +20,13 @@ fn a_vacant_process_number_is_disowned_rather_than_reported_as_an_error() {
 // proof the number is no longer ours.
 #[test]
 fn a_process_owned_by_another_user_is_disowned_rather_than_reported_as_an_error() {
-    if unsafe { libc::geteuid() } == 0 {
-        return;
-    }
-    let reach = signal_target(1, 0).expect("probe the init process");
-
+    let reach = signal_failure(io::Error::from_raw_os_error(libc::EPERM))
+        .expect("permission denied means the process is outside our ownership");
     assert_eq!(reach, SignalReach::Disowned);
+}
+
+#[test]
+fn unexpected_signal_errors_remain_errors() {
+    let error = signal_failure(io::Error::from_raw_os_error(libc::EINVAL)).unwrap_err();
+    assert_eq!(error.raw_os_error(), Some(libc::EINVAL));
 }

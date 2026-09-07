@@ -17,8 +17,8 @@ fn required_gpu_step(
         selection,
         vec![suite],
     )
-        .with_timeout(Duration::from_secs(timeout_secs))
-        .no_cache()
+    .with_timeout(Duration::from_secs(timeout_secs))
+    .no_cache()
 }
 
 pub(crate) fn gpu_suite_steps() -> Vec<Step> {
@@ -26,35 +26,20 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
         required_gpu_step(
             "gpu.phase-gate",
             "GPU phase-gate integration tests",
-            vec![
-                "test",
-                "-p",
-                "acacia-gpu",
-                "--test",
-                "gpu_phase_gate",
-                "--",
-            ],
+            vec!["test", "-p", "acacia-gpu", "--test", "gpu_phase_gate", "--"],
             LibtestSelection::new(None, false, false),
             LibtestSuite::new(
                 "acacia-gpu",
-                CargoTestTarget::IntegrationTest("gpu_phase_gate")),
+                CargoTestTarget::IntegrationTest("gpu_phase_gate"),
+            ),
             300,
         ),
         required_gpu_step(
             "gpu.stress",
             "GPU resource stress tests",
-            vec![
-                "test",
-                "-p",
-                "acacia-gpu",
-                "--test",
-                "gpu_stress",
-                "--",
-            ],
+            vec!["test", "-p", "acacia-gpu", "--test", "gpu_stress", "--"],
             LibtestSelection::new(None, false, false),
-            LibtestSuite::new(
-                "acacia-gpu",
-                CargoTestTarget::IntegrationTest("gpu_stress")),
+            LibtestSuite::new("acacia-gpu", CargoTestTarget::IntegrationTest("gpu_stress")),
             600,
         ),
         required_gpu_step(
@@ -69,10 +54,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--",
             ],
             LibtestSelection::new(Some("allocator::tests::"), false, false),
-            LibtestSuite::new(
-                "acacia-render",
-                CargoTestTarget::Lib)
-            ,
+            LibtestSuite::new("acacia-render", CargoTestTarget::Lib),
             600,
         ),
         required_gpu_step(
@@ -87,9 +69,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--",
             ],
             LibtestSelection::new(Some("execute::tests::"), false, false),
-            LibtestSuite::new(
-                "acacia-render",
-                CargoTestTarget::Lib),
+            LibtestSuite::new("acacia-render", CargoTestTarget::Lib),
             600,
         ),
         required_gpu_step(
@@ -106,8 +86,8 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             LibtestSuite::new(
                 "acacia-render",
-                CargoTestTarget::IntegrationTest("render_graph_phase_gate"))
-            ,
+                CargoTestTarget::IntegrationTest("render_graph_phase_gate"),
+            ),
             600,
         ),
         required_gpu_step(
@@ -122,10 +102,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--",
             ],
             LibtestSelection::new(Some("gpu::buffers::tests::"), false, false),
-            LibtestSuite::new(
-                "acacia-vfx",
-                CargoTestTarget::Lib)
-            ,
+            LibtestSuite::new("acacia-vfx", CargoTestTarget::Lib),
             600,
         ),
         required_gpu_step(
@@ -142,9 +119,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--",
             ],
             LibtestSelection::new(Some("mesh_output::tests::gpu_"), false, false),
-            LibtestSuite::new(
-                "acacia-cloth",
-                CargoTestTarget::Lib),
+            LibtestSuite::new("acacia-cloth", CargoTestTarget::Lib),
             300,
         ),
         required_gpu_step(
@@ -159,10 +134,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--",
             ],
             LibtestSelection::new(Some("variant_cache::tests::"), false, false),
-            LibtestSuite::new(
-                "acacia-shader",
-                CargoTestTarget::Lib)
-            ,
+            LibtestSuite::new("acacia-shader", CargoTestTarget::Lib),
             300,
         ),
         required_gpu_step(
@@ -177,10 +149,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--",
             ],
             LibtestSelection::new(Some("gpu_frame::tests::"), false, false),
-            LibtestSuite::new(
-                "acacia-tilemap",
-                CargoTestTarget::Lib)
-            ,
+            LibtestSuite::new("acacia-tilemap", CargoTestTarget::Lib),
             300,
         ),
         required_gpu_step(
@@ -204,7 +173,8 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             ),
             LibtestSuite::new(
                 "acacia-gpu-test-support",
-                CargoTestTarget::IntegrationTest("downlevel_storage_buffers")),
+                CargoTestTarget::IntegrationTest("downlevel_storage_buffers"),
+            ),
             600,
         ),
     ]
@@ -295,6 +265,14 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             LibtestSuite::new(
                 "acacia-material",
                 CargoTestTarget::Lib),
+            300,
+        ),
+        required_gpu_step(
+            "gpu.material-instance-upload",
+            "material instance buffer upload contract",
+            vec!["test", "-p", "acacia-material", "--lib", "instance_gpu_buffer::tests::", "--"],
+            LibtestSelection::new(Some("instance_gpu_buffer::tests::"), false, false),
+            LibtestSuite::new("acacia-material", CargoTestTarget::Lib),
             300,
         ),
         required_gpu_step(

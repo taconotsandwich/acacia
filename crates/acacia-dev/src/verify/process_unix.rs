@@ -392,6 +392,10 @@ fn signal_target(target: i32, signal: i32) -> io::Result<SignalReach> {
         return Ok(SignalReach::Delivered);
     }
     let error = io::Error::last_os_error();
+    signal_failure(error)
+}
+
+fn signal_failure(error: io::Error) -> io::Result<SignalReach> {
     match error.raw_os_error() {
         Some(libc::ESRCH) | Some(libc::EPERM) => Ok(SignalReach::Disowned),
         _ => Err(error),
