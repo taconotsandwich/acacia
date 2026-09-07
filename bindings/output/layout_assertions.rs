@@ -254,7 +254,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiLight, inner_angle) == 24);
     assert!(std::mem::offset_of!(FfiLight, outer_angle) == 28);
     assert!(std::mem::offset_of!(FfiLight, enabled) == 32);
-    assert!(std::mem::size_of::<FfiAudioPlayOptions>() == 72);
+    assert!(std::mem::size_of::<FfiAudioPlayOptions>() == 80);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, flags) == 0);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, bus_id) == 4);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, volume) == 8);
@@ -276,6 +276,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, cone_forward_z) == 60);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, occlusion) == 64);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, obstruction) == 68);
+    assert!(std::mem::offset_of!(FfiAudioPlayOptions, start_sample) == 72);
     assert!(std::mem::size_of::<FfiLight2D>() == 40);
     assert!(std::mem::offset_of!(FfiLight2D, light_type) == 0);
     assert!(std::mem::offset_of!(FfiLight2D, color_r) == 4);

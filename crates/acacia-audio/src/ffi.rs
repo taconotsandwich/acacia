@@ -41,9 +41,11 @@ mod routing;
 pub use routing::*;
 mod effects;
 pub use effects::*;
+mod clock;
 mod discovery;
 mod spatial;
 mod value;
+pub use clock::*;
 pub use discovery::*;
 pub use spatial::{acacia_audio_voice_set_cone, acacia_audio_voice_set_occlusion};
 
@@ -112,6 +114,14 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_clock_get_bpm,
+        acacia_audio_clock_set_bpm,
+        acacia_audio_clock_get_signature,
+        acacia_audio_clock_set_signature,
+        acacia_audio_clock_get_beat,
+        acacia_audio_clock_get_bar,
+        acacia_audio_clock_quantize,
+
         acacia_audio_voice_set_cone,
         acacia_audio_voice_set_occlusion,
         acacia_audio_bus_set_send,

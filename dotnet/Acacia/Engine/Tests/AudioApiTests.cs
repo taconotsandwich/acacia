@@ -244,7 +244,7 @@ public class AudioApiTests
     [Fact]
     public void FfiAudioPlayOptions_LayoutIsStable()
     {
-        Assert.Equal(72, Marshal.SizeOf<FfiAudioPlayOptions>());
+        Assert.Equal(80, Marshal.SizeOf<FfiAudioPlayOptions>());
         Assert.Equal(0, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Flags)).ToInt32());
         Assert.Equal(4, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.BusId)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Volume)).ToInt32());
@@ -367,6 +367,25 @@ public class AudioApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioSource3D(entity).Cone = cone with { OuterGain = float.NaN });
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioSource2D(entity).Occlusion = -0.1f);
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioSource3D(entity).Obstruction = 1.1f);
+    }
+
+    [Fact]
+    public void ClockAndScheduling_ValidateInputsAndPreserveFullSamplePrecision()
+    {
+        foreach (ulong sample in new ulong[] { 0, (1UL << 40) + 123 })
+        {
+            var ffi = FfiAudioPlayOptions.From(new AudioPlayOptions { StartAtDspSample = sample });
+            Assert.Equal(1u << 11, ffi.Flags);
+            Assert.Equal(sample, ffi.StartSample);
+        }
+        Assert.Equal(72, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.StartSample)).ToInt32());
+        Assert.Throws<ArgumentException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { StartAtDspSample = 0, Quantize = Quantization.NextBeat }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Quantize = (Quantization)255 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Quantize = Quantization.NextBeatMultiple, QuantizeBeatMultiple = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.BPM = double.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.BPM = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.TimeSignature = (0, 4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.TimeSignature = (3, 0));
     }
 
     private sealed class TestAudioAsset : AudioAsset

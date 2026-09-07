@@ -426,6 +426,7 @@ typedef struct acacia_audio_play_options {
     float cone_forward_z;
     float occlusion;
     float obstruction;
+    uint64_t start_sample;
 } acacia_audio_play_options;
 
 typedef struct acacia_light2_d {
@@ -1104,6 +1105,13 @@ acacia_status_code acacia_audio_bus_set_sidechain(uint32_t bus, uint32_t key, co
 acacia_status_code acacia_audio_bus_clear_sidechain(uint32_t bus);
 acacia_status_code acacia_audio_voice_set_cone(uint32_t voice, const acacia_audio_cone* value);
 acacia_status_code acacia_audio_voice_set_occlusion(uint32_t voice, float occlusion, float obstruction);
+double acacia_audio_clock_get_bpm(void);
+acacia_status_code acacia_audio_clock_set_bpm(double bpm);
+uint16_t acacia_audio_clock_get_signature(void);
+acacia_status_code acacia_audio_clock_set_signature(uint8_t numerator, uint8_t denominator);
+double acacia_audio_clock_get_beat(void);
+uint32_t acacia_audio_clock_get_bar(void);
+acacia_status_code acacia_audio_clock_quantize(uint8_t kind, uint8_t multiple, uint64_t* sample, double* seconds);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

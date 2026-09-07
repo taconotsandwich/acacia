@@ -100,6 +100,10 @@ internal static class AudioGuards
 
     internal static void RequirePlayOptions(in AudioPlayOptions options, string name)
     {
+        if (options.StartAtDspSample.HasValue && options.Quantize.HasValue)
+            throw new ArgumentException("Choose either a DSP start sample or quantization.", name);
+        if (options.Quantize is { } quantization)
+            AudioClock.Validate(quantization, options.QuantizeBeatMultiple ?? 1);
         options.Cone?.Validate();
         options.Occlusion?.Validate();
         if (options.Volume is { } volume)

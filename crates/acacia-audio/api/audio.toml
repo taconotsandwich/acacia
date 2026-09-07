@@ -578,3 +578,59 @@ params = [
     { name = "occlusion", type = "f32" },
     { name = "obstruction", type = "f32" },
 ]
+
+[[functions]]
+name = "acacia_audio_clock_get_bpm"
+package = "acacia-audio"
+returns = "f64"
+params = [
+]
+
+[[functions]]
+name = "acacia_audio_clock_set_bpm"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bpm", type = "f64" },
+]
+
+[[functions]]
+name = "acacia_audio_clock_get_signature"
+package = "acacia-audio"
+returns = "u16"
+params = [
+]
+
+[[functions]]
+name = "acacia_audio_clock_set_signature"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "numerator", type = "u8" },
+    { name = "denominator", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_clock_get_beat"
+package = "acacia-audio"
+returns = "f64"
+params = [
+]
+
+[[functions]]
+name = "acacia_audio_clock_get_bar"
+package = "acacia-audio"
+returns = "u32"
+params = [
+]
+
+[[functions]]
+name = "acacia_audio_clock_quantize"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "kind", type = "u8" },
+    { name = "multiple", type = "u8" },
+    { name = "sample", type = "*mut u64" },
+    { name = "seconds", type = "*mut f64" },
+]

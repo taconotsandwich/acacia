@@ -139,6 +139,9 @@ public readonly record struct AudioPlayOptions
     public AudioAttenuation? Attenuation { get; init; }
     public AudioCone? Cone { get; init; }
     public AudioOcclusion? Occlusion { get; init; }
+    public ulong? StartAtDspSample { get; init; }
+    public Quantization? Quantize { get; init; }
+    public byte? QuantizeBeatMultiple { get; init; }
 }
 
 /// <summary>Options for creating an audio source through <see cref="Audio.Spawn3D"/> or <see cref="Audio.Spawn2D"/>.</summary>
@@ -169,6 +172,7 @@ internal enum FfiAudioPlayOptionFlags : uint
     Attenuation = 1u << 8,
     Cone = 1u << 9,
     Occlusion = 1u << 10,
+    StartSample = 1u << 11,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -195,6 +199,7 @@ internal struct FfiAudioPlayOptions
     public float ConeForwardZ;
     public float Occlusion;
     public float Obstruction;
+    public ulong StartSample;
 
 
     public static FfiAudioPlayOptions From(in AudioPlayOptions options)
@@ -277,6 +282,14 @@ internal struct FfiAudioPlayOptions
             flags |= FfiAudioPlayOptionFlags.Occlusion;
             ffi.Occlusion = occlusion.Occlusion;
             ffi.Obstruction = occlusion.Obstruction;
+        }
+        ulong? at = options.StartAtDspSample;
+        if (options.Quantize is { } quantization)
+            at = AudioClock.Resolve(quantization, options.QuantizeBeatMultiple ?? 1).Sample;
+        if (at is { } sample)
+        {
+            flags |= FfiAudioPlayOptionFlags.StartSample;
+            ffi.StartSample = sample;
         }
         ffi.Flags = (uint)flags;
         return ffi;

@@ -136,6 +136,20 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_sample_rate();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_get_bar();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_get_beat();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_get_bpm();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_get_signature();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_quantize();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_set_bpm();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clock_set_signature();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_dsp_time();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_master_volume();
@@ -1912,6 +1926,20 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_clip_load_type as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_sample_rate as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_get_bar as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_get_beat as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_get_bpm as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_get_signature as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_quantize as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_set_bpm as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clock_set_signature as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_dsp_time as *const () as usize);
     #[cfg(feature = "acacia-audio")]

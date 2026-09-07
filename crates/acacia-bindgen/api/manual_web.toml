@@ -24,6 +24,7 @@ fields = [
     { name = "cone_forward_z", type = "f32" },
     { name = "occlusion", type = "f32" },
     { name = "obstruction", type = "f32" },
+    { name = "start_sample", type = "u64" },
 
 ]
 
