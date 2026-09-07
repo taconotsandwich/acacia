@@ -311,7 +311,15 @@ pub(super) fn render_ui_entries(
                         layout_size: entry.layout_size,
                         clip_origin: [0.0, 0.0],
                         clip_stop: crate::ClipId::ROOT,
-                        clip_scale: [1.0; 2],
+                        // The base view maps the logical canvas onto the full
+                        // target when no explicit screen rectangle is present.
+                        // Scissors must follow the same mapping as the geometry.
+                        clip_scale: target_size.map_or([1.0; 2], |(width, height)| {
+                            [
+                                width as f32 / entry.layout_size[0].max(1.0),
+                                height as f32 / entry.layout_size[1].max(1.0),
+                            ]
+                        }),
                     },
                 ),
                 UiLayerStep::Composite(layer) => {

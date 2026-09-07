@@ -12,6 +12,7 @@ use acacia_ui_paint::{UiDrawList, UiGpuBuffers, UiLayerEffect, UiLayerId, UiRect
 
 pub const SIZE: u32 = 64;
 mod backdrop;
+mod canvas_scale;
 mod gallery;
 mod modes;
 pub use modes::CanvasMode;
