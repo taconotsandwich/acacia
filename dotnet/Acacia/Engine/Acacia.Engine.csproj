@@ -72,17 +72,7 @@
     <Compile Remove="Window.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))">
-    <Compile Remove="UI/UIActionBatchDecoder.cs" />
-    <Compile Remove="UI/UIActionEvent.cs" />
-    <Compile Remove="UI/UICanvas.cs" />
-    <Compile Remove="UI/UIPresentation.cs" />
-    <Compile Remove="UI/UIPresentationBindings.cs" />
-    <Compile Remove="UI/UIPresentationFocus.cs" />
-    <Compile Remove="UI/UIPresentationValues.cs" />
-    <Compile Remove="UI/UIWorldPlacement.cs" />
-    <Compile Remove="UI/UiKeywordId.g.cs" />
-    <Compile Remove="UI/UiPropertyId.g.cs" />
-    <Compile Remove="UI/UiStyleValue.cs" />
+    <Compile Remove="UI/**/*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))">
     <Compile Remove="Audio.cs" />
