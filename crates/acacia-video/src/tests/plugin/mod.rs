@@ -39,8 +39,10 @@ fn shutdown_clears_live_playback_sessions() {
 #[test]
 fn shutdown_retires_runtime_audio_when_the_queue_is_full() {
     let mut app = App::new();
-    let mut config = acacia_audio::AudioConfig::default();
-    config.command_queue_capacity = 1;
+    let config = acacia_audio::AudioConfig {
+        command_queue_capacity: 1,
+        ..Default::default()
+    };
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(config);
     app.add_plugin(acacia_audio::AudioPlugin::without_output());
@@ -74,8 +76,10 @@ fn shutdown_retires_runtime_audio_when_the_queue_is_full() {
 #[test]
 fn shutdown_retains_direct_audio_sessions_when_the_queue_is_full() {
     let mut app = App::new();
-    let mut config = acacia_audio::AudioConfig::default();
-    config.command_queue_capacity = 1;
+    let config = acacia_audio::AudioConfig {
+        command_queue_capacity: 1,
+        ..Default::default()
+    };
     let (command_tx, _command_rx) = crossbeam_channel::bounded(config.command_queue_capacity);
     let audio = acacia_audio::AudioState::new(command_tx, &config);
     audio
