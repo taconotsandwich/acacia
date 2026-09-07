@@ -297,6 +297,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+        .with_workspace_env("ACACIA_PLAY_CHILD_PATH", PLAY_CHILD_FIXTURE)
+        .requiring_workspace_executable(PLAY_CHILD_FIXTURE)
         .with_env("RUST_TEST_THREADS", "1")
         // Viewport tests build their graphics from the adapter env, so the
         // step names the class the fleet provides; these tests measure real

@@ -57,11 +57,16 @@ fn headless_ipc_suites_require_the_compiled_play_child_fixture() {
     let fixture = &steps[fixture_index];
     assert_eq!(fixture.produced_artifacts.len(), 1);
     let artifact = &fixture.produced_artifacts[0];
-    for id in ["fast.editor-play-tests", "fast.editor-runtime-tests"] {
+    for id in [
+        "fast.editor-play-tests",
+        "fast.editor-runtime-tests",
+        "fast.editor-shell-tests",
+        "editor.cli-session",
+    ] {
         let index = steps
             .iter()
             .position(|step| step.id.as_str() == id)
-            .expect("the headless gate must execute both IPC consumers");
+            .expect("the headless gate must execute each IPC consumer");
         assert!(fixture_index < index, "the fixture must be built before {id}");
         assert!(steps[index].required_artifacts.contains(artifact));
         assert!(steps[index]

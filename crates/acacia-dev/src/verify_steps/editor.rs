@@ -135,11 +135,14 @@ fn editor_cli_test_step() -> Step {
         // concurrent steps hold it.
         Duration::from_secs(1_200),
     )
+    .with_workspace_env("ACACIA_PLAY_CHILD_PATH", PLAY_CHILD_FIXTURE)
+    .requiring_workspace_executable(PLAY_CHILD_FIXTURE)
 }
 
 pub(crate) fn editor_steps() -> Vec<Step> {
     vec![
         import_fixture_worker_step(),
+        play_child_fixture_step(),
         editor_workflow_test_step(),
         editor_ux_snapshot_test_step(),
         editor_cli_test_step(),

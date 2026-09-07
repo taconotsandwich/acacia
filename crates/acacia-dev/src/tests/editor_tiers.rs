@@ -46,7 +46,7 @@ fn ui_doc_and_input_tiers_are_focused_on_route_snapshots() {
 #[test]
 fn editor_tier_builds_and_requires_the_exact_fixture_worker() {
     let steps = editor_steps();
-    assert_eq!(steps.len(), 4);
+    assert_eq!(steps.len(), 5);
     let producer = &steps[0];
     assert_eq!(producer.name, "import fixture worker");
     assert!(producer.args.contains(&"--target-dir"));
@@ -57,26 +57,30 @@ fn editor_tier_builds_and_requires_the_exact_fixture_worker() {
         ArtifactKind::Executable
     );
 
-    for consumer in &steps[1..] {
+    let play_child = &steps[1];
+    assert_eq!(play_child.id.as_str(), "editor.play-child-fixture");
+    assert_eq!(play_child.produced_artifacts.len(), 1);
+    let child_artifact = play_child.produced_artifacts[0].clone();
+    assert_eq!(child_artifact.kind, ArtifactKind::Executable);
+
+    for consumer in &steps[2..] {
         assert_eq!(
             consumer.kind,
             StepKind::HostRequired(HostPlatform::UnixDesktop)
         );
         assert!(consumer.args.contains(&"--features"));
         assert!(consumer.args.contains(&"import-worker-fixtures"));
-        assert_eq!(
-            consumer.workspace_env,
-            vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)]
-        );
-        assert_eq!(consumer.required_artifacts.len(), 1);
-        assert_eq!(consumer.required_artifacts[0].path, IMPORT_FIXTURE_WORKER);
-        assert_eq!(
-            consumer.required_artifacts[0].kind,
-            ArtifactKind::Executable
-        );
+        let mut environment = vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)];
+        let mut artifacts = vec![producer.produced_artifacts[0].clone()];
+        if consumer.id.as_str() == "editor.cli-session" {
+            environment.push(("ACACIA_PLAY_CHILD_PATH", child_artifact.path));
+            artifacts.push(child_artifact.clone());
+        }
+        assert_eq!(consumer.workspace_env, environment);
+        assert_eq!(consumer.required_artifacts, artifacts);
     }
     assert_eq!(
-        steps[3].args,
+        steps[4].args,
         vec![
             "test",
             "-p",
