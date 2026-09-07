@@ -154,3 +154,7 @@ fn interpolated_sample(
     let sample_1 = input[src_frame_1 * input_channels + channel];
     sample_0 + fraction * (sample_1 - sample_0)
 }
+
+#[cfg(test)]
+#[path = "tests/resample_quality.rs"]
+mod quality;
