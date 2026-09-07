@@ -1,0 +1,200 @@
+use super::*;
+use crate::{AudioClip, AudioClipData, DspEffectConfig};
+use acacia_loader::{Handle, HandleState};
+
+pub(super) struct PendingImpulse {
+    config: DspEffectConfig,
+    handle: Option<Handle<AudioClip>>,
+    prepared: Option<std::sync::Mutex<Box<dyn DspEffect>>>,
+}
+
+pub(crate) fn audio_impulse_response_update(
+    mut mixer: acacia_ecs::ResMut<'_, AudioMixer>,
+    assets: acacia_ecs::Res<'_, acacia_loader::AssetServer>,
+) {
+    mixer.update_impulse_responses(|path| {
+        if let Ok(id) = path.parse::<acacia_core::AssetId>() {
+            return Ok(assets.load(id));
+        }
+        assets
+            .load_key(path)
+            .map_err(|error| AudioError::Decode(error.to_string()))
+    });
+}
+
+impl AudioMixer {
+    pub(super) fn queue_impulse_response(
+        &mut self,
+        bus: BusId,
+        slot: usize,
+        config: Option<&DspEffectConfig>,
+    ) {
+        self.pending_impulses.remove(&(bus.0, slot));
+        if let Some(config @ DspEffectConfig::ConvolutionReverb { .. }) = config {
+            self.pending_impulses.insert(
+                (bus.0, slot),
+                PendingImpulse {
+                    config: config.clone(),
+                    handle: None,
+                    prepared: None,
+                },
+            );
+            if let Some(effect) = self
+                .buses
+                .iter_mut()
+                .find(|entry| entry.id == bus)
+                .and_then(|bus| bus.effects[slot].as_mut())
+            {
+                effect.load_state = EffectLoadState::Loading;
+            }
+        }
+    }
+
+    pub(super) fn queue_config_impulses(&mut self, config: &AudioConfig) {
+        for (slot, effect) in config.master.effects.iter().enumerate() {
+            self.queue_impulse_response(BusId(0), slot, Some(effect));
+        }
+        for bus in &config.buses {
+            if let Some(id) = self.get_bus(&bus.name) {
+                for (slot, effect) in bus.effects.iter().enumerate() {
+                    self.queue_impulse_response(id, slot, Some(effect));
+                }
+            }
+        }
+    }
+
+    pub fn update_impulse_responses(
+        &mut self,
+        mut resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
+    ) {
+        let keys: Vec<_> = self.pending_impulses.keys().copied().collect();
+        for key @ (bus, slot) in keys {
+            let mut pending = self
+                .pending_impulses
+                .remove(&key)
+                .expect("pending impulse response");
+            match self.prepare_impulse(BusId(bus), slot, &mut pending, &mut resolve) {
+                Ok(true) => self.set_effect_load_state(BusId(bus), slot, EffectLoadState::Ready),
+                Ok(false) => {
+                    self.pending_impulses.insert(key, pending);
+                }
+                Err(error) => self.set_effect_load_state(
+                    BusId(bus),
+                    slot,
+                    EffectLoadState::Failed(error.to_string()),
+                ),
+            }
+        }
+    }
+
+    fn prepare_impulse(
+        &mut self,
+        bus: BusId,
+        slot: usize,
+        pending: &mut PendingImpulse,
+        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
+    ) -> Result<bool, AudioError> {
+        if pending.prepared.is_none() {
+            let DspEffectConfig::ConvolutionReverb { ir, .. } = &pending.config else {
+                unreachable!()
+            };
+            if pending.handle.is_none() {
+                pending.handle = Some(resolve(ir)?);
+            }
+            let handle = pending.handle.as_ref().expect("resolved IR handle");
+            if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+                return Err(AudioError::Decode(handle.error().map_or_else(
+                    || format!("impulse response '{ir}' is missing"),
+                    |error| error.to_string(),
+                )));
+            }
+            let Some(clip) = handle.get() else {
+                return Ok(false);
+            };
+            let AudioClipData::Buffer(samples) = &clip.data else {
+                return Err(AudioError::Decode(format!(
+                    "impulse response '{ir}' must be imported as buffered audio"
+                )));
+            };
+            if clip.sample_rate == 0
+                || clip.channels == 0
+                || samples.len() % usize::from(clip.channels) != 0
+            {
+                return Err(AudioError::InvalidClipMetadata);
+            }
+            let mut resampled = Vec::new();
+            let rate = self.resources.sample_rate;
+            let samples = if clip.sample_rate == rate {
+                samples.as_ref()
+            } else {
+                let channels = usize::from(clip.channels);
+                let frames = ((samples.len() / channels) as u64 * u64::from(rate))
+                    .div_ceil(u64::from(clip.sample_rate)) as usize;
+                crate::resample::convert_source_format_into(
+                    samples,
+                    crate::resample::ResampleSpec {
+                        input_channels: channels,
+                        source_rate: clip.sample_rate,
+                        output_rate: rate,
+                        source_phase: 0.0,
+                        output_channels: channels,
+                        max_output_frames: frames,
+                    },
+                    &mut resampled,
+                );
+                &resampled
+            };
+            let (effect, error) = pending.config.build_with_ir(
+                self.resources.limits.max_frames,
+                self.resources.limits.out_channels,
+                rate,
+                Some((samples, usize::from(clip.channels))),
+            );
+            if let Some(error) = error {
+                return Err(error);
+            }
+            pending.prepared = Some(std::sync::Mutex::new(effect));
+        }
+        let mut effect = pending
+            .prepared
+            .take()
+            .expect("prepared impulse response")
+            .into_inner()
+            .expect("game-thread owned impulse response");
+        let bus_index = self.bus_index(bus)?;
+        let Some(control) = &self.buses[bus_index].effects[slot] else {
+            return Ok(true);
+        };
+        for (index, value) in control.values.iter().enumerate() {
+            effect.set_param(index, self.snapshot_effect_value(bus, slot, index, *value));
+        }
+        match self.sender.try_send(AudioCommand::SetBusEffect {
+            bus,
+            slot,
+            effect: Some(effect),
+            bypass: control.bypass,
+        }) {
+            Ok(()) => Ok(true),
+            Err(AudioCommand::SetBusEffect { effect, .. }) => {
+                pending.prepared = effect.map(std::sync::Mutex::new);
+                Ok(false)
+            }
+            Err(_) => unreachable!("refused command preserves its payload"),
+        }
+    }
+
+    fn set_effect_load_state(&mut self, bus: BusId, slot: usize, state: EffectLoadState) {
+        if let Some(effect) = self
+            .buses
+            .iter_mut()
+            .find(|entry| entry.id == bus)
+            .and_then(|bus| bus.effects[slot].as_mut())
+        {
+            effect.load_state = state;
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/mixer/impulse_response.rs"]
+mod tests;

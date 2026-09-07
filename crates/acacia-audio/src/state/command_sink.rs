@@ -10,6 +10,12 @@ pub(crate) struct CommandSink {
 
 impl CommandSink {
     pub fn send(&self, command: AudioCommand) -> Result<(), crate::AudioError> {
+        self.try_send(command)
+            .map_err(|_| crate::AudioError::CommandQueueFull)
+    }
+
+    #[allow(clippy::result_large_err)]
+    pub fn try_send(&self, command: AudioCommand) -> Result<(), AudioCommand> {
         send_command(
             &self.sender,
             &self.diagnostics,
@@ -17,7 +23,6 @@ impl CommandSink {
             self.generation,
             command,
         )
-        .map_err(|_| crate::AudioError::CommandQueueFull)
     }
 }
 

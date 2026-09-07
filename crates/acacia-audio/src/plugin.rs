@@ -283,6 +283,11 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         );
         #[cfg(target_arch = "wasm32")]
         app.add_system(acacia_ecs::Phase::EarlyUpdate, audio_stream_pump);
+        #[cfg(feature = "convolution")]
+        app.add_system(
+            acacia_ecs::Phase::EarlyUpdate,
+            crate::mixer::control::audio_impulse_response_update,
+        );
         app.add_system(
             acacia_ecs::Phase::LateUpdate,
             crate::event::systems::audio_snapshot_update,

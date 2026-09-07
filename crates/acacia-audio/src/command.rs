@@ -143,6 +143,7 @@ pub enum AudioCommand {
     SetBusEffect {
         bus: BusId,
         slot: usize,
+        bypass: bool,
         effect: Option<Box<dyn crate::dsp::DspEffect>>,
     },
     SetBusEffectParam {

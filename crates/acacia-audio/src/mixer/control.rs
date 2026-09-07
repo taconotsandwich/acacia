@@ -18,6 +18,7 @@ pub(crate) struct RenderResources {
 
 #[derive(Debug, Clone)]
 pub struct EffectControl {
+    pub load_state: EffectLoadState,
     pub kind: DspEffectKind,
     pub bypass: bool,
     pub parameters: &'static [DspParam],
@@ -27,6 +28,7 @@ pub struct EffectControl {
 impl EffectControl {
     fn from_effect(effect: &dyn DspEffect) -> Self {
         Self {
+            load_state: EffectLoadState::Ready,
             kind: effect.kind(),
             bypass: false,
             parameters: effect.params(),
@@ -35,6 +37,13 @@ impl EffectControl {
                 .collect(),
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EffectLoadState {
+    Ready,
+    Loading,
+    Failed(String),
 }
 
 #[derive(Debug)]
@@ -63,6 +72,8 @@ pub struct VcaControl {
 }
 
 pub struct AudioMixer {
+    #[cfg(feature = "convolution")]
+    pending_impulses: std::collections::BTreeMap<(u32, usize), impulse_response::PendingImpulse>,
     snapshots: super::snapshots::Snapshots,
     clock: Arc<crate::DspClock>,
     buses: Box<[BusControl]>,
@@ -148,7 +159,10 @@ impl AudioMixer {
                 volume: db_to_linear(vca.volume_db),
             })
             .collect();
-        Ok(Self {
+        #[allow(unused_mut)]
+        let mut mixer = Self {
+            #[cfg(feature = "convolution")]
+            pending_impulses: Default::default(),
             snapshots: Default::default(),
             clock: state.clock_handle(),
             buses,
@@ -156,7 +170,10 @@ impl AudioMixer {
             layout,
             sender: state.command_sink(),
             resources,
-        })
+        };
+        #[cfg(feature = "convolution")]
+        mixer.queue_config_impulses(config);
+        Ok(mixer)
     }
 
     pub fn buses(&self) -> &[BusControl] {
@@ -250,4 +267,8 @@ fn validate_fade(fade: Fade) -> Result<(), AudioError> {
 }
 
 mod effects;
+#[cfg(feature = "convolution")]
+mod impulse_response;
 mod snapshots;
+#[cfg(feature = "convolution")]
+pub(crate) use impulse_response::audio_impulse_response_update;

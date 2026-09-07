@@ -209,13 +209,18 @@ impl MixerEngine {
                     }
                 }
             }
-            AudioCommand::SetBusEffect { bus, slot, effect } => {
+            AudioCommand::SetBusEffect {
+                bus,
+                slot,
+                effect,
+                bypass,
+            } => {
                 let retired = if let Some(bus) = self
                     .graph
                     .find_bus_mut(bus)
                     .filter(|_| slot < crate::dsp::chain::MAX_BUS_EFFECTS)
                 {
-                    bus.effects.bypass[slot] = false;
+                    bus.effects.bypass[slot] = bypass;
                     std::mem::replace(&mut bus.effects.slots[slot], effect)
                 } else {
                     effect

@@ -29,9 +29,15 @@ impl AudioMixer {
                 effect.set_param(param, self.snapshot_effect_value(bus, slot, param, *value));
             }
         }
-        self.sender
-            .send(AudioCommand::SetBusEffect { bus, slot, effect })?;
+        self.sender.send(AudioCommand::SetBusEffect {
+            bus,
+            slot,
+            effect,
+            bypass: false,
+        })?;
         self.buses[index].effects[slot] = mirror;
+        #[cfg(feature = "convolution")]
+        self.queue_impulse_response(bus, slot, config);
         self.snapshots
             .applied_effects
             .retain(|&(id, effect_slot, _), _| id != bus.0 || effect_slot != slot);
