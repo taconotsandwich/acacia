@@ -4,6 +4,7 @@
 
 pub mod biquad;
 pub mod bitcrusher;
+pub mod chain;
 pub mod config;
 #[cfg(feature = "convolution")]
 pub mod convolution;

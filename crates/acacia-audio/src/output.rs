@@ -18,7 +18,7 @@ use crate::mixer::limits::RenderLimits;
 #[cfg(any(test, not(all(target_arch = "wasm32", target_os = "unknown"))))]
 use crate::mixer::reclaim::reclaim_channel;
 use crate::mixer::reclaim::Reclaim;
-use crate::mixer::AudioMixerState;
+use crate::mixer::MixerEngine;
 use crate::state::{AudioRuntimeControl, RuntimeAudioCommand};
 
 static AUDIO_ERROR_FLAG: AtomicBool = AtomicBool::new(false);
@@ -149,11 +149,12 @@ fn build_output_attempt(
     let channels = stream_config.channels as usize;
     let mut mixer_config = config.clone();
     mixer_config.sample_rate = sample_rate;
-    let mut mixer = AudioMixerState::new_realtime(&mixer_config, diagnostics.clone(), reclaim_tx);
+    let mut mixer = MixerEngine::new_realtime(&mixer_config, diagnostics.clone(), reclaim_tx);
     mixer.prepare_render(
         RenderLimits::new(max_callback_frames, channels),
         sample_rate,
     );
+    runtime_control.set_render_resources(&mixer);
     let clock = mixer.clock_handle();
     let mut active_generation = 0;
     let mut pending_command = None;
@@ -198,7 +199,7 @@ fn build_output_attempt(
 }
 
 fn synchronize_runtime_generation(
-    mixer: &mut AudioMixerState,
+    mixer: &mut MixerEngine,
     runtime_control: &AudioRuntimeControl,
     active_generation: &mut u64,
 ) {
@@ -211,7 +212,7 @@ fn synchronize_runtime_generation(
 }
 
 fn drain_runtime_commands(
-    mixer: &mut AudioMixerState,
+    mixer: &mut MixerEngine,
     command_rx: &Receiver<RuntimeAudioCommand>,
     runtime_control: &AudioRuntimeControl,
     active_generation: &mut u64,
@@ -256,7 +257,7 @@ impl AudioOutputStream {
     /// The audio callback drains commands from `command_rx`, renders the mixer
     /// graph into the output buffer, and advances the DSP clock.
     ///
-    /// The `AudioMixerState` is moved into the audio thread closure and is
+    /// The `MixerEngine` is moved into the audio thread closure and is
     /// exclusively owned by it -- no Arc/Mutex needed.
     pub(crate) fn open(
         config: &AudioConfig,

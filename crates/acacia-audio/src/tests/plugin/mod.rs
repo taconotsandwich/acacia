@@ -90,7 +90,15 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
 
     app.update();
 
-    assert_eq!(app.world.resource::<AudioMixerState>().master_volume, 0.25);
+    assert_eq!(
+        app.world
+            .resource::<AudioNoOutputSink>()
+            .engine
+            .lock()
+            .unwrap()
+            .master_volume,
+        0.25
+    );
     assert!(app
         .world
         .resource::<AudioState>()

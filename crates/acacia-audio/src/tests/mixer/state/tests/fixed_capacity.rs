@@ -31,7 +31,7 @@ fn fixed_capacity_voice(
 
 #[test]
 fn voice_table_rejects_equal_priority_and_counts_it() {
-    let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
+    let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
 
     mixer.apply_command(fixed_capacity_voice(1, 100, None, 48_000, 1, 1.0)).unwrap();
     mixer.apply_command(fixed_capacity_voice(2, 100, None, 48_000, 1, 1.0)).unwrap();
@@ -45,7 +45,7 @@ fn voice_table_rejects_equal_priority_and_counts_it() {
 
 #[test]
 fn voice_table_evicts_only_for_strictly_higher_priority() {
-    let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
+    let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
 
     mixer.apply_command(fixed_capacity_voice(1, 100, None, 48_000, 1, 1.0)).unwrap();
     mixer.apply_command(fixed_capacity_voice(2, 101, None, 48_000, 1, 1.0)).unwrap();
@@ -59,7 +59,7 @@ fn voice_table_evicts_only_for_strictly_higher_priority() {
 
 #[test]
 fn scheduled_table_rejects_equal_priority_and_counts_it() {
-    let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
+    let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
 
     mixer.apply_command(fixed_capacity_voice(1, 100, Some(1_000), 48_000, 1, 1.0)).unwrap();
     mixer.apply_command(fixed_capacity_voice(2, 100, Some(2_000), 48_000, 1, 1.0)).unwrap();
@@ -81,8 +81,8 @@ fn scheduled_table_rejects_equal_priority_and_counts_it() {
 
 #[test]
 fn voice_tables_clamp_capacity_to_supported_range() {
-    let minimum = AudioMixerState::new_from_config(&fixed_capacity_config(0));
-    let maximum = AudioMixerState::new_from_config(&fixed_capacity_config(u32::MAX));
+    let minimum = MixerEngine::new_from_config(&fixed_capacity_config(0));
+    let maximum = MixerEngine::new_from_config(&fixed_capacity_config(u32::MAX));
 
     assert_eq!(minimum.active_voices.capacity(), 1);
     assert_eq!(minimum.scheduled_voices.capacity(), 1);
@@ -92,7 +92,7 @@ fn voice_tables_clamp_capacity_to_supported_range() {
 
 #[test]
 fn play_preflight_rejects_unsupported_or_misaligned_sources() {
-    let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(2));
+    let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(2));
 
     mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 9, 1.0)).unwrap();
     mixer.apply_command(fixed_capacity_voice(2, 128, None, 240_000, 1, 1.0)).unwrap();
@@ -110,7 +110,7 @@ fn play_preflight_rejects_unsupported_or_misaligned_sources() {
 
 #[test]
 fn voice_pitch_is_clamped_for_start_and_update_commands() {
-    let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
+    let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     let voice_id = VoiceId(7);
 
     mixer.apply_command(fixed_capacity_voice(
@@ -144,7 +144,7 @@ fn update_voice_defers_replaced_spatial_storage() {
     use crate::spatial::attenuation::AttenuationModel;
     use crate::test_allocation::measure_memory_operations;
 
-    let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
+    let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     let voice_id = VoiceId(8);
     let mut command = fixed_capacity_voice(voice_id.0, 128, None, 48_000, 1, 1.0);
     let AudioCommand::PlayVoice { start, .. } = &mut command else {
@@ -180,7 +180,7 @@ fn update_voice_defers_replaced_spatial_storage() {
 
 #[test]
 fn update_voice_changes_a_voice_waiting_for_its_scheduled_start() {
-    let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
+    let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     let voice_id = VoiceId(9);
     mixer.apply_command(fixed_capacity_voice(
         voice_id.0,
@@ -215,7 +215,7 @@ fn update_voice_changes_a_voice_waiting_for_its_scheduled_start() {
 fn finished_voice_is_reclaimed_only_when_the_game_thread_drains() {
     use crate::test_allocation::measure_memory_operations;
 
-    let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
+    let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     mixer.prepare_render(RenderLimits::new(8, 1), 48_000);
     mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(11),
@@ -247,7 +247,7 @@ fn finished_voice_is_reclaimed_only_when_the_game_thread_drains() {
 fn reclaim_saturation_returns_ownership_and_reserves_room_to_finish_voices() {
     use crate::test_allocation::measure_memory_operations;
 
-    let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
+    let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     let reclaim_capacity = 2 * mixer.active_voices.capacity() + 64;
     mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)).unwrap();
 
@@ -279,7 +279,7 @@ fn disconnected_reclaimer_keeps_payloads_off_the_callback_destructor_path() {
 
     let (sender, receiver) = reclaim_channel(1);
     drop(receiver);
-    let mut mixer = AudioMixerState::new_realtime(
+    let mut mixer = MixerEngine::new_realtime(
         &fixed_capacity_config(1), AudioDiagnostics::default(), sender,
     );
     let mut commands: Vec<_> = (0..100)
@@ -304,7 +304,7 @@ fn disconnected_reclaimer_keeps_payloads_off_the_callback_destructor_path() {
 
 #[test]
 fn scheduled_voice_starts_at_its_exact_sample_inside_a_callback() {
-    let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
+    let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     mixer.prepare_render(RenderLimits::new(512, 1), 48_000);
     mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(21),
@@ -340,10 +340,10 @@ fn buffered_resampling_is_independent_of_render_chunk_size() {
         clip_channels: 1,
         start: VoiceStart::default(),
     };
-    let mut small_chunks = AudioMixerState::new_from_config(&config);
+    let mut small_chunks = MixerEngine::new_from_config(&config);
     small_chunks.prepare_render(RenderLimits::new(8, 1), 48_000);
     small_chunks.apply_command(command(1)).unwrap();
-    let mut whole_callback = AudioMixerState::new_from_config(&config);
+    let mut whole_callback = MixerEngine::new_from_config(&config);
     whole_callback.prepare_render(RenderLimits::new(512, 1), 48_000);
     whole_callback.apply_command(command(2)).unwrap();
 
@@ -364,7 +364,7 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
 
     let (_producer, consumer) = crate::streaming_voice(48_000, 1).expect("valid stream");
     let duplicate = consumer.clone();
-    let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(2));
+    let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(2));
     mixer.apply_command(AudioCommand::PlayStream {
         voice_id: VoiceId(31),
         stream: consumer,

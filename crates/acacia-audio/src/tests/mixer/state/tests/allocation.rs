@@ -53,7 +53,7 @@ fn prepared_apply_and_render_have_no_allocations_or_deallocations_across_matrix(
                         physical_voices: MATRIX_PHYSICAL_VOICES,
                         ..AudioConfig::default()
                     };
-                    let mut mixer = AudioMixerState::new_from_config(&config);
+                    let mut mixer = MixerEngine::new_from_config(&config);
                     mixer.prepare_render(
                         RenderLimits::new(MATRIX_MAX_FRAMES, MATRIX_OUTPUT_CHANNELS),
                         MATRIX_OUTPUT_RATE,
@@ -104,7 +104,7 @@ fn configured_maximum_physical_voices_render_without_memory_operations() {
         ..AudioConfig::default()
     };
     let physical_voices = config.physical_voices;
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     mixer.prepare_render(
         RenderLimits::new(MATRIX_MAX_FRAMES, MATRIX_OUTPUT_CHANNELS),
         MATRIX_OUTPUT_RATE,

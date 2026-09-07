@@ -1,7 +1,7 @@
 #[test]
 fn apply_speed_of_sound_updates_field() {
     let config = AudioConfig::default();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     assert!((mixer.speed_of_sound - config.speed_of_sound).abs() < 1e-6);
     mixer.apply_command(AudioCommand::SetSpeedOfSound { speed: 200.0 }).unwrap();
     assert!((mixer.speed_of_sound - 200.0).abs() < 1e-6);
@@ -12,7 +12,7 @@ fn play_scheduled_queues_and_dispatches() {
     use crate::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
 
     let clip: Arc<[f32]> = vec![0.5f32; 960].into();
 
@@ -50,7 +50,7 @@ fn play_scheduled_dispatches_by_dsp_sample() {
     use crate::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
 
     let clip: Arc<[f32]> = vec![0.5f32; 960].into();
 
@@ -91,7 +91,7 @@ fn play_scheduled_dispatches_during_render() {
     use crate::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
 
     let clip: Arc<[f32]> = vec![1.0f32; 960].into();
 
@@ -121,7 +121,7 @@ fn render_dispatches_all_due_scheduled_voices() {
     use crate::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     let clip: Arc<[f32]> = vec![1.0f32; 16].into();
 
     let capacity = mixer.scheduled_voices.capacity();
@@ -158,7 +158,7 @@ fn render_chunks_callbacks_larger_than_prepared_buffers() {
         buffer_size: 8,
         ..Default::default()
     };
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     mixer.prepare_render(RenderLimits::new(config.buffer_size as usize, 2), 48_000);
 
     let frames = 32usize;
@@ -179,7 +179,7 @@ fn render_chunks_callbacks_larger_than_prepared_buffers() {
     let mut output = vec![0.0f32; frames * channels];
     mixer.render(&mut output, frames, channels, 48000);
 
-    assert!(mixer
+    assert!(mixer.graph
         .buses
         .iter()
         .all(|bus| bus.mix_buffer.len() == config.buffer_size as usize * channels));
@@ -199,7 +199,7 @@ fn render_matches_non_stereo_callback_sample_count() {
         buffer_size: 4,
         ..Default::default()
     };
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
 
     let frames = 16usize;
     let channels = 6usize;
@@ -220,7 +220,7 @@ fn render_matches_non_stereo_callback_sample_count() {
     let mut output = vec![0.0f32; frames * channels];
     mixer.render(&mut output, frames, channels, 48000);
 
-    assert!(mixer
+    assert!(mixer.graph
         .buses
         .iter()
         .all(|bus| bus.mix_buffer.len() == frames * channels));
@@ -235,7 +235,7 @@ fn non_stereo_fade_advances_once_per_frame() {
     use crate::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     let frames = 4usize;
     let channels = 6usize;
     mixer.prepare_render(RenderLimits::new(frames, channels), 48_000);
@@ -271,7 +271,7 @@ fn warmed_render_reuses_scratch_capacity() {
     use crate::voice::source::VoiceSource;
 
     let config = AudioConfig::default();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     let frames = 512usize;
     let channels = 6usize;
     let output_rate = 48000u32;
@@ -333,7 +333,7 @@ fn warmed_render_has_zero_allocations_and_exact_buffer_contract() {
     const SAMPLE_RATE: u32 = 48_000;
     const SENTINEL: f32 = 12_345.0;
 
-    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(41),
         source: VoiceSource::Buffer,

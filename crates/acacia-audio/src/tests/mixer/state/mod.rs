@@ -13,10 +13,15 @@ struct RenderScratchStats {
     processed_capacity: usize,
 }
 
-impl super::AudioMixerState {
+impl super::MixerEngine {
     fn render_scratch_stats(&self) -> RenderScratchStats {
         RenderScratchStats {
-            bus_buffer_capacities: self.buses.iter().map(|b| b.mix_buffer.capacity()).collect(),
+            bus_buffer_capacities: self
+                .graph
+                .buses
+                .iter()
+                .map(|b| b.mix_buffer.capacity())
+                .collect(),
             active_voices_capacity: self.active_voices.capacity(),
             scheduled_voices_capacity: self.scheduled_voices.capacity(),
             decoded_capacity: self.render_scratch.decoded.capacity(),

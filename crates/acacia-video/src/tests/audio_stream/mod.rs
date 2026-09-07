@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioCommand, AudioConfig, AudioMixerState, BusId, Fade, RenderLimits, VoiceId, VoiceStart,
+    AudioCommand, AudioConfig, BusId, Fade, MixerEngine, RenderLimits, VoiceId, VoiceStart,
     STREAMING_VOICE_LATENCY_MS,
 };
 
@@ -38,28 +38,30 @@ fn open_stream(clip: &Arc<VideoClip>, start: f64) -> AudioDecodeStream {
     stream
 }
 
-fn play(stream: &mut AudioDecodeStream, voice_id: VoiceId) -> AudioMixerState {
+fn play(stream: &mut AudioDecodeStream, voice_id: VoiceId) -> MixerEngine {
     let consumer = stream
         .take_consumer()
         .expect("a primed stream has one consumer");
-    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     mixer.prepare_render(RenderLimits::new(MAX_FRAME_SAMPLES, 1), OUTPUT_SAMPLE_RATE);
-    mixer.apply_command(AudioCommand::PlayStream {
-        voice_id,
-        stream: consumer,
-        start: VoiceStart {
-            bus: BusId(0),
-            priority: 128,
-            start_at: None,
-            start_frame: 0,
-            looping: false,
-            fade_in: Fade::NONE,
-            volume: 1.0,
-            pitch: 1.0,
-            pan: 0.0,
-            spatial: None,
-        },
-    });
+    mixer
+        .apply_command(AudioCommand::PlayStream {
+            voice_id,
+            stream: consumer,
+            start: VoiceStart {
+                bus: BusId(0),
+                priority: 128,
+                start_at: None,
+                start_frame: 0,
+                looping: false,
+                fade_in: Fade::NONE,
+                volume: 1.0,
+                pitch: 1.0,
+                pan: 0.0,
+                spatial: None,
+            },
+        })
+        .unwrap();
     assert!(stream.is_claimed());
     assert!(stream.is_active());
     mixer

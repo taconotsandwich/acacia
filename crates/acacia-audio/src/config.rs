@@ -21,12 +21,8 @@ pub fn db_to_linear(db: f32) -> f32 {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-pub struct BusConfig {
-    pub name: String,
-    pub volume_db: f32,
-}
+mod mixer;
+pub use mixer::{BusConfig, MasterConfig, SendConfig, SendTap, SidechainConfig, VcaConfig};
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
@@ -40,6 +36,12 @@ pub struct AudioConfig {
     pub max_stream_voices: u32,
     pub speed_of_sound: f32,
     pub buses: Vec<BusConfig>,
+    #[serde(default)]
+    pub master: MasterConfig,
+    #[serde(default)]
+    pub sends: Vec<SendConfig>,
+    #[serde(default)]
+    pub vcas: Vec<VcaConfig>,
 }
 
 impl Default for AudioConfig {
@@ -53,22 +55,29 @@ impl Default for AudioConfig {
             stream_ring_ms: 1500,
             max_stream_voices: 16,
             speed_of_sound: 343.0,
+            master: MasterConfig::default(),
+            sends: Vec::new(),
+            vcas: Vec::new(),
             buses: vec![
                 BusConfig {
                     name: "Music".into(),
                     volume_db: 0.0,
+                    ..BusConfig::default()
                 },
                 BusConfig {
                     name: "SFX".into(),
                     volume_db: 0.0,
+                    ..BusConfig::default()
                 },
                 BusConfig {
                     name: "Voice".into(),
                     volume_db: 0.0,
+                    ..BusConfig::default()
                 },
                 BusConfig {
                     name: "UI".into(),
                     volume_db: 0.0,
+                    ..BusConfig::default()
                 },
             ],
         }
@@ -89,6 +98,9 @@ struct AudioConfigTable {
     #[serde(deserialize_with = "deserialize_finite_float")]
     speed_of_sound: f32,
     buses: Vec<BusConfig>,
+    master: MasterConfig,
+    sends: Vec<SendConfig>,
+    vcas: Vec<VcaConfig>,
 }
 
 impl Default for AudioConfigTable {
@@ -104,6 +116,9 @@ impl Default for AudioConfigTable {
             max_stream_voices: config.max_stream_voices,
             speed_of_sound: config.speed_of_sound,
             buses: config.buses,
+            master: config.master,
+            sends: config.sends,
+            vcas: config.vcas,
         }
     }
 }
@@ -120,6 +135,9 @@ impl From<AudioConfigTable> for AudioConfig {
             max_stream_voices: table.max_stream_voices,
             speed_of_sound: table.speed_of_sound,
             buses: table.buses,
+            master: table.master,
+            sends: table.sends,
+            vcas: table.vcas,
         }
     }
 }
@@ -136,6 +154,9 @@ impl From<&AudioConfig> for AudioConfigTable {
             max_stream_voices: config.max_stream_voices,
             speed_of_sound: config.speed_of_sound,
             buses: config.buses.clone(),
+            master: config.master.clone(),
+            sends: config.sends.clone(),
+            vcas: config.vcas.clone(),
         }
     }
 }
@@ -240,6 +261,12 @@ impl AudioConfig {
                 });
             }
         }
+        crate::mixer::topology::GraphLayout::from_config(self).map_err(|error| {
+            SettingsError::InvalidValue {
+                field: "buses".into(),
+                message: error.to_string(),
+            }
+        })?;
         Ok(())
     }
 }

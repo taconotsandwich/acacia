@@ -84,12 +84,20 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
         sample_rate: 22_050,
         physical_voices: 3,
         speed_of_sound: 111.0,
+        master: crate::config::MasterConfig {
+            volume_db: -6.0,
+            ..Default::default()
+        },
         ..AudioConfig::default()
     };
     let mutable_config = AudioConfig {
         sample_rate: 48_000,
         physical_voices: 9,
         speed_of_sound: 222.0,
+        master: crate::config::MasterConfig {
+            volume_db: -12.0,
+            ..Default::default()
+        },
         ..AudioConfig::default()
     };
     let control = AudioRuntimeControl::new();
@@ -112,10 +120,12 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
 
     refresh_audio_mixer_state(&mut app.world);
 
-    let mixer = app.world.resource::<AudioMixerState>();
-    assert_eq!(mixer.clock.sample_rate(), runtime_config.sample_rate);
-    assert_eq!(mixer.active_voices.capacity(), 3);
-    assert_eq!(mixer.speed_of_sound, runtime_config.speed_of_sound);
+    let mixer = app.world.resource::<AudioMixer>();
+    assert_eq!(mixer.sample_rate(), runtime_config.sample_rate);
+    assert_eq!(
+        mixer.bus(crate::BusId(0)).unwrap().volume,
+        crate::config::db_to_linear(runtime_config.master.volume_db)
+    );
 }
 
 #[test]
@@ -127,6 +137,10 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
     let mutable_config = AudioConfig {
         physical_voices: 9,
         speed_of_sound: 222.0,
+        master: crate::config::MasterConfig {
+            volume_db: -12.0,
+            ..Default::default()
+        },
         ..AudioConfig::default()
     };
     let (command_tx, _command_rx) = crossbeam_channel::bounded(1);
@@ -136,9 +150,11 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
 
     refresh_audio_mixer_state(&mut app.world);
 
-    let mixer = app.world.resource::<AudioMixerState>();
-    assert_eq!(mixer.active_voices.capacity(), 9);
-    assert_eq!(mixer.speed_of_sound, mutable_config.speed_of_sound);
+    let mixer = app.world.resource::<AudioMixer>();
+    assert_eq!(
+        mixer.bus(crate::BusId(0)).unwrap().volume,
+        crate::config::db_to_linear(mutable_config.master.volume_db)
+    );
 }
 
 #[test]
@@ -170,20 +186,21 @@ fn no_output_drain_resets_generation_and_reclaims_stale_commands() {
         })
         .unwrap();
 
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     mixer.master_volume = 0.25;
     let mut app = App::new();
     app.add_resource(AudioNoOutputSink {
+        engine: Mutex::new(mixer),
         command_rx,
         runtime_control: control,
         active_generation: old_generation,
     });
-    app.add_resource(mixer);
     app.add_system(Phase::LateUpdate, drain_no_output_audio_commands);
 
     app.update();
 
-    let mixer = app.world.resource::<AudioMixerState>();
+    let sink = app.world.resource::<AudioNoOutputSink>();
+    let mixer = sink.engine.lock().unwrap();
     assert_eq!(mixer.master_volume, 1.0);
     assert_eq!(mixer.speed_of_sound, 123.0);
     assert!(mixer.active_voices.is_empty());

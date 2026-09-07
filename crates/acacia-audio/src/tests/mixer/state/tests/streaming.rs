@@ -2,7 +2,7 @@ use crate::voice::stream::StreamingReadStatus;
 use crate::{streaming_voice, StreamingVoiceProducer};
 
 fn apply_streaming_test_voice(
-    mixer: &mut AudioMixerState,
+    mixer: &mut MixerEngine,
     voice_id: VoiceId,
     sample_rate: u32,
     channels: u16,
@@ -21,7 +21,7 @@ fn apply_streaming_test_voice(
 fn a_streaming_voice_plays_the_samples_the_producer_wrote_in_order_and_finishes_when_the_stream_ends(
 ) {
     const SAMPLE_RATE: u32 = 48_000;
-    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let voice_id = VoiceId(50);
     let mut producer = apply_streaming_test_voice(&mut mixer, voice_id, SAMPLE_RATE, 1);
 
@@ -42,7 +42,7 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
     use crate::test_allocation::measure_memory_operations;
 
     const SAMPLE_RATE: u32 = 48_000;
-    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let voice_id = VoiceId(51);
     let (mut producer, stream) = streaming_voice(SAMPLE_RATE, 2).expect("valid stream");
     assert_eq!(producer.allocated_sample_bytes(), 92_160);
@@ -161,7 +161,7 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
 #[test]
 fn a_flush_makes_samples_written_before_it_unreachable_and_plays_the_first_new_sample_first() {
     const SAMPLE_RATE: u32 = 48_000;
-    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(52), SAMPLE_RATE, 1);
 
     assert_eq!(producer.write_interleaved(&[9.0, 8.0, 7.0]), 3);
@@ -229,7 +229,7 @@ fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_f
     const OUTPUT_FRAMES: usize = 8;
     let samples = [0.0, 1.0, 0.0, -1.0];
 
-    let mut buffer_mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut buffer_mixer = MixerEngine::new_from_config(&AudioConfig::default());
     buffer_mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(54),
         source: crate::VoiceSource::Buffer,
@@ -239,7 +239,7 @@ fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_f
         start: VoiceStart::default(),
     }).unwrap();
 
-    let mut stream_mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut stream_mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let mut producer = apply_streaming_test_voice(&mut stream_mixer, VoiceId(55), SOURCE_RATE, 1);
     assert_eq!(producer.write_interleaved(&samples), samples.len());
     producer.finish();
@@ -260,7 +260,7 @@ fn streaming_resampling_keeps_the_consumed_cursor_within_two_source_frames_over_
     const CALLBACK_FRAMES: usize = 512;
     const CALLBACKS: usize = 10_336;
 
-    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE);
     let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(56), SOURCE_RATE, 1);
     let refill = vec![0.25; producer.capacity_frames()];
@@ -304,7 +304,7 @@ fn resampled_cursor_retains_fractional_phase_through_repeated_underruns() {
     const SUPPLIED_FRAMES: usize = 137;
     const CALLBACKS: usize = 256;
 
-    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE);
     let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(58), SOURCE_RATE, 1);
     let supplied = [0.25; SUPPLIED_FRAMES];
@@ -341,7 +341,7 @@ fn a_paused_resampled_stream_does_not_advance_its_consumed_cursor() {
     const OUTPUT_RATE: u32 = 44_100;
     const CALLBACK_FRAMES: usize = 512;
 
-    let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE);
     let voice_id = VoiceId(57);
     let mut producer = apply_streaming_test_voice(&mut mixer, voice_id, SOURCE_RATE, 1);

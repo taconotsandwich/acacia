@@ -1,9 +1,7 @@
 use std::{env, ffi::OsString, fs, path::Path, time::Duration};
 
 use acacia_app::App;
-use acacia_audio::{
-    AudioClock, AudioCommand, AudioConfig, AudioMixerState, AudioState, VoiceState,
-};
+use acacia_audio::{AudioClock, AudioCommand, AudioConfig, AudioState, MixerEngine, VoiceState};
 use acacia_core::Asset;
 use acacia_loader::{
     AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, Compression, LocalProvider,
@@ -235,7 +233,7 @@ struct FrameInterval {
 struct PlayerHarness {
     app: App,
     surface: VideoSurfaceToken,
-    mixer: AudioMixerState,
+    mixer: MixerEngine,
     commands: Receiver<AudioCommand>,
     output: Vec<f32>,
     sample_rate: u32,
@@ -253,7 +251,7 @@ impl PlayerHarness {
         }
 
         let config = AudioConfig::default();
-        let mixer = AudioMixerState::new_from_config(&config);
+        let mixer = MixerEngine::new_from_config(&config);
         let clock = AudioClock(mixer.clock_handle());
         let (command_tx, commands) = crossbeam_channel::bounded(config.command_queue_capacity);
         app.world
@@ -410,7 +408,7 @@ impl PlayerHarness {
 
     fn apply_audio_commands(&mut self) {
         while let Ok(command) = self.commands.try_recv() {
-            self.mixer.apply_command(command);
+            self.mixer.apply_command(command).unwrap();
         }
     }
 

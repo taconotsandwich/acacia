@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use crossbeam_channel::{Receiver, Sender, TrySendError};
+use crossbeam_channel::{Receiver, Sender};
 use glam::Vec3;
 
 use crate::clock::DspClock;
@@ -57,6 +57,7 @@ pub(crate) struct RuntimeAudioCommand {
     pub(crate) command: AudioCommand,
 }
 
+#[derive(Clone)]
 enum AudioCommandSender {
     Direct(Sender<AudioCommand>),
     Runtime(Sender<RuntimeAudioCommand>),
@@ -65,13 +66,23 @@ enum AudioCommandSender {
 #[derive(Clone)]
 pub(crate) struct AudioRuntimeControl {
     generation: Arc<AtomicU64>,
+    render: Arc<std::sync::Mutex<Option<crate::mixer::control::RenderResources>>>,
 }
 
 impl AudioRuntimeControl {
     pub(crate) fn new() -> Self {
         Self {
             generation: Arc::new(AtomicU64::new(0)),
+            render: Arc::new(std::sync::Mutex::new(None)),
         }
+    }
+
+    pub(crate) fn render_resources(&self) -> Option<crate::mixer::control::RenderResources> {
+        self.render.lock().expect("audio render resources").clone()
+    }
+
+    pub(crate) fn set_render_resources(&self, engine: &crate::mixer::MixerEngine) {
+        *self.render.lock().expect("audio render resources") = Some(engine.render_resources());
     }
 
     pub(crate) fn begin_generation(&self) -> u64 {
@@ -207,35 +218,13 @@ impl AudioState {
     // A refused command goes back to the caller with its payload intact.
     #[allow(clippy::result_large_err)]
     pub fn try_send(&self, command: AudioCommand) -> Result<(), AudioCommand> {
-        let result =
-            match &self.command_tx {
-                AudioCommandSender::Direct(sender) => sender.try_send(command),
-                AudioCommandSender::Runtime(sender) => {
-                    if self.runtime_control.as_ref().is_some_and(|control| {
-                        control.current_generation() != self.runtime_generation
-                    }) {
-                        self.diagnostics.drop_command();
-                        return Err(command);
-                    }
-                    return match sender.try_send(RuntimeAudioCommand {
-                        generation: self.runtime_generation,
-                        command,
-                    }) {
-                        Ok(()) => Ok(()),
-                        Err(TrySendError::Full(command) | TrySendError::Disconnected(command)) => {
-                            self.diagnostics.drop_command();
-                            Err(command.command)
-                        }
-                    };
-                }
-            };
-        match result {
-            Ok(()) => Ok(()),
-            Err(TrySendError::Full(command) | TrySendError::Disconnected(command)) => {
-                self.diagnostics.drop_command();
-                Err(command)
-            }
-        }
+        command_sink::send_command(
+            &self.command_tx,
+            &self.diagnostics,
+            self.runtime_control.as_ref(),
+            self.runtime_generation,
+            command,
+        )
     }
 
     pub fn request_stop_all(&self) -> bool {
@@ -259,10 +248,6 @@ impl AudioState {
 
     pub(crate) fn drain_reclaims(&self) -> usize {
         drain_reclaims(&self.reclaim_rx)
-    }
-
-    pub(crate) fn diagnostics_handle(&self) -> AudioDiagnostics {
-        self.diagnostics.clone()
     }
 
     pub(crate) fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)> {
@@ -321,3 +306,5 @@ pub use play::{Placement, PlayOptions};
 #[cfg(test)]
 #[path = "tests/state/mod.rs"]
 mod tests;
+
+pub(crate) mod command_sink;

@@ -1,7 +1,7 @@
 use acacia_audio::{
     compute_pan_angle, constant_power_pan, doppler_pitch, AttenuationModel, AudioClip,
-    AudioClipData, AudioCommand, AudioConfig, AudioError, AudioMixerState, BusId, DspClock, Fade,
-    FadeState, ListenerState, VirtualVoice, VoiceId, VoicePool, VoiceSource, VoiceStart,
+    AudioClipData, AudioCommand, AudioConfig, AudioError, BusId, DspClock, Fade, FadeState,
+    ListenerState, MixerEngine, VirtualVoice, VoiceId, VoicePool, VoiceSource, VoiceStart,
     VoiceState,
 };
 use glam::Vec3;
@@ -32,17 +32,20 @@ fn make_voice_at(position: Vec3, priority: u8, volume: f32) -> VirtualVoice {
 #[test]
 fn mixer_builds_from_default_config() {
     let config = default_config();
-    let mixer = AudioMixerState::new_from_config(&config);
+    let mixer = MixerEngine::new_from_config(&config);
 
-    assert_eq!(mixer.buses.len(), 5, "master + 4 sub-buses");
-    assert_eq!(mixer.buses[0].name, "Master");
-    assert!(mixer.buses[0].parent.is_none());
-    assert_eq!(mixer.buses[0].children.len(), 4);
+    assert_eq!(mixer.graph.buses.len(), 5, "master + 4 sub-buses");
+    assert_eq!(mixer.graph.buses[0].name, "Master");
+    assert!(mixer.graph.buses[0].parent.is_none());
+    assert_eq!(mixer.graph.buses[0].children.len(), 4);
 
-    let names: Vec<&str> = mixer.buses[1..].iter().map(|b| b.name.as_str()).collect();
+    let names: Vec<&str> = mixer.graph.buses[1..]
+        .iter()
+        .map(|b| b.name.as_str())
+        .collect();
     assert_eq!(names, vec!["Music", "SFX", "Voice", "UI"]);
 
-    for bus in &mixer.buses[1..] {
+    for bus in &mixer.graph.buses[1..] {
         assert_eq!(bus.parent, Some(BusId(0)));
     }
 }
@@ -50,7 +53,7 @@ fn mixer_builds_from_default_config() {
 #[test]
 fn command_pipeline_mute_unmute_bus() {
     let config = default_config();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     let sfx_id = BusId(2);
 
     mixer
@@ -59,7 +62,15 @@ fn command_pipeline_mute_unmute_bus() {
             muted: true,
         })
         .unwrap();
-    assert!(mixer.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
+    assert!(
+        mixer
+            .graph
+            .buses
+            .iter()
+            .find(|b| b.id == sfx_id)
+            .unwrap()
+            .muted
+    );
 
     mixer
         .apply_command(AudioCommand::SetBusMute {
@@ -67,13 +78,21 @@ fn command_pipeline_mute_unmute_bus() {
             muted: false,
         })
         .unwrap();
-    assert!(!mixer.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
+    assert!(
+        !mixer
+            .graph
+            .buses
+            .iter()
+            .find(|b| b.id == sfx_id)
+            .unwrap()
+            .muted
+    );
 }
 
 #[test]
 fn command_pipeline_pause_resume_dsp_clock() {
     let config = default_config();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
 
     assert!(!mixer.clock.is_paused());
 

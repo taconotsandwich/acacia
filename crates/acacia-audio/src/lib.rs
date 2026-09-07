@@ -61,7 +61,8 @@ pub use event::{
     StealingMode, Timeline,
 };
 pub use mixer::{
-    ActiveVoice, AudioDiagnosticsSnapshot, AudioMixerState, Bus, RenderLimits, VoiceSampleSource,
+    ActiveVoice, AudioDiagnosticsSnapshot, AudioMixer, Bus, MixerEngine, RenderLimits,
+    VoiceSampleSource,
 };
 #[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{

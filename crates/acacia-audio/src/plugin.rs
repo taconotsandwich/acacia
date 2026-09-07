@@ -21,7 +21,7 @@ use crate::mixer::reclaim::drain_reclaims;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::mixer::reclaim::drain_reclaims_until_disconnected;
 use crate::mixer::reclaim::{reclaim_channel, Reclaim};
-use crate::mixer::AudioMixerState;
+use crate::mixer::{AudioMixer, MixerEngine};
 #[cfg(feature = "dimension-2d")]
 use crate::node_descriptors::{
     register_audio_listener2d_descriptor, register_audio_source2d_descriptor,
@@ -65,6 +65,12 @@ static PROCESS_AUDIO_RUNTIME_CONTROL: Mutex<Option<AudioRuntimeControl>> = Mutex
 static PROCESS_AUDIO_CONFIG: Mutex<Option<AudioConfig>> = Mutex::new(None);
 static PROCESS_AUDIO_RECLAIM_DRAINER_STARTED: AtomicBool = AtomicBool::new(false);
 
+mod runtime;
+use runtime::{
+    drain_audio_reclaims, drain_no_output_audio_commands, drain_retired_runtime_commands,
+    start_process_audio_reclaim_drainer,
+};
+
 pub struct AudioPlugin;
 
 pub struct AudioPluginWithoutOutput;
@@ -96,6 +102,7 @@ impl Drop for ProcessAudioRuntimeLifecycle {
 }
 
 struct AudioNoOutputSink {
+    engine: Mutex<MixerEngine>,
     command_rx: crossbeam_channel::Receiver<RuntimeAudioCommand>,
     runtime_control: AudioRuntimeControl,
     active_generation: u64,
@@ -321,16 +328,13 @@ pub fn refresh_audio_mixer_state(world: &mut acacia_ecs::World) {
 }
 
 fn refresh_audio_mixer_state_with_config(world: &mut acacia_ecs::World, config: &AudioConfig) {
-    let diagnostics = world
-        .get_resource::<AudioState>()
-        .map(|state| state.diagnostics_handle())
-        .unwrap_or_default();
-    let mixer = AudioMixerState::new_with_diagnostics(config, diagnostics);
-    if let Some(existing) = world.get_resource_mut::<AudioMixerState>() {
-        *existing = mixer;
-    } else {
-        world.insert_resource(mixer);
-    }
+    let mixer = {
+        let Some(state) = world.get_resource::<AudioState>() else {
+            return;
+        };
+        AudioMixer::new(&state, config).expect("validated audio mixer controls")
+    };
+    world.insert_resource(mixer);
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -370,13 +374,16 @@ fn audio_runtime(
             let generation = runtime_control.begin_generation();
             let (command_tx, command_rx) =
                 crossbeam_channel::bounded::<RuntimeAudioCommand>(config.command_queue_capacity);
+            let diagnostics = AudioDiagnostics::default();
+            let engine = MixerEngine::new_with_diagnostics(config, diagnostics.clone());
+            runtime_control.set_render_resources(&engine);
             app.add_resource(AudioNoOutputSink {
+                engine: Mutex::new(engine),
                 command_rx,
                 runtime_control: runtime_control.clone(),
                 active_generation: generation,
             });
             app.add_resource(AudioOutputDisabled);
-            let diagnostics = AudioDiagnostics::default();
             let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
             AudioRuntimeHandles {
                 command_tx,
@@ -425,6 +432,17 @@ fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRuntimeHandles {
                 .as_ref()
                 .expect("process audio runtime has a command receiver"),
         );
+        if let Some(resources) = runtime_control.render_resources() {
+            let effective = process_config.as_ref().expect("installed audio config");
+            let graph =
+                AudioMixer::reset_graph(effective, &resources).expect("installed audio graph");
+            command_tx
+                .try_send(RuntimeAudioCommand {
+                    generation,
+                    command: crate::AudioCommand::SetBusGraph { graph },
+                })
+                .expect("retired command drain leaves room for the new generation graph");
+        }
         return AudioRuntimeHandles {
             command_tx: command_tx.clone(),
             clock: process_clock
@@ -487,108 +505,6 @@ fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRuntimeHandles {
         generation,
         effective_config,
     }
-}
-
-fn drain_retired_runtime_commands(
-    receiver: &crossbeam_channel::Receiver<RuntimeAudioCommand>,
-) -> usize {
-    let mut drained = 0;
-    while let Ok(command) = receiver.try_recv() {
-        drop(command);
-        drained += 1;
-    }
-    drained
-}
-
-fn start_process_audio_reclaim_drainer() -> Result<(), String> {
-    let receiver = PROCESS_AUDIO_RECLAIM_RX
-        .lock()
-        .map_err(|_| "process audio reclaim receiver lock poisoned".to_string())?
-        .clone();
-    let Some(receiver) = receiver else {
-        return Ok(());
-    };
-    if PROCESS_AUDIO_RECLAIM_DRAINER_STARTED
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_err()
-    {
-        return Ok(());
-    }
-
-    if let Err(error) = spawn_process_audio_reclaim_drainer(receiver) {
-        PROCESS_AUDIO_RECLAIM_DRAINER_STARTED.store(false, Ordering::Release);
-        return Err(error);
-    }
-    Ok(())
-}
-
-#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-fn spawn_process_audio_reclaim_drainer(
-    receiver: crossbeam_channel::Receiver<Reclaim>,
-) -> Result<(), String> {
-    std::thread::Builder::new()
-        .name("acacia-audio-reclaim".to_string())
-        .spawn(move || drain_reclaims_until_disconnected(receiver))
-        .map_err(|error| format!("failed to spawn reclaim thread: {error}"))?;
-    Ok(())
-}
-
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-fn spawn_process_audio_reclaim_drainer(
-    receiver: crossbeam_channel::Receiver<Reclaim>,
-) -> Result<(), String> {
-    use wasm_bindgen::{closure::Closure, JsCast};
-
-    let window = web_sys::window()
-        .ok_or_else(|| "browser window is unavailable for reclaim draining".to_string())?;
-    let drain = Closure::wrap(Box::new(move || {
-        drain_reclaims(&receiver);
-    }) as Box<dyn FnMut()>);
-    window
-        .set_interval_with_callback_and_timeout_and_arguments_0(drain.as_ref().unchecked_ref(), 16)
-        .map_err(|_| "failed to schedule browser reclaim draining".to_string())?;
-    drain.forget();
-    Ok(())
-}
-
-fn drain_audio_reclaims(state: Option<acacia_ecs::Res<'_, AudioState>>) {
-    if let Some(state) = state {
-        state.drain_reclaims();
-    }
-}
-
-fn drain_no_output_audio_commands(
-    sink: Option<acacia_ecs::ResMut<'_, AudioNoOutputSink>>,
-    mixer: Option<acacia_ecs::ResMut<'_, AudioMixerState>>,
-) {
-    let (Some(mut sink), Some(mut mixer)) = (sink, mixer) else {
-        return;
-    };
-    synchronize_no_output_generation(&mut sink, &mut mixer);
-    while let Ok(queued) = sink.command_rx.try_recv() {
-        synchronize_no_output_generation(&mut sink, &mut mixer);
-        mixer.drain_reclaims();
-        if queued.generation == sink.active_generation {
-            mixer
-                .apply_command(queued.command)
-                .expect("game thread drains reclaims before applying commands");
-        } else {
-            mixer
-                .reclaim_command(queued.command)
-                .expect("game thread drains reclaims before retiring commands");
-        }
-    }
-    synchronize_no_output_generation(&mut sink, &mut mixer);
-    mixer.drain_reclaims();
-}
-
-fn synchronize_no_output_generation(sink: &mut AudioNoOutputSink, mixer: &mut AudioMixerState) {
-    let requested = sink.runtime_control.current_generation();
-    if requested == sink.active_generation {
-        return;
-    }
-    mixer.reset_runtime_generation();
-    sink.active_generation = requested;
 }
 
 /// Stop every voice known to the ECS audio state and reset play-session

@@ -1,3 +1,6 @@
+struct TestAudioRenderer(std::sync::Mutex<acacia_audio::MixerEngine>);
+impl acacia_ecs::Resource for TestAudioRenderer {}
+
 /// Where the one session in this world has its clock.
 fn position(world: &World) -> f64 {
     world
@@ -99,6 +102,7 @@ fn capture_audio_commands_with_capacity(
 ) -> crossbeam_channel::Receiver<acacia_audio::AudioCommand> {
     let config = app.world.resource::<acacia_audio::AudioConfig>().clone();
     let (command_tx, command_rx) = crossbeam_channel::bounded(capacity);
+    app.world.insert_resource(TestAudioRenderer(std::sync::Mutex::new(acacia_audio::MixerEngine::new_from_config(&config))));
     *app.world.resource_mut::<acacia_audio::AudioState>() =
         acacia_audio::AudioState::new(command_tx, &config);
     command_rx
@@ -110,8 +114,8 @@ fn apply_audio_commands(
 ) {
     while let Ok(command) = command_rx.try_recv() {
         app.world
-            .resource_mut::<acacia_audio::AudioMixerState>()
-            .apply_command(command);
+            .resource_mut::<TestAudioRenderer>().0.get_mut().unwrap()
+            .apply_command(command).unwrap();
     }
 }
 
@@ -236,7 +240,7 @@ fn simulated_audio_clock_drives_video_and_seek_flushes_the_streaming_voice() {
 
 #[test]
 fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
-    use acacia_audio::{AudioMixerState, RenderLimits, VoiceId};
+    use acacia_audio::{RenderLimits, VoiceId};
 
     const RENDER_FRAMES: usize = 1_024;
     const SAMPLE_RATE: u32 = 48_000;
@@ -254,7 +258,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
     let voice_id = voice(&app.world).expect("initial voice").0;
     assert!(app
         .world
-        .resource::<AudioMixerState>()
+        .resource::<TestAudioRenderer>().0.lock().unwrap()
         .active_voices
         .contains_key(&VoiceId(voice_id)));
 
@@ -291,7 +295,8 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
     }
 
     let mut output = [0.0; RENDER_FRAMES];
-    let mixer = app.world.resource_mut::<AudioMixerState>();
+    let renderer = app.world.resource_mut::<TestAudioRenderer>();
+    let mixer = renderer.0.get_mut().unwrap();
     mixer.prepare_render(RenderLimits::new(RENDER_FRAMES, 1), SAMPLE_RATE);
     mixer.render(&mut output, RENDER_FRAMES, 1, SAMPLE_RATE);
     assert!(!mixer.active_voices.contains_key(&VoiceId(voice_id)));

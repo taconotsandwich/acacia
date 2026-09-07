@@ -91,7 +91,7 @@ fn unsupported_format_rejection() {
 #[test]
 fn bus_id_out_of_range_no_panic() {
     let config = default_config();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
 
     mixer
         .apply_command(AudioCommand::SetBusMute {
@@ -100,7 +100,7 @@ fn bus_id_out_of_range_no_panic() {
         })
         .unwrap();
 
-    for bus in &mixer.buses {
+    for bus in &mixer.graph.buses {
         assert!(
             !bus.muted,
             "bus {} should not be muted after invalid command",

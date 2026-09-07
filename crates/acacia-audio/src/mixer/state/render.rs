@@ -26,7 +26,7 @@ struct RenderCallbackShape {
     max_pitch: f32,
 }
 
-impl AudioMixerState {
+impl MixerEngine {
     /// Render the requested callback without changing fixed buffer capacities.
     /// Oversized callbacks are processed as consecutive `max_frames` chunks.
     pub fn render(&mut self, output: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
@@ -78,7 +78,7 @@ impl AudioMixerState {
     ) {
         self.dispatch_scheduled_at(dispatch_sample);
         let sample_count = frames * channels;
-        for bus in &mut self.buses {
+        for bus in &mut self.graph.buses {
             bus.mix_buffer[..sample_count].fill(0.0);
         }
 
@@ -86,7 +86,13 @@ impl AudioMixerState {
         let speed_of_sound = self.speed_of_sound;
         let master_id = self.master_id;
         let max_pitch = self.render_limits.max_pitch;
-        let buses = &mut self.buses;
+        let paused: [bool; 64] = std::array::from_fn(|i| {
+            self.graph
+                .buses
+                .get(i)
+                .is_some_and(|bus| self.graph.paused(bus.id))
+        });
+        let buses = &mut self.graph.buses;
         let active_voices = &mut self.active_voices;
         let scratch = &mut self.render_scratch;
         let diagnostics = &self.diagnostics;
@@ -105,6 +111,13 @@ impl AudioMixerState {
                 let Some(voice) = slot.as_mut() else {
                     continue;
                 };
+                let bus_index = buses
+                    .iter()
+                    .position(|bus| bus.id == voice.bus)
+                    .unwrap_or(0);
+                if paused[bus_index] {
+                    continue;
+                }
                 render_voice_to_scratch(voice, shape, &listener, speed_of_sound, scratch)
             };
 
@@ -141,21 +154,18 @@ impl AudioMixerState {
         }
         active_voices.record_removed_slots(finished_voices);
 
-        mix_sub_buses(
-            &mut self.buses,
-            &self.sub_bus_ids,
-            self.master_id,
-            sample_count,
-        );
+        self.graph.process(frames, channels, sample_rate);
 
         let master_index = self
+            .graph
             .buses
             .iter()
             .position(|bus| bus.id == self.master_id)
             .unwrap_or(0);
-        let master = &self.buses[master_index].mix_buffer[..sample_count];
+        let master = &self.graph.buses[master_index].mix_buffer[..sample_count];
         for (out_sample, mixed) in output.iter_mut().zip(master) {
-            *out_sample = *mixed * self.master_volume;
+            let value = *mixed * self.master_volume;
+            *out_sample = if value.is_finite() { value } else { 0.0 };
         }
     }
 }
@@ -415,44 +425,6 @@ fn apply_voice_gains(
         for sample in start..end {
             scratch.processed[sample] = scratch.channel_matched[sample] * gain;
         }
-    }
-}
-
-fn mix_sub_buses(buses: &mut [Bus], sub_bus_ids: &[BusId], master_id: BusId, samples: usize) {
-    for bus_id in sub_bus_ids.iter().copied() {
-        let Some(bus_index) = buses.iter().position(|bus| bus.id == bus_id) else {
-            continue;
-        };
-        if buses[bus_index].paused || buses[bus_index].muted {
-            buses[bus_index].mix_buffer[..samples].fill(0.0);
-            continue;
-        }
-        let volume = buses[bus_index].volume;
-        for sample in &mut buses[bus_index].mix_buffer[..samples] {
-            *sample *= volume;
-        }
-        let Some(master_index) = buses.iter().position(|bus| bus.id == master_id) else {
-            continue;
-        };
-        add_bus_to_master(buses, bus_index, master_index, samples);
-    }
-}
-
-fn add_bus_to_master(buses: &mut [Bus], bus_index: usize, master_index: usize, samples: usize) {
-    if bus_index < master_index {
-        let (left, right) = buses.split_at_mut(master_index);
-        mix_add_to_len(
-            &mut right[0].mix_buffer,
-            &left[bus_index].mix_buffer,
-            samples,
-        );
-    } else if master_index < bus_index {
-        let (left, right) = buses.split_at_mut(bus_index);
-        mix_add_to_len(
-            &mut left[master_index].mix_buffer,
-            &right[0].mix_buffer,
-            samples,
-        );
     }
 }
 

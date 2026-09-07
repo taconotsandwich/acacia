@@ -63,6 +63,9 @@ impl Default for VoiceStart {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
+    SetBusGraph {
+        graph: Box<crate::mixer::graph::BusGraph>,
+    },
     PlayVoice {
         voice_id: VoiceId,
         source: VoiceSource,
@@ -112,6 +115,37 @@ pub enum AudioCommand {
     },
     SetBusVolume {
         bus: BusId,
+        volume: f32,
+        fade: Fade,
+    },
+    SetBusEffect {
+        bus: BusId,
+        slot: usize,
+        effect: Option<Box<dyn crate::dsp::DspEffect>>,
+    },
+    SetBusEffectParam {
+        bus: BusId,
+        slot: usize,
+        index: usize,
+        value: f32,
+    },
+    SetBusEffectBypass {
+        bus: BusId,
+        slot: usize,
+        bypass: bool,
+    },
+    SetBusSend {
+        source: BusId,
+        target: BusId,
+        level: f32,
+        tap: crate::config::SendTap,
+    },
+    SetBusSidechain {
+        bus: BusId,
+        sidechain: Option<crate::mixer::topology::SidechainDuck>,
+    },
+    SetVcaVolume {
+        vca: u32,
         volume: f32,
         fade: Fade,
     },

@@ -6,7 +6,7 @@ use crate::voice::fade::FadeState;
 
 const MIN_PITCH: f32 = 1.0 / 16.0;
 
-impl AudioMixerState {
+impl MixerEngine {
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
     pub fn apply_command(&mut self, command: AudioCommand) -> Result<(), AudioCommand> {
         if !self.can_accept_command() {
@@ -19,6 +19,16 @@ impl AudioMixerState {
         }
 
         match command {
+            AudioCommand::SetBusGraph { graph } => {
+                let retired = if graph.limits == self.render_limits
+                    && graph.sample_rate == self.output_sample_rate
+                {
+                    std::mem::replace(&mut self.graph, graph)
+                } else {
+                    graph
+                };
+                self.reclaimer.defer(Reclaim::Graph(retired));
+            }
             AudioCommand::PlayVoice {
                 voice_id,
                 source: _,
@@ -157,13 +167,77 @@ impl AudioMixerState {
                     self.reclaimer.defer(Reclaim::Spatial(spatial));
                 }
             }
-            AudioCommand::SetBusVolume {
-                bus,
-                volume,
-                fade: _,
-            } => {
+            AudioCommand::SetBusVolume { bus, volume, fade } => {
+                let duration = fade.duration_samples(self.output_sample_rate);
                 if let Some(bus) = self.find_bus_mut(bus) {
                     bus.volume = sanitize_volume(volume);
+                    bus.fade = FadeState::new_transition(
+                        bus.fade.current,
+                        bus.volume,
+                        duration,
+                        fade.shape,
+                    );
+                }
+            }
+            AudioCommand::SetBusEffect { bus, slot, effect } => {
+                let retired = if let Some(bus) = self
+                    .graph
+                    .find_bus_mut(bus)
+                    .filter(|_| slot < crate::dsp::chain::MAX_BUS_EFFECTS)
+                {
+                    bus.effects.bypass[slot] = false;
+                    std::mem::replace(&mut bus.effects.slots[slot], effect)
+                } else {
+                    effect
+                };
+                if let Some(effect) = retired {
+                    self.reclaimer.defer(Reclaim::Effect(effect));
+                }
+            }
+            AudioCommand::SetBusEffectParam {
+                bus,
+                slot,
+                index,
+                value,
+            } => {
+                if let Some(effect) = self
+                    .graph
+                    .find_bus_mut(bus)
+                    .and_then(|b| b.effects.slots.get_mut(slot))
+                    .and_then(Option::as_mut)
+                {
+                    effect.set_param(index, value);
+                }
+            }
+            AudioCommand::SetBusEffectBypass { bus, slot, bypass } => {
+                if let Some(flag) = self
+                    .graph
+                    .find_bus_mut(bus)
+                    .and_then(|b| b.effects.bypass.get_mut(slot))
+                {
+                    *flag = bypass;
+                }
+            }
+            AudioCommand::SetBusSend {
+                source,
+                target,
+                level,
+                tap,
+            } => {
+                self.graph.layout.set_send(source, target, level, tap);
+            }
+            AudioCommand::SetBusSidechain { bus, sidechain } => {
+                self.graph.layout.set_sidechain(bus, sidechain);
+            }
+            AudioCommand::SetVcaVolume { vca, volume, fade } => {
+                if let Some(vca) = self.graph.vcas.get_mut(vca as usize) {
+                    vca.volume = sanitize_volume(volume);
+                    vca.fade = FadeState::new_transition(
+                        vca.fade.current,
+                        vca.volume,
+                        fade.duration_samples(self.output_sample_rate),
+                        fade.shape,
+                    );
                 }
             }
             AudioCommand::SetBusMute { bus_id, muted } => {

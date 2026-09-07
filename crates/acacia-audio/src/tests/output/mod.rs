@@ -217,7 +217,7 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
         physical_voices: 2,
         ..AudioConfig::default()
     };
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     let (command_tx, command_rx) = crossbeam_channel::bounded(2);
     let runtime_control = AudioRuntimeControl::new();
     let generation = runtime_control.begin_generation();
@@ -252,9 +252,9 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     mixer.speed_of_sound = 123.0;
     mixer.listener.position = glam::Vec3::ONE;
     mixer.clock.set_paused(true);
-    mixer.buses[0].volume = 0.5;
-    mixer.buses[0].muted = true;
-    mixer.buses[0].paused = true;
+    mixer.graph.buses[0].volume = 0.5;
+    mixer.graph.buses[0].muted = true;
+    mixer.graph.buses[0].paused = true;
 
     runtime_control.retire(generation);
     let operations = crate::test_allocation::measure_memory_operations(|| {
@@ -275,16 +275,16 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     assert_eq!(mixer.speed_of_sound, config.speed_of_sound);
     assert_eq!(mixer.listener.position, glam::Vec3::ZERO);
     assert!(!mixer.clock.is_paused());
-    assert_eq!(mixer.buses[0].volume, 1.0);
-    assert!(!mixer.buses[0].muted);
-    assert!(!mixer.buses[0].paused);
+    assert_eq!(mixer.graph.buses[0].volume, 1.0);
+    assert!(!mixer.graph.buses[0].muted);
+    assert!(!mixer.graph.buses[0].paused);
     mixer.drain_reclaims();
 }
 
 #[test]
 fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
     let config = AudioConfig::default();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     let (command_tx, command_rx) = crossbeam_channel::bounded(3);
     let runtime_control = AudioRuntimeControl::new();
     let old_generation = runtime_control.begin_generation();
@@ -354,7 +354,7 @@ fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
         physical_voices: 1,
         ..AudioConfig::default()
     };
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     let (sender, receiver) = crossbeam_channel::bounded(200);
     let control = AudioRuntimeControl::new();
     let generation = control.begin_generation();

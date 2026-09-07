@@ -12,6 +12,8 @@ pub(crate) enum Reclaim {
     Voice(ActiveVoice),
     Command(AudioCommand),
     Spatial(SpatialParams),
+    Effect(Box<dyn crate::dsp::DspEffect>),
+    Graph(Box<crate::mixer::graph::BusGraph>),
 }
 
 #[derive(Debug)]
@@ -91,6 +93,8 @@ pub(crate) fn drain_reclaims(receiver: &Receiver<Reclaim>) -> usize {
             Reclaim::Voice(voice) => drop(voice),
             Reclaim::Command(command) => drop(command),
             Reclaim::Spatial(spatial) => drop(spatial),
+            Reclaim::Effect(effect) => drop(effect),
+            Reclaim::Graph(graph) => drop(graph),
         }
         drained += 1;
     }

@@ -53,7 +53,9 @@ fn serde_round_trip() {
         buses: vec![BusConfig {
             name: "Master".into(),
             volume_db: -3.0,
+            ..BusConfig::default()
         }],
+        ..AudioConfig::default()
     };
     let json = serde_json::to_string(&config).unwrap();
     let deserialized: AudioConfig = serde_json::from_str(&json).unwrap();
@@ -112,12 +114,45 @@ volume_db = -2.5
         vec![BusConfig {
             name: "Ambience".to_string(),
             volume_db: -2.5,
+            ..BusConfig::default()
         }]
     );
 
     let serialized = config.to_value_table().unwrap();
     let restored = AudioConfig::from_value_table(&serialized).unwrap();
     assert_eq!(restored.buses, config.buses);
+}
+
+#[test]
+fn settings_round_trip_routing_effects_and_sidechains() {
+    let mut config = AudioConfig::default();
+    config.buses[0].id = Some(42);
+    config.buses[0].vca = Some("Game".into());
+    config.buses[0]
+        .effects
+        .push(crate::dsp::DspEffectConfig::Gain { gain_db: -3.0 });
+    config.buses[0].sidechain = Some(SidechainConfig {
+        key_bus: "Voice".into(),
+        ..Default::default()
+    });
+    config.vcas.push(VcaConfig {
+        name: "Game".into(),
+        volume_db: -6.0,
+    });
+    config.sends.push(SendConfig {
+        source: "SFX".into(),
+        target: "Music".into(),
+        level: 0.2,
+        tap: SendTap::PreFader,
+    });
+    config.master.volume_db = -1.0;
+    let table = config.to_value_table().unwrap();
+    assert_eq!(AudioConfig::from_value_table(&table).unwrap(), config);
+    config.buses[2].sidechain = Some(SidechainConfig {
+        key_bus: "Music".into(),
+        ..Default::default()
+    });
+    assert!(config.to_value_table().is_err());
 }
 
 #[test]

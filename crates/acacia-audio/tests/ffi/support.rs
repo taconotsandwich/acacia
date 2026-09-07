@@ -4,14 +4,14 @@
 //! test starts from a world carrying some subset of them. The four constructors
 //! here name that subset, which keeps each test honest about what it actually
 //! depends on: a voice command needs nothing but `AudioState`, a bus edit also
-//! needs `AudioMixerState`, and only the global and playback surface reaches for
+//! needs `AudioMixer`, and only the global and playback surface reaches for
 //! the config and the DSP clock.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioClip, AudioClock, AudioCodec, AudioCommand, AudioConfig, AudioMixerState, AudioSource2D,
+    AudioClip, AudioClock, AudioCodec, AudioCommand, AudioConfig, AudioMixer, AudioSource2D,
     AudioSource3D, AudioState, DspClock,
 };
 use acacia_core::AssetId;
@@ -41,7 +41,8 @@ pub fn voice_world() -> (World, Receiver<AudioCommand>) {
 pub fn mixer_world() -> (World, Receiver<AudioCommand>) {
     let config = AudioConfig::default();
     let (mut world, rx) = world_with_audio_state(&config);
-    world.insert_resource(AudioMixerState::new_from_config(&config));
+    let mixer = AudioMixer::new(&world.resource::<AudioState>(), &config).unwrap();
+    world.insert_resource(mixer);
     (world, rx)
 }
 
@@ -57,7 +58,8 @@ pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<Audi
         ..AudioConfig::default()
     };
     let (mut world, rx) = world_with_audio_state(&config);
-    world.insert_resource(AudioMixerState::new_from_config(&config));
+    let mixer = AudioMixer::new(&world.resource::<AudioState>(), &config).unwrap();
+    world.insert_resource(mixer);
     world.insert_resource(AudioClock(Arc::new(DspClock::new(config.sample_rate))));
     world.insert_resource(config);
     (world, rx)

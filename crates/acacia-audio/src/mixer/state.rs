@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use acacia_ecs::Resource;
 use crossbeam_channel::Receiver;
 
 use crate::clock::DspClock;
 use crate::command::SpatialParams;
-use crate::config::{db_to_linear, AudioConfig};
+use crate::config::AudioConfig;
 use crate::mixer::bus::Bus;
 use crate::mixer::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
+use crate::mixer::graph::BusGraph;
 use crate::mixer::limits::RenderLimits;
 use crate::mixer::reclaim::{drain_reclaims, reclaim_channel, Reclaim, Reclaimer};
 use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
@@ -45,10 +45,9 @@ pub enum VoiceSampleSource {
 }
 
 #[derive(Debug)]
-pub struct AudioMixerState {
-    pub buses: Vec<Bus>,
+pub struct MixerEngine {
+    pub graph: Box<BusGraph>,
     pub master_id: BusId,
-    pub sub_bus_ids: Vec<BusId>,
     pub listener: ListenerState,
     pub master_volume: f32,
     pub speed_of_sound: f32,
@@ -62,7 +61,6 @@ pub struct AudioMixerState {
     reclaimer: Reclaimer,
     local_reclaim_rx: Option<Receiver<Reclaim>>,
     default_speed_of_sound: f32,
-    default_bus_volumes: Box<[f32]>,
 }
 
 #[derive(Debug, Default)]
@@ -87,7 +85,7 @@ impl RenderScratch {
     }
 }
 
-impl AudioMixerState {
+impl MixerEngine {
     /// Build standalone mixer state. Reclaimed payloads remain queued until
     /// `drain_reclaims` is called or the mixer is dropped off the audio thread.
     pub fn new_from_config(config: &AudioConfig) -> Self {
@@ -119,38 +117,12 @@ impl AudioMixerState {
     ) -> Self {
         let limits = RenderLimits::new(config.buffer_size as usize, 2);
         let master_id = BusId(0);
-        let mut buses = vec![Bus::new(
-            master_id,
-            "Master".into(),
-            None,
-            limits.sample_capacity(),
-        )];
-        let mut sub_bus_ids = Vec::with_capacity(config.buses.len());
-
-        for (index, bus_config) in config.buses.iter().enumerate() {
-            let id = BusId((index + 1) as u32);
-            let mut bus = Bus::new(
-                id,
-                bus_config.name.clone(),
-                Some(master_id),
-                limits.sample_capacity(),
-            );
-            bus.volume = db_to_linear(bus_config.volume_db);
-            buses[0].children.push(id);
-            sub_bus_ids.push(id);
-            buses.push(bus);
-        }
-
+        let graph =
+            Box::new(BusGraph::from_config(config, &limits).expect("validated audio bus graph"));
         let physical_voices = config.physical_voices as usize;
-        let default_bus_volumes = buses
-            .iter()
-            .map(|bus| bus.volume)
-            .collect::<Vec<_>>()
-            .into_boxed_slice();
         let mut state = Self {
-            buses,
+            graph,
             master_id,
-            sub_bus_ids,
             listener: ListenerState::default(),
             master_volume: 1.0,
             speed_of_sound: config.speed_of_sound,
@@ -164,28 +136,36 @@ impl AudioMixerState {
             reclaimer: Reclaimer::new(reclaim_tx, physical_voices, diagnostics),
             local_reclaim_rx,
             default_speed_of_sound: config.speed_of_sound,
-            default_bus_volumes,
         };
         state.prepare_render(limits, config.sample_rate);
         state
     }
 
     pub fn find_bus_mut(&mut self, id: BusId) -> Option<&mut Bus> {
-        self.buses.iter_mut().find(|bus| bus.id == id)
+        self.graph.find_bus_mut(id)
     }
 
     /// Allocate every callback buffer for the accepted source and output shape.
     /// Later renders split oversized frame counts into chunks of `max_frames`.
     pub fn prepare_render(&mut self, limits: RenderLimits, sample_rate: u32) {
         let limits = limits.normalized();
-        let sample_count = limits.sample_capacity();
-        for bus in &mut self.buses {
-            reserve_vec_capacity(&mut bus.mix_buffer, sample_count);
-            bus.mix_buffer.resize(sample_count, 0.0);
-        }
+        self.graph.prepare(limits, sample_rate);
         self.render_scratch.prepare(limits);
         self.render_limits = limits;
         self.output_sample_rate = sample_rate.max(1);
+    }
+
+    pub(crate) fn render_resources(&self) -> crate::mixer::control::RenderResources {
+        crate::mixer::control::RenderResources {
+            meters: self
+                .graph
+                .buses
+                .iter()
+                .map(|bus| Arc::clone(&bus.meter))
+                .collect(),
+            limits: self.render_limits,
+            sample_rate: self.output_sample_rate,
+        }
     }
 
     pub fn render_limits(&self) -> RenderLimits {
@@ -235,15 +215,9 @@ impl AudioMixerState {
         self.speed_of_sound = self.default_speed_of_sound;
         self.listener = ListenerState::default();
         self.clock.set_paused(false);
-        for (bus, default_volume) in self.buses.iter_mut().zip(&self.default_bus_volumes) {
-            bus.volume = *default_volume;
-            bus.muted = false;
-            bus.paused = false;
-        }
+        self.graph.reset();
     }
 }
-
-impl Resource for AudioMixerState {}
 
 fn reserve_vec_capacity<T>(vec: &mut Vec<T>, capacity: usize) {
     if vec.capacity() < capacity {
