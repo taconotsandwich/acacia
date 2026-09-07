@@ -54,6 +54,19 @@ pub(super) fn add_ui_layer_passes(
                 b.read(&child);
             }
             b.write_color_fixed(&surface, format, width, height);
+            b.write_depth_region(
+                &format!("{surface}_stencil"),
+                crate::pipeline::UI_STENCIL_FORMAT,
+                acacia_gpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+            );
+            b.set_stencil(acacia_render::pass::StencilPassConfig {
+                load: acacia_gpu::LoadOp::Clear(0),
+                store: acacia_gpu::StoreOp::Discard,
+            });
             b.set_execute_with_world(move |ctx, world, res| {
                 draw_ui_layer(ctx, world, res, target, &pass_plans, index);
             });
@@ -143,7 +156,7 @@ fn draw_ui_layer(
     // whatever the pool last left in it. Neither is the transparent black a
     // layer has to accumulate onto, so the layer writes that itself.
     pass.set_scissor_rect(x, y, width, height);
-    pass.set_pipeline(&pipeline_res.layer_clear_pipeline);
+    pass.set_pipeline(&pipeline_res.stencil.layer_clear);
     pass.draw(0..6, 0..1);
 
     gpu_buffers.record_view_matrix_at(pass, plan.view_base, &base);
@@ -167,6 +180,7 @@ fn draw_ui_layer(
                     view_base: plan.view_base,
                     depth_test: false,
                     depth_attachment: false,
+                    stencil: true,
                     target_rect: None,
                     render_target: Some(plan.surface_rect()),
                     layout_size: [width as f32, height as f32],
@@ -270,7 +284,7 @@ pub(super) fn composite_ui_layer(
     else {
         return;
     };
-    pass.set_pipeline(&pipeline_res.composite_pipeline);
+    pass.set_pipeline(&pipeline_res.stencil.composite);
     pass.set_bind_group(0, &bind_group, &[]);
     pass.draw(0..6, 0..1);
 }

@@ -16,8 +16,8 @@ fn every_registered_variant_validates() {
         assert_eq!(composed.len(), set.define_sets.len());
         total += composed.len();
     }
-    // Five primitive shaders have linear and sRGB variants; compositing has one.
-    assert_eq!(total, 11);
+    // Five primitive shaders have two variants; compositing and clip masks have one.
+    assert_eq!(total, 12);
 }
 
 #[test]

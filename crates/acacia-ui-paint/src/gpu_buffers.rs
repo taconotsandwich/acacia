@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use acacia_ecs::Resource;
 use acacia_image::{ImageFormat, Texture};
 
+use crate::clip::{ClipTree, UiClipMaskUniform};
 use crate::dynamic_source::UiDynamicSourceId;
 use crate::instance::{
     UiCompositeUniform, UiGradientGpuInstance, UiImageGpuInstance, UiImageSampler, UiImageSource,
@@ -27,6 +28,7 @@ const GRADIENT_INSTANCE_SIZE: usize = std::mem::size_of::<UiGradientGpuInstance>
 const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UiRectInstance>();
 const VIEW_MATRIX_SIZE: u64 = 64;
 const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as u64;
+const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UiClipMaskUniform>() as u64;
 
 fn block_aligned_copy_extent(
     format: ImageFormat,
@@ -149,6 +151,11 @@ pub struct UiGpuBuffers {
     /// spaced by the device's uniform offset alignment. A pass binds one slice
     /// of this, not the whole of it.
     pub composite_buffer: Option<acacia_gpu::api::Buffer>,
+    /// Every shape the frame's clips are cut with, one to a slot, spaced by the
+    /// device's uniform offset alignment. A shape that a scissor rectangle
+    /// already cuts exactly is not among them.
+    pub clip_mask_buffer: Option<acacia_gpu::api::Buffer>,
+    pub clip_point_buffer: Option<acacia_gpu::api::Buffer>,
 
     pub atlas_texture: Option<acacia_gpu::api::Texture>,
     pub atlas_view: Option<acacia_gpu::api::TextureView>,
@@ -160,6 +167,9 @@ pub struct UiGpuBuffers {
     pub shadow_bg: Option<acacia_gpu::api::BindGroup>,
     pub image_bg: Option<acacia_gpu::api::BindGroup>,
     pub gradient_bg: Option<acacia_gpu::api::BindGroup>,
+    /// The view and the shape, both bound dynamically, so one group draws every
+    /// mask of the frame.
+    pub clip_mask_bg: Option<acacia_gpu::api::BindGroup>,
 
     pub rect_capacity: usize,
     pub text_capacity: usize,
@@ -170,6 +180,9 @@ pub struct UiGpuBuffers {
     pub view_stride: u32,
     pub composite_capacity: usize,
     pub composite_stride: u32,
+    pub clip_mask_capacity: usize,
+    pub clip_point_capacity: usize,
+    pub clip_mask_stride: u32,
 
     /// Every image the UI samples, under the one identity a batch names it by:
     /// a catalog key, or the dynamic source a mounted element owns. Each entry
@@ -184,6 +197,7 @@ pub struct UiGpuBuffers {
     /// every group is rebuilt when its layout is replaced.
     bound_view_layout: Option<acacia_gpu::api::BindGroupLayout>,
     bound_text_layout: Option<acacia_gpu::api::BindGroupLayout>,
+    bound_clip_mask_layout: Option<acacia_gpu::api::BindGroupLayout>,
 
     upload_cache: Mutex<UiUploadCache>,
 }
@@ -196,6 +210,7 @@ struct UiUploadCache {
     shadow_bytes: Vec<u8>,
     image_bytes: Vec<u8>,
     gradient_bytes: Vec<u8>,
+    clip_mask_bytes: Vec<u8>,
 }
 
 impl UiUploadCache {
@@ -206,6 +221,7 @@ impl UiUploadCache {
         self.shadow_bytes.clear();
         self.image_bytes.clear();
         self.gradient_bytes.clear();
+        self.clip_mask_bytes.clear();
     }
 }
 

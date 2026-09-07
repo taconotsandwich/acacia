@@ -85,6 +85,60 @@ impl UiGpuBuffers {
         .ok()
     }
 
+    /// Where clip shape `index` sits in the mask buffer.
+    pub fn clip_mask_offset(&self, index: u32) -> u32 {
+        index.saturating_mul(self.clip_mask_stride)
+    }
+
+    /// Write every shape the frame's clips are cut with.
+    ///
+    /// A shape is stated in canvas pixels and holds still for the whole frame,
+    /// so this happens once, ahead of every pass: the mask draws that follow
+    /// pick a shape out of it by the slot the clip tree gave it.
+    pub fn upload_clip_masks(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        clips: &ClipTree,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let (Some(buffer), Some(point_buffer)) = (&self.clip_mask_buffer, &self.clip_point_buffer)
+        else {
+            return Ok(());
+        };
+        let mut masks = Vec::new();
+        let mut points: Vec<[f32; 2]> = Vec::new();
+        for (slot, shape) in clips.mask_shapes() {
+            if let Some(mask) = UiClipMaskUniform::of(shape, points.len() as u32) {
+                masks.push((slot, mask));
+                if let crate::clip::ClipShape::Polygon {
+                    points: outline, ..
+                } = shape
+                {
+                    points.extend_from_slice(outline);
+                }
+            }
+        }
+        let mut bytes: Vec<u8> = Vec::with_capacity(masks.len() * CLIP_MASK_UNIFORM_SIZE as usize);
+        for (_, mask) in &masks {
+            bytes.extend_from_slice(bytemuck::bytes_of(mask));
+        }
+        bytes.extend_from_slice(bytemuck::cast_slice(&points));
+        let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+        if !cache_bytes_changed(&mut cache.clip_mask_bytes, &bytes) {
+            return Ok(());
+        }
+        for (slot, mask) in &masks {
+            gpu.write_buffer(
+                buffer,
+                u64::from(self.clip_mask_offset(*slot)),
+                bytemuck::bytes_of(mask),
+            )?;
+        }
+        if !points.is_empty() {
+            gpu.write_buffer(point_buffer, 0, bytemuck::cast_slice(&points))?;
+        }
+        Ok(())
+    }
+
     pub fn upload_view_matrix_at(
         &self,
         gpu: &acacia_gpu::GpuDevice,

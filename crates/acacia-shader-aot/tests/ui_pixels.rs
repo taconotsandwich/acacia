@@ -5,6 +5,68 @@ use acacia_ui_paint::{UiFilterOp, UiLayerEffect};
 use ui_pixels::{assert_pixel, render, scene};
 
 #[test]
+fn production_ui_stencil_intersects_shapes_without_polygon_or_depth_caps() {
+    use acacia_ui_paint::clip::{ClipId, ClipShape};
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let circle = ClipShape::Ellipse {
+        center: [28.0; 2],
+        radii: [12.0; 2],
+    };
+    let polygon = ClipShape::Polygon {
+        points: (0..64)
+            .map(|i| {
+                let angle = i as f32 * std::f32::consts::TAU / 64.0;
+                [28.0 + 12.0 * angle.cos(), 28.0 + 12.0 * angle.sin()]
+            })
+            .collect(),
+        even_odd: true,
+    };
+    for shape in [circle, polygon] {
+        for effects in [Vec::new(), vec![UiLayerEffect::None]] {
+            let mut list = scene(&effects);
+            list.batches[0].clip = list.clips.push_shape(ClipId::ROOT, shape.clone());
+            let mut sibling = list.batches[0].clone();
+            sibling.clip = ClipId::ROOT;
+            sibling.instance_start = 1;
+            list.batches.push(sibling);
+            list.rect_instances
+                .push(acacia_ui_paint::UiRectInstance::solid(
+                    [44.0, 16.0],
+                    [12.0, 12.0],
+                    [0.0, 1.0, 0.0, 1.0],
+                ));
+            let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
+            assert_pixel(&pixels, [17, 17], [0, 0, 0, 255], 1);
+            assert_pixel(&pixels, [28, 28], [255, 0, 0, 255], 1);
+            assert_pixel(&pixels, [48, 20], [0, 255, 0, 255], 1);
+        }
+    }
+    let mut list = scene(&[]);
+    let mut clip = list.clips.push_shape(
+        ClipId::ROOT,
+        ClipShape::Ellipse {
+            center: [28.0; 2],
+            radii: [7.0; 2],
+        },
+    );
+    for _ in 0..300 {
+        clip = list.clips.push_shape(
+            clip,
+            ClipShape::Ellipse {
+                center: [28.0; 2],
+                radii: [12.0; 2],
+            },
+        );
+    }
+    list.batches[0].clip = clip;
+    let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
+    assert_pixel(&pixels, [22, 22], [0, 0, 0, 255], 1);
+    assert_pixel(&pixels, [28, 28], [255, 0, 0, 255], 1);
+}
+
+#[test]
 fn production_ui_shaders_draw_and_composite_nested_layers() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;

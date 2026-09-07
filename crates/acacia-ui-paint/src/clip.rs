@@ -1,3 +1,7 @@
+mod mask;
+
+pub use mask::{is_maskable, UiClipMaskUniform};
+
 /// Names one node of a [`ClipTree`].
 ///
 /// A draw batch and a hit test both carry one of these instead of a rectangle
@@ -63,6 +67,9 @@ struct ClipNode {
     /// Whether this node and everything above it are rectangles, so a scissor
     /// cuts them exactly.
     rectangular: bool,
+    /// Where this node's shape sits among the frame's mask uniforms, for the
+    /// shapes a stencil cuts and nothing for the ones a scissor already does.
+    mask_slot: Option<u32>,
 }
 
 /// The clips of one painted frame, held once and referred to by [`ClipId`].
@@ -92,6 +99,7 @@ impl ClipTree {
                 shape: ClipShape::Everything,
                 bounds: ClipBounds::Unbounded,
                 rectangular: true,
+                mask_slot: None,
             }],
         }
     }
@@ -130,11 +138,13 @@ impl ClipTree {
         }
         let bounds = self.bounds_of(parent).intersect(shape.bounds());
         let rectangular = self.node(parent).rectangular && shape.is_rectangular();
+        let mask_slot = mask::is_maskable(&shape).then(|| self.mask_count() as u32);
         self.nodes.push(ClipNode {
             parent,
             shape,
             bounds,
             rectangular,
+            mask_slot,
         });
         ClipId(self.nodes.len() as u32 - 1)
     }
@@ -157,6 +167,44 @@ impl ClipTree {
     /// bounding rectangle has to be masked per fragment instead.
     pub fn is_rectangular(&self, id: ClipId) -> bool {
         self.node(id).rectangular
+    }
+
+    /// How many of the tree's shapes a stencil cuts, which is how many mask
+    /// uniforms the frame needs.
+    pub fn mask_count(&self) -> usize {
+        self.nodes
+            .iter()
+            .filter(|node| node.mask_slot.is_some())
+            .count()
+    }
+
+    /// Every shape a stencil cuts, with the slot it was given.
+    pub fn mask_shapes(&self) -> impl Iterator<Item = (u32, &ClipShape)> + '_ {
+        self.nodes
+            .iter()
+            .filter_map(|node| Some((node.mask_slot?, &node.shape)))
+    }
+
+    /// The shapes that have to be marked in the stencil before a batch under
+    /// `id` is drawn, innermost first.
+    ///
+    /// A rectangular node contributes nothing: the scissor cuts it exactly
+    /// already, and marking it would only be a slower way of saying the same
+    /// thing. Every shaped ancestor participates in the intersection.
+    pub fn stencil_chain(&self, id: ClipId) -> Vec<u32> {
+        let mut chain = Vec::new();
+        let mut current = id;
+        loop {
+            let node = self.node(current);
+            if let Some(slot) = node.mask_slot {
+                chain.push(slot);
+            }
+            if current == ClipId::ROOT {
+                break;
+            }
+            current = node.parent;
+        }
+        chain
     }
 
     /// The rectangle `id` and its ancestors together let through, or `None`

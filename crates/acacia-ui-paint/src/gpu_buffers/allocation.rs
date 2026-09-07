@@ -10,6 +10,8 @@ impl UiGpuBuffers {
             image_buffer: None,
             gradient_buffer: None,
             composite_buffer: None,
+            clip_mask_buffer: None,
+            clip_point_buffer: None,
             atlas_texture: None,
             atlas_view: None,
             atlas_size: (0, 0),
@@ -19,6 +21,7 @@ impl UiGpuBuffers {
             shadow_bg: None,
             image_bg: None,
             gradient_bg: None,
+            clip_mask_bg: None,
             rect_capacity: 0,
             text_capacity: 0,
             shadow_capacity: 0,
@@ -28,9 +31,13 @@ impl UiGpuBuffers {
             view_stride: 0,
             composite_capacity: 0,
             composite_stride: 0,
+            clip_mask_capacity: 0,
+            clip_point_capacity: 0,
+            clip_mask_stride: 0,
             sources: HashMap::new(),
             bound_view_layout: None,
             bound_text_layout: None,
+            bound_clip_mask_layout: None,
             upload_cache: Mutex::new(UiUploadCache::default()),
         }
     }
@@ -56,6 +63,10 @@ impl UiGpuBuffers {
             self.rebuild_gradient_bind_group(gpu, pipeline_res)?;
             self.bound_view_layout = Some(pipeline_res.view_bg_layout.clone());
         }
+        if self.bound_clip_mask_layout.as_ref() != Some(&pipeline_res.clip_mask_bg_layout) {
+            self.rebuild_clip_mask_bind_group(gpu, pipeline_res)?;
+            self.bound_clip_mask_layout = Some(pipeline_res.clip_mask_bg_layout.clone());
+        }
         if self.bound_text_layout.as_ref() != Some(&pipeline_res.text_bg_layout) {
             self.rebuild_text_atlas_bind_group(gpu, pipeline_res)?;
             // A dynamic source's texture holds only what its owner last sent,
@@ -76,6 +87,7 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         view_matrix_count: usize,
         composite_count: usize,
+        clips: &ClipTree,
         rect_count: usize,
         text_count: usize,
         shadow_count: usize,
@@ -119,6 +131,45 @@ impl UiGpuBuffers {
                 })?);
             self.composite_capacity = capacity;
             self.composite_stride = pipeline_res.composite_stride;
+            changed = true;
+        }
+
+        let needed_clip_points = clips
+            .mask_shapes()
+            .map(|(_, shape)| match shape {
+                crate::clip::ClipShape::Polygon { points, .. } => points.len(),
+                _ => 0,
+            })
+            .sum::<usize>()
+            .max(1);
+        if self.clip_point_buffer.is_none() || needed_clip_points > self.clip_point_capacity {
+            let capacity = needed_clip_points.next_power_of_two();
+            self.clip_point_buffer =
+                Some(gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
+                    label: Some("ui_clip_point_buffer"),
+                    size: capacity as u64 * 8,
+                    usage: acacia_gpu::api::BufferUsages::STORAGE
+                        | acacia_gpu::api::BufferUsages::COPY_DST,
+                })?);
+            self.clip_point_capacity = capacity;
+            changed = true;
+        }
+        let needed_clip_mask = clips.mask_count().max(1);
+        if self.clip_mask_buffer.is_none()
+            || self.clip_mask_stride != pipeline_res.clip_mask_stride
+            || needed_clip_mask > self.clip_mask_capacity
+        {
+            let capacity = needed_clip_mask.next_power_of_two();
+            let size = capacity as u64 * u64::from(pipeline_res.clip_mask_stride);
+            self.clip_mask_buffer =
+                Some(gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
+                    label: Some("ui_clip_mask_buffer"),
+                    size: size.max(CLIP_MASK_UNIFORM_SIZE),
+                    usage: acacia_gpu::api::BufferUsages::UNIFORM
+                        | acacia_gpu::api::BufferUsages::COPY_DST,
+                })?);
+            self.clip_mask_capacity = capacity;
+            self.clip_mask_stride = pipeline_res.clip_mask_stride;
             changed = true;
         }
 
@@ -197,7 +248,9 @@ impl UiGpuBuffers {
             self.rebuild_shadow_bind_group(gpu, pipeline_res)?;
             self.rebuild_image_bind_group(gpu, pipeline_res)?;
             self.rebuild_gradient_bind_group(gpu, pipeline_res)?;
+            self.rebuild_clip_mask_bind_group(gpu, pipeline_res)?;
             self.bound_view_layout = Some(pipeline_res.view_bg_layout.clone());
+            self.bound_clip_mask_layout = Some(pipeline_res.clip_mask_bg_layout.clone());
         }
 
         Ok(changed)
@@ -244,6 +297,63 @@ impl UiGpuBuffers {
         self.bound_text_layout = Some(pipeline_res.text_bg_layout.clone());
 
         Ok(true)
+    }
+
+    /// The group every clip mask of the frame is drawn through: the view a
+    /// shape is projected by, and the shape itself, both bound dynamically so
+    /// the group survives every canvas and every shape.
+    pub fn rebuild_clip_mask_bind_group(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        pipeline_res: &UiPipelineRes,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let (Some(view_buf), Some(mask_buf), Some(point_buf)) = (
+            &self.view_buffer,
+            &self.clip_mask_buffer,
+            &self.clip_point_buffer,
+        ) else {
+            return Ok(());
+        };
+
+        self.clip_mask_bg = Some(
+            gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                label: Some("ui_clip_mask_bg"),
+                layout: &pipeline_res.clip_mask_bg_layout,
+                entries: &[
+                    acacia_gpu::api::BindGroupEntry {
+                        binding: 2,
+                        resource: acacia_gpu::api::BindingResource::Buffer(
+                            acacia_gpu::api::BufferBinding {
+                                buffer: point_buf,
+                                offset: 0,
+                                size: None,
+                            },
+                        ),
+                    },
+                    acacia_gpu::api::BindGroupEntry {
+                        binding: 0,
+                        resource: acacia_gpu::api::BindingResource::Buffer(
+                            acacia_gpu::api::BufferBinding {
+                                buffer: view_buf,
+                                offset: 0,
+                                size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                            },
+                        ),
+                    },
+                    acacia_gpu::api::BindGroupEntry {
+                        binding: 1,
+                        resource: acacia_gpu::api::BindingResource::Buffer(
+                            acacia_gpu::api::BufferBinding {
+                                buffer: mask_buf,
+                                offset: 0,
+                                size: acacia_gpu::api::BufferSize::new(CLIP_MASK_UNIFORM_SIZE),
+                            },
+                        ),
+                    },
+                ],
+            })?,
+        );
+        Ok(())
     }
 
     pub fn rebuild_rect_bind_group(

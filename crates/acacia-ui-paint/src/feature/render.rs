@@ -11,6 +11,10 @@ pub(super) struct UiBatchRenderInput<'a> {
     pub(super) view_base: usize,
     pub(super) depth_test: bool,
     pub(super) depth_attachment: bool,
+    /// Whether the pass carries a stencil the shaped clips can be cut out of.
+    /// Only a pass that owns its depth attachment does; one sharing a camera's
+    /// has no stencil to spend, and its shaped clips stay rectangular.
+    pub(super) stencil: bool,
     pub(super) target_rect: Option<[i32; 4]>,
     pub(super) render_target: Option<[u32; 4]>,
     pub(super) layout_size: [f32; 2],
@@ -26,6 +30,8 @@ pub(super) struct UiEntryRenderInput<'a> {
     pub(super) gpu_buffers: &'a UiGpuBuffers,
     pub(super) target_size: Option<(u32, u32)>,
     pub(super) depth_attachment: bool,
+    /// Whether this pass, and the layer passes under it, carry a stencil.
+    pub(super) stencil: bool,
     /// The isolated layers that were given a surface of their own. A layer
     /// listed here is composited where its batches sat; one that is not is
     /// drawn in place.
@@ -45,14 +51,25 @@ pub(super) fn render_ui_batches(
         view_base,
         depth_test,
         depth_attachment,
+        stencil,
         target_rect,
         render_target,
         layout_size,
         clip_origin,
     } = input;
+    // The clips are stated in canvas pixels, so the masks that cut them are
+    // drawn through the canvas's own view rather than any batch's transformed
+    // one -- the same space the scissors below are computed in.
+    let mask_view_offset = gpu_buffers.view_dynamic_offset(view_base);
+    let mut cut = UiStencilCut::new(stencil);
     for batch in batches {
         if batch.instance_count == 0 {
             continue;
+        }
+        // Put back the marks of the clip that is being left while its own
+        // scissor still stands, because that is the region they were made in.
+        if !cut.holds(batch.clip) {
+            cut.leave(pass, pipeline_res, gpu_buffers);
         }
         let scissor = clips.scissor(batch.clip);
         if let Some(target_rect) = target_rect {
@@ -102,20 +119,27 @@ pub(super) fn render_ui_batches(
         // the whole of how a transform reaches the GPU: the instances are the
         // same untransformed quads either way.
         let view_offset = gpu_buffers.view_dynamic_offset(view_base + batch.view_slot as usize);
+        cut.enter(
+            pass,
+            pipeline_res,
+            gpu_buffers,
+            clips,
+            batch.clip,
+            mask_view_offset,
+        );
 
         match batch.kind {
             BatchKind::Shadow => {
                 let Some(ref bg) = gpu_buffers.shadow_bg else {
                     continue;
                 };
-                let pipeline = if depth_test {
-                    &pipeline_res.shadow_depth_pipeline
-                } else if depth_attachment {
-                    &pipeline_res.shadow_depth_always_pipeline
-                } else {
-                    &pipeline_res.shadow_pipeline
-                };
-                pass.set_pipeline(pipeline);
+                pass.set_pipeline(batch_pipeline(
+                    pipeline_res,
+                    BatchKind::Shadow,
+                    depth_test,
+                    depth_attachment,
+                    stencil,
+                ));
                 pass.set_bind_group(0, bg, &[view_offset]);
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
@@ -123,14 +147,13 @@ pub(super) fn render_ui_batches(
                 let Some(ref bg) = gpu_buffers.rect_bg else {
                     continue;
                 };
-                let pipeline = if depth_test {
-                    &pipeline_res.rect_depth_pipeline
-                } else if depth_attachment {
-                    &pipeline_res.rect_depth_always_pipeline
-                } else {
-                    &pipeline_res.rect_pipeline
-                };
-                pass.set_pipeline(pipeline);
+                pass.set_pipeline(batch_pipeline(
+                    pipeline_res,
+                    BatchKind::Rect,
+                    depth_test,
+                    depth_attachment,
+                    stencil,
+                ));
                 pass.set_bind_group(0, bg, &[view_offset]);
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
@@ -141,14 +164,13 @@ pub(super) fn render_ui_batches(
                 let Some(ref bg1) = gpu_buffers.text_atlas_bg else {
                     continue;
                 };
-                let pipeline = if depth_test {
-                    &pipeline_res.text_depth_pipeline
-                } else if depth_attachment {
-                    &pipeline_res.text_depth_always_pipeline
-                } else {
-                    &pipeline_res.text_pipeline
-                };
-                pass.set_pipeline(pipeline);
+                pass.set_pipeline(batch_pipeline(
+                    pipeline_res,
+                    BatchKind::Text,
+                    depth_test,
+                    depth_attachment,
+                    stencil,
+                ));
                 pass.set_bind_group(0, bg0, &[view_offset]);
                 pass.set_bind_group(1, bg1, &[]);
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
@@ -164,14 +186,13 @@ pub(super) fn render_ui_batches(
                 else {
                     continue;
                 };
-                let pipeline = if depth_test {
-                    &pipeline_res.image_depth_pipeline
-                } else if depth_attachment {
-                    &pipeline_res.image_depth_always_pipeline
-                } else {
-                    &pipeline_res.image_pipeline
-                };
-                pass.set_pipeline(pipeline);
+                pass.set_pipeline(batch_pipeline(
+                    pipeline_res,
+                    BatchKind::Image,
+                    depth_test,
+                    depth_attachment,
+                    stencil,
+                ));
                 pass.set_bind_group(0, bg0, &[view_offset]);
                 pass.set_bind_group(1, bg1, &[]);
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
@@ -190,20 +211,22 @@ pub(super) fn render_ui_batches(
                 else {
                     continue;
                 };
-                let pipeline = if depth_test {
-                    &pipeline_res.gradient_depth_pipeline
-                } else if depth_attachment {
-                    &pipeline_res.gradient_depth_always_pipeline
-                } else {
-                    &pipeline_res.gradient_pipeline
-                };
-                pass.set_pipeline(pipeline);
+                pass.set_pipeline(batch_pipeline(
+                    pipeline_res,
+                    BatchKind::Gradient,
+                    depth_test,
+                    depth_attachment,
+                    stencil,
+                ));
                 pass.set_bind_group(0, bg0, &[view_offset]);
                 pass.set_bind_group(1, bg1, &[]);
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
         }
     }
+    // Nothing else drawn into this pass -- another canvas, or the composite of
+    // a layer -- expects to find marks left behind.
+    cut.leave(pass, pipeline_res, gpu_buffers);
 }
 
 pub(super) fn scale_scissor_to_target_rect(
@@ -320,6 +343,7 @@ pub(super) fn render_ui_entries(
         gpu_buffers,
         target_size,
         depth_attachment,
+        stencil,
         plans,
     } = input;
     let render_target = target_size.map(|(width, height)| [0, 0, width, height]);
@@ -366,6 +390,7 @@ pub(super) fn render_ui_entries(
                         view_base: view_index,
                         depth_test: depth_test(entry),
                         depth_attachment,
+                        stencil,
                         target_rect: entry.screen_rect,
                         render_target,
                         layout_size: entry.layout_size,

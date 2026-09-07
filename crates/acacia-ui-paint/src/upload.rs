@@ -207,6 +207,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             gpu,
             view_matrix_count,
             composite_count,
+            &draw_list.clips,
             draw_list.rect_instances.len(),
             draw_list.text_instances.len(),
             draw_list.shadow_instances.len(),
@@ -257,6 +258,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             &mut upload_scratch.gradient_instances,
         );
         gpu_buffers.upload_gradient_instances(gpu, &upload_scratch.gradient_instances)?;
+        gpu_buffers.upload_clip_masks(gpu, &draw_list.clips)?;
 
         if atlas.is_dirty() {
             gpu_buffers.upload_atlas(gpu, atlas.data(), atlas.width(), atlas.height())?;

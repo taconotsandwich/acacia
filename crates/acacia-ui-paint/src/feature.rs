@@ -29,6 +29,8 @@ use crate::layer::{
 };
 use crate::pipeline::UiPipelineRes;
 use crate::upload::ui_overlay_layer_plans;
+mod stencil;
+use stencil::{batch_pipeline, UiStencilCut};
 
 /// Editor authoring mode for screen-space UI.
 ///
@@ -212,6 +214,14 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
             b.read(&surface);
         }
         b.write_color(target, format);
+        b.write_depth(
+            &format!("ui_stencil_{target}"),
+            crate::pipeline::UI_STENCIL_FORMAT,
+        );
+        b.set_stencil(acacia_render::pass::StencilPassConfig {
+            load: acacia_gpu::LoadOp::Clear(0),
+            store: acacia_gpu::StoreOp::Discard,
+        });
         b.set_execute_with_world(move |ctx, world, res| {
             let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
                 return;
@@ -239,6 +249,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                     gpu_buffers: &gpu_buffers,
                     target_size,
                     depth_attachment: false,
+                    stencil: true,
                     plans: &plans,
                 },
                 |entry| entry_targets_render_window(entry, render_window),
@@ -333,6 +344,7 @@ impl RenderFeature for UiScreenCameraFeature {
                         gpu_buffers: &gpu_buffers,
                         target_size,
                         depth_attachment: true,
+                        stencil: false,
                         // A camera canvas draws its layers in place: the
                         // surfaces belong to the overlay graph.
                         plans: &[],
@@ -456,6 +468,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                             view_base: view_index,
                             depth_test: entry.depth_test,
                             depth_attachment: true,
+                            stencil: false,
                             target_rect: Some([
                                 0,
                                 0,

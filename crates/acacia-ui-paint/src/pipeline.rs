@@ -4,7 +4,13 @@ use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
+use crate::clip::UiClipMaskUniform;
 use crate::instance::UiCompositeUniform;
+
+mod layouts;
+mod stencil;
+
+pub use stencil::{UiStencilPipelines, UI_STENCIL_FORMAT};
 
 pub struct UiPipelineRes {
     pub target_format: acacia_gpu::api::TextureFormat,
@@ -38,15 +44,23 @@ pub struct UiPipelineRes {
     /// One half of the separable blur a filtered layer is put through before
     /// it is composited, over the same group the composite uses.
     pub blur_pipeline: acacia_gpu::api::RenderPipeline,
+    /// The flavour of every pipeline above that a pass carrying a stencil
+    /// attachment draws through, and the two the marking itself is done with.
+    pub stencil: UiStencilPipelines,
     pub view_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub text_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// The uniform, the surface and its sampler, in one group: a composite
     /// binds a texture the render graph owns, so its group is built per draw
     /// and there is nothing to gain from splitting it.
     pub composite_bg_layout: acacia_gpu::api::BindGroupLayout,
+    /// The view a clip shape is projected through and the shape itself, both
+    /// bound dynamically: one group serves every shape the frame cuts with.
+    pub clip_mask_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// The spacing between two composites in the uniform buffer, which is the
     /// device's uniform offset alignment rather than the struct's own size.
     pub composite_stride: u32,
+    /// The same, for the clip shapes.
+    pub clip_mask_stride: u32,
     pub sampler: acacia_gpu::api::Sampler,
     /// The nearest-texel sampler `image-rendering: pixelated` binds. It shares
     /// `text_bg_layout` with the linear one -- a filtering sampler binding
@@ -60,6 +74,12 @@ impl Resource for UiPipelineRes {}
 /// The size of one [`UiCompositeUniform`], which the composite bind group
 /// layout states as its minimum binding size.
 const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as u64;
+
+/// The size of one [`UiClipMaskUniform`], stated the same way.
+const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UiClipMaskUniform>() as u64;
+
+/// One view matrix, which is what the view binding of a group holds.
+const VIEW_MATRIX_SIZE: u64 = 64;
 
 fn align_to(value: u64, alignment: u64) -> u64 {
     if alignment <= 1 {
@@ -88,6 +108,7 @@ fn depth_state(
 /// here -- they name their own entry points, and they choose their own blend --
 /// so they are built from their own descriptor rather than through
 /// [`create_ui_pipeline`].
+#[allow(clippy::too_many_arguments)]
 fn create_composite_pipeline(
     gpu: &GpuDevice,
     label: &'static str,
@@ -96,6 +117,7 @@ fn create_composite_pipeline(
     (vertex_entry, fragment_entry): (&'static str, &'static str),
     target_format: acacia_gpu::api::TextureFormat,
     blend: Option<acacia_gpu::api::BlendState>,
+    depth_stencil: Option<acacia_gpu::api::DepthStencilState>,
 ) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
     gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
         label: Some(label),
@@ -120,7 +142,7 @@ fn create_composite_pipeline(
             topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
             ..Default::default()
         },
-        depth_stencil: None,
+        depth_stencil,
         multisample: acacia_gpu::api::MultisampleState::default(),
         multiview_mask: None,
         cache: None,
@@ -177,60 +199,8 @@ impl UiPipelineRes {
             u64::from(gpu.limits().min_uniform_buffer_offset_alignment),
         ) as u32;
 
-        let view_bg_layout =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("ui_view_bg"),
-                entries: &[
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Uniform,
-                            has_dynamic_offset: true,
-                            min_binding_size: acacia_gpu::api::BufferSize::new(64),
-                        },
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX
-                            | acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ],
-            })?;
-
-        let text_bg_layout =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("ui_text_bg"),
-                entries: &[
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Texture {
-                            sample_type: acacia_gpu::api::TextureSampleType::Float {
-                                filterable: true,
-                            },
-                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Sampler(
-                            acacia_gpu::api::SamplerBindingType::Filtering,
-                        ),
-                        count: None,
-                    },
-                ],
-            })?;
+        let view_bg_layout = layouts::view_bg_layout(gpu)?;
+        let text_bg_layout = layouts::text_bg_layout(gpu)?;
 
         let rect_package = fixed_package(shaders, "ui_rect", target_format)?;
         let text_package = fixed_package(shaders, "ui_text", target_format)?;
@@ -444,57 +414,8 @@ impl UiPipelineRes {
                 acacia_gpu::api::CompareFunction::Always,
             )),
         )?;
-        let composite_bg_layout =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("ui_composite_bg"),
-                entries: &[
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX
-                            .union(acacia_gpu::api::ShaderStages::FRAGMENT),
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: acacia_gpu::api::BufferSize::new(
-                                COMPOSITE_UNIFORM_SIZE,
-                            ),
-                        },
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Texture {
-                            sample_type: acacia_gpu::api::TextureSampleType::Float {
-                                filterable: true,
-                            },
-                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Sampler(
-                            acacia_gpu::api::SamplerBindingType::Filtering,
-                        ),
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 3,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Texture {
-                            sample_type: acacia_gpu::api::TextureSampleType::Float {
-                                filterable: true,
-                            },
-                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                ],
-            })?;
+        let composite_bg_layout = layouts::composite_bg_layout(gpu)?;
+        let clip_mask_bg_layout = layouts::clip_mask_bg_layout(gpu)?;
 
         let composite_package = plain_package(shaders, "ui_composite")?;
         let composite_module =
@@ -526,6 +447,7 @@ impl UiPipelineRes {
             ("vs_main", "fs_main"),
             target_format,
             Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+            None,
         )?;
         let layer_clear_pipeline = create_composite_pipeline(
             gpu,
@@ -534,6 +456,7 @@ impl UiPipelineRes {
             &composite_module,
             ("vs_clear", "fs_clear"),
             target_format,
+            None,
             None,
         )?;
         // A blur step writes every pixel of the surface it is given, so it
@@ -546,6 +469,34 @@ impl UiPipelineRes {
             ("vs_blur", "fs_blur"),
             target_format,
             None,
+            None,
+        )?;
+
+        let clip_mask_package = plain_package(shaders, "ui_clip_mask")?;
+        let clip_mask_module =
+            gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                label: Some("ui_clip_mask_shader"),
+                package: &clip_mask_package,
+            })?;
+        let clip_mask_pipeline_layout =
+            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("ui_clip_mask_pipeline"),
+                bind_group_layouts: &[Some(&clip_mask_bg_layout)],
+                immediate_size: 0,
+            })?;
+        let stencil = UiStencilPipelines::new(
+            gpu,
+            stencil::UiStencilInputs {
+                target_format,
+                rect: (&rect_pipeline_layout, &rect_module),
+                text: (&text_pipeline_layout, &text_module),
+                shadow: (&shadow_pipeline_layout, &shadow_module),
+                image: (&image_pipeline_layout, &image_module),
+                gradient: (&gradient_pipeline_layout, &gradient_module),
+                composite: (&composite_pipeline_layout, &composite_module),
+                layer_clear: (&layer_clear_pipeline_layout, &composite_module),
+                mask: (&clip_mask_pipeline_layout, &clip_mask_module),
+            },
         )?;
 
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
@@ -583,11 +534,17 @@ impl UiPipelineRes {
             composite_pipeline,
             blur_pipeline,
             layer_clear_pipeline,
+            stencil,
             view_bg_layout,
             text_bg_layout,
             composite_bg_layout,
+            clip_mask_bg_layout,
             composite_stride: align_to(
                 COMPOSITE_UNIFORM_SIZE,
+                u64::from(gpu.limits().min_uniform_buffer_offset_alignment),
+            ) as u32,
+            clip_mask_stride: align_to(
+                CLIP_MASK_UNIFORM_SIZE,
                 u64::from(gpu.limits().min_uniform_buffer_offset_alignment),
             ) as u32,
             sampler,
