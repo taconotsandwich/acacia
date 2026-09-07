@@ -1966,6 +1966,8 @@ dependencies = [
  "acacia-tilemap",
  "acacia-tween",
  "acacia-ui",
+ "acacia-ui-compiler",
+ "acacia-ui-core",
  "acacia-vfx",
  "acacia-video",
  "acacia-window",

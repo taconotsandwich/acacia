@@ -33,6 +33,9 @@ const RESET: &[u8] = b"script_ui_plugin_reset\0";
 const READER: &str = "script_ui_plugin::Reader";
 const DRIVER: &str = "script_ui_plugin::Driver";
 
+#[path = "ui_plugin/mounted.rs"]
+mod mounted;
+
 /// A window number no default path produces, so reading it back proves the
 /// action crossed intact rather than arriving zeroed.
 const WINDOW: u64 = 27;

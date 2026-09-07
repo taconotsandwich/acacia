@@ -28,6 +28,9 @@ use acacia_script_rs::{export_scripts, script, ScriptCtx, Update};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui::UiElementId;
 
+mod mounted;
+use mounted::{script_ui_plugin_mounted_instance, script_ui_plugin_mounted_stage};
+
 /// "No such observation": distinct from every real code, since a refusal code
 /// and an action kind are both small.
 const NONE: u32 = u32::MAX;
@@ -211,6 +214,7 @@ pub extern "C" fn script_ui_plugin_first_command() -> u64 {
 /// Reset the observations so a test starts from a known baseline.
 #[no_mangle]
 pub extern "C" fn script_ui_plugin_reset() {
+    mounted::reset();
     READER_UPDATES.store(0, Ordering::SeqCst);
     SNAPSHOT_FRAME.store(0, Ordering::SeqCst);
     SNAPSHOT_RESULTS.store(0, Ordering::SeqCst);
@@ -230,6 +234,8 @@ export_lib! {
     name: "script_ui_plugin",
     version: "0.1.0",
     exports: [
+        script_ui_plugin_mounted_stage,
+        script_ui_plugin_mounted_instance,
         script_ui_plugin_reader_updates,
         script_ui_plugin_snapshot_frame,
         script_ui_plugin_snapshot_results,

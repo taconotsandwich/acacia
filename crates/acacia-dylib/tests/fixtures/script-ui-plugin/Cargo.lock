@@ -1444,6 +1444,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-script-rs",
  "acacia-ui",
+ "acacia-ui-api",
 ]
 
 [[package]]

@@ -12,3 +12,4 @@ crate-type = ["cdylib"]
 acacia-dylib = { path = "../../../" }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }
 acacia-ui = { path = "../../../../acacia-ui" }
+acacia-ui-api = { path = "../../../../acacia-ui-api" }
