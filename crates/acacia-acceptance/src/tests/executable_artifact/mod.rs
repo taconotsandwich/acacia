@@ -46,7 +46,6 @@ fn capture_binds_exact_canonical_executable_bytes() {
     for role in [
         ExecutableRole::AcaciaCli,
         ExecutableRole::AcceptanceTest,
-        ExecutableRole::NativeScriptProbe,
         ExecutableRole::ImportWorker,
         ExecutableRole::EditorUiDriver,
         ExecutableRole::WasmBindgen,

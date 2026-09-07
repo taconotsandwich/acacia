@@ -4,11 +4,9 @@ use crate::{
 };
 
 #[cfg(windows)]
-pub(crate) const ACCEPTANCE_ACACIA_CLI: &str =
-    "target/acacia-dev/acceptance-cli/debug/acacia.exe";
+pub(crate) const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia.exe";
 #[cfg(not(windows))]
-pub(crate) const ACCEPTANCE_ACACIA_CLI: &str =
-    "target/acacia-dev/acceptance-cli/debug/acacia";
+pub(crate) const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia";
 
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
@@ -17,15 +15,7 @@ pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
 pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
     "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-shell";
 
-#[cfg(target_os = "macos")]
-pub(crate) const ACCEPTANCE_NATIVE_SCRIPT_PROBE: &str = "target/acacia-dev/acceptance-native-script-probe/debug/libacacia_acceptance_native_script_probe.dylib";
-#[cfg(all(unix, not(target_os = "macos")))]
-pub(crate) const ACCEPTANCE_NATIVE_SCRIPT_PROBE: &str = "target/acacia-dev/acceptance-native-script-probe/debug/libacacia_acceptance_native_script_probe.so";
-#[cfg(windows)]
-pub(crate) const ACCEPTANCE_NATIVE_SCRIPT_PROBE: &str = "target/acacia-dev/acceptance-native-script-probe/debug/acacia_acceptance_native_script_probe.dll";
-
-const ACCEPTANCE_COMMAND: [&str; 5] =
-    ["test", "-p", "acacia-acceptance", "--test", "acceptance"];
+const ACCEPTANCE_COMMAND: [&str; 5] = ["test", "-p", "acacia-acceptance", "--test", "acceptance"];
 const AUTOMATION_ENV: &str = "ACACIA_ACCEPTANCE_AUTOMATION";
 const ENVIRONMENT_ENV: &str = "ACACIA_ACCEPTANCE_ENVIRONMENT";
 const TARGET_ENV: &str = "ACACIA_ACCEPTANCE_TARGET";
@@ -113,27 +103,6 @@ fn acceptance_test_worker_step() -> Step {
     .with_timeout(Duration::from_secs(600))
 }
 
-fn acceptance_native_script_probe_step() -> Step {
-    Step::command(
-        "acceptance.fixture-native-script-probe",
-        "acceptance native script probe fixture",
-        "cargo",
-        vec![
-            "build",
-            "--manifest-path",
-            "crates/acacia-acceptance/test-support/native-script-probe/Cargo.toml",
-            "--target-dir",
-            "target/acacia-dev/acceptance-native-script-probe",
-            "--locked",
-        ],
-    )
-    .with_artifact_evidence()
-    .with_env(FIXTURE_DEBUGINFO_ENV, "0")
-    .producing_workspace_executable(ACCEPTANCE_NATIVE_SCRIPT_PROBE)
-    .requiring_host(HostPlatform::UnixDesktop)
-    .with_timeout(Duration::from_secs(600))
-}
-
 fn acceptance_wasm_bindgen_step() -> Step {
     Step::command(
         "acceptance.fixture-wasm-bindgen",
@@ -169,8 +138,8 @@ fn acceptance_feature_contract_step() -> Step {
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-acceptance",
-            CargoTestTarget::IntegrationTest("feature_contract"))
-        ],
+            CargoTestTarget::IntegrationTest("feature_contract"),
+        )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
@@ -208,21 +177,13 @@ fn with_capabilities(mut step: Step, capabilities: &[&'static str]) -> Step {
     step
 }
 
-fn with_executable(
-    step: Step,
-    environment_variable: &'static str,
-    artifact: &'static str,
-) -> Step {
+fn with_executable(step: Step, environment_variable: &'static str, artifact: &'static str) -> Step {
     step.with_workspace_env(environment_variable, artifact)
         .requiring_workspace_executable(artifact)
 }
 
 fn with_acceptance_executables(step: Step) -> Step {
-    let step = with_executable(
-        step,
-        "ACACIA_ACCEPTANCE_ACACIA_PATH",
-        ACCEPTANCE_ACACIA_CLI,
-    );
+    let step = with_executable(step, "ACACIA_ACCEPTANCE_ACACIA_PATH", ACCEPTANCE_ACACIA_CLI);
     let step = with_executable(
         step,
         "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
@@ -261,11 +222,6 @@ fn acceptance_partition_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
         headless,
         "ACACIA_ACCEPTANCE_TEST_PATH",
         ACCEPTANCE_TEST_WORKER,
-    );
-    let headless = with_executable(
-        headless,
-        "ACACIA_ACCEPTANCE_NATIVE_SCRIPT_PROBE_PATH",
-        ACCEPTANCE_NATIVE_SCRIPT_PROBE,
     );
 
     let network = acceptance_runner_step(
@@ -308,11 +264,7 @@ fn acceptance_partition_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
         Duration::from_secs(600),
     );
     let gpu = with_capabilities(gpu, &[GPU_ENV, CONTAINMENT_ENV]);
-    let gpu = with_executable(
-        gpu,
-        "ACACIA_ACCEPTANCE_TEST_PATH",
-        ACCEPTANCE_TEST_WORKER,
-    );
+    let gpu = with_executable(gpu, "ACACIA_ACCEPTANCE_TEST_PATH", ACCEPTANCE_TEST_WORKER);
 
     let managed = acceptance_runner_step(
         "acceptance.automated-managed-scenarios",
@@ -321,10 +273,7 @@ fn acceptance_partition_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
         AcceptancePartition::Managed,
         Duration::from_secs(3_600),
     );
-    let managed = with_capabilities(
-        managed,
-        &[NATIVE_FFI_ENV, DOTNET_ENV, CONTAINMENT_ENV],
-    );
+    let managed = with_capabilities(managed, &[NATIVE_FFI_ENV, DOTNET_ENV, CONTAINMENT_ENV]);
     let managed = with_executable(
         managed,
         "ACACIA_ACCEPTANCE_TEST_PATH",
@@ -338,8 +287,7 @@ fn acceptance_partition_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
         AcceptancePartition::AndroidArm64,
         Duration::from_secs(3_600),
     );
-    let android_build =
-        with_capabilities(android_build, &[ANDROID_TOOLCHAIN_ENV, CONTAINMENT_ENV]);
+    let android_build = with_capabilities(android_build, &[ANDROID_TOOLCHAIN_ENV, CONTAINMENT_ENV]);
     let android_build = with_executable(
         android_build,
         "ACACIA_ACCEPTANCE_TEST_PATH",
@@ -446,7 +394,6 @@ fn acceptance_setup_steps() -> Vec<Step> {
         acceptance_cli_step(),
         acceptance_editor_ui_driver_step(),
         acceptance_test_worker_step(),
-        acceptance_native_script_probe_step(),
         acceptance_wasm_bindgen_step(),
         acceptance_feature_contract_step(),
     ]
@@ -462,9 +409,7 @@ pub(crate) fn headless_acceptance_steps() -> Vec<Step> {
     steps
 }
 
-pub(crate) fn target_device_acceptance_steps(
-    partitions: &[AcceptancePartition],
-) -> Vec<Step> {
+pub(crate) fn target_device_acceptance_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
     let steps = acceptance_partition_steps(partitions);
     debug_assert_eq!(steps.len(), partitions.len());
     debug_assert!(steps.iter().all(Step::requires_target_device));

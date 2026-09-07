@@ -16,7 +16,6 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             platform_target: None,
             adapters: &[ScenarioAdapter::RuntimePlay],
             capabilities: &[
-                ScenarioCapability::NativeFfi,
                 ScenarioCapability::CompleteDescendantContainment,
             ],
             observations: &[

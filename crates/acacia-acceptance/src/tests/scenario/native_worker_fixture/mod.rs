@@ -6,28 +6,23 @@ use std::{
 use super::*;
 use crate::executable_artifact::lock_test_environment;
 use crate::{
-    contract::runner_capability, CapabilityPreflightOutcome, CapabilityProbeFacts,
-    GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId,
+    contract::runner_capability, CapabilityPreflightOutcome, GherkinScenarioId,
+    ProcessContainmentGuarantee, ScenarioExecutionId,
 };
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
-
-extern "C" fn native_marker() -> u32 {
-    acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
-}
 
 struct TestRoot {
     root: PathBuf,
     scenario_root: PathBuf,
     workspace_root: PathBuf,
     worker: PathBuf,
-    probe: PathBuf,
 }
 
 impl TestRoot {
     fn new() -> Self {
         let root = std::env::temp_dir().join(format!(
-            "acacia-native-ffi-fixture-{}-{}",
+            "acacia-native-worker-fixture-{}-{}",
             std::process::id(),
             NEXT_ROOT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -37,14 +32,12 @@ impl TestRoot {
         fs::create_dir_all(&source_root).unwrap();
         fs::create_dir_all(&workspace_root).unwrap();
         let worker = source_root.join(ExecutableRole::AcceptanceTest.file_name());
-        let probe = source_root.join(ExecutableRole::NativeScriptProbe.file_name());
         fs::write(&worker, b"reviewed acceptance test executable").unwrap();
-        fs::write(&probe, b"reviewed native-script probe").unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
 
-            for path in [&worker, &probe] {
+            for path in [&worker] {
                 let mut permissions = path.metadata().unwrap().permissions();
                 permissions.set_mode(0o755);
                 fs::set_permissions(path, permissions).unwrap();
@@ -55,7 +48,6 @@ impl TestRoot {
             scenario_root: scenario_root.canonicalize().unwrap(),
             workspace_root: workspace_root.canonicalize().unwrap(),
             worker: worker.canonicalize().unwrap(),
-            probe: probe.canonicalize().unwrap(),
         }
     }
 }
@@ -68,19 +60,15 @@ impl Drop for TestRoot {
 
 struct EnvironmentGuard {
     worker: Option<OsString>,
-    probe: Option<OsString>,
 }
 
 impl EnvironmentGuard {
-    fn install(worker: &Path, probe: &Path) -> Self {
+    fn install(worker: &Path) -> Self {
         let worker_name = ExecutableRole::AcceptanceTest.environment_variable();
-        let probe_name = ExecutableRole::NativeScriptProbe.environment_variable();
         let previous = Self {
             worker: std::env::var_os(worker_name),
-            probe: std::env::var_os(probe_name),
         };
         std::env::set_var(worker_name, worker);
-        std::env::set_var(probe_name, probe);
         previous
     }
 }
@@ -90,10 +78,6 @@ impl Drop for EnvironmentGuard {
         restore_environment(
             ExecutableRole::AcceptanceTest.environment_variable(),
             self.worker.as_ref(),
-        );
-        restore_environment(
-            ExecutableRole::NativeScriptProbe.environment_variable(),
-            self.probe.as_ref(),
         );
     }
 }
@@ -106,48 +90,32 @@ fn restore_environment(name: &str, value: Option<&OsString>) {
     }
 }
 
-fn capability_decision(executable: &Path) -> CapabilityExecutionDecision {
+fn capability_decision() -> CapabilityExecutionDecision {
     let execution_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("native-ffi-fixture-test-001").unwrap(),
+        GherkinScenarioId::parse("native-worker-fixture-test-001").unwrap(),
     );
-    let native_ffi = CapabilityProbeLease::from_native_ffi_probe(
-        "native-ffi",
-        CapabilityProbeFacts::NativeFfi {
-            library_path: executable.to_owned(),
-            loaded_symbol: "acacia_ffi_main_program_marker".to_owned(),
-            abi_marker: native_marker(),
-        },
-        native_marker,
-    )
-    .unwrap();
     let containment =
         CapabilityProbeLease::complete_descendant_containment_for_test("containment", || {
             Some(ProcessContainmentGuarantee::CompleteDescendantTree)
         });
     CapabilityExecutionDecision::for_test(
         execution_id,
-        vec![
-            CapabilityPreflightOutcome::Available {
-                requirement: runner_capability(ScenarioCapability::NativeFfi),
-                probe: native_ffi,
-            },
-            CapabilityPreflightOutcome::Available {
-                requirement: runner_capability(ScenarioCapability::CompleteDescendantContainment),
-                probe: containment,
-            },
-        ],
+        vec![CapabilityPreflightOutcome::Available {
+            requirement: runner_capability(ScenarioCapability::CompleteDescendantContainment),
+            probe: containment,
+        }],
     )
 }
 
 #[test]
-fn fixture_hosts_and_revalidates_exact_worker_and_probe_artifacts() {
+fn fixture_hosts_and_revalidates_exact_worker_artifact() {
     let _environment_lock = lock_test_environment();
     let fixture = TestRoot::new();
-    let _environment = EnvironmentGuard::install(&fixture.worker, &fixture.probe);
-    let decision = capability_decision(&fixture.worker);
+    let _environment = EnvironmentGuard::install(&fixture.worker);
+    let decision = capability_decision();
     let mut resources = ScenarioAdapterResources::default();
 
-    let adapter = NativeFfiFixture::install(
+    let adapter = NativeWorkerFixture::install(
         &fixture.workspace_root,
         &fixture.scenario_root,
         &decision,
@@ -157,28 +125,16 @@ fn fixture_hosts_and_revalidates_exact_worker_and_probe_artifacts() {
 
     let identity = adapter.identity().unwrap();
     assert_eq!(identity.worker_source_path, fixture.worker);
-    assert_eq!(identity.probe_source_path, fixture.probe);
     assert!(identity
         .worker_hosted_path
-        .starts_with(&fixture.scenario_root));
-    assert!(identity
-        .probe_hosted_path
         .starts_with(&fixture.scenario_root));
     assert_eq!(
         identity.worker_byte_length,
         fixture.worker.metadata().unwrap().len()
     );
     assert_eq!(
-        identity.probe_byte_length,
-        fixture.probe.metadata().unwrap().len()
-    );
-    assert_eq!(
         adapter.command().unwrap().get_current_dir(),
         Some(fixture.workspace_root.as_path())
-    );
-    assert_eq!(
-        fs::read(adapter.plugin_root().unwrap().join("Cargo.toml")).unwrap(),
-        PLUGIN_MANIFEST
     );
 
     let close = resources.close_all();

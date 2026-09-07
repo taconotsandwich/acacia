@@ -169,7 +169,7 @@ crates/acacia-acceptance/src/scenario/adapters/semantic_ui.rs
 crates/acacia-acceptance/src/scenario/adapters/semantic_ui/canvas.rs
 crates/acacia-acceptance/src/scenario/containment.rs
 crates/acacia-acceptance/src/scenario/evidence.rs
-crates/acacia-acceptance/src/scenario/native_ffi_fixture.rs
+crates/acacia-acceptance/src/scenario/native_worker_fixture.rs
 crates/acacia-acceptance/src/scenario/oracles.rs
 crates/acacia-acceptance/src/scenario/oracles/gpu.rs
 crates/acacia-acceptance/src/scenario/oracles/network.rs

@@ -6,8 +6,6 @@ pub(in crate::scenario) const RESULT_SCHEMA: &str = "acacia-native-script-scenar
 pub(in crate::scenario) const RESULT_VERSION: u32 = 1;
 pub(in crate::scenario) const WORKER_ROOT_ENV: &str = "ACACIA_ACCEPTANCE_NATIVE_WORKER_ROOT";
 pub(in crate::scenario) const WORKER_RESULT_ENV: &str = "ACACIA_ACCEPTANCE_NATIVE_WORKER_RESULT";
-pub(in crate::scenario) const WORKER_PLUGIN_ENV: &str =
-    "ACACIA_ACCEPTANCE_NATIVE_WORKER_PLUGIN_ROOT";
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]

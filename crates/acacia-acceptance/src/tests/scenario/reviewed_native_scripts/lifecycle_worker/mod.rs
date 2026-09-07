@@ -11,7 +11,7 @@ use super::{
     artifact::{
         NativeCodeArtifact, NativeLifecycleArtifact, NativeRuntimeArtifact, NativeTeardownArtifact,
         NativeWorkerArtifact, NativeWorkerCase, RESULT_FILE, RESULT_SCHEMA, RESULT_VERSION,
-        WORKER_PLUGIN_ENV, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
+        WORKER_RESULT_ENV, WORKER_ROOT_ENV,
     },
     fixture,
     lifecycle::{LIFECYCLE_WORLD, SCRIPTED_CHILD_ID},
@@ -39,18 +39,6 @@ pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {
             project_root.join(RESULT_FILE).display()
         ));
     }
-    let plugin_root = canonical_directory(
-        required_path(WORKER_PLUGIN_ENV, "native worker plugin root")?,
-        "native worker plugin root",
-    )?;
-    if !plugin_root.starts_with(&scenario_root) || plugin_root.starts_with(&project_root) {
-        return Err(format!(
-            "native worker plugin root {} is not scenario-owned outside project {}",
-            plugin_root.display(),
-            project_root.display()
-        ));
-    }
-
     let worker = capture_code_artifact(
         std::env::current_exe()
             .map_err(|error| format!("resolve native worker executable: {error}"))?,
