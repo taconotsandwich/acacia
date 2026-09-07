@@ -60,6 +60,7 @@ impl VoiceTable {
         TableInsert::Evicted(evicted)
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn get(&self, id: &VoiceId) -> Option<&ActiveVoice> {
         self.slots
             .iter()
@@ -100,22 +101,27 @@ impl VoiceTable {
         self.len = 0;
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn iter(&self) -> impl Iterator<Item = &ActiveVoice> {
         self.slots.iter().filter_map(Option::as_ref)
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn len(&self) -> usize {
         self.len
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn capacity(&self) -> usize {
         self.slots.len()
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn contains_key(&self, id: &VoiceId) -> bool {
         self.get(id).is_some()
     }
@@ -230,18 +236,22 @@ impl ScheduledTable {
         self.len = 0;
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn iter(&self) -> impl Iterator<Item = &ScheduledVoice> {
         self.slots.iter().filter_map(Option::as_ref)
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn len(&self) -> usize {
         self.len
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn capacity(&self) -> usize {
         self.slots.len()
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }

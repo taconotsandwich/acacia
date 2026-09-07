@@ -6,7 +6,7 @@ fn stop_voice_applies_fade() {
     let fade_ms = 200u32;
     let duration_samples = (sample_rate as u64 * fade_ms as u64 / 1000) as u32;
 
-    let mut fade = FadeState::new_fade_out(duration_samples, acacia_audio::FadeShape::Linear);
+    let mut fade = FadeState::new_fade_out(duration_samples, crate::FadeShape::Linear);
 
     assert!(fade.active, "fade should be active after creation");
     assert!(
@@ -53,7 +53,7 @@ fn stop_voice_applies_fade() {
 #[cfg(feature = "vorbis")]
 #[test]
 fn corrupt_ogg_decode_error() {
-    use acacia_audio::stream::vorbis::VorbisDecoder;
+    use crate::stream::vorbis::VorbisDecoder;
 
     let garbage = b"this is definitely not a valid ogg vorbis file \x00\xff\xfe";
     let result = VorbisDecoder::new(garbage);
@@ -73,7 +73,7 @@ fn corrupt_ogg_decode_error() {
 #[cfg(feature = "wav")]
 #[test]
 fn unsupported_format_rejection() {
-    use acacia_audio::stream::wav::WavDecoder;
+    use crate::stream::wav::WavDecoder;
 
     let fake_ogg = b"OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
     let result = WavDecoder::new(fake_ogg);

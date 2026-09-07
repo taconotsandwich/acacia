@@ -356,6 +356,7 @@ impl MixerEngine {
         Ok(())
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn dispatch_scheduled(&mut self) {
         self.dispatch_scheduled_at(self.clock.current_samples());
     }

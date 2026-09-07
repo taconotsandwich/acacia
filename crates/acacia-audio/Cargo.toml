@@ -3,11 +3,14 @@ name    = "acacia-audio"
 version = "0.1.0"
 edition = "2021"
 publish = false
+autotests = false
 
 [features]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = []
+# Internal renderer access for cross-crate integration tests only.
+test-support = []
 # The sample decoders, each opt-in. On, the matching `stream` module
 # exists, the plugin registers their `AssetLoader`s, and the FFI streaming path
 # decodes that codec. Off, the module is gone, nothing registers, and the FFI

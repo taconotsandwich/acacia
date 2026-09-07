@@ -1,4 +1,4 @@
-struct TestAudioRenderer(std::sync::Mutex<acacia_audio::MixerEngine>);
+struct TestAudioRenderer(std::sync::Mutex<acacia_audio::testing::MixerEngine>);
 impl acacia_ecs::Resource for TestAudioRenderer {}
 
 /// Where the one session in this world has its clock.
@@ -102,7 +102,7 @@ fn capture_audio_commands_with_capacity(
 ) -> crossbeam_channel::Receiver<acacia_audio::AudioCommand> {
     let config = app.world.resource::<acacia_audio::AudioConfig>().clone();
     let (command_tx, command_rx) = crossbeam_channel::bounded(capacity);
-    app.world.insert_resource(TestAudioRenderer(std::sync::Mutex::new(acacia_audio::MixerEngine::new_from_config(&config))));
+    app.world.insert_resource(TestAudioRenderer(std::sync::Mutex::new(acacia_audio::testing::MixerEngine::new_from_config(&config))));
     *app.world.resource_mut::<acacia_audio::AudioState>() =
         acacia_audio::AudioState::new(command_tx, &config);
     command_rx

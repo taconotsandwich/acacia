@@ -78,10 +78,9 @@ pub use event::{
 pub use mixer::control::Sidechain;
 pub use mixer::control::{BusInfo, EffectSlot, VcaInfo};
 pub use mixer::meter::BusMeterSnapshot;
-pub use mixer::{
-    ActiveVoice, AudioDiagnosticsSnapshot, AudioMixer, Bus, MixerEngine, RenderLimits,
-    VoiceSampleSource,
-};
+pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, RenderLimits};
+#[cfg(test)]
+use mixer::MixerEngine;
 #[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{
     register_audio_listener2d_descriptor, register_audio_source2d_descriptor,
@@ -106,7 +105,7 @@ pub use state::{
 };
 pub use stream::decoder::AudioDecoder;
 pub use voice::{
-    fade::{Fade, FadeShape, FadeState},
+    fade::{Fade, FadeShape},
     pool::VoicePool,
     scoring::{compute_voice_score, VirtualVoice},
     source::{VoiceSource, VoiceState},
@@ -122,3 +121,15 @@ mod tests;
 
 pub use spatial::{cone::DirectionalCone, hrtf::Spatializer, occlusion::OcclusionParams};
 pub use voice::monitor::{PlaybackState, VoiceMarker, VoiceMonitor, VoiceStatus};
+
+#[cfg(test)]
+use voice::fade::FadeState;
+
+#[cfg(test)]
+#[path = "../tests/integration/main.rs"]
+mod integration;
+
+#[cfg(feature = "test-support")]
+pub mod testing {
+    pub use crate::mixer::state::MixerEngine;
+}

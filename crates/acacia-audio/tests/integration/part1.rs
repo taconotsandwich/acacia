@@ -1,4 +1,4 @@
-use acacia_audio::{
+use crate::{
     compute_pan_angle, constant_power_pan, doppler_pitch, AttenuationModel, AudioClip,
     AudioClipData, AudioCommand, AudioConfig, AudioError, BusId, DspClock, Fade, FadeState,
     ListenerState, MixerEngine, VirtualVoice, VoiceId, VoicePool, VoiceSource, VoiceStart,
@@ -194,7 +194,7 @@ fn spatial_attenuation_and_pan_end_to_end() {
 #[cfg(feature = "wav")]
 #[test]
 fn wav_clip_loading_from_test_bytes() {
-    use acacia_audio::stream::wav::WavLoader;
+    use crate::stream::wav::WavLoader;
     use acacia_core::AssetId;
     use acacia_loader::{AssetLoader, LoadContext};
 
@@ -313,7 +313,7 @@ fn command_queue_bounded_drain() {
 // verify the command encodes the new position correctly.
 #[test]
 fn spatial_commands_emitted_on_transform_change() {
-    use acacia_audio::command::SpatialParams;
+    use crate::command::SpatialParams;
 
     let voice_id = VoiceId(42);
     let new_position = Vec3::new(3.0, 0.0, -5.0);

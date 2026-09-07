@@ -4,7 +4,7 @@ use crate::clock::DspClock;
 use crate::command::SpatialParams;
 use crate::config::AudioConfig;
 use crate::mixer::bus::Bus;
-use crate::mixer::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
+use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::mixer::graph::BusGraph;
 use crate::mixer::limits::RenderLimits;
 use crate::mixer::reclaim::{
@@ -123,6 +123,7 @@ impl MixerEngine {
 
     /// Build standalone mixer state. Reclaimed payloads remain queued until
     /// `drain_reclaims` is called or the mixer is dropped off the audio thread.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn new_from_config(config: &AudioConfig) -> Self {
         let diagnostics = AudioDiagnostics::default();
         Self::new_with_diagnostics(config, diagnostics)
@@ -219,11 +220,13 @@ impl MixerEngine {
         }
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn render_limits(&self) -> RenderLimits {
         self.render_limits
     }
 
-    pub fn diagnostics(&self) -> AudioDiagnosticsSnapshot {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn diagnostics(&self) -> crate::AudioDiagnosticsSnapshot {
         self.diagnostics.snapshot()
     }
 

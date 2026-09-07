@@ -72,6 +72,21 @@ public enum FadeShape : byte
     SCurve,
 }
 
+public enum StealingMode : byte
+{
+    Oldest = 0,
+    Quietest = 1,
+    None = 2,
+}
+
+public enum SelectionMode : byte
+{
+    Random = 0,
+    Sequential = 1,
+    Shuffle = 2,
+    RandomNoRepeat = 3,
+}
+
 /// <summary>Fade duration and curve.</summary>
 public readonly record struct AudioFade
 {

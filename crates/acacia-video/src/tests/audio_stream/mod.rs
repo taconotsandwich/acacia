@@ -1,8 +1,9 @@
+use acacia_audio::testing::MixerEngine;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioCommand, AudioConfig, BusId, Fade, MixerEngine, RenderLimits, VoiceId, VoiceStart,
+    AudioCommand, AudioConfig, BusId, Fade,  RenderLimits, VoiceId, VoiceStart,
     STREAMING_VOICE_LATENCY_MS,
 };
 
