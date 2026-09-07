@@ -90,11 +90,8 @@ fn rust_script_freshness_uses_the_published_project_image() {
         project_root: project.clone(),
         script_crates: vec![plugin_dir(&project).canonicalize().unwrap()],
     };
-    std::fs::write(
-        root.join("current.json"),
-        serde_json::to_vec(&image).unwrap(),
-    )
-    .unwrap();
+    let descriptor = serde_json::to_string(&image).unwrap();
+    write_at(&root.join("current.json"), &descriptor, epoch(20));
     assert_eq!(
         native_plugin_build_state(&project),
         NativePluginBuildState::Fresh
@@ -104,6 +101,12 @@ fn rust_script_freshness_uses_the_published_project_image() {
         native_plugin_build_state(&project),
         NativePluginBuildState::Stale { .. }
     ));
+    write_at(&root.join("current.json"), &descriptor, epoch(40));
+    assert_eq!(modified_time(&image.executable), Some(epoch(20)));
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Fresh
+    );
 }
 
 #[test]

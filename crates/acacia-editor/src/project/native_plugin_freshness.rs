@@ -18,12 +18,9 @@ const PLUGIN_SOURCE_FILES: [&str; 1] = ["Cargo.lock"];
 /// build products, including the artifact this scan measures against.
 const CARGO_TARGET_DIR: &str = "target";
 
-/// Where a project's native Rust plugins stand against the dev dynamic libraries
-/// play mode loads, measured on the filesystem.
-///
-/// The play backend loads each plugin from `<crate>/target/debug/<lib>`, so that
-/// artifact's modification time is the timestamp of the last cargo build that
-/// produced what play would run. Anything newer in the crate has not reached it.
+/// Where a project's native sources stand against their last completed build.
+/// Rust scripts use the Play image publication time; native extensions use
+/// their compiled library's modification time.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NativePluginBuildState {
     /// The project declares no native plugin crates, so there is nothing to
@@ -55,8 +52,8 @@ impl NativePluginBuildState {
     }
 }
 
-/// Compare each declared native plugin crate against the dev dynamic library play
-/// mode would load from it. Filesystem-only and cheap enough to run on the UI
+/// Compare each declared native plugin crate against the build Play would run.
+/// Filesystem-only and cheap enough to run on the UI
 /// thread at play-enter: it reads the project manifest, then walks the plugin
 /// crates.
 ///
@@ -82,7 +79,10 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
     for plugin in plugins {
         let artifact = if plugin.carries_rust_scripts() {
             match acacia_project::native_plugins::play_image::ProjectPlayImage::load(project_dir) {
-                Ok(image) => image.executable,
+                // Identical executable bytes reuse an immutable image, whose
+                // timestamp can predate the sources of a successful rebuild.
+                Ok(_) => acacia_project::native_plugins::play_image::image_root(project_dir)
+                    .join("current.json"),
                 Err(_) => {
                     return NativePluginBuildState::NeverBuilt {
                         plugin: plugin.package_name,
