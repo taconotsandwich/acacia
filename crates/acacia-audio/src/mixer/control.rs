@@ -63,6 +63,8 @@ pub struct VcaControl {
 }
 
 pub struct AudioMixer {
+    snapshots: super::snapshots::Snapshots,
+    clock: Arc<crate::DspClock>,
     buses: Box<[BusControl]>,
     vcas: Box<[VcaControl]>,
     layout: GraphLayout,
@@ -147,6 +149,8 @@ impl AudioMixer {
             })
             .collect();
         Ok(Self {
+            snapshots: Default::default(),
+            clock: state.clock_handle(),
             buses,
             vcas,
             layout,
@@ -246,3 +250,4 @@ fn validate_fade(fade: Fade) -> Result<(), AudioError> {
 }
 
 mod effects;
+mod snapshots;

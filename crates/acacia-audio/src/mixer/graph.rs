@@ -121,7 +121,7 @@ impl BusGraph {
         }
     }
 
-    pub(crate) fn process(&mut self, frames: usize, channels: usize, rate: u32) {
+    pub(crate) fn process(&mut self, frames: usize, channels: usize, rate: u32, start_sample: u64) {
         let samples = frames * channels;
         for vca in &mut self.vcas {
             for gain in &mut vca.gains[..frames] {
@@ -176,6 +176,9 @@ impl BusGraph {
                         .vca
                         .map_or(1.0, |vca| self.vcas[vca as usize].gains[frame_index]);
                     let gain = bus.fade.advance()
+                        * bus
+                            .snapshot
+                            .gain_at(start_sample.saturating_add(frame_index as u64))
                         * vca_gain
                         * bus.duck_gain
                         * if bus.muted { 0.0 } else { 1.0 };
@@ -220,6 +223,7 @@ impl BusGraph {
         for (bus, volume) in self.buses.iter_mut().zip(&self.defaults) {
             bus.volume = *volume;
             bus.fade = FadeState::new_instant(*volume);
+            bus.snapshot = Default::default();
             bus.muted = false;
             bus.paused = false;
             bus.duck_gain = 1.0;

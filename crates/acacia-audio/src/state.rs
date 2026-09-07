@@ -241,6 +241,9 @@ impl AudioState {
     pub fn diagnostics(&self) -> AudioDiagnosticsSnapshot {
         self.diagnostics.snapshot()
     }
+    pub(crate) fn clock_handle(&self) -> Arc<DspClock> {
+        Arc::clone(&self.clock)
+    }
 
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn pump_streams(&mut self) {

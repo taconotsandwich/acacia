@@ -184,7 +184,8 @@ impl MixerEngine {
         }
         active_voices.record_removed_slots(finished_voices);
 
-        self.graph.process(frames, channels, sample_rate);
+        self.graph
+            .process(frames, channels, sample_rate, dispatch_sample);
 
         let master_index = self
             .graph

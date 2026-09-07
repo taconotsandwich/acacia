@@ -136,6 +136,10 @@ pub enum AudioCommand {
         volume: f32,
         fade: Fade,
     },
+    SetBusSnapshot {
+        bus: BusId,
+        ramp: crate::mixer::snapshot_ramp::SnapshotRamp,
+    },
     SetBusEffect {
         bus: BusId,
         slot: usize,

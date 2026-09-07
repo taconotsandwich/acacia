@@ -285,6 +285,10 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         app.add_system(acacia_ecs::Phase::EarlyUpdate, audio_stream_pump);
         app.add_system(
             acacia_ecs::Phase::LateUpdate,
+            crate::event::systems::audio_snapshot_update,
+        );
+        app.add_system(
+            acacia_ecs::Phase::LateUpdate,
             drain_no_output_audio_commands,
         );
         app.add_system(acacia_ecs::Phase::LateUpdate, drain_audio_reclaims);

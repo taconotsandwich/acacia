@@ -1,4 +1,7 @@
 use crate::{AudioError, AudioEvents, AudioMixer, AudioNotice, AudioState, BeatClock};
+pub(crate) fn audio_snapshot_update(mut mixer: ResMut<'_, AudioMixer>) {
+    let _ = mixer.update_snapshots();
+}
 use acacia_ecs::{EventWriter, Res, ResMut};
 use acacia_loader::server::AssetServer;
 

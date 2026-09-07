@@ -202,6 +202,13 @@ impl MixerEngine {
                     );
                 }
             }
+            AudioCommand::SetBusSnapshot { bus, ramp } => {
+                if ramp.from_db.is_finite() && ramp.to_db.is_finite() {
+                    if let Some(bus) = self.find_bus_mut(bus) {
+                        bus.snapshot = ramp;
+                    }
+                }
+            }
             AudioCommand::SetBusEffect { bus, slot, effect } => {
                 let retired = if let Some(bus) = self
                     .graph

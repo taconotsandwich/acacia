@@ -6,6 +6,8 @@ pub mod graph;
 pub mod limits;
 pub mod meter;
 pub(crate) mod reclaim;
+pub mod snapshot_ramp;
+mod snapshots;
 pub mod state;
 pub mod topology;
 pub mod voice_table;
