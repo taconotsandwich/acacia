@@ -24,9 +24,8 @@ pub enum NativeScriptManifestRefresh {
 /// Rewrite `project_root`'s native manifests from its plugins' script manifests.
 ///
 /// Never builds anything, never enters play, and never loads a plugin. Every
-/// document is read before anything is written, so a project that is half built
-/// - or carries one unreadable document - keeps the manifests it already had
-/// rather than a manifest describing only the plugins that happened to work.
+/// document is read before anything is written. A project that is half built or
+/// carries an unreadable document keeps its previous complete manifests.
 pub fn refresh_native_script_manifest(
     project_root: &Path,
 ) -> Result<NativeScriptManifestRefresh, String> {
