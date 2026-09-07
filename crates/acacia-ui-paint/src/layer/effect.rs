@@ -37,6 +37,10 @@ impl UiLayerComposite {
                 mask: Some((source.clone(), *mode)),
                 ..Self::default()
             },
+            UiLayerEffect::Backdrop { opacity, .. } => Self {
+                alpha: opacity.clamp(0.0, 1.0),
+                ..Self::default()
+            },
             _ => Self::default(),
         }
     }

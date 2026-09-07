@@ -14,6 +14,7 @@ pub(super) struct DrawListBuilder {
     /// lives in the draw list's own tree; this is only the path down it.
     open_layers: Vec<UiLayerId>,
     current_layer: UiLayerId,
+    current_canvas: Option<acacia_core::Entity>,
     current_batch_kind: Option<BatchKind>,
     shadow_batch_start: u32,
     rect_batch_start: u32,
@@ -49,6 +50,7 @@ impl DrawListBuilder {
             current_clip: ClipId::ROOT,
             open_layers: Vec::new(),
             current_layer: UiLayerId::ROOT,
+            current_canvas: None,
             current_batch_kind: None,
             shadow_batch_start: 0,
             rect_batch_start: 0,
@@ -70,7 +72,8 @@ impl DrawListBuilder {
     /// One builder collects every canvas of a frame into one draw list, but
     /// each canvas is drawn under a view matrix of its own, so the numbering
     /// starts again here rather than running across the whole list.
-    pub(super) fn begin_canvas(&mut self) {
+    pub(super) fn begin_canvas(&mut self, canvas: acacia_core::Entity) {
+        self.current_canvas = Some(canvas);
         self.flush_active();
         self.current_transform = None;
         self.current_view_slot = 0;
@@ -151,6 +154,9 @@ impl DrawListBuilder {
         self.flush_active();
         let start = self.draw_list.batches.len();
         let layer = self.draw_list.layers.open(self.current_layer, start, reach);
+        if let Some(canvas) = self.current_canvas {
+            self.draw_list.layers.set_canvas(layer, canvas);
+        }
         self.draw_list.layers.set_effect(layer, effect);
         self.draw_list
             .layers

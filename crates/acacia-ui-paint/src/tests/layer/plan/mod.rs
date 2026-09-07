@@ -169,7 +169,7 @@ fn a_canvas_composites_what_was_planned_and_draws_what_was_not() {
     let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0, 8192);
     assert_eq!(plans.len(), 1);
     assert_eq!(
-        ui_canvas_steps(&list.layers, &plans, 0..8),
+        ui_canvas_steps(&list.layers, &plans, 0..8, canvas(0, 0).entity),
         vec![
             UiLayerStep::Batches(0..1),
             UiLayerStep::Composite(planned),
@@ -338,7 +338,7 @@ fn surfaces_follow_the_device_limit_without_dropping_nested_effects() {
         assert!(plan.view_matrix().iter().all(|value| value.is_finite()));
     }
     assert_eq!(
-        ui_canvas_steps(&list.layers, &plans, 0..1),
+        ui_canvas_steps(&list.layers, &plans, 0..1, canvas(0, 0).entity),
         vec![UiLayerStep::Composite(outer)]
     );
 }

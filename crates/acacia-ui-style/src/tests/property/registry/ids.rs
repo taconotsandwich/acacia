@@ -137,6 +137,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (260, "mask-image", "url(\"mask.png\")"),
     (261, "mask-mode", "luminance"),
     (270, "filter", "blur(4px) saturate(150%)"),
+    (271, "backdrop-filter", "blur(2px) brightness(50%)"),
 ];
 
 #[test]

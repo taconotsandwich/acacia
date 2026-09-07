@@ -255,6 +255,7 @@ pub struct ComputedStyle {
     /// exactly the room it would have taken sharp even though its ink spreads
     /// well outside it.
     pub filter: FilterList,
+    pub backdrop_filter: FilterList,
 
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
@@ -399,6 +400,7 @@ impl Default for ComputedStyle {
             mask_image: String::new(),
             mask_mode: MaskMode::default(),
             filter: FilterList::NONE,
+            backdrop_filter: FilterList::NONE,
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

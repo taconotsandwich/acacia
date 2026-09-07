@@ -88,6 +88,17 @@ fn vs_filter(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     return out;
 }
 
+@vertex
+fn vs_capture(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
+    let corner = quad_corner(vertex_index);
+    let source = composite.view * vec4<f32>(composite.dest.xy + corner * composite.dest.zw, 0.0, 1.0);
+    var out: VertexOutput;
+    out.clip_position = vec4<f32>(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
+    out.uv = vec2<f32>(source.x / source.w * 0.5 + 0.5, 0.5 - source.y / source.w * 0.5);
+    out.mask_uv = corner;
+    return out;
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if (any(in.uv < composite.uv.xy) || any(in.uv > composite.uv.zw)) {

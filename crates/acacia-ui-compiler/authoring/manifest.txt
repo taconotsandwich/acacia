@@ -151,6 +151,7 @@ entry 5eca452a-1255-5762-981b-0e74ff98fa1d property max-height acacia-ui-style.p
 entry 60bd5c60-2e27-587e-bdef-d863d8158c39 property border-right-color acacia-ui-style.property.border-right-color coverage=ui_style_cascade
 entry 61e53919-2478-563d-a0c3-c4e515080746 shorthand overflow acacia-ui-style.shorthand.overflow coverage=ui_style_cascade
 entry 621a965e-ca7a-5686-9cb9-2b53178d9c04 property background-clip acacia-ui-style.property.background-clip coverage=ui_style_cascade
+entry 632f1bb7-3fb3-5bc7-9a17-f2855effc272 property backdrop-filter acacia-ui-style.property.backdrop-filter coverage=ui_style_cascade
 entry 63ce7786-b737-513e-be3d-a932d5abc9d5 keyword flex acacia-ui-style.keyword.flex coverage=ui_style_cascade
 entry 63db9be4-fc58-5f0e-a55c-d6307df5a5f1 keyword pan-y acacia-ui-style.keyword.pan-y coverage=ui_style_cascade
 entry 6469a575-b91a-5368-96ec-b2f08080c4ff keyword size acacia-ui-style.keyword.size coverage=ui_style_cascade

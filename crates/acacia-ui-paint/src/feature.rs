@@ -102,6 +102,7 @@ impl UiScreenCameraAuthoringPreview {
 
 impl Resource for UiScreenCameraAuthoringPreview {}
 
+mod backdrop;
 mod layer;
 mod render;
 mod scissor;
@@ -206,84 +207,98 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
         .get_resource::<UiOverlayDrawList>()
         .map(|list| list.entries.clone())
         .unwrap_or_default();
-    add_ui_layer_passes(target, format, graph, &plans, &entries);
-    let top_level: Vec<String> = plans
-        .iter()
-        .filter(|plan| {
-            plan.parent == UiLayerId::ROOT
-                && entries.iter().any(|entry| entry.entity == plan.canvas)
-        })
-        .map(|plan| layer::ui_layer_result_name(target, plan))
-        .collect();
-
-    graph.add_pass("ui_overlay", |b| {
-        b.read(target);
-        for surface in top_level {
-            b.read(&surface);
-        }
-        b.write_color(target, format);
-        b.write_depth(
-            &format!("ui_stencil_{target}"),
-            crate::pipeline::UI_STENCIL_FORMAT,
+    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+        return;
+    };
+    for entry in entries {
+        let canvas = entry.entity;
+        let plans = Arc::clone(&plans);
+        add_ui_layer_passes(
+            target,
+            target,
+            format,
+            graph,
+            &plans,
+            &draw_list.layers,
+            &entry,
         );
-        b.set_stencil(acacia_render::pass::StencilPassConfig {
-            load: acacia_gpu::LoadOp::Clear(0),
-            store: acacia_gpu::StoreOp::Discard,
-        });
-        b.set_execute_with_world(move |ctx, world, res| {
-            let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
-                return;
-            };
-            let Some(draw_list) = world.get_resource::<UiDrawList>() else {
-                return;
-            };
-            let Some(overlay_list) = world.get_resource::<UiOverlayDrawList>() else {
-                return;
-            };
-            let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
-                return;
-            };
-            if overlay_list.entries.is_empty() {
-                return;
+        let top_level: Vec<String> = plans
+            .iter()
+            .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
+            .map(|plan| layer::ui_layer_result_name(target, plan))
+            .collect();
+
+        graph.add_pass("ui_overlay", |b| {
+            b.read(target);
+            for surface in top_level {
+                b.read(&surface);
             }
-            let render_window = current_render_window(world);
-            let target_size = screen_target_size(world);
-            render_ui_entries(
-                ctx.pass(),
-                &overlay_list.entries,
-                UiEntryRenderInput {
-                    draw_list: &draw_list,
-                    pipeline_res: &pipeline_res,
-                    gpu_buffers: &gpu_buffers,
-                    target_size,
-                    depth_attachment: false,
-                    stencil: true,
-                    plans: &plans,
-                },
-                |entry| entry_targets_render_window(entry, render_window),
-                |_| false,
-                |pass, layer, base, _, view_base, viewport| {
-                    composite_ui_layer(
-                        pass,
-                        res,
-                        &pipeline_res,
-                        &gpu_buffers,
-                        &draw_list.clips,
-                        target,
-                        &plans,
-                        layer,
-                        base,
-                        CompositeTarget::Stencil {
-                            stop: crate::ClipId::ROOT,
-                            view_base,
-                            size: target_size.unwrap_or((viewport[2], viewport[3])),
-                            viewport,
-                        },
-                    );
-                },
+            b.write_color(target, format);
+            b.write_depth(
+                &format!("ui_stencil_{target}"),
+                crate::pipeline::UI_STENCIL_FORMAT,
             );
+            b.set_stencil(acacia_render::pass::StencilPassConfig {
+                load: acacia_gpu::LoadOp::Clear(0),
+                store: acacia_gpu::StoreOp::Discard,
+            });
+            b.set_execute_with_world(move |ctx, world, res| {
+                let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+                    return;
+                };
+                let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+                    return;
+                };
+                let Some(overlay_list) = world.get_resource::<UiOverlayDrawList>() else {
+                    return;
+                };
+                let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
+                    return;
+                };
+                if overlay_list.entries.is_empty() {
+                    return;
+                }
+                let render_window = current_render_window(world);
+                let target_size = screen_target_size(world);
+                render_ui_entries(
+                    ctx.pass(),
+                    &overlay_list.entries,
+                    UiEntryRenderInput {
+                        draw_list: &draw_list,
+                        pipeline_res: &pipeline_res,
+                        gpu_buffers: &gpu_buffers,
+                        target_size,
+                        depth_attachment: false,
+                        stencil: true,
+                        plans: &plans,
+                    },
+                    |entry| {
+                        entry.entity == canvas && entry_targets_render_window(entry, render_window)
+                    },
+                    |_| false,
+                    |pass, layer, base, _, view_base, viewport| {
+                        composite_ui_layer(
+                            pass,
+                            res,
+                            &pipeline_res,
+                            &gpu_buffers,
+                            &draw_list.clips,
+                            target,
+                            &plans,
+                            layer,
+                            base,
+                            CompositeTarget::Stencil {
+                                stop: crate::ClipId::ROOT,
+                                view_base,
+                                size: target_size.unwrap_or((viewport[2], viewport[3])),
+                                viewport,
+                            },
+                        );
+                    },
+                );
+            });
         });
-    });
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -328,79 +343,95 @@ impl RenderFeature for UiScreenCameraFeature {
             .get_resource::<UiScreenCameraDrawList>()
             .map(|list| list.entries.clone())
             .unwrap_or_default();
-        add_ui_layer_passes("camera", ldr_format, graph, &plans, &entries);
-        graph.add_pass("ui_screen_camera", |b| {
-            for plan in plans.iter().filter(|plan| {
-                plan.parent == UiLayerId::ROOT
-                    && entries.iter().any(|entry| entry.entity == plan.canvas)
-            }) {
-                b.read(&layer::ui_layer_result_name("camera", plan));
-            }
-            b.read("ldr");
-            b.read_depth("depth");
-            b.write_color("ldr", ldr_format);
-            b.set_execute_with_world(move |ctx, world, res| {
-                let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
-                    return;
-                };
-                let Some(draw_list) = world.get_resource::<UiDrawList>() else {
-                    return;
-                };
-                let Some(camera_list) = world.get_resource::<UiScreenCameraDrawList>() else {
-                    return;
-                };
-                let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
-                    return;
-                };
-                if camera_list.entries.is_empty() {
-                    return;
+        let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+            return;
+        };
+        for entry in entries {
+            let canvas = entry.entity;
+            let plans = Arc::clone(&plans);
+            add_ui_layer_passes(
+                "camera",
+                "ldr",
+                ldr_format,
+                graph,
+                &plans,
+                &draw_list.layers,
+                &entry,
+            );
+            graph.add_pass("ui_screen_camera", |b| {
+                for plan in plans
+                    .iter()
+                    .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
+                {
+                    b.read(&layer::ui_layer_result_name("camera", plan));
                 }
-                let current_camera = world.get_resource::<acacia_render::CurrentRenderCamera>();
-                let render_window = current_render_window(world);
-                let target_size = screen_target_size(world);
-                let current_view = world.get_resource::<CurrentRenderView>();
-                let authoring_preview = world
-                    .get_resource::<UiScreenCameraAuthoringPreview>()
-                    .is_some_and(|preview| preview.is_active());
-                render_ui_entries(
-                    ctx.pass(),
-                    &camera_list.entries,
-                    UiEntryRenderInput {
-                        draw_list: &draw_list,
-                        pipeline_res: &pipeline_res,
-                        gpu_buffers: &gpu_buffers,
-                        target_size,
-                        depth_attachment: true,
-                        stencil: false,
-                        plans: &plans,
-                    },
-                    |entry| {
-                        entry_targets_render_window(entry, render_window)
-                            && screen_camera_entry_targets_current_camera(
-                                entry,
-                                current_camera.as_deref(),
-                                current_view.as_deref(),
-                                authoring_preview,
-                            )
-                    },
-                    |entry| entry.depth_test,
-                    |pass, layer, base, test, _, _| {
-                        composite_ui_layer(
-                            pass,
-                            res,
-                            &pipeline_res,
-                            &gpu_buffers,
-                            &draw_list.clips,
-                            "camera",
-                            &plans,
-                            layer,
-                            base,
-                            CompositeTarget::Depth { test },
-                        );
-                    },
-                );
+                b.read("ldr");
+                b.read_depth("depth");
+                b.write_color("ldr", ldr_format);
+                b.set_execute_with_world(move |ctx, world, res| {
+                    let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+                        return;
+                    };
+                    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+                        return;
+                    };
+                    let Some(camera_list) = world.get_resource::<UiScreenCameraDrawList>() else {
+                        return;
+                    };
+                    let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
+                        return;
+                    };
+                    if camera_list.entries.is_empty() {
+                        return;
+                    }
+                    let current_camera = world.get_resource::<acacia_render::CurrentRenderCamera>();
+                    let render_window = current_render_window(world);
+                    let target_size = screen_target_size(world);
+                    let current_view = world.get_resource::<CurrentRenderView>();
+                    let authoring_preview = world
+                        .get_resource::<UiScreenCameraAuthoringPreview>()
+                        .is_some_and(|preview| preview.is_active());
+                    render_ui_entries(
+                        ctx.pass(),
+                        &camera_list.entries,
+                        UiEntryRenderInput {
+                            draw_list: &draw_list,
+                            pipeline_res: &pipeline_res,
+                            gpu_buffers: &gpu_buffers,
+                            target_size,
+                            depth_attachment: true,
+                            stencil: false,
+                            plans: &plans,
+                        },
+                        |entry| {
+                            entry.entity == canvas
+                                && entry_targets_render_window(entry, render_window)
+                                && screen_camera_entry_targets_current_camera(
+                                    entry,
+                                    current_camera.as_deref(),
+                                    current_view.as_deref(),
+                                    authoring_preview,
+                                )
+                        },
+                        |entry| entry.depth_test,
+                        |pass, layer, base, test, _, _| {
+                            composite_ui_layer(
+                                pass,
+                                res,
+                                &pipeline_res,
+                                &gpu_buffers,
+                                &draw_list.clips,
+                                "camera",
+                                &plans,
+                                layer,
+                                base,
+                                CompositeTarget::Depth { test },
+                            );
+                        },
+                    );
+                });
             });
-        });
+        }
     }
 }
 
@@ -446,126 +477,144 @@ impl RenderFeature for UiWorldSpaceFeature {
             .get_resource::<UiWorldSpaceDrawList>()
             .map(|list| list.entries.clone())
             .unwrap_or_default();
-        add_ui_layer_passes("world", ldr_format, graph, &plans, &entries);
-        graph.add_pass("ui_world_space", |b| {
-            for plan in plans.iter().filter(|plan| {
-                plan.parent == UiLayerId::ROOT
-                    && entries.iter().any(|entry| entry.entity == plan.canvas)
-            }) {
-                b.read(&layer::ui_layer_result_name("world", plan));
-            }
-            b.read("ldr");
-            b.read_depth("depth");
-            b.write_color("ldr", ldr_format);
-            b.set_execute_with_world(move |ctx, world, res| {
-                let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
-                    return;
-                };
-                let Some(draw_list) = world.get_resource::<UiDrawList>() else {
-                    return;
-                };
-                let Some(world_list) = world.get_resource::<UiWorldSpaceDrawList>() else {
-                    return;
-                };
-                let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
-                    return;
-                };
-                if world_list.entries.is_empty() {
-                    return;
+        let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+            return;
+        };
+        for entry in entries {
+            let canvas = entry.entity;
+            let plans = Arc::clone(&plans);
+            add_ui_layer_passes(
+                "world",
+                "ldr",
+                ldr_format,
+                graph,
+                &plans,
+                &draw_list.layers,
+                &entry,
+            );
+            graph.add_pass("ui_world_space", |b| {
+                for plan in plans
+                    .iter()
+                    .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
+                {
+                    b.read(&layer::ui_layer_result_name("world", plan));
                 }
-                let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
-                    return;
-                };
-                let screen = world
-                    .get_resource::<ScreenSize>()
-                    .map(|screen| *screen)
-                    .unwrap_or_default();
-                let render_window = current_render_window(world);
-
-                let pass = ctx.pass();
-                for entry in &world_list.entries {
-                    if entry.batch_count == 0 || !entry_targets_render_window(entry, render_window)
-                    {
-                        continue;
+                b.read("ldr");
+                b.read_depth("depth");
+                b.write_color("ldr", ldr_format);
+                b.set_execute_with_world(move |ctx, world, res| {
+                    let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+                        return;
+                    };
+                    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+                        return;
+                    };
+                    let Some(world_list) = world.get_resource::<UiWorldSpaceDrawList>() else {
+                        return;
+                    };
+                    let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
+                        return;
+                    };
+                    if world_list.entries.is_empty() {
+                        return;
                     }
-                    let Some(matrix) = world_canvas_matrix(entry, world, &current_view) else {
-                        continue;
+                    let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
+                        return;
                     };
-                    if !projected_canvas_is_stable(entry, matrix, &current_view) {
-                        continue;
-                    };
-                    let view_index = entry.view_index as usize;
-                    let matrix_cols = matrix.to_cols_array();
-                    gpu_buffers.record_view_matrix_at(pass, view_index, &matrix_cols);
-                    let start = entry.batch_start.min(draw_list.batches.len());
-                    let end = start
-                        .saturating_add(entry.batch_count)
-                        .min(draw_list.batches.len());
-                    record_transform_views(
-                        pass,
-                        &gpu_buffers,
-                        &draw_list.batches[start..end],
-                        view_index,
-                        &matrix_cols,
-                    );
-                    for step in ui_canvas_steps(&draw_list.layers, &plans, start..end) {
-                        match step {
-                            UiLayerStep::Composite(layer) => {
-                                pass.set_scissor_rect(
-                                    0,
-                                    0,
-                                    screen.width.max(1),
-                                    screen.height.max(1),
-                                );
-                                composite_ui_layer(
-                                    pass,
-                                    res,
-                                    &pipeline_res,
-                                    &gpu_buffers,
-                                    &draw_list.clips,
-                                    "world",
-                                    &plans,
-                                    layer,
-                                    &matrix_cols,
-                                    CompositeTarget::Depth {
-                                        test: entry.depth_test,
-                                    },
-                                );
-                            }
-                            UiLayerStep::Batches(range) => render_ui_batches(
-                                pass,
-                                &draw_list.batches[range],
-                                UiBatchRenderInput {
-                                    clips: &draw_list.clips,
-                                    pipeline_res: &pipeline_res,
-                                    gpu_buffers: &gpu_buffers,
-                                    view_base: view_index,
-                                    depth_test: entry.depth_test,
-                                    depth_attachment: true,
-                                    stencil: false,
-                                    target_rect: Some([
-                                        0,
-                                        0,
-                                        screen.width.max(1) as i32,
-                                        screen.height.max(1) as i32,
-                                    ]),
-                                    render_target: Some([
+                    let screen = world
+                        .get_resource::<ScreenSize>()
+                        .map(|screen| *screen)
+                        .unwrap_or_default();
+                    let render_window = current_render_window(world);
+
+                    let pass = ctx.pass();
+                    for entry in &world_list.entries {
+                        if entry.entity != canvas
+                            || !entry_targets_render_window(entry, render_window)
+                        {
+                            continue;
+                        }
+                        let Some(matrix) = world_canvas_matrix(entry, world, &current_view) else {
+                            continue;
+                        };
+                        if !projected_canvas_is_stable(entry, matrix, &current_view) {
+                            continue;
+                        };
+                        let view_index = entry.view_index as usize;
+                        let matrix_cols = matrix.to_cols_array();
+                        gpu_buffers.record_view_matrix_at(pass, view_index, &matrix_cols);
+                        let start = entry.batch_start.min(draw_list.batches.len());
+                        let end = start
+                            .saturating_add(entry.batch_count)
+                            .min(draw_list.batches.len());
+                        record_transform_views(
+                            pass,
+                            &gpu_buffers,
+                            &draw_list.batches[start..end],
+                            view_index,
+                            &matrix_cols,
+                        );
+                        for step in
+                            ui_canvas_steps(&draw_list.layers, &plans, start..end, entry.entity)
+                        {
+                            match step {
+                                UiLayerStep::Composite(layer) => {
+                                    pass.set_scissor_rect(
                                         0,
                                         0,
                                         screen.width.max(1),
                                         screen.height.max(1),
-                                    ]),
-                                    layout_size: entry.layout_size,
-                                    clip_origin: [0.0, 0.0],
-                                    clip_stop: crate::ClipId::ROOT,
-                                    clip_scale: [1.0; 2],
-                                },
-                            ),
+                                    );
+                                    composite_ui_layer(
+                                        pass,
+                                        res,
+                                        &pipeline_res,
+                                        &gpu_buffers,
+                                        &draw_list.clips,
+                                        "world",
+                                        &plans,
+                                        layer,
+                                        &matrix_cols,
+                                        CompositeTarget::Depth {
+                                            test: entry.depth_test,
+                                        },
+                                    );
+                                }
+                                UiLayerStep::Batches(range) => render_ui_batches(
+                                    pass,
+                                    &draw_list.batches[range],
+                                    UiBatchRenderInput {
+                                        clips: &draw_list.clips,
+                                        pipeline_res: &pipeline_res,
+                                        gpu_buffers: &gpu_buffers,
+                                        view_base: view_index,
+                                        depth_test: entry.depth_test,
+                                        depth_attachment: true,
+                                        stencil: false,
+                                        target_rect: Some([
+                                            0,
+                                            0,
+                                            screen.width.max(1) as i32,
+                                            screen.height.max(1) as i32,
+                                        ]),
+                                        render_target: Some([
+                                            0,
+                                            0,
+                                            screen.width.max(1),
+                                            screen.height.max(1),
+                                        ]),
+                                        layout_size: entry.layout_size,
+                                        clip_origin: [0.0, 0.0],
+                                        clip_stop: crate::ClipId::ROOT,
+                                        clip_scale: [1.0; 2],
+                                    },
+                                ),
+                            }
                         }
                     }
-                }
+                });
             });
-        });
+        }
     }
 }
 

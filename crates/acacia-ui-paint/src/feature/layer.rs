@@ -19,61 +19,108 @@ fn ui_layer_filter_name(target: &str, plan: &UiLayerPlan, stage: usize) -> Strin
     }
 }
 
-/// Give every isolated layer of the frame a pass of its own.
-///
-/// The passes are added deepest first, which is the order they have to run in:
-/// a layer composites its children, so their surfaces have to exist before it
-/// draws. The graph works that order out for itself from the surfaces each pass
-/// reads -- this only makes sure the reads are declared.
-///
-/// A surface is written by exactly one pass and read by exactly one pass, and
-/// both come from the same plan, so a surface the frame writes is always a
-/// surface the frame goes on to use.
 pub(super) fn add_ui_layer_passes(
     target: &'static str,
+    root_target: &'static str,
     format: acacia_gpu::api::TextureFormat,
     graph: &mut RenderGraph,
     plans: &Arc<Vec<UiLayerPlan>>,
-    entries: &[UiCanvasDrawEntry],
+    layers: &crate::UiLayerTree,
+    entry: &UiCanvasDrawEntry,
 ) {
-    for index in (0..plans.len()).rev() {
-        let plan = &plans[index];
-        if !entries.iter().any(|entry| entry.entity == plan.canvas) {
-            continue;
-        }
-        let surface = ui_layer_surface_name(target, plan.layer);
-        let (width, height) = plan.surface;
-        let children: Vec<String> = plans
-            .iter()
-            .filter(|child| child.parent == plan.layer)
-            .map(|child| ui_layer_result_name(target, child))
-            .collect();
-        let pass_plans = Arc::clone(plans);
-        let pass_name = surface.clone();
-        graph.add_pass(&pass_name, |b| {
-            for child in children {
-                b.read(&child);
-            }
-            b.write_color_fixed(&surface, format, width, height);
-            b.write_depth_region(
-                &format!("{surface}_stencil"),
-                crate::pipeline::UI_STENCIL_FORMAT,
-                acacia_gpu::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
+    for (index, plan) in plans.iter().enumerate() {
+        if plan.parent == UiLayerId::ROOT && plan.canvas == entry.entity {
+            add_layer(
+                target,
+                root_target,
+                format,
+                graph,
+                plans,
+                layers,
+                entry,
+                index,
             );
-            b.set_stencil(acacia_render::pass::StencilPassConfig {
-                load: acacia_gpu::LoadOp::Clear(0),
-                store: acacia_gpu::StoreOp::Discard,
-            });
-            b.set_execute_with_world(move |ctx, world, res| {
-                draw_ui_layer(ctx, world, res, target, &pass_plans, index);
-            });
-        });
-        add_ui_filter_passes(target, format, graph, plans, index);
+        }
     }
+}
+
+fn add_layer(
+    target: &'static str,
+    root_target: &'static str,
+    format: acacia_gpu::api::TextureFormat,
+    graph: &mut RenderGraph,
+    plans: &Arc<Vec<UiLayerPlan>>,
+    layers: &crate::UiLayerTree,
+    entry: &UiCanvasDrawEntry,
+    index: usize,
+) {
+    let plan = &plans[index];
+    for (child_index, child) in plans.iter().enumerate() {
+        if child.parent == plan.layer {
+            add_layer(
+                target,
+                root_target,
+                format,
+                graph,
+                plans,
+                layers,
+                entry,
+                child_index,
+            );
+        }
+    }
+    let steps = super::backdrop::source_steps(layers, plans, plan, entry);
+    let surface = ui_layer_surface_name(target, plan.layer);
+    let (width, height) = plan.surface;
+    let children: Vec<String> = steps
+        .iter()
+        .filter_map(|step| {
+            let UiLayerStep::Composite(child) = step else {
+                return None;
+            };
+            let (_, child) = ui_layer_plan(plans, *child)?;
+            Some(ui_layer_result_name(target, child))
+        })
+        .collect();
+    let capture = plan.backdrop && plan.parent == UiLayerId::ROOT;
+    let pass_plans = Arc::clone(plans);
+    let pass_entry = entry.clone();
+    let pass_name = surface.clone();
+    graph.add_pass(&pass_name, |b| {
+        for child in children {
+            b.read(&child);
+        }
+        if capture {
+            b.read(root_target);
+        }
+        b.write_color_fixed(&surface, format, width, height);
+        b.write_depth_region(
+            &format!("{surface}_stencil"),
+            crate::pipeline::UI_STENCIL_FORMAT,
+            acacia_gpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        b.set_stencil(acacia_render::pass::StencilPassConfig {
+            load: acacia_gpu::LoadOp::Clear(0),
+            store: acacia_gpu::StoreOp::Discard,
+        });
+        b.set_execute_with_world(move |ctx, world, res| {
+            draw_ui_layer(
+                ctx,
+                world,
+                res,
+                target,
+                root_target,
+                &pass_plans,
+                &pass_entry,
+                index,
+            );
+        });
+    });
+    add_ui_filter_passes(target, format, graph, plans, index);
 }
 
 fn add_ui_filter_passes(
@@ -107,7 +154,9 @@ fn draw_ui_layer(
     world: &World,
     res: &acacia_render::context::RenderResources<'_>,
     target: &'static str,
+    root_target: &'static str,
     plans: &[UiLayerPlan],
+    entry: &UiCanvasDrawEntry,
     index: usize,
 ) {
     let Some(plan) = plans.get(index) else {
@@ -125,8 +174,19 @@ fn draw_ui_layer(
 
     let base = plan.view_matrix();
     let [x, y, width, height] = plan.surface_rect();
-    let steps = ui_layer_steps(&draw_list.layers, plans, plan.layer);
-    let batches = draw_list.layers.batches(plan.layer);
+    let steps = super::backdrop::source_steps(&draw_list.layers, plans, plan, entry);
+    let parent_clip = ui_layer_plan(plans, plan.parent)
+        .map_or(crate::ClipId::ROOT, |(_, parent)| parent.boundary_clip);
+    let clip_stop = if plan.backdrop {
+        parent_clip
+    } else {
+        plan.boundary_clip
+    };
+    let batches = if plan.backdrop {
+        entry.batch_start..draw_list.layers.batches(plan.layer).start
+    } else {
+        draw_list.layers.batches(plan.layer)
+    };
     let pass = ctx.pass();
 
     // The attachment arrives cleared to the graph's clear colour, or holding
@@ -135,6 +195,18 @@ fn draw_ui_layer(
     pass.set_scissor_rect(x, y, width, height);
     pass.set_pipeline(&pipeline_res.stencil.layer_clear);
     pass.draw(0..6, 0..1);
+    if plan.backdrop && plan.parent == UiLayerId::ROOT {
+        super::backdrop::capture_root(
+            pass,
+            res,
+            world,
+            &pipeline_res,
+            &gpu_buffers,
+            root_target,
+            entry,
+            plan,
+        );
+    }
 
     gpu_buffers.record_view_matrix_at(pass, plan.view_base, &base);
     record_transform_views(
@@ -162,7 +234,7 @@ fn draw_ui_layer(
                     render_target: Some(plan.surface_rect()),
                     layout_size: [width as f32, height as f32],
                     clip_origin: [plan.bounds[0], plan.bounds[1]],
-                    clip_stop: plan.boundary_clip,
+                    clip_stop,
                     clip_scale: plan.raster_scale,
                 },
             ),
@@ -179,7 +251,7 @@ fn draw_ui_layer(
                     child,
                     &base,
                     CompositeTarget::Stencil {
-                        stop: plan.boundary_clip,
+                        stop: clip_stop,
                         view_base: plan.view_base,
                         size: plan.surface,
                         viewport: plan.surface_rect(),
@@ -225,11 +297,11 @@ fn draw_ui_layer_filter(
                         crate::UiBlurAxis::Down => 1,
                     }],
             ),
-            &pipeline_res.blur_pipeline,
+            &pipeline_res.layer.blur,
         ),
         UiFilterPass::Color(effect) => (
             UiCompositeUniform::new([0.0; 16], [0.0; 4], plan.content, plan.surface, effect),
-            &pipeline_res.filter_pipeline,
+            &pipeline_res.layer.filter,
         ),
     };
     let pass = ctx.pass();
@@ -334,8 +406,8 @@ pub(super) fn composite_ui_layer(
     };
     pass.set_pipeline(match attachment {
         CompositeTarget::Stencil { .. } => &pipeline_res.stencil.composite,
-        CompositeTarget::Depth { test: true } => &pipeline_res.composite_depth_pipeline,
-        CompositeTarget::Depth { test: false } => &pipeline_res.composite_depth_always_pipeline,
+        CompositeTarget::Depth { test: true } => &pipeline_res.layer.composite_depth,
+        CompositeTarget::Depth { test: false } => &pipeline_res.layer.composite_depth_always,
     });
     pass.set_bind_group(0, &bind_group, &[]);
     pass.draw(0..6, 0..1);
@@ -386,7 +458,7 @@ fn projected_clip_scissor(
 }
 
 /// The texture the render graph is holding under `name`, if it has one.
-fn graph_texture_view<'a>(
+pub(super) fn graph_texture_view<'a>(
     res: &'a acacia_render::context::RenderResources<'_>,
     name: &str,
 ) -> Option<&'a acacia_gpu::api::TextureView> {

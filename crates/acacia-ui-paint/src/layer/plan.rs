@@ -62,11 +62,16 @@ pub struct UiLayerPlan {
     /// The first uniform slot; ordered passes occupy the following slots.
     pub uniform_base: usize,
     pub filters: Vec<UiFilterPass>,
+    pub backdrop: bool,
     /// The final composite, after the ordered filter passes.
     pub effect: UiLayerComposite,
 }
 
 impl UiLayerPlan {
+    pub fn uniform_count(&self) -> usize {
+        self.filters.len() + 1 + usize::from(self.backdrop)
+    }
+
     /// The projection the layer's batches are drawn through.
     ///
     /// Batches keep the canvas-space positions they were built with, so the
@@ -129,11 +134,12 @@ pub fn ui_layer_plans(
             continue;
         };
         let batches = layers.batches(layer);
-        if batches.start >= batches.end {
-            continue;
-        }
+        let backdrop = matches!(layers.effect(layer), crate::UiLayerEffect::Backdrop { .. });
         let Some(canvas) = entries.iter().find(|entry| {
-            batches.start >= entry.batch_start
+            layers
+                .canvas(layer)
+                .is_none_or(|canvas| canvas == entry.entity)
+                && batches.start >= entry.batch_start
                 && batches.end <= entry.batch_start.saturating_add(entry.batch_count)
         }) else {
             continue;
@@ -152,13 +158,18 @@ pub fn ui_layer_plans(
         ) else {
             continue;
         };
-        let view_count = 1 + draw_list.batches[batches.start..batches.end]
+        let source_batches = if backdrop {
+            canvas.batch_start..batches.start
+        } else {
+            batches.clone()
+        };
+        let view_count = 1 + draw_list.batches[source_batches]
             .iter()
             .map(|batch| batch.view_slot as usize)
             .max()
             .unwrap_or(0);
         let filters = UiFilterPass::ordered(layers.effect(layer).filter_ops());
-        let uniform_count = filters.len() + 1;
+        let uniform_count = filters.len() + 1 + usize::from(backdrop);
         plans.push(UiLayerPlan {
             layer,
             canvas: canvas.entity,
@@ -173,6 +184,7 @@ pub fn ui_layer_plans(
             view_count,
             uniform_base: uniform_slot,
             filters,
+            backdrop,
             effect: UiLayerComposite::of(layers.effect(layer)),
         });
         view_slot += view_count;
@@ -204,8 +216,19 @@ pub fn ui_canvas_steps(
     layers: &UiLayerTree,
     plans: &[UiLayerPlan],
     span: Range<usize>,
+    canvas: acacia_core::Entity,
 ) -> Vec<UiLayerStep> {
-    expand(layers, plans, layers.canvas_steps(span))
+    let steps = layers
+        .canvas_steps(span)
+        .into_iter()
+        .filter(|step| match step {
+            UiLayerStep::Batches(_) => true,
+            UiLayerStep::Composite(layer) => {
+                layers.canvas(*layer).is_none_or(|owner| owner == canvas)
+            }
+        })
+        .collect();
+    expand(layers, plans, steps)
 }
 
 /// The same, for what one planned layer holds.

@@ -122,6 +122,11 @@ pub enum UiLayerEffect {
     /// Put what the layer drew through these operations, in order, each
     /// reading what the one before it wrote.
     Filter(Vec<UiFilterOp>),
+    /// Filter only the parent's paint preceding this layer.
+    Backdrop {
+        filters: Vec<UiFilterOp>,
+        opacity: f32,
+    },
 }
 
 impl UiLayerEffect {
@@ -133,7 +138,7 @@ impl UiLayerEffect {
     /// needs nothing of its own.
     pub fn image_source(&self) -> Option<&crate::instance::UiImageSource> {
         match self {
-            Self::None | Self::Filter(_) => None,
+            Self::None | Self::Filter(_) | Self::Backdrop { .. } => None,
             Self::Mask { source, .. } => Some(source),
         }
     }
@@ -143,6 +148,7 @@ impl UiLayerEffect {
         match self {
             Self::None | Self::Mask { .. } => &[],
             Self::Filter(ops) => ops,
+            Self::Backdrop { filters, .. } => filters,
         }
     }
 }
@@ -150,6 +156,7 @@ impl UiLayerEffect {
 #[derive(Debug, Clone)]
 struct UiLayerNode {
     parent: UiLayerId,
+    canvas: Option<acacia_core::Entity>,
     boundary_clip: crate::ClipId,
     batch_start: usize,
     batch_count: usize,
@@ -164,6 +171,7 @@ impl UiLayerNode {
     fn root() -> Self {
         Self {
             parent: UiLayerId::ROOT,
+            canvas: None,
             boundary_clip: crate::ClipId::ROOT,
             batch_start: 0,
             batch_count: 0,
@@ -224,6 +232,7 @@ impl UiLayerTree {
         let id = UiLayerId(self.nodes.len() as u32);
         self.nodes.push(UiLayerNode {
             parent,
+            canvas: self.nodes[parent.index()].canvas,
             boundary_clip: crate::ClipId::ROOT,
             batch_start,
             batch_count: 0,
@@ -244,6 +253,16 @@ impl UiLayerTree {
         if let Some(node) = self.nodes.get_mut(layer.index()) {
             node.effect = effect;
         }
+    }
+
+    pub fn set_canvas(&mut self, layer: UiLayerId, canvas: acacia_core::Entity) {
+        if let Some(node) = self.nodes.get_mut(layer.index()) {
+            node.canvas = Some(canvas);
+        }
+    }
+
+    pub fn canvas(&self, layer: UiLayerId) -> Option<acacia_core::Entity> {
+        self.nodes.get(layer.index()).and_then(|node| node.canvas)
     }
 
     pub fn set_boundary_clip(&mut self, layer: UiLayerId, clip: crate::ClipId) {
@@ -412,8 +431,10 @@ impl UiLayerTree {
         let mut children: Vec<(Range<usize>, UiLayerId)> = self
             .children(parent)
             .map(|child| (self.batches(child), child))
-            .filter(|(range, _)| {
-                range.start < range.end && range.start >= span.start && range.end <= span.end
+            .filter(|(range, child)| {
+                (range.start < range.end || self.bounds(*child).is_some())
+                    && range.start >= span.start
+                    && range.end <= span.end
             })
             .collect();
         children.sort_by_key(|(range, _)| range.start);

@@ -14,6 +14,11 @@ macro_rules! rows_filter {
             initial "none",
             kinds [FilterList], editor control::TEXT, damage PAINT;
 
+        271, "backdrop-filter", BackdropFilter -> backdrop_filter,
+            grammar grammar!(parse_filter => CssProperty::BackdropFilter),
+            initial "none",
+            kinds [FilterList], editor control::TEXT, damage PAINT;
+
         }
     };
 }

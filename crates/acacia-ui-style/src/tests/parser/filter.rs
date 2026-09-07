@@ -174,3 +174,19 @@ fn a_filter_is_read_the_same_way_however_it_reaches_the_engine() {
         ]))
     );
 }
+
+#[test]
+fn backdrop_filters_share_the_typed_filter_grammar() {
+    assert_eq!(
+        inline_longhand("backdrop-filter", "blur(2px) brightness(200%) opacity(.5)"),
+        CssProperty::BackdropFilter(FilterList::new(vec![
+            FilterOp::Blur(2.0),
+            FilterOp::Brightness(2.0),
+            FilterOp::Opacity(0.5),
+        ]))
+    );
+    assert_eq!(
+        inline_longhand("backdrop-filter", "none"),
+        CssProperty::BackdropFilter(FilterList::NONE)
+    );
+}

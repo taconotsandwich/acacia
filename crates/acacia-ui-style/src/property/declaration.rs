@@ -235,4 +235,5 @@ pub enum CssProperty {
     /// `filter`: what the box's drawn subtree is passed through, in the order
     /// the operations were written.
     Filter(FilterList),
+    BackdropFilter(FilterList),
 }

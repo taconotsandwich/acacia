@@ -1,3 +1,4 @@
+mod layer;
 use std::collections::BTreeSet;
 
 use acacia_ecs::Resource;
@@ -35,18 +36,7 @@ pub struct UiPipelineRes {
     pub shadow_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     pub image_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     pub gradient_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
-    /// Puts an isolated layer's surface back where the layer sat. The one
-    /// pipeline that reads a graph resource rather than a UI buffer.
-    pub composite_pipeline: acacia_gpu::api::RenderPipeline,
-    pub composite_depth_pipeline: acacia_gpu::api::RenderPipeline,
-    pub composite_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
-    /// Writes transparent black over a layer surface before the layer draws
-    /// into it, which is the clear a graph attachment does not give it.
-    pub layer_clear_pipeline: acacia_gpu::api::RenderPipeline,
-    /// One half of the separable blur a filtered layer is put through before
-    /// it is composited, over the same group the composite uses.
-    pub blur_pipeline: acacia_gpu::api::RenderPipeline,
-    pub filter_pipeline: acacia_gpu::api::RenderPipeline,
+    pub layer: layer::UiLayerPipelines,
     /// The flavour of every pipeline above that a pass carrying a stencil
     /// attachment draws through, and the two the marking itself is done with.
     pub stencil: UiStencilPipelines,
@@ -438,77 +428,12 @@ impl UiPipelineRes {
                 bind_group_layouts: &[],
                 immediate_size: 0,
             })?;
-        // A layer's batches blend onto a transparent surface, which leaves
-        // colour already multiplied through by its own alpha, so the composite
-        // is a premultiplied OVER rather than the straight-alpha blend every
-        // other UI pipeline uses.
-        let composite_pipeline = create_composite_pipeline(
+        let layer = layer::UiLayerPipelines::new(
             gpu,
-            "ui_composite",
             &composite_pipeline_layout,
             &composite_module,
-            ("vs_main", "fs_main"),
             target_format,
-            Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-            None,
-        )?;
-        let layer_clear_pipeline = create_composite_pipeline(
-            gpu,
-            "ui_layer_clear",
-            &layer_clear_pipeline_layout,
-            &composite_module,
-            ("vs_clear", "fs_clear"),
-            target_format,
-            None,
-            None,
-        )?;
-        let composite_depth_pipeline = create_composite_pipeline(
-            gpu,
-            "ui_composite_depth",
-            &composite_pipeline_layout,
-            &composite_module,
-            ("vs_main", "fs_main"),
-            target_format,
-            Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::LessEqual,
-            )),
-        )?;
-        let composite_depth_always_pipeline = create_composite_pipeline(
-            gpu,
-            "ui_composite_depth_always",
-            &composite_pipeline_layout,
-            &composite_module,
-            ("vs_main", "fs_main"),
-            target_format,
-            Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-            Some(depth_state(
-                depth_format,
-                acacia_gpu::api::CompareFunction::Always,
-            )),
-        )?;
-        // A blur step writes every pixel of the surface it is given, so it
-        // replaces what is there rather than blending into it.
-        let blur_pipeline = create_composite_pipeline(
-            gpu,
-            "ui_layer_blur",
-            &composite_pipeline_layout,
-            &composite_module,
-            ("vs_blur", "fs_blur"),
-            target_format,
-            None,
-            None,
-        )?;
-        let filter_pipeline = create_composite_pipeline(
-            gpu,
-            "ui_layer_filter",
-            &composite_pipeline_layout,
-            &composite_module,
-            ("vs_filter", "fs_main"),
-            target_format,
-            None,
-            None,
+            depth_format,
         )?;
 
         let clip_mask_package = plain_package(shaders, "ui_clip_mask")?;
@@ -570,12 +495,7 @@ impl UiPipelineRes {
             shadow_depth_always_pipeline,
             image_depth_always_pipeline,
             gradient_depth_always_pipeline,
-            composite_pipeline,
-            composite_depth_pipeline,
-            composite_depth_always_pipeline,
-            blur_pipeline,
-            filter_pipeline,
-            layer_clear_pipeline,
+            layer,
             stencil,
             view_bg_layout,
             text_bg_layout,

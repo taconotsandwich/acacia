@@ -11,6 +11,7 @@ use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::{UiDrawList, UiGpuBuffers, UiLayerEffect, UiLayerId, UiRectInstance};
 
 pub const SIZE: u32 = 64;
+mod backdrop;
 mod modes;
 pub use modes::CanvasMode;
 
@@ -74,6 +75,16 @@ pub fn render_in(
     format: TextureFormat,
     mode: CanvasMode,
 ) -> Vec<u8> {
+    render_configured(gpu, list, format, mode, |_| {})
+}
+
+fn render_configured(
+    gpu: &GpuDevice,
+    list: UiDrawList,
+    format: TextureFormat,
+    mode: CanvasMode,
+    configure: impl FnOnce(&mut World),
+) -> Vec<u8> {
     let mut world = World::new();
     world.insert_resource(gpu.clone());
     world.insert_resource(ShaderVariantCache::new(shaders()));
@@ -109,11 +120,12 @@ pub fn render_in(
         mode,
     );
     world.insert_resource(list);
+    configure(&mut world);
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
     assert!(world
         .get_resource::<acacia_ui_paint::UiPipelineRes>()
         .is_some());
-    assert!(world.resource::<UiGpuBuffers>().rect_buffer.is_some());
+    assert!(world.resource::<UiGpuBuffers>().view_buffer.is_some());
 
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();

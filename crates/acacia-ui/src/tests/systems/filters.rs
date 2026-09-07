@@ -166,3 +166,56 @@ fn a_filtered_box_the_compositor_is_also_carrying_is_isolated_once() {
         vec![UiFilterOp::Blur(4.0), UiFilterOp::Saturate(1.5)]
     );
 }
+
+#[test]
+fn an_authored_backdrop_is_a_clipped_empty_step_before_its_own_content() {
+    let doc = FILTERED_DOC.replace(
+        "filter: blur(4px) saturate(150%);",
+        "backdrop-filter: blur(4px) brightness(50%); border-radius: 8px;",
+    );
+    let (world, entity) = layered_canvas(&doc, &[]);
+    let list = world.resource::<UiDrawList>();
+    let (layer, effect) = list.layers.effects().next().expect("backdrop layer");
+    assert_eq!(
+        effect,
+        &UiLayerEffect::Backdrop {
+            filters: vec![UiFilterOp::Blur(4.0), UiFilterOp::Brightness(0.5)],
+            opacity: 1.0
+        }
+    );
+    assert!(list.layers.batches(layer).is_empty());
+    assert_eq!(list.layers.canvas(layer), Some(entity));
+    assert_layer_rect(list.layers.content(layer), [40.0, 20.0, 100.0, 60.0]);
+    let clip = list.layers.boundary_clip(layer);
+    assert!(!list.clips.contains(clip, [41.0, 21.0]));
+    assert!(list.clips.contains(clip, [90.0, 50.0]));
+    assert!(!list.clips.contains(clip, [50.0, 130.0]));
+}
+
+#[test]
+fn a_backdrop_does_not_require_its_box_to_emit_geometry() {
+    let doc = r#"<html><head><style>
+        html, body { margin: 0; width: 100%; height: 100%; }
+        div { width: 80px; height: 60px; backdrop-filter: contrast(0); }
+        </style></head><body><div></div></body></html>"#;
+    let (world, _) = layered_canvas(doc, &[]);
+    let list = world.resource::<UiDrawList>();
+    assert!(list.batches.is_empty());
+    let (layer, _) = list.layers.effects().next().unwrap();
+    assert_layer_rect(list.layers.content(layer), [0.0, 0.0, 80.0, 60.0]);
+}
+
+#[test]
+fn a_fully_transparent_box_does_not_paint_a_backdrop() {
+    let doc = FILTERED_DOC.replace(
+        "filter: blur(4px) saturate(150%);",
+        "backdrop-filter: contrast(0); opacity: 0;",
+    );
+    let (world, _) = layered_canvas(&doc, &[]);
+    assert!(world
+        .resource::<UiDrawList>()
+        .layers
+        .effects()
+        .next()
+        .is_none());
+}

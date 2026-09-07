@@ -159,4 +159,5 @@ public enum UiPropertyId : uint
     MaskMode = 261,
 
     Filter = 270,
+    BackdropFilter = 271,
 }

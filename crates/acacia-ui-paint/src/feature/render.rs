@@ -263,7 +263,7 @@ pub(super) fn render_ui_entries(
     } = input;
     let render_target = target_size.map(|(width, height)| [0, 0, width, height]);
     for entry in entries {
-        if entry.batch_count == 0 || !include_entry(entry) {
+        if !include_entry(entry) {
             continue;
         }
         let view_index = entry.view_index as usize;
@@ -293,7 +293,7 @@ pub(super) fn render_ui_entries(
             view_index,
             &base,
         );
-        for step in ui_canvas_steps(&draw_list.layers, plans, start..end) {
+        for step in ui_canvas_steps(&draw_list.layers, plans, start..end, entry.entity) {
             match step {
                 UiLayerStep::Batches(range) => render_ui_batches(
                     pass,
@@ -341,7 +341,10 @@ pub(super) fn render_ui_entries(
 /// This is the matrix the upload pass already put in the entry's view slot,
 /// worked out again rather than read back, because a transformed batch has to
 /// be composed on top of exactly the same one.
-fn entry_base_view_matrix(entry: &UiCanvasDrawEntry, target_size: Option<(u32, u32)>) -> [f32; 16] {
+pub(super) fn entry_base_view_matrix(
+    entry: &UiCanvasDrawEntry,
+    target_size: Option<(u32, u32)>,
+) -> [f32; 16] {
     match (entry.screen_rect, target_size) {
         (Some(rect), Some((width, height))) => {
             screen_rect_orthographic_2d(rect, width, height, entry.layout_size)

@@ -141,14 +141,14 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     // buffer they are written into are sized from one calculation.
     let layer_plans = ui_frame_layer_plans(world);
     let view_matrix_count = ui_layer_view_end(&layer_plans, ui_canvas_view_matrix_count(world));
-    let composite_count = layer_plans.iter().map(|plan| plan.filters.len() + 1).sum();
+    let composite_count = layer_plans.iter().map(|plan| plan.uniform_count()).sum();
 
     let world: &World = world;
     let resources = world.resources();
     let Some(draw_list) = resources.borrow::<UiDrawList>() else {
         return;
     };
-    if draw_list.batches.is_empty() {
+    if draw_list.batches.is_empty() && layer_plans.is_empty() {
         return;
     }
     let Some(gpu) = resources.borrow::<acacia_gpu::GpuDevice>() else {

@@ -68,6 +68,48 @@ fn paint_filter_op(op: FilterOp) -> UiFilterOp {
     }
 }
 
+fn paint_backdrop(
+    style: &ComputedStyle,
+    coordinates: NodeCoordinates,
+    opacity: f32,
+    builder: &mut DrawListBuilder,
+) {
+    if style.backdrop_filter.is_none() || opacity <= 0.0 {
+        return;
+    }
+    let layout = coordinates.border_box;
+    let border = [layout.x, layout.y, layout.width, layout.height];
+    builder.set_transform(coordinates.batch_transform());
+    builder.push_clip_shape(ClipShape::rounded_rect(
+        border,
+        super::geometry::constrained_corner_radii(style, layout.width, layout.height),
+    ));
+    let shape = clip_path_shape(style, border);
+    let shape_pushed = shape.is_some();
+    if let Some(shape) = shape {
+        builder.push_clip_shape(shape);
+    }
+    builder.push_layer(
+        style.backdrop_filter.reach(),
+        UiLayerEffect::Backdrop {
+            filters: style
+                .backdrop_filter
+                .ops()
+                .iter()
+                .copied()
+                .map(paint_filter_op)
+                .collect(),
+            opacity,
+        },
+    );
+    builder.grow_layers(coordinates.canvas_border_box());
+    builder.pop_layer();
+    if shape_pushed {
+        builder.pop_clip();
+    }
+    builder.pop_clip();
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_cached_node_geometry(
     view: MountedDom<'_>,
@@ -295,6 +337,14 @@ pub(super) fn paint_node_cached(
     }
     let painted = if hidden { None } else { cache.get(idx) };
     let opacity = promoted.unwrap_or(1.0);
+    if !hidden {
+        paint_backdrop(
+            style,
+            coordinates,
+            promoted.unwrap_or(style.opacity),
+            builder,
+        );
+    }
 
     // A node wants a layer when something belongs to its subtree as a whole
     // rather than to each box in it: a mask, a filter, or the value a promoted
