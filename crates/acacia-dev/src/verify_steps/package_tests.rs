@@ -153,12 +153,32 @@ fn editor_runtime_package_test_step() -> Step {
         ],
     )
     .requiring_host(HostPlatform::UnixDesktop)
+    .with_workspace_env("ACACIA_PLAY_CHILD_PATH", PLAY_CHILD_FIXTURE)
+    .requiring_workspace_executable(PLAY_CHILD_FIXTURE)
     // Play-mode tests build their graphics from the adapter env, so the step
     // names the class the fleet provides; these tests measure real hardware on
     // every host rather than llvmpipe on some of them.
     .with_env("ACACIA_GPU_TEST_ADAPTER", host_gpu_adapter_class())
     // Concurrent steps share one target directory; the budget covers
     // queueing on cargo's artifact-directory lock, not the tests.
+    .with_timeout(Duration::from_secs(1_200))
+}
+
+fn editor_play_package_test_step() -> Step {
+    libtest_step(
+        "fast.editor-play-tests",
+        "editor Play protocol and backend equivalence tests",
+        vec!["test", "-p", "acacia-editor-play"],
+        LibtestSelection::new(None, false, false).with_package_wide(true),
+        vec![
+            LibtestSuite::new("acacia-editor-play", CargoTestTarget::Lib),
+            doc_tests_suite("acacia-editor-play", "acacia_editor_play"),
+        ],
+    )
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_workspace_env("ACACIA_PLAY_CHILD_PATH", PLAY_CHILD_FIXTURE)
+    .requiring_workspace_executable(PLAY_CHILD_FIXTURE)
+    .with_env("RUST_TEST_THREADS", "1")
     .with_timeout(Duration::from_secs(1_200))
 }
 

@@ -192,6 +192,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         // Queues on cargo's artifact-directory lock behind concurrent steps.
         .with_timeout(Duration::from_secs(900)),
         editor_package_test_step(),
+        play_child_fixture_step(),
+        editor_play_package_test_step(),
         editor_runtime_package_test_step(),
         play_child_package_test_step(),
         linked_project_play_step(),

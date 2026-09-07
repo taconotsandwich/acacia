@@ -48,6 +48,37 @@ fn dogfood_and_network_impairment_tiers_reserve_dotnet_output() {
 }
 
 #[test]
+fn headless_ipc_suites_require_the_compiled_play_child_fixture() {
+    let steps = headless_validation_steps();
+    let fixture_index = steps
+        .iter()
+        .position(|step| step.id.as_str() == "editor.play-child-fixture")
+        .expect("the headless gate must build its Play child");
+    let fixture = &steps[fixture_index];
+    assert_eq!(fixture.produced_artifacts.len(), 1);
+    let artifact = &fixture.produced_artifacts[0];
+    for id in ["fast.editor-play-tests", "fast.editor-runtime-tests"] {
+        let index = steps
+            .iter()
+            .position(|step| step.id.as_str() == id)
+            .expect("the headless gate must execute both IPC consumers");
+        assert!(fixture_index < index, "the fixture must be built before {id}");
+        assert!(steps[index].required_artifacts.contains(artifact));
+        assert!(steps[index]
+            .workspace_env
+            .contains(&("ACACIA_PLAY_CHILD_PATH", artifact.path)));
+    }
+    let project_play = steps
+        .iter()
+        .find(|step| step.id.as_str() == "editor.project-play")
+        .unwrap();
+    assert!(project_play
+        .workspace_env
+        .iter()
+        .all(|(key, _)| *key != "ACACIA_PLAY_CHILD_PATH"));
+}
+
+#[test]
 fn headless_gate_executes_the_promoted_script_rs_and_ecs_suites() {
     let steps = headless_validation_steps();
     for id in [
