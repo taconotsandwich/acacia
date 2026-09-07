@@ -7,7 +7,7 @@ use crate::{
     preflight_runner_capability_environment,
     scenario::{ScenarioCompletionSink, ScenarioPlan},
     AcceptanceWorld, CapabilityExecutionDecision, ExecutionTarget, FeatureCorpusSnapshot,
-    ReviewedNativeScriptAssertion, ScenarioCapability, ScenarioExecutionId,
+    ObservationVerdict, ReviewedNativeScriptAssertion, ScenarioCapability, ScenarioExecutionId,
 };
 
 #[test]
@@ -49,6 +49,7 @@ fn linked_native_lifecycle_uses_the_qualified_worker_fixture() {
         Ok(())
     });
     let authority = reviewed.evidence_authority(&execution).unwrap();
+    let observation_contract = authority.policy().observation_contract().clone();
     let plan = ScenarioPlan::new(execution, metadata, authority, None, decision, sink).unwrap();
     let mut world = AcceptanceWorld::default();
     world.scope.install(plan).unwrap();
@@ -64,5 +65,17 @@ fn linked_native_lifecycle_uses_the_qualified_worker_fixture() {
     assert!(world.scope.complete().unwrap().is_success());
     let drafts = drafts.borrow();
     assert_eq!(drafts.len(), 1);
-    assert_eq!(drafts[0].observations.len(), 3);
+    let draft = &drafts[0];
+    assert!(draft.failures.is_empty(), "{draft:?}");
+    assert!(draft.skips.is_empty(), "{draft:?}");
+    let observations = observation_contract
+        .finalize(draft.observations.clone(), &draft.artifacts)
+        .unwrap();
+    for observation in observations.observations() {
+        assert_eq!(
+            observation.verdict(),
+            ObservationVerdict::Match,
+            "{observation:?}"
+        );
+    }
 }

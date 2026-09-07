@@ -120,6 +120,10 @@ impl NativeDataRegistry {
 
 #[cfg(feature = "plugin")]
 impl NativeScriptRegistry {
+    pub fn has_linked_records() -> bool {
+        !SCRIPT_RECORD_BUILDERS.is_empty()
+    }
+
     /// Register every `#[script]` type linked into this binary.
     ///
     /// The self-serving twin of

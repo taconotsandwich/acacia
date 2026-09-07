@@ -269,6 +269,7 @@ impl RuntimePlayBackend {
         project_root: &Path,
     ) -> Result<Vec<String>, PlayError> {
         let plugins = project_config::resolve_native_plugins(project_root)?;
+        #[cfg(not(feature = "native-play"))]
         if plugins.is_empty() {
             return Ok(Vec::new());
         }
@@ -299,14 +300,18 @@ impl RuntimePlayBackend {
         }
     }
 
-    /// Whether the source project declares any native C-ABI plugins (`acacia.toml`
-    /// `[native_plugins]`). `enter` uses this to keep authored per-node script
+    /// Whether the executable links Rust scripts or the project declares native
+    /// plugins. `enter` uses this to keep authored per-node script
     /// tables - and not reject an authored-scripts world as "unbuilt" - when the
     /// project's scripts are native Rust rather than C#: those tables become the
     /// runtime's language-agnostic pending-script fields the native attach drains.
     /// A resolution failure conservatively reports `false`; the real, actionable
     /// error then surfaces from `load_native_play_plugins` during the load itself.
-    fn project_declares_native_plugins(project_root: &Path) -> bool {
+    fn project_has_native_scripts(project_root: &Path) -> bool {
+        #[cfg(feature = "native-play")]
+        if acacia_script_rs::NativeScriptRegistry::has_linked_records() {
+            return true;
+        }
         project_config::resolve_native_plugins(project_root)
             .map(|plugins| !plugins.is_empty())
             .unwrap_or(false)

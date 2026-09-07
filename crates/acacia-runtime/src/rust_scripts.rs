@@ -479,11 +479,7 @@ pub struct NativeScriptHost;
 
 impl NativeScriptHost {
     /// Wire this binary's linked-in Rust scripts and data types into `app`.
-    ///
-    /// The embedded-plugin names are no longer read: scripts are registered from
-    /// this binary's own record slices rather than probed out of a plugin image,
-    /// and the argument leaves with the plugin-script vehicle itself.
-    pub fn wire(app: &mut acacia_app::App, _embedded_plugins: &[String]) -> Result<(), String> {
+    pub fn wire(app: &mut acacia_app::App) -> Result<(), String> {
         wire_native_rust_scripts(app)
     }
 

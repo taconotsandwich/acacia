@@ -52,7 +52,7 @@ pub(super) fn load_and_wire(
         })?;
     }
 
-    NativeScriptHost::wire(app, &[]).map_err(PlayError::backend)?;
+    NativeScriptHost::wire(app).map_err(PlayError::backend)?;
     Ok(())
 }
 

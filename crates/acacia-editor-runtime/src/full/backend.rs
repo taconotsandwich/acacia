@@ -57,12 +57,13 @@ impl PlayModeBackend for RuntimePlayBackend {
         // runtimeconfig is present; it gates the managed host, field map, and C#
         // attach below.
         let want_scripts = scripts_dir.is_dir() && scripts_dir_has_runtime_config(&scripts_dir);
-        // Native Rust scripts ride the declared `[native_plugins]` instead, and
-        // need no C# build. Either language keeps the authored per-node script
+        // Native Rust scripts are linked into this executable or supplied by the
+        // project's declared native plugins. Both paths need no C# build.
+        // Either language keeps the authored per-node script
         // tables through canonicalization (so they become the runtime's pending
         // script fields) and makes an authored-scripts world legal to enter: a
         // Rust-only scripted world must not be rejected as "unbuilt C#" (S9).
-        let want_native_scripts = Self::project_declares_native_plugins(project_root);
+        let want_native_scripts = Self::project_has_native_scripts(project_root);
         let keep_scripts = want_scripts || want_native_scripts;
         let field_map = if want_scripts {
             Some(load_named_field_map(&scripts_dir).map_err(|err| {

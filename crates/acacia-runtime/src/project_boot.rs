@@ -128,7 +128,7 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
     // Rust scripts are compiled into this binary, so wiring no longer depends on
     // a native-plugin vehicle being selected.
     #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
-    if let Err(err) = crate::NativeScriptHost::wire(app, &config.embedded_native_plugins) {
+    if let Err(err) = crate::NativeScriptHost::wire(app) {
         StartupFailure::record(app, format!("failed to wire native Rust scripts: {err}"));
         return;
     }
