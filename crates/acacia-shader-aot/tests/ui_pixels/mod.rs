@@ -15,6 +15,7 @@ mod backdrop;
 mod canvas_scale;
 mod colors;
 mod gallery;
+mod glyph_alpha;
 mod modes;
 pub use modes::CanvasMode;
 
