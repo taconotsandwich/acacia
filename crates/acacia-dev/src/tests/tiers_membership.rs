@@ -78,33 +78,34 @@ fn headless_gate_executes_the_promoted_script_rs_and_ecs_suites() {
         ]
     );
 
-    let script_rs = steps
-        .iter()
-        .find(|step| step.id.as_str() == "fast.script-rs-tests")
-        .expect("the headless gate must execute the Rust scripting suite");
-    // acacia-script-rs links the ECS with `default-features = false` and
-    // forwards no `parallel`, so without this dependency feature the step
-    // would compile the sequential executor and its parallel-runner tests
-    // would report the command's configuration rather than the code.
-    assert_eq!(
-        script_rs.args,
-        vec![
-            "test",
-            "-p",
-            "acacia-script-rs",
-            "--features",
-            "acacia-ecs/parallel",
-        ]
-    );
-    assert_eq!(
-        promoted_suite_targets(script_rs),
-        vec![
-            CargoTestTarget::Lib,
-            CargoTestTarget::IntegrationTest("plugin"),
-            CargoTestTarget::IntegrationTest("data_only"),
-            CargoTestTarget::DocTests("acacia_script_rs"),
-        ]
-    );
+    for (id, executor) in [
+        ("fast.script-rs-tests", "sequential"),
+        ("fast.script-rs-parallel-tests", "parallel"),
+    ] {
+        let script_rs = steps
+            .iter()
+            .find(|step| step.id.as_str() == id)
+            .expect("the headless gate must execute both Rust scripting configurations");
+        let mut expected_args = vec![
+            "test", "-p", "acacia-script-rs", "--lib", "--test", "plugin", "--test", "data_only",
+        ];
+        if executor == "parallel" {
+            expected_args.extend(["--features", "acacia-ecs/parallel"]);
+        }
+        expected_args.extend(["--", "--include-ignored"]);
+        assert_eq!(script_rs.args, expected_args);
+        assert!(script_rs
+            .env
+            .contains(&("ACACIA_TEST_SCRIPT_EXECUTOR", executor)));
+        assert_eq!(
+            promoted_suite_targets(script_rs),
+            vec![
+                CargoTestTarget::Lib,
+                CargoTestTarget::IntegrationTest("plugin"),
+                CargoTestTarget::IntegrationTest("data_only"),
+            ]
+        );
+    }
 
     // A promoted package leaves the generated breadth partition, so each suite
     // is executed once by a reviewed command instead of twice under two.

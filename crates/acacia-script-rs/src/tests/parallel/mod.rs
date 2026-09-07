@@ -5,7 +5,8 @@
 //! Concurrency claims are *proved*, not classified, where the test says so: the
 //! overlap test uses a two-party rendezvous barrier inside the callbacks (both
 //! scripts observe each other mid-callback, impossible under serialization),
-//! guarded on the global rayon pool actually having two workers. Serialization
+//! with explicit expectations in isolated sequential and parallel Cargo builds.
+//! A dedicated one-worker pool also checks the sequential fallback. Serialization
 //! of conflicting types is proved behaviourally (an overlap-detecting critical
 //! section plus a lost-update check) *and* via `Access::conflicts_with`, the
 //! predicate the executor's dependency graph is built from.

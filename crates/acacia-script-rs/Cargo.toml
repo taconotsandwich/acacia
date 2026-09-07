@@ -77,8 +77,7 @@ acacia-binary = { path = "../acacia-binary" }
 # configuration, so that pin runs whether or not `assets` is on.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
-# The parallel-runner tests query the size of the same global rayon pool the
-# schedule executor dispatches on, to guard the real-overlap rendezvous assert.
+# Scheduler tests use dedicated one-worker and two-worker pools.
 rayon = { workspace = true }
 # The deserialize-thunk integration test stages authored `#[field]` values as
 # the TLV wire bytes the runtime actually feeds the thunk, encoded with the same

@@ -220,18 +220,32 @@ fn ecs_package_test_step() -> Step {
     .with_timeout(Duration::from_secs(900))
 }
 
-fn script_rs_package_test_step() -> Step {
+fn script_rs_package_test_step(parallel: bool) -> Step {
+    let (id, label, executor) = if parallel {
+        (
+            "fast.script-rs-parallel-tests",
+            "Rust scripting parallel executor tests",
+            "parallel",
+        )
+    } else {
+        (
+            "fast.script-rs-tests",
+            "Rust scripting sequential executor tests",
+            "sequential",
+        )
+    };
+    let mut args = vec![
+        "test", "-p", "acacia-script-rs", "--lib", "--test", "plugin", "--test", "data_only",
+    ];
+    if parallel {
+        args.extend(["--features", "acacia-ecs/parallel"]);
+    }
+    args.extend(["--", "--include-ignored"]);
     libtest_step(
-        "fast.script-rs-tests",
-        "Rust scripting ordinary tests",
-        vec![
-            "test",
-            "-p",
-            "acacia-script-rs",
-            "--features",
-            "acacia-ecs/parallel",
-        ],
-        LibtestSelection::new(None, false, false).with_package_wide(true),
+        id,
+        label,
+        args,
+        LibtestSelection::new(None, false, false).with_include_ignored(true),
         vec![
             LibtestSuite::new("acacia-script-rs", CargoTestTarget::Lib),
             LibtestSuite::new(
@@ -242,20 +256,25 @@ fn script_rs_package_test_step() -> Step {
                 "acacia-script-rs",
                 CargoTestTarget::IntegrationTest("data_only"),
             ),
-            doc_tests_suite("acacia-script-rs", "acacia_script_rs"),
         ],
     )
-    // This crate links the ECS with `default-features = false` and forwards no
-    // `parallel`, and `acacia-ecs/parallel` is deliberately outside that
-    // crate's defaults, so a bare `-p acacia-script-rs` compiles the sequential
-    // executor. Under it the parallel-runner tests observe two declared nodes
-    // serialize and the real-overlap rendezvous never completes, which is a
-    // property of the command rather than of the code under test. Only
-    // acacia-runtime forwards the switch today, so the step has to name the
-    // dependency feature itself to run these tests in the configuration they
-    // were written against.
+    // Separate Cargo invocations prevent workspace feature unification from
+    // turning the sequential build into another parallel build. The matrix
+    // test asserts this expectation; it never infers it from Rayon's pool size.
+    .with_env("ACACIA_TEST_SCRIPT_EXECUTOR", executor)
     // Concurrent steps share one target directory, so the budget covers
     // queueing on cargo's artifact-directory lock, not the tests.
+    .with_timeout(Duration::from_secs(900))
+}
+
+fn script_rs_doc_test_step() -> Step {
+    libtest_step(
+        "fast.script-rs-doc-tests",
+        "Rust scripting documentation tests",
+        vec!["test", "-p", "acacia-script-rs", "--doc"],
+        LibtestSelection::new(None, false, false),
+        vec![doc_tests_suite("acacia-script-rs", "acacia_script_rs")],
+    )
     .with_timeout(Duration::from_secs(900))
 }
 
