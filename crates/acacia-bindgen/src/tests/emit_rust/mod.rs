@@ -442,6 +442,7 @@ fn terrain_editor_exports_require_the_authoring_feature() {
 fn three_dimensional_render_exports_infer_render3d_package() {
     for name in [
         "acacia_material_get_color",
+        "acacia_project_material_get_slot_count",
         "acacia_mesh_asset_vertex_count",
         "acacia_render_pipeline_get_feature_count",
     ] {
