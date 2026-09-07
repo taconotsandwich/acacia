@@ -86,10 +86,10 @@ pub fn set_presentation_number(
     value: f64,
 ) -> Result<bool, UiCommandError> {
     let node = numeric_of(state, element, UiCommandError::PropertyNotWritable)?;
-    if !value.is_finite() || !(value as f32).is_finite() {
+    if !value.is_finite() {
         return Err(UiCommandError::WrongValueKind);
     }
-    let value = value as f32;
+    let value = value.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
     Ok(set_control_value(state, node, value).is_some())
 }
 

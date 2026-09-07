@@ -52,6 +52,9 @@ pub const SELECTION_MODE_ATTRIBUTE: &str = "selection-mode";
 impl UiSelectionMode {
     /// The selection facet of an authored control or collection view.
     pub fn for_element(tag: &str, mode: Option<&str>, multiple: Option<&str>) -> Self {
+        if tag == "tabs" {
+            return Self::Single;
+        }
         if tag == "select" && multiple.is_some_and(|value| value != "false") {
             return Self::Multiple;
         }
@@ -69,15 +72,6 @@ impl UiSelectionMode {
             Self::None => None,
             Self::Single => Some("single"),
             Self::Multiple => Some("multiple"),
-        }
-    }
-
-    /// The selection offered by an element and its authored mode.
-    pub fn for_element(tag: &str, value: Option<&str>, _multiple: Option<&str>) -> Self {
-        if tag == "tabs" {
-            Self::Single
-        } else {
-            Self::from_authored(value)
         }
     }
 
