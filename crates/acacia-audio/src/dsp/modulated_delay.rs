@@ -1,0 +1,145 @@
+use std::f32::consts::TAU;
+use std::marker::PhantomData;
+
+use super::{
+    clamp_param, defaults, flush_non_finite, input_samples, DspEffect, DspEffectKind, DspParam,
+    MAX_CHANNELS,
+};
+
+pub type Chorus = ModulatedDelay<ChorusMode>;
+pub type Flanger = ModulatedDelay<FlangerMode>;
+
+pub trait DelayMode: Send + 'static {
+    const KIND: DspEffectKind;
+    const PARAMS: &'static [DspParam];
+}
+
+pub struct ChorusMode;
+pub struct FlangerMode;
+
+impl DelayMode for ChorusMode {
+    const KIND: DspEffectKind = DspEffectKind::Chorus;
+    const PARAMS: &'static [DspParam] = &[
+        DspParam::new("rate_hz", 0.01, 10.0, 0.8),
+        DspParam::new("depth_ms", 0.0, 20.0, 5.0),
+        DspParam::new("delay_ms", 1.0, 80.0, 20.0),
+        DspParam::new("feedback", -0.95, 0.95, 0.0),
+        DspParam::new("mix", 0.0, 1.0, 0.5),
+    ];
+}
+
+impl DelayMode for FlangerMode {
+    const KIND: DspEffectKind = DspEffectKind::Flanger;
+    const PARAMS: &'static [DspParam] = &[
+        DspParam::new("rate_hz", 0.01, 10.0, 0.3),
+        DspParam::new("depth_ms", 0.0, 10.0, 2.0),
+        DspParam::new("delay_ms", 0.1, 20.0, 2.5),
+        DspParam::new("feedback", -0.95, 0.95, 0.5),
+        DspParam::new("mix", 0.0, 1.0, 0.5),
+    ];
+}
+
+pub struct ModulatedDelay<M: DelayMode> {
+    values: [f32; 5],
+    lines: Box<[f32]>,
+    capacity: usize,
+    write: usize,
+    phase: f32,
+    sample_rate: u32,
+    mode: PhantomData<M>,
+}
+
+impl<M: DelayMode> ModulatedDelay<M> {
+    pub const RATE_HZ: usize = 0;
+    pub const DEPTH_MS: usize = 1;
+    pub const DELAY_MS: usize = 2;
+    pub const FEEDBACK: usize = 3;
+    pub const MIX: usize = 4;
+    pub const PARAMS: &'static [DspParam] = M::PARAMS;
+
+    pub fn new(channels: usize, sample_rate: u32) -> Self {
+        let capacity = (sample_rate.max(1) as f32 * 0.12).ceil() as usize + 2;
+        Self {
+            values: defaults(M::PARAMS),
+            lines: vec![0.0; channels.clamp(1, MAX_CHANNELS) * capacity].into_boxed_slice(),
+            capacity,
+            write: 0,
+            phase: 0.0,
+            sample_rate: sample_rate.max(1),
+            mode: PhantomData,
+        }
+    }
+}
+
+impl<M: DelayMode> DspEffect for ModulatedDelay<M> {
+    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+        let Some(samples) = input_samples(buffer, frames, channels) else {
+            return;
+        };
+        self.sample_rate = sample_rate.max(1);
+        let rate = self.sample_rate as f32;
+        for frame in samples.chunks_exact_mut(channels) {
+            for (channel, (line, sample)) in self
+                .lines
+                .chunks_exact_mut(self.capacity)
+                .zip(frame.iter_mut())
+                .enumerate()
+            {
+                let lfo = (TAU * (self.phase + channel as f32 * 0.25)).sin();
+                let delay = ((self.values[Self::DELAY_MS] + lfo * self.values[Self::DEPTH_MS])
+                    * rate
+                    * 0.001)
+                    .clamp(1.0, (self.capacity - 2) as f32);
+                let position =
+                    (self.write as f64 - f64::from(delay)).rem_euclid(self.capacity as f64);
+                let index = position.floor() as usize % self.capacity;
+                let fraction = position.fract() as f32;
+                let wet =
+                    line[index] + (line[(index + 1) % self.capacity] - line[index]) * fraction;
+                let next = *sample + wet * self.values[Self::FEEDBACK];
+                line[self.write] = if next.is_finite() { next } else { 0.0 };
+                *sample += (wet - *sample) * self.values[Self::MIX];
+            }
+            self.write = (self.write + 1) % self.capacity;
+            self.phase = (self.phase + self.values[Self::RATE_HZ] / rate).fract();
+        }
+        flush_non_finite(samples);
+    }
+
+    fn reset(&mut self) {
+        self.lines.fill(0.0);
+        self.write = 0;
+        self.phase = 0.0;
+    }
+    fn tail_samples(&self) -> usize {
+        if self.values[Self::MIX] == 0.0 {
+            return 0;
+        }
+        let feedback = self.values[Self::FEEDBACK].abs();
+        let repeats = if feedback == 0.0 {
+            1.0
+        } else {
+            (-3.0 / feedback.log10()).ceil()
+        };
+        self.capacity.saturating_mul(repeats as usize)
+    }
+    fn set_param(&mut self, index: usize, value: f32) -> bool {
+        let Some(value) = clamp_param(M::PARAMS, index, value) else {
+            return false;
+        };
+        self.values[index] = value;
+        true
+    }
+    fn param(&self, index: usize) -> Option<f32> {
+        self.values.get(index).copied()
+    }
+    fn params(&self) -> &'static [DspParam] {
+        M::PARAMS
+    }
+    fn name(&self) -> &'static str {
+        M::KIND.name()
+    }
+    fn kind(&self) -> DspEffectKind {
+        M::KIND
+    }
+}

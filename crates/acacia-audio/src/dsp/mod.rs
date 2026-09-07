@@ -3,22 +3,36 @@
 //! and the helpers the effects build on.
 
 pub mod biquad;
+pub mod bitcrusher;
 pub mod config;
 #[cfg(feature = "convolution")]
 pub mod convolution;
 pub mod delay;
+pub mod distortion;
 pub mod dynamics;
+pub mod eq;
 pub mod gain_pan;
+pub mod modulated_delay;
+pub mod phaser;
+pub mod pitch_shift;
 pub mod reverb;
+pub mod tremolo;
 
 pub use biquad::{BandPass, HighPass, HighShelf, LowPass, LowShelf, Notch, Peaking};
+pub use bitcrusher::Bitcrusher;
 pub use config::DspEffectConfig;
 #[cfg(feature = "convolution")]
 pub use convolution::ConvolutionReverb;
 pub use delay::Delay;
+pub use distortion::Distortion;
 pub use dynamics::{Compressor, Gate, Limiter};
+pub use eq::Eq;
 pub use gain_pan::{Gain, Pan};
+pub use modulated_delay::{Chorus, Flanger};
+pub use phaser::Phaser;
+pub use pitch_shift::PitchShift;
 pub use reverb::Reverb;
+pub use tremolo::Tremolo;
 
 /// The most channels an effect keeps per-channel state for. Channels beyond
 /// it pass through untouched.

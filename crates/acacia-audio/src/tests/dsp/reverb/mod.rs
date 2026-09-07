@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_allocations;
+use crate::test_allocation::measure_memory_operations;
 
 const SAMPLE_RATE: u32 = 48_000;
 
@@ -66,10 +66,11 @@ fn ten_seconds_of_white_noise_remain_finite() {
 fn process_does_not_allocate() {
     let mut effect = Reverb::new(2, SAMPLE_RATE);
     let mut buffer = [0.25; 512];
-    let allocations = measure_allocations(|| {
+    let operations = measure_memory_operations(|| {
         effect.process(&mut buffer, 256, 2, SAMPLE_RATE);
     });
-    assert_eq!(allocations, 0);
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
 }
 
 #[test]

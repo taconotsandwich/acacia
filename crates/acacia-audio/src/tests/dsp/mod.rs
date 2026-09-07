@@ -1,5 +1,7 @@
 use super::*;
-use crate::test_allocation::measure_allocations;
+use crate::test_allocation::measure_memory_operations;
+
+mod additional;
 
 const SAMPLE_RATE: u32 = 48_000;
 const CHANNELS: usize = 2;
@@ -19,6 +21,14 @@ const CONFIG_TAGS: &[&str] = &[
     "Limiter",
     "Gate",
     "Reverb",
+    "Chorus",
+    "Flanger",
+    "Phaser",
+    "Tremolo",
+    "Distortion",
+    "Bitcrusher",
+    "Eq",
+    "PitchShift",
 ];
 
 fn default_effects() -> Vec<Box<dyn DspEffect>> {
@@ -169,10 +179,11 @@ fn every_effect_processes_without_allocating() {
     for mut effect in default_effects() {
         let mut buffer = [0.25; FRAMES * CHANNELS];
         effect.reset();
-        let allocations = measure_allocations(|| {
+        let operations = measure_memory_operations(|| {
             effect.process(&mut buffer, FRAMES, CHANNELS, SAMPLE_RATE);
         });
-        assert_eq!(allocations, 0, "{} allocated", effect.name());
+        assert_eq!(operations.allocations, 0, "{} allocated", effect.name());
+        assert_eq!(operations.deallocations, 0, "{} deallocated", effect.name());
     }
 }
 

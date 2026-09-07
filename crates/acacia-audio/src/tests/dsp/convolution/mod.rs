@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use proptest::test_runner::{Config, RngSeed, TestRunner};
 
 use super::*;
-use crate::test_allocation::measure_allocations;
+use crate::test_allocation::measure_memory_operations;
 
 const SAMPLE_RATE: u32 = 48_000;
 const TOLERANCE: f32 = 1e-4;
@@ -132,11 +132,12 @@ fn process_is_allocation_free_for_full_and_partial_blocks() {
     let mut full_block = [0.5; 256];
     let mut partial_block = [0.25; 66];
 
-    let allocations = measure_allocations(|| {
+    let operations = measure_memory_operations(|| {
         effect.process(&mut full_block, 128, 2, SAMPLE_RATE);
         effect.process(&mut partial_block, 33, 2, SAMPLE_RATE);
     });
-    assert_eq!(allocations, 0);
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
 }
 
 #[test]

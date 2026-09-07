@@ -1,0 +1,70 @@
+use super::{
+    clamp_param, db_to_gain, defaults, flush_non_finite, input_samples, DspEffect, DspEffectKind,
+    DspParam,
+};
+
+pub struct Distortion {
+    values: [f32; 3],
+}
+
+impl Distortion {
+    pub const DRIVE_DB: usize = 0;
+    pub const MIX: usize = 1;
+    pub const OUTPUT_DB: usize = 2;
+    pub const PARAMS: &'static [DspParam] = &[
+        DspParam::new("drive_db", 0.0, 36.0, 12.0),
+        DspParam::new("mix", 0.0, 1.0, 1.0),
+        DspParam::new("output_db", -80.0, 12.0, -6.0),
+    ];
+    pub fn new() -> Self {
+        Self {
+            values: defaults(Self::PARAMS),
+        }
+    }
+}
+
+impl Default for Distortion {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DspEffect for Distortion {
+    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _sample_rate: u32) {
+        let Some(samples) = input_samples(buffer, frames, channels) else {
+            return;
+        };
+        let drive = db_to_gain(self.values[Self::DRIVE_DB]);
+        let normalize = drive.tanh();
+        let output = db_to_gain(self.values[Self::OUTPUT_DB]);
+        for sample in samples.iter_mut() {
+            let wet = (*sample * drive).tanh() / normalize;
+            *sample =
+                (*sample * (1.0 - self.values[Self::MIX]) + wet * self.values[Self::MIX]) * output;
+        }
+        flush_non_finite(samples);
+    }
+    fn reset(&mut self) {}
+    fn tail_samples(&self) -> usize {
+        0
+    }
+    fn set_param(&mut self, index: usize, value: f32) -> bool {
+        let Some(value) = clamp_param(Self::PARAMS, index, value) else {
+            return false;
+        };
+        self.values[index] = value;
+        true
+    }
+    fn param(&self, index: usize) -> Option<f32> {
+        self.values.get(index).copied()
+    }
+    fn params(&self) -> &'static [DspParam] {
+        Self::PARAMS
+    }
+    fn name(&self) -> &'static str {
+        DspEffectKind::Distortion.name()
+    }
+    fn kind(&self) -> DspEffectKind {
+        DspEffectKind::Distortion
+    }
+}

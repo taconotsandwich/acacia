@@ -8,167 +8,14 @@ use crate::AudioError;
 #[cfg(feature = "convolution")]
 use super::ConvolutionReverb;
 use super::{
-    BandPass, Compressor, Delay, DspEffect, DspEffectKind, Gain, Gate, HighPass, HighShelf,
-    Limiter, LowPass, LowShelf, Notch, Pan, Peaking, Reverb,
+    BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DspEffectKind, Eq,
+    Flanger, Gain, Gate, HighPass, HighShelf, Limiter, LowPass, LowShelf, Notch, Pan, Peaking,
+    Phaser, PitchShift, Reverb, Tremolo,
 };
 
-fn low_pass_cutoff_default() -> f32 {
-    LowPass::PARAMS[LowPass::CUTOFF].default
-}
-
-fn high_pass_cutoff_default() -> f32 {
-    HighPass::PARAMS[HighPass::CUTOFF].default
-}
-
-fn band_pass_cutoff_default() -> f32 {
-    BandPass::PARAMS[BandPass::CUTOFF].default
-}
-
-fn notch_cutoff_default() -> f32 {
-    Notch::PARAMS[Notch::CUTOFF].default
-}
-
-fn low_shelf_cutoff_default() -> f32 {
-    LowShelf::PARAMS[LowShelf::CUTOFF].default
-}
-
-fn high_shelf_cutoff_default() -> f32 {
-    HighShelf::PARAMS[HighShelf::CUTOFF].default
-}
-
-fn peaking_cutoff_default() -> f32 {
-    Peaking::PARAMS[Peaking::CUTOFF].default
-}
-
-fn low_pass_q_default() -> f32 {
-    LowPass::PARAMS[LowPass::Q].default
-}
-
-fn high_pass_q_default() -> f32 {
-    HighPass::PARAMS[HighPass::Q].default
-}
-
-fn band_pass_q_default() -> f32 {
-    BandPass::PARAMS[BandPass::Q].default
-}
-
-fn notch_q_default() -> f32 {
-    Notch::PARAMS[Notch::Q].default
-}
-
-fn peaking_q_default() -> f32 {
-    Peaking::PARAMS[Peaking::Q].default
-}
-
-fn gain_db_default() -> f32 {
-    Gain::PARAMS[Gain::GAIN_DB].default
-}
-
-fn low_shelf_gain_default() -> f32 {
-    LowShelf::PARAMS[LowShelf::GAIN_DB].default
-}
-
-fn high_shelf_gain_default() -> f32 {
-    HighShelf::PARAMS[HighShelf::GAIN_DB].default
-}
-
-fn peaking_gain_default() -> f32 {
-    Peaking::PARAMS[Peaking::GAIN_DB].default
-}
-
-fn pan_default() -> f32 {
-    Pan::PARAMS[Pan::PAN].default
-}
-
-fn delay_time_default() -> f32 {
-    Delay::PARAMS[Delay::TIME_MS].default
-}
-
-fn delay_feedback_default() -> f32 {
-    Delay::PARAMS[Delay::FEEDBACK].default
-}
-
-fn delay_mix_default() -> f32 {
-    Delay::PARAMS[Delay::MIX].default
-}
-
-fn compressor_threshold_default() -> f32 {
-    Compressor::PARAMS[Compressor::THRESHOLD_DB].default
-}
-
-fn compressor_ratio_default() -> f32 {
-    Compressor::PARAMS[Compressor::RATIO].default
-}
-
-fn compressor_attack_default() -> f32 {
-    Compressor::PARAMS[Compressor::ATTACK_MS].default
-}
-
-fn compressor_release_default() -> f32 {
-    Compressor::PARAMS[Compressor::RELEASE_MS].default
-}
-
-fn compressor_makeup_default() -> f32 {
-    Compressor::PARAMS[Compressor::MAKEUP_DB].default
-}
-
-fn limiter_ceiling_default() -> f32 {
-    Limiter::PARAMS[Limiter::CEILING_DB].default
-}
-
-fn limiter_lookahead_default() -> f32 {
-    Limiter::PARAMS[Limiter::LOOKAHEAD_MS].default
-}
-
-fn limiter_release_default() -> f32 {
-    Limiter::PARAMS[Limiter::RELEASE_MS].default
-}
-
-fn gate_threshold_default() -> f32 {
-    Gate::PARAMS[Gate::THRESHOLD_DB].default
-}
-
-fn gate_attack_default() -> f32 {
-    Gate::PARAMS[Gate::ATTACK_MS].default
-}
-
-fn gate_release_default() -> f32 {
-    Gate::PARAMS[Gate::RELEASE_MS].default
-}
-
-fn gate_hold_default() -> f32 {
-    Gate::PARAMS[Gate::HOLD_MS].default
-}
-
-fn reverb_room_size_default() -> f32 {
-    Reverb::PARAMS[Reverb::ROOM_SIZE].default
-}
-
-fn reverb_damping_default() -> f32 {
-    Reverb::PARAMS[Reverb::DAMPING].default
-}
-
-fn reverb_pre_delay_default() -> f32 {
-    Reverb::PARAMS[Reverb::PRE_DELAY_MS].default
-}
-
-fn reverb_mix_default() -> f32 {
-    Reverb::PARAMS[Reverb::MIX].default
-}
-
-fn reverb_decay_default() -> f32 {
-    Reverb::PARAMS[Reverb::DECAY_SECONDS].default
-}
-
-#[cfg(feature = "convolution")]
-fn convolution_mix_default() -> f32 {
-    ConvolutionReverb::PARAMS[ConvolutionReverb::MIX].default
-}
-
-#[cfg(feature = "convolution")]
-fn convolution_gain_default() -> f32 {
-    ConvolutionReverb::PARAMS[ConvolutionReverb::GAIN_DB].default
-}
+mod defaults;
+use defaults::*;
+mod build;
 
 fn configured<E: DspEffect>(mut effect: E, values: &[f32]) -> Box<dyn DspEffect> {
     for (index, value) in values.iter().copied().enumerate() {
@@ -286,6 +133,90 @@ pub enum DspEffectConfig {
         #[serde(default = "reverb_decay_default")]
         decay_seconds: f32,
     },
+    Chorus {
+        #[serde(default = "chorus_rate_hz_default")]
+        rate_hz: f32,
+        #[serde(default = "chorus_depth_ms_default")]
+        depth_ms: f32,
+        #[serde(default = "chorus_delay_ms_default")]
+        delay_ms: f32,
+        #[serde(default = "chorus_feedback_default")]
+        feedback: f32,
+        #[serde(default = "chorus_mix_default")]
+        mix: f32,
+    },
+    Flanger {
+        #[serde(default = "flanger_rate_hz_default")]
+        rate_hz: f32,
+        #[serde(default = "flanger_depth_ms_default")]
+        depth_ms: f32,
+        #[serde(default = "flanger_delay_ms_default")]
+        delay_ms: f32,
+        #[serde(default = "flanger_feedback_default")]
+        feedback: f32,
+        #[serde(default = "flanger_mix_default")]
+        mix: f32,
+    },
+    Phaser {
+        #[serde(default = "phaser_rate_hz_default")]
+        rate_hz: f32,
+        #[serde(default = "phaser_low_hz_default")]
+        low_hz: f32,
+        #[serde(default = "phaser_high_hz_default")]
+        high_hz: f32,
+        #[serde(default = "phaser_feedback_default")]
+        feedback: f32,
+        #[serde(default = "phaser_mix_default")]
+        mix: f32,
+    },
+    Tremolo {
+        #[serde(default = "tremolo_rate_hz_default")]
+        rate_hz: f32,
+        #[serde(default = "tremolo_depth_default")]
+        depth: f32,
+    },
+    Distortion {
+        #[serde(default = "distortion_drive_db_default")]
+        drive_db: f32,
+        #[serde(default = "distortion_mix_default")]
+        mix: f32,
+        #[serde(default = "distortion_output_db_default")]
+        output_db: f32,
+    },
+    Bitcrusher {
+        #[serde(default = "bitcrusher_bits_default")]
+        bits: f32,
+        #[serde(default = "bitcrusher_downsample_default")]
+        downsample: f32,
+        #[serde(default = "bitcrusher_mix_default")]
+        mix: f32,
+    },
+    Eq {
+        #[serde(default = "eq_low_frequency_default")]
+        low_frequency: f32,
+        #[serde(default = "eq_low_q_default")]
+        low_q: f32,
+        #[serde(default = "eq_low_gain_db_default")]
+        low_gain_db: f32,
+        #[serde(default = "eq_low_mid_frequency_default")]
+        low_mid_frequency: f32,
+        #[serde(default = "eq_low_mid_q_default")]
+        low_mid_q: f32,
+        #[serde(default = "eq_low_mid_gain_db_default")]
+        low_mid_gain_db: f32,
+        #[serde(default = "eq_high_mid_frequency_default")]
+        high_mid_frequency: f32,
+        #[serde(default = "eq_high_mid_q_default")]
+        high_mid_q: f32,
+        #[serde(default = "eq_high_mid_gain_db_default")]
+        high_mid_gain_db: f32,
+        #[serde(default = "eq_high_frequency_default")]
+        high_frequency: f32,
+        #[serde(default = "eq_high_q_default")]
+        high_q: f32,
+        #[serde(default = "eq_high_gain_db_default")]
+        high_gain_db: f32,
+    },
     #[cfg(feature = "convolution")]
     ConvolutionReverb {
         ir: String,
@@ -293,6 +224,12 @@ pub enum DspEffectConfig {
         mix: f32,
         #[serde(default = "convolution_gain_default")]
         gain_db: f32,
+    },
+    PitchShift {
+        #[serde(default = "pitch_semitones_default")]
+        semitones: f32,
+        #[serde(default = "pitch_mix_default")]
+        mix: f32,
     },
 }
 
@@ -313,112 +250,17 @@ impl DspEffectConfig {
             Self::Limiter { .. } => DspEffectKind::Limiter,
             Self::Gate { .. } => DspEffectKind::Gate,
             Self::Reverb { .. } => DspEffectKind::Reverb,
+            Self::PitchShift { .. } => DspEffectKind::PitchShift,
+            Self::Chorus { .. } => DspEffectKind::Chorus,
+            Self::Flanger { .. } => DspEffectKind::Flanger,
+            Self::Phaser { .. } => DspEffectKind::Phaser,
+            Self::Tremolo { .. } => DspEffectKind::Tremolo,
+            Self::Distortion { .. } => DspEffectKind::Distortion,
+            Self::Bitcrusher { .. } => DspEffectKind::Bitcrusher,
+            Self::Eq { .. } => DspEffectKind::Eq,
             #[cfg(feature = "convolution")]
             Self::ConvolutionReverb { .. } => DspEffectKind::ConvolutionReverb,
         }
-    }
-
-    pub fn build(
-        &self,
-        _max_frames: usize,
-        channels: usize,
-        sample_rate: u32,
-    ) -> Box<dyn DspEffect> {
-        match self {
-            Self::LowPass { cutoff, q } => configured(LowPass::new(sample_rate), &[*cutoff, *q]),
-            Self::HighPass { cutoff, q } => configured(HighPass::new(sample_rate), &[*cutoff, *q]),
-            Self::BandPass { cutoff, q } => configured(BandPass::new(sample_rate), &[*cutoff, *q]),
-            Self::Notch { cutoff, q } => configured(Notch::new(sample_rate), &[*cutoff, *q]),
-            Self::LowShelf { cutoff, gain_db } => {
-                configured(LowShelf::new(sample_rate), &[*cutoff, *gain_db])
-            }
-            Self::HighShelf { cutoff, gain_db } => {
-                configured(HighShelf::new(sample_rate), &[*cutoff, *gain_db])
-            }
-            Self::Peaking { cutoff, q, gain_db } => {
-                configured(Peaking::new(sample_rate), &[*cutoff, *q, *gain_db])
-            }
-            Self::Gain { gain_db } => configured(Gain::new(), &[*gain_db]),
-            Self::Pan { pan } => configured(Pan::new(), &[*pan]),
-            Self::Delay {
-                time_ms,
-                feedback,
-                mix,
-            } => configured(
-                Delay::new(channels, sample_rate),
-                &[*time_ms, *feedback, *mix],
-            ),
-            Self::Compressor {
-                threshold_db,
-                ratio,
-                attack_ms,
-                release_ms,
-                makeup_db,
-            } => configured(
-                Compressor::new(sample_rate),
-                &[*threshold_db, *ratio, *attack_ms, *release_ms, *makeup_db],
-            ),
-            Self::Limiter {
-                ceiling_db,
-                lookahead_ms,
-                release_ms,
-            } => configured(
-                Limiter::new(channels, sample_rate),
-                &[*ceiling_db, *lookahead_ms, *release_ms],
-            ),
-            Self::Gate {
-                threshold_db,
-                attack_ms,
-                release_ms,
-                hold_ms,
-            } => configured(
-                Gate::new(sample_rate),
-                &[*threshold_db, *attack_ms, *release_ms, *hold_ms],
-            ),
-            Self::Reverb {
-                room_size,
-                damping,
-                pre_delay_ms,
-                mix,
-                decay_seconds,
-            } => configured(
-                Reverb::new(channels, sample_rate),
-                &[*room_size, *damping, *pre_delay_ms, *mix, *decay_seconds],
-            ),
-            #[cfg(feature = "convolution")]
-            Self::ConvolutionReverb { mix, gain_db, .. } => configured(
-                ConvolutionReverb::new(_max_frames, channels),
-                &[*mix, *gain_db],
-            ),
-        }
-    }
-
-    /// Builds with an already buffered impulse response. A failed or missing
-    /// IR leaves the returned convolution effect empty and therefore exactly
-    /// pass-through while the caller receives the diagnostic to surface.
-    #[cfg(feature = "convolution")]
-    pub fn build_with_ir(
-        &self,
-        max_frames: usize,
-        channels: usize,
-        sample_rate: u32,
-        impulse_response: Option<(&[f32], usize)>,
-    ) -> (Box<dyn DspEffect>, Option<AudioError>) {
-        let Self::ConvolutionReverb { ir, mix, gain_db } = self else {
-            return (self.build(max_frames, channels, sample_rate), None);
-        };
-
-        let mut effect = ConvolutionReverb::new(max_frames, channels);
-        let configured_mix = effect.set_param(ConvolutionReverb::MIX, *mix);
-        let configured_gain = effect.set_param(ConvolutionReverb::GAIN_DB, *gain_db);
-        debug_assert!(configured_mix && configured_gain);
-        let error = match impulse_response {
-            Some((samples, ir_channels)) => effect.set_impulse_response(samples, ir_channels).err(),
-            None => Some(AudioError::Decode(format!(
-                "convolution impulse response asset `{ir}` was not resolved"
-            ))),
-        };
-        (Box::new(effect), error)
     }
 }
 
