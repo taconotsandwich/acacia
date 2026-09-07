@@ -10,9 +10,7 @@ pub mod snapshot;
 pub mod timeline;
 
 pub use automation::{Automation, AutomationTarget};
-pub use definition::{
-    AudioEventDefinition, AudioEventLoader, FadeShapeSpec, FadeSpec, StealingMode,
-};
+pub use definition::{AudioEventDefinition, AudioEventLoader, StealingMode};
 pub use instrument::{Instrument, SelectionMode};
 pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind};
 pub use snapshot::{
@@ -29,6 +27,9 @@ fn nested_field(prefix: &str, result: Result<(), AudioError>) -> Result<(), Audi
     result.map_err(|error| match error {
         AudioError::InvalidEvent(message) => {
             AudioError::InvalidEvent(format!("{prefix}.{message}"))
+        }
+        AudioError::InvalidParameter { name, reason } => {
+            AudioError::InvalidEvent(format!("{prefix}.{name}: {reason}"))
         }
         other => other,
     })

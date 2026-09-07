@@ -1,20 +1,33 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum FadeShape {
+    #[default]
     Linear,
     EaseIn,
     EaseOut,
     SCurve,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Fade {
     pub seconds: f32,
     pub shape: FadeShape,
 }
 
 impl Fade {
+    pub fn validate(self) -> Result<(), crate::AudioError> {
+        if self.seconds.is_finite() && self.seconds >= 0.0 {
+            Ok(())
+        } else {
+            Err(crate::AudioError::InvalidParameter {
+                name: "seconds",
+                reason: "must be finite and non-negative",
+            })
+        }
+    }
     pub const NONE: Self = Self {
         seconds: 0.0,
         shape: FadeShape::Linear,

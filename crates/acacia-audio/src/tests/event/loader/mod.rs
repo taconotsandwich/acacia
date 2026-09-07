@@ -21,8 +21,8 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: FadeSpec::default(),
-        fade_out: FadeSpec::default(),
+        fade_in: crate::Fade::default(),
+        fade_out: crate::Fade::default(),
     };
     let snapshot = SnapshotData {
         name: "Pause".to_string(),

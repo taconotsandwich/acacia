@@ -72,10 +72,10 @@ fn footstep_event() -> AudioEventDefinition {
             }],
             loop_region: None,
         },
-        fade_in: FadeSpec::default(),
-        fade_out: FadeSpec {
+        fade_in: crate::Fade::default(),
+        fade_out: crate::Fade {
             seconds: 0.1,
-            shape: FadeShapeSpec::EaseOut,
+            shape: crate::FadeShape::EaseOut,
         },
     }
 }
@@ -111,8 +111,8 @@ fn optional_sections_default_when_absent() {
     assert!(definition.parameters.is_empty());
     assert!(definition.automation.is_empty());
     assert_eq!(definition.timeline, Timeline::default());
-    assert_eq!(definition.fade_in, FadeSpec::default());
-    assert_eq!(definition.fade_out, FadeSpec::default());
+    assert_eq!(definition.fade_in, crate::Fade::default());
+    assert_eq!(definition.fade_out, crate::Fade::default());
 }
 
 #[test]

@@ -10,6 +10,7 @@ use crate::event::instrument::Instrument;
 use crate::event::nested_field;
 use crate::event::parameter::{BuiltinParameter, ParameterDefinition};
 use crate::event::timeline::Timeline;
+use crate::Fade;
 
 /// Which playing instance yields when an event is at `max_instances`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,37 +19,6 @@ pub enum StealingMode {
     Oldest,
     Quietest,
     None,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum FadeShapeSpec {
-    #[default]
-    Linear,
-    EaseIn,
-    EaseOut,
-    SCurve,
-}
-
-/// Authored fade; instances turn it into the mixer's fade when they start
-/// or stop.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct FadeSpec {
-    pub seconds: f32,
-    pub shape: FadeShapeSpec,
-}
-
-impl FadeSpec {
-    fn validate(&self) -> Result<(), AudioError> {
-        if !(self.seconds.is_finite() && self.seconds >= 0.0) {
-            return Err(AudioError::InvalidEvent(format!(
-                "seconds: {} must be finite and non-negative",
-                self.seconds
-            )));
-        }
-        Ok(())
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -67,9 +37,9 @@ pub struct AudioEventDefinition {
     #[serde(default)]
     pub timeline: Timeline,
     #[serde(default)]
-    pub fade_in: FadeSpec,
+    pub fade_in: Fade,
     #[serde(default)]
-    pub fade_out: FadeSpec,
+    pub fade_out: Fade,
 }
 
 impl Resource for AudioEventDefinition {}

@@ -90,11 +90,11 @@ AudioEventDefinition {
         ],
         loop_region: None,
     },
-    fade_in: FadeSpec {
+    fade_in: Fade {
         seconds: 0.0,
         shape: Linear,
     },
-    fade_out: FadeSpec {
+    fade_out: Fade {
         seconds: 0.1,
         shape: EaseOut,
     },
