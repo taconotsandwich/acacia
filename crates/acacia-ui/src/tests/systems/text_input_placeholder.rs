@@ -349,3 +349,51 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
     );
     assert!(glyphs.iter().all(is_muted));
 }
+
+#[test]
+fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
+    use acacia_loader::{AssetError, Bytes, Handle, HandleState};
+    for terminal in [
+        HandleState::Loaded,
+        HandleState::Failed,
+        HandleState::Missing,
+    ] {
+        let (mut world, entity) = input_canvas(PLACEHOLDER_DOC, 300, 100);
+        let input = node_index(&world, entity, "#f");
+        let handle = Handle::<Bytes>::new(acacia_core::AssetId::new());
+        let mut fonts = UiFontAssets::new();
+        fonts.catalog_scanned = true;
+        fonts.handles.insert(handle.id(), handle.clone());
+        world.insert_resource(AssetServer::new());
+        world.insert_resource(fonts);
+        ui_font_asset_sync_system(&mut world);
+        assert!(handle.set_loading());
+        ui_font_asset_sync_system(&mut world);
+        placeholder_frame(&mut world);
+        assert!(canvas(&world, entity).shaped_text.contains_key(&input));
+        let faces = world.get_resource::<FontSystem>().unwrap().face_count();
+
+        let settled = match terminal {
+            HandleState::Loaded => handle.set_loaded(Bytes { bytes: Vec::new() }),
+            HandleState::Failed => handle.set_failed(std::sync::Arc::new(AssetError::Deserialize(
+                "invalid font".into(),
+            ))),
+            HandleState::Missing => handle.set_missing(),
+            _ => unreachable!(),
+        };
+        assert!(settled);
+        ui_font_asset_sync_system(&mut world);
+        assert_eq!(
+            world.get_resource::<FontSystem>().unwrap().face_count(),
+            faces
+        );
+        assert!(
+            !canvas(&world, entity).shaped_text.contains_key(&input),
+            "terminal font loads must retry diagnostics even without a new face"
+        );
+        assert!(canvas(&world, entity).measure_cache.is_empty());
+        placeholder_frame(&mut world);
+        assert_eq!(derived_text(&world, entity, input).as_deref(), Some("NAME"));
+        assert!(!node_glyphs(&world, entity, input).is_empty());
+    }
+}

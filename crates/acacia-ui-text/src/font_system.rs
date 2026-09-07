@@ -97,6 +97,7 @@ impl FaceStyles {
 
 pub struct FontSystem {
     inner: cosmic_text::FontSystem,
+    pending_fonts: bool,
     reported_missing_glyphs: HashSet<(cosmic_text::fontdb::ID, String)>,
     reported_missing_styles: HashSet<(String, FontStyle)>,
 }
@@ -120,6 +121,7 @@ impl FontSystem {
         let locale = String::from("en-US");
         Self {
             inner: cosmic_text::FontSystem::new_with_locale_and_db(locale, db),
+            pending_fonts: false,
             reported_missing_glyphs: HashSet::new(),
             reported_missing_styles: HashSet::new(),
         }
@@ -131,6 +133,13 @@ impl FontSystem {
 
     pub fn inner_mut(&mut self) -> &mut cosmic_text::FontSystem {
         &mut self.inner
+    }
+
+    /// Returns true when pending font loads settle and cached diagnostics need reevaluation.
+    pub fn set_pending_fonts(&mut self, pending: bool) -> bool {
+        let settled = self.pending_fonts && !pending;
+        self.pending_fonts = pending;
+        settled
     }
 
     pub fn register_font_data(&mut self, data: Vec<u8>) -> bool {
@@ -236,6 +245,9 @@ impl FontSystem {
         used: FontStyle,
         synthesized: bool,
     ) {
+        if self.pending_fonts {
+            return;
+        }
         let key = (family.to_owned(), requested);
         if self.reported_missing_styles.contains(&key)
             || self.reported_missing_styles.len() >= MAX_MISSING_STYLE_DIAGNOSTICS
@@ -269,6 +281,9 @@ impl FontSystem {
     }
 
     pub(crate) fn report_missing_glyph(&mut self, font_id: cosmic_text::fontdb::ID, cluster: &str) {
+        if self.pending_fonts {
+            return;
+        }
         let key = (font_id, cluster.to_owned());
         if self.reported_missing_glyphs.contains(&key)
             || self.reported_missing_glyphs.len() >= MAX_MISSING_GLYPH_DIAGNOSTICS

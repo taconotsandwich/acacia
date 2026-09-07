@@ -17,7 +17,7 @@ const MIN_TARGET_SCALE: f32 = 0.0001;
 // ---------------------------------------------------------------------------
 
 pub fn ui_font_asset_sync_system(world: &mut World) {
-    let loaded_fonts = {
+    let (loaded_fonts, pending_fonts) = {
         let resources = world.resources();
         let Some(server) = resources.borrow::<AssetServer>() else {
             return;
@@ -38,28 +38,34 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
         }
 
         let mut loaded = Vec::new();
+        let mut pending = false;
         for (id, handle) in font_assets.handles.iter() {
-            if font_assets.registered.contains_key(id) || handle.state() != HandleState::Loaded {
+            if font_assets.registered.contains_key(id) {
                 continue;
             }
+            match handle.state() {
+                HandleState::NotLoaded | HandleState::Loading => {
+                    pending = true;
+                    continue;
+                }
+                HandleState::Failed | HandleState::Missing => continue,
+                HandleState::Loaded => {}
+            }
             let Some(asset) = handle.get() else {
+                pending = true;
                 continue;
             };
             font_assets.registered.insert(*id, true);
             loaded.push(asset.bytes.clone());
         }
-        loaded
+        (loaded, pending)
     };
-
-    if loaded_fonts.is_empty() {
-        return;
-    }
 
     let Some(font_system) = world.get_resource_mut::<FontSystem>() else {
         return;
     };
 
-    let mut changed = false;
+    let mut changed = font_system.set_pending_fonts(pending_fonts);
     for bytes in loaded_fonts {
         changed |= font_system.register_font_data(bytes);
     }

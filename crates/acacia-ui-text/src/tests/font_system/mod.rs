@@ -102,6 +102,13 @@ fn a_family_drawn_in_the_requested_slant_is_set_in_it_and_reported_nowhere() {
 #[test]
 fn a_slant_no_face_is_drawn_in_is_synthesized_and_reported_once() {
     let mut fs = FontSystem::new();
+    fs.set_pending_fonts(true);
+    assert_eq!(
+        fs.select_style(Some("JetBrains Mono"), FontStyle::Italic),
+        FontStyle::Italic
+    );
+    assert_eq!(fs.reported_missing_style_count(), 0);
+    assert!(fs.set_pending_fonts(false));
 
     // The embedded family ships one upright face, so nothing in it answers a
     // slanted request and the request stands: the shaper skews the upright

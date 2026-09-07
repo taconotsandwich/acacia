@@ -154,6 +154,14 @@ fn shaping_reports_exhausted_font_fallback_once_per_cluster() {
     let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
 
     let text = "\u{10ffff}";
+    fs.set_pending_fonts(true);
+    let pending = shaper.shape(&mut fs, &verbatim(text), TextAttributes::default(), 500.0);
+    assert!(
+        !pending.lines.is_empty(),
+        "pending fonts must not block shaping"
+    );
+    assert_eq!(fs.reported_missing_glyph_count(), 0);
+    assert!(fs.set_pending_fonts(false));
     let first = shaper.shape(&mut fs, &verbatim(text), TextAttributes::default(), 500.0);
     assert!(first
         .lines
