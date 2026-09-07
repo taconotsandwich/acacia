@@ -156,6 +156,7 @@ fn build_output_attempt(
     );
     let clock = mixer.clock_handle();
     let mut active_generation = 0;
+    let mut pending_command = None;
 
     let stream = device.build_output_stream(
         stream_config,
@@ -169,6 +170,7 @@ fn build_output_attempt(
                 &command_rx,
                 &runtime_control,
                 &mut active_generation,
+                &mut pending_command,
             );
 
             let frames = data.len() / channels;
@@ -213,17 +215,31 @@ fn drain_runtime_commands(
     command_rx: &Receiver<RuntimeAudioCommand>,
     runtime_control: &AudioRuntimeControl,
     active_generation: &mut u64,
+    pending_command: &mut Option<RuntimeAudioCommand>,
 ) {
     synchronize_runtime_generation(mixer, runtime_control, active_generation);
     for _ in 0..MAX_COMMANDS_PER_CALLBACK {
-        let Ok(queued) = command_rx.try_recv() else {
+        if !mixer.can_accept_command() {
+            break;
+        }
+        let Some(queued) = pending_command
+            .take()
+            .or_else(|| command_rx.try_recv().ok())
+        else {
             break;
         };
         synchronize_runtime_generation(mixer, runtime_control, active_generation);
-        if queued.generation == *active_generation {
-            mixer.apply_command(queued.command);
+        let result = if queued.generation == *active_generation {
+            mixer.apply_command(queued.command)
         } else {
-            mixer.reclaim_command(queued.command);
+            mixer.reclaim_command(queued.command)
+        };
+        if let Err(command) = result {
+            *pending_command = Some(RuntimeAudioCommand {
+                generation: queued.generation,
+                command,
+            });
+            break;
         }
     }
     synchronize_runtime_generation(mixer, runtime_control, active_generation);

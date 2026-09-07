@@ -33,8 +33,8 @@ fn fixed_capacity_voice(
 fn voice_table_rejects_equal_priority_and_counts_it() {
     let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
 
-    mixer.apply_command(fixed_capacity_voice(1, 100, None, 48_000, 1, 1.0));
-    mixer.apply_command(fixed_capacity_voice(2, 100, None, 48_000, 1, 1.0));
+    mixer.apply_command(fixed_capacity_voice(1, 100, None, 48_000, 1, 1.0)).unwrap();
+    mixer.apply_command(fixed_capacity_voice(2, 100, None, 48_000, 1, 1.0)).unwrap();
 
     assert_eq!(mixer.active_voices.len(), 1);
     assert!(mixer.active_voices.contains_key(&VoiceId(1)));
@@ -47,8 +47,8 @@ fn voice_table_rejects_equal_priority_and_counts_it() {
 fn voice_table_evicts_only_for_strictly_higher_priority() {
     let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
 
-    mixer.apply_command(fixed_capacity_voice(1, 100, None, 48_000, 1, 1.0));
-    mixer.apply_command(fixed_capacity_voice(2, 101, None, 48_000, 1, 1.0));
+    mixer.apply_command(fixed_capacity_voice(1, 100, None, 48_000, 1, 1.0)).unwrap();
+    mixer.apply_command(fixed_capacity_voice(2, 101, None, 48_000, 1, 1.0)).unwrap();
 
     assert_eq!(mixer.active_voices.len(), 1);
     assert!(!mixer.active_voices.contains_key(&VoiceId(1)));
@@ -61,8 +61,8 @@ fn voice_table_evicts_only_for_strictly_higher_priority() {
 fn scheduled_table_rejects_equal_priority_and_counts_it() {
     let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
 
-    mixer.apply_command(fixed_capacity_voice(1, 100, Some(1_000), 48_000, 1, 1.0));
-    mixer.apply_command(fixed_capacity_voice(2, 100, Some(2_000), 48_000, 1, 1.0));
+    mixer.apply_command(fixed_capacity_voice(1, 100, Some(1_000), 48_000, 1, 1.0)).unwrap();
+    mixer.apply_command(fixed_capacity_voice(2, 100, Some(2_000), 48_000, 1, 1.0)).unwrap();
 
     assert_eq!(mixer.scheduled_voices.len(), 1);
     assert_eq!(
@@ -94,14 +94,14 @@ fn voice_tables_clamp_capacity_to_supported_range() {
 fn play_preflight_rejects_unsupported_or_misaligned_sources() {
     let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(2));
 
-    mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 9, 1.0));
-    mixer.apply_command(fixed_capacity_voice(2, 128, None, 240_000, 1, 1.0));
+    mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 9, 1.0)).unwrap();
+    mixer.apply_command(fixed_capacity_voice(2, 128, None, 240_000, 1, 1.0)).unwrap();
     let mut partial_frame = fixed_capacity_voice(3, 128, None, 48_000, 2, 1.0);
     let AudioCommand::PlayVoice { clip_data, .. } = &mut partial_frame else {
         unreachable!();
     };
     *clip_data = vec![0.25; 3].into();
-    mixer.apply_command(partial_frame);
+    mixer.apply_command(partial_frame).unwrap();
 
     assert!(mixer.active_voices.is_empty());
     assert_eq!(mixer.diagnostics().voices_rejected, 3);
@@ -115,7 +115,7 @@ fn voice_pitch_is_clamped_for_start_and_update_commands() {
 
     mixer.apply_command(fixed_capacity_voice(
         voice_id.0, 128, None, 48_000, 1, 0.001,
-    ));
+    )).unwrap();
     assert_eq!(
         mixer
             .active_voices
@@ -128,7 +128,7 @@ fn voice_pitch_is_clamped_for_start_and_update_commands() {
     mixer.apply_command(AudioCommand::SetVoicePitch {
         voice_id,
         pitch: 8.0,
-    });
+    }).unwrap();
     assert_eq!(
         mixer
             .active_voices
@@ -156,7 +156,7 @@ fn update_voice_defers_replaced_spatial_storage() {
         },
         ..SpatialParams::default()
     });
-    mixer.apply_command(command);
+    mixer.apply_command(command).unwrap();
 
     let operations = measure_memory_operations(|| {
         mixer.apply_command(AudioCommand::UpdateVoice {
@@ -165,7 +165,7 @@ fn update_voice_defers_replaced_spatial_storage() {
             pitch: 2.0,
             pan: -0.25,
             spatial: None,
-        });
+        }).unwrap();
     });
 
     assert_eq!(operations.allocations, 0);
@@ -189,7 +189,7 @@ fn update_voice_changes_a_voice_waiting_for_its_scheduled_start() {
         48_000,
         1,
         1.0,
-    ));
+    )).unwrap();
 
     mixer.apply_command(AudioCommand::UpdateVoice {
         voice_id,
@@ -197,7 +197,7 @@ fn update_voice_changes_a_voice_waiting_for_its_scheduled_start() {
         pitch: 2.0,
         pan: -0.5,
         spatial: Some(SpatialParams::default()),
-    });
+    }).unwrap();
 
     let voice = &mixer
         .scheduled_voices
@@ -224,7 +224,7 @@ fn finished_voice_is_reclaimed_only_when_the_game_thread_drains() {
         clip_sample_rate: 48_000,
         clip_channels: 1,
         start: VoiceStart::default(),
-    });
+    }).unwrap();
 
     let mut output = [0.0; 8];
     let render_operations = measure_memory_operations(|| {
@@ -244,25 +244,62 @@ fn finished_voice_is_reclaimed_only_when_the_game_thread_drains() {
 }
 
 #[test]
-fn reclaim_overflow_drops_only_after_queue_and_pending_storage_fill() {
+fn reclaim_saturation_returns_ownership_and_reserves_room_to_finish_voices() {
     use crate::test_allocation::measure_memory_operations;
 
     let mut mixer = AudioMixerState::new_from_config(&fixed_capacity_config(1));
     let reclaim_capacity = 2 * mixer.active_voices.capacity() + 64;
-    mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0));
+    mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)).unwrap();
 
-    for _ in 0..reclaim_capacity * 2 {
-        mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0));
+    for _ in 0..reclaim_capacity * 2 - 3 {
+        mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)).unwrap();
     }
     assert_eq!(mixer.diagnostics().reclaim_overflow, 0);
 
     let overflow_command = fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0);
+    let mut deferred = None;
     let overflow_operations = measure_memory_operations(|| {
-        mixer.apply_command(overflow_command);
+        deferred = Some(mixer.apply_command(overflow_command).unwrap_err());
+        mixer.reset_runtime_generation();
     });
     assert_eq!(overflow_operations.allocations, 0);
-    assert!(overflow_operations.deallocations > 0);
+    assert_eq!(overflow_operations.deallocations, 0);
     assert_eq!(mixer.diagnostics().reclaim_overflow, 1);
+    assert!(mixer.active_voices.is_empty());
+    mixer.drain_reclaims();
+    mixer.apply_command(deferred.unwrap()).unwrap();
+    assert_eq!(mixer.active_voices.len(), 1);
+}
+
+#[test]
+fn disconnected_reclaimer_keeps_payloads_off_the_callback_destructor_path() {
+    use crate::mixer::diagnostics::AudioDiagnostics;
+    use crate::mixer::reclaim::reclaim_channel;
+    use crate::test_allocation::measure_memory_operations;
+
+    let (sender, receiver) = reclaim_channel(1);
+    drop(receiver);
+    let mut mixer = AudioMixerState::new_realtime(
+        &fixed_capacity_config(1), AudioDiagnostics::default(), sender,
+    );
+    let mut commands: Vec<_> = (0..100)
+        .map(|_| Some(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)))
+        .collect();
+    let mut blocked = false;
+    let operations = measure_memory_operations(|| {
+        for slot in &mut commands {
+            if let Err(command) = mixer.apply_command(slot.take().unwrap()) {
+                *slot = Some(command);
+                blocked = true;
+                break;
+            }
+        }
+        mixer.reset_runtime_generation();
+    });
+    assert!(blocked);
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
+    assert!(mixer.active_voices.is_empty());
 }
 
 #[test]
@@ -279,7 +316,7 @@ fn scheduled_voice_starts_at_its_exact_sample_inside_a_callback() {
             start_at: Some(100),
             ..VoiceStart::default()
         },
-    });
+    }).unwrap();
 
     let mut output = [0.0; 512];
     mixer.render(&mut output, 512, 1, 48_000);
@@ -305,10 +342,10 @@ fn buffered_resampling_is_independent_of_render_chunk_size() {
     };
     let mut small_chunks = AudioMixerState::new_from_config(&config);
     small_chunks.prepare_render(RenderLimits::new(8, 1), 48_000);
-    small_chunks.apply_command(command(1));
+    small_chunks.apply_command(command(1)).unwrap();
     let mut whole_callback = AudioMixerState::new_from_config(&config);
     whole_callback.prepare_render(RenderLimits::new(512, 1), 48_000);
-    whole_callback.apply_command(command(2));
+    whole_callback.apply_command(command(2)).unwrap();
 
     let mut chunked_output = [0.0; 512];
     let mut whole_output = [0.0; 512];
@@ -332,7 +369,7 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
         voice_id: VoiceId(31),
         stream: consumer,
         start: VoiceStart::default(),
-    });
+    }).unwrap();
     let rejected = AudioCommand::PlayStream {
         voice_id: VoiceId(32),
         stream: duplicate,
@@ -347,7 +384,7 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
         },
     };
 
-    let operations = measure_memory_operations(|| mixer.apply_command(rejected));
+    let operations = measure_memory_operations(|| mixer.apply_command(rejected).unwrap());
 
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);

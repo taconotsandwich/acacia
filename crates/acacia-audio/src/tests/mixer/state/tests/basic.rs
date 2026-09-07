@@ -19,7 +19,7 @@ fn apply_test_voice(
             spatial,
             ..VoiceStart::default()
         },
-    });
+    }).unwrap();
 }
 
 fn render_test_clip(
@@ -38,13 +38,13 @@ fn render_test_clip(
             bus,
             volume,
             fade: Fade::NONE,
-        });
+        }).unwrap();
     }
     if muted {
         mixer.apply_command(AudioCommand::SetBusMute {
             bus_id: bus,
             muted: true,
-        });
+        }).unwrap();
     }
 
     let mut output = vec![0.0f32; frames * 2];
@@ -110,13 +110,13 @@ fn apply_bus_mute() {
     mixer.apply_command(AudioCommand::SetBusMute {
         bus_id: sfx_id,
         muted: true,
-    });
+    }).unwrap();
     assert!(mixer.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
 
     mixer.apply_command(AudioCommand::SetBusMute {
         bus_id: sfx_id,
         muted: false,
-    });
+    }).unwrap();
     assert!(!mixer.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
 }
 
@@ -128,7 +128,7 @@ fn apply_bus_volume() {
         bus: BusId(1),
         volume: 0.5,
         fade: Fade::NONE,
-    });
+    }).unwrap();
     let bus = mixer.buses.iter().find(|b| b.id == BusId(1)).unwrap();
     assert!((bus.volume - 0.5).abs() < 1e-6);
 }
@@ -142,7 +142,7 @@ fn apply_listener_state() {
         forward: Vec3::NEG_Z,
         up: Vec3::Y,
         velocity: Vec3::new(0.0, 0.0, -5.0),
-    });
+    }).unwrap();
     assert_eq!(mixer.listener.position, Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(mixer.listener.velocity, Vec3::new(0.0, 0.0, -5.0));
 }
@@ -151,7 +151,7 @@ fn apply_listener_state() {
 fn apply_master_volume() {
     let config = AudioConfig::default();
     let mut mixer = AudioMixerState::new_from_config(&config);
-    mixer.apply_command(AudioCommand::SetMasterVolume { volume: 0.75 });
+    mixer.apply_command(AudioCommand::SetMasterVolume { volume: 0.75 }).unwrap();
     assert!((mixer.master_volume - 0.75).abs() < 1e-6);
 }
 
@@ -160,7 +160,7 @@ fn apply_clock_pause() {
     let config = AudioConfig::default();
     let mut mixer = AudioMixerState::new_from_config(&config);
     assert!(!mixer.clock.is_paused());
-    mixer.apply_command(AudioCommand::SetDspClockPause { paused: true });
+    mixer.apply_command(AudioCommand::SetDspClockPause { paused: true }).unwrap();
     assert!(mixer.clock.is_paused());
 }
 
@@ -246,7 +246,7 @@ fn spatial_voice_pan_biases_rendered_channels() {
             }),
             ..VoiceStart::default()
         },
-    });
+    }).unwrap();
 
     let mut output = vec![0.0f32; frames * 2];
     mixer.render(&mut output, frames, 2, 48000);

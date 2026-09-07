@@ -19,6 +19,7 @@ pub(crate) struct Reclaimer {
     sender: Sender<Reclaim>,
     pending: Box<[Option<Reclaim>]>,
     diagnostics: AudioDiagnostics,
+    voice_reserve: usize,
 }
 
 impl Reclaimer {
@@ -33,6 +34,20 @@ impl Reclaimer {
             sender,
             pending: pending.into_boxed_slice(),
             diagnostics,
+            voice_reserve: 2 * physical_voices.clamp(1, MAX_PHYSICAL_VOICES),
+        }
+    }
+
+    pub(crate) fn prepare_command(&mut self) -> bool {
+        self.retry_pending();
+        // Keep room for every active and scheduled voice even if the worker
+        // stops draining. A command can retire at most two additional objects.
+        let available = self.pending.iter().filter(|slot| slot.is_none()).count();
+        if available >= self.voice_reserve + 2 {
+            true
+        } else {
+            self.diagnostics.record_reclaim_overflow();
+            false
         }
     }
 
@@ -56,12 +71,12 @@ impl Reclaimer {
             Ok(()) => return,
             Err(TrySendError::Full(reclaim) | TrySendError::Disconnected(reclaim)) => reclaim,
         };
-        if let Some(slot) = self.pending.iter_mut().find(|slot| slot.is_none()) {
-            *slot = Some(reclaim);
-            return;
-        }
-        self.diagnostics.record_reclaim_overflow();
-        drop(reclaim);
+        let slot = self
+            .pending
+            .iter_mut()
+            .find(|slot| slot.is_none())
+            .expect("command admission reserves voice reclamation capacity");
+        *slot = Some(reclaim);
     }
 }
 

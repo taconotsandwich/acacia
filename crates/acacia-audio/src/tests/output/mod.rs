@@ -238,11 +238,13 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
         })
         .unwrap();
     let mut active_generation = 0;
+    let mut pending_command = None;
     drain_runtime_commands(
         &mut mixer,
         &command_rx,
         &runtime_control,
         &mut active_generation,
+        &mut pending_command,
     );
     assert_eq!(mixer.active_voices.len(), 1);
     assert_eq!(mixer.scheduled_voices.len(), 1);
@@ -261,6 +263,7 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
             &command_rx,
             &runtime_control,
             &mut active_generation,
+            &mut pending_command,
         );
     });
 
@@ -311,12 +314,14 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
         })
         .unwrap();
     let mut active_generation = 0;
+    let mut pending_command = None;
 
     drain_runtime_commands(
         &mut mixer,
         &command_rx,
         &runtime_control,
         &mut active_generation,
+        &mut pending_command,
     );
 
     assert!(!mixer.active_voices.contains_key(&crate::VoiceId(1)));
@@ -339,6 +344,53 @@ fn native_output_reports_autoplay_resumed_from_open() {
     }
     let read: fn(&AudioOutputStream) -> bool = AudioOutputStream::web_autoplay_resumed;
     let _ = (flag, read);
+}
+
+#[test]
+fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
+    use crate::test_allocation::measure_memory_operations;
+
+    let config = AudioConfig {
+        physical_voices: 1,
+        ..AudioConfig::default()
+    };
+    let mut mixer = AudioMixerState::new_from_config(&config);
+    let (sender, receiver) = crossbeam_channel::bounded(200);
+    let control = AudioRuntimeControl::new();
+    let generation = control.begin_generation();
+    for _ in 0..200 {
+        sender
+            .try_send(RuntimeAudioCommand {
+                generation,
+                command: buffered_play_command(
+                    crate::VoiceId(1),
+                    std::sync::Arc::from([0.5]),
+                    None,
+                ),
+            })
+            .unwrap();
+    }
+    let mut active = 0;
+    let mut pending = None;
+    let mut output = [0.0; 2];
+    let operations = measure_memory_operations(|| {
+        drain_runtime_commands(&mut mixer, &receiver, &control, &mut active, &mut pending);
+        mixer.render(&mut output, 1, 2, config.sample_rate);
+    });
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
+    assert!(!receiver.is_empty());
+    assert!(mixer.diagnostics().reclaim_overflow > 0);
+
+    while !receiver.is_empty() || pending.is_some() {
+        mixer.drain_reclaims();
+        let operations = measure_memory_operations(|| {
+            drain_runtime_commands(&mut mixer, &receiver, &control, &mut active, &mut pending);
+            mixer.render(&mut output, 1, 2, config.sample_rate);
+        });
+        assert_eq!(operations.allocations, 0);
+        assert_eq!(operations.deallocations, 0);
+    }
 }
 
 #[test]

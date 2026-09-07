@@ -208,9 +208,20 @@ impl AudioMixerState {
         self.clock.advance(frames);
     }
 
-    pub(crate) fn reclaim_command(&mut self, command: crate::AudioCommand) {
-        self.reclaimer.retry_pending();
+    pub(crate) fn can_accept_command(&mut self) -> bool {
+        self.reclaimer.prepare_command()
+    }
+
+    #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
+    pub(crate) fn reclaim_command(
+        &mut self,
+        command: crate::AudioCommand,
+    ) -> Result<(), crate::AudioCommand> {
+        if !self.can_accept_command() {
+            return Err(command);
+        }
         self.reclaimer.defer(Reclaim::Command(command));
+        Ok(())
     }
 
     pub(crate) fn reset_runtime_generation(&mut self) {

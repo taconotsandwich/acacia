@@ -69,7 +69,7 @@ fn prepared_apply_and_render_have_no_allocations_or_deallocations_across_matrix(
                             pitch,
                         );
                         let apply_operations = measure_memory_operations(|| {
-                            mixer.apply_command(command);
+                            mixer.apply_command(command).unwrap();
                         });
                         assert_no_memory_operations(
                             apply_operations,
@@ -120,7 +120,7 @@ fn configured_maximum_physical_voices_render_without_memory_operations() {
             MATRIX_OUTPUT_CHANNELS as u16,
             1.0,
         );
-        let operations = measure_memory_operations(|| mixer.apply_command(command));
+        let operations = measure_memory_operations(|| mixer.apply_command(command).unwrap());
         assert_no_memory_operations(operations, "configured-limit apply_command");
     }
     assert_eq!(mixer.active_voices.len(), physical_voices as usize);

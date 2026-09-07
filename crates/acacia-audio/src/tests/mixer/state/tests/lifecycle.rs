@@ -3,7 +3,7 @@ fn apply_speed_of_sound_updates_field() {
     let config = AudioConfig::default();
     let mut mixer = AudioMixerState::new_from_config(&config);
     assert!((mixer.speed_of_sound - config.speed_of_sound).abs() < 1e-6);
-    mixer.apply_command(AudioCommand::SetSpeedOfSound { speed: 200.0 });
+    mixer.apply_command(AudioCommand::SetSpeedOfSound { speed: 200.0 }).unwrap();
     assert!((mixer.speed_of_sound - 200.0).abs() < 1e-6);
 }
 
@@ -27,7 +27,7 @@ fn play_scheduled_queues_and_dispatches() {
             start_at: Some(1000),
             ..VoiceStart::default()
         },
-    });
+    }).unwrap();
 
     assert_eq!(mixer.scheduled_voices.len(), 1);
     assert!(mixer.active_voices.is_empty());
@@ -66,7 +66,7 @@ fn play_scheduled_dispatches_by_dsp_sample() {
                 start_at: Some(sample),
                 ..VoiceStart::default()
             },
-        });
+        }).unwrap();
     }
 
     let mut scheduled_samples: Vec<_> = mixer
@@ -105,7 +105,7 @@ fn play_scheduled_dispatches_during_render() {
             start_at: Some(100),
             ..VoiceStart::default()
         },
-    });
+    }).unwrap();
     mixer.advance_clock(500);
 
     // render should dispatch scheduled voices
@@ -137,7 +137,7 @@ fn render_dispatches_all_due_scheduled_voices() {
                 looping: true,
                 ..VoiceStart::default()
             },
-        });
+        }).unwrap();
     }
     assert_eq!(mixer.scheduled_voices.len(), capacity);
     assert!(mixer.active_voices.is_empty());
@@ -174,7 +174,7 @@ fn render_chunks_callbacks_larger_than_prepared_buffers() {
             bus: BusId(1),
             ..VoiceStart::default()
         },
-    });
+    }).unwrap();
 
     let mut output = vec![0.0f32; frames * channels];
     mixer.render(&mut output, frames, channels, 48000);
@@ -215,7 +215,7 @@ fn render_matches_non_stereo_callback_sample_count() {
             bus: BusId(1),
             ..VoiceStart::default()
         },
-    });
+    }).unwrap();
 
     let mut output = vec![0.0f32; frames * channels];
     mixer.render(&mut output, frames, channels, 48000);
@@ -248,11 +248,11 @@ fn non_stereo_fade_advances_once_per_frame() {
         clip_sample_rate: 48000,
         clip_channels: 1,
         start: VoiceStart::default(),
-    });
+    }).unwrap();
     mixer.apply_command(AudioCommand::StopVoice {
         voice_id: VoiceId(23),
         fade: Fade::linear(0.001),
-    });
+    }).unwrap();
 
     let mut output = vec![0.0f32; frames * channels];
     mixer.render(&mut output, frames, channels, 48000);
@@ -289,7 +289,7 @@ fn warmed_render_reuses_scratch_capacity() {
             looping: true,
             ..VoiceStart::default()
         },
-    });
+    }).unwrap();
 
     mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(9),
@@ -303,7 +303,7 @@ fn warmed_render_reuses_scratch_capacity() {
             looping: true,
             ..VoiceStart::default()
         },
-    });
+    }).unwrap();
     mixer.advance_clock(128);
 
     let mut output = vec![0.0f32; frames * channels];
@@ -345,7 +345,7 @@ fn warmed_render_has_zero_allocations_and_exact_buffer_contract() {
             looping: true,
             ..VoiceStart::default()
         },
-    });
+    }).unwrap();
     mixer.prepare_render(RenderLimits::new(FRAMES, CHANNELS), SAMPLE_RATE);
 
     let mut output = [SENTINEL; FRAMES + 3];

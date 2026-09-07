@@ -94,10 +94,12 @@ fn bus_id_out_of_range_no_panic() {
     let config = default_config();
     let mut mixer = AudioMixerState::new_from_config(&config);
 
-    mixer.apply_command(AudioCommand::SetBusMute {
-        bus_id: BusId(999),
-        muted: true,
-    });
+    mixer
+        .apply_command(AudioCommand::SetBusMute {
+            bus_id: BusId(999),
+            muted: true,
+        })
+        .unwrap();
 
     for bus in &mixer.buses {
         assert!(

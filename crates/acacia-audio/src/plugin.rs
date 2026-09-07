@@ -544,10 +544,15 @@ fn drain_no_output_audio_commands(
     synchronize_no_output_generation(&mut sink, &mut mixer);
     while let Ok(queued) = sink.command_rx.try_recv() {
         synchronize_no_output_generation(&mut sink, &mut mixer);
+        mixer.drain_reclaims();
         if queued.generation == sink.active_generation {
-            mixer.apply_command(queued.command);
+            mixer
+                .apply_command(queued.command)
+                .expect("game thread drains reclaims before applying commands");
         } else {
-            mixer.reclaim_command(queued.command);
+            mixer
+                .reclaim_command(queued.command)
+                .expect("game thread drains reclaims before retiring commands");
         }
     }
     synchronize_no_output_generation(&mut sink, &mut mixer);

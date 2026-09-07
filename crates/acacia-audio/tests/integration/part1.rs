@@ -53,16 +53,20 @@ fn command_pipeline_mute_unmute_bus() {
     let mut mixer = AudioMixerState::new_from_config(&config);
     let sfx_id = BusId(2);
 
-    mixer.apply_command(AudioCommand::SetBusMute {
-        bus_id: sfx_id,
-        muted: true,
-    });
+    mixer
+        .apply_command(AudioCommand::SetBusMute {
+            bus_id: sfx_id,
+            muted: true,
+        })
+        .unwrap();
     assert!(mixer.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
 
-    mixer.apply_command(AudioCommand::SetBusMute {
-        bus_id: sfx_id,
-        muted: false,
-    });
+    mixer
+        .apply_command(AudioCommand::SetBusMute {
+            bus_id: sfx_id,
+            muted: false,
+        })
+        .unwrap();
     assert!(!mixer.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
 }
 
@@ -73,12 +77,16 @@ fn command_pipeline_pause_resume_dsp_clock() {
 
     assert!(!mixer.clock.is_paused());
 
-    mixer.apply_command(AudioCommand::SetDspClockPause { paused: true });
+    mixer
+        .apply_command(AudioCommand::SetDspClockPause { paused: true })
+        .unwrap();
     assert!(mixer.clock.is_paused());
     mixer.advance_clock(480);
     assert_eq!(mixer.clock.current_samples(), 0);
 
-    mixer.apply_command(AudioCommand::SetDspClockPause { paused: false });
+    mixer
+        .apply_command(AudioCommand::SetDspClockPause { paused: false })
+        .unwrap();
     mixer.advance_clock(480);
     assert_eq!(mixer.clock.current_samples(), 480);
 }

@@ -7,12 +7,15 @@ use crate::voice::fade::FadeState;
 const MIN_PITCH: f32 = 1.0 / 16.0;
 
 impl AudioMixerState {
-    pub fn apply_command(&mut self, command: AudioCommand) {
-        self.reclaimer.retry_pending();
+    #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
+    pub fn apply_command(&mut self, command: AudioCommand) -> Result<(), AudioCommand> {
+        if !self.can_accept_command() {
+            return Err(command);
+        }
         if self.command_exceeds_render_limits(&command) {
             self.diagnostics.reject_voice();
             self.reclaimer.defer(Reclaim::Command(command));
-            return;
+            return Ok(());
         }
 
         match command {
@@ -49,7 +52,7 @@ impl AudioMixerState {
                                 stream,
                                 start,
                             }));
-                        return;
+                        return Ok(());
                     }
                 };
                 let sample_rate = stream.sample_rate();
@@ -196,6 +199,7 @@ impl AudioMixerState {
                 self.clock.set_paused(paused);
             }
         }
+        Ok(())
     }
 
     pub fn dispatch_scheduled(&mut self) {

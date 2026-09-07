@@ -13,7 +13,7 @@ fn apply_streaming_test_voice(
         voice_id,
         stream,
         start: VoiceStart::default(),
-    });
+    }).unwrap();
     producer
 }
 
@@ -56,7 +56,7 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
 
     let mut output = [1.0; 5];
     let operations = measure_memory_operations(|| {
-        mixer.apply_command(play.take().expect("play command is sent once"));
+        mixer.apply_command(play.take().expect("play command is sent once")).unwrap();
         mixer.render(&mut output, 5, 1, SAMPLE_RATE);
     });
 
@@ -237,7 +237,7 @@ fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_f
         clip_sample_rate: SOURCE_RATE,
         clip_channels: 1,
         start: VoiceStart::default(),
-    });
+    }).unwrap();
 
     let mut stream_mixer = AudioMixerState::new_from_config(&AudioConfig::default());
     let mut producer = apply_streaming_test_voice(&mut stream_mixer, VoiceId(55), SOURCE_RATE, 1);
@@ -355,7 +355,7 @@ fn a_paused_resampled_stream_does_not_advance_its_consumed_cursor() {
         .expect("cursor after playback")
         .consumed_frames;
     assert!(before_pause > 0);
-    mixer.apply_command(AudioCommand::PauseVoice { voice_id });
+    mixer.apply_command(AudioCommand::PauseVoice { voice_id }).unwrap();
     for _ in 0..8 {
         mixer.render(&mut output, CALLBACK_FRAMES, 1, OUTPUT_RATE);
     }
@@ -367,7 +367,7 @@ fn a_paused_resampled_stream_does_not_advance_its_consumed_cursor() {
         before_pause
     );
 
-    mixer.apply_command(AudioCommand::ResumeVoice { voice_id });
+    mixer.apply_command(AudioCommand::ResumeVoice { voice_id }).unwrap();
     mixer.render(&mut output, CALLBACK_FRAMES, 1, OUTPUT_RATE);
     assert!(
         producer
