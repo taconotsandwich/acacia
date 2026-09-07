@@ -154,7 +154,7 @@ fn rewrite_str(
     writer.push_str(text)
 }
 
-fn rewrite_value(
+pub(crate) fn rewrite_value(
     value: UiValue,
     arena: &[u8],
     writer: &mut UiMessageWriter,

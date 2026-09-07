@@ -13,9 +13,9 @@ namespace Acacia.Engine.UI;
 /// field against its declared constraint before a record is exposed, so a
 /// malformed message raises instead of reaching a caller.
 /// </summary>
-public sealed partial record UiActionBatch
+internal static partial class UiWire
 {
-    private const uint SchemaVersion = 1;
+    private const uint SchemaVersion = UiAbi.Schema;
     private const uint RootKindActionBatch = 2;
     private const uint MaxMessageBytes = 64 * 1024 * 1024;
     private const uint MaxListCount = 1024 * 1024;
@@ -36,9 +36,9 @@ public sealed partial record UiActionBatch
     /// Decode one ActionBatch message.
     /// </summary>
     /// <exception cref="InvalidDataException">The message is not a well-formed action batch.</exception>
-    public static UiActionBatch Decode(ReadOnlySpan<byte> message)
+    internal static UiActionBatch DecodeActions(ReadOnlySpan<byte> message)
     {
-        Envelope envelope = Envelope.Read(message);
+        Envelope envelope = Envelope.Read(message, RootKindActionBatch, BatchBytes);
         ReadOnlySpan<byte> root = message.Slice((int)envelope.RootOffset, BatchBytes);
         UiActionReadError? error = ReadReadError(root.Slice(16, 32));
         ImmutableArray<UiActionEvent> events = ReadEvents(message, envelope, root.Slice(48, 8));
@@ -51,9 +51,9 @@ public sealed partial record UiActionBatch
             events);
     }
 
-    private readonly record struct Envelope(uint RootOffset, uint ArenaOffset, uint ArenaLength)
+    internal readonly record struct Envelope(uint RootOffset, uint ArenaOffset, uint ArenaLength)
     {
-        internal static Envelope Read(ReadOnlySpan<byte> message)
+        internal static Envelope Read(ReadOnlySpan<byte> message, uint expectedKind, int expectedSize)
         {
             if (message.Length < HeaderBytes)
                 throw Malformed("message is shorter than its header");
@@ -63,12 +63,12 @@ public sealed partial record UiActionBatch
             if (schema != SchemaVersion)
                 throw Malformed($"schema version {schema} is not the one this build speaks");
             uint rootKind = ReadU32(message, 4);
-            if (rootKind != RootKindActionBatch)
+            if (rootKind != expectedKind)
                 throw Malformed($"message root kind {rootKind} is not an action batch");
             if (ReadU32(message, 8) != (uint)message.Length)
                 throw Malformed("total_byte_len does not match the supplied byte length");
             uint rootOffset = ReadU32(message, 12);
-            if (ReadU32(message, 16) != BatchBytes)
+            if (ReadU32(message, 16) != expectedSize)
                 throw Malformed("root_byte_len is not the size of an action batch");
             uint arenaOffset = ReadU32(message, 20);
             uint arenaLength = ReadU32(message, 24);
@@ -77,7 +77,7 @@ public sealed partial record UiActionBatch
             if (arenaLength == 0 && arenaOffset != 0)
                 throw Malformed("an empty arena must have a zero offset");
 
-            uint rootEnd = CheckRange("root", rootOffset, BatchBytes, (uint)message.Length);
+            uint rootEnd = CheckRange("root", rootOffset, (uint)expectedSize, (uint)message.Length);
             if (arenaLength != 0)
             {
                 uint arenaEnd = CheckRange("arena", arenaOffset, arenaLength, (uint)message.Length);
@@ -530,5 +530,5 @@ public sealed partial record UiActionBatch
     }
 
     private static InvalidDataException Malformed(string reason) =>
-        new($"Malformed UI action message: {reason}.");
+        new($"Malformed UI message: {reason}.");
 }

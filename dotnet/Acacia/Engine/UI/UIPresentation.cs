@@ -1,304 +1,136 @@
 using System.Buffers;
 using System.Numerics;
-using System.Text;
-
 namespace Acacia.Engine.UI;
 
 public readonly record struct UiActionId(uint Value)
 {
     public static UiActionId None => default;
-
-    public static UiActionId From(string action)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(action);
-        byte[] bytes = Encoding.UTF8.GetBytes(action);
-        uint hash = 0x811c9dc5u;
-        foreach (byte value in bytes)
-        {
-            hash ^= value;
-            hash *= 0x01000193u;
-        }
-        return new UiActionId(hash == 0 ? 1 : hash);
-    }
-
     public bool IsNone => Value == 0;
+    public static UiActionId From(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        uint hash = 0x811c9dc5u;
+        foreach (byte value in System.Text.Encoding.UTF8.GetBytes(name)) { hash ^= value; hash *= 0x01000193u; }
+        return new(hash == 0 ? 1 : hash);
+    }
 }
 
-/// <summary>
-/// What a logical window point is over: whether anything was hit, the semantic
-/// action id of what was, and the point measured from that element's own box.
-/// A point over nothing carries no action and the origin, since there is no box
-/// to measure from.
-/// </summary>
-public readonly record struct UiPresentationHit(bool Hit, UiActionId Action, Vector2 Local);
+public readonly record struct UiPresentationHit(ulong Window, UiElementId? Element, Vector2 Position, Vector2 Local)
+{
+    public bool Hit => Element.HasValue;
+}
 
-/// <summary>
-/// Runtime presentation state for one authored UI document. This surface can
-/// update existing authored IDs and consume semantic actions, but cannot create
-/// elements or change document structure.
-/// </summary>
 public sealed partial class UiPresentation
 {
     private readonly EntityRef _canvas;
+    internal UiPresentation(EntityRef canvas) { _canvas = canvas; }
 
-    internal UiPresentation(EntityRef canvas)
+    private unsafe UiWire.Result Call(uint kind, int argumentBytes, Action<UiMessageBuilder, byte[]> write)
     {
-        _canvas = canvas;
-    }
-
-    public bool IsMounted
-    {
-        get
-        {
-            EntityGuards.EnsureAlive(_canvas.Inner);
-            return NativeMethods.acacia_ui_presentation_is_mounted(_canvas.Inner) != 0;
-        }
-    }
-
-    public unsafe bool TrySetText(string elementId, string value)
-    {
-        byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
-        ArgumentNullException.ThrowIfNull(value);
-        byte[] valueBytes = Encoding.UTF8.GetBytes(value);
         EntityGuards.EnsureAlive(_canvas.Inner);
-        fixed (byte* idPtr = idBytes)
-        fixed (byte* valuePtr = valueBytes)
+        var builder = new UiMessageBuilder();
+        byte[] arguments = new byte[argumentBytes];
+        UiMessageBuilder.U64(arguments, 0, 1);
+        write(builder, arguments);
+        byte[] input = builder.Finish(kind, arguments);
+        nint result = 0;
+        int length = 0;
+        fixed (byte* bytes = input)
         {
-            StatusCode status = NativeMethods.acacia_ui_presentation_set_text(
-                _canvas.Inner,
-                (nint)idPtr,
-                idBytes.Length,
-                (nint)valuePtr,
-                valueBytes.Length);
-            return HandleMutationStatus(status, "Failed to set UI presentation text");
+            StatusCode status = NativeMethods.acacia_ui_presentation_execute((nint)bytes, input.Length, (nint)(&result), (nint)(&length));
+            if (status != StatusCode.Ok) throw new InvalidOperationException(NativeErrors.Describe("Failed to execute UI presentation command", status));
         }
+        try { return UiWire.DecodeResult(new ReadOnlySpan<byte>((void*)result, length)); }
+        finally { NativeMethods.acacia_ui_presentation_result_release(result, length); }
     }
 
-    /// <summary>
-    /// Write one canonical longhand on an element, as if the author had
-    /// written it inline. The property is named by its engine identifier and
-    /// the value is canonical typed data, so nothing composes CSS here and the
-    /// engine parses none: the longhand's own registry row decides which
-    /// payload kinds and which keywords it takes, and anything else is refused.
-    /// </summary>
-    public unsafe bool TrySetStyle(string elementId, UiPropertyId property, UiStyleValue value)
+    private UiWire.Result Target(uint kind, UiElementId element) =>
+        Call(kind, UiAbi.UiCommandTarget.Size, (_, a) => UiMessageBuilder.Element(a, UiAbi.UiCommandTarget.element, element));
+
+    public bool IsMounted => TryGetDocumentInstance(out _);
+    public bool TryGetDocumentInstance(out UiDocumentInstanceId instance)
     {
-        EnumGuards.ThrowIfUndefined(property, nameof(property));
-        byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
-        EntityGuards.EnsureAlive(_canvas.Inner);
-        Span<byte> encoded = stackalloc byte[UiStyleValue.ByteLength];
-        value.WriteTo(encoded);
-        fixed (byte* idPtr = idBytes)
-        fixed (byte* valuePtr = encoded)
-        fixed (byte* arenaPtr = value.Arena)
-        {
-            StatusCode status = NativeMethods.acacia_ui_presentation_set_style(
-                _canvas.Inner,
-                (nint)idPtr,
-                idBytes.Length,
-                (uint)property,
-                (nint)valuePtr,
-                encoded.Length,
-                (nint)arenaPtr,
-                value.ArenaByteLength);
-            return HandleMutationStatus(status, "Failed to set UI presentation style");
-        }
+        var answer = Call(UiAbi.UiPresentationCommand.TryGetDocumentInstance, UiAbi.UiCommandCanvas.Size,
+            (_, a) => UiMessageBuilder.U64(a, UiAbi.UiCommandCanvas.canvas, _canvas.Inner.Bits));
+        instance = new(answer.Document);
+        return answer.Success;
     }
+    private UiDocumentInstanceId Document => TryGetDocumentInstance(out var id) ? id : default;
 
-    /// <summary>
-    /// Write a literal string onto one canonical longhand, such as generated
-    /// content. The text travels beside the value as the bytes the value
-    /// refers to; the engine copies what it keeps.
-    /// </summary>
-    public bool TrySetStyle(string elementId, UiPropertyId property, string text) =>
-        TrySetStyle(elementId, property, UiStyleValue.Text(text));
-
-    /// <summary>
-    /// Clear one canonical longhand's runtime override, handing that longhand
-    /// back to the cascade. What the author wrote is untouched and wins again.
-    /// </summary>
-    public unsafe bool TryClearStyle(string elementId, UiPropertyId property)
+    public bool TryFindElement(string authoredId, out UiElementId element)
     {
-        EnumGuards.ThrowIfUndefined(property, nameof(property));
-        byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
-        EntityGuards.EnsureAlive(_canvas.Inner);
-        fixed (byte* idPtr = idBytes)
-        {
-            StatusCode status = NativeMethods.acacia_ui_presentation_clear_style(
-                _canvas.Inner,
-                (nint)idPtr,
-                idBytes.Length,
-                (uint)property);
-            return HandleMutationStatus(status, "Failed to clear UI presentation style");
-        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(authoredId);
+        var document = Document;
+        var answer = Call(UiAbi.UiPresentationCommand.TryFindElement, UiAbi.UiCommandFindElement.Size, (b, a) => {
+            UiMessageBuilder.U64(a, UiAbi.UiCommandFindElement.document_instance, document.Value);
+            b.Text(a, UiAbi.UiCommandFindElement.authored_id, authoredId);
+        });
+        element = answer.Element.GetValueOrDefault();
+        return answer.Success;
     }
-
-    public unsafe bool TrySetClass(string elementId, string className, bool enabled)
+    public bool TryFindCollectionItem(UiElementId view, UiCollectionKey key, string authoredId, out UiElementId element)
     {
-        byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
-        byte[] classBytes = EncodeRequired(className, nameof(className));
-        EntityGuards.EnsureAlive(_canvas.Inner);
-        fixed (byte* idPtr = idBytes)
-        fixed (byte* classPtr = classBytes)
-        {
-            StatusCode status = NativeMethods.acacia_ui_presentation_set_class(
-                _canvas.Inner,
-                (nint)idPtr,
-                idBytes.Length,
-                (nint)classPtr,
-                classBytes.Length,
-                enabled ? (byte)1 : (byte)0);
-            return HandleMutationStatus(status, "Failed to set UI presentation class");
-        }
+        ArgumentNullException.ThrowIfNull(authoredId);
+        var answer = Call(UiAbi.UiPresentationCommand.TryFindCollectionItem, UiAbi.UiCommandFindItem.Size, (b, a) => {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandFindItem.view, view);
+            b.Key(a, UiAbi.UiCommandFindItem.key, key);
+            b.Text(a, UiAbi.UiCommandFindItem.authored_id, authoredId);
+        });
+        element = answer.Element.GetValueOrDefault();
+        return answer.Success;
     }
-
-    /// <summary>
-    /// Set or clear one custom presentation state on an element. The name is
-    /// the one <c>:state(name)</c> selects on, and nothing about it is stored
-    /// on the element: what it holds is the identifier the name interns to.
-    /// </summary>
-    public unsafe bool TrySetState(string elementId, string stateName, bool enabled)
+    public UiStateId ResolveState(string name)
     {
-        byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
-        byte[] stateBytes = EncodeRequired(stateName, nameof(stateName));
-        EntityGuards.EnsureAlive(_canvas.Inner);
-        fixed (byte* idPtr = idBytes)
-        fixed (byte* statePtr = stateBytes)
-        {
-            StatusCode status = NativeMethods.acacia_ui_presentation_set_state(
-                _canvas.Inner,
-                (nint)idPtr,
-                idBytes.Length,
-                (nint)statePtr,
-                stateBytes.Length,
-                enabled ? (byte)1 : (byte)0);
-            return HandleMutationStatus(status, "Failed to set UI presentation state");
-        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var answer = Call(UiAbi.UiPresentationCommand.ResolveState, UiAbi.UiCommandStateName.Size, (b, a) => b.Text(a, UiAbi.UiCommandStateName.name, name));
+        if (!answer.Success) throw new InvalidOperationException("Failed to resolve UI custom state");
+        return new(answer.State);
     }
-
-    /// <summary>
-    /// Whether one custom presentation state is set on an element. A name
-    /// nothing has interned yet is a state no element can have, so it answers
-    /// <see langword="false"/>: reading is not how a state comes into being.
-    /// </summary>
-    public unsafe bool TryGetState(string elementId, string stateName, out bool enabled)
+    public bool TrySetClass(UiElementId element, string name, bool enabled) =>
+        Call(UiAbi.UiPresentationCommand.TrySetClass, UiAbi.UiCommandTargetClass.Size, (b, a) => {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetClass.element, element);
+            b.Text(a, UiAbi.UiCommandTargetClass.@class, name);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetClass.enabled, enabled ? 1u : 0u);
+        }).Success;
+    public bool TrySetState(UiElementId element, UiStateId state, bool enabled) =>
+        Call(UiAbi.UiPresentationCommand.TrySetState, UiAbi.UiCommandTargetStateFlag.Size, (_, a) => {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetStateFlag.element, element);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetStateFlag.state, state.Value);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetStateFlag.enabled, enabled ? 1u : 0u);
+        }).Success;
+    public bool TryGetState(UiElementId element, UiStateId state, out bool enabled)
     {
-        byte[] idBytes = EncodeRequired(elementId, nameof(elementId));
-        byte[] stateBytes = EncodeRequired(stateName, nameof(stateName));
-        EntityGuards.EnsureAlive(_canvas.Inner);
-        byte answer;
-        StatusCode status;
-        fixed (byte* idPtr = idBytes)
-        fixed (byte* statePtr = stateBytes)
-        {
-            status = NativeMethods.acacia_ui_presentation_get_state(
-                _canvas.Inner,
-                (nint)idPtr,
-                idBytes.Length,
-                (nint)statePtr,
-                stateBytes.Length,
-                (nint)(&answer));
-        }
-        if (!HandleMutationStatus(status, "Failed to read UI presentation state"))
-        {
-            enabled = false;
-            return false;
-        }
-        enabled = ReadFlag(answer, "Failed to read UI presentation state");
-        return true;
+        var answer = Call(UiAbi.UiPresentationCommand.TryGetState, UiAbi.UiCommandTargetState.Size, (_, a) => {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetState.element, element);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetState.state, state.Value);
+        });
+        enabled = answer.Boolean;
+        return answer.Success;
     }
+    public bool TrySetStyle(UiElementId element, UiPropertyId property, UiStyleValue value) =>
+        Call(UiAbi.UiPresentationCommand.TrySetStyle, UiAbi.UiCommandTargetStyle.Size, (b, a) => {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetStyle.element, element);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetStyle.property, (uint)property);
+            b.Style(a, UiAbi.UiCommandTargetStyle.value, value);
+        }).Success;
+    public bool TryClearStyle(UiElementId element, UiPropertyId property) =>
+        Call(UiAbi.UiPresentationCommand.TryClearStyle, UiAbi.UiCommandTargetProperty.Size, (_, a) => {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetProperty.element, element);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetProperty.property, (uint)property);
+        }).Success;
 
-    /// <summary>
-    /// Read this canvas's retained semantic actions, starting at
-    /// <paramref name="cursor"/>. Reading drains nothing: every consumer keeps
-    /// its own cursor and independently observes the same actions. Pass the
-    /// returned <see cref="UiActionBatch.NextCursor"/> back on the next call.
-    /// A cursor older than the retained window comes back as
-    /// <see cref="UiActionReadError.CursorOverrun"/>, naming the oldest cursor
-    /// still available, rather than as silence.
-    /// </summary>
     public unsafe UiActionBatch ReadActions(UiActionCursor cursor)
     {
         EntityGuards.EnsureAlive(_canvas.Inner);
-        int length = RequiredActionBytes(cursor);
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
-        try
-        {
-            int written;
-            fixed (byte* message = buffer)
-            {
-                written = NativeMethods.acacia_ui_presentation_actions_read(
-                    _canvas.Inner,
-                    cursor.Value,
-                    (nint)message,
-                    length);
+        int probe = NativeMethods.acacia_ui_presentation_actions_read(_canvas.Inner, cursor.Value, 0, 0);
+        if (probe >= -1) throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI actions"));
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(-probe);
+        try {
+            fixed (byte* bytes = buffer) {
+                int written = NativeMethods.acacia_ui_presentation_actions_read(_canvas.Inner, cursor.Value, (nint)bytes, buffer.Length);
+                if (written < 0) throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI actions"));
+                return UiActionBatch.Decode(buffer.AsSpan(0, written));
             }
-            if (written < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI presentation actions"));
-            return UiActionBatch.Decode(buffer.AsSpan(0, written));
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
-    }
-
-    /// <summary>
-    /// How many bytes the next read needs. The native side answers a buffer it
-    /// cannot fill with the negated length it wants, and every action batch
-    /// carries at least a header and a batch record, so a zero-capacity probe
-    /// is always answered that way.
-    /// </summary>
-    private int RequiredActionBytes(UiActionCursor cursor)
-    {
-        int probe = NativeMethods.acacia_ui_presentation_actions_read(
-            _canvas.Inner,
-            cursor.Value,
-            IntPtr.Zero,
-            0);
-        if (probe >= -1)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI presentation actions"));
-        return -probe;
-    }
-
-    public unsafe UiPresentationHit HitTestWindow(Vector2 logicalWindowPosition)
-    {
-        if (!float.IsFinite(logicalWindowPosition.X) || !float.IsFinite(logicalWindowPosition.Y))
-            throw new ArgumentOutOfRangeException(nameof(logicalWindowPosition), "UI hit-test position must be finite.");
-        EntityGuards.EnsureAlive(_canvas.Inner);
-        byte hit;
-        uint actionId;
-        float localX;
-        float localY;
-        StatusCode status = NativeMethods.acacia_ui_presentation_hit_test_window(
-            _canvas.Inner,
-            logicalWindowPosition.X,
-            logicalWindowPosition.Y,
-            (nint)(&hit),
-            (nint)(&actionId),
-            (nint)(&localX),
-            (nint)(&localY));
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to hit-test UI presentation", status));
-        return new UiPresentationHit(
-            ReadFlag(hit, "Failed to hit-test UI presentation"),
-            new UiActionId(actionId),
-            new Vector2(localX, localY));
-    }
-
-    private static byte[] EncodeRequired(string value, string parameterName)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(value, parameterName);
-        return Encoding.UTF8.GetBytes(value);
-    }
-
-    private static bool HandleMutationStatus(StatusCode status, string operation)
-    {
-        return status switch
-        {
-            StatusCode.Ok => true,
-            StatusCode.ComponentNotFound or StatusCode.InvalidHandle => false,
-            _ => throw new InvalidOperationException(NativeErrors.Describe(operation, status)),
-        };
+        } finally { ArrayPool<byte>.Shared.Return(buffer); }
     }
 }

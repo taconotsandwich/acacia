@@ -180,10 +180,11 @@ fn a_record_carries_the_binding_slots_its_element_reads() {
     let (mut world, canvas) = world(BOUND);
     let score = element(&world, canvas, "score");
 
+    let document_instance = collection_instance(&world, canvas);
     queue(&mut world, |commands| {
         commands.declare_access(score);
         let value = commands.text_value("11");
-        commands.set_binding(UiBindingId::from_name("score"), value)
+        commands.set_binding(document_instance, UiBindingId::from_name("score"), value)
     });
     frame(&mut world);
 

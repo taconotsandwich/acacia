@@ -6,6 +6,10 @@
 //! is the sole stream read and deliberately has no command variant.
 
 use super::tree::{UiCommandTreeKey, UiCommandTreeKeyFlag};
+use super::{
+    UiCommandCanvas, UiCommandCollection, UiCommandFindElement, UiCommandFindItem,
+    UiCommandStateName,
+};
 use crate::abi::{AbiPayload8, AbiRecord, AbiType, UiBool};
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::binding::{UiBindingUpdate, UiCollectionChange, UiCollectionRecord};
@@ -216,6 +220,7 @@ crate::abi_record! {
     pub struct UiCommandBindingValue {
         /// Identity of this command.
         pub command: UiCommandId,
+        pub document_instance: crate::UiDocumentInstanceId,
         /// Binding slot to write.
         pub binding: UiBindingId,
         /// Value to write.
@@ -228,6 +233,7 @@ crate::abi_record! {
     pub struct UiCommandBinding {
         /// Identity of this command.
         pub command: UiCommandId,
+        pub document_instance: crate::UiDocumentInstanceId,
         /// Binding slot the command addresses.
         pub binding: UiBindingId,
     }
@@ -238,6 +244,7 @@ crate::abi_record! {
     pub struct UiCommandBindingUpdates {
         /// Identity of this command.
         pub command: UiCommandId,
+        pub document_instance: crate::UiDocumentInstanceId,
         /// Updates in the owning message arena.
         pub updates: UiSliceRef<UiBindingUpdate>,
     }
@@ -362,6 +369,11 @@ crate::abi_union! {
             ApplyCollectionDiff = 32 (arguments: UiCommandCollectionChanges),
             /// Hit test one window point.
             HitTestWindow = 33 (arguments: UiCommandHitTest),
+            TryGetDocumentInstance = 34 (arguments: UiCommandCanvas),
+            TryFindElement = 35 (arguments: UiCommandFindElement),
+            TryFindCollectionItem = 36 (arguments: UiCommandFindItem),
+            TryGetCollectionCount = 37 (arguments: UiCommandCollection),
+            ResolveState = 38 (arguments: UiCommandStateName),
             /// Read whether one tree record is expanded.
             TryGetTreeExpanded = 39 (arguments: UiCommandTreeKey),
             /// Expand or collapse one tree record.

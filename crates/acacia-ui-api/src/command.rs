@@ -3,6 +3,11 @@
 mod manifest;
 mod tree;
 pub use tree::{UiCommandTreeKey, UiCommandTreeKeyFlag};
+mod query;
+pub use query::{
+    UiCommandCanvas, UiCommandCollection, UiCommandFindElement, UiCommandFindItem,
+    UiCommandStateName,
+};
 
 pub use manifest::{
     UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
@@ -65,6 +70,8 @@ crate::abi_union! {
             Binding = 5 (readback: UiBindingReadback),
             /// A hit-test result.
             HitTest = 6 (hit: UiHitTestResult),
+            State = 7 (state: crate::UiStateId),
+            DocumentInstance = 8 (document: crate::UiDocumentInstanceId),
         }
     }
 }

@@ -61,15 +61,16 @@ pub use binding::{
     UiCollectionRecord, UiCollectionUpdate, UiCustomStateEntry,
 };
 pub use command::{
-    UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
-    UiCommandCollectionRecords, UiCommandError, UiCommandHitTest, UiCommandPopupAnchor,
+    UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCanvas,
+    UiCommandCollection, UiCommandCollectionChanges, UiCommandCollectionRecords, UiCommandError,
+    UiCommandFindElement, UiCommandFindItem, UiCommandHitTest, UiCommandPopupAnchor,
     UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiCommandResultValueKind,
-    UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag, UiCommandTargetIndex,
-    UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber, UiCommandTargetProperty,
-    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetStyle,
-    UiCommandTargetText, UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow,
-    UiCommandWindowDirection, UiDirectResult, UiPresentationCommand, UiPresentationCommandData,
-    UiPresentationCommandKind, UiPresentationCommands,
+    UiCommandStateName, UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag,
+    UiCommandTargetIndex, UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber,
+    UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag,
+    UiCommandTargetStyle, UiCommandTargetText, UiCommandTreeKey, UiCommandTreeKeyFlag,
+    UiCommandWindow, UiCommandWindowDirection, UiDirectResult, UiPresentationCommand,
+    UiPresentationCommandData, UiPresentationCommandKind, UiPresentationCommands,
 };
 pub use geometry::{UiElementRect, UiHitTestResult};
 pub use ids::{

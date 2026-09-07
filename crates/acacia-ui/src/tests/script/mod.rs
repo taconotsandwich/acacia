@@ -38,6 +38,7 @@ include!("radio_progress.rs");
 include!("collections.rs");
 include!("select.rs");
 include!("tree.rs");
+include!("parity.rs");
 
 /// The window every canvas here is placed on.
 const WINDOW: u64 = PRIMARY_WINDOW_ID.0;

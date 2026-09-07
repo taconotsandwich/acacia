@@ -23,7 +23,7 @@ fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
 
 #[test]
 fn the_command_union_covers_the_method_manifest_without_read_actions() {
-    assert_eq!(UiPresentationCommandKind::ALL.len(), 36);
+    assert_eq!(UiPresentationCommandKind::ALL.len(), 41);
     let names: Vec<&str> = <UiPresentationCommand as AbiUnion>::ABI_VARIANTS
         .iter()
         .map(|variant| variant.name)
@@ -126,6 +126,8 @@ fn every_result_variant_round_trips() {
         UiCommandResultValueData::Element(UiElementId::new(4, 1)),
         UiCommandResultValueData::Rect(UiElementRect::empty(1)),
         UiCommandResultValueData::Boolean(UiBool::TRUE),
+        UiCommandResultValueData::State(crate::ids::UiStateId::new(7)),
+        UiCommandResultValueData::DocumentInstance(crate::ids::UiDocumentInstanceId::new(8)),
         UiCommandResultValueData::Binding(crate::binding::UiBindingReadback {
             binding: crate::ids::UiBindingId::new(6),
             value: UiValue::boolean(true),

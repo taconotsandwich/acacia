@@ -324,10 +324,11 @@ fn a_binding_reads_back_what_the_frame_committed_into_it() {
     let (mut world, canvas) = world(BOUND);
     let score = element(&world, canvas, "score");
 
+    let document_instance = collection_instance(&world, canvas);
     let read = queue(&mut world, |commands| {
         let value = commands.text_value("9");
-        commands.set_binding(UiBindingId::from_name("score"), value);
-        commands.get_binding(UiBindingId::from_name("score"))
+        commands.set_binding(document_instance, UiBindingId::from_name("score"), value);
+        commands.get_binding(document_instance, UiBindingId::from_name("score"))
     });
     frame(&mut world);
 
@@ -355,8 +356,12 @@ fn a_binding_reads_back_what_the_frame_committed_into_it() {
 fn a_binding_no_document_declares_is_refused() {
     let (mut world, _canvas) = world(BOUND);
 
+    let document_instance = collection_instance(&world, _canvas);
     let missing = queue(&mut world, |commands| {
-        commands.get_binding(UiBindingId::from_name("nothing-declares-this"))
+        commands.get_binding(
+            document_instance,
+            UiBindingId::from_name("nothing-declares-this"),
+        )
     });
     frame(&mut world);
 
@@ -370,6 +375,7 @@ fn a_rejected_batch_publishes_one_refusal_and_applies_nothing() {
 
     // The first update is well typed and the second is not: a colour is not
     // something a checked slot can hold.
+    let document_instance = collection_instance(&world, canvas);
     let batch = queue(&mut world, |commands| {
         let good = UiBindingUpdate {
             binding: UiBindingId::from_name("score"),
@@ -379,7 +385,7 @@ fn a_rejected_batch_publishes_one_refusal_and_applies_nothing() {
             binding: UiBindingId::from_name("muted"),
             value: UiValue::color([1.0, 0.0, 0.0, 1.0]),
         };
-        commands.apply_bindings(&[good, bad])
+        commands.apply_bindings(document_instance, &[good, bad])
     });
     frame(&mut world);
 
@@ -405,6 +411,7 @@ fn an_accepted_batch_applies_every_update_together() {
     let score = element(&world, canvas, "score");
     let mute = element(&world, canvas, "mute");
 
+    let document_instance = collection_instance(&world, canvas);
     let batch = queue(&mut world, |commands| {
         let updates = [
             UiBindingUpdate {
@@ -416,7 +423,7 @@ fn an_accepted_batch_applies_every_update_together() {
                 value: UiValue::boolean(true),
             },
         ];
-        commands.apply_bindings(&updates)
+        commands.apply_bindings(document_instance, &updates)
     });
     frame(&mut world);
     assert_eq!(served(&world, batch), UiCommandResultValueData::None);

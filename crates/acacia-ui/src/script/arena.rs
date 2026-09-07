@@ -61,8 +61,8 @@ impl UiMessageArena {
             return UiSliceRef::EMPTY;
         }
         let size = T::ABI_SIZE as usize;
-        let offset = self.bytes.len() as u32;
-        let start = self.bytes.len();
+        let start = self.bytes.len().next_multiple_of(T::ABI_ALIGN as usize);
+        let offset = start as u32;
         self.bytes.resize(start + items.len() * size, 0);
         for (index, item) in items.iter().enumerate() {
             let at = start + index * size;

@@ -11,7 +11,7 @@
 //! those frames, and a cursor that has fallen out of the retained window is
 //! answered with [`UiActionReadErrorData::CursorOverrun`], never with silence.
 
-mod read;
+pub(crate) mod read;
 
 use std::collections::VecDeque;
 

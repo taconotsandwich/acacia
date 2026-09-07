@@ -16,6 +16,7 @@ pub mod script;
 pub mod semantics;
 pub mod systems;
 
+pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
 pub use acacia_ui_api::{
     AbiType, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionEvent,
     UiActionId, UiActionKind, UiActionModifiers, UiActionMount, UiActionPayload,
@@ -82,3 +83,5 @@ pub use systems::{
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
+
+pub use script::execute_presentation_message;

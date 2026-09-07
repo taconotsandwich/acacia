@@ -10,20 +10,11 @@ mod helpers;
 
 pub use helpers::FfiUiCanvas;
 use helpers::{
-    optional_entity_to_bits, read_utf8, render_mode_to_u8, scale_mode_to_u8,
-    screen_match_mode_to_u8, u8_to_render_mode, u8_to_scale_mode, u8_to_screen_match_mode,
-    ui_document_handle, validate_canvas_world_settings, validate_screen_space_camera_target,
-    validate_target_camera, validate_target_window, validate_world_placement,
-    validate_world_space_placement,
+    optional_entity_to_bits, render_mode_to_u8, scale_mode_to_u8, screen_match_mode_to_u8,
+    u8_to_render_mode, u8_to_scale_mode, u8_to_screen_match_mode, ui_document_handle,
+    validate_canvas_world_settings, validate_screen_space_camera_target, validate_target_camera,
+    validate_target_window, validate_world_placement, validate_world_space_placement,
 };
-
-#[path = "ui/binding.rs"]
-mod binding;
-pub use binding::*;
-
-#[path = "ui/collection.rs"]
-mod collection;
-pub use collection::*;
 
 #[path = "ui/canvas.rs"]
 mod canvas;
@@ -33,14 +24,6 @@ pub use canvas::*;
 mod presentation;
 pub use presentation::*;
 
-#[path = "ui/focus.rs"]
-mod focus;
-pub use focus::*;
-
-#[path = "ui/value.rs"]
-mod value;
-pub use value::*;
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -48,3 +31,7 @@ pub use value::*;
 #[cfg(test)]
 #[path = "../tests/ffi/ui/mod.rs"]
 mod tests;
+
+#[path = "ui/direct.rs"]
+mod direct;
+pub use direct::*;

@@ -314,6 +314,7 @@ name = "acacia-bindgen"
 version = "0.1.0"
 dependencies = [
  "acacia-editor-protocol",
+ "acacia-ui-api",
  "acacia-ui-style",
  "insta",
  "serde",
@@ -2128,6 +2129,7 @@ dependencies = [
  "acacia-storage",
  "acacia-tilemap",
  "acacia-ui",
+ "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-ui-layout",

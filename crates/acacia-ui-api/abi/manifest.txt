@@ -7,8 +7,8 @@
 # Offsets, sizes, and alignments are read back from the compiler, so this
 # file changes whenever the bytes on the wire change.
 
-schema_version 1
-types 152
+schema_version 2
+types 157
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -661,6 +661,30 @@ record UiActionBatch size=56 align=8 lifetime=arena
   field error: UiOptionActionReadError offset=16 size=32 align=8 lifetime=inline
   field events: UiSliceRef element=UiActionEvent offset=48 size=8 align=4 lifetime=arena
 
+record UiCommandCanvas size=16 align=8 lifetime=inline
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field canvas: u64 offset=8 size=8 align=8 lifetime=inline
+
+record UiCommandFindElement size=24 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field authored_id: UiStringRef offset=16 size=8 align=4 lifetime=arena
+
+record UiCommandFindItem size=56 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field view: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field key: UiCollectionKey offset=24 size=24 align=8 lifetime=arena
+  field authored_id: UiStringRef offset=48 size=8 align=4 lifetime=arena
+
+record UiCommandCollection size=24 align=8 lifetime=inline
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field collection: UiCollectionId offset=16 size=4 align=4 lifetime=inline
+
+record UiCommandStateName size=16 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field name: UiStringRef offset=8 size=8 align=4 lifetime=arena
+
 record UiCommandTarget size=24 align=8 lifetime=inline
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
   field element: UiElementId offset=8 size=16 align=8 lifetime=inline
@@ -743,18 +767,21 @@ record UiCommandPopupAnchor size=48 align=8 lifetime=inline
   field popup: UiElementId offset=8 size=16 align=8 lifetime=inline
   field anchor: UiOptionElementId offset=24 size=24 align=8 lifetime=inline
 
-record UiCommandBindingValue size=48 align=8 lifetime=arena
+record UiCommandBindingValue size=56 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field binding: UiBindingId offset=8 size=4 align=4 lifetime=inline
-  field value: UiValue offset=16 size=32 align=8 lifetime=arena
+  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field binding: UiBindingId offset=16 size=4 align=4 lifetime=inline
+  field value: UiValue offset=24 size=32 align=8 lifetime=arena
 
-record UiCommandBinding size=16 align=8 lifetime=inline
+record UiCommandBinding size=24 align=8 lifetime=inline
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field binding: UiBindingId offset=8 size=4 align=4 lifetime=inline
+  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field binding: UiBindingId offset=16 size=4 align=4 lifetime=inline
 
-record UiCommandBindingUpdates size=16 align=8 lifetime=arena
+record UiCommandBindingUpdates size=24 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field updates: UiSliceRef element=UiBindingUpdate offset=8 size=8 align=4 lifetime=arena
+  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field updates: UiSliceRef element=UiBindingUpdate offset=16 size=8 align=4 lifetime=arena
 
 record UiCommandCollectionRecords size=32 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
@@ -820,6 +847,11 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant ReplaceCollection = 31
   variant ApplyCollectionDiff = 32
   variant HitTestWindow = 33
+  variant TryGetDocumentInstance = 34
+  variant TryFindElement = 35
+  variant TryFindCollectionItem = 36
+  variant TryGetCollectionCount = 37
+  variant ResolveState = 38
   variant TryGetTreeExpanded = 39
   variant TrySetTreeExpanded = 40
 
@@ -858,6 +890,11 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant ReplaceCollection = 31 payload=UiCommandCollectionRecords
   variant ApplyCollectionDiff = 32 payload=UiCommandCollectionChanges
   variant HitTestWindow = 33 payload=UiCommandHitTest
+  variant TryGetDocumentInstance = 34 payload=UiCommandCanvas
+  variant TryFindElement = 35 payload=UiCommandFindElement
+  variant TryFindCollectionItem = 36 payload=UiCommandFindItem
+  variant TryGetCollectionCount = 37 payload=UiCommandCollection
+  variant ResolveState = 38 payload=UiCommandStateName
   variant TryGetTreeExpanded = 39 payload=UiCommandTreeKey
   variant TrySetTreeExpanded = 40 payload=UiCommandTreeKeyFlag
 
@@ -877,6 +914,8 @@ enum UiCommandResultValueKind size=4 align=4 repr=u32 lifetime=inline
   variant Boolean = 4
   variant Binding = 5
   variant HitTest = 6
+  variant State = 7
+  variant DocumentInstance = 8
 
 union UiCommandResultValue size=56 align=8 discriminant=UiCommandResultValueKind payload_offset=8 payload_size=48 lifetime=arena
   variant None = 0
@@ -886,6 +925,8 @@ union UiCommandResultValue size=56 align=8 discriminant=UiCommandResultValueKind
   variant Boolean = 4 payload=u32
   variant Binding = 5 payload=UiBindingReadback
   variant HitTest = 6 payload=UiHitTestResult
+  variant State = 7 payload=UiStateId
+  variant DocumentInstance = 8 payload=UiDocumentInstanceId
 
 record UiCommandResult size=80 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline

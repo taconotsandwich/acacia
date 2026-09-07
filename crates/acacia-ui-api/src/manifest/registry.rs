@@ -41,6 +41,10 @@ use crate::{
     UiTrackRepeat, UiTrackRepeatKind, UiTransformList, UiTransformOp, UiTransformOpKind,
     UiTransformScale, UiValue, UiValueKind,
 };
+use crate::{
+    UiCommandCanvas, UiCommandCollection, UiCommandFindElement, UiCommandFindItem,
+    UiCommandStateName,
+};
 
 /// Every named type in the ABI, in manifest order.
 pub fn types() -> Vec<AbiTypeDesc> {
@@ -198,6 +202,11 @@ pub fn types() -> Vec<AbiTypeDesc> {
     entries.push(record::<UiActionBatch>());
 
     // src/command/manifest.rs
+    entries.push(record::<UiCommandCanvas>());
+    entries.push(record::<UiCommandFindElement>());
+    entries.push(record::<UiCommandFindItem>());
+    entries.push(record::<UiCommandCollection>());
+    entries.push(record::<UiCommandStateName>());
     entries.push(record::<UiCommandTarget>());
     entries.push(record::<UiCommandTargetText>());
     entries.push(record::<UiCommandTargetNumber>());

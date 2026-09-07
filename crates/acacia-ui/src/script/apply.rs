@@ -17,9 +17,9 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
     UiBindingId, UiBindingReadback, UiBindingUpdate, UiCollectionKey, UiCommandError,
-    UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiElementId, UiElementRect,
-    UiFocusDirection, UiHitTestResult, UiOptionCollectionKey, UiPresentationCommand,
-    UiPresentationCommandData, UiSliceRef, UiValue, UiValueData,
+    UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDocumentInstanceId,
+    UiElementId, UiElementRect, UiFocusDirection, UiHitTestResult, UiOptionCollectionKey,
+    UiPresentationCommand, UiPresentationCommandData, UiSliceRef, UiValue, UiValueData,
 };
 
 use super::arena::{arena_slice, UiMessageArena};
@@ -95,6 +95,11 @@ fn apply_one(
         Command::TrySetTreeExpanded(args) => changed(write(store, args.element, |state| {
             super::tree::set_expanded(state, args, arena)
         })),
+        Command::TryGetDocumentInstance(_)
+        | Command::TryFindElement(_)
+        | Command::TryFindCollectionItem(_)
+        | Command::TryGetCollectionCount(_)
+        | Command::ResolveState(_) => super::query::apply(store, arena, data),
         Command::TryGetText(args) => text_value(
             read(store, args.element, |state| {
                 presentation_text(state, args.element)
@@ -182,9 +187,19 @@ fn apply_one(
         Command::TryGetElementRect(args) => rect_value(read(store, args.element, |state| {
             presentation_element_rect(world, state, args.element)
         })),
-        Command::TrySetBinding(args) => set_binding(store, args.binding, args.value, arena),
-        Command::TryGetBinding(args) => get_binding(store, args.binding, out),
-        Command::ApplyBindings(args) => apply_binding_batch(store, args.updates, arena),
+        Command::TrySetBinding(args) => set_binding(
+            store,
+            args.document_instance,
+            args.binding,
+            args.value,
+            arena,
+        ),
+        Command::TryGetBinding(args) => {
+            get_binding(store, args.document_instance, args.binding, out)
+        }
+        Command::ApplyBindings(args) => {
+            apply_binding_batch(store, args.document_instance, args.updates, arena)
+        }
         Command::HitTestWindow(args) => hit_value(hit_test(
             world,
             store,
@@ -235,7 +250,10 @@ fn refusal(handle: UiHandleRefusal) -> UiCommandError {
 /// handle: an instance that does not claim it says so, and one that claims the
 /// slot but at another generation says the element is gone. Those are different
 /// answers and are kept different.
-fn owner(store: &UiDocumentStore, element: UiElementId) -> Result<Entity, UiCommandError> {
+pub(super) fn owner(
+    store: &UiDocumentStore,
+    element: UiElementId,
+) -> Result<Entity, UiCommandError> {
     let mut stale = false;
     for (&canvas, state) in store.iter() {
         match state.resolve(element) {
@@ -408,16 +426,18 @@ fn hit_test(
     empty.ok_or(UiCommandError::UnknownElement)
 }
 
-/// The instance that declares `binding`.
-///
-/// A slot belongs to the document that declares it, and the command names the
-/// slot without naming an instance. Two mounted instances declaring the same
-/// name hold two slots, and the command addresses the first in canvas order, so
-/// one command is always one transaction on one instance.
-fn binding_owner(store: &UiDocumentStore, binding: UiBindingId) -> Result<Entity, UiCommandError> {
+/// The explicitly requested mounted document, if it declares `binding`.
+fn binding_owner(
+    store: &UiDocumentStore,
+    document_instance: UiDocumentInstanceId,
+    binding: UiBindingId,
+) -> Result<Entity, UiCommandError> {
     store
         .iter()
-        .find(|(_, state)| state.document.binding_slot(binding).is_some())
+        .find(|(_, state)| {
+            state.document_instance() == document_instance
+                && state.document.binding_slot(binding).is_some()
+        })
         .map(|(&canvas, _)| canvas)
         .ok_or(UiCommandError::UnknownElement)
 }
@@ -425,11 +445,12 @@ fn binding_owner(store: &UiDocumentStore, binding: UiBindingId) -> Result<Entity
 /// Write one binding slot.
 fn set_binding(
     store: &mut UiDocumentStore,
+    document_instance: UiDocumentInstanceId,
     binding: UiBindingId,
     value: UiValue,
     arena: &[u8],
 ) -> Result<UiCommandResultValue, UiCommandError> {
-    let canvas = binding_owner(store, binding)?;
+    let canvas = binding_owner(store, document_instance, binding)?;
     let value = binding_value(value, arena)?;
     let state = store
         .get_mut(canvas)
@@ -440,10 +461,11 @@ fn set_binding(
 /// Read what one binding slot holds.
 fn get_binding(
     store: &UiDocumentStore,
+    document_instance: UiDocumentInstanceId,
     binding: UiBindingId,
     out: &mut UiMessageArena,
 ) -> Result<UiCommandResultValue, UiCommandError> {
-    let canvas = binding_owner(store, binding)?;
+    let canvas = binding_owner(store, document_instance, binding)?;
     let state = store.get(canvas).ok_or(UiCommandError::UnknownElement)?;
     let held = presentation_binding(state, binding)?;
     let value = held.map_or_else(UiValue::none, |value| wire_value(&value, out));
@@ -459,6 +481,7 @@ fn get_binding(
 /// the caller is told that nothing was.
 fn apply_binding_batch(
     store: &mut UiDocumentStore,
+    document_instance: UiDocumentInstanceId,
     updates: UiSliceRef<UiBindingUpdate>,
     arena: &[u8],
 ) -> Result<UiCommandResultValue, UiCommandError> {
@@ -466,7 +489,7 @@ fn apply_binding_batch(
     let Some(first) = updates.first() else {
         return Ok(UiCommandResultValue::none());
     };
-    let canvas = binding_owner(store, first.binding)?;
+    let canvas = binding_owner(store, document_instance, first.binding)?;
     let mut writes = Vec::with_capacity(updates.len());
     for update in &updates {
         writes.push(UiBindingWrite {

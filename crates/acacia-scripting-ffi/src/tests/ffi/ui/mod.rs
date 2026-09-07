@@ -6,9 +6,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use std::sync::{Arc, Mutex};
 
-mod collection;
-mod presentation;
-mod select;
+mod direct;
 
 fn setup() -> World {
     clear_world_ptr();
@@ -237,49 +235,6 @@ fn canvas_remove_no_component() {
     clear_world_ptr();
 }
 
-#[test]
-fn presentation_updates_mounted_authored_elements() {
-    let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
-    let (canvas, _, _) = mount_test_document(&mut world);
-    let canvas = FfiEntity::from(canvas);
-    let element = b"label";
-    let value = b"Hero";
-
-    assert_eq!(acacia_ui_presentation_is_mounted(canvas), 1);
-    assert_eq!(
-        unsafe {
-            acacia_ui_presentation_set_text(
-                canvas,
-                element.as_ptr(),
-                element.len() as i32,
-                value.as_ptr(),
-                value.len() as i32,
-            )
-        },
-        StatusCode::Ok
-    );
-    let store = world.resource::<acacia_ui::UiDocumentStore>();
-    let state = store.get(acacia_core::Entity::from(canvas)).unwrap();
-    let label = state.dom().query_selector("#label").unwrap();
-    assert_eq!(state.direct_text_content(label).as_deref(), Some("Hero"));
-
-    let missing = b"missing";
-    assert_eq!(
-        unsafe {
-            acacia_ui_presentation_set_text(
-                canvas,
-                missing.as_ptr(),
-                missing.len() as i32,
-                value.as_ptr(),
-                value.len() as i32,
-            )
-        },
-        StatusCode::InvalidHandle
-    );
-    clear_world_ptr();
-}
-
 /// Read one canvas's batch through the FFI exactly the way a managed caller
 /// does: probe for the size, allocate it, then read.
 fn read_action_message(canvas: FfiEntity, cursor: u64) -> Vec<u8> {
@@ -476,7 +431,11 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
         let _guard = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(world as *mut World)
             .expect("the scripting runtime owns the world pointer during Update");
         let canvas = FfiEntity::from(canvas);
-        if acacia_ui_presentation_is_mounted(canvas) != 1 {
+        if world
+            .resource::<acacia_ui::UiDocumentStore>()
+            .get(acacia_core::Entity::from(canvas))
+            .is_none()
+        {
             sink.lock().unwrap().push(None);
             return;
         }
@@ -547,5 +506,3 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     );
     clear_world_ptr();
 }
-
-include!("binding.rs");

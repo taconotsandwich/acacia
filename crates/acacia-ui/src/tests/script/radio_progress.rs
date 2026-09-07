@@ -8,9 +8,18 @@ fn radio_and_progress_values_match_across_direct_and_binding_commands() {
     let bar = element(&world, canvas, "bar");
     let standalone = element(&world, canvas, "standalone");
     let other = element(&world, canvas, "other");
+    let document_instance = collection_instance(&world, canvas);
     let (write, number, chosen, old, lone, another) = queue(&mut world, |commands| {
-        commands.set_binding(UiBindingId::from_name("chosen"), UiValue::boolean(true));
-        commands.set_binding(UiBindingId::from_name("work"), UiValue::number(5.0));
+        commands.set_binding(
+            document_instance,
+            UiBindingId::from_name("chosen"),
+            UiValue::boolean(true),
+        );
+        commands.set_binding(
+            document_instance,
+            UiBindingId::from_name("work"),
+            UiValue::number(5.0),
+        );
         (
             commands.set_number(bar, 100.0),
             commands.get_number(bar),

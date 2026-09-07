@@ -101,6 +101,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         eprintln!("Wrote C# files to {}", dir.display());
+        let contract = if project_subfolder == Some("Engine") {
+            "UI/UiAbi.g.cs"
+        } else {
+            "Engine/UI/UiAbi.g.cs"
+        };
+        write_csharp_file(dir, contract, &acacia_bindgen::emit_ui_contract::emit())?;
     }
 
     if let Some(path) = &header_out {

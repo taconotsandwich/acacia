@@ -5,6 +5,7 @@
 //! lists the root refers to. Base pointer and byte length are function
 //! arguments; no ABI record contains a pointer.
 
+mod commands;
 mod view;
 mod writer;
 

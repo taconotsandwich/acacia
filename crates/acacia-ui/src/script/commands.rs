@@ -9,9 +9,9 @@ use acacia_ui_api::{
     UiCommandTargetFlag, UiCommandTargetIndex, UiCommandTargetKey, UiCommandTargetKeys,
     UiCommandTargetNumber, UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState,
     UiCommandTargetStateFlag, UiCommandTargetStyle, UiCommandTargetText, UiCommandWindow,
-    UiCommandWindowDirection, UiElementId, UiFocusDirection, UiOptionCollectionKey, UiOptionI64,
-    UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiScrollAlignment, UiStateId,
-    UiStyleValue, UiValue,
+    UiCommandWindowDirection, UiDocumentInstanceId, UiElementId, UiFocusDirection,
+    UiOptionCollectionKey, UiOptionI64, UiPresentationCommand, UiPresentationCommandData,
+    UiPropertyId, UiScrollAlignment, UiStateId, UiStyleValue, UiValue,
 };
 
 use super::arena::UiMessageArena;
@@ -32,7 +32,7 @@ mod tree;
 /// offset itself.
 #[derive(Default, Debug)]
 pub struct UiPresentationCommands {
-    arena: UiMessageArena,
+    pub(super) arena: UiMessageArena,
     commands: Vec<UiPresentationCommand>,
     next: u64,
     declared: Vec<UiElementId>,
@@ -147,13 +147,17 @@ impl UiPresentationCommands {
     }
 
     /// The next unused command identity.
-    fn claim(&mut self) -> UiCommandId {
+    pub(super) fn claim(&mut self) -> UiCommandId {
         self.next += 1;
         UiCommandId::new(self.next)
     }
 
     /// Queue `data` and answer the identity its result will carry.
-    fn push(&mut self, command: UiCommandId, data: UiPresentationCommandData) -> UiCommandId {
+    pub(super) fn push(
+        &mut self,
+        command: UiCommandId,
+        data: UiPresentationCommandData,
+    ) -> UiCommandId {
         self.commands.push(UiPresentationCommand::new(data));
         command
     }
@@ -467,21 +471,35 @@ impl UiPresentationCommands {
     }
 
     /// Read one binding slot.
-    pub fn get_binding(&mut self, binding: UiBindingId) -> UiCommandId {
+    pub fn get_binding(
+        &mut self,
+        document_instance: UiDocumentInstanceId,
+        binding: UiBindingId,
+    ) -> UiCommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::TryGetBinding(UiCommandBinding { command, binding }),
+            UiPresentationCommandData::TryGetBinding(UiCommandBinding {
+                command,
+                document_instance,
+                binding,
+            }),
         )
     }
 
     /// Write one binding slot.
-    pub fn set_binding(&mut self, binding: UiBindingId, value: UiValue) -> UiCommandId {
+    pub fn set_binding(
+        &mut self,
+        document_instance: UiDocumentInstanceId,
+        binding: UiBindingId,
+        value: UiValue,
+    ) -> UiCommandId {
         let command = self.claim();
         self.push(
             command,
             UiPresentationCommandData::TrySetBinding(UiCommandBindingValue {
                 command,
+                document_instance,
                 binding,
                 value,
             }),
@@ -546,12 +564,20 @@ impl UiPresentationCommands {
     }
 
     /// Apply several binding writes as one transaction.
-    pub fn apply_bindings(&mut self, updates: &[UiBindingUpdate]) -> UiCommandId {
+    pub fn apply_bindings(
+        &mut self,
+        document_instance: UiDocumentInstanceId,
+        updates: &[UiBindingUpdate],
+    ) -> UiCommandId {
         let command = self.claim();
         let updates = self.arena.push_slice(updates);
         self.push(
             command,
-            UiPresentationCommandData::ApplyBindings(UiCommandBindingUpdates { command, updates }),
+            UiPresentationCommandData::ApplyBindings(UiCommandBindingUpdates {
+                command,
+                document_instance,
+                updates,
+            }),
         )
     }
 
@@ -569,3 +595,6 @@ impl UiPresentationCommands {
         )
     }
 }
+
+#[path = "commands/query.rs"]
+mod query;

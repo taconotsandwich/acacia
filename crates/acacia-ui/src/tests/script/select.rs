@@ -104,9 +104,10 @@ fn option_without_authored_value_keeps_its_key_when_bound_display_text_changes()
         r#"<select id="pick"><option id="option" data-bind-text="label">Alpha</option></select>"#,
     );
     let pick = element(&world, canvas, "pick");
+    let document_instance = collection_instance(&world, canvas);
     let written = queue(&mut world, |commands| {
         let value = commands.text_value("renamed");
-        commands.set_binding(UiBindingId::from_name("label"), value)
+        commands.set_binding(document_instance, UiBindingId::from_name("label"), value)
     });
     frame(&mut world);
     served(&world, written);

@@ -86,7 +86,7 @@ pub fn ui_paint_system(world: &mut World) {
         // confined by the boxes it was written among.
         for popup in state.popups.iter() {
             let view = MountedDom {
-                dom: &state.document.dom,
+                dom: &state.dom,
                 nodes: &state.nodes,
                 visual_order: &state.visual_order,
                 text_fields: &state.text_fields,

@@ -195,7 +195,7 @@ public class UIActionBatchDecoderTests
         int listBytes = events.Count * EventBytes;
         int arenaBytes = listBytes + arenaTail.Length;
         byte[] message = new byte[ArenaStart + arenaBytes];
-        WriteU32(message, 0, 1);
+        WriteU32(message, 0, UiAbi.Schema);
         WriteU32(message, 4, 2);
         WriteU32(message, 8, (uint)message.Length);
         WriteU32(message, 12, HeaderBytes);
