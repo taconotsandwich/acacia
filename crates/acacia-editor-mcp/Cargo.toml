@@ -20,4 +20,4 @@ acacia-editor = { path = "../acacia-editor", default-features = false, features 
 acacia-editor-test-support = { path = "../acacia-editor-test-support" }
 rmcp = { workspace = true, features = ["client", "transport-streamable-http-client-reqwest"] }
 tempfile = { workspace = true }
-tokio = { workspace = true, features = ["rt-multi-thread"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }

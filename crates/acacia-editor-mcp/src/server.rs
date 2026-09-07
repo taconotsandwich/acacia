@@ -6,10 +6,11 @@
 //! stay where they are.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, Implementation, ListToolsResult,
-    PaginatedRequestParams, ServerCapabilities, ServerInfo, Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerInfo, Tool,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -18,6 +19,8 @@ use tokio::sync::Mutex;
 
 use crate::proxy::ShellProxy;
 use crate::tools;
+
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// One MCP server over one live editor.
 ///
@@ -61,19 +64,38 @@ impl ServerHandler for EditorMcpServer {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.into_owned();
         let arguments = Value::Object(request.arguments.unwrap_or_default());
-        let result = {
+        let operation = async {
             let mut proxy = self.proxy.lock().await;
             tools::call_tool(&mut proxy, &name, &arguments).await
+        };
+        // Include queueing in the deadline, and observe cancellation before
+        // acquiring the editor connection or starting a queued mutation.
+        let result = tokio::select! {
+            biased;
+            _ = context.ct.cancelled() => return Ok(interrupted("cancelled")),
+            result = tokio::time::timeout(REQUEST_TIMEOUT, operation) => {
+                match result {
+                    Ok(result) => result,
+                    Err(_) => return Ok(interrupted("timed out after 30 seconds")),
+                }
+            }
         };
         let result: CallToolResult = serde_json::from_value(result).map_err(|err| {
             ErrorData::internal_error(format!("tool result is not a CallToolResult: {err}"), None)
         })?;
         Ok(result.into())
     }
+}
+
+fn interrupted(reason: &str) -> CallToolResponse {
+    CallToolResult::error(vec![ContentBlock::text(format!(
+        "editor request {reason}; execution of an in-flight edit is uncertain; request was not replayed"
+    ))])
+    .into()
 }
 
 /// [`tools::tool_list`] as the SDK types it. The list already is JSON in the

@@ -5,6 +5,7 @@
 //! an editor or an MCP session in the way.
 
 use super::*;
+use acacia_editor_protocol::routes::api;
 
 use serde_json::{json, Value};
 use tokio::net::UnixListener;
@@ -56,7 +57,7 @@ async fn a_dead_connection_reconnects_and_retries_the_request_once() {
 
     let mut proxy = ShellProxy::new(socket);
     let response = proxy
-        .request(&EditorHostRequest::new("Headless.Snapshot"))
+        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
         .await
         .expect("the retry on a fresh connection must succeed");
 
@@ -78,7 +79,7 @@ async fn a_second_failure_surfaces_the_error_instead_of_retrying_again() {
 
     let mut proxy = ShellProxy::new(socket);
     let error = proxy
-        .request(&EditorHostRequest::new("Headless.Snapshot"))
+        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
         .await
         .unwrap_err();
 
@@ -93,7 +94,7 @@ async fn a_missing_socket_fails_without_a_retry_and_names_the_path() {
     let mut proxy = ShellProxy::new(socket.clone());
 
     let error = proxy
-        .request(&EditorHostRequest::new("Headless.Snapshot"))
+        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
         .await
         .unwrap_err();
 
@@ -104,4 +105,55 @@ async fn a_missing_socket_fails_without_a_retry_and_names_the_path() {
         )),
         "{error}"
     );
+}
+
+#[tokio::test]
+async fn unacknowledged_mutations_are_not_replayed() {
+    for route in [
+        api::WORLD_SELECTION_SET,
+        api::WORLD_WORLD_NODES_CREATE_NODE,
+        api::GAME_VIEW_SEND_INPUT,
+        "unknown.extension.command",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let (socket, listener) = stub_socket(&dir);
+        let shell = tokio::spawn(serve(
+            listener,
+            vec![None, Some(success_line("next request"))],
+        ));
+        let mut proxy = ShellProxy::new(socket);
+        let error = proxy
+            .request(&EditorHostRequest::new(route))
+            .await
+            .expect_err("an edit with a lost reply must not be replayed");
+        assert!(error.contains("execution of"), "{error}");
+        assert!(
+            error.contains("is uncertain; request was not replayed"),
+            "{error}"
+        );
+        let response = proxy
+            .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+            .await
+            .expect("the next request must use a fresh connection");
+        assert_eq!(response.message, "next request");
+        shell.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn malformed_mutation_replies_are_not_replayed() {
+    let dir = tempfile::tempdir().unwrap();
+    let (socket, listener) = stub_socket(&dir);
+    let shell = tokio::spawn(serve(listener, vec![Some("invalid JSON\n".to_string())]));
+    let mut proxy = ShellProxy::new(socket);
+    let error = proxy
+        .request(&EditorHostRequest::new(api::WORLD_WORLD_NODES_CREATE_NODE))
+        .await
+        .unwrap_err();
+    assert!(
+        error.starts_with("invalid response JSON from editor:"),
+        "{error}"
+    );
+    assert!(error.contains("request was not replayed"), "{error}");
+    shell.await.unwrap();
 }
