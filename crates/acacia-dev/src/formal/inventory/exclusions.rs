@@ -283,6 +283,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-pkg benchmark `resolver_cycles` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-render3d",
+        target: "frame_preparation",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-render3d benchmark `frame_preparation` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
         package: "acacia-scripting-core",
         target: "script_command_queue",
         target_kind: "bench",
