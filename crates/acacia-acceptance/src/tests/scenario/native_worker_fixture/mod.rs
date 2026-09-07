@@ -37,11 +37,9 @@ impl TestRoot {
         {
             use std::os::unix::fs::PermissionsExt as _;
 
-            for path in [&worker] {
-                let mut permissions = path.metadata().unwrap().permissions();
-                permissions.set_mode(0o755);
-                fs::set_permissions(path, permissions).unwrap();
-            }
+            let mut permissions = worker.metadata().unwrap().permissions();
+            permissions.set_mode(0o755);
+            fs::set_permissions(&worker, permissions).unwrap();
         }
         Self {
             root: root.canonicalize().unwrap(),
