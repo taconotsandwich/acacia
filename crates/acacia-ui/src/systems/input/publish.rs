@@ -39,7 +39,12 @@ pub(super) fn keyboard_target(
     state: &MountedUiInstance,
     keyboard: &super::frame::KeyboardFrame,
 ) -> Option<u32> {
-    if keyboard.modifiers != UiActionModifiers::default()
+    let row = state
+        .focused_node
+        .and_then(|node| state.collection_focus_at(node))
+        .is_some_and(|focus| focus.local == 0);
+    if (keyboard.modifiers != UiActionModifiers::default() && !row)
+        || keyboard.modifiers.contains(UiActionModifiers::ALT)
         || !keyboard
             .chords
             .iter()
@@ -48,7 +53,7 @@ pub(super) fn keyboard_target(
         return None;
     }
     let target = state.focused_node?;
-    ((state.nodes[target as usize].item_depth.is_some()
+    ((state.collection_focus_at(target).is_some()
         || state.table_column(target).is_some()
         || matches!(
             control_kind(state.view(), target),
@@ -119,6 +124,14 @@ pub(super) fn invoke(
         );
         return;
     }
+    super::collection::select(
+        state,
+        stream.as_deref_mut(),
+        canvas,
+        modifiers,
+        target,
+        false,
+    );
     if super::tree::invoke(state, target) {
         if let Some((view, item)) = state.tree_item(target) {
             let root = state

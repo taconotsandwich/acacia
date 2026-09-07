@@ -62,7 +62,7 @@ pub use binding::{
 };
 pub use command::{
     UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCanvas,
-    UiCommandCollection, UiCommandCollectionChanges, UiCommandCollectionRecords, UiCommandError,
+    UiCommandCollection, UiCommandCollectionChanges, UiCommandCollectionFocus, UiCommandCollectionRecords, UiCommandError,
     UiCommandFindElement, UiCommandFindItem, UiCommandHitTest, UiCommandPopupAnchor,
     UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiCommandResultValueKind,
     UiCommandStateName, UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag,

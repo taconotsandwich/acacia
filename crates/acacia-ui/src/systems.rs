@@ -16,11 +16,12 @@ pub(crate) mod controls;
 pub(crate) mod coordinates;
 pub(crate) mod inline_layout;
 mod input;
-pub(crate) use input::SplitGrab;
+pub(crate) use input::{collection_focus_step, SplitGrab};
 mod layout;
 mod paint;
 pub(crate) mod popup;
 pub(crate) mod scroll;
+pub(crate) mod selection_actions;
 mod semantics;
 pub(crate) mod style;
 mod text;
@@ -139,6 +140,7 @@ pub fn ui_action_stream_begin_frame_system(world: &mut World) {
     if let Some(stream) = world.get_resource_mut::<UiActionStream>() {
         stream.begin_frame();
     }
+    selection_actions::flush_world(world);
 }
 
 #[derive(Default, Clone)]

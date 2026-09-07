@@ -61,13 +61,37 @@ impl VirtualRows {
     pub(crate) fn sync(
         &mut self,
         records: &[UiCollectionRecord],
+        source: &[UiCollectionRecord],
         layout: CompiledListLayout,
         gap: f32,
         origin: f32,
         offset: f32,
         viewport: [f32; 2],
     ) -> f32 {
-        let anchor = self.anchor(offset);
+        let anchor = self.anchor(offset).and_then(|(key, within)| {
+            if records.iter().any(|record| record.key == key) {
+                return Some((key, within));
+            }
+            let mut parent = source
+                .iter()
+                .find(|record| record.key == key)
+                .and_then(|record| record.parent.as_ref());
+            while let Some(key) = parent {
+                if records.iter().any(|record| &record.key == key) {
+                    return Some((key.clone(), 0.0));
+                }
+                parent = source
+                    .iter()
+                    .find(|record| &record.key == key)
+                    .and_then(|record| record.parent.as_ref());
+            }
+            let at = self.heights.iter().position(|(known, _)| known == &key)?;
+            self.heights[at..]
+                .iter()
+                .chain(self.heights[..at].iter().rev())
+                .find(|(key, _)| records.iter().any(|record| &record.key == key))
+                .map(|(key, _)| (key.clone(), within))
+        });
         let width_changed = self.width > 0.0 && (self.width - viewport[0]).abs() > 0.01;
         self.width = viewport[0];
         self.heights = records

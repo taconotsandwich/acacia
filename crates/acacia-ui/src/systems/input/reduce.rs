@@ -39,8 +39,11 @@ pub(crate) fn seat_focus(
     target: Option<u32>,
     modality: UiFocusModality,
 ) -> Option<Option<u32>> {
+    let logical = target.and_then(|node| state.collection_focus_at(node));
+    let logical_changed = state.logical_focus != logical;
+    state.logical_focus = logical;
     if state.focused_node == target {
-        return None;
+        return logical_changed.then_some(target);
     }
     state.focus_modality = modality;
     if let Some(previous) = state.focused_node {

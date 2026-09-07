@@ -78,7 +78,7 @@ pub(super) fn answering_canvas(
         .find(|&entity| {
             store
                 .get(entity)
-                .is_some_and(|state| state.focused_node.is_some())
+                .is_some_and(|state| state.focused_node.is_some() || state.logical_focus.is_some())
         })
         .or_else(|| canvases.first().copied())
 }
@@ -115,7 +115,12 @@ pub(super) fn apply(
         && state
             .focused_node
             .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::Radio));
-    let target = if let Some(target) = super::tree::navigate(state, step) {
+    let previous_source = state
+        .focused_node
+        .map(|node| UiActionSource::new(state, node));
+    let target = if let Some(target) = super::collection::direction(state, step) {
+        target
+    } else if let Some(target) = super::tree::navigate(state, step) {
         match target {
             super::tree::Navigation::Focus(target) => target,
             super::tree::Navigation::Expanded(node, expanded) => {
@@ -141,16 +146,25 @@ pub(super) fn apply(
     let Some(target) = target else {
         return false;
     };
-    let Some(previous) = reduce::seat_focus(state, Some(target), UiFocusModality::Keyboard) else {
+    reduce::seat_focus(state, Some(target), UiFocusModality::Keyboard);
+    if previous_source.map(|source| source.element) == Some(state.identify(target)) {
         return false;
-    };
+    }
     push_focus_change(
         stream.as_deref_mut(),
         canvas,
         window,
         modifiers,
-        previous.map(|node| UiActionSource::new(state, node)),
+        previous_source,
         Some(UiActionSource::new(state, target)),
+    );
+    super::collection::select(
+        state,
+        stream.as_deref_mut(),
+        canvas,
+        modifiers,
+        target,
+        true,
     );
     if radio || tab {
         super::publish::invoke(state, stream, canvas, window, modifiers, target);

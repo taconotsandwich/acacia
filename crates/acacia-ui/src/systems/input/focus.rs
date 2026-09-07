@@ -88,6 +88,10 @@ pub(crate) fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
         None => {
             tab_index(view, node).is_some()
                 || view.nodes[node as usize].item_depth.is_some()
+                || (view.nodes[node as usize].item_key.is_some()
+                    && view.parent(node).is_some_and(|parent| {
+                        matches!(view.node(parent).tag.as_str(), "list-view" | "table-view")
+                    }))
                 || (view.node(node).tag == "table-column"
                     && matches!(view.value(node, "sortable"), Some("" | "true")))
                 || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
@@ -253,6 +257,7 @@ pub(super) fn drop_disabled(
     let source = UiActionSource::new(state, focused);
     text_edit::blur_field(state, focused);
     state.focused_node = None;
+    state.logical_focus = None;
     state.pending_paste = None;
     state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
     push_ui_action(
@@ -314,7 +319,7 @@ fn settle_window_owner(
         canvases.iter().copied().find(|&canvas| {
             store
                 .get(canvas)
-                .is_some_and(|state| state.focused_node.is_some())
+                .is_some_and(|state| state.focused_node.is_some() || state.logical_focus.is_some())
         })
     });
     for &other in canvases {

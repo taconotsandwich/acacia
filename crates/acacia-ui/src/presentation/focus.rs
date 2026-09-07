@@ -73,8 +73,25 @@ pub fn move_presentation_focus(
     canvas: Entity,
     direction: UiFocusDirection,
 ) -> Option<UiElementId> {
-    let target = focus_step(state, direction)?;
-    seat(state, stream, canvas, Some(target)).then(|| state.identify(target))
+    let previous = state
+        .focused_node
+        .map(|node| UiActionSource::new(state, node));
+    let target = crate::systems::collection_focus_step(state, direction)
+        .unwrap_or_else(|| focus_step(state, direction))?;
+    seat_focus(state, Some(target), UiFocusModality::Programmatic);
+    let next = UiActionSource::new(state, target);
+    if previous.map(|source| source.element) == Some(next.element) {
+        return None;
+    }
+    push_focus_change(
+        stream,
+        canvas,
+        state.target_window,
+        UiActionModifiers::EMPTY,
+        previous,
+        Some(next),
+    );
+    Some(next.element)
 }
 
 /// Seat focus and publish the blur/focus pair the move produced.

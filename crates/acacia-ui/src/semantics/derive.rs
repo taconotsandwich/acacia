@@ -114,6 +114,14 @@ fn node_for(
         },
         actions: {
             let mut actions = actions_of(role, state);
+            if instance
+                .collection_focus_at(index)
+                .is_some_and(|focus| focus.local == 0)
+                && !state.disabled
+            {
+                actions.focus = true;
+                actions.invoke = true;
+            }
             if role == UiSemanticRole::ColumnHeader && !state.disabled {
                 let sortable = instance.table_column(index).is_some_and(|(table, column)| {
                     instance.document.tables[table].columns[column].sortable
@@ -156,6 +164,16 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
     }
     if instance.nodes[index as usize].item_depth.is_some() {
         return UiSemanticRole::TreeItem;
+    }
+    if view.node(index).tag == "list-view" {
+        return UiSemanticRole::ListBox;
+    }
+    if instance.nodes[index as usize].item_key.is_some()
+        && view
+            .parent(index)
+            .is_some_and(|parent| view.node(parent).tag == "list-view")
+    {
+        return UiSemanticRole::Option;
     }
     if view.node(index).tag == "tree-view" {
         return UiSemanticRole::Tree;

@@ -518,7 +518,16 @@ pub(super) fn route_window(
 
             // Native scrolling by key: the stepping keys a slider did not take
             // reach the box the focused element sits in.
-            scrolling.keys(state, keyboard.slider_step.filter(|_| takes_keys));
+            let jumped = super::collection::jump(
+                state,
+                stream.as_deref_mut(),
+                entity,
+                modifiers,
+                keyboard.slider_step.filter(|_| takes_keys),
+            );
+            if !jumped {
+                scrolling.keys(state, keyboard.slider_step.filter(|_| takes_keys));
+            }
 
             // Keyboard focus navigation. A canvas that navigated has taken the
             // window's focus exactly as a press would.

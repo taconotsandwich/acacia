@@ -176,36 +176,7 @@ fn validate(
     }
     for bound in state.document.bindings_of(slot) {
         writable(state, bound.element, bound.target)?;
-        if crate::systems::controls::select::is_select(state.view(), bound.element) {
-            crate::systems::controls::select::validate_binding(
-                state.view(),
-                bound.element,
-                bound.target,
-                value,
-            )?;
-        }
-        let selection = match (bound.target, value) {
-            (CompiledBindingTarget::SelectedIndex, UiBindingValue::Integer(index)) => {
-                Some(MountedSelection {
-                    index: Some(*index),
-                    keys: Vec::new(),
-                })
-            }
-            (CompiledBindingTarget::SelectedKey, UiBindingValue::CollectionKey(key)) => {
-                Some(MountedSelection {
-                    index: None,
-                    keys: vec![key.clone()],
-                })
-            }
-            _ => None,
-        };
-        if let Some(selection) = selection {
-            crate::systems::controls::panels::validate_selection(
-                state.view(),
-                bound.element,
-                &selection,
-            )?;
-        }
+        state.validate_selection_binding(bound.element, bound.target, value)?;
     }
     Ok(slot)
 }

@@ -3,7 +3,7 @@
 use super::*;
 use crate::systems::controls::select as control;
 use crate::systems::popup::{self as manager, PopupOpening};
-use acacia_ui_api::{UiActionSelection, UiCollectionKey, UiOptionI64, UiSelectionMode};
+use acacia_ui_api::UiSelectionMode;
 
 pub(super) fn invoke(
     state: &mut MountedUiInstance,
@@ -253,37 +253,12 @@ fn changed(
     select: u32,
     modifiers: acacia_ui_api::UiActionModifiers,
 ) {
-    let Some(stream) = stream else {
-        return;
-    };
-    let selection = state.selection_at(select);
-    let mut keys = Vec::new();
-    for key in &selection.keys {
-        keys.push(match key {
-            crate::UiSelectionKey::Integer(value) => UiCollectionKey::integer(*value),
-            crate::UiSelectionKey::Text(value) => {
-                let Some(text) = stream.push_text(value) else {
-                    return;
-                };
-                UiCollectionKey::text(text)
-            }
-        });
-    }
-    let Some(keys) = stream.push_slice(&keys) else {
-        return;
-    };
-    push_ui_action(
-        Some(stream),
+    crate::systems::selection_actions::publish(
+        state,
+        stream,
         canvas,
-        UiActionSource::new(state, select),
-        state.target_window,
-        UiActionKind::SelectionChanged,
+        select,
+        state.selection_at(select),
         modifiers,
-        acacia_ui_api::UiActionPayloadData::Selection(UiActionSelection {
-            selected_index: selection
-                .index
-                .map_or_else(UiOptionI64::none, UiOptionI64::some),
-            selected_keys: keys,
-        }),
     );
 }

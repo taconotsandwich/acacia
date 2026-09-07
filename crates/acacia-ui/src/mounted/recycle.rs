@@ -26,7 +26,13 @@ impl MountedUiInstance {
             .and_then(|frame| frame.restore)
             .filter(|&node| !holds(node));
         if self.focused_node.is_some_and(holds) {
+            let logical = self.logical_focus.clone();
+            let modality = self.focus_modality;
             seat_focus(self, restore, UiFocusModality::Programmatic);
+            if restore.is_none() {
+                self.logical_focus = logical;
+                self.focus_modality = modality;
+            }
         }
         self.focus_scopes.retain(|frame| !holds(frame.scope));
         for frame in &mut self.focus_scopes {

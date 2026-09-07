@@ -15,15 +15,8 @@ impl MountedUiInstance {
     /// something else. A select's derived label changes its text layout too.
     pub fn set_selection_at(&mut self, idx: u32, selection: MountedSelection) -> bool {
         let select = crate::systems::controls::select::is_select(self.view(), idx);
-        let selection = if select {
-            let Ok(selection) =
-                crate::systems::controls::select::normalize(self.view(), idx, selection)
-            else {
-                return false;
-            };
-            selection
-        } else {
-            selection
+        let Ok(selection) = self.normalized_selection(idx, selection) else {
+            return false;
         };
         let Some(selection) =
             crate::systems::controls::panels::normalize(self.view(), idx, selection)
@@ -32,6 +25,13 @@ impl MountedUiInstance {
         };
         if self.nodes[idx as usize].selection == selection {
             return false;
+        }
+        if self.keyed_view(idx).is_some() {
+            self.pending_selections
+                .push(super::keyed::PendingSelection {
+                    element: idx,
+                    selection: selection.clone(),
+                });
         }
         self.nodes[idx as usize].selection = selection;
         crate::systems::controls::panels::selection_changed(self, idx);

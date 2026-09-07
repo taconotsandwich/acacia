@@ -66,7 +66,6 @@ pub(super) fn navigate(
         parent
     };
     Some(Navigation::Focus(target.and_then(|key| {
-        let projection = state.collections.projection(view)?;
-        Some(projection.items[projection.item_of(&key)?].root)
+        state.materialize_collection_target(view, &key, 0).ok()
     })))
 }

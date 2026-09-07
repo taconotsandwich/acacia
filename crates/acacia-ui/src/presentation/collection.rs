@@ -275,6 +275,10 @@ fn commit(
             selection
                 .keys
                 .retain(|key| records.iter().any(|record| &record.key == key));
+            if state.keyed_view(element).is_some() {
+                selection.index = None;
+                return (element, selection);
+            }
             selection.index = selection
                 .index
                 .and_then(|index| previous.get(index as usize))
@@ -283,6 +287,7 @@ fn commit(
             (element, selection)
         })
         .collect();
+    state.remap_removed_focus(collection, &records);
     if !state.write_collection_records(collection, records) {
         return false;
     }

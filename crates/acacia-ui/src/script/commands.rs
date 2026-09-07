@@ -15,6 +15,7 @@ use acacia_ui_api::{
 };
 
 use super::arena::UiMessageArena;
+mod collection_focus;
 mod tree;
 
 /// Presentation commands a frame has queued but not yet applied.

@@ -28,6 +28,7 @@ use crate::mounted::UiDocumentStore;
 /// input has published, puts exactly this frame's actions in front of every
 /// reader that runs after it.
 pub fn ui_script_action_publish_system(world: &mut World) {
+    crate::systems::selection_actions::flush_world(world);
     if world.events().read_queue::<UiActionEvent>().is_none() {
         return;
     }
@@ -122,6 +123,7 @@ fn take_commands(
 /// before the frame's own commands were applied. Publication replaces the whole
 /// snapshot, so a reader sees one frame or the next and never half of each.
 pub fn ui_script_snapshot_system(world: &mut World) {
+    crate::systems::selection_actions::flush_world(world);
     let (results, mut arena) = world
         .resources()
         .borrow_mut::<UiScriptCommandResults>()

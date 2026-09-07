@@ -118,6 +118,9 @@ impl<'a> MountedDom<'a> {
         }
         let selection = self.selection(parent);
         if let Some(key) = &self.nodes[idx as usize].item_key {
+            if !selection.keys.is_empty() {
+                return selection.keys.contains(key);
+            }
             return selection.keys.contains(key)
                 || selection
                     .index

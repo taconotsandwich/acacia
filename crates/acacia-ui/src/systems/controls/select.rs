@@ -165,32 +165,6 @@ pub(crate) fn normalize(
     }
 }
 
-pub(crate) fn validate_binding(
-    view: MountedDom<'_>,
-    select: u32,
-    target: acacia_ui_core::CompiledBindingTarget,
-    value: &crate::presentation::UiBindingValue,
-) -> Result<(), UiCommandError> {
-    use crate::presentation::UiBindingValue as Value;
-    use acacia_ui_core::CompiledBindingTarget as Target;
-    let selection = match (target, value) {
-        (Target::SelectedIndex, Value::Integer(index)) => MountedSelection {
-            index: Some(*index),
-            keys: Vec::new(),
-        },
-        (Target::SelectedKey, Value::CollectionKey(key)) => MountedSelection {
-            index: None,
-            keys: vec![key.clone()],
-        },
-        (Target::SelectedKeys, Value::CollectionKeys(keys)) => MountedSelection {
-            index: None,
-            keys: keys.clone(),
-        },
-        _ => return Ok(()),
-    };
-    normalize(view, select, selection).map(|_| ())
-}
-
 pub(crate) fn initialize(state: &mut MountedUiInstance) {
     for select in 0..state.node_count() as u32 {
         if !is_select(state.view(), select) {

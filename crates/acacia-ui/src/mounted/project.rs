@@ -133,10 +133,18 @@ impl MountedUiInstance {
         template: &UiItemTemplate,
         records: &[UiCollectionRecord],
     ) -> (bool, bool) {
+        self.remember_collection_focus();
         let Some(slot) = self.collections.projection_mut(index) else {
             return (false, false);
         };
         let mut projection = std::mem::take(slot);
+        if projection
+            .selection_anchor
+            .as_ref()
+            .is_some_and(|key| !records.iter().any(|record| &record.key == key))
+        {
+            projection.selection_anchor = None;
+        }
         let tree = self.view().node(element).tag == "tree-view";
         let branches: Vec<_> = records
             .iter()
@@ -150,6 +158,7 @@ impl MountedUiInstance {
         } else {
             super::table::order(records, projection.sort)
         };
+        let source = records;
         let records: Vec<_> = logical
             .iter()
             .map(|&(index, _)| records[index].clone())
@@ -180,6 +189,7 @@ impl MountedUiInstance {
                 .unwrap_or(0.0);
             let offset = projection.rows.sync(
                 &records,
+                source,
                 layout,
                 gap,
                 origin,
@@ -220,6 +230,8 @@ impl MountedUiInstance {
         if let Some(slot) = self.collections.projection_mut(index) {
             *slot = projection;
         }
+        self.refresh_collection_selection(element);
+        self.restore_collection_focus(index);
         let wrote = self.write_items(index, template, records, &indices);
         (moved, wrote || geometry_changed)
     }

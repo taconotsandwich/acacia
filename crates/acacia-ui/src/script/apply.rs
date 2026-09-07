@@ -13,6 +13,9 @@
 //! handle belongs to -- and the translation between the wire value and the
 //! mounted one.
 
+#[path = "collection_focus.rs"]
+mod collection_focus;
+
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
@@ -66,6 +69,14 @@ pub(super) fn apply_commands(
             Ok(data) => apply_one(world, store, stream.as_deref_mut(), arena, out, data),
             Err(_) => Err(UiCommandError::WrongValueKind),
         };
+        for (&canvas, state) in store.iter_mut() {
+            crate::systems::selection_actions::flush(
+                state,
+                stream.as_deref_mut(),
+                canvas,
+                acacia_ui_api::UiActionModifiers::EMPTY,
+            );
+        }
         results.push(match outcome {
             Ok(value) => UiCommandResult::served(id, value),
             Err(error) => UiCommandResult::refused(id, error),
@@ -89,6 +100,9 @@ fn apply_one(
 ) -> Result<UiCommandResultValue, UiCommandError> {
     use UiPresentationCommandData as Command;
     match data {
+        Command::TryFocusCollectionItem(args) => {
+            collection_focus::focus(store, stream, args, arena)
+        }
         Command::TryGetTreeExpanded(args) => boolean_value(read(store, args.element, |state| {
             super::tree::expanded(state, args, arena)
         })),

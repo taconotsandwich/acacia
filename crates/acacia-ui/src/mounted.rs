@@ -16,6 +16,8 @@
 pub(crate) mod collection;
 pub(crate) mod generated;
 mod identity;
+mod keyed;
+mod keyed_focus;
 mod node;
 mod project;
 mod recycle;
@@ -243,6 +245,8 @@ pub struct MountedUiInstance {
     /// One window's focus is one element, so a canvas taking it takes it from
     /// the others on the same window.
     pub focused_node: Option<u32>,
+    pub(crate) logical_focus: Option<keyed_focus::CollectionFocus>,
+    pub(crate) pending_selections: Vec<keyed::PendingSelection>,
     /// Whether the focus that is seated is focus the control should advertise.
     /// Focus that arrived by keyboard or from the platform always is; focus a
     /// pointer seated is only when the control takes typed text, because a
@@ -342,6 +346,8 @@ impl MountedUiInstance {
             generated: generated::GeneratedBoxes::default(),
             hovered_node: None,
             focused_node: None,
+            logical_focus: None,
+            pending_selections: Vec::new(),
             focus_visible: false,
             focus_modality: UiFocusModality::default(),
             focus_scopes: Vec::new(),

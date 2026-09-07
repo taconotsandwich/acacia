@@ -76,12 +76,7 @@ pub fn set_presentation_selected_index(
         index,
         keys: Vec::new(),
     };
-    let selection = if crate::systems::controls::select::is_select(state.view(), node) {
-        crate::systems::controls::select::normalize(state.view(), node, selection)?
-    } else {
-        selection
-    };
-    crate::systems::controls::panels::validate_selection(state.view(), node, &selection)?;
+    let selection = state.normalized_selection(node, selection)?;
     Ok(state.set_selection_at(node, selection))
 }
 
@@ -115,12 +110,7 @@ pub fn set_presentation_selected_key(
         index: None,
         keys: key.into_iter().collect(),
     };
-    let selection = if crate::systems::controls::select::is_select(state.view(), node) {
-        crate::systems::controls::select::normalize(state.view(), node, selection)?
-    } else {
-        selection
-    };
-    crate::systems::controls::panels::validate_selection(state.view(), node, &selection)?;
+    let selection = state.normalized_selection(node, selection)?;
     Ok(state.set_selection_at(node, selection))
 }
 
@@ -164,10 +154,6 @@ pub fn set_presentation_selected_keys(
         index: None,
         keys: keys.to_vec(),
     };
-    let selection = if crate::systems::controls::select::is_select(state.view(), node) {
-        crate::systems::controls::select::normalize(state.view(), node, selection)?
-    } else {
-        selection
-    };
+    let selection = state.normalized_selection(node, selection)?;
     Ok(state.set_selection_at(node, selection))
 }

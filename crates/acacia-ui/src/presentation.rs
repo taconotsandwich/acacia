@@ -10,6 +10,8 @@
 
 pub(crate) mod binding;
 mod collection;
+mod collection_focus;
+pub use collection_focus::try_presentation_collection_focus;
 mod focus;
 mod geometry;
 mod popup;

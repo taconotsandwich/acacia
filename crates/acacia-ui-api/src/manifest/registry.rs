@@ -19,17 +19,17 @@ use crate::{
     UiCollectionFieldId, UiCollectionFieldValue, UiCollectionId, UiCollectionInsert,
     UiCollectionKey, UiCollectionKeyKind, UiCollectionMove, UiCollectionRecord, UiCollectionUpdate,
     UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
-    UiCommandCollectionRecords, UiCommandError, UiCommandHitTest, UiCommandId,
-    UiCommandPopupAnchor, UiCommandResult, UiCommandResultValue, UiCommandResultValueKind,
-    UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag, UiCommandTargetIndex,
-    UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber, UiCommandTargetProperty,
-    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetStyle,
-    UiCommandTargetText, UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow,
-    UiCommandWindowDirection, UiCornerRadii, UiCubicBezier, UiCustomStateEntry, UiDirectResult,
-    UiDocumentInstanceId, UiDuration, UiEdgeSizes, UiElementId, UiElementRect, UiElementSnapshot,
-    UiFillRule, UiFilterItem, UiFilterItemKind, UiFilterList, UiFocusDirection, UiGradient,
-    UiGradientGeometry, UiGradientKind, UiGradientRadial, UiGradientStop, UiHitTestResult,
-    UiKeywordId, UiLengthPercentage, UiLengthPercentageUnit, UiMessageRootKind,
+    UiCommandCollectionFocus, UiCommandCollectionRecords, UiCommandError, UiCommandHitTest,
+    UiCommandId, UiCommandPopupAnchor, UiCommandResult, UiCommandResultValue,
+    UiCommandResultValueKind, UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag,
+    UiCommandTargetIndex, UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber,
+    UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag,
+    UiCommandTargetStyle, UiCommandTargetText, UiCommandTreeKey, UiCommandTreeKeyFlag,
+    UiCommandWindow, UiCommandWindowDirection, UiCornerRadii, UiCubicBezier, UiCustomStateEntry,
+    UiDirectResult, UiDocumentInstanceId, UiDuration, UiEdgeSizes, UiElementId, UiElementRect,
+    UiElementSnapshot, UiFillRule, UiFilterItem, UiFilterItemKind, UiFilterList, UiFocusDirection,
+    UiGradient, UiGradientGeometry, UiGradientKind, UiGradientRadial, UiGradientStop,
+    UiHitTestResult, UiKeywordId, UiLengthPercentage, UiLengthPercentageUnit, UiMessageRootKind,
     UiOptionActionReadError, UiOptionCollectionKey, UiOptionCommandError, UiOptionElementId,
     UiOptionElementRect, UiOptionI64, UiOptionLengthPercentage, UiOptionValue, UiPointerButton,
     UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiPopupAlignment,
@@ -229,6 +229,7 @@ pub fn types() -> Vec<AbiTypeDesc> {
     entries.push(record::<UiCommandCollectionRecords>());
     entries.push(record::<UiCommandCollectionChanges>());
     entries.push(record::<UiCommandHitTest>());
+    entries.push(record::<UiCommandCollectionFocus>());
     entries.push(record::<UiCommandTreeKey>());
     entries.push(record::<UiCommandTreeKeyFlag>());
     entries.push(enumeration::<UiPresentationCommandKind>());

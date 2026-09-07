@@ -28,6 +28,8 @@ use super::{
 
 mod capture;
 mod clipboard;
+mod collection;
+pub(crate) use collection::direction as collection_focus_step;
 mod dispatch;
 mod drag;
 mod field_input;

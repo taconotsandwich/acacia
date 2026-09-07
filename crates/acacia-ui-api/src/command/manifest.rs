@@ -7,7 +7,7 @@
 
 use super::tree::{UiCommandTreeKey, UiCommandTreeKeyFlag};
 use super::{
-    UiCommandCanvas, UiCommandCollection, UiCommandFindElement, UiCommandFindItem,
+    UiCommandCanvas, UiCommandCollection, UiCommandCollectionFocus, UiCommandFindElement, UiCommandFindItem,
     UiCommandStateName,
 };
 use crate::abi::{AbiPayload8, AbiRecord, AbiType, UiBool};
@@ -378,6 +378,8 @@ crate::abi_union! {
             TryGetTreeExpanded = 39 (arguments: UiCommandTreeKey),
             /// Expand or collapse one tree record.
             TrySetTreeExpanded = 40 (arguments: UiCommandTreeKeyFlag),
+            /// Materialize and focus a keyed record local element.
+            TryFocusCollectionItem = 41 (arguments: UiCommandCollectionFocus),
         }
     }
 }
@@ -399,6 +401,7 @@ const _: () = {
     }
 
     assert!(starts_with_command(UiCommandTarget::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandCollectionFocus::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTreeKey::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTreeKeyFlag::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetText::ABI_FIELDS));

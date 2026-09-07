@@ -12,6 +12,7 @@ use super::*;
 /// bounded by the window it arrived on rather than by a check each canvas
 /// remembers to make.
 pub fn ui_input_system(world: &mut World) {
+    crate::systems::selection_actions::flush_world(world);
     // A host assembled without the UI plugin -- a test world, an adapter that
     // mounts a store by hand -- still routes pointers, and a pointer routed is
     // a pointer that can be captured, so the book it is captured in is the
@@ -68,6 +69,7 @@ pub fn ui_input_system(world: &mut World) {
         );
         window::sync_window_cursor(world, answer.window, answer.cursor);
     }
+    crate::systems::selection_actions::flush_world(world);
 }
 
 /// What one window's routing pass leaves for that window to be told.

@@ -11,7 +11,7 @@ table-header { height: 24px; }
 </style><ui-template name="row"><table-row id="row" data-item-key="$key">
 <table-cell id="label" name="label" data-bind-text="$item.label"></table-cell>
 <table-cell id="status" name="status" data-bind-text="$item.status"></table-cell>
-</table-row></ui-template></head><body><table-view id="table" data-items="rows" data-item-template="row" item-height="20" overscan="1">
+</table-row></ui-template></head><body><table-view id="table" selection-mode="single" data-items="rows" data-item-template="row" item-height="20" overscan="1">
 <table-column id="label-header" name="label" field="label" column-width="120" sortable>Label</table-column>
 <table-column id="status-header" name="status" field="status" column-width="1fr">Status</table-column>
 </table-view></body></html>"#;
@@ -190,6 +190,18 @@ fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records() {
     );
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
+    {
+        let state = world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .unwrap();
+        crate::set_presentation_selected_key(
+            state,
+            state.element_handle("table").unwrap(),
+            Some(key(1)),
+        )
+        .unwrap();
+    }
     super::click_at(&mut world, [8.0, 10.0]);
     ui_layout_system(&mut world);
     {
@@ -198,6 +210,10 @@ fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records() {
             .get_mut(entity)
             .unwrap();
         assert_eq!(projected(state), vec![key(2), key(3), key(1)]);
+        assert_eq!(
+            crate::presentation_selected_index(state, state.element_handle("table").unwrap()),
+            Ok(Some(2))
+        );
         let header = state.element_handle("label-header").unwrap();
         assert_eq!(
             state
@@ -216,6 +232,10 @@ fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records() {
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(projected(state), vec![key(1), key(2), key(3)]);
+    assert_eq!(
+        crate::presentation_selected_index(state, state.element_handle("table").unwrap()),
+        Ok(Some(0))
+    );
     assert_eq!(
         crate::presentation_collection(state, UiCollectionId::from_name("rows")),
         Ok(source)
