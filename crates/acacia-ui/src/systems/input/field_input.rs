@@ -17,7 +17,7 @@ pub(super) fn keyboard(
 ) -> bool {
     let mut escape_consumed = false;
     let modifiers = keyboard.modifiers;
-    if modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL) && key(keyboard, "A") {
+    if keyboard.select_all {
         text_edit::apply_op(state, focused, TextFieldOp::SelectAll);
     }
     let number_before = field_variant::is_numeric(state.view(), focused)

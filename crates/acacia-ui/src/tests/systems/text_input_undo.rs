@@ -11,11 +11,11 @@ fn type_key(world: &mut World, text: &str) {
 }
 
 fn undo(world: &mut World) {
-    tap_keys(world, &["LeftCtrl"], &["Z"]);
+    tap_keys(world, &[EDIT_ACCELERATOR], &["Z"]);
 }
 
 fn redo(world: &mut World) {
-    tap_keys(world, &["LeftCtrl", "LeftShift"], &["Z"]);
+    tap_keys(world, &[EDIT_ACCELERATOR, "LeftShift"], &["Z"]);
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn control_y_steps_forward_as_well() {
     undo(&mut world);
     assert_eq!(field_text(&world, entity, input), "");
 
-    tap_keys(&mut world, &["LeftCtrl"], &["Y"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["Y"]);
     assert_eq!(field_text(&world, entity, input), "ab");
 }
 
@@ -134,7 +134,7 @@ fn typing_after_a_step_back_abandons_the_way_forward() {
 fn a_paste_steps_back_in_one_press() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "");
     type_key(&mut world, "ab");
-    tap_keys(&mut world, &["LeftCtrl"], &["V"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["V"]);
     let request = only_read(&world);
     answer_clipboard(
         &mut world,
@@ -157,7 +157,7 @@ fn a_paste_steps_back_in_one_press() {
 fn a_cut_steps_back_in_one_press() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
     select_all(&mut world);
-    tap_keys(&mut world, &["LeftCtrl"], &["X"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["X"]);
     assert_eq!(field_text(&world, entity, input), "");
 
     undo(&mut world);

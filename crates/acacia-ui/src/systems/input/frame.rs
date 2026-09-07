@@ -73,6 +73,8 @@ impl PointerFrame {
 pub(super) struct KeyboardFrame {
     /// Modifier keys held this frame.
     pub(super) modifiers: UiActionModifiers,
+    /// Whether the platform editing shortcut selected the entire value.
+    pub(super) select_all: bool,
     /// Text committed this frame.
     pub(super) text_events: Vec<WindowTextEvent>,
     /// Uncommitted composition state.

@@ -21,7 +21,10 @@ pub(super) fn read_keyboard_frame(
     window: WindowId,
 ) -> Option<KeyboardFrame> {
     let frames = world.get_resource::<WindowInputFrames>()?;
-    let input = frames.get(window)?;
+    Some(from_window(frames.get(window)?, cfg!(target_os = "macos")))
+}
+
+fn from_window(input: &WindowInputFrame, macos: bool) -> KeyboardFrame {
     let key_down = |path: &str| {
         input
             .key_transitions()
@@ -30,12 +33,20 @@ pub(super) fn read_keyboard_frame(
     };
     let key_held = |path: &str| input.is_key_held(path);
     let either = |left: &str, right: &str| key_held(left) || key_held(right);
-    // Control is the one accelerator this build has: it carries copy, cut and
-    // paste, and it is also what turns navigation into word navigation.
-    let accelerator = either("Keyboard/LeftCtrl", "Keyboard/RightCtrl");
+    let accelerator = if macos {
+        either("Keyboard/LeftSuper", "Keyboard/RightSuper")
+    } else {
+        either("Keyboard/LeftCtrl", "Keyboard/RightCtrl")
+    };
+    let word = if macos {
+        either("Keyboard/LeftAlt", "Keyboard/RightAlt")
+    } else {
+        either("Keyboard/LeftCtrl", "Keyboard/RightCtrl")
+    };
     let modifiers = modifiers(input);
     let keyboard = KeyboardFrame {
         modifiers,
+        select_all: accelerator && key_down("Keyboard/A"),
         // Native text-editing facts, reused from the shared keyboard
         // routing: committed printable text plus the edit keys that fired
         // this frame.
@@ -53,7 +64,7 @@ pub(super) fn read_keyboard_frame(
             // Held shift turns navigation into selection rather than firing an
             // edit of its own.
             extend: key_held("Keyboard/LeftShift") || key_held("Keyboard/RightShift"),
-            word: accelerator,
+            word,
         },
         clipboard: match () {
             _ if !accelerator => None,
@@ -115,7 +126,7 @@ pub(super) fn read_keyboard_frame(
         },
         chords: chord_keys(&input),
     };
-    Some(keyboard)
+    keyboard
 }
 
 /// The name of every key that went down this frame, apart from the modifiers a
@@ -169,4 +180,71 @@ pub(super) fn modifiers(input: &WindowInputFrame) -> UiActionModifiers {
         }
     }
     modifiers
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_window::WindowEventKind;
+
+    fn keys(names: &[&str], macos: bool) -> KeyboardFrame {
+        let mut input = WindowInputFrame::new(WindowId(2));
+        for name in names {
+            input.ingest(&WindowEventKind::KeyboardInput {
+                control_path: format!("Keyboard/{name}"),
+                pressed: true,
+            });
+        }
+        from_window(&input, macos)
+    }
+
+    #[test]
+    fn platform_editing_accelerators_use_command_on_macos_and_control_elsewhere() {
+        for (macos, accelerator, other) in [
+            (true, "LeftSuper", "LeftCtrl"),
+            (false, "LeftCtrl", "LeftSuper"),
+        ] {
+            for (key, intent) in [
+                ("C", ClipboardIntent::Copy),
+                ("X", ClipboardIntent::Cut),
+                ("V", ClipboardIntent::Paste),
+            ] {
+                assert_eq!(keys(&[accelerator, key], macos).clipboard, Some(intent));
+                assert_eq!(keys(&[other, key], macos).clipboard, None);
+            }
+            assert!(keys(&[accelerator, "A"], macos).select_all);
+            assert!(!keys(&[other, "A"], macos).select_all);
+            assert!(matches!(
+                keys(&[accelerator, "Z"], macos).history,
+                Some(HistoryStep::Back)
+            ));
+            assert!(matches!(
+                keys(&[accelerator, "LeftShift", "Z"], macos).history,
+                Some(HistoryStep::Forward)
+            ));
+            assert!(keys(&[other, "Z"], macos).history.is_none());
+        }
+    }
+
+    #[test]
+    fn word_navigation_uses_option_on_macos_and_control_elsewhere() {
+        for (macos, modifier, other) in [
+            (true, "LeftAlt", "LeftCtrl"),
+            (false, "LeftCtrl", "LeftAlt"),
+        ] {
+            let frame = keys(&[modifier, "LeftShift", "ArrowLeft"], macos);
+            assert!(frame.edit_keys.word && frame.edit_keys.extend && frame.edit_keys.left);
+            assert!(!keys(&[other, "ArrowLeft"], macos).edit_keys.word);
+        }
+    }
+
+    #[test]
+    fn super_modifiers_preserve_meta_without_becoming_shortcut_keys() {
+        for name in ["LeftSuper", "RightSuper"] {
+            let frame = keys(&[name, "S"], false);
+            assert!(frame.modifiers.contains(UiActionModifiers::META));
+            assert!(!frame.modifiers.contains(UiActionModifiers::CONTROL));
+            assert_eq!(frame.chords, ["S"]);
+        }
+    }
 }

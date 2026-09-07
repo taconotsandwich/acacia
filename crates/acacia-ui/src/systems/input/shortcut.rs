@@ -9,7 +9,7 @@
 //! A chord is the modifiers held with it and the one key it names, written
 //! `ctrl+shift+s`. The key is the name the device gives it -- `S`, `F2`,
 //! `Escape`, `Alpha1` -- matched without regard to case, and the modifiers are
-//! `ctrl`, `shift` and `alt`. Nothing is guessed at: a chord that names a
+//! `ctrl`, `shift`, `alt` and `meta`. Nothing is guessed at: a chord that names a
 //! modifier this build does not have, or a key no device reports, matches
 //! nothing rather than matching something near it. The modifiers must match
 //! exactly too, so `ctrl+s` is not what `ctrl+shift+s` presses.
@@ -96,11 +96,7 @@ fn answered_by_focus(state: &MountedUiInstance, keyboard: &KeyboardFrame) -> boo
     match control_kind(view, focused) {
         Some(ControlKind::TextInput) => {
             !keyboard.text_events.is_empty()
-                || (keyboard.modifiers.contains(UiActionModifiers::CONTROL)
-                    && keyboard
-                        .chords
-                        .iter()
-                        .any(|key| key.eq_ignore_ascii_case("A")))
+                || keyboard.select_all
                 || keyboard.edit_keys.any()
                 || keyboard.clipboard.is_some()
                 || keyboard.history.is_some()
@@ -175,6 +171,8 @@ fn parse(spec: &str) -> Option<Chord<'_>> {
             modifiers = modifiers.with(UiActionModifiers::CONTROL);
         } else if token.eq_ignore_ascii_case("alt") {
             modifiers = modifiers.with(UiActionModifiers::ALT);
+        } else if token.eq_ignore_ascii_case("meta") {
+            modifiers = modifiers.with(UiActionModifiers::META);
         } else if token.is_empty() || key.is_some() {
             return None;
         } else {

@@ -18,6 +18,16 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 /// Where the pointer rests while the keyboard drives: inside the field, so a
 /// stray hover never moves focus off it.
 const IN_FIELD: [f32; 2] = [20.0, 14.0];
+const EDIT_ACCELERATOR: &str = if cfg!(target_os = "macos") {
+    "LeftSuper"
+} else {
+    "LeftCtrl"
+};
+const WORD_MODIFIER: &str = if cfg!(target_os = "macos") {
+    "LeftAlt"
+} else {
+    "LeftCtrl"
+};
 
 /// A focused field holding `value`, painted once so its display text is shaped
 /// and its caret has geometry a click can aim at.

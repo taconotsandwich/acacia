@@ -116,7 +116,7 @@ fn copying_hands_the_selection_to_the_window_and_leaves_the_field_alone() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
     tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
     tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
-    tap_keys(&mut world, &["LeftCtrl"], &["C"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["C"]);
 
     assert_eq!(clipboard_writes(&world), vec!["ef".to_owned()]);
     assert_eq!(field_text(&world, entity, input), "abcdef");
@@ -132,7 +132,7 @@ fn cutting_hands_the_selection_over_and_takes_it_out_of_the_field() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
     let cursor = world.resource::<UiActionStream>().next_cursor();
     select_all(&mut world);
-    tap_keys(&mut world, &["LeftCtrl"], &["X"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["X"]);
 
     assert_eq!(clipboard_writes(&world), vec!["abcdef".to_owned()]);
     assert_eq!(field_text(&world, entity, input), "");
@@ -152,7 +152,7 @@ fn cutting_hands_the_selection_over_and_takes_it_out_of_the_field() {
 fn pasting_asks_the_window_and_applies_the_answer_when_it_arrives() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "ab");
     let cursor = world.resource::<UiActionStream>().next_cursor();
-    tap_keys(&mut world, &["LeftCtrl"], &["V"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["V"]);
     let request = only_read(&world);
     assert_eq!(
         field_text(&world, entity, input),
@@ -183,7 +183,7 @@ fn a_paste_replaces_what_is_selected() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
     tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
     tap_keys(&mut world, &["LeftShift"], &["ArrowLeft"]);
-    tap_keys(&mut world, &["LeftCtrl"], &["V"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["V"]);
     let request = only_read(&world);
     answer_clipboard(
         &mut world,
@@ -201,7 +201,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #g { width: 120px; height: 28px; }
 </style></head><body><input id="f"></input><input id="g"></input></body></html>"#;
     let (mut world, entity, input) = field_holding(doc, "ab");
-    tap_keys(&mut world, &["LeftCtrl"], &["V"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["V"]);
     let request = only_read(&world);
 
     let other = node_index(&world, entity, "#g");
@@ -229,7 +229,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #[test]
 fn a_pasted_line_break_becomes_a_space_in_a_single_line_field() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "");
-    tap_keys(&mut world, &["LeftCtrl"], &["V"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["V"]);
     let request = only_read(&world);
     answer_clipboard(
         &mut world,
@@ -243,7 +243,7 @@ fn a_pasted_line_break_becomes_a_space_in_a_single_line_field() {
 fn an_empty_clipboard_leaves_the_selection_alone() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
     select_all(&mut world);
-    tap_keys(&mut world, &["LeftCtrl"], &["V"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["V"]);
     let request = only_read(&world);
     answer_clipboard(
         &mut world,
@@ -268,10 +268,10 @@ fn a_read_only_field_copies_but_neither_cuts_nor_takes_typing() {
         "read-only still navigates and selects"
     );
 
-    tap_keys(&mut world, &["LeftCtrl"], &["C"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["C"]);
     assert_eq!(clipboard_writes(&world), vec!["abcdef".to_owned()]);
 
-    tap_keys(&mut world, &["LeftCtrl"], &["X"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["X"]);
     assert_eq!(
         clipboard_writes(&world),
         vec!["abcdef".to_owned()],
@@ -279,7 +279,7 @@ fn a_read_only_field_copies_but_neither_cuts_nor_takes_typing() {
     );
     assert_eq!(field_text(&world, entity, input), "abcdef");
 
-    tap_keys(&mut world, &["LeftCtrl"], &["V"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["V"]);
     assert!(
         clipboard_reads(&world).is_empty(),
         "a field that cannot change never asks for the clipboard"
@@ -296,8 +296,8 @@ fn a_password_field_never_hands_its_value_to_the_clipboard() {
     let (mut world, entity, input) = seeded_field(SECRET_DOC, "hunter2");
     select_all(&mut world);
 
-    tap_keys(&mut world, &["LeftCtrl"], &["C"]);
-    tap_keys(&mut world, &["LeftCtrl"], &["X"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["C"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["X"]);
     assert!(
         clipboard_writes(&world).is_empty(),
         "neither copy nor cut may put a secret on the clipboard"
@@ -308,7 +308,7 @@ fn a_password_field_never_hands_its_value_to_the_clipboard() {
         "and a cut that could not copy must not delete"
     );
 
-    tap_keys(&mut world, &["LeftCtrl"], &["V"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["V"]);
     let request = only_read(&world);
     answer_clipboard(
         &mut world,
@@ -328,7 +328,7 @@ fn a_window_with_no_clipboard_refuses_the_whole_exchange() {
     world.remove_resource::<acacia_window::WindowInputFrames>();
     select_all(&mut world);
 
-    tap_keys(&mut world, &["LeftCtrl"], &["X"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["X"]);
     assert!(clipboard_writes(&world).is_empty());
     assert_eq!(
         field_text(&world, entity, input),
@@ -340,17 +340,17 @@ fn a_window_with_no_clipboard_refuses_the_whole_exchange() {
 #[test]
 fn control_turns_the_arrows_and_backspace_into_word_steps() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "one two three");
-    tap_keys(&mut world, &["LeftCtrl"], &["ArrowLeft"]);
+    tap_keys(&mut world, &[WORD_MODIFIER], &["ArrowLeft"]);
     assert_eq!(
         canvas(&world, entity).selection().caret(),
         8,
         "control walks the caret to the start of the last word"
     );
 
-    tap_keys(&mut world, &["LeftCtrl", "LeftShift"], &["ArrowLeft"]);
+    tap_keys(&mut world, &[WORD_MODIFIER, "LeftShift"], &["ArrowLeft"]);
     assert_eq!(canvas(&world, entity).selection().range(), 4..8);
 
-    tap_keys(&mut world, &["LeftCtrl"], &["ArrowRight"]);
+    tap_keys(&mut world, &[WORD_MODIFIER], &["ArrowRight"]);
     assert_eq!(
         canvas(&world, entity).selection().caret(),
         7,
@@ -358,6 +358,6 @@ fn control_turns_the_arrows_and_backspace_into_word_steps() {
     );
 
     tap_keys(&mut world, &[], &["End"]);
-    tap_keys(&mut world, &["LeftCtrl"], &["Backspace"]);
+    tap_keys(&mut world, &[WORD_MODIFIER], &["Backspace"]);
     assert_eq!(field_text(&world, entity, input), "one two ");
 }

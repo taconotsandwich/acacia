@@ -98,7 +98,7 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
     assert_eq!(field_text(&world, entity, input), "2");
     redo(&mut world);
     assert_eq!(field_text(&world, entity, input), "2.5");
-    tap_keys(&mut world, &["LeftCtrl"], &["A"]);
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["A"]);
     type_key(&mut world, "99");
     assert_eq!(field_text(&world, entity, input), "99");
     tap_keys(&mut world, &[], &["Enter"]);

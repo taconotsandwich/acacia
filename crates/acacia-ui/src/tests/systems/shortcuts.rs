@@ -381,3 +381,40 @@ fn one_press_means_one_command_however_many_canvases_the_window_holds() {
         "the canvas behind should have taken nothing from the keys"
     );
 }
+
+#[test]
+fn meta_shortcuts_preserve_the_modifier_and_field_selection_owns_its_accelerator() {
+    let select_chord = if cfg!(target_os = "macos") {
+        "Meta+A"
+    } else {
+        "Ctrl+A"
+    };
+    let doc = format!(
+        r#"<html><head><style>html, body {{ margin: 0; }} input, button {{ width: 100px; height: 40px; }}</style></head><body><input id="f" value="text"><button id="select" data-shortcut="{select_chord}" data-action="unexpected"></button><button id="save" data-shortcut="Meta+S" data-action="save"></button></body></html>"#
+    );
+    let (mut world, entity) = navigation_world(&doc);
+    let field = node_index(&world, entity, "#f");
+    click_at(&mut world, ON_FIELD);
+    hold_keys(&mut world, &[EDIT_ACCELERATOR, "A"]);
+    assert_eq!(canvas(&world, entity).selection().range(), 0..4);
+    assert!(commands(&world).is_empty());
+    hold_keys(&mut world, &["LeftSuper", "S"]);
+    assert_eq!(
+        commands(&world),
+        [(
+            entity,
+            node_index(&world, entity, "#save"),
+            acacia_ui_api::UiActionId::from_name("save")
+        )]
+    );
+    assert_eq!(focused(&world, entity), Some(field));
+    assert!(world
+        .resource::<UiActionStream>()
+        .current_frame_actions()
+        .iter()
+        .filter(|record| record.event.kind == UiActionKind::Command)
+        .all(|record| record
+            .event
+            .modifiers
+            .contains(acacia_ui_api::UiActionModifiers::META)));
+}
