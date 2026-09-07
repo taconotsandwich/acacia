@@ -6,8 +6,8 @@
 //! whether a change is allowed -- that is checked before any of it is applied,
 //! so a store that exists is a store that agrees with the tree beside it.
 
+use super::compiled::UiCollectionView;
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
-use acacia_ui_core::document::UIDocument;
 
 use super::{MountedUiInstance, UiSelectionKey};
 use crate::presentation::UiBindingValue;
@@ -16,7 +16,7 @@ use crate::presentation::UiBindingValue;
 ///
 /// The key is carried beside the fields rather than being one of them, so a
 /// record's identity never depends on a value a caller may rewrite.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UiCollectionRecord {
     /// What names this record, for as long as it is in the collection.
     pub key: UiSelectionKey,
@@ -161,16 +161,16 @@ pub(crate) struct UiCollections {
 impl UiCollections {
     /// The store a mount of `document` starts with: every collection it
     /// projects, holding nothing.
-    pub(crate) fn of(document: &UIDocument) -> Self {
+    pub(crate) fn of(views: &[UiCollectionView]) -> Self {
         let mut collections: Vec<(UiCollectionId, UiCollectionState)> = Vec::new();
-        for view in &document.collection_views {
+        for view in views {
             if !collections.iter().any(|(id, _)| *id == view.collection) {
                 collections.push((view.collection, UiCollectionState::default()));
             }
         }
         Self {
             collections,
-            projections: vec![UiProjection::default(); document.collection_views.len()],
+            projections: vec![UiProjection::default(); views.len()],
         }
     }
 

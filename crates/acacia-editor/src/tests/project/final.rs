@@ -98,7 +98,11 @@ fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
     write_node_file(&node_path, &node_file).unwrap();
     let mut registry = AssetRegistry::new();
     let asset_id = test_importer_catalog("node", "acacia", ImportStage::Source)
-        .register_imported_source(&mut registry, relative_path, "acacia.uicore.uidocument")
+        .register_imported_source(
+            &mut registry,
+            relative_path,
+            "acacia.uicore.compileduidocument",
+        )
         .unwrap();
     write_test_registry(&project_dir, &registry);
 

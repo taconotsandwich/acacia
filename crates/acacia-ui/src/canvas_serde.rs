@@ -7,7 +7,7 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_window::WindowId;
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
-use crate::document::UIDocument;
+use acacia_ui_core::CompiledUiDocument;
 
 fn ui_canvas_deserialize_error(message: impl Into<String>) -> NodeError {
     NodeError::ComponentDeserialize {
@@ -144,14 +144,17 @@ fn validate_target_window(
     Ok(target_window)
 }
 
-fn ui_document_handle(world: &acacia_ecs::World, document_id: AssetId) -> Handle<UIDocument> {
+fn ui_document_handle(
+    world: &acacia_ecs::World,
+    document_id: AssetId,
+) -> Handle<CompiledUiDocument> {
     if document_id == AssetId::NIL {
         return Handle::new(document_id);
     }
 
     world
         .get_resource::<AssetServer>()
-        .map(|server| server.load::<UIDocument>(document_id))
+        .map(|server| server.load::<CompiledUiDocument>(document_id))
         .filter(|handle| handle.state() != HandleState::Missing)
         .unwrap_or_else(|| Handle::new(document_id))
 }

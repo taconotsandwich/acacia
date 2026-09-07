@@ -8,7 +8,7 @@
 /// A canvas of one node with nothing outstanding to redo.
 fn settled_canvas() -> MountedUiInstance {
     let mut state = MountedUiInstance::new(
-        std::sync::Arc::new(crate::document::UIDocument::new(DomTree::new(), Vec::new())),
+        std::sync::Arc::new(crate::tests::from_dom(DomTree::new(), Vec::new())),
         None,
     );
     state.nodes[0].dirty = DirtyFlags::empty();
@@ -144,7 +144,7 @@ fn a_moving_length_damages_layout_and_a_moving_colour_damages_paint() {
 }
 
 /// A document that fades its panel out when the class is added.
-fn fading_document() -> crate::document::UIDocument {
+fn fading_document() -> crate::CompiledUiDocument {
     crate::tests::document(
         r#"
             <html>

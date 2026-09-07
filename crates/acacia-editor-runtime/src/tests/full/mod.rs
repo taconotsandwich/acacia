@@ -164,7 +164,7 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
     app.world.add_component(
         entity,
         acacia_ui::UICanvas {
-            document: acacia_loader::Handle::<acacia_ui::UIDocument>::new(document),
+            document: acacia_loader::Handle::<acacia_ui::CompiledUiDocument>::new(document),
             mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,

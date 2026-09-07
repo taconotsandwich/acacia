@@ -37,7 +37,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     let target = acacia_asset::ImportTarget::default();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
-        "schema = 2\n\n[[assets]]\nid = \"{asset_id}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"acacia.uicore.uidocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
+        "schema = 2\n\n[[assets]]\nid = \"{asset_id}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"acacia.uicore.compileduidocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();
@@ -74,7 +74,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id,
                 subasset: None,
-                type_name: "acacia.uicore.uidocument".to_string(),
+                type_name: "acacia.uicore.compileduidocument".to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
             }],
@@ -90,7 +90,17 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
 
     let snapshots = backend.ui_canvas_snapshots().unwrap();
     assert_eq!(snapshots.len(), 1);
-    assert!(snapshots[0].document.node_by_id("probe").is_some());
+    let mut mirrored = acacia_ui::MountedUiInstance::new(
+        std::sync::Arc::new(
+            acacia_ui::CompiledUiDocument::from_bytes(&compiled_ui_document(
+                "<html><body></body></html>",
+            ))
+            .unwrap(),
+        ),
+        None,
+    );
+    acacia_ui::snapshot::restore(&mut mirrored, &snapshots[0].presentation).unwrap();
+    assert!(mirrored.element_handle("probe").is_some());
 }
 
 #[cfg(feature = "editor-package-acacia-rendering3d")]

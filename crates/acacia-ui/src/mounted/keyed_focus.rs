@@ -11,7 +11,7 @@ pub(crate) struct CollectionFocus {
 impl MountedUiInstance {
     pub(crate) fn collection_focus_at(&self, node: u32) -> Option<CollectionFocus> {
         let (view, item) = self.projected_item(node)?;
-        self.document.collection_views[view].layout?;
+        self.collection_views[view].layout?;
         let projection = self.collections.projection(view)?;
         let root = projection.items[item].root;
         Some(CollectionFocus {
@@ -38,7 +38,7 @@ impl MountedUiInstance {
         let Some(focus) = self.logical_focus.as_ref() else {
             return;
         };
-        if self.document.collection_views[focus.view].collection != collection
+        if self.collection_views[focus.view].collection != collection
             || records.iter().any(|record| record.key == focus.key)
         {
             return;
@@ -68,7 +68,7 @@ impl MountedUiInstance {
         let keys = self.logical_keys(view);
         if !keys.contains(&focus.key) {
             let records = self
-                .collection_records(self.document.collection_views[view].collection)
+                .collection_records(self.collection_views[view].collection)
                 .unwrap_or_default();
             let mut parent = records
                 .iter()
@@ -111,7 +111,7 @@ impl MountedUiInstance {
         key: &UiSelectionKey,
         local: u32,
     ) -> Result<u32, UiCommandError> {
-        let collection = self.document.collection_views[view].collection;
+        let collection = self.collection_views[view].collection;
         let records = self.collection_records(collection).unwrap_or_default();
         let record = records
             .iter()
@@ -119,7 +119,7 @@ impl MountedUiInstance {
             .ok_or(UiCommandError::UnknownElement)?;
         let mut ancestors = Vec::new();
         if self
-            .tree_view_index(self.document.collection_views[view].element)
+            .tree_view_index(self.collection_views[view].element)
             .is_some()
         {
             let mut parent = record.parent.as_ref();
@@ -141,7 +141,7 @@ impl MountedUiInstance {
             }
         }
         self.project_collection(collection);
-        let element = self.document.collection_views[view].element;
+        let element = self.collection_views[view].element;
         let projection = self
             .collections
             .projection(view)

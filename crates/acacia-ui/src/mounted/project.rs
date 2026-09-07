@@ -13,8 +13,8 @@
 
 use std::sync::Arc;
 
+use crate::mounted::compiled::{UiItemBinding, UiItemTemplate, UiTextSlot};
 use acacia_ui_api::UiCollectionId;
-use acacia_ui_core::document::{UiItemBinding, UiItemTemplate, UiTextSlot};
 use acacia_ui_core::{CompiledBindingTarget, CompiledItemSource};
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree, VisualOrder};
 
@@ -22,6 +22,13 @@ use super::collection::{ProjectedItem, UiCollectionRecord, UiProjection};
 use super::{MountedDom, MountedNode, MountedUiInstance, UiSelectionKey};
 use crate::presentation::binding::drive;
 use crate::presentation::UiBindingValue;
+
+/// Geometry already measured by the source world of a presentation snapshot.
+pub(crate) struct ProjectionGeometry {
+    pub(crate) viewport: [f32; 2],
+    pub(crate) gap: f32,
+    pub(crate) origin: f32,
+}
 use crate::systems::inline_layout::build_inline_layout_state;
 
 impl MountedUiInstance {
@@ -32,13 +39,11 @@ impl MountedUiInstance {
     /// copy is the template's tree with every index shifted by where the copy
     /// starts, so the slot moves the same way.
     pub(crate) fn text_slot_of(&self, element: u32) -> Option<UiTextSlot> {
-        if let Some(slot) = self.document.text_slot(element) {
+        if let Some(slot) = self.text_slot(element) {
             return Some(slot);
         }
         let (view, item) = self.projected_item(element)?;
-        let template = self
-            .document
-            .item_template(self.document.collection_views[view].template)?;
+        let template = self.item_template(self.collection_views[view].template)?;
         let root = self.collections.projection(view)?.items[item].root;
         let slot = template.text_slot(element - root)?;
         Some(UiTextSlot {
@@ -50,10 +55,10 @@ impl MountedUiInstance {
     /// Which view's copy `node` belongs to, and which copy of it, or `None`
     /// when `node` is a node the document holds.
     pub(crate) fn projected_item(&self, node: u32) -> Option<(usize, usize)> {
-        if (node as usize) < self.document.dom.nodes.len() {
+        if (node as usize) < self.authored_children.len() {
             return None;
         }
-        for view in 0..self.document.collection_views.len() {
+        for view in 0..self.collection_views.len() {
             let Some(projection) = self.collections.projection(view) else {
                 continue;
             };
@@ -72,9 +77,9 @@ impl MountedUiInstance {
     /// Project what the collection `collection` now holds into every view of
     /// it, reporting whether anything the canvas shows changed.
     pub(crate) fn project_collection(&mut self, collection: UiCollectionId) -> bool {
-        let document = Arc::clone(&self.document);
-        let records = document
-            .collection_views
+        let views = Arc::clone(&self.collection_views);
+        let templates = Arc::clone(&self.item_templates);
+        let records = views
             .iter()
             .any(|view| view.collection == collection)
             .then(|| {
@@ -86,8 +91,7 @@ impl MountedUiInstance {
         let Some(records) = records else {
             return false;
         };
-        let topology_changes = document
-            .collection_views
+        let topology_changes = views
             .iter()
             .enumerate()
             .filter(|(_, view)| view.collection == collection)
@@ -107,14 +111,15 @@ impl MountedUiInstance {
         }
         let mut moved = false;
         let mut wrote = false;
-        for (index, view) in document.collection_views.iter().enumerate() {
+        for (index, view) in views.iter().enumerate() {
             if view.collection != collection {
                 continue;
             }
-            let Some(template) = document.item_template(view.template) else {
+            let Some(template) = templates.get(view.template as usize) else {
                 continue;
             };
-            let (attached, driven) = self.project_view(index, view.element, template, &records);
+            let (attached, driven) =
+                self.project_view(index, view.element, template, &records, None);
             moved |= attached;
             wrote |= driven;
         }
@@ -132,6 +137,7 @@ impl MountedUiInstance {
         element: u32,
         template: &UiItemTemplate,
         records: &[UiCollectionRecord],
+        geometry: Option<ProjectionGeometry>,
     ) -> (bool, bool) {
         self.remember_collection_focus();
         let Some(slot) = self.collections.projection_mut(index) else {
@@ -164,7 +170,7 @@ impl MountedUiInstance {
             .map(|&(index, _)| records[index].clone())
             .collect();
         let previous_offsets = projection.rows.offsets.clone();
-        let indices = if let Some(layout) = self.document.collection_views[index].layout {
+        let indices = if let Some(layout) = self.collection_views[index].layout {
             let node = &self.nodes[element as usize];
             let viewport = node
                 .taffy_node
@@ -180,13 +186,15 @@ impl MountedUiInstance {
                 }
             };
             let origin = self
-                .document
                 .tables
                 .iter()
                 .find(|table| table.view == element)
                 .and_then(|table| self.nodes[table.header as usize].taffy_node)
                 .map(|header| self.layout_tree.layout(header).height + gap)
                 .unwrap_or(0.0);
+            let (viewport, gap, origin) = geometry
+                .map(|value| (value.viewport, value.gap, value.origin))
+                .unwrap_or((viewport, gap, origin));
             let offset = projection.rows.sync(
                 &records,
                 source,
@@ -324,7 +332,7 @@ impl MountedUiInstance {
     /// Make the view's children be what it was authored with followed by the
     /// projected copies in record order, reporting whether that changed.
     fn attach(&mut self, element: u32, projection: &UiProjection) -> bool {
-        let mut children = self.document.dom.nodes[element as usize].children.clone();
+        let mut children = self.authored_children[element as usize].clone();
         for (_, item) in &projection.mounted {
             children.push(projection.items[*item].root);
         }
@@ -401,7 +409,7 @@ impl MountedUiInstance {
     /// goes with it, and every node is left to be resolved, laid out and
     /// painted again.
     pub(crate) fn rebuild_layout_scaffold(&mut self) {
-        for index in 0..self.document.collection_views.len() {
+        for index in 0..self.collection_views.len() {
             if let Some(projection) = self.collections.projection_mut(index) {
                 projection.rows.spacer = None;
             }

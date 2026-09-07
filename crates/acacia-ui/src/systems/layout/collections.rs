@@ -8,7 +8,7 @@ use acacia_ui_layout::computed_to_taffy;
 /// their vertical placement and the unmaterialized extent are derived here.
 pub(super) fn prepare(state: &mut MountedUiInstance) {
     super::tables::prepare(state);
-    for (index, view) in state.document.collection_views.iter().enumerate() {
+    for (index, view) in state.collection_views.iter().enumerate() {
         let Some(layout) = view.layout else {
             continue;
         };
@@ -34,7 +34,7 @@ pub(super) fn prepare(state: &mut MountedUiInstance) {
                 .add_node(spacer_style.clone(), view.element)
         });
         state.layout_tree.set_style(spacer, spacer_style);
-        let authored = &state.document.dom.nodes[view.element as usize].children;
+        let authored = &state.authored_children[view.element as usize];
         let mut children: Vec<_> = authored
             .iter()
             .filter_map(|&node| state.nodes[node as usize].taffy_node)
@@ -84,10 +84,11 @@ pub(super) fn prepare(state: &mut MountedUiInstance) {
 /// Keeping the first visible record's key and intra-row position makes an
 /// estimate correction or a reorder leave the content under the same pixel.
 pub(super) fn settle(state: &mut MountedUiInstance) -> bool {
-    let document = Arc::clone(&state.document);
+    let views = Arc::clone(&state.collection_views);
+    let templates = Arc::clone(&state.item_templates);
     let mut changed = super::tables::settle(state);
     let mut moved = false;
-    for (index, view) in document.collection_views.iter().enumerate() {
+    for (index, view) in views.iter().enumerate() {
         let Some(layout) = view.layout else {
             continue;
         };
@@ -114,10 +115,10 @@ pub(super) fn settle(state: &mut MountedUiInstance) -> bool {
             .collection_records(view.collection)
             .unwrap_or_default()
             .to_vec();
-        let Some(template) = document.item_template(view.template) else {
+        let Some(template) = templates.get(view.template as usize) else {
             continue;
         };
-        let (attached, wrote) = state.project_view(index, view.element, template, &records);
+        let (attached, wrote) = state.project_view(index, view.element, template, &records, None);
         moved |= attached;
         changed |= attached || wrote;
     }

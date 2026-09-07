@@ -9,7 +9,7 @@
 //! surface.
 
 pub(crate) mod binding;
-mod collection;
+pub(crate) mod collection;
 mod collection_focus;
 pub use collection_focus::try_presentation_collection_focus;
 mod focus;

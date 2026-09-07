@@ -11,10 +11,10 @@ namespace Acacia.Engine.UI;
 public sealed class CascadingStyleSheetsAsset : Asset;
 
 /// <summary>
-/// An authored UI document tree. Carries no managed API: it exists so a field
-/// can be typed <c>AssetRef&lt;UIDocumentAsset&gt;</c> and the editor's asset
+/// An immutable compiled UI document. Carries no managed API: it exists so a field
+/// can be typed <c>AssetRef&lt;CompiledUiDocumentAsset&gt;</c> and the editor's asset
 /// picker can filter on the engine type.
 /// </summary>
-[AssetCatalogType("acacia.uicore.uidocument")]
-public sealed class UIDocumentAsset : Asset;
+[AssetCatalogType("acacia.uicore.compileduidocument")]
+public sealed class CompiledUiDocumentAsset : Asset;
 #endif

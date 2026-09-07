@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::document::UIDocument;
 use crate::dom::DomTree;
 
 /// Mount a document holding one control, so the readers can be asked what that
@@ -14,7 +13,7 @@ fn mounted(tag: &str, attributes: &[(&str, &str)]) -> MountedUiInstance {
             .attributes
             .push(((*name).to_owned(), (*value).to_owned()));
     }
-    MountedUiInstance::new(Arc::new(UIDocument::new(dom, Vec::new())), None)
+    MountedUiInstance::new(Arc::new(crate::tests::from_dom(dom, Vec::new())), None)
 }
 
 /// The index every `mounted` document gives its control.

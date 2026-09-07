@@ -1,8 +1,8 @@
-use crate::compiled::{table::CompiledColumnWidth, CompiledUiDocument};
 use acacia_ui_api::UiCollectionFieldId;
+use acacia_ui_core::compiled::{table::CompiledColumnWidth, CompiledUiDocument};
 
 #[derive(Clone, Debug)]
-pub struct UiTableColumn {
+pub(crate) struct UiTableColumn {
     pub header: u32,
     pub cell: u32,
     pub field: UiCollectionFieldId,
@@ -11,7 +11,7 @@ pub struct UiTableColumn {
 }
 
 #[derive(Clone, Debug)]
-pub struct UiTable {
+pub(crate) struct UiTable {
     pub view: u32,
     pub header: u32,
     pub columns: Vec<UiTableColumn>,

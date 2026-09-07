@@ -68,7 +68,7 @@ impl Importer for UIDocumentImporter {
 
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "acacia.uicore.uidocument",
+            "acacia.uicore.compileduidocument",
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()

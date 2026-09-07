@@ -98,7 +98,7 @@ pub(crate) fn bits_to_optional_entity(bits: u64) -> Option<acacia_core::Entity> 
 pub(crate) fn ui_document_handle(
     world: &acacia_ecs::World,
     document_id: [u8; 16],
-) -> acacia_loader::Handle<acacia_ui::UIDocument> {
+) -> acacia_loader::Handle<acacia_ui::CompiledUiDocument> {
     let asset_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(document_id));
     if asset_id == acacia_core::AssetId::NIL {
         return acacia_loader::Handle::new(asset_id);
@@ -106,7 +106,7 @@ pub(crate) fn ui_document_handle(
 
     world
         .get_resource::<acacia_loader::AssetServer>()
-        .map(|server| server.load::<acacia_ui::UIDocument>(asset_id))
+        .map(|server| server.load::<acacia_ui::CompiledUiDocument>(asset_id))
         .unwrap_or_else(|| acacia_loader::Handle::new(asset_id))
 }
 

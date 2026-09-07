@@ -73,9 +73,7 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
 
     let projection = project_graph_view(&asset, &state);
     let mut mounted = acacia_ui::MountedUiInstance::new(
-        std::sync::Arc::new(acacia_ui::UIDocument::from_compiled(
-            crate::projection::document(),
-        )),
+        std::sync::Arc::new(crate::projection::document().clone()),
         None,
     );
     assert!(projection.apply(&mut mounted).unwrap());

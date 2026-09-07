@@ -78,7 +78,7 @@ fn local_selectors_use_live_state_inside_their_own_projected_record() {
 #[test]
 fn collection_bindings_write_both_text_slots_without_mutating_the_document() {
     let mut state = mount();
-    let authored_nodes = state.document.dom.nodes.len();
+    let authored_nodes = crate::tests::fixture_dom(&state.document).nodes.len();
     assert_eq!(
         replace_presentation_collection(&mut state, collection(), vec![record(1, "first")]),
         Ok(true)
@@ -91,7 +91,10 @@ fn collection_bindings_write_both_text_slots_without_mutating_the_document() {
     }
     let field = state.resolve(item(&state, 1, "field")).unwrap();
     assert!(state.text_slot_of(field).is_some());
-    assert_eq!(state.document.dom.nodes.len(), authored_nodes);
+    assert_eq!(
+        crate::tests::fixture_dom(&state.document).nodes.len(),
+        authored_nodes
+    );
     assert!(state.element_handle("label").is_none());
     assert_eq!(
         state.read_text(item(&state, 1, "position")),

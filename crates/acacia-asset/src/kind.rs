@@ -43,7 +43,7 @@ pub fn asset_type_for_path(path: &str) -> &'static str {
         "acaciadata" => "acacia.asset.data",
         "cs" => "acacia.asset.script",
         "txt" | "json" | "toml" | "yaml" => "acacia.loader.text",
-        "html" => "acacia.uicore.uidocument",
+        "html" => "acacia.uicore.compileduidocument",
         "css" => "acacia.uicore.cascadingstylesheets",
         _ => "acacia.loader.bytes",
     }

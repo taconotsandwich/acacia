@@ -18,7 +18,7 @@ impl MountedUiInstance {
             let item = &self.collections.projection(view)?.items[item];
             (item.root, item.root..item.root + item.length)
         } else {
-            (self.dom.root, 0..self.document.dom.nodes.len() as u32)
+            (self.dom.root, 0..self.authored_children.len() as u32)
         };
         let view = self.view();
         range.into_iter().find(|&node| {

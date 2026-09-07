@@ -77,7 +77,7 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
         StatusCode::Ok
     );
 
-    let loader = acacia_ui::UIDocumentLoader;
+    let loader = acacia_ui::CompiledUiDocumentLoader;
     let mut context = LoadContext::new(acacia_core::AssetId::new());
     let bytes = compiled_document(
         r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
@@ -194,9 +194,9 @@ fn canvas_add_rejects_world_space_without_world_placement() {
 fn canvas_add_loads_document_through_asset_server() {
     let mut world = setup();
     let mut server = acacia_loader::AssetServer::new();
-    server.register_loader(acacia_ui::UIDocumentLoader);
+    server.register_loader(acacia_ui::CompiledUiDocumentLoader);
     let document_id = acacia_core::AssetId::new();
-    let loaded = server.load_from_bytes::<acacia_ui::UIDocument>(
+    let loaded = server.load_from_bytes::<acacia_ui::CompiledUiDocument>(
         document_id,
         &compiled_document(r#"<html><body><div id="loaded">hi</div></body></html>"#),
     );
@@ -390,7 +390,10 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
     let document = app
         .world
         .resource_mut::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui::UIDocument>(document_id, &compiled_document(ACTION_DOC));
+        .load_from_bytes::<acacia_ui::CompiledUiDocument>(
+        document_id,
+        &compiled_document(ACTION_DOC),
+    );
     assert!(document.get().is_some(), "the test document should load");
 
     let canvas = app.world.spawn();

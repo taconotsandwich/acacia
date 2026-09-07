@@ -49,7 +49,7 @@ fn every_style_row_carries_its_registry_control() {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "acacia.uicore.uidocument",
+        "acacia.uicore.compileduidocument",
         "assets/ui/hud.html",
     )]);
     state.select_asset("ui-asset");

@@ -17,8 +17,7 @@ pub fn try_presentation_collection_focus(
         .keyed_view(node)
         .ok_or(UiCommandError::WrongValueKind)?;
     let template = state
-        .document
-        .item_template(state.document.collection_views[view].template)
+        .item_template(state.collection_views[view].template)
         .ok_or(UiCommandError::UnknownElement)?;
     let local = if local_id.is_empty() {
         template.dom.root

@@ -131,47 +131,8 @@ pub struct PlayInputState {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlayUiCanvasSnapshot {
     pub node_id: uuid::Uuid,
-    pub document: PlayUiDocumentSnapshot,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct PlayUiDocumentSnapshot {
-    pub root: u32,
-    pub nodes: Vec<PlayUiNodeSnapshot>,
-}
-
-impl PlayUiDocumentSnapshot {
-    pub fn node_by_id(&self, id: &str) -> Option<&PlayUiNodeSnapshot> {
-        self.nodes
-            .iter()
-            .find(|node| node.id.as_deref() == Some(id))
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct PlayUiNodeSnapshot {
-    pub kind: PlayUiNodeKind,
-    pub tag: String,
-    pub id: Option<String>,
-    pub classes: Vec<String>,
-    pub attributes: Vec<(String, String)>,
-    pub text_content: Option<String>,
-    pub children: Vec<u32>,
-    pub pseudo_state: PlayUiPseudoState,
-    pub scroll_offset: [f32; 2],
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PlayUiNodeKind {
-    Element,
-    Text,
-}
-
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct PlayUiPseudoState {
-    pub hovered: bool,
-    pub active: bool,
-    pub focused: bool,
+    /// Opaque presentation bytes, validated and restored by the UI package.
+    pub presentation: Vec<u8>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -1,52 +1,24 @@
-//! The document a canvas mounts, and the loader that reads one.
-//!
-//! A document reaches the runtime as the compiled tables an import wrote:
-//! bytes carrying their schema version, nodes whose identity is already
-//! resolved, and declarations already parsed. Projecting them into the runtime
-//! DOM is copying, not parsing — the runtime has no HTML or stylesheet source
-//! to interpret.
-
-use acacia_core::{Asset, Resource};
-use acacia_loader::error::AssetError;
-use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
-use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
-use acacia_ui_style::{StyleRule, Stylesheet};
-
-use crate::compiled::{
+use acacia_ui_core::compiled::{
     writable_text_slot, CompiledBindingKind, CompiledBindingTarget, CompiledNodeId,
     CompiledNodeKind, CompiledUiDocument,
 };
-use crate::dom::{DomNode, DomTree};
-
+use acacia_ui_core::dom::{DomNode, DomTree};
+use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
+use acacia_ui_style::{StyleRule, Stylesheet};
 mod collection;
 mod table;
-pub use table::{UiTable, UiTableColumn};
+pub(crate) use collection::{UiCollectionField, UiCollectionView, UiItemBinding, UiItemTemplate};
+pub(crate) use table::UiTable;
 
-pub use collection::{UiCollectionField, UiCollectionView, UiItemBinding, UiItemTemplate};
-
-#[derive(Clone)]
-pub struct UIDocument {
+pub(crate) struct MountSeed {
     pub dom: DomTree,
+    pub compiled_nodes: Vec<CompiledNodeId>,
     pub stylesheets: Vec<Stylesheet>,
-    /// External stylesheet paths from `<link rel="stylesheet">` tags, for deferred loading.
-    pub css_hrefs: Vec<String>,
-    /// The engine packages a runtime must have registered before it may mount
-    /// this document. Empty for a document a runtime built itself.
-    pub packages: Vec<UiDocumentPackage>,
-    /// Every element whose text a mounted instance may replace, in document
-    /// order.
     pub text_slots: Vec<UiTextSlot>,
-    /// Every named binding slot the document declares, in the order first
-    /// bound.
     pub binding_slots: Vec<UiBindingSlot>,
-    /// Every element one of those slots drives, in document order.
     pub bindings: Vec<UiBinding>,
-    /// Every item template the document declares, in authored order. Each one
-    /// is a tree of its own: it is copied into a mounted instance once per
-    /// record, and is never part of the mounted document by standing here.
     pub item_templates: Vec<UiItemTemplate>,
-    /// Every element that projects a collection, in document order.
     pub collection_views: Vec<UiCollectionView>,
     pub tables: Vec<UiTable>,
     /// Every record field the templates read, in the order first read.
@@ -55,12 +27,10 @@ pub struct UIDocument {
 
 /// One element of a mounted document whose text may be replaced.
 ///
-/// The compiler states which elements have a slot; a document the runtime built
-/// itself answers the same question with the same rule. An element with mixed
-/// content has no slot, so a text write to it is refused instead of deleting
-/// what was authored.
+/// Compiled text slots are remapped onto the mounted node array. Mixed content
+/// has no writable slot, so text writes preserve authored children.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiTextSlot {
+pub(crate) struct UiTextSlot {
     /// The element that owns the slot.
     pub element: u32,
     /// The authored text node the slot writes, or `None` when the element was
@@ -75,7 +45,7 @@ pub struct UiTextSlot {
 /// running engine what number it was given. The kind was decided at compile
 /// time, so applying a value is a check against one number.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiBindingSlot {
+pub(crate) struct UiBindingSlot {
     /// The identity derived from the slot's name.
     pub id: UiBindingId,
     /// The authored binding name.
@@ -86,7 +56,7 @@ pub struct UiBindingSlot {
 
 /// One mounted element a binding slot drives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiBinding {
+pub(crate) struct UiBinding {
     /// The mounted element carrying the binding.
     pub element: u32,
     /// The typed target the binding drives on it.
@@ -95,48 +65,13 @@ pub struct UiBinding {
     pub slot: u32,
 }
 
-impl Resource for UIDocument {}
-impl Asset for UIDocument {
-    const TYPE_NAME: &'static str = "acacia.uicore.uidocument";
-}
-
-/// One engine package a document was compiled against.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiDocumentPackage {
-    /// The package's owner key.
-    pub owner: String,
-    /// The authoring schema version the document was compiled against.
-    pub schema_version: u32,
-    /// The mounted extension the package's elements need, when it names one.
-    pub runtime_extension: Option<String>,
-}
-
-impl UIDocument {
-    /// A document built by the runtime itself, from nodes and rules it owns.
-    pub fn new(dom: DomTree, stylesheets: Vec<Stylesheet>) -> Self {
-        let text_slots = derived_text_slots(&dom);
-        Self {
-            dom,
-            stylesheets,
-            css_hrefs: Vec::new(),
-            packages: Vec::new(),
-            text_slots,
-            // A document the runtime built itself was never authored against a
-            // binding name, so nothing declares one.
-            binding_slots: Vec::new(),
-            bindings: Vec::new(),
-            item_templates: Vec::new(),
-            collection_views: Vec::new(),
-            tables: Vec::new(),
-            collection_fields: Vec::new(),
-        }
-    }
-
-    /// The runtime document `compiled` describes.
-    pub fn from_compiled(compiled: &CompiledUiDocument) -> Self {
+impl MountSeed {
+    /// Derive the initial mounted fields from validated compiled tables.
+    pub(crate) fn from_compiled(compiled: &CompiledUiDocument) -> Self {
         let (dom, mounted) = compiled_dom(compiled);
         let mounted_index = |id: CompiledNodeId| mounted.get(id.index() as usize).copied();
         Self {
+            compiled_nodes: compiled_identities(&mounted, dom.nodes.len()),
             text_slots: compiled
                 .text_slots()
                 .iter()
@@ -196,24 +131,24 @@ impl UIDocument {
                 .collect(),
             dom,
             stylesheets: vec![compiled_stylesheet(compiled)],
-            css_hrefs: compiled.stylesheet_links().map(str::to_owned).collect(),
-            packages: compiled
-                .packages()
-                .iter()
-                .map(|package| UiDocumentPackage {
-                    owner: compiled.string(package.owner).to_owned(),
-                    schema_version: package.schema_version,
-                    runtime_extension: package
-                        .runtime_extension
-                        .map(|key| compiled.string(key).to_owned()),
-                })
-                .collect(),
         }
     }
+}
 
+pub(super) fn compiled_identities(mounted: &[Option<u32>], count: usize) -> Vec<CompiledNodeId> {
+    let mut identities = vec![CompiledNodeId::new(0); count];
+    for (compiled, node) in mounted.iter().enumerate() {
+        if let Some(node) = node {
+            identities[*node as usize] = CompiledNodeId::new(compiled as u32);
+        }
+    }
+    identities
+}
+
+impl super::MountedUiInstance {
     /// The writable text slot of `element`, or `None` when its content is not
     /// a slot a consumer may replace.
-    pub fn text_slot(&self, element: u32) -> Option<UiTextSlot> {
+    pub(crate) fn text_slot(&self, element: u32) -> Option<UiTextSlot> {
         self.text_slots
             .iter()
             .find(|slot| slot.element == element)
@@ -221,7 +156,7 @@ impl UIDocument {
     }
 
     /// The binding slot `id` names, and where it stands in the slot table.
-    pub fn binding_slot(&self, id: UiBindingId) -> Option<(u32, &UiBindingSlot)> {
+    pub(crate) fn binding_slot(&self, id: UiBindingId) -> Option<(u32, &UiBindingSlot)> {
         self.binding_slots
             .iter()
             .position(|slot| slot.id == id)
@@ -229,17 +164,17 @@ impl UIDocument {
     }
 
     /// The item template at `index`.
-    pub fn item_template(&self, index: u32) -> Option<&UiItemTemplate> {
+    pub(crate) fn item_template(&self, index: u32) -> Option<&UiItemTemplate> {
         self.item_templates.get(index as usize)
     }
 
     /// The record field `id` names, when a template reads one.
-    pub fn collection_field(&self, id: UiCollectionFieldId) -> Option<&UiCollectionField> {
+    pub(crate) fn collection_field(&self, id: UiCollectionFieldId) -> Option<&UiCollectionField> {
         self.collection_fields.iter().find(|field| field.id == id)
     }
 
     /// Every element that projects the collection `id`, in document order.
-    pub fn collection_views_of(
+    pub(crate) fn collection_views_of(
         &self,
         id: UiCollectionId,
     ) -> impl Iterator<Item = &UiCollectionView> {
@@ -249,7 +184,7 @@ impl UIDocument {
     }
 
     /// Whether this document projects the collection `id` anywhere.
-    pub fn declares_collection(&self, id: UiCollectionId) -> bool {
+    pub(crate) fn declares_collection(&self, id: UiCollectionId) -> bool {
         self.collection_views_of(id).next().is_some()
     }
 
@@ -257,18 +192,14 @@ impl UIDocument {
     ///
     /// A name bound by several elements is one slot: one write drives every
     /// element that carries it.
-    pub fn bindings_of(&self, slot: u32) -> impl Iterator<Item = &UiBinding> {
-        self.bindings
+    pub(crate) fn bindings_of(&self, slot: u32) -> impl Iterator<Item = &UiBinding> {
+        self.bound_elements
             .iter()
             .filter(move |binding| binding.slot == slot)
     }
 }
 
-/// The writable text slots of a document the runtime built itself.
-///
-/// The compiler answers this for the documents it writes; a projection that
-/// builds its own nodes gets the same answer from the same rule rather than a
-/// second idea of what a slot is.
+/// Remap template text slots using the compiler's writable-content rule.
 pub(crate) fn derived_text_slots(dom: &DomTree) -> Vec<UiTextSlot> {
     (0..dom.nodes.len() as u32)
         .filter(|index| dom.nodes[*index as usize].is_element())
@@ -298,52 +229,58 @@ pub(crate) fn push_compiled_node(
     nodes: &mut Vec<DomNode>,
     mounted: &mut Vec<Option<u32>>,
 ) -> u32 {
-    let index = nodes.len() as u32;
-    let Some(node) = compiled.node(id) else {
-        return index;
-    };
-    if let Some(slot) = mounted.get_mut(id.index() as usize) {
-        *slot = Some(index);
-    }
-    let mut dom = match &node.kind {
-        CompiledNodeKind::Text(text) => {
-            DomNode::new_text(compiled.strings().get(*text).unwrap_or_default())
-        }
-        CompiledNodeKind::Element(element) => {
-            let mut dom = DomNode::new(compiled.string(element.tag));
-            dom.id = element.dom_id.map(|id| compiled.string(id).to_owned());
-            dom.classes = element
-                .classes
-                .iter()
-                .map(|class| compiled.string(*class).to_owned())
-                .collect();
-            dom.local_id = element.local_id.map(|id| compiled.string(id).to_owned());
-            dom.attributes = element
-                .attributes
-                .iter()
-                .map(|attribute| {
-                    (
-                        compiled.string(attribute.name).to_owned(),
-                        compiled.string(attribute.value).to_owned(),
-                    )
-                })
-                .collect();
-            // A compiled declaration is the specified declaration the style
-            // parser produced, so the runtime takes it as it is.
-            dom.inline_style = element.inline_style.clone();
-            dom
-        }
-    };
-    dom.parent = parent;
-    nodes.push(dom);
+    let root = nodes.len() as u32;
+    let mut pending = vec![(id, parent)];
+    while let Some((id, parent)) = pending.pop() {
+        let index = nodes.len() as u32;
+        let node = compiled.node(id).expect("validated compiled node");
+        mounted[id.index() as usize] = Some(index);
+        let mut dom = match &node.kind {
+            CompiledNodeKind::Text(text) => {
+                DomNode::new_text(compiled.strings().get(*text).unwrap_or_default())
+            }
+            CompiledNodeKind::Element(element) => {
+                let mut dom = DomNode::new(compiled.string(element.tag));
+                dom.id = element.dom_id.map(|id| compiled.string(id).to_owned());
+                dom.classes = element
+                    .classes
+                    .iter()
+                    .map(|class| compiled.string(*class).to_owned())
+                    .collect();
+                dom.local_id = element.local_id.map(|id| compiled.string(id).to_owned());
+                dom.attributes = element
+                    .attributes
+                    .iter()
+                    .map(|attribute| {
+                        (
+                            compiled.string(attribute.name).to_owned(),
+                            compiled.string(attribute.value).to_owned(),
+                        )
+                    })
+                    .collect();
+                // A compiled declaration is the specified declaration the style
+                // parser produced, so the runtime takes it as it is.
+                dom.inline_style = element.inline_style.clone();
+                dom
+            }
+        };
 
-    if let CompiledNodeKind::Element(element) = &node.kind {
-        for child in &element.children {
-            let child = push_compiled_node(compiled, *child, Some(index), nodes, mounted);
-            nodes[index as usize].children.push(child);
+        dom.parent = parent;
+        nodes.push(dom);
+        if let Some(parent) = parent {
+            nodes[parent as usize].children.push(index);
+        }
+        if let CompiledNodeKind::Element(element) = &node.kind {
+            pending.extend(
+                element
+                    .children
+                    .iter()
+                    .rev()
+                    .map(|child| (*child, Some(index))),
+            );
         }
     }
-    index
+    root
 }
 
 /// The document's authored rules, in the order they were authored in.
@@ -387,36 +324,3 @@ fn compiled_keyframes(compiled: &CompiledUiDocument) -> Vec<KeyframesRule> {
         })
         .collect()
 }
-
-/// Loads the compiled bytes an import wrote into the document a canvas mounts.
-pub struct UIDocumentLoader;
-
-impl AssetLoader for UIDocumentLoader {
-    type Asset = UIDocument;
-
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<UIDocument, AssetError> {
-        let compiled = CompiledUiDocument::from_bytes(bytes).map_err(|error| {
-            // Nothing downstream can say why. The canvas that asked for this
-            // document simply never mounts, and a canvas that never mounts
-            // draws nothing -- the whole failure reaches a player as a blank
-            // window. The reason is known here and only here, so this is
-            // where it is written. Who was waiting for it is the mounting
-            // pass's line to write.
-            tracing::error!(
-                target: "acacia_ui::document",
-                "UI document {} will not load: {error}",
-                ctx.asset_id
-            );
-            AssetError::Deserialize(error.to_string())
-        })?;
-        Ok(UIDocument::from_compiled(&compiled))
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["html"]
-    }
-}
-
-#[cfg(test)]
-#[path = "tests/document/mod.rs"]
-mod tests;

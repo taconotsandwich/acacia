@@ -32,7 +32,7 @@ fn style_fact_pairs(markup: &str) -> Vec<(String, String)> {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "acacia.uicore.uidocument",
+        "acacia.uicore.compileduidocument",
         "assets/ui/hud.html",
     )]);
     state.select_asset("ui-asset");

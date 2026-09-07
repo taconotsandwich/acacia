@@ -6,7 +6,7 @@
 
 /// One `<surface>` holding `children`: `#text` for a run, anything else for an
 /// element child.
-fn surface_with(children: &[&str]) -> Arc<UIDocument> {
+fn surface_with(children: &[&str]) -> Arc<CompiledUiDocument> {
     let mut dom = DomTree::new();
     let root = dom.root;
     let body = dom.add_node(root, "body");
@@ -17,7 +17,7 @@ fn surface_with(children: &[&str]) -> Arc<UIDocument> {
             None => dom.add_node(surface, child),
         };
     }
-    Arc::new(UIDocument::new(dom, Vec::new()))
+    Arc::new(crate::tests::from_dom(dom, Vec::new()))
 }
 
 /// What the driver lends a package for one frame.
@@ -29,7 +29,7 @@ struct Lent {
     canvas: Entity,
 }
 
-fn lent_document(document: Arc<UIDocument>) -> Lent {
+fn lent_document(document: Arc<CompiledUiDocument>) -> Lent {
     let mut world = World::new();
     let canvas = world.spawn();
     let mut store = UiDocumentStore::new();
@@ -196,9 +196,7 @@ fn an_element_with_element_children_holds_no_writable_text() {
 
     assert_eq!(
         elements.set_text(element, "written"),
-        Err(UiExtensionRefusal::Handle(
-            UiHandleRefusal::NotWritableText
-        ))
+        Err(UiExtensionRefusal::Handle(UiHandleRefusal::NotWritableText))
     );
 }
 
@@ -244,10 +242,7 @@ fn two_elements_of_one_canvas_present_different_sources() {
 
     assert_ne!(one, two);
     assert_eq!(lent.sources.len(), 2);
-    assert_eq!(
-        lent.sources.format(one),
-        Some(UiDynamicSourceFormat::Rgba8)
-    );
+    assert_eq!(lent.sources.format(one), Some(UiDynamicSourceFormat::Rgba8));
 }
 
 #[test]

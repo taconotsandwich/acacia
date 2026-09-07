@@ -24,7 +24,7 @@ pub(super) fn invoke(state: &mut MountedUiInstance, target: u32) -> bool {
         .item_key
         .clone()
         .expect("projected row");
-    let element = state.document.collection_views[view].element;
+    let element = state.collection_views[view].element;
     crate::set_presentation_tree_expanded(state, state.identify(element), &key, !expanded)
         .unwrap_or(false)
 }
@@ -39,8 +39,8 @@ pub(super) fn navigate(
     }
     let focused = state.focused_node?;
     let (view, item) = state.tree_item(focused)?;
-    let element = state.document.collection_views[view].element;
-    let collection = state.document.collection_views[view].collection;
+    let element = state.collection_views[view].element;
+    let collection = state.collection_views[view].collection;
     let root = state.collections.projection(view)?.items[item].root;
     let key = state.nodes[root as usize].item_key.clone()?;
     let records = state.collection_records(collection)?;

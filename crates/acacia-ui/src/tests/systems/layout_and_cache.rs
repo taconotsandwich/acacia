@@ -16,7 +16,7 @@ fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::
     let children: Vec<Vec<u32>> = dom.nodes.iter().map(|node| node.children.clone()).collect();
 
     let mut state = MountedUiInstance::new(
-        std::sync::Arc::new(crate::document::UIDocument::new(dom, Vec::new())),
+        std::sync::Arc::new(crate::tests::from_dom(dom, Vec::new())),
         None,
     );
     state.nodes[0].computed_style.display = Display::Flex;
@@ -201,8 +201,7 @@ fn measure_cache_reuses_shape_for_same_width() {
         let state = store.get(entity).unwrap();
         // The text child should have a cache entry at its final width bucket.
         let final_width = {
-            let taffy_id = state.nodes[text_child_idx() as usize].taffy_node
-                .unwrap();
+            let taffy_id = state.nodes[text_child_idx() as usize].taffy_node.unwrap();
             state.layout_tree.layout(taffy_id).width
         };
         let bucket = width_bucket(final_width);
@@ -318,7 +317,8 @@ fn text_shaping_skips_already_atlas_resolved_shape() {
     {
         let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
-        state.nodes[text_child_idx() as usize].dirty
+        state.nodes[text_child_idx() as usize]
+            .dirty
             .insert(DirtyFlags::PAINT_DIRTY);
     }
 
@@ -429,10 +429,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
             !state.measure_cache.is_empty(),
             "text layout should populate the measure cache"
         );
-        (
-            crate::document::UIDocument::new(state.dom().clone(), state.stylesheets.clone()),
-            state.measure_cache.len(),
-        )
+        (state.document.as_ref().clone(), state.measure_cache.len())
     };
 
     {
@@ -453,9 +450,11 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
         );
     }
 
-    let mut changed_document = same_document.clone();
-    changed_document.dom.nodes[text_child_idx() as usize].kind =
+    let mut changed_dom = crate::tests::fixture_dom(&same_document);
+    changed_dom.nodes[text_child_idx() as usize].kind =
         acacia_ui_core::DomNodeKind::Text("changed text".to_string());
+    let sheets = crate::mounted::compiled::MountSeed::from_compiled(&same_document).stylesheets;
+    let changed_document = crate::tests::from_dom(changed_dom, sheets);
     {
         let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();

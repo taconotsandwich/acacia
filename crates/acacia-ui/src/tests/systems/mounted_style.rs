@@ -305,7 +305,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 300, 100);
     let input = node_index(&world, entity, "#f");
     let document = canvas(&world, entity).document.clone();
-    let node_count = document.dom.nodes.len();
+    let node_count = crate::tests::fixture_dom(&document).nodes.len();
 
     pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     type_frame(&mut world, [20.0, 14.0], "typed");
@@ -313,12 +313,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let state = canvas(&world, entity);
     assert_eq!(state.direct_text_content(input).as_deref(), Some("typed"));
     assert_eq!(
-        document.dom.direct_text_content(input),
+        crate::tests::fixture_dom(&document).direct_text_content(input),
         None,
         "the shared document is never typed into"
     );
     assert_eq!(
-        document.dom.nodes.len(),
+        crate::tests::fixture_dom(&document).nodes.len(),
         node_count,
         "and typing adds no node to it"
     );

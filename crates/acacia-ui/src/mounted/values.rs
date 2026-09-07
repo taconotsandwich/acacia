@@ -17,7 +17,7 @@ use super::{MountedDom, MountedUiInstance, UiHandleRefusal};
 /// The wire spelling of a key is `UiCollectionKey`, whose text points into the
 /// message arena it travelled in. This is the same key owned by the mounted
 /// instance, so a selection outlives the message that set it.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum UiSelectionKey {
     /// A stable integer key.
     Integer(i64),
@@ -32,7 +32,7 @@ pub enum UiSelectionKey {
 /// spelling that was written is kept -- until an element is given records there
 /// is nothing to translate a position into a key with -- so writing one clears
 /// the other, and reading the other answers with nothing rather than a guess.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MountedSelection {
     /// The selected position, when the selection was written as one.
     pub index: Option<i64>,

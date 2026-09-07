@@ -10,7 +10,7 @@
 
 use acacia_core::Resource;
 use acacia_ui_api::UiAuthoringFragment;
-use acacia_ui_core::UiDocumentPackage;
+use acacia_ui_core::{compiled::CompiledPackageRequirement, CompiledUiDocument};
 
 /// One engine package a runtime has registered.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -115,28 +115,36 @@ impl UiPackageRegistry {
 
     /// Why this runtime cannot mount a document that needs `required`, or
     /// `None` when it can.
-    pub fn refusal(&self, required: &[UiDocumentPackage]) -> Option<UiPackageRefusal> {
-        required.iter().find_map(|package| self.refuse(package))
+    pub fn refusal(&self, document: &CompiledUiDocument) -> Option<UiPackageRefusal> {
+        document
+            .packages()
+            .iter()
+            .find_map(|package| self.refuse(document, package))
     }
 
-    fn refuse(&self, package: &UiDocumentPackage) -> Option<UiPackageRefusal> {
-        let Some(registered) = self.get(&package.owner) else {
+    fn refuse(
+        &self,
+        document: &CompiledUiDocument,
+        package: &CompiledPackageRequirement,
+    ) -> Option<UiPackageRefusal> {
+        let owner = document.string(package.owner);
+        let Some(registered) = self.get(owner) else {
             return Some(UiPackageRefusal::MissingPackage {
-                owner: package.owner.clone(),
+                owner: owner.to_owned(),
             });
         };
         if registered.schema_version != package.schema_version {
             return Some(UiPackageRefusal::SchemaVersion {
-                owner: package.owner.clone(),
+                owner: owner.to_owned(),
                 document: package.schema_version,
                 runtime: registered.schema_version,
             });
         }
-        match &package.runtime_extension {
-            Some(extension) if registered.runtime_extension.as_ref() != Some(extension) => {
+        match package.runtime_extension.map(|id| document.string(id)) {
+            Some(extension) if registered.runtime_extension.as_deref() != Some(extension) => {
                 Some(UiPackageRefusal::MissingExtension {
-                    owner: package.owner.clone(),
-                    extension: extension.clone(),
+                    owner: owner.to_owned(),
+                    extension: extension.to_owned(),
                 })
             }
             _ => None,

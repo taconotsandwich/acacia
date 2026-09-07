@@ -139,8 +139,7 @@ fn element_bindings(
     out: &mut UiMessageArena,
 ) -> Vec<UiBindingReadback> {
     let mut slots: Vec<u32> = state
-        .document
-        .bindings
+        .bound_elements
         .iter()
         .filter(|binding| binding.element == node)
         .map(|binding| binding.slot)
@@ -150,7 +149,7 @@ fn element_bindings(
     slots
         .into_iter()
         .filter_map(|slot| {
-            let declared = state.document.binding_slots.get(slot as usize)?;
+            let declared = state.binding_slots.get(slot as usize)?;
             let held = presentation_binding(state, declared.id).ok()??;
             Some(UiBindingReadback {
                 binding: declared.id,

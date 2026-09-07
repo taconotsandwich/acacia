@@ -272,7 +272,7 @@ fn render_ui_canvas_overlay_to_image() {
 id = "{UI_DOCUMENT_ID}"
 path = "assets/ui/hud.html"
 key = "project://assets/ui/hud.html"
-type_name = "acacia.uicore.uidocument"
+type_name = "acacia.uicore.compileduidocument"
 
 [assets.importer]
 importer_id = "ui-document"
@@ -317,7 +317,7 @@ importer_id = "ui-document"
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id,
                 subasset: None,
-                type_name: "acacia.uicore.uidocument".to_string(),
+                type_name: "acacia.uicore.compileduidocument".to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
             }],

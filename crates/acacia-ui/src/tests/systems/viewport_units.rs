@@ -5,7 +5,7 @@
 
 /// A document whose elements each measure themselves against one axis of the
 /// viewport, one axis of it whichever that turns out to be, or nothing.
-fn viewport_document() -> crate::document::UIDocument {
+fn viewport_document() -> crate::CompiledUiDocument {
     crate::tests::document(
         r#"
             <html>
@@ -74,7 +74,8 @@ fn a_changed_viewport_width_restyles_the_lengths_that_measured_it() {
         acacia_ui_style::LengthPercentageAuto::Px(60.0),
         "600 is the shorter side of this viewport"
     );
-    assert!(state.nodes[wide as usize].computed_style
+    assert!(state.nodes[wide as usize]
+        .computed_style
         .unit_dependencies
         .viewport_width());
 

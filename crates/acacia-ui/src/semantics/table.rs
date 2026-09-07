@@ -4,29 +4,23 @@ use acacia_window::WindowAccessibilityTableInfo;
 
 pub(super) fn role(state: &MountedUiInstance, node: u32) -> Option<UiSemanticRole> {
     let tag = state.view().node(node).tag.as_str();
-    if state.document.tables.iter().any(|table| table.view == node) {
+    if state.tables.iter().any(|table| table.view == node) {
         return Some(UiSemanticRole::Table);
     }
-    if state
-        .document
-        .tables
-        .iter()
-        .any(|table| table.header == node)
-    {
+    if state.tables.iter().any(|table| table.header == node) {
         return Some(UiSemanticRole::Row);
     }
     if state
         .table_column(node)
-        .is_some_and(|(table, column)| state.document.tables[table].columns[column].header == node)
+        .is_some_and(|(table, column)| state.tables[table].columns[column].header == node)
     {
         return Some(UiSemanticRole::ColumnHeader);
     }
     if let Some((view, _)) = state.projected_item(node) {
         if state
-            .document
             .tables
             .iter()
-            .any(|table| table.view == state.document.collection_views[view].element)
+            .any(|table| table.view == state.collection_views[view].element)
         {
             return match tag {
                 "table-row" => Some(UiSemanticRole::Row),
@@ -39,9 +33,8 @@ pub(super) fn role(state: &MountedUiInstance, node: u32) -> Option<UiSemanticRol
 }
 
 pub(super) fn info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityTableInfo> {
-    for table in &state.document.tables {
+    for table in &state.tables {
         let view = state
-            .document
             .collection_views
             .iter()
             .position(|view| view.element == table.view)?;
@@ -50,7 +43,7 @@ pub(super) fn info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessi
             return Some(WindowAccessibilityTableInfo {
                 row_count: Some(
                     state
-                        .collection_records(state.document.collection_views[view].collection)?
+                        .collection_records(state.collection_views[view].collection)?
                         .len() as u32
                         + 1,
                 ),

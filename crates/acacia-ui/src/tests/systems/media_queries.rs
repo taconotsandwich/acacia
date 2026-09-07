@@ -10,7 +10,7 @@
 ///
 /// A document reaches the runtime as compiled bytes, so every test here also
 /// says that a condition survives the compiler and is read back the same.
-fn conditional_document() -> crate::document::UIDocument {
+fn conditional_document() -> crate::CompiledUiDocument {
     crate::tests::document(
         r#"
             <html>

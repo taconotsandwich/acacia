@@ -14,6 +14,7 @@ pub mod popup;
 pub mod presentation;
 pub mod script;
 pub mod semantics;
+pub mod snapshot;
 pub mod systems;
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
@@ -27,11 +28,10 @@ pub use acacia_ui_api::{
     UiScrollAlignment, UiSelectionMode, UiStateId, UiStyleValue, UiStyleValueData,
     UiStyleValueKind, UiUnitScalar, UiValue, UiValueData,
 };
-pub use acacia_ui_core::{animation, css_loader, document, dom, transition};
+pub use acacia_ui_core::{animation, css_loader, dom, transition};
 pub use acacia_ui_core::{
-    CascadingStyleSheets, CompiledBindingKind, CompiledBindingTarget, CssLoader, DomNode,
-    DomNodeKind, DomTree, PseudoState, UIDocument, UIDocumentLoader, UiBinding, UiBindingSlot,
-    UiDocumentPackage, UiTextSlot,
+    CascadingStyleSheets, CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument,
+    CompiledUiDocumentLoader, CssLoader, DomNode, DomNodeKind, DomTree, PseudoState,
 };
 pub use acacia_ui_style::{
     custom_state_id, custom_state_name, intern_custom_state, keyword_identity, longhand_id,

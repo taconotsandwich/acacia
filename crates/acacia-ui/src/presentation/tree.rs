@@ -10,7 +10,7 @@ fn target(
     let view = state
         .tree_view_index(node)
         .ok_or(UiCommandError::WrongValueKind)?;
-    let collection = state.document.collection_views[view].collection;
+    let collection = state.collection_views[view].collection;
     if !state
         .collection_records(collection)
         .unwrap_or_default()
@@ -43,7 +43,7 @@ pub fn set_presentation_tree_expanded(
     expanded: bool,
 ) -> Result<bool, UiCommandError> {
     let view = target(state, element, key)?;
-    let collection = state.document.collection_views[view].collection;
+    let collection = state.collection_views[view].collection;
     if expanded
         && !state
             .collection_records(collection)

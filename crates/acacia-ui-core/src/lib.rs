@@ -2,7 +2,6 @@ pub mod animation;
 pub mod authoring;
 pub mod compiled;
 pub mod css_loader;
-pub mod document;
 pub mod dom;
 pub mod transition;
 
@@ -14,13 +13,10 @@ pub use authoring::{
 };
 pub use compiled::{
     CompiledBindingKind, CompiledBindingTarget, CompiledItemSource, CompiledUiDocument,
-    CompiledUiDocumentError, CompiledUiDocumentParts, COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
+    CompiledUiDocumentError, CompiledUiDocumentLoader, CompiledUiDocumentParts,
+    COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
 };
 pub use css_loader::{CascadingStyleSheets, CssLoader};
-pub use document::{
-    UIDocument, UIDocumentLoader, UiBinding, UiBindingSlot, UiCollectionField, UiCollectionView,
-    UiDocumentPackage, UiItemBinding, UiItemTemplate, UiTextSlot,
-};
 pub use dom::{DomNode, DomNodeKind, DomTree};
 
 #[cfg(test)]

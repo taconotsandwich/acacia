@@ -1,10 +1,14 @@
 #[test]
 fn canvas_state_layout_root_follows_dom_root() {
-    let mut dom = DomTree::new();
-    dom.add_node(0, "head");
-    let body = dom.add_node(0, "body");
-    dom.root = body;
-    let document = crate::document::UIDocument::new(dom, Vec::new());
+    let mut child = crate::DomNode::new("span");
+    child.parent = Some(1);
+    let mut body = crate::DomNode::new("body");
+    body.children.push(0);
+    let dom = DomTree {
+        nodes: vec![child, body],
+        root: 1,
+    };
+    let document = crate::tests::from_dom(dom, Vec::new());
 
     let state = build_canvas_state_from_doc(
         &document,
@@ -30,7 +34,9 @@ fn canvas_state_layout_root_follows_dom_root() {
         .layout_tree
         .root()
         .expect("canvas layout tree should have a root");
-    assert_eq!(state.layout_tree.node_data(root).dom_index, body);
+    assert_eq!(document.root().index(), 1);
+    assert_eq!(state.layout_tree.node_data(root).dom_index, state.root());
+    assert_eq!(state.dom().node(state.root()).tag, "body");
 }
 
 #[test]

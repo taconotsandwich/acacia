@@ -15,6 +15,7 @@ pub mod binding;
 pub mod collection;
 pub mod component;
 pub mod error;
+mod loader;
 pub mod node;
 pub mod package;
 pub mod source;
@@ -23,6 +24,7 @@ pub mod style;
 pub mod table;
 pub mod text;
 mod validate;
+pub use loader::CompiledUiDocumentLoader;
 
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, Resource};
@@ -109,6 +111,7 @@ pub struct CompiledUiDocumentParts {
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompiledUiDocument {
     parts: CompiledUiDocumentParts,
+    bytes: std::sync::Arc<[u8]>,
 }
 
 impl Resource for CompiledUiDocument {}
@@ -133,21 +136,29 @@ struct Payload {
 
 impl CompiledUiDocument {
     /// Validate `parts` into a document.
+    #[cfg(any(feature = "authoring", test))]
     pub fn new(parts: CompiledUiDocumentParts) -> Result<Self, CompiledUiDocumentError> {
         validate::validate(&parts)?;
-        Ok(Self { parts })
+        let bytes = typed_payload::encode(
+            Self::TYPE_NAME,
+            &PayloadRef {
+                schema_version: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
+                document: &parts,
+            },
+        )
+        .into();
+        Ok(Self { parts, bytes })
     }
 
     /// The document as the bytes an import writes.
     #[cfg(any(feature = "authoring", test))]
     pub fn to_bytes(&self) -> Vec<u8> {
-        typed_payload::encode(
-            Self::TYPE_NAME,
-            &PayloadRef {
-                schema_version: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
-                document: &self.parts,
-            },
-        )
+        self.bytes.to_vec()
+    }
+
+    /// The validated compiled payload, retained for cross-world presentation.
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
     }
 
     /// The document `bytes` describe, or why they describe none.
@@ -160,7 +171,11 @@ impl CompiledUiDocument {
                 expected: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
             });
         }
-        Self::new(payload.document)
+        validate::validate(&payload.document)?;
+        Ok(Self {
+            parts: payload.document,
+            bytes: bytes.into(),
+        })
     }
 
     /// The document's string table.

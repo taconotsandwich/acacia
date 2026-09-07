@@ -2,10 +2,10 @@ use acacia_core::AssetId;
 use acacia_ecs::{Component, World};
 use acacia_graph_view::{GraphView, GraphViewElementId, GraphViewer};
 use acacia_loader::Handle;
-use acacia_ui::{UICanvas, UIDocument, UiElementId};
+use acacia_ui::{CompiledUiDocument, UICanvas, UiElementId};
 
 pub struct GraphViewUi {
-    document: Handle<UIDocument>,
+    document: Handle<CompiledUiDocument>,
     pub(crate) identities: Vec<(UiElementId, GraphViewElementId)>,
     interactive: bool,
 }
@@ -13,8 +13,8 @@ pub struct GraphViewUi {
 impl GraphViewUi {
     pub fn new() -> Self {
         let document = Handle::new(AssetId::new());
-        let loaded = document.set_loading()
-            && document.set_loaded(UIDocument::from_compiled(crate::projection::document()));
+        let loaded =
+            document.set_loading() && document.set_loaded(crate::projection::document().clone());
         debug_assert!(loaded);
         Self {
             document,
@@ -25,7 +25,7 @@ impl GraphViewUi {
     pub fn bind_canvas(&self, canvas: &mut UICanvas) {
         canvas.document = self.document.clone();
     }
-    pub(crate) fn document(&self) -> &Handle<UIDocument> {
+    pub(crate) fn document(&self) -> &Handle<CompiledUiDocument> {
         &self.document
     }
     pub fn set_interactive(&mut self, interactive: bool) {

@@ -26,7 +26,7 @@ use crate::MountedUiInstance;
 /// Each spelling is a distinct kind: nothing converts between them, so a value
 /// that does not carry what the slot was compiled to carry is refused rather
 /// than coerced into something the author did not write.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum UiBindingValue {
     /// A true or false state.
     Boolean(bool),
@@ -150,7 +150,6 @@ fn slot_of(
     binding: UiBindingId,
 ) -> Result<(u32, CompiledBindingKind), UiCommandError> {
     state
-        .document
         .binding_slot(binding)
         .map(|(index, slot)| (index, slot.kind))
         .ok_or(UiCommandError::UnknownElement)
@@ -174,7 +173,7 @@ fn validate(
     if let Some(refusal) = value.unwritable() {
         return Err(refusal);
     }
-    for bound in state.document.bindings_of(slot) {
+    for bound in state.bindings_of(slot) {
         writable(state, bound.element, bound.target)?;
         state.validate_selection_binding(bound.element, bound.target, value)?;
     }
@@ -247,7 +246,6 @@ fn selection_mode(state: &MountedUiInstance, element: u32) -> UiSelectionMode {
 fn commit(state: &mut MountedUiInstance, slot: u32, value: UiBindingValue) -> bool {
     let previous = state.bindings[slot as usize].take();
     let bound: Vec<(u32, CompiledBindingTarget)> = state
-        .document
         .bindings_of(slot)
         .map(|binding| (binding.element, binding.target))
         .collect();

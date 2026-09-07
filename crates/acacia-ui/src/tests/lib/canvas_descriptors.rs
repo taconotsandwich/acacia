@@ -157,7 +157,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(
         entity,
         UICanvas {
-            document: Handle::<UIDocument>::new(document),
+            document: Handle::<CompiledUiDocument>::new(document),
             mode: RenderMode::WorldSpace,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -185,7 +185,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_resource::<AssetServer>()
         .expect("AssetServer should be registered")
-        .load_from_bytes::<UIDocument>(
+        .load_from_bytes::<CompiledUiDocument>(
             document,
             &crate::tests::compiled_bytes(r#"<html><body><div id="loaded">hi</div></body></html>"#),
         );
@@ -243,7 +243,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
 /// asked what one change cost.
 fn mount(dom: crate::dom::DomTree) -> crate::mounted::MountedUiInstance {
     crate::mounted::MountedUiInstance::new(
-        std::sync::Arc::new(UIDocument::new(dom, Vec::new())),
+        std::sync::Arc::new(crate::tests::from_dom(dom, Vec::new())),
         None,
     )
 }
@@ -297,7 +297,7 @@ fn mounted_dirty_propagation() {
 fn marking_one_instance_leaves_another_mount_of_the_document_clean() {
     let mut dom = crate::dom::DomTree::new();
     let child = dom.add_node(0, "div");
-    let document = std::sync::Arc::new(UIDocument::new(dom, Vec::new()));
+    let document = std::sync::Arc::new(crate::tests::from_dom(dom, Vec::new()));
     let mut first = crate::mounted::MountedUiInstance::new(document.clone(), None);
     let mut second = crate::mounted::MountedUiInstance::new(document, None);
     settle(&mut first);
@@ -330,9 +330,9 @@ fn dom_tree_structure() {
 
 #[test]
 fn dom_node_attributes() {
-    let dom =
-        crate::tests::document(r#"<div id="main" class="container wide" data-x="42">text</div>"#)
-            .dom;
+    let dom = crate::tests::fixture_dom(&crate::tests::document(
+        r#"<div id="main" class="container wide" data-x="42">text</div>"#,
+    ));
     let main = dom.query_selector("#main").expect("should find #main");
     let node = dom.node(main);
     assert_eq!(node.id.as_deref(), Some("main"));

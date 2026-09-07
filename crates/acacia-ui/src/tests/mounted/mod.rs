@@ -5,6 +5,8 @@
 //! see each other's state, a write reaches the mount and not the document, and
 //! a handle names a node of one mount of one canvas or nothing at all.
 
+mod compiled;
+
 use acacia_ui_api::{UiElementId, UiStateId};
 
 use crate::tests::number_value;
@@ -37,7 +39,7 @@ fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
 /// One mount of a document the runtime built itself, so a tag the authoring
 /// surface does not publish can still be mounted.
 fn mount_built(dom: DomTree) -> MountedUiInstance {
-    MountedUiInstance::new(Arc::new(UIDocument::new(dom, Vec::new())), None)
+    MountedUiInstance::new(Arc::new(crate::tests::from_dom(dom, Vec::new())), None)
 }
 
 #[test]
@@ -83,12 +85,23 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
 
     // And the document itself still says what the author wrote.
     assert_eq!(
-        document.dom.direct_text_content(label).as_deref(),
+        crate::tests::fixture_dom(&document)
+            .direct_text_content(label)
+            .as_deref(),
         Some("authored")
     );
-    assert!(document.dom.nodes[panel as usize].classes.is_empty());
-    assert!(document.dom.nodes[panel as usize].inline_style.is_empty());
-    assert_eq!(document.dom.node(panel).attribute("data-open"), None);
+    assert!(crate::tests::fixture_dom(&document).nodes[panel as usize]
+        .classes
+        .is_empty());
+    assert!(crate::tests::fixture_dom(&document).nodes[panel as usize]
+        .inline_style
+        .is_empty());
+    assert_eq!(
+        crate::tests::fixture_dom(&document)
+            .node(panel)
+            .attribute("data-open"),
+        None
+    );
 }
 
 #[test]
@@ -143,17 +156,17 @@ fn a_text_write_changes_the_mount_and_leaves_the_document_untouched() {
     let mut state = MountedUiInstance::new(Arc::clone(&document), None);
     let label = node(&state, "label");
     let empty = node(&state, "empty");
-    let node_count = document.dom.nodes.len();
+    let node_count = crate::tests::fixture_dom(&document).nodes.len();
 
     // The compiler states the slots: an element with one text run writes that
     // run, an element authored empty holds its text itself.
-    assert!(document
-        .text_slot(label)
+    assert!(state
+        .text_slot_of(label)
         .expect("a lone text run is a slot")
         .text
         .is_some());
-    assert!(document
-        .text_slot(empty)
+    assert!(state
+        .text_slot_of(empty)
         .expect("an element authored empty is a slot")
         .text
         .is_none());
@@ -169,12 +182,17 @@ fn a_text_write_changes_the_mount_and_leaves_the_document_untouched() {
     assert_eq!(state.direct_text_content(label).as_deref(), Some("written"));
     assert_eq!(state.direct_text_content(empty).as_deref(), Some("grown"));
     assert_eq!(
-        document.dom.direct_text_content(label).as_deref(),
+        crate::tests::fixture_dom(&document)
+            .direct_text_content(label)
+            .as_deref(),
         Some("authored")
     );
-    assert_eq!(document.dom.direct_text_content(empty), None);
     assert_eq!(
-        document.dom.nodes.len(),
+        crate::tests::fixture_dom(&document).direct_text_content(empty),
+        None
+    );
+    assert_eq!(
+        crate::tests::fixture_dom(&document).nodes.len(),
         node_count,
         "a text write adds no node to the shared tree"
     );

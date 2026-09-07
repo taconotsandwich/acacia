@@ -3,7 +3,7 @@ use acacia_ui_core::compiled::table::CompiledColumnWidth;
 use acacia_ui_layout::computed_to_taffy;
 
 pub(super) fn prepare(state: &mut MountedUiInstance) {
-    for table in &state.document.tables {
+    for table in &state.tables {
         let Some(parent) = state.nodes[table.view as usize].taffy_node else {
             continue;
         };
@@ -26,7 +26,6 @@ pub(super) fn prepare(state: &mut MountedUiInstance) {
             .sum();
         let available = (width - fixed).max(0.0);
         let Some(view) = state
-            .document
             .collection_views
             .iter()
             .position(|view| view.element == table.view)
@@ -68,9 +67,8 @@ pub(super) fn prepare(state: &mut MountedUiInstance) {
 }
 
 pub(super) fn settle(state: &MountedUiInstance) -> bool {
-    state.document.tables.iter().any(|table| {
+    state.tables.iter().any(|table| {
         let Some(view) = state
-            .document
             .collection_views
             .iter()
             .position(|view| view.element == table.view)

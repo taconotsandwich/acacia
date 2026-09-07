@@ -40,7 +40,8 @@ pub fn ui_document_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&Asset
 }
 
 pub fn is_ui_document_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.uicore.uidocument" || ui_document_source_path(&asset.path).is_some()
+    asset.kind == "acacia.uicore.compileduidocument"
+        || ui_document_source_path(&asset.path).is_some()
 }
 
 pub(super) fn ui_document_source_path(path: &str) -> Option<String> {

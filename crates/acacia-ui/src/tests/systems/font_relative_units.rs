@@ -15,7 +15,7 @@ fn font_size_css(size: &str) -> String {
 }
 
 /// That stylesheet in a document that writes all four elements.
-fn font_size_document(size: &str) -> crate::document::UIDocument {
+fn font_size_document(size: &str) -> crate::CompiledUiDocument {
     crate::tests::document(&format!(
         r#"
             <html>
@@ -46,7 +46,7 @@ fn root_font_size_css(size: &str) -> String {
 }
 
 /// That stylesheet in a document that writes all three elements.
-fn root_font_size_document(size: &str) -> crate::document::UIDocument {
+fn root_font_size_document(size: &str) -> crate::CompiledUiDocument {
     crate::tests::document(&format!(
         r#"
             <html>
@@ -76,7 +76,10 @@ fn a_changed_font_size_restyles_the_em_lengths_it_decides() {
         acacia_ui_style::LengthPercentageAuto::Px(20.0)
     );
     assert!(
-        state.nodes[reader as usize].computed_style.unit_dependencies.font(),
+        state.nodes[reader as usize]
+            .computed_style
+            .unit_dependencies
+            .font(),
         "the reader's style depends on the font size it measured against"
     );
 
@@ -120,8 +123,12 @@ fn a_changed_root_font_size_restyles_the_rem_lengths_and_nothing_else() {
         state.nodes[reader as usize].computed_style.width,
         acacia_ui_style::LengthPercentageAuto::Px(20.0)
     );
-    assert_eq!(state.nodes[reader as usize].computed_style.root_font_size, 10.0);
-    assert!(state.nodes[reader as usize].computed_style
+    assert_eq!(
+        state.nodes[reader as usize].computed_style.root_font_size,
+        10.0
+    );
+    assert!(state.nodes[reader as usize]
+        .computed_style
         .unit_dependencies
         .root_font());
 
@@ -142,8 +149,7 @@ fn a_changed_root_font_size_restyles_the_rem_lengths_and_nothing_else() {
         "an element that wrote `rem` is restyled wherever it sits"
     );
     assert_eq!(
-        state.nodes[reader as usize].computed_style.root_font_size,
-        20.0,
+        state.nodes[reader as usize].computed_style.root_font_size, 20.0,
         "and holds the root font size its `rem` now stands for"
     );
     assert_eq!(

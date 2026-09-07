@@ -154,44 +154,6 @@ fn pause_toggle_round_trips_only_between_playing_and_paused() {
     }
 }
 
-fn ui_node(tag: &str, id: Option<&str>) -> PlayUiNodeSnapshot {
-    PlayUiNodeSnapshot {
-        kind: PlayUiNodeKind::Element,
-        tag: tag.to_owned(),
-        id: id.map(str::to_owned),
-        classes: Vec::new(),
-        attributes: Vec::new(),
-        text_content: None,
-        children: Vec::new(),
-        pseudo_state: PlayUiPseudoState::default(),
-        scroll_offset: [0.0, 0.0],
-    }
-}
-
-#[test]
-fn document_lookup_returns_the_first_exact_identifier_match() {
-    let document = PlayUiDocumentSnapshot {
-        root: 0,
-        nodes: vec![
-            ui_node("anonymous", None),
-            ui_node("first", Some("target")),
-            ui_node("case-sensitive", Some("Target")),
-            ui_node("duplicate", Some("target")),
-        ],
-    };
-
-    assert_eq!(
-        document.node_by_id("target").map(|node| node.tag.as_str()),
-        Some("first")
-    );
-    assert_eq!(
-        document.node_by_id("Target").map(|node| node.tag.as_str()),
-        Some("case-sensitive")
-    );
-    assert!(document.node_by_id("missing").is_none());
-    assert!(document.node_by_id("").is_none());
-}
-
 #[derive(Debug)]
 struct DefaultOnlyBackend;
 

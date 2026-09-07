@@ -85,7 +85,7 @@ importer_id = "image"
 id = "{assigned_view}"
 path = "assets/ui/graph/assigned.html"
 key = "project://assets/ui/graph/assigned.html"
-type_name = "acacia.uicore.uidocument"
+type_name = "acacia.uicore.compileduidocument"
 labels = ["graph-view:acacia.test.node.assigned"]
 
 [assets.importer]
@@ -114,7 +114,7 @@ importer_id = "image"
 id = "{default_view}"
 path = "assets/ui/graph/default.html"
 key = "project://assets/ui/graph/default.html"
-type_name = "acacia.uicore.uidocument"
+type_name = "acacia.uicore.compileduidocument"
 labels = ["graph-view:acacia.test.node.default"]
 
 [assets.importer]
@@ -187,7 +187,7 @@ schema = 2
 id = "{view_id}"
 path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
-type_name = "acacia.uicore.uidocument"
+type_name = "acacia.uicore.compileduidocument"
 labels = ["graph-view:acacia.test"]
 
 [assets.importer]
@@ -211,11 +211,9 @@ type_name = "acacia.loader.text"
     .unwrap();
     let output_index = ImportOutputIndex::load(project_dir, &test_target()).unwrap();
 
-    let excluded = super::content_group_assets::editor_only_graph_view_asset_ids(
-        &registry,
-        &output_index,
-    )
-    .unwrap();
+    let excluded =
+        super::content_group_assets::editor_only_graph_view_asset_ids(&registry, &output_index)
+            .unwrap();
     assert!(excluded.contains(&view_id));
     assert!(excluded.contains(&recorded_css_id));
     assert!(!excluded.contains(&source_css_id));
@@ -243,7 +241,7 @@ schema = 2
 id = "{view_id}"
 path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
-type_name = "acacia.uicore.uidocument"
+type_name = "acacia.uicore.compileduidocument"
 labels = ["graph-view:acacia.test"]
 
 [assets.importer]
@@ -255,12 +253,10 @@ importer_id = "ui-document"
     .unwrap();
     let output_index = ImportOutputIndex::load(project_dir, &target).unwrap();
 
-    let error = super::content_group_assets::editor_only_graph_view_asset_ids(
-        &registry,
-        &output_index,
-    )
-    .unwrap_err()
-    .to_string();
+    let error =
+        super::content_group_assets::editor_only_graph_view_asset_ids(&registry, &output_index)
+            .unwrap_err()
+            .to_string();
     assert!(error.contains("no recorded import output"), "{error}");
 }
 
@@ -286,7 +282,7 @@ schema = 2
 id = "{view_id}"
 path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
-type_name = "acacia.uicore.uidocument"
+type_name = "acacia.uicore.compileduidocument"
 labels = ["graph-view:acacia.test"]
 
 [assets.importer]
@@ -298,12 +294,10 @@ importer_id = "ui-document"
     .unwrap();
     let output_index = ImportOutputIndex::load(project_dir, &test_target()).unwrap();
 
-    let error = super::content_group_assets::editor_only_graph_view_asset_ids(
-        &registry,
-        &output_index,
-    )
-    .unwrap_err()
-    .to_string();
+    let error =
+        super::content_group_assets::editor_only_graph_view_asset_ids(&registry, &output_index)
+            .unwrap_err()
+            .to_string();
     assert!(error.contains("is not a compiled UI document"), "{error}");
 }
 

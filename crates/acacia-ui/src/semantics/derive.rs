@@ -123,9 +123,9 @@ fn node_for(
                 actions.invoke = true;
             }
             if role == UiSemanticRole::ColumnHeader && !state.disabled {
-                let sortable = instance.table_column(index).is_some_and(|(table, column)| {
-                    instance.document.tables[table].columns[column].sortable
-                });
+                let sortable = instance
+                    .table_column(index)
+                    .is_some_and(|(table, column)| instance.tables[table].columns[column].sortable);
                 actions.focus = sortable;
                 actions.invoke = sortable;
             }

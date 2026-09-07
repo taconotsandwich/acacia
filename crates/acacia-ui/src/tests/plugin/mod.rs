@@ -12,7 +12,7 @@ use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 
 use crate::action_stream::UiActionStream;
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
-use crate::document::UIDocument;
+use crate::CompiledUiDocument;
 
 #[test]
 fn plugin_installs_the_image_seam_paint_owns() {
@@ -48,14 +48,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #hit { width: 40px; height: 20px; }
 </style></head><body><div id="hit" data-action="play"></div></body></html>"#;
 
-fn loaded_ui_document(markup: &str) -> Handle<UIDocument> {
-    let handle = Handle::<UIDocument>::new(AssetId::new());
+fn loaded_ui_document(markup: &str) -> Handle<CompiledUiDocument> {
+    let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(crate::tests::document(markup)));
     handle
 }
 
-fn overlay_canvas(document: Handle<UIDocument>) -> UICanvas {
+fn overlay_canvas(document: Handle<CompiledUiDocument>) -> UICanvas {
     UICanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,

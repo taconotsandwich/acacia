@@ -13,7 +13,7 @@ pub(super) fn select(
     let Some((view, item)) = state.projected_item(target) else {
         return;
     };
-    let element = state.document.collection_views[view].element;
+    let element = state.collection_views[view].element;
     if state.keyed_view(element).is_none() {
         return;
     }
@@ -157,7 +157,7 @@ pub(super) fn jump(
     let Some(at) = keys.iter().position(|key| key == &focus.key) else {
         return false;
     };
-    let view = &state.document.collection_views[focus.view];
+    let view = &state.collection_views[focus.view];
     let height = state.nodes[view.element as usize]
         .taffy_node
         .map(|node| state.layout_tree.layout(node).height)

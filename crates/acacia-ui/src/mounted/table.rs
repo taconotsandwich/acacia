@@ -43,7 +43,7 @@ fn compare(left: Option<&UiBindingValue>, right: Option<&UiBindingValue>) -> Ord
 impl MountedUiInstance {
     pub(crate) fn table_column(&self, mut target: u32) -> Option<(usize, usize)> {
         loop {
-            for (table, definition) in self.document.tables.iter().enumerate() {
+            for (table, definition) in self.tables.iter().enumerate() {
                 if let Some(column) = definition
                     .columns
                     .iter()
@@ -58,18 +58,17 @@ impl MountedUiInstance {
 
     pub(crate) fn sort_table_column(&mut self, target: u32) -> Option<(u32, bool)> {
         let (table, column) = self.table_column(target)?;
-        let table = &self.document.tables[table];
+        let table = &self.tables[table];
         let column = &table.columns[column];
         if !column.sortable {
             return None;
         }
         let (header, field) = (column.header, column.field);
         let view = self
-            .document
             .collection_views
             .iter()
             .position(|view| view.element == table.view)?;
-        let collection = self.document.collection_views[view].collection;
+        let collection = self.collection_views[view].collection;
         let projection = self.collections.projection_mut(view)?;
         let ascending = projection.sort != Some((field, true));
         projection.sort = Some((field, ascending));

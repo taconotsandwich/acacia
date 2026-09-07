@@ -121,61 +121,79 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
         .unwrap()
         .element_handle("label")
         .unwrap();
-    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
-    let text = writer.push_str("must not apply").unwrap();
-    let commands = writer
-        .push_list(&[
-            UiPresentationCommand::new(UiPresentationCommandData::TrySetText(
-                UiCommandTargetText {
-                    command: UiCommandId::new(1),
-                    element,
-                    text,
-                },
-            )),
-            UiPresentationCommand::new(UiPresentationCommandData::TrySetStyle(
-                UiCommandTargetStyle {
-                    command: UiCommandId::new(2),
-                    element,
-                    property: UiPropertyId::new(60),
-                    value: UiStyleValue::new(UiStyleValueData::AnimationNameList(UiSliceRef::new(
-                        8, 1,
-                    ))),
-                },
-            )),
-        ])
-        .unwrap();
-    let input = writer
-        .finish(&UiPresentationCommands {
-            producing_frame: 0,
-            commands,
-        })
-        .unwrap();
-    let mut pointer = std::ptr::null_mut();
-    let mut len = 0;
-    assert_eq!(
-        unsafe {
-            acacia_ui_presentation_execute(
-                input.as_ptr(),
-                input.len() as i32,
-                &mut pointer,
-                &mut len,
+    for followup in [
+        UiPresentationCommandData::TrySetStyle(UiCommandTargetStyle {
+            command: UiCommandId::new(2),
+            element,
+            property: UiPropertyId::new(60),
+            value: UiStyleValue::new(UiStyleValueData::AnimationNameList(UiSliceRef::new(8, 1))),
+        }),
+        UiPresentationCommandData::TryFocusCollectionItem(UiCommandCollectionFocus {
+            command: UiCommandId::new(2),
+            element,
+            key: UiCollectionKey::text(UiStringRef {
+                offset: u32::MAX,
+                byte_len: 1,
+            }),
+            local_id: UiStringRef::EMPTY,
+        }),
+        UiPresentationCommandData::TryFocusCollectionItem(UiCommandCollectionFocus {
+            command: UiCommandId::new(2),
+            element,
+            key: UiCollectionKey::integer(0),
+            local_id: UiStringRef {
+                offset: u32::MAX,
+                byte_len: 1,
+            },
+        }),
+    ] {
+        let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+        let text = writer.push_str("must not apply").unwrap();
+        let commands = writer
+            .push_list(&[
+                UiPresentationCommand::new(UiPresentationCommandData::TrySetText(
+                    UiCommandTargetText {
+                        command: UiCommandId::new(1),
+                        element,
+                        text,
+                    },
+                )),
+                UiPresentationCommand::new(followup),
+            ])
+            .unwrap();
+        let input = writer
+            .finish(&UiPresentationCommands {
+                producing_frame: 0,
+                commands,
+            })
+            .unwrap();
+        let mut pointer = std::ptr::null_mut();
+        let mut len = 0;
+        assert_eq!(
+            unsafe {
+                acacia_ui_presentation_execute(
+                    input.as_ptr(),
+                    input.len() as i32,
+                    &mut pointer,
+                    &mut len,
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert!(pointer.is_null());
+        assert_eq!(len, 0);
+        assert_eq!(
+            acacia_ui::presentation_text(
+                world
+                    .resource::<acacia_ui::UiDocumentStore>()
+                    .get(canvas)
+                    .unwrap(),
+                element
             )
-        },
-        StatusCode::InvalidArgument
-    );
-    assert!(pointer.is_null());
-    assert_eq!(len, 0);
-    assert_eq!(
-        acacia_ui::presentation_text(
-            world
-                .resource::<acacia_ui::UiDocumentStore>()
-                .get(canvas)
-                .unwrap(),
-            element
-        )
-        .unwrap(),
-        "old"
-    );
+            .unwrap(),
+            "old"
+        );
+    }
     clear_world_ptr();
 }
 
@@ -220,7 +238,7 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
     let mut mounts = Vec::new();
     for _ in 0..2 {
         let mut context = LoadContext::new(acacia_core::AssetId::new());
-        let document = acacia_ui::UIDocumentLoader
+        let document = acacia_ui::CompiledUiDocumentLoader
             .load(&compiled_document(markup), &mut context)
             .unwrap();
         let state =

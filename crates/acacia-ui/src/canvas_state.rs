@@ -9,7 +9,7 @@ use acacia_ui_text::{BreakPolicy, Direction, FontStyle};
 
 use acacia_ui_style::{TextTransform, WhiteSpace};
 
-use crate::document::UIDocument;
+use acacia_ui_core::CompiledUiDocument;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TextMeasureKey {
@@ -62,7 +62,7 @@ pub struct TextMeasureKey {
 // ---------------------------------------------------------------------------
 
 pub struct UiDocumentAssets {
-    documents: HashMap<AssetId, Arc<UIDocument>>,
+    documents: HashMap<AssetId, Arc<CompiledUiDocument>>,
 }
 
 impl Resource for UiDocumentAssets {}
@@ -74,11 +74,11 @@ impl UiDocumentAssets {
         }
     }
 
-    pub fn insert(&mut self, id: AssetId, doc: UIDocument) {
+    pub fn insert(&mut self, id: AssetId, doc: CompiledUiDocument) {
         self.documents.insert(id, Arc::new(doc));
     }
 
-    pub fn get(&self, id: AssetId) -> Option<&Arc<UIDocument>> {
+    pub fn get(&self, id: AssetId) -> Option<&Arc<CompiledUiDocument>> {
         self.documents.get(&id)
     }
 }

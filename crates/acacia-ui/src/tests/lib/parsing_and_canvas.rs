@@ -7,24 +7,26 @@ use acacia_ui_paint::{
     UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiScreenCameraAuthoringPreview,
     UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
-use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_ui_style::{parse_stylesheet, MediaEnvironment, StyleContext, StyleResolver};
+use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::canvas_state::UiFontAssets;
-use crate::mounted::UiDocumentStore;
-use crate::document::{UIDocument, UIDocumentLoader};
 use crate::geometry_cache::NodeGeometry;
+use crate::mounted::UiDocumentStore;
 use crate::plugin::UiPlugin;
 use crate::systems::{
     build_canvas_state_from_doc, ui_canvas_sync_system, ui_layout_system, ui_paint_system,
     ui_style_resolution_system, UICanvasBuildConfig,
 };
+use crate::{CompiledUiDocument, CompiledUiDocumentLoader};
 
 #[test]
 fn document_exposes_ids_classes_and_text() {
-    let dom = crate::tests::document(r#"<div id="a"><span class="b">hello</span></div>"#).dom;
+    let dom = crate::tests::fixture_dom(&crate::tests::document(
+        r#"<div id="a"><span class="b">hello</span></div>"#,
+    ));
 
     // The compiled document is the authored body, so the authored elements
     // are the tree the runtime mounts.
@@ -42,7 +44,9 @@ fn document_exposes_ids_classes_and_text() {
 
 #[test]
 fn sibling_elements_stay_siblings() {
-    let dom = crate::tests::document(r#"<div id="a"></div><div id="b"></div>"#).dom;
+    let dom = crate::tests::fixture_dom(&crate::tests::document(
+        r#"<div id="a"></div><div id="b"></div>"#,
+    ));
     let a = dom.query_selector("#a").expect("should find div#a");
     let b = dom.query_selector("#b").expect("should find div#b");
 
@@ -55,9 +59,9 @@ fn sibling_elements_stay_siblings() {
 
 #[test]
 fn mixed_content_stays_in_source_order() {
-    let dom = crate::tests::document(
+    let dom = crate::tests::fixture_dom(&crate::tests::document(
         r#"<div id="mixed">before<span id="middle">middle</span>after</div>"#,
-    ).dom;
+    ));
     let mixed = dom.query_selector("#mixed").expect("mixed element");
     let middle = dom.query_selector("#middle").expect("middle element");
     let children = &dom.node(mixed).children;
@@ -67,8 +71,14 @@ fn mixed_content_stays_in_source_order() {
     assert_eq!(children[1], middle);
     assert!(dom.node(children[1]).is_element());
     assert_eq!(dom.node(children[2]).text(), Some("after"));
-    assert_eq!(dom.element_children(mixed).collect::<Vec<_>>(), vec![middle]);
-    assert!(dom.query_selector("").is_none(), "text nodes are not query results");
+    assert_eq!(
+        dom.element_children(mixed).collect::<Vec<_>>(),
+        vec![middle]
+    );
+    assert!(
+        dom.query_selector("").is_none(),
+        "text nodes are not query results"
+    );
 }
 
 #[test]
@@ -80,7 +90,10 @@ fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
         None,
     );
     let view = state.view();
-    let only = view.dom.query_selector("#only").expect("only element child");
+    let only = view
+        .dom
+        .query_selector("#only")
+        .expect("only element child");
     let text_only = view
         .dom
         .query_selector("#text-only")
@@ -97,14 +110,13 @@ fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
         std::slice::from_ref(&sheet),
         StyleContext::on(MediaEnvironment::default()),
     );
-    let text_only_style =
-        StyleResolver::resolve(
-            &view,
-            text_only,
-            None,
-            &[sheet],
-            StyleContext::on(MediaEnvironment::default()),
-        );
+    let text_only_style = StyleResolver::resolve(
+        &view,
+        text_only,
+        None,
+        &[sheet],
+        StyleContext::on(MediaEnvironment::default()),
+    );
 
     assert_eq!(only_style.opacity, 0.25);
     assert_eq!(text_only_style.opacity, 1.0);
@@ -112,7 +124,7 @@ fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
 
 #[test]
 fn query_selector_by_tag() {
-    let dom = crate::tests::document("<div><p>text</p></div>").dom;
+    let dom = crate::tests::fixture_dom(&crate::tests::document("<div><p>text</p></div>"));
     let p = dom.query_selector("p");
     assert!(p.is_some());
     let p_node = dom.node(p.unwrap());
@@ -121,7 +133,7 @@ fn query_selector_by_tag() {
 
 #[test]
 fn query_selector_by_id() {
-    let dom = crate::tests::document(r#"<div id="foo">test</div>"#).dom;
+    let dom = crate::tests::fixture_dom(&crate::tests::document(r#"<div id="foo">test</div>"#));
     let found = dom.query_selector("#foo");
     assert!(found.is_some());
     assert_eq!(dom.node(found.unwrap()).tag, "div");
@@ -129,7 +141,9 @@ fn query_selector_by_id() {
 
 #[test]
 fn query_selector_by_class() {
-    let dom = crate::tests::document(r#"<span class="bar baz">test</span>"#).dom;
+    let dom = crate::tests::fixture_dom(&crate::tests::document(
+        r#"<span class="bar baz">test</span>"#,
+    ));
     let found = dom.query_selector(".bar");
     assert!(found.is_some());
     let found_baz = dom.query_selector(".baz");
@@ -138,7 +152,7 @@ fn query_selector_by_class() {
 
 #[test]
 fn query_selector_not_found() {
-    let dom = crate::tests::document("<div>hello</div>").dom;
+    let dom = crate::tests::fixture_dom(&crate::tests::document("<div>hello</div>"));
     assert!(dom.query_selector("#nonexistent").is_none());
     assert!(dom.query_selector(".nonexistent").is_none());
     assert!(dom.query_selector("button").is_none());
@@ -152,15 +166,15 @@ fn css_extraction_from_style_tag() {
     let bytes = crate::tests::compiled_bytes(
         r#"<html><head><style>.x { color: red; }</style></head><body><div class="x">test</div></body></html>"#,
     );
-    let loader = UIDocumentLoader;
+    let loader = CompiledUiDocumentLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let doc = loader.load(&bytes, &mut ctx).unwrap();
     assert!(
-        !doc.stylesheets.is_empty(),
+        !doc.rules().is_empty(),
         "should extract at least one stylesheet from <style> tag"
     );
     assert!(
-        !doc.stylesheets[0].rules.is_empty(),
+        !doc.rules().is_empty(),
         "stylesheet should contain parsed rules"
     );
 }
@@ -169,7 +183,7 @@ fn css_extraction_from_style_tag() {
 fn document_loader_accepts_only_html_extension() {
     use acacia_loader::loader::AssetLoader;
 
-    let loader = UIDocumentLoader;
+    let loader = CompiledUiDocumentLoader;
 
     assert_eq!(loader.extensions(), &["html"]);
 }
@@ -220,16 +234,20 @@ fn plugin_registers_ui_document_loader() {
 
     let bytes = crate::tests::compiled_bytes(r#"<html><body><div id="a">hi</div></body></html>"#);
     let id = AssetId::new();
-    let handle = server.load_from_bytes::<UIDocument>(id, &bytes);
+    let handle = server.load_from_bytes::<CompiledUiDocument>(id, &bytes);
 
     assert_eq!(
         handle.state(),
         HandleState::Loaded,
-        "UIDocumentLoader should hydrate compiled document bytes synchronously"
+        "CompiledUiDocumentLoader should hydrate compiled document bytes synchronously"
     );
-    let doc = handle.get().expect("UIDocument should be available");
+    let doc = handle
+        .get()
+        .expect("CompiledUiDocument should be available");
     assert!(
-        doc.dom.query_selector("#a").is_some(),
+        crate::tests::fixture_dom(&doc)
+            .query_selector("#a")
+            .is_some(),
         "loader output should expose the parsed DOM"
     );
 }

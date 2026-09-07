@@ -9,13 +9,15 @@ fn text_align_offsets_lines_inside_layout_width() {
 // External stylesheet loading
 // -----------------------------------------------------------------------
 
-fn empty_doc(css_hrefs: Vec<String>) -> crate::document::UIDocument {
-    let mut document = crate::document::UIDocument::new(DomTree::new(), Vec::new());
-    document.css_hrefs = css_hrefs;
-    document
+fn empty_doc(css_hrefs: Vec<String>) -> crate::CompiledUiDocument {
+    let links = css_hrefs
+        .into_iter()
+        .map(|href| format!(r#"<link rel="stylesheet" href="{href}">"#))
+        .collect::<String>();
+    crate::tests::document(&format!("<html><head>{links}</head><body></body></html>"))
 }
 
-fn build_test_state(doc: &crate::document::UIDocument, key: Option<&str>) -> MountedUiInstance {
+fn build_test_state(doc: &crate::CompiledUiDocument, key: Option<&str>) -> MountedUiInstance {
     build_canvas_state_from_doc(
         doc,
         key,
@@ -151,9 +153,9 @@ fn changed_linked_document_replacement_reuses_key_and_requests_relative_css() {
     let mut state = build_test_state(&original, Some("ui/menu.html"));
     state.pending_css_keys.clear();
 
-    let mut changed = empty_doc(vec!["theme.css".to_string()]);
-    let root = changed.dom.root;
-    changed.dom.add_text(root, "changed");
+    let changed = crate::tests::document(
+        r#"<html><head><link rel="stylesheet" href="theme.css"></head><body>changed</body></html>"#,
+    );
     replace_canvas_state_document(&mut state, &changed);
 
     assert_eq!(state.pending_css_keys, vec!["ui/theme.css".to_string()]);

@@ -1,11 +1,11 @@
 //! The mounted half of a UI document.
 //!
-//! A [`UIDocument`] is what the author wrote: immutable, shareable, and the
+//! A [`CompiledUiDocument`] is what the author wrote: immutable, shareable, and the
 //! same for every canvas that mounts it. A [`MountedUiInstance`] is what one
 //! canvas made of it -- computed styles, dirty flags, layout nodes, control
 //! state, runtime text, classes, custom states and style overrides -- and it is
 //! the only half anything mutates. Two canvases mounting the same
-//! `Arc<UIDocument>` therefore hover, scroll, type and restyle independently.
+//! `Arc<CompiledUiDocument>` therefore hover, scroll, type and restyle independently.
 //!
 //! Per-node mounted state is a column of [`MountedNode`] parallel to the
 //! document's nodes: index `i` of `nodes` is index `i` of `dom.nodes`, the
@@ -14,12 +14,17 @@
 //! authored document stays what the author wrote.
 
 pub(crate) mod collection;
+pub(crate) mod compiled;
+use compiled::{
+    MountSeed, UiBinding, UiBindingSlot, UiCollectionField, UiCollectionView, UiItemTemplate,
+    UiTextSlot,
+};
 pub(crate) mod generated;
 mod identity;
 mod keyed;
-mod keyed_focus;
+pub(crate) mod keyed_focus;
 mod node;
-mod project;
+pub(crate) mod project;
 mod recycle;
 mod select;
 mod selection;
@@ -42,13 +47,13 @@ use acacia_ui_text::ShapedText;
 
 use crate::canvas_state::{InlineLayoutState, TextMeasureKey};
 use crate::css_loader::CascadingStyleSheets;
-use crate::document::UIDocument;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
 use crate::popup::{TooltipHover, UiPopupLayer};
 use crate::semantics::UiSemanticTree;
 use crate::systems::scroll::ScrollbarGrab;
 use crate::systems::{DragState, GestureState, UiFocusModality, UiFocusScopeFrame};
+use acacia_ui_core::CompiledUiDocument;
 
 pub use collection::{UiCollectionChange, UiCollectionRecord};
 pub use identity::UiHandleRefusal;
@@ -137,11 +142,20 @@ impl<'a> MountedDom<'a> {
 /// One canvas's mounted document.
 pub struct MountedUiInstance {
     /// The document this instance mounted. Shared, and never written.
-    pub document: Arc<UIDocument>,
+    pub document: Arc<CompiledUiDocument>,
+    pub(crate) authored_children: Vec<Vec<u32>>,
+    pub(crate) text_slots: Vec<UiTextSlot>,
+    pub(crate) binding_slots: Vec<UiBindingSlot>,
+    pub(crate) bound_elements: Vec<UiBinding>,
+    pub(crate) item_templates: Arc<[UiItemTemplate]>,
+    pub(crate) collection_views: Arc<[UiCollectionView]>,
+    pub(crate) collection_fields: Vec<UiCollectionField>,
+    pub(crate) tables: Vec<compiled::UiTable>,
     /// The tree this instance mounts: the document's, plus the records it has
     /// projected into it. It starts as a copy of the authored tree and only
     /// ever grows, so a node index never means a different node than it did.
     pub(crate) dom: DomTree,
+    pub(crate) compiled_nodes: Vec<acacia_ui_core::compiled::CompiledNodeId>,
     /// Mounted state per node, in node order.
     pub nodes: Vec<MountedNode>,
     /// What each collection the document projects currently holds, and where
@@ -292,14 +306,29 @@ pub struct MountedUiInstance {
 
 impl MountedUiInstance {
     /// Mount `document`, with everything derived from it left to be computed.
-    pub fn new(document: Arc<UIDocument>, document_key: Option<&str>) -> Self {
-        let node_count = document.dom.nodes.len();
+    pub fn new(document: Arc<CompiledUiDocument>, document_key: Option<&str>) -> Self {
+        let seed = MountSeed::from_compiled(&document);
+        let node_count = seed.dom.nodes.len();
         let (slot_base, slot_capacity) = identity::allocate(node_count);
         let mut instance = Self {
             nodes: vec![MountedNode::new(); node_count],
-            bindings: vec![None; document.binding_slots.len()],
-            dom: document.dom.clone(),
-            collections: collection::UiCollections::of(&document),
+            bindings: vec![None; seed.binding_slots.len()],
+            collections: collection::UiCollections::of(&seed.collection_views),
+            authored_children: seed
+                .dom
+                .nodes
+                .iter()
+                .map(|node| node.children.clone())
+                .collect(),
+            dom: seed.dom,
+            compiled_nodes: seed.compiled_nodes,
+            text_slots: seed.text_slots,
+            binding_slots: seed.binding_slots,
+            bound_elements: seed.bindings,
+            item_templates: seed.item_templates.into(),
+            collection_views: seed.collection_views.into(),
+            collection_fields: seed.collection_fields,
+            tables: seed.tables,
             document,
             slot_base,
             slot_capacity,
@@ -315,8 +344,8 @@ impl MountedUiInstance {
             atlas_scale: 1.0,
             measure_cache: HashMap::new(),
             inline_layout: InlineLayoutState::default(),
-            stylesheets: Vec::new(),
-            inline_stylesheet_count: 0,
+            inline_stylesheet_count: seed.stylesheets.len(),
+            stylesheets: seed.stylesheets,
             document_key: document_key.map(str::to_owned),
             external_css_keys: Vec::new(),
             pending_css_keys: Vec::new(),
@@ -368,7 +397,7 @@ impl MountedUiInstance {
     }
 
     /// The document this instance mounted.
-    pub fn document(&self) -> &UIDocument {
+    pub fn document(&self) -> &CompiledUiDocument {
         &self.document
     }
 

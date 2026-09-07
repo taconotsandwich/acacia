@@ -34,7 +34,7 @@ fn import(markup: &str) -> Result<(CompiledUiDocument, String), String> {
         .map_err(|err| err.to_string());
     let imported = result.map(|result| {
         let output = &result.outputs[0];
-        assert_eq!(output.type_name, "acacia.uicore.uidocument");
+        assert_eq!(output.type_name, "acacia.uicore.compileduidocument");
         let bytes = fs::read(&output.output_path).expect("read cache");
         (
             CompiledUiDocument::from_bytes(&bytes).expect("the import wrote a compiled document"),
@@ -55,7 +55,7 @@ fn writes_the_compiled_document_the_runtime_mounts() {
     )
     .expect("the document compiles");
 
-    assert_eq!(type_name, "acacia.uicore.uidocument");
+    assert_eq!(type_name, "acacia.uicore.compileduidocument");
     let root = document
         .element_by_local_id("root")
         .expect("the authored identity is resolved at import");

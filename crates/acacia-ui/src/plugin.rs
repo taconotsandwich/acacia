@@ -27,7 +27,7 @@ use crate::systems::{
     ui_popup_state_system, ui_semantics_system, ui_style_resolution_system, ui_text_shaping_system,
     ui_transition_system, UiFrameContext, UiPointerCapture, UiTransitionScratch,
 };
-use acacia_ui_core::UIDocumentLoader;
+use acacia_ui_core::CompiledUiDocumentLoader;
 
 pub struct UiPlugin;
 
@@ -140,9 +140,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         app.add_resource(crate::packages::UiPackageRegistry::new());
     }
 
-    // Ensure AssetServer exists and register the UIDocument loader so the
+    // Ensure AssetServer exists and register the CompiledUiDocument loader so the
     // compiled documents an import writes with
-    // `type_name = "acacia.uicore.uidocument"` hydrate into `UIDocument`
+    // `type_name = "acacia.uicore.compileduidocument"` hydrate into `CompiledUiDocument`
     // handles at runtime.
     if app.world.get_resource::<AssetServer>().is_none() {
         app.add_resource(AssetServer::new());
@@ -150,7 +150,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     {
         let server = app.world.resource_mut::<AssetServer>();
         register_ui_image_loader(server);
-        server.register_loader(UIDocumentLoader);
+        server.register_loader(CompiledUiDocumentLoader);
         server.register_loader(CssLoader);
     }
 

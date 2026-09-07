@@ -19,8 +19,8 @@ pub(crate) fn compiled_bytes(markup: &str) -> Vec<u8> {
 }
 
 /// The document a canvas mounts for `markup`.
-pub(crate) fn document(markup: &str) -> crate::UIDocument {
-    crate::UIDocument::from_compiled(&compile(markup))
+pub(crate) fn document(markup: &str) -> crate::CompiledUiDocument {
+    compile(markup)
 }
 
 // Canonical style values, built the way a caller of the presentation surface
@@ -58,3 +58,6 @@ pub(crate) fn length_value(value: acacia_ui_api::UiLengthPercentage) -> crate::U
 pub(crate) fn color_value(rgba: [f32; 4]) -> crate::UiStyleValue {
     crate::UiStyleValue::new(crate::UiStyleValueData::Color(rgba))
 }
+
+mod compiled_fixture;
+pub(crate) use compiled_fixture::{dom as fixture_dom, from_dom};

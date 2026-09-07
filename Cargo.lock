@@ -2356,6 +2356,8 @@ dependencies = [
  "acacia-ui-text",
  "acacia-window",
  "glam 0.33.5",
+ "postcard",
+ "serde",
  "taffy 0.14.0",
  "tracing",
  "tracing-subscriber",

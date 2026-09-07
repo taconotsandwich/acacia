@@ -11,7 +11,8 @@ pub(crate) struct VirtualRows {
     pub(crate) spacer: Option<taffy::NodeId>,
     pub(crate) gap: f32,
     pub(crate) origin: f32,
-    width: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
 }
 
 impl VirtualRows {
@@ -48,7 +49,7 @@ impl VirtualRows {
             .unwrap_or(offset)
     }
 
-    fn prefixes(&mut self) {
+    pub(crate) fn prefixes(&mut self) {
         self.offsets.clear();
         self.offsets.push(self.origin);
         let count = self.heights.len();
@@ -94,6 +95,7 @@ impl VirtualRows {
         });
         let width_changed = self.width > 0.0 && (self.width - viewport[0]).abs() > 0.01;
         self.width = viewport[0];
+        self.height = viewport[1];
         self.heights = records
             .iter()
             .map(|record| {

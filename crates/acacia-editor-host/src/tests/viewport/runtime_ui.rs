@@ -1,10 +1,5 @@
 use super::*;
 
-#[cfg(feature = "editor-package-acacia-ui")]
-use acacia_editor::play::{
-    PlayUiDocumentSnapshot, PlayUiNodeKind, PlayUiNodeSnapshot, PlayUiPseudoState,
-};
-
 // --- 2D sprite/tilemap picking -----------------------------------------
 
 /// Loaded `TextureAtlas` handle. Picking never touches the atlas, but
@@ -88,7 +83,7 @@ pub(super) fn world_space_canvas(
     sort_order: i32,
 ) -> acacia_ui::UICanvas {
     acacia_ui::UICanvas {
-        document: Handle::<acacia_ui::UIDocument>::new(AssetId::new()),
+        document: Handle::<acacia_ui::CompiledUiDocument>::new(AssetId::new()),
         mode: acacia_ui::RenderMode::WorldSpace,
         scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::WindowId::PRIMARY,
@@ -105,7 +100,9 @@ pub(super) fn world_space_canvas(
     }
 }
 
-pub(super) fn screen_space_canvas(document: Handle<acacia_ui::UIDocument>) -> acacia_ui::UICanvas {
+pub(super) fn screen_space_canvas(
+    document: Handle<acacia_ui::CompiledUiDocument>,
+) -> acacia_ui::UICanvas {
     acacia_ui::UICanvas {
         document,
         mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
@@ -125,98 +122,67 @@ pub(super) fn screen_space_canvas(document: Handle<acacia_ui::UIDocument>) -> ac
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
-fn play_ui_canvas_snapshot(node_id: Uuid, document: acacia_ui::UIDocument) -> PlayUiCanvasSnapshot {
+fn play_ui_canvas_snapshot(
+    node_id: Uuid,
+    document: acacia_ui::CompiledUiDocument,
+) -> PlayUiCanvasSnapshot {
+    let state = acacia_ui::MountedUiInstance::new(std::sync::Arc::new(document), None);
     PlayUiCanvasSnapshot {
         node_id,
-        document: PlayUiDocumentSnapshot {
-            root: document.dom.root,
-            nodes: document
-                .dom
-                .nodes
-                .into_iter()
-                .map(|node| {
-                    let kind = if node.is_element() {
-                        PlayUiNodeKind::Element
-                    } else {
-                        PlayUiNodeKind::Text
-                    };
-                    let text_content = node.text().map(str::to_owned);
-                    PlayUiNodeSnapshot {
-                        kind,
-                        tag: node.tag,
-                        id: node.id,
-                        classes: node.classes,
-                        attributes: node.attributes,
-                        text_content,
-                        children: node.children,
-                        // The tree is the document; what a canvas made of it is
-                        // the mounted state beside it, and a document built here
-                        // has none yet.
-                        pseudo_state: PlayUiPseudoState::default(),
-                        scroll_offset: [0.0, 0.0],
-                    }
-                })
-                .collect(),
-        },
+        presentation: acacia_ui::snapshot::capture(&state).expect("capture compiled presentation"),
     }
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
 #[test]
-fn runtime_ui_snapshots_replace_renderer_canvas_dom() {
+fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
     let mut renderer = ViewportRenderer::new(160, 90);
     let node_id = Uuid::new_v4();
     let entity = renderer.app.world.spawn();
-    let authored_doc =
+    let authored =
         crate::test_ui_documents::document(r#"<html><body><div id="play">old</div></body></html>"#);
-    let handle = Handle::<acacia_ui::UIDocument>::new(AssetId::new());
+    let handle = Handle::<acacia_ui::CompiledUiDocument>::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(authored_doc);
+    handle.set_loaded(authored);
     renderer
         .app
         .world
         .add_component(entity, screen_space_canvas(handle));
     renderer.entity_to_node.insert(entity, node_id.to_string());
-
     acacia_ui::systems::ui_canvas_sync_system(&mut renderer.app.world);
 
-    let mut document =
-        crate::test_ui_documents::document(r#"<html><body><div id="play">new</div></body></html>"#);
-    let play = document
-        .dom
-        .nodes
-        .iter_mut()
-        .find(|node| node.id.as_deref() == Some("play"))
-        .expect("play node");
-    play.attributes
-        .push(("data-play-state".to_string(), "live".to_string()));
-
+    let document = crate::test_ui_documents::document(
+        r#"<html><body><section><div id="play">new asset</div></section></body></html>"#,
+    );
+    let mut live = acacia_ui::MountedUiInstance::new(std::sync::Arc::new(document), None);
+    let play = live.element_handle("play").unwrap();
+    acacia_ui::set_presentation_text(&mut live, play, "live text").unwrap();
+    acacia_ui::set_presentation_class(&mut live, play, "live", true).unwrap();
+    let presentation = acacia_ui::snapshot::capture(&live).unwrap();
     renderer
-        .apply_runtime_ui_snapshots(&[play_ui_canvas_snapshot(node_id, document)])
-        .expect("runtime UI snapshot applies");
+        .apply_runtime_ui_snapshots(&[PlayUiCanvasSnapshot {
+            node_id,
+            presentation,
+        }])
+        .unwrap();
 
     let store = renderer
         .app
         .world
         .get_resource::<acacia_ui::UiDocumentStore>()
-        .expect("UI document store");
-    let state = store.get(entity).expect("mounted canvas");
-    let play = state
-        .dom()
-        .nodes
-        .iter()
-        .position(|node| node.id.as_deref() == Some("play"))
-        .expect("play node");
+        .unwrap();
+    let state = store.get(entity).unwrap();
+    assert_eq!(state.document.bytes(), live.document.bytes());
+    let play = state.element_handle("play").unwrap();
     assert_eq!(
-        state.direct_text_content(play as u32).as_deref(),
-        Some("new")
+        acacia_ui::presentation_text(state, play).unwrap(),
+        "live text"
     );
     assert!(state
-        .dom()
-        .node(play as u32)
-        .attributes
+        .view()
+        .classes(state.resolve(play).unwrap())
         .iter()
-        .any(|(name, value)| name == "data-play-state" && value == "live"));
+        .any(|class| class == "live"));
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -236,7 +202,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     let authored_doc = crate::test_ui_documents::document(
         r#"<html><body><div id="state">static edit document</div></body></html>"#,
     );
-    let handle = Handle::<acacia_ui::UIDocument>::new(AssetId::new());
+    let handle = Handle::<acacia_ui::CompiledUiDocument>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(authored_doc);
     renderer
@@ -268,11 +234,8 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
         .expect("UI document store");
     let state = store.get(entity).expect("mounted canvas");
     let node = state
-        .dom()
-        .nodes
-        .iter()
-        .position(|node| node.id.as_deref() == Some("state"))
-        .expect("state node");
+        .resolve(state.element_handle("state").expect("state node"))
+        .unwrap();
     assert_eq!(
         state.direct_text_content(node as u32).as_deref(),
         Some("runtime composed document")
@@ -300,9 +263,9 @@ pub(super) const PREVIEW_PICK_FIXTURE: &str = concat!(
 );
 
 #[cfg(feature = "editor-package-acacia-ui")]
-pub(super) fn loaded_ui_document(source: &str) -> Handle<acacia_ui::UIDocument> {
+pub(super) fn loaded_ui_document(source: &str) -> Handle<acacia_ui::CompiledUiDocument> {
     let document = crate::test_ui_documents::document(source);
-    let handle = Handle::<acacia_ui::UIDocument>::new(AssetId::new());
+    let handle = Handle::<acacia_ui::CompiledUiDocument>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(document);
     handle
@@ -310,7 +273,7 @@ pub(super) fn loaded_ui_document(source: &str) -> Handle<acacia_ui::UIDocument> 
 
 #[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn screen_camera_canvas(
-    document: Handle<acacia_ui::UIDocument>,
+    document: Handle<acacia_ui::CompiledUiDocument>,
     camera: acacia_core::Entity,
 ) -> acacia_ui::UICanvas {
     acacia_ui::UICanvas {
@@ -360,11 +323,12 @@ pub(super) fn preview_canvas_state(
 #[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn preview_dom_index(state: &acacia_ui::MountedUiInstance, acacia_id: &str) -> u32 {
     state
-        .dom()
-        .nodes
-        .iter()
-        .position(|node| node.local_id.as_deref() == Some(acacia_id))
-        .expect("element present in preview DOM") as u32
+        .resolve(
+            state
+                .element_handle(acacia_id)
+                .expect("element present in compiled asset"),
+        )
+        .unwrap()
 }
 
 /// Normalized centre of an element's computed rect, in the same [0,1] texture
@@ -382,7 +346,7 @@ pub(super) fn preview_normalized_center(
     let mut cursor = Some(dom_index);
     while let Some(idx) = cursor {
         path.push(idx);
-        cursor = state.dom().nodes[idx as usize].parent;
+        cursor = state.view().parent(idx);
     }
     let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
     for &idx in path.iter().rev() {

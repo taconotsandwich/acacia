@@ -33,7 +33,7 @@ pub fn hydrate_ui_document_assets(
     }
 
     let mut loaded = 0;
-    let loader = acacia_ui::UIDocumentLoader;
+    let loader = acacia_ui::CompiledUiDocumentLoader;
     for asset_id in pending {
         let Some(bytes) = resolve(asset_id) else {
             continue;

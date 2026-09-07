@@ -34,14 +34,13 @@ impl MountedUiInstance {
         self.normalized_selection(element, selection).map(|_| ())
     }
     pub(crate) fn keyed_view(&self, element: u32) -> Option<usize> {
-        self.document
-            .collection_views
+        self.collection_views
             .iter()
             .position(|view| view.element == element && view.layout.is_some())
     }
 
     pub(crate) fn logical_keys(&self, view: usize) -> Vec<UiSelectionKey> {
-        let definition = &self.document.collection_views[view];
+        let definition = &self.collection_views[view];
         let records = self
             .collection_records(definition.collection)
             .unwrap_or_default();
@@ -81,7 +80,7 @@ impl MountedUiInstance {
         }
         let keys = self.logical_keys(view);
         let records = self
-            .collection_records(self.document.collection_views[view].collection)
+            .collection_records(self.collection_views[view].collection)
             .unwrap_or_default();
         if selection.keys.iter().enumerate().any(|(index, key)| {
             !records.iter().any(|record| &record.key == key)
@@ -122,7 +121,7 @@ impl MountedUiInstance {
             return;
         };
         let records = self
-            .collection_records(self.document.collection_views[view].collection)
+            .collection_records(self.collection_views[view].collection)
             .unwrap_or_default();
         let mut selection = self.selection_at(element).clone();
         selection

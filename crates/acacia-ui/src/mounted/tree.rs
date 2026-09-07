@@ -35,15 +35,14 @@ impl MountedUiInstance {
         if self.view().node(element).tag != "tree-view" {
             return None;
         }
-        self.document
-            .collection_views
+        self.collection_views
             .iter()
             .position(|view| view.element == element)
     }
 
     pub(crate) fn tree_item(&self, node: u32) -> Option<(usize, usize)> {
         let (view, item) = self.projected_item(node)?;
-        self.tree_view_index(self.document.collection_views[view].element)?;
+        self.tree_view_index(self.collection_views[view].element)?;
         Some((view, item))
     }
 }

@@ -449,8 +449,7 @@ fn binding_owner(
     store
         .iter()
         .find(|(_, state)| {
-            state.document_instance() == document_instance
-                && state.document.binding_slot(binding).is_some()
+            state.document_instance() == document_instance && state.binding_slot(binding).is_some()
         })
         .map(|(&canvas, _)| canvas)
         .ok_or(UiCommandError::UnknownElement)

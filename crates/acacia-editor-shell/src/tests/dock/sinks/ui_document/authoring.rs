@@ -33,7 +33,7 @@ fn authoring_rows(markup: &str, element_id: &str) -> Vec<crate::InspectorRow> {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "acacia.uicore.uidocument",
+        "acacia.uicore.compileduidocument",
         "assets/ui/hud.html",
     )]);
     state.select_asset("ui-asset");

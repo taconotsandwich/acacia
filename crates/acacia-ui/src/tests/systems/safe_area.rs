@@ -5,7 +5,7 @@
 // -----------------------------------------------------------------------
 
 /// A document whose elements each read a different edge, or none.
-fn inset_document() -> crate::document::UIDocument {
+fn inset_document() -> crate::CompiledUiDocument {
     crate::tests::document(
         r#"
             <html>
@@ -169,7 +169,7 @@ fn a_rule_under_a_safe_area_condition_reaches_the_document() {
 
 /// A canvas built from `doc` and drawn on `window`.
 fn canvas_on_window(
-    doc: &crate::document::UIDocument,
+    doc: &crate::CompiledUiDocument,
     window: acacia_window::WindowId,
 ) -> MountedUiInstance {
     let mut state = build_test_state(doc, None);

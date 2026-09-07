@@ -235,12 +235,15 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
 
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
-    assert_eq!(state.stylesheets.len(), 1);
+    assert_eq!(state.stylesheets.len(), state.inline_stylesheet_count + 1);
     assert_eq!(
         state.external_stylesheets[mounted_order],
         Some(replacement.clone())
     );
-    assert_eq!(state.stylesheets[0], replacement);
+    assert_eq!(
+        state.stylesheets[state.inline_stylesheet_count],
+        replacement
+    );
     assert!(
         state.nodes[state.root() as usize]
             .dirty
@@ -274,7 +277,7 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
             .unwrap()
             .stylesheets
             .len(),
-        1
+        2
     );
     for node in &mut world
         .resource_mut::<UiDocumentStore>()
@@ -290,7 +293,7 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
 
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
-    assert!(state.stylesheets.is_empty());
+    assert_eq!(state.stylesheets.len(), state.inline_stylesheet_count);
     assert!(state.external_stylesheets.iter().all(Option::is_none));
     assert!(state.css_handles.is_empty());
     assert!(
@@ -335,7 +338,7 @@ fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
             .resource::<UiDocumentStore>()
             .get(entity)
             .unwrap()
-            .stylesheets,
+            .stylesheets[1..],
         vec![second_sheet.clone()],
         "the later sheet may render progressively while the first is loading"
     );
@@ -348,7 +351,7 @@ fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(
-        state.stylesheets,
+        state.stylesheets[state.inline_stylesheet_count..],
         vec![first_sheet, second_sheet],
         "loaded sheets must be rebuilt in authored link order, not completion order"
     );

@@ -78,7 +78,7 @@ impl MountedUiInstance {
 
     /// Identity of one mounted node.
     pub fn identify(&self, node: u32) -> UiElementId {
-        let generation = if (node as usize) < self.document.dom.nodes.len() {
+        let generation = if (node as usize) < self.authored_children.len() {
             self.generation
         } else if let Some((view, item)) = self.projected_item(node) {
             self.collections
@@ -176,7 +176,6 @@ impl MountedUiInstance {
         let element =
             crate::systems::controls::select::popup(self.view(), element).unwrap_or(element);
         let index = self
-            .document
             .collection_views
             .iter()
             .position(|view| view.element == element)?;
@@ -193,9 +192,7 @@ impl MountedUiInstance {
 
     /// The node the document addresses as `authored_id`.
     pub(crate) fn find_authored_node(&self, authored_id: &str) -> Option<u32> {
-        self.document
-            .dom
-            .nodes
+        self.dom.nodes[..self.authored_children.len()]
             .iter()
             .position(|node| {
                 node.local_id.as_deref() == Some(authored_id)

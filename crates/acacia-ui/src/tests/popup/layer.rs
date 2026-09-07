@@ -179,8 +179,10 @@ fn an_open_popup_is_neither_copied_nor_reparented() {
         node(&state, "bar"),
     );
     let length = state.nodes.len();
-    let parent = state.document.dom.nodes[menu as usize].parent;
-    let children = state.document.dom.nodes[menu as usize].children.clone();
+    let parent = crate::tests::fixture_dom(&state.document).nodes[menu as usize].parent;
+    let children = crate::tests::fixture_dom(&state.document).nodes[menu as usize]
+        .children
+        .clone();
 
     state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
 
@@ -191,11 +193,13 @@ fn an_open_popup_is_neither_copied_nor_reparented() {
          nothing was cloned into it"
     );
     assert_eq!(
-        state.document.dom.nodes[menu as usize].parent, parent,
+        crate::tests::fixture_dom(&state.document).nodes[menu as usize].parent,
+        parent,
         "the popup is still the child it was authored as: nothing was moved"
     );
     assert_eq!(
-        state.document.dom.nodes[menu as usize].children, children,
+        crate::tests::fixture_dom(&state.document).nodes[menu as usize].children,
+        children,
         "and still holds what it was authored holding"
     );
     assert_eq!(

@@ -147,22 +147,21 @@ fn position_of(records: &[UiCollectionRecord], key: &UiSelectionKey) -> Option<u
 /// record against what the templates projecting this collection read, so a
 /// record that would leave an element showing the record before it is refused
 /// rather than projected.
-fn validate(
+pub(crate) fn validate(
     state: &MountedUiInstance,
     collection: UiCollectionId,
     records: &[UiCollectionRecord],
 ) -> Result<(), UiCommandError> {
-    if !state.document.declares_collection(collection) {
+    if !state.declares_collection(collection) {
         return Err(UiCommandError::UnknownElement);
     }
     let required = required_fields(state, collection);
     let static_keys: Vec<_> = state
-        .document
         .collection_views_of(collection)
         .filter(|view| {
             crate::systems::controls::select::popup_owner(state.view(), view.element).is_some()
         })
-        .flat_map(|view| &state.document.dom.nodes[view.element as usize].children)
+        .flat_map(|view| &state.authored_children[view.element as usize])
         .filter(|&&option| state.view().node(option).tag == "option")
         .map(|&option| crate::systems::controls::select::key(state.view(), option))
         .collect();
@@ -191,7 +190,6 @@ fn validate(
         }
         for (field, value) in &record.fields {
             let declared = state
-                .document
                 .collection_field(*field)
                 .ok_or(UiCommandError::WrongValueKind)?;
             if value.kind() != declared.kind {
@@ -221,8 +219,8 @@ fn required_fields(
     collection: UiCollectionId,
 ) -> Vec<UiCollectionFieldId> {
     let mut fields = Vec::new();
-    for view in state.document.collection_views_of(collection) {
-        let Some(template) = state.document.item_template(view.template) else {
+    for view in state.collection_views_of(collection) {
+        let Some(template) = state.item_template(view.template) else {
             continue;
         };
         for binding in &template.bindings {
@@ -247,7 +245,6 @@ fn commit(
         .unwrap_or_default()
         .to_vec();
     let views: Vec<_> = state
-        .document
         .collection_views_of(collection)
         .map(|view| {
             crate::systems::controls::select::popup_owner(state.view(), view.element)
@@ -259,8 +256,7 @@ fn commit(
         .map(|element| {
             let mut selection = state.selection_at(element).clone();
             if let Some(popup) = crate::systems::controls::select::popup(state.view(), element) {
-                let static_keys: Vec<_> = state.document.dom.nodes[popup as usize]
-                    .children
+                let static_keys: Vec<_> = state.authored_children[popup as usize]
                     .iter()
                     .copied()
                     .filter(|&option| state.view().node(option).tag == "option")

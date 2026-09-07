@@ -28,7 +28,10 @@ fn mount() -> MountedUiInstance {
     }
     for i in 0..state.nodes.len() {
         let parent = state.nodes[i].taffy_node.expect("every node has one");
-        for child in state.document.dom.nodes[i].children.clone() {
+        for child in crate::tests::fixture_dom(&state.document).nodes[i]
+            .children
+            .clone()
+        {
             let child_node = state.nodes[child as usize]
                 .taffy_node
                 .expect("every node has one");
@@ -118,7 +121,10 @@ fn a_derived_box_is_no_document_node() {
         node_count,
         "the document is the same length with a derived box as without one"
     );
-    assert_eq!(state.document.dom.nodes.len(), node_count);
+    assert_eq!(
+        crate::tests::fixture_dom(&state.document).nodes.len(),
+        node_count
+    );
     assert_eq!(
         queries
             .iter()
@@ -163,8 +169,8 @@ fn a_style_that_derives_no_content_derives_no_box() {
 fn a_text_node_derives_no_box() {
     let mut state = mount();
     let label = node(&state, "label");
-    let text = state.document.dom.nodes[label as usize].children[0];
-    assert!(state.document.dom.nodes[text as usize].is_text());
+    let text = crate::tests::fixture_dom(&state.document).nodes[label as usize].children[0];
+    assert!(crate::tests::fixture_dom(&state.document).nodes[text as usize].is_text());
 
     assert!(!state.reconcile_generated_box(text, PseudoElement::Before, Some(content("mark"))));
     assert!(state.generated.get(text, PseudoElement::Before).is_none());

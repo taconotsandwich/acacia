@@ -230,7 +230,7 @@ fn asset_kind_icon_maps_known_kinds_to_heroicon_tokens() {
     assert_eq!(asset_kind_icon("acacia.tilemap.tileset"), "map");
     assert_eq!(asset_kind_icon("acacia.tilemap.tiledata"), "map");
     assert_eq!(
-        asset_kind_icon("acacia.uicore.uidocument"),
+        asset_kind_icon("acacia.uicore.compileduidocument"),
         "rectangle-group"
     );
 }

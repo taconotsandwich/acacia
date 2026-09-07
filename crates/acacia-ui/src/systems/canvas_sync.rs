@@ -63,7 +63,7 @@ impl UICanvasBuildConfig {
         }
     }
 
-    fn from_state(state: &MountedUiInstance) -> Self {
+    pub(crate) fn from_state(state: &MountedUiInstance) -> Self {
         Self {
             mode: state.render_mode,
             scale_mode: state.scale_mode,
@@ -340,14 +340,14 @@ pub(super) fn reloaded_asset_ids(world: &World) -> HashSet<acacia_core::AssetId>
 /// a document that needs one is refused there too.
 fn document_package_refusal(
     packages: Option<&UiPackageRegistry>,
-    doc: &crate::document::UIDocument,
+    doc: &acacia_ui_core::CompiledUiDocument,
 ) -> Option<crate::packages::UiPackageRefusal> {
-    if doc.packages.is_empty() {
+    if doc.packages().is_empty() {
         return None;
     }
     match packages {
-        Some(packages) => packages.refusal(&doc.packages),
-        None => UiPackageRegistry::new().refusal(&doc.packages),
+        Some(packages) => packages.refusal(doc),
+        None => UiPackageRegistry::new().refusal(doc),
     }
 }
 
@@ -365,7 +365,7 @@ pub(super) fn mark_canvas_layout_dirty(state: &mut MountedUiInstance) {
 /// thing, so it is shared rather than copied; everything this canvas makes of
 /// it belongs to the instance this returns.
 pub fn build_canvas_state_from_doc(
-    doc: &crate::document::UIDocument,
+    doc: &acacia_ui_core::CompiledUiDocument,
     document_key: Option<&str>,
     config: UICanvasBuildConfig,
 ) -> MountedUiInstance {
@@ -374,7 +374,7 @@ pub fn build_canvas_state_from_doc(
 
 /// Mount a document this world already holds, without copying it.
 pub fn build_canvas_state_from_shared(
-    document: Arc<crate::document::UIDocument>,
+    document: Arc<acacia_ui_core::CompiledUiDocument>,
     document_key: Option<&str>,
     config: UICanvasBuildConfig,
 ) -> MountedUiInstance {
@@ -400,8 +400,6 @@ pub fn build_canvas_state_from_shared(
     let external_css_keys = resolve_document_css_keys(&document, document_key);
     let pending_css_keys = external_css_keys.clone();
     let external_stylesheets = vec![None; external_css_keys.len()];
-    let stylesheets = document.stylesheets.clone();
-    let inline_stylesheet_count = stylesheets.len();
 
     let mut state = MountedUiInstance::new(document, document_key);
     for i in 0..state.nodes.len() {
@@ -424,8 +422,6 @@ pub fn build_canvas_state_from_shared(
         &mut state.layout_tree,
     );
 
-    state.stylesheets = stylesheets;
-    state.inline_stylesheet_count = inline_stylesheet_count;
     state.external_css_keys = external_css_keys;
     state.pending_css_keys = pending_css_keys;
     state.external_stylesheets = external_stylesheets;
@@ -447,7 +443,7 @@ pub fn build_canvas_state_from_shared(
 
 pub fn replace_canvas_state_document(
     state: &mut MountedUiInstance,
-    doc: &crate::document::UIDocument,
+    doc: &acacia_ui_core::CompiledUiDocument,
 ) {
     let document_key = state.document_key.clone();
     replace_canvas_state_document_with_key(state, doc, document_key.as_deref());
@@ -455,7 +451,7 @@ pub fn replace_canvas_state_document(
 
 pub(super) fn replace_canvas_state_document_with_key(
     state: &mut MountedUiInstance,
-    doc: &crate::document::UIDocument,
+    doc: &acacia_ui_core::CompiledUiDocument,
     document_key: Option<&str>,
 ) {
     let external_css_keys = resolve_document_css_keys(doc, document_key);
@@ -473,33 +469,30 @@ pub(super) fn replace_canvas_state_document_with_key(
 
 fn canvas_state_document_matches(
     state: &MountedUiInstance,
-    doc: &crate::document::UIDocument,
+    doc: &acacia_ui_core::CompiledUiDocument,
     external_css_keys: &[String],
 ) -> bool {
-    acacia_ui_core::dom::content_matches(&state.document.dom, &doc.dom)
-        && state.inline_stylesheet_count == doc.stylesheets.len()
-        && state.stylesheets.get(..state.inline_stylesheet_count) == Some(&doc.stylesheets)
-        && state.external_css_keys == external_css_keys
+    state.document.as_ref() == doc && state.external_css_keys == external_css_keys
 }
 
 fn resolve_document_css_keys(
-    doc: &crate::document::UIDocument,
+    doc: &acacia_ui_core::CompiledUiDocument,
     document_key: Option<&str>,
 ) -> Vec<String> {
-    if doc.css_hrefs.is_empty() {
+    if doc.stylesheet_links().next().is_none() {
         return Vec::new();
     }
     let Some(base) = document_key else {
         tracing::warn!(
             "UI document key could not be resolved; dropping {} external stylesheet href(s)",
-            doc.css_hrefs.len()
+            doc.stylesheet_links().count()
         );
         return Vec::new();
     };
 
     let mut seen = HashSet::new();
     let mut keys = Vec::new();
-    for href in &doc.css_hrefs {
+    for href in doc.stylesheet_links() {
         let key = resolve_css_href(base, href);
         if seen.insert(key.clone()) {
             keys.push(key);

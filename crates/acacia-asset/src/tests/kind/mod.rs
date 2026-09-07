@@ -49,7 +49,7 @@ fn paths_map_to_canonical_asset_types() {
     );
     assert_eq!(
         asset_type_for_path("assets/ui/hud.html"),
-        "acacia.uicore.uidocument"
+        "acacia.uicore.compileduidocument"
     );
     assert_eq!(
         asset_type_for_path("assets/data.unknown"),

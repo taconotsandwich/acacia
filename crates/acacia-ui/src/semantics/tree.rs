@@ -15,7 +15,7 @@ pub(super) fn parents(state: &MountedUiInstance, nodes: &mut [UiSemanticNode]) {
         let Some(key) = state.nodes[root as usize].item_key.as_ref() else {
             continue;
         };
-        let collection = state.document.collection_views[view].collection;
+        let collection = state.collection_views[view].collection;
         let Some(parent_key) = state
             .collection_records(collection)
             .unwrap_or_default()

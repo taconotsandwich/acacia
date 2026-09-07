@@ -16,7 +16,6 @@ use acacia_ui_core::compiled::{
     CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument, CompiledUiDocumentError,
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
 };
-use acacia_ui_core::{UIDocument, UiDocumentPackage};
 
 use crate::compile::{compile_ui_document, compile_ui_source};
 use crate::descriptor::describe_ui_document;
@@ -80,10 +79,10 @@ fn compiled(manifest: &UiAuthoringManifest) -> CompiledUiDocument {
 }
 
 /// The document a runtime mounts, read back from the bytes an import wrote.
-fn mount(document: &CompiledUiDocument) -> UIDocument {
+fn mount(document: &CompiledUiDocument) -> CompiledUiDocument {
     let loaded = CompiledUiDocument::from_bytes(&document.to_bytes())
         .expect("the bytes an import wrote are a document");
-    UIDocument::from_compiled(&loaded)
+    loaded
 }
 
 #[test]
@@ -195,15 +194,7 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
         requirement.runtime_extension.map(|id| shipped.string(id)),
         previewed.runtime_extension.as_deref()
     );
-    assert_eq!(
-        mounted.packages,
-        vec![UiDocumentPackage {
-            owner: PACKAGE_OWNER.to_owned(),
-            schema_version: PACKAGE_SCHEMA_VERSION,
-            runtime_extension: Some(PACKAGE_EXTENSION.to_owned()),
-        }],
-        "a mount asks for exactly what the preview said the document needs"
-    );
+    assert_eq!(mounted.packages(), shipped.packages());
 
     // Both sides name the same manifest entry for the element the package
     // owns, so the preview's answer to what an element is comes from the
@@ -263,16 +254,16 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
         .map(|slot| (shipped.string(slot.name), slot.id, slot.kind))
         .collect();
     let mounted_slots: Vec<(&str, UiBindingId, CompiledBindingKind)> = mounted
-        .binding_slots
+        .binding_slots()
         .iter()
-        .map(|slot| (slot.name.as_str(), slot.id, slot.kind))
+        .map(|slot| (mounted.string(slot.name), slot.id, slot.kind))
         .collect();
     assert_eq!(previewed_slots[0].2, CompiledBindingKind::Text);
     assert_eq!(previewed_slots, shipped_slots);
     assert_eq!(mounted_slots, shipped_slots);
 
     let driven: Vec<CompiledBindingTarget> = mounted
-        .bindings
+        .bindings()
         .iter()
         .map(|binding| binding.target)
         .collect();

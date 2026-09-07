@@ -69,8 +69,7 @@ fn collection_owner(
     store
         .iter()
         .find(|(_, state)| {
-            state.document_instance() == document_instance
-                && state.document.declares_collection(collection)
+            state.document_instance() == document_instance && state.declares_collection(collection)
         })
         .map(|(&canvas, _)| canvas)
         .ok_or(UiCommandError::UnknownElement)

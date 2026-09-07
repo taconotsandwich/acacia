@@ -8,20 +8,19 @@
 
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 
-use crate::compiled::{
+use acacia_ui_core::compiled::{
     CompiledBindingKind, CompiledBindingTarget, CompiledItemSource, CompiledUiDocument,
 };
-use crate::dom::{DomNode, DomTree};
+use acacia_ui_core::dom::{DomNode, DomTree};
 
 use super::{derived_text_slots, push_compiled_node, UiTextSlot};
 
 /// One item template a collection projects.
 #[derive(Clone)]
-pub struct UiItemTemplate {
-    /// The name `data-item-template` names it by.
-    pub name: String,
+pub(crate) struct UiItemTemplate {
     /// The template's own tree, rooted at index zero.
     pub dom: DomTree,
+    pub compiled_nodes: Vec<acacia_ui_core::compiled::CompiledNodeId>,
     /// Every binding inside it, over that tree's own indices.
     pub bindings: Vec<UiItemBinding>,
     /// Every element of it whose text a projection may write.
@@ -40,7 +39,7 @@ impl UiItemTemplate {
 
 /// One binding inside an item template.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiItemBinding {
+pub(crate) struct UiItemBinding {
     /// The element inside the template's own tree.
     pub element: u32,
     /// The typed target it drives.
@@ -51,7 +50,7 @@ pub struct UiItemBinding {
 
 /// One element that projects a collection.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiCollectionView {
+pub(crate) struct UiCollectionView {
     /// The mounted element the records are projected into.
     pub element: u32,
     /// The identity the collection's name derives.
@@ -61,12 +60,12 @@ pub struct UiCollectionView {
     /// Which of the document's templates each record is projected through.
     pub template: u32,
     /// The compiled row extent and overscan policy.
-    pub layout: Option<crate::compiled::collection::CompiledListLayout>,
+    pub layout: Option<acacia_ui_core::compiled::collection::CompiledListLayout>,
 }
 
 /// One record field the document's templates read.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiCollectionField {
+pub(crate) struct UiCollectionField {
     /// The identity the field's name derives.
     pub id: UiCollectionFieldId,
     /// The authored field name.
@@ -99,7 +98,7 @@ pub(super) fn item_templates(compiled: &CompiledUiDocument) -> Vec<UiItemTemplat
                 })
                 .collect();
             UiItemTemplate {
-                name: compiled.string(template.name).to_owned(),
+                compiled_nodes: super::compiled_identities(&mounted, dom.nodes.len()),
                 text_slots: derived_text_slots(&dom),
                 dom,
                 bindings,

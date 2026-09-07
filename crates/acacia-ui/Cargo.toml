@@ -28,6 +28,8 @@ dimension-3d = [
 server = []
 
 [dependencies]
+serde = { workspace = true }
+postcard = { workspace = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
@@ -53,6 +55,7 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+serde.workspace = true
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 # Tests author documents the way a project does — as HTML and CSS the compiler
 # turns into the bytes the runtime mounts. The compiler is a build-time crate:
