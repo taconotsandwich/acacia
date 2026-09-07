@@ -1,0 +1,167 @@
+mod support;
+
+use acacia_editor_protocol::routes::api;
+use rmcp::model::CallToolRequestParams;
+use rmcp::transport::StreamableHttpClientTransport;
+use rmcp::ServiceExt;
+use serde_json::json;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
+use tokio::time::timeout;
+
+use support::{tool_value, EditorSocket, McpProcess, StdioClient, DEADLINE, PNG};
+
+#[tokio::test]
+async fn stdio_process_forwards_tools_recovers_after_restart_and_exits_on_eof() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("editor.sock");
+    let editor = EditorSocket::start(&path);
+    let mut client = StdioClient::connect(&path).await;
+    let listed = client.request("tools/list", json!({})).await;
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 7);
+    let arguments = json!({ "node": "node-42" });
+    let reply = client
+        .request(
+            "tools/call",
+            json!({
+                "name": "editor.dispatch",
+                "arguments": { "api": api::WORLD_SELECTION_SET, "arguments": arguments }
+            }),
+        )
+        .await;
+    let value = tool_value(&reply["result"]);
+    assert_eq!(
+        value["request"],
+        json!({ "api": api::WORLD_SELECTION_SET, "arguments": arguments })
+    );
+    let frame = client
+        .request(
+            "tools/call",
+            json!({
+                "name": "editor.viewport.render_frame", "arguments": { "width": 1, "height": 1 }
+            }),
+        )
+        .await;
+    let content = frame["result"]["content"].as_array().unwrap();
+    assert_eq!(
+        content[0],
+        json!({ "type": "image", "mimeType": "image/png", "data": PNG })
+    );
+    assert!(!content[1]["text"].as_str().unwrap().contains(PNG));
+    drop(editor);
+    std::fs::remove_file(&path).unwrap();
+    let restarted = EditorSocket::start(&path);
+    let reply = client
+        .request("tools/call", json!({ "name": "editor.describe" }))
+        .await;
+    assert_eq!(
+        tool_value(&reply["result"])["request"]["api"],
+        api::HEADLESS_DESCRIBE_ROUTES
+    );
+    assert_eq!(restarted.connection_count(), 1);
+    client.shutdown().await;
+}
+
+#[tokio::test]
+async fn stdio_process_reports_missing_editor_as_a_tool_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut client = StdioClient::connect(&dir.path().join("missing.sock")).await;
+    let reply = client
+        .request("tools/call", json!({ "name": "editor.describe" }))
+        .await;
+    assert!(reply.get("error").is_none(), "{reply}");
+    assert_eq!(reply["result"]["isError"], true);
+    assert!(reply["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("cannot connect"));
+    client.shutdown().await;
+}
+
+#[tokio::test]
+async fn http_process_shares_one_editor_connection_between_concurrent_sessions() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("editor.sock");
+    let editor = EditorSocket::start(&path);
+    let (process, uri) = McpProcess::http(&path).await;
+    let first = timeout(
+        DEADLINE,
+        ().serve(StreamableHttpClientTransport::from_uri(uri.clone())),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let second = timeout(
+        DEADLINE,
+        ().serve(StreamableHttpClientTransport::from_uri(uri)),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let request = |marker| {
+        CallToolRequestParams::new("editor.dispatch").with_arguments(
+            json!({ "api": api::HEADLESS_SNAPSHOT, "arguments": { "marker": marker } })
+                .as_object()
+                .unwrap()
+                .clone(),
+        )
+    };
+    let (left, right) = timeout(DEADLINE, async {
+        tokio::join!(
+            first.call_tool(request("first")),
+            second.call_tool(request("second"))
+        )
+    })
+    .await
+    .expect("concurrent HTTP sessions must both reach the editor");
+    for (response, marker) in [(left, "first"), (right, "second")] {
+        let value = tool_value(&serde_json::to_value(response.unwrap()).unwrap());
+        assert_eq!(value["request"]["arguments"]["marker"], marker);
+        assert_eq!(value["connection"], 1);
+    }
+    assert_eq!(editor.connection_count(), 1);
+    timeout(DEADLINE, first.cancel()).await.unwrap().unwrap();
+    timeout(DEADLINE, second.cancel()).await.unwrap().unwrap();
+    process.stop().await;
+}
+
+#[tokio::test]
+async fn http_process_rejects_an_untrusted_host_header() {
+    let dir = tempfile::tempdir().unwrap();
+    let (process, uri) = McpProcess::http(&dir.path().join("unused.sock")).await;
+    let address = uri
+        .strip_prefix("http://")
+        .unwrap()
+        .strip_suffix("/mcp")
+        .unwrap();
+    let mut connection = TcpStream::connect(address).await.unwrap();
+    connection.write_all(b"GET /mcp HTTP/1.1\r\nHost: untrusted.invalid\r\nAccept: text/event-stream\r\nConnection: close\r\n\r\n").await.unwrap();
+    let mut response = String::new();
+    timeout(DEADLINE, connection.read_to_string(&mut response))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(response.starts_with("HTTP/1.1 403"), "{response}");
+    process.stop().await;
+}
+
+#[tokio::test]
+async fn process_rejects_unknown_options_without_starting_a_transport() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut process = McpProcess::start(&dir.path().join("unused.sock"), &["--unknown"]);
+    let status = timeout(DEADLINE, process.child.wait())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!status.success());
+    let mut stderr = String::new();
+    process
+        .child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut stderr)
+        .await
+        .unwrap();
+    assert!(stderr.contains("unknown argument '--unknown'"), "{stderr}");
+}

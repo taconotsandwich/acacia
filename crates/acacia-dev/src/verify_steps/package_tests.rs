@@ -227,20 +227,23 @@ fn editor_host_package_test_step() -> Step {
     .with_timeout(Duration::from_secs(600))
 }
 
-/// `acacia-editor-mcp` is bin-only, so its bin target is the whole MCP surface
-/// the fleet measures: the SDK handshake and its protocol-version fallback, the
-/// generated tool schemas, the shell proxy's reconnect, and the world-authoring
-/// scenario run once over stdio and once over the streamable HTTP transport.
+/// Qualify the handler suites and the executable's stdio/HTTP process tests.
 fn editor_mcp_package_test_step() -> Step {
     libtest_step(
         "fast.editor-mcp-tests",
         "MCP protocol tests",
         vec!["test", "-p", "acacia-editor-mcp"],
         LibtestSelection::new(None, false, false).with_package_wide(true),
-        vec![LibtestSuite::new(
-            "acacia-editor-mcp",
-            CargoTestTarget::Bin("acacia-editor-mcp"),
-        )],
+        vec![
+            LibtestSuite::new(
+                "acacia-editor-mcp",
+                CargoTestTarget::Bin("acacia-editor-mcp"),
+            ),
+            LibtestSuite::new(
+                "acacia-editor-mcp",
+                CargoTestTarget::IntegrationTest("transports"),
+            ),
+        ],
     )
     // Both transports need a host rather than a toolchain: the stdio suites
     // speak to a stub editor over a Unix domain socket, and the HTTP suite binds

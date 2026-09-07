@@ -132,14 +132,10 @@ fn fast_tier_executes_feature_gated_editor_contracts() {
     }
 }
 
-/// The MCP step is the only thing that executes `acacia-editor-mcp`, and the
-/// crate is bin-only: the SDK handshake, the generated tool schemas, the shell
-/// proxy and the world-authoring scenario over both transports all live in that
-/// one bin target. Pin the package, the target and the host class so moving the
-/// suites into a lib or an integration test cannot re-point the step at a
-/// smaller surface without failing here first.
+/// Both the handler suites and the executable transport tests must contribute
+/// evidence whenever a tier selects MCP verification.
 #[test]
-fn fast_and_platform_tiers_pin_the_mcp_bin_target_and_host() {
+fn fast_and_platform_tiers_cover_mcp_handler_and_process_targets() {
     for steps in [fast_steps(), mac_steps(), linux_steps()] {
         let mcp = steps
             .iter()
@@ -156,16 +152,20 @@ fn fast_and_platform_tiers_pin_the_mcp_bin_target_and_host() {
         assert_eq!(target.packages, vec!["acacia-editor-mcp"]);
         assert_eq!(
             target.required_suites,
-            vec![LibtestSuite::new(
-                "acacia-editor-mcp",
-                CargoTestTarget::Bin("acacia-editor-mcp")
-            )
-            .unix_only()]
+            vec![
+                LibtestSuite::new(
+                    "acacia-editor-mcp",
+                    CargoTestTarget::Bin("acacia-editor-mcp"),
+                )
+                .unix_only(),
+                LibtestSuite::new(
+                    "acacia-editor-mcp",
+                    CargoTestTarget::IntegrationTest("transports"),
+                )
+                .unix_only(),
+            ]
         );
-        // Package-wide with the bin as the only claimed suite makes Cargo's own
-        // target selection the oracle: a lib or an integration test added to the
-        // crate becomes a selected target no suite claims, and the target
-        // inventory fails the step instead of measuring less in silence.
+        // Cargo must report every package target against a required suite.
         assert!(target.selection.package_wide);
         assert_eq!(target.selection.filter, None);
         assert_eq!(
