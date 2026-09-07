@@ -82,7 +82,7 @@ impl BundleUseOptions {
             });
         }
         if parsed.positional.len() != 1 {
-            return Err("bundle use requires exactly one id".to_string());
+            return Err("bundle dev use requires exactly one id".to_string());
         }
         Ok(Self {
             id: BundleId::parse(&parsed.positional[0])?,
@@ -121,7 +121,7 @@ impl BundleUninstallOptions {
             });
         }
         if parsed.positional.len() != 1 {
-            return Err("bundle uninstall requires exactly one id".to_string());
+            return Err("bundle dev uninstall requires exactly one id".to_string());
         }
         Ok(Self {
             id: BundleId::parse(&parsed.positional[0])?,
@@ -136,7 +136,7 @@ impl BundleListOptions {
         let parsed = parse_management_args(args, "list")?;
         if !parsed.positional.is_empty() {
             return Err(format!(
-                "bundle list accepts no positional arguments; unexpected '{}'",
+                "bundle dev list accepts no positional arguments; unexpected '{}'",
                 parsed.positional[0]
             ));
         }
@@ -150,7 +150,7 @@ impl BundleListOptions {
 impl BundleInstallOptions {
     pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
         let clap_args = prepare_clap_args(&args, INSTALL_VALUE_OPTIONS);
-        let parsed = parse_clap::<BundleInstallArgs>("bundle install", &clap_args)?;
+        let parsed = parse_clap::<BundleInstallArgs>("bundle dev install", &clap_args)?;
         let mut positional = parsed.positional.into_iter();
         let id = positional
             .next()
@@ -158,7 +158,9 @@ impl BundleInstallOptions {
             .transpose()?;
         let selector = positional.next();
         if let Some(unexpected) = positional.next() {
-            return Err(format!("unexpected bundle install argument '{unexpected}'"));
+            return Err(format!(
+                "unexpected bundle dev install argument '{unexpected}'"
+            ));
         }
         if parsed.help {
             return Ok(Self {
@@ -169,7 +171,7 @@ impl BundleInstallOptions {
                 help: parsed.help,
             });
         }
-        let id = id.ok_or_else(|| "bundle install requires an id".to_string())?;
+        let id = id.ok_or_else(|| "bundle dev install requires an id".to_string())?;
         let build_flags = forwarded_build_args(&args);
         let build_args = selector.into_iter().chain(build_flags).collect();
         Ok(Self {
@@ -196,7 +198,7 @@ impl BundleInstallOptions {
 }
 
 pub(super) fn print_bundle_install_help() {
-    println!("Usage: just bundle install <id> [profile-or-package] [options]");
+    println!("Usage: just bundle dev install <id> [profile-or-package] [options]");
     println!();
     println!("Build and install a named Acacia development bundle for the host platform.");
     println!("The profile defaults to full; only the installation id is required.");
@@ -213,19 +215,19 @@ pub(super) fn print_bundle_install_help() {
 }
 
 pub(super) fn print_bundle_use_help() {
-    println!("Usage: just bundle use <id> [--prefix <absolute-path>]");
+    println!("Usage: just bundle dev use <id> [--prefix <absolute-path>]");
     println!();
     println!("Atomically point Acacia development commands at an installed bundle.");
 }
 
 pub(super) fn print_bundle_list_help() {
-    println!("Usage: just bundle list [--prefix <absolute-path>]");
+    println!("Usage: just bundle dev list [--prefix <absolute-path>]");
     println!();
     println!("List installed bundles in deterministic id order; * marks the active bundle.");
 }
 
 pub(super) fn print_bundle_uninstall_help() {
-    println!("Usage: just bundle uninstall <id> [--prefix <absolute-path>]");
+    println!("Usage: just bundle dev uninstall <id> [--prefix <absolute-path>]");
     println!();
     println!(
         "Remove one owned bundle slot. Removing the active slot also clears its command links."
@@ -234,7 +236,7 @@ pub(super) fn print_bundle_uninstall_help() {
 
 fn parse_management_args(args: Vec<String>, command: &str) -> Result<ManagementArgs, String> {
     let clap_args = prepare_clap_args(&args, MANAGEMENT_VALUE_OPTIONS);
-    parse_clap(&format!("bundle {command}"), &clap_args)
+    parse_clap(&format!("bundle dev {command}"), &clap_args)
 }
 
 fn forwarded_build_args(args: &[String]) -> Vec<String> {

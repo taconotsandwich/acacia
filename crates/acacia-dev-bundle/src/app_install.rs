@@ -1,0 +1,121 @@
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
+
+use crate::{
+    build_bundle, host_target_platform, parse_clap, prepare_clap_args,
+    target_platform::TargetPlatform,
+};
+
+mod layout;
+mod transaction;
+
+use layout::Layout;
+
+#[derive(clap::Parser)]
+#[command(disable_help_flag = true, disable_version_flag = true, color = clap::ColorChoice::Never)]
+struct InstallOptions {
+    #[arg(long, value_parser = parse_prefix)]
+    prefix: Option<PathBuf>,
+    #[arg(long)]
+    signing_identity: Option<String>,
+    #[arg(long)]
+    help: bool,
+}
+
+#[derive(clap::Parser)]
+#[command(disable_help_flag = true, disable_version_flag = true, color = clap::ColorChoice::Never)]
+struct UninstallOptions {
+    #[arg(long, value_parser = parse_prefix)]
+    prefix: Option<PathBuf>,
+    #[arg(long)]
+    help: bool,
+}
+
+fn parse_prefix(value: &str) -> Result<PathBuf, String> {
+    if !Path::new(value).is_absolute() || value.chars().any(char::is_control) {
+        return Err("--prefix requires an absolute path without control characters".to_string());
+    }
+    Ok(PathBuf::from(value))
+}
+
+pub(crate) fn install(args: Vec<String>, reinstall: bool) -> Result<(), String> {
+    let command = if reinstall { "reinstall" } else { "install" };
+    let args = prepare_clap_args(&args, &["--prefix", "--signing-identity"]);
+    let options: InstallOptions = parse_clap(&format!("bundle {command}"), &args)?;
+    if options.help {
+        print_install_help(command);
+        return Ok(());
+    }
+    let platform = TargetPlatform::parse(host_target_platform()?)?;
+    if options.signing_identity.is_some() && !platform.is_macos() {
+        return Err("--signing-identity is only supported on macOS".to_string());
+    }
+    let layout = current_layout(options.prefix.as_deref(), platform)?;
+    let _lock = layout.lock()?;
+    if layout.installed()?.is_none() && reinstall {
+        return Err("Acacia is not installed; run just bundle install first".to_string());
+    }
+    let output = build_bundle(vec!["--release".to_string()])?;
+    let root = crate::dev_bundle::workspace_root()?;
+    transaction::install(&output.bundle_path, &layout, |staged| {
+        if platform.is_macos() {
+            crate::dev_bundle::package::sign_macos_app(
+                &root,
+                staged,
+                &crate::dev_bundle::package::MacosPackageOptions {
+                    signing_identity: options.signing_identity.as_deref().unwrap_or("-"),
+                    notarize_profile: None,
+                },
+            )?;
+        }
+        Ok(())
+    })?;
+    println!("installed Acacia at {}", layout.payload.display());
+    Ok(())
+}
+
+pub(crate) fn uninstall(args: Vec<String>) -> Result<(), String> {
+    let args = prepare_clap_args(&args, &["--prefix"]);
+    let options: UninstallOptions = parse_clap("bundle uninstall", &args)?;
+    if options.help {
+        println!("Usage: just bundle uninstall [--prefix <absolute-path>]");
+        println!();
+        println!("Remove the normal Acacia application and its desktop entry.");
+        println!("Development slots, command links, projects, and preferences are preserved.");
+        return Ok(());
+    }
+    let platform = TargetPlatform::parse(host_target_platform()?)?;
+    let layout = current_layout(options.prefix.as_deref(), platform)?;
+    let _lock = layout.lock()?;
+    if transaction::uninstall(&layout)? {
+        println!("uninstalled Acacia from {}", layout.payload.display());
+    } else {
+        println!("Acacia is not installed at {}", layout.payload.display());
+    }
+    Ok(())
+}
+
+fn current_layout(prefix: Option<&Path>, platform: TargetPlatform) -> Result<Layout, String> {
+    let home = env::var_os("HOME").map(PathBuf::from);
+    Layout::resolve(prefix, home.as_deref(), platform)
+}
+
+fn print_install_help(command: &str) {
+    println!("Usage: just bundle {command} [options]");
+    println!();
+    println!("Build and install the full release application for this host.");
+    println!("macOS: /Applications/acacia.app. Linux: ~/.local/share/acacia/application.");
+    println!(
+        "Linux also gets an application-menu entry. Development slots and links are preserved."
+    );
+    println!("Install also replaces an existing normal installation; reinstall requires one.");
+    println!();
+    println!("  --prefix <absolute-path>   macOS application directory or Linux install prefix.");
+    println!("  --signing-identity <id>    macOS codesign identity; defaults to ad-hoc signing.");
+    println!("  -h, --help                Show this help.");
+}
+
+#[cfg(all(test, unix))]
+mod tests;

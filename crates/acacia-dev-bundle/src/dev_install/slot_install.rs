@@ -3,9 +3,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::install_copy::copy_path_following_file_links;
+
 use super::{
     activation::{apply_transition, preflight_transition, CommandTransition},
-    copy::copy_path_following_file_links,
     layout::{BundleLayout, NamedBundleLock, SlotLocations},
     metadata::{
         read_active, read_optional_receipt, write_receipt_atomic, BundleReceipt, BundleShape,

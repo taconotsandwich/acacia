@@ -7,7 +7,7 @@ use std::{
 
 use super::metadata::BUNDLE_OWNER_FILE;
 
-pub(super) fn transaction_token() -> String {
+pub(crate) fn transaction_token() -> String {
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_nanos())
@@ -15,7 +15,7 @@ pub(super) fn transaction_token() -> String {
     format!("{}-{timestamp}", std::process::id())
 }
 
-pub(super) fn sibling_transaction_path(
+pub(crate) fn sibling_transaction_path(
     path: &Path,
     kind: &str,
     token: &str,
@@ -77,7 +77,7 @@ pub(super) fn remove_owned_directory(path: &Path, token: &str) -> Result<(), Str
     fs::remove_dir_all(path).map_err(|err| format!("remove bundle {}: {err}", path.display()))
 }
 
-pub(super) fn path_entry_exists(path: &Path) -> Result<bool, String> {
+pub(crate) fn path_entry_exists(path: &Path) -> Result<bool, String> {
     match fs::symlink_metadata(path) {
         Ok(_) => Ok(true),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(false),

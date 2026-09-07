@@ -20,14 +20,14 @@ use super::{
 /// resources) that needs no Developer ID and no keychain, so the whole pipeline
 /// is testable and locally runnable. A Developer ID is the same path with a
 /// different identity string, not a separate code path.
-pub(super) struct MacosPackageOptions<'a> {
+pub(crate) struct MacosPackageOptions<'a> {
     /// The codesign identity, e.g. `Developer ID Application: …`, or `-` for
     /// ad-hoc.
-    pub(super) signing_identity: &'a str,
+    pub(crate) signing_identity: &'a str,
     /// A `notarytool` keychain profile name. When present, the finished DMG is
     /// submitted for notarization and stapled; when absent, notarization is
     /// skipped with a message.
-    pub(super) notarize_profile: Option<&'a str>,
+    pub(crate) notarize_profile: Option<&'a str>,
 }
 
 impl MacosPackageOptions<'_> {
@@ -71,39 +71,7 @@ pub(super) fn package_macos_app(
     let signed_app = dmg_root.join(app_name);
     copy_dir_contents(app_dir, &signed_app)?;
 
-    // Sign inside-out: every Mach-O first, then the nested editor helper, then
-    // the outer bundle, so each container seals already-valid nested code.
-    let entitlements = package_root(root).join("engine.entitlements");
-    write_text_file(
-        &entitlements,
-        &acacia_scripting_build::macos::coreclr_hardened_runtime_entitlements_xml(),
-    )?;
-    let mut machos = Vec::new();
-    collect_macho_files(&signed_app, &mut machos)?;
-    // Deepest paths first keeps any nested code signed before its container.
-    machos.sort_by_key(|path| std::cmp::Reverse(path.components().count()));
-    for macho in &machos {
-        codesign(root, options, Some(&entitlements), macho)?;
-    }
-    let editor_helper_app = macos_editor_helper_app_path(&signed_app);
-    if !editor_helper_app.is_dir() {
-        return Err(format!(
-            "missing nested editor helper app: {}",
-            editor_helper_app.display()
-        ));
-    }
-    codesign(root, options, Some(&entitlements), &editor_helper_app)?;
-    codesign(root, options, Some(&entitlements), &signed_app)?;
-    run_status(
-        root,
-        "codesign",
-        &[
-            "--verify".to_string(),
-            "--deep".to_string(),
-            "--strict".to_string(),
-            signed_app.display().to_string(),
-        ],
-    )?;
+    sign_macos_app(root, &signed_app, options)?;
 
     // A drag-to-install `/Applications` affordance, the standard DMG layout.
     symlink_applications(&dmg_root.join("Applications"))?;
@@ -149,6 +117,49 @@ pub(super) fn package_macos_app(
 
     println!("signed app: {}", signed_app.display());
     Ok(dmg)
+}
+
+pub(crate) fn sign_macos_app(
+    root: &Path,
+    app: &Path,
+    options: &MacosPackageOptions,
+) -> Result<(), String> {
+    require_tool_in_path("codesign")?;
+    // Sign inside-out: every Mach-O first, then the nested editor helper, then
+    // the outer bundle, so each container seals already-valid nested code.
+    let entitlements = package_root(root).join("engine.entitlements");
+    write_text_file(
+        &entitlements,
+        &acacia_scripting_build::macos::coreclr_hardened_runtime_entitlements_xml(),
+    )?;
+    let mut machos = Vec::new();
+    collect_macho_files(app, &mut machos)?;
+    // Deepest paths first keeps any nested code signed before its container.
+    machos.sort_by_key(|path| std::cmp::Reverse(path.components().count()));
+    for macho in &machos {
+        codesign(root, options, Some(&entitlements), macho)?;
+    }
+    let editor_helper_app = macos_editor_helper_app_path(app);
+    if !editor_helper_app.is_dir() {
+        return Err(format!(
+            "missing nested editor helper app: {}",
+            editor_helper_app.display()
+        ));
+    }
+    codesign(root, options, Some(&entitlements), &editor_helper_app)?;
+    codesign(root, options, Some(&entitlements), app)?;
+    run_status(
+        root,
+        "codesign",
+        &[
+            "--verify".to_string(),
+            "--deep".to_string(),
+            "--strict".to_string(),
+            app.display().to_string(),
+        ],
+    )?;
+
+    Ok(())
 }
 
 /// Package a staged directory-tree bundle (Linux headed/CLI, or a headless CLI

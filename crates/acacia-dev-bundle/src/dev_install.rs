@@ -14,8 +14,6 @@ use crate::{
 mod activation;
 #[path = "dev_install/bundle_id.rs"]
 mod bundle_id;
-#[path = "dev_install/copy.rs"]
-mod copy;
 #[path = "dev_install/inventory.rs"]
 mod inventory;
 #[path = "dev_install/layout.rs"]
@@ -34,23 +32,38 @@ mod slot_install;
 mod slot_uninstall;
 
 use layout::BundleLayout;
+pub(crate) use ownership::{path_entry_exists, sibling_transaction_path, transaction_token};
+
+pub(crate) fn validate_outside_dev_slots(path: &Path) -> Result<(), String> {
+    for ancestor in path.ancestors() {
+        if ancestor
+            .file_name()
+            .is_some_and(|name| name == layout::BUNDLES_DIRECTORY)
+            || (ancestor.is_dir()
+                && path_entry_exists(&ancestor.join(metadata::BUNDLE_OWNER_FILE))?)
+        {
+            return Err(format!(
+                "normal installation cannot modify a development slot: {}",
+                path.display()
+            ));
+        }
+    }
+    Ok(())
+}
 use named_options::{
     BundleInstallOptions, BundleListOptions, BundleUninstallOptions, BundleUseOptions,
 };
 
-pub fn cmd_bundle(mut args: Vec<String>) -> Result<(), String> {
+pub(crate) fn cmd_dev_bundle(mut args: Vec<String>) -> Result<(), String> {
     while args.first().is_some_and(|arg| arg == "--") {
         args.remove(0);
     }
     let Some(command) = args.first().cloned() else {
-        return crate::cmd_build_bundle(args);
+        print_bundle_help();
+        return Ok(());
     };
-    if command.starts_with('-') && !matches!(command.as_str(), "-h" | "--help") {
-        return crate::cmd_build_bundle(args);
-    }
     args.remove(0);
     match command.as_str() {
-        "build" => crate::cmd_build_bundle(args),
         "install" => cmd_bundle_install(args),
         "list" => cmd_bundle_list(args),
         "uninstall" => cmd_bundle_uninstall(args),
@@ -59,7 +72,7 @@ pub fn cmd_bundle(mut args: Vec<String>) -> Result<(), String> {
             print_bundle_help();
             Ok(())
         }
-        other => Err(format!("unknown bundle command '{other}'")),
+        other => Err(format!("unknown bundle dev command '{other}'")),
     }
 }
 
@@ -175,7 +188,7 @@ fn parse_prefix(value: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-fn canonicalize_available_path(path: &Path, label: &str) -> Result<PathBuf, String> {
+pub(crate) fn canonicalize_available_path(path: &Path, label: &str) -> Result<PathBuf, String> {
     if !path.is_absolute() {
         return Err(format!(
             "{label} must be an absolute path, got '{}'",
@@ -225,7 +238,7 @@ fn canonicalize_available_path(path: &Path, label: &str) -> Result<PathBuf, Stri
     Ok(canonical)
 }
 
-fn validate_managed_directory(path: &Path) -> Result<(), String> {
+pub(crate) fn validate_managed_directory(path: &Path) -> Result<(), String> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => Ok(()),
         Ok(_) => Err(format!(
@@ -249,7 +262,7 @@ fn validate_metadata_entry(path: &Path) -> Result<(), String> {
     }
 }
 
-fn validate_stable_prefix(prefix: &Path) -> Result<(), String> {
+pub(crate) fn validate_stable_prefix(prefix: &Path) -> Result<(), String> {
     let resolved = canonicalize_available_path(prefix, "install prefix")?;
     if resolved != prefix {
         return Err(format!(
@@ -262,19 +275,17 @@ fn validate_stable_prefix(prefix: &Path) -> Result<(), String> {
 }
 
 fn print_bundle_help() {
-    println!("Usage: just bundle [command] [arguments]");
+    println!("Usage: just bundle dev <command> [arguments]");
     println!();
-    println!("Default: build the full development bundle for this host.");
-    println!("Use just bundle --release to build release artifacts.");
+    println!("Manage named development slots and their command links.");
     println!();
     println!("Commands:");
-    println!("  build [profile-or-package]       Build and stage a bundle; defaults to full.");
     println!("  install <id> [selector]          Install a named slot; defaults to full.");
     println!("  use <id>                         Activate one installed slot.");
     println!("  list                             List installed slots.");
     println!("  uninstall <id>                   Remove one installed slot.");
     println!();
-    println!("Use just bundle <command> --help for options.");
+    println!("Use just bundle dev <command> --help for options.");
 }
 
 #[cfg(test)]

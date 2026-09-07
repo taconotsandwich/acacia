@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-pub(super) fn copy_path_following_file_links(
+pub(crate) fn copy_path_following_file_links(
     source: &Path,
     destination: &Path,
 ) -> Result<(), String> {

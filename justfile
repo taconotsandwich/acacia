@@ -26,7 +26,7 @@ coverage *args:
 bench *args:
     @cargo run --quiet -p acacia-dev -- bench "$@"
 
-# Build the full development bundle; --help lists build/install/use/list/uninstall.
+# Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 bundle *args:
     @cargo run --quiet -p acacia-dev -- bundle "$@"
 

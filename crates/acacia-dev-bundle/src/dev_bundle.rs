@@ -14,7 +14,7 @@ mod file_ops;
 #[path = "dev_bundle/options.rs"]
 mod options;
 #[path = "dev_bundle/package.rs"]
-mod package;
+pub(crate) mod package;
 #[path = "dev_bundle/plan.rs"]
 mod plan;
 #[path = "dev_bundle/platform.rs"]
@@ -397,7 +397,7 @@ fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static st
     packages
 }
 
-fn workspace_root() -> Result<PathBuf, String> {
+pub(crate) fn workspace_root() -> Result<PathBuf, String> {
     let mut dir = env::current_dir().map_err(|err| err.to_string())?;
     loop {
         let manifest = dir.join("Cargo.toml");
