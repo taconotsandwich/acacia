@@ -55,29 +55,21 @@ pub(super) struct BenchOptions {
 
 impl BenchOptions {
     pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
-        if args
-            .iter()
-            .any(|arg| matches!(arg.as_str(), "-h" | "--help"))
-        {
-            return Ok(Self {
-                set: "all".to_string(),
-                allowed_unavailable: BTreeSet::new(),
-                baseline: None,
-                regression_threshold: DEFAULT_REGRESSION_THRESHOLD,
-                spread_bound: DEFAULT_SPREAD_BOUND,
-                repeat: DEFAULT_REPEAT,
-                help: true,
-            });
-        }
         let clap_args = acacia_dev_bundle::prepare_clap_args(&args, BENCH_VALUE_OPTIONS);
         let parsed = acacia_dev_bundle::parse_clap::<BenchArgs>("bench", &clap_args)?;
-        if parsed.regression_threshold.is_some() && parsed.baseline != Some(BaselineMode::Compare) {
+        if !parsed.help
+            && parsed.regression_threshold.is_some()
+            && parsed.baseline != Some(BaselineMode::Compare)
+        {
             return Err("--regression-threshold requires --baseline compare".to_string());
         }
-        if parsed.spread_bound.is_some() && parsed.baseline != Some(BaselineMode::Compare) {
+        if !parsed.help
+            && parsed.spread_bound.is_some()
+            && parsed.baseline != Some(BaselineMode::Compare)
+        {
             return Err("--spread-bound requires --baseline compare".to_string());
         }
-        if parsed.repeat.is_some() && parsed.baseline.is_none() {
+        if !parsed.help && parsed.repeat.is_some() && parsed.baseline.is_none() {
             return Err("--repeat requires --baseline".to_string());
         }
         let mut sets = parsed.sets.into_iter();
@@ -129,21 +121,6 @@ fn parse_repeat(value: &str) -> Result<usize, String> {
         return Err(format!("expected an integer from 1 to {MAX_REPEAT}"));
     }
     Ok(repeat)
-}
-
-#[derive(Debug, Eq, PartialEq)]
-pub(super) enum SetSelection {
-    Help,
-    Set(String),
-}
-
-pub(super) fn parse_single_set(args: Vec<String>, command: &str) -> Result<SetSelection, String> {
-    match args.as_slice() {
-        [] => Ok(SetSelection::Set("all".to_string())),
-        [help] if matches!(help.as_str(), "-h" | "--help") => Ok(SetSelection::Help),
-        [set] if !set.starts_with('-') => Ok(SetSelection::Set(set.clone())),
-        _ => Err(format!("usage: just {command} [set]")),
-    }
 }
 
 fn allow_capability(capability: &str, allowed: &mut BTreeSet<String>) -> Result<(), String> {

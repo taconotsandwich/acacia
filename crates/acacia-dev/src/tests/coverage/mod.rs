@@ -10,11 +10,9 @@ fn parses_coverage_options() {
     assert!(!options.run_dotnet);
     assert!(options.emit_html);
     assert!(!options.open_html);
-    assert!(CoverageOptions::parse(vec!["help".into()]).unwrap().help);
+    assert!(CoverageOptions::parse(vec!["--help".into()]).unwrap().help);
 
-    let both = CoverageOptions::parse(vec!["--rust-only".into(), "--dotnet-only".into()]).unwrap();
-    assert!(!both.run_rust);
-    assert!(!both.run_dotnet);
+    assert!(CoverageOptions::parse(vec!["--rust-only".into(), "--dotnet-only".into()]).is_err());
 }
 
 #[test]
@@ -32,8 +30,22 @@ fn coverage_package_option_requires_value() {
         error,
         "coverage: a value is required for '--package <RUST_PACKAGE>' but none was supplied"
     );
-    assert!(CoverageOptions::parse(vec!["--package=acacia-node".into()]).is_err());
-    assert!(CoverageOptions::parse(vec!["-pacacia-node".into()]).is_err());
+    for args in [
+        vec!["--package=acacia-node".into()],
+        vec!["-pacacia-node".into()],
+        vec!["--package".into(), "acacia-node".into()],
+    ] {
+        let options = CoverageOptions::parse(args).unwrap();
+        assert_eq!(options.rust_package.as_deref(), Some("acacia-node"));
+    }
+}
+
+#[test]
+fn coverage_rejects_rust_options_in_dotnet_only_runs() {
+    for option in ["--html", "--open", "--package=acacia-node"] {
+        let result = CoverageOptions::parse(vec!["--dotnet-only".into(), option.into()]);
+        assert!(result.is_err(), "accepted ignored option {option}");
+    }
 }
 
 #[test]

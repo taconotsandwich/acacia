@@ -13,7 +13,7 @@ mod registry;
 #[path = "bench/runner.rs"]
 mod runner;
 
-use options::{BenchOptions, SetSelection};
+use options::BenchOptions;
 use registry::BenchmarkRegistry;
 
 pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
@@ -69,10 +69,12 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
 }
 
 pub(super) fn list(args: Vec<String>) -> Result<(), String> {
-    let SetSelection::Set(set) = options::parse_single_set(args, "bench-list")? else {
+    let options = crate::SelectionOptions::parse("bench-list", &args)?;
+    if options.help {
         print_bench_list_help();
         return Ok(());
-    };
+    }
+    let set = options.selection;
     let root = super::workspace_root()?;
     let registry = BenchmarkRegistry::load(&root)?;
     let selection = registry.select(&set)?;

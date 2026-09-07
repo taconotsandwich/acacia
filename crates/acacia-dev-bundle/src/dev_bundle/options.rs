@@ -64,17 +64,10 @@ impl BuildBundleOptions {
         let selector = selectors.next();
         if let Some(unexpected) = selectors.next() {
             return Err(format!(
-                "build accepts exactly one selector; unexpected '{unexpected}'"
+                "build accepts at most one selector; unexpected '{unexpected}'"
             ));
         }
-        let selector = if !parsed.help {
-            selector.ok_or_else(|| {
-                "missing build selector; usage: just bundle build <profile-or-package> [-- <options>]"
-                    .to_string()
-            })?
-        } else {
-            selector.unwrap_or_default()
-        };
+        let selector = selector.unwrap_or_else(|| "full".to_string());
         Ok(Self {
             clean: parsed.clean,
             release: parsed.release || parsed.package,
@@ -89,7 +82,9 @@ impl BuildBundleOptions {
 }
 
 pub(super) fn print_build_bundle_help() {
-    println!("Usage: just bundle build <profile-or-package> [-- <options>]");
+    println!("Usage: just bundle build [profile-or-package] [options]");
+    println!();
+    println!("Default: full profile, development artifacts, detected host platform.");
     println!();
     println!("Resolves an exact profile first, then an exact engine package.");
     println!("Package selectors must use their canonical acacia- prefix.");

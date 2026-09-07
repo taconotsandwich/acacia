@@ -4,7 +4,7 @@ fn parses_actions_options() {
     assert!(options.coverage);
     assert!(options.json);
 
-    let help = ActionOptions::parse(vec!["help".into()]).unwrap();
+    let help = ActionOptions::parse(vec!["--help".into()]).unwrap();
     assert!(help.help);
 
     let error = ActionOptions::parse(vec!["--bad".into()]).unwrap_err();
@@ -85,7 +85,8 @@ fn compact_tier_catalog_lists_metadata_without_expanding_steps() {
     assert!(catalog.contains("fast"));
     assert!(catalog.contains("gpu-software"));
     assert!(catalog.contains("windows"));
-    assert!(catalog.contains("Windows platform aggregate driven through a configured target-device runner"));
+    assert!(catalog
+        .contains("Windows platform aggregate driven through a configured target-device runner"));
     assert!(catalog.contains("Baseline formatting, lint, unit, and binding checks"));
     assert!(!catalog.contains("all-strict"));
     assert!(!catalog.contains("android"));
@@ -298,10 +299,7 @@ fn compact_successful_summary_prints_only_the_final_log_directory() {
     assert!(!output.contains("focused check"));
     assert!(!output.contains("stdout.log"));
     assert!(!output.contains("summary:"));
-    assert_eq!(
-        summary.to_json()["steps"][0]["optionalCapability"],
-        false
-    );
+    assert_eq!(summary.to_json()["steps"][0]["optionalCapability"], false);
 }
 
 #[test]

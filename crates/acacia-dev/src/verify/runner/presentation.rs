@@ -4,24 +4,30 @@ use super::super::{
 };
 
 pub(crate) fn format_tier_catalog() -> String {
-    let tiers = VerifyTier::ALL
+    format_tiers(true)
+}
+
+fn format_tiers(include_step_counts: bool) -> String {
+    let name_width = VerifyTier::ALL
         .iter()
-        .copied()
-        .map(|tier| (tier, tier.steps().len()))
-        .filter(|(_, step_count)| *step_count > 0)
-        .collect::<Vec<_>>();
-    let name_width = tiers
-        .iter()
-        .map(|(tier, _)| tier.name().len())
+        .map(|tier| tier.name().len())
         .max()
         .unwrap_or_default();
     let mut output = String::from("Tiers:\n");
-    for (tier, count) in tiers {
-        let noun = if count == 1 { "step " } else { "steps" };
+    for tier in VerifyTier::ALL {
+        let step_count = if include_step_counts {
+            let count = tier.steps().len();
+            if count == 0 {
+                continue;
+            }
+            let noun = if count == 1 { "step " } else { "steps" };
+            format!("{count:>2} {noun}  ")
+        } else {
+            String::new()
+        };
         output.push_str(&format!(
-            "  {:name_width$}  {:>2} {noun}  {}\n",
+            "  {:name_width$}  {step_count}{}\n",
             tier.name(),
-            count,
             tier.description()
         ));
     }
@@ -30,17 +36,17 @@ pub(crate) fn format_tier_catalog() -> String {
 
 pub(crate) fn format_check_help() -> String {
     let mut output = String::from(
-        "Usage: just check [tier] [-- <options>]\n\nDefault tier: fast\n\nOptions passed after --:\n  --only <text>      Include matching step IDs\n  --skip <text>      Exclude matching step IDs\n  --timeout <secs>   Override every step timeout\n  --jobs <count>     Cap on concurrently running steps (default: automatic)\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --all              Re-run every step and refresh the cache\n  --no-cache         Ignore the same-tree resume cache\n  --no-prewarm       Skip the compile prewarm phase\n  --log-dir <path>   Store logs in a custom directory\n\n",
+        "Usage: just check [tier] [options]\n\nDefault tier: fast\n\nOptions:\n  --only <text>      Include matching step IDs\n  --skip <text>      Exclude matching step IDs\n  --timeout <secs>   Override every step timeout\n  --jobs <count>     Cap on concurrently running steps (default: automatic)\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --all              Re-run every step and refresh the cache\n  --no-cache         Ignore the same-tree resume cache\n  --no-prewarm       Skip the compile prewarm phase\n  --log-dir <path>   Store logs in a custom directory\n  -h, --help         Show this help\n\n",
     );
-    output.push_str(&format_tier_catalog());
+    output.push_str(&format_tiers(false));
     output
 }
 
 pub(crate) fn format_plan_help() -> String {
     let mut output = String::from(
-        "Usage: just plan [tier] [-- <filters>]\n\nDefault tier: fast\n\nFilters passed after --:\n  --only <text>      Include matching step IDs\n  --skip <text>      Exclude matching step IDs\n  --timeout <secs>   Override every step timeout\n  --jobs <count>     Cap on concurrently running steps (default: automatic)\n  --json             Emit machine-readable output\n\n",
+        "Usage: just plan [tier] [options]\n\nDefault tier: fast\n\nOptions:\n  --only <text>      Include matching step IDs\n  --skip <text>      Exclude matching step IDs\n  --timeout <secs>   Override every step timeout\n  --jobs <count>     Cap on concurrently running steps (default: automatic)\n  --json             Emit machine-readable output\n  -h, --help         Show this help\n\n",
     );
-    output.push_str(&format_tier_catalog());
+    output.push_str(&format_tiers(false));
     output
 }
 

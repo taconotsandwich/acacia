@@ -109,18 +109,18 @@ fn repeat_requires_a_baseline_and_is_bounded() {
 }
 
 #[test]
-fn help_flags_short_circuit_benchmark_parsing() {
+fn help_flags_preserve_argument_validation() {
     for flag in ["-h", "--help"] {
-        let options = BenchOptions::parse(strings(["--bogus", flag]))
-            .expect("help must short-circuit invalid arguments");
+        assert!(BenchOptions::parse(strings(["--bogus", flag])).is_err());
+        assert!(BenchOptions::parse(strings(["--baseline", flag])).is_err());
+        let options = BenchOptions::parse(strings([flag])).unwrap();
         assert!(options.help);
         assert_eq!(options.baseline, None);
         assert_eq!(options.regression_threshold, 5.0);
         assert_eq!(options.spread_bound, 15.0);
         assert_eq!(options.repeat, 1);
-        assert_eq!(
-            parse_single_set(strings([flag]), "bench-list").unwrap(),
-            SetSelection::Help
-        );
+        let options = crate::SelectionOptions::parse("bench-list", &strings([flag])).unwrap();
+        assert!(options.help);
+        assert_eq!(options.selection, "all");
     }
 }

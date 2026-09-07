@@ -1,17 +1,26 @@
 use super::*;
 
 #[test]
-fn requires_exactly_one_selector() {
-    let err = BuildBundleOptions::parse(Vec::new()).unwrap_err();
+fn defaults_to_full_development_bundle() {
+    let options = BuildBundleOptions::parse(Vec::new()).unwrap();
 
-    assert!(err.contains("missing build selector"));
+    assert_eq!(options.selector, "full");
+    assert!(!options.clean);
+    assert!(!options.release);
+    assert!(!options.package);
+    assert!(!options.help);
+    assert_eq!(options.target_platform, None);
+
+    let release = BuildBundleOptions::parse(vec!["--release".to_string()]).unwrap();
+    assert_eq!(release.selector, "full");
+    assert!(release.release);
 }
 
 #[test]
 fn rejects_multiple_selectors_with_public_command_name() {
     let err = BuildBundleOptions::parse(vec!["full".to_string(), "ui".to_string()]).unwrap_err();
 
-    assert!(err.contains("build accepts exactly one selector"));
+    assert!(err.contains("build accepts at most one selector"));
     assert!(!err.contains("build-bundle"));
 }
 

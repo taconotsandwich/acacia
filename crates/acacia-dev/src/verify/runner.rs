@@ -94,6 +94,14 @@ fn run_with_output(
         VerifyMode::Check => VerifyOptions::parse(args)?,
         VerifyMode::Plan => VerifyOptions::parse_plan(args)?,
     };
+    if options.help {
+        let help = match mode {
+            VerifyMode::Check => format_check_help(),
+            VerifyMode::Plan => format_plan_help(),
+        };
+        write!(output, "{help}").map_err(|error| format!("write verifier help: {error}"))?;
+        return Ok(());
+    }
     let root = match root_override {
         Some(root) => root.to_path_buf(),
         None => match workspace_root() {
@@ -127,15 +135,6 @@ fn run_with_output(
             reason,
         );
     }
-    if options.help {
-        let help = match mode {
-            VerifyMode::Check => format_check_help(),
-            VerifyMode::Plan => format_plan_help(),
-        };
-        write!(output, "{help}").map_err(|error| format!("write verifier help: {error}"))?;
-        return Ok(());
-    }
-
     let catalog_steps = options.tier.steps();
     let steps = match select_steps(&catalog_steps, &options.only, &options.skip) {
         Ok(steps) => steps,

@@ -170,12 +170,8 @@ impl BundleInstallOptions {
             });
         }
         let id = id.ok_or_else(|| "bundle install requires an id".to_string())?;
-        let selector =
-            selector.ok_or_else(|| "bundle install requires a build selector".to_string())?;
         let build_flags = forwarded_build_args(&args);
-        let mut build_args = Vec::with_capacity(build_flags.len() + 1);
-        build_args.push(selector);
-        build_args.extend(build_flags);
+        let build_args = selector.into_iter().chain(build_flags).collect();
         Ok(Self {
             id,
             prefix: parsed.prefix,
@@ -200,9 +196,10 @@ impl BundleInstallOptions {
 }
 
 pub(super) fn print_bundle_install_help() {
-    println!("Usage: just bundle install <id> <profile-or-package> [-- <options>]");
+    println!("Usage: just bundle install <id> [profile-or-package] [options]");
     println!();
     println!("Build and install a named Acacia development bundle for the host platform.");
+    println!("The profile defaults to full; only the installation id is required.");
     println!(
         "Installing an inactive id does not activate it; reinstalling an id upgrades that slot."
     );
@@ -216,19 +213,19 @@ pub(super) fn print_bundle_install_help() {
 }
 
 pub(super) fn print_bundle_use_help() {
-    println!("Usage: just bundle use <id> [-- --prefix <absolute-path>]");
+    println!("Usage: just bundle use <id> [--prefix <absolute-path>]");
     println!();
     println!("Atomically point Acacia development commands at an installed bundle.");
 }
 
 pub(super) fn print_bundle_list_help() {
-    println!("Usage: just bundle list [-- --prefix <absolute-path>]");
+    println!("Usage: just bundle list [--prefix <absolute-path>]");
     println!();
     println!("List installed bundles in deterministic id order; * marks the active bundle.");
 }
 
 pub(super) fn print_bundle_uninstall_help() {
-    println!("Usage: just bundle uninstall <id> [-- --prefix <absolute-path>]");
+    println!("Usage: just bundle uninstall <id> [--prefix <absolute-path>]");
     println!();
     println!(
         "Remove one owned bundle slot. Removing the active slot also clears its command links."

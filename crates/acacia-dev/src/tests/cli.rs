@@ -146,8 +146,14 @@ fn rejects_bad_verify_runner_options() {
     );
 
     let tier_error = VerifyOptions::parse(vec!["bogus".into()]).unwrap_err();
-    assert!(tier_error.contains("unknown check tier 'bogus'"), "{tier_error}");
-    assert!(tier_error.contains("mac, linux, windows, or all"), "{tier_error}");
+    assert!(
+        tier_error.contains("unknown check tier 'bogus'"),
+        "{tier_error}"
+    );
+    assert!(
+        tier_error.contains("mac, linux, windows, or all"),
+        "{tier_error}"
+    );
     assert!(!tier_error.contains("Usage:"), "{tier_error}");
     assert!(VerifyOptions::parse(vec!["--help".into(), "--bogus".into()]).is_err());
 }
@@ -182,8 +188,15 @@ fn parses_editor_build_plan_options() {
     ])
     .unwrap();
     assert_eq!(trimmed.engine_profile, "2d");
-    assert_eq!(trimmed.manifest_out, Some(PathBuf::from("target/plan.json")));
-    assert!(EditorBuildPlanOptions::parse(vec!["help".into()]).unwrap().help);
+    assert_eq!(
+        trimmed.manifest_out,
+        Some(PathBuf::from("target/plan.json"))
+    );
+    assert!(
+        EditorBuildPlanOptions::parse(vec!["--help".into()])
+            .unwrap()
+            .help
+    );
 
     let empty = EditorBuildPlanOptions::parse(vec!["--engine-profile= ".into()]).unwrap_err();
     assert!(empty.contains("--engine-profile requires a non-empty value"));
@@ -210,9 +223,11 @@ fn parses_engine_package_sync_options() {
     let last_write =
         EnginePackageSyncOptions::parse(vec!["--check".into(), "--write".into()]).unwrap();
     assert!(last_write.write);
-    assert!(EnginePackageSyncOptions::parse(vec!["help".into()])
-        .unwrap()
-        .help);
+    assert!(
+        EnginePackageSyncOptions::parse(vec!["--help".into()])
+            .unwrap()
+            .help
+    );
     assert!(EnginePackageSyncOptions::parse(vec!["--bogus".into()]).is_err());
 }
 
@@ -304,11 +319,9 @@ fn editor_build_plan_resolves_explicit_editor_package_lists() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let profile_root = editor_build_profile_root(&workspace);
 
-    let plan = resolve_editor_build_plan(
-        &profile_root,
-        "acacia-editor,acacia-rendering2d,acacia-ui",
-    )
-        .unwrap();
+    let plan =
+        resolve_editor_build_plan(&profile_root, "acacia-editor,acacia-rendering2d,acacia-ui")
+            .unwrap();
 
     assert_eq!(plan.source, "custom");
     assert_eq!(plan.mode, "custom");

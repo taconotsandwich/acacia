@@ -39,10 +39,15 @@ use named_options::{
 };
 
 pub fn cmd_bundle(mut args: Vec<String>) -> Result<(), String> {
+    while args.first().is_some_and(|arg| arg == "--") {
+        args.remove(0);
+    }
     let Some(command) = args.first().cloned() else {
-        print_bundle_help();
-        return Ok(());
+        return crate::cmd_build_bundle(args);
     };
+    if command.starts_with('-') && !matches!(command.as_str(), "-h" | "--help") {
+        return crate::cmd_build_bundle(args);
+    }
     args.remove(0);
     match command.as_str() {
         "build" => crate::cmd_build_bundle(args),
@@ -257,14 +262,19 @@ fn validate_stable_prefix(prefix: &Path) -> Result<(), String> {
 }
 
 fn print_bundle_help() {
-    println!("Usage: just bundle <command> [arguments]");
+    println!("Usage: just bundle [command] [arguments]");
+    println!();
+    println!("Default: build the full development bundle for this host.");
+    println!("Use just bundle --release to build release artifacts.");
     println!();
     println!("Commands:");
-    println!("  build <profile-or-package>       Build and stage a bundle.");
-    println!("  install <id> <selector>          Build and install a named slot.");
+    println!("  build [profile-or-package]       Build and stage a bundle; defaults to full.");
+    println!("  install <id> [selector]          Install a named slot; defaults to full.");
     println!("  use <id>                         Activate one installed slot.");
     println!("  list                             List installed slots.");
     println!("  uninstall <id>                   Remove one installed slot.");
+    println!();
+    println!("Use just bundle <command> --help for options.");
 }
 
 #[cfg(test)]

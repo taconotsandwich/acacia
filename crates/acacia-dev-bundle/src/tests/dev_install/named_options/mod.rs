@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn install_requires_id_and_selector_and_forwards_only_build_options() {
+fn install_requires_id_and_forwards_only_build_options() {
     let options = BundleInstallOptions::parse(vec![
         "nightly".into(),
         "acacia-ui".into(),
@@ -18,7 +18,10 @@ fn install_requires_id_and_selector_and_forwards_only_build_options() {
         options.build_args,
         ["acacia-ui", "--release", "--target-platform=ubuntu"]
     );
-    assert!(BundleInstallOptions::parse(vec!["nightly".into()]).is_err());
+    let default = BundleInstallOptions::parse(vec!["nightly".into(), "--release".into()]).unwrap();
+    assert_eq!(default.id.as_str(), "nightly");
+    assert_eq!(default.build_args, ["--release"]);
+    assert!(BundleInstallOptions::parse(Vec::new()).is_err());
     assert!(BundleInstallOptions::parse(vec!["Nightly".into(), "core".into()]).is_err());
 }
 

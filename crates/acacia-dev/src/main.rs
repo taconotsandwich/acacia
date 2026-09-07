@@ -123,29 +123,25 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     }
 }
 
-fn prepare_help_alias_args(
-    command: &str,
-    args: &[String],
-    value_options: &[&str],
-) -> Result<Vec<String>, String> {
-    let mut args_to_check = args.iter();
-    while let Some(arg) = args_to_check.next() {
-        if value_options.contains(&arg.as_str()) {
-            args_to_check.next();
-        } else if arg == "--" {
-            return Err(format!("unknown {command} option '--'"));
-        }
+#[derive(Debug, clap::Parser)]
+#[command(
+    disable_help_flag = true,
+    disable_version_flag = true,
+    args_override_self = true,
+    color = clap::ColorChoice::Never
+)]
+pub(crate) struct SelectionOptions {
+    #[arg(default_value = "all")]
+    pub(crate) selection: String,
+    #[arg(long)]
+    pub(crate) help: bool,
+}
+
+impl SelectionOptions {
+    pub(crate) fn parse(command: &str, args: &[String]) -> Result<Self, String> {
+        let clap_args = acacia_dev_bundle::prepare_clap_args(args, &[]);
+        acacia_dev_bundle::parse_clap(command, &clap_args)
     }
-    Ok(acacia_dev_bundle::prepare_clap_args(args, value_options)
-        .into_iter()
-        .map(|arg| {
-            if arg == "help" {
-                "--help".to_string()
-            } else {
-                arg
-            }
-        })
-        .collect())
 }
 
 fn workspace_root() -> Result<PathBuf, String> {
@@ -422,7 +418,7 @@ struct ActionOptions {
 
 impl ActionOptions {
     fn parse(args: Vec<String>) -> Result<Self, String> {
-        let clap_args = prepare_help_alias_args("actions", &args, &[])?;
+        let clap_args = acacia_dev_bundle::prepare_clap_args(&args, &[]);
         acacia_dev_bundle::parse_clap("actions", &clap_args)
     }
 }

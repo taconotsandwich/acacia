@@ -70,7 +70,7 @@ struct CoverageOptions {
     help: bool,
     #[arg(long)]
     rust_only: bool,
-    #[arg(long)]
+    #[arg(long, conflicts_with_all = ["rust_only", "rust_package", "emit_html", "open_html"])]
     dotnet_only: bool,
 }
 
@@ -92,8 +92,7 @@ impl Default for CoverageOptions {
 
 impl CoverageOptions {
     fn parse(args: Vec<String>) -> Result<Self, String> {
-        reject_attached_coverage_package_values(&args)?;
-        let clap_args = crate::prepare_help_alias_args("coverage", &args, COVERAGE_VALUE_OPTIONS)?;
+        let clap_args = acacia_dev_bundle::prepare_clap_args(&args, COVERAGE_VALUE_OPTIONS);
         let mut options = acacia_dev_bundle::parse_clap::<Self>("coverage", &clap_args)?;
         options.run_rust = !options.dotnet_only;
         options.run_dotnet = !options.rust_only;
@@ -116,18 +115,6 @@ impl CoverageOptions {
         }
         Ok(options)
     }
-}
-
-fn reject_attached_coverage_package_values(args: &[String]) -> Result<(), String> {
-    let mut args = args.iter();
-    while let Some(arg) = args.next() {
-        if COVERAGE_VALUE_OPTIONS.contains(&arg.as_str()) {
-            args.next();
-        } else if arg.starts_with("--package=") || (arg.starts_with("-p") && arg != "-p") {
-            return Err(format!("unknown coverage option '{arg}'"));
-        }
-    }
-    Ok(())
 }
 
 fn print_coverage_help() {

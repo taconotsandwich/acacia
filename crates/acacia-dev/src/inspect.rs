@@ -24,26 +24,18 @@ const INSPECT_TIMEOUT: Duration = Duration::from_secs(15);
 const INSPECT_USAGE: &str =
     "just inspect [all|core|2d-minimal|3d-minimal|rust-minimal|nostd-minimal]";
 
-#[derive(Debug, Eq, PartialEq)]
-enum InspectRequest {
-    Help,
-    Run(String),
-}
-
 pub(super) fn inspect(
     args: Vec<String>,
     software_adapter_policy: GraphicsSoftwareAdapterPolicy,
     import_fixture_worker: Option<&Path>,
 ) -> Result<(), String> {
-    let selector = match parse_inspect_request(&args)? {
-        InspectRequest::Help => {
-            print_inspect_help();
-            return Ok(());
-        }
-        InspectRequest::Run(selector) => selector,
-    };
+    let options = crate::SelectionOptions::parse("inspect", &args)?;
+    if options.help {
+        print_inspect_help();
+        return Ok(());
+    }
     let presets = bundled_template_presets().map_err(|err| err.to_string())?;
-    let ids = select_ids(&selector, &presets)?;
+    let ids = select_ids(&options.selection, &presets)?;
     let executable = std::env::current_exe().map_err(|err| err.to_string())?;
     let mut failures = Vec::new();
 
@@ -72,15 +64,6 @@ pub(super) fn inspect(
         Ok(())
     } else {
         Err(format!("sample inspection failed: {}", failures.join(", ")))
-    }
-}
-
-fn parse_inspect_request(args: &[String]) -> Result<InspectRequest, String> {
-    match args {
-        [] => Ok(InspectRequest::Run("all".to_string())),
-        [help] if matches!(help.as_str(), "-h" | "--help") => Ok(InspectRequest::Help),
-        [selector] => Ok(InspectRequest::Run(selector.clone())),
-        _ => Err(format!("usage: {INSPECT_USAGE}")),
     }
 }
 

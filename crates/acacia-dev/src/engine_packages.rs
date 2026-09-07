@@ -10,14 +10,21 @@ use serde_json::json;
 use super::workspace_root;
 
 pub(crate) fn engine_package_report(args: Vec<String>) -> Result<(), String> {
-    let Some(json) = parse_json_only_command("engine-package-report", args)? else {
+    let clap_args = acacia_dev_bundle::prepare_clap_args(&args, &[]);
+    let options: EnginePackageReportOptions =
+        acacia_dev_bundle::parse_clap("engine-package-report", &clap_args)?;
+    if options.help {
+        println!("Usage: just engine-package-report [options]");
+        println!();
+        println!("  --json      output machine-readable report");
+        println!("  -h, --help  show this help");
         return Ok(());
-    };
+    }
     let root = workspace_root()?;
     let reports = engine_package_contract_report(&root)?;
     let ok = reports.iter().all(|report| report.mismatches.is_empty());
 
-    if json {
+    if options.json {
         println!(
             "{}",
             json!({
@@ -55,21 +62,18 @@ pub(crate) fn engine_package_report(args: Vec<String>) -> Result<(), String> {
     }
 }
 
-fn parse_json_only_command(name: &str, args: Vec<String>) -> Result<Option<bool>, String> {
-    let mut json = false;
-    for arg in args {
-        match arg.as_str() {
-            "--json" => json = true,
-            "help" | "-h" | "--help" => {
-                println!("just {name}");
-                println!();
-                println!("  --json  output machine-readable report");
-                return Ok(None);
-            }
-            other => return Err(format!("unknown {name} option '{other}'")),
-        }
-    }
-    Ok(Some(json))
+#[derive(Debug, clap::Parser)]
+#[command(
+    disable_help_flag = true,
+    disable_version_flag = true,
+    args_override_self = true,
+    color = clap::ColorChoice::Never
+)]
+struct EnginePackageReportOptions {
+    #[arg(long)]
+    json: bool,
+    #[arg(long)]
+    help: bool,
 }
 
 pub(crate) fn engine_package_sync(args: Vec<String>) -> Result<(), String> {
@@ -123,7 +127,10 @@ pub(crate) fn engine_package_sync(args: Vec<String>) -> Result<(), String> {
     } else if options.write {
         Err("engine package feature sync wrote changes but drift remains".to_string())
     } else {
-        Err("engine package feature drift detected; run just engine-package-sync-write".to_string())
+        Err(
+            "engine package feature drift detected; run just engine-package-sync --write"
+                .to_string(),
+        )
     }
 }
 
@@ -156,7 +163,7 @@ pub(crate) struct EnginePackageSyncOptions {
 
 impl EnginePackageSyncOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let clap_args = crate::prepare_help_alias_args("engine-package-sync", &args, &[])?;
+        let clap_args = acacia_dev_bundle::prepare_clap_args(&args, &[]);
         let mut options = acacia_dev_bundle::parse_clap::<Self>("engine-package-sync", &clap_args)?;
         options.write &= !options.check;
         Ok(options)
@@ -235,7 +242,9 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
 }
 
 fn print_editor_build_plan_help() {
-    println!("just editor-build-plan");
+    println!("Usage: just editor-build-plan [options]");
+    println!();
+    println!("Default: full editor profile, JSON output.");
     println!();
     println!("  --engine-profile <profile|path>           bundled profile id or TOML profile path");
     println!("  --manifest-out <path>                     write editor-package-build.json");
@@ -266,11 +275,8 @@ pub(crate) struct EditorBuildPlanOptions {
 
 impl EditorBuildPlanOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let clap_args = crate::prepare_help_alias_args(
-            "editor-build-plan",
-            &args,
-            EDITOR_BUILD_PLAN_VALUE_OPTIONS,
-        )?;
+        let clap_args =
+            acacia_dev_bundle::prepare_clap_args(&args, EDITOR_BUILD_PLAN_VALUE_OPTIONS);
         acacia_dev_bundle::parse_clap("editor-build-plan", &clap_args)
     }
 }

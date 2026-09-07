@@ -318,7 +318,7 @@ fn changed_verifier_source_blocks_plan_json_before_catalog_output() {
 }
 
 #[test]
-fn stale_verifier_cannot_print_help_before_identity_failure() {
+fn stale_verifier_can_still_show_usage() {
     let temp = tempfile::tempdir().unwrap();
     write_compiled_verifier_tree(temp.path());
     std::fs::write(
@@ -336,11 +336,10 @@ fn stale_verifier_cannot_print_help_before_identity_failure() {
         &mut output,
     );
 
-    assert!(result.is_err());
+    assert!(result.is_ok(), "{result:?}");
     let text = String::from_utf8(output).unwrap();
-    assert!(!text.contains("Usage:"), "{text}");
-    let json: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
-    assert_eq!(json["steps"][0]["id"], "verify.implementation-identity");
+    assert!(text.starts_with("Usage: just check"), "{text}");
+    assert!(text.contains("Default tier: fast"), "{text}");
 }
 
 #[test]
@@ -476,8 +475,8 @@ fn collect_acceptance_production_rust_sources(
         }
         let file_name = path.file_name().and_then(std::ffi::OsStr::to_str);
         let file_stem = path.file_stem().and_then(std::ffi::OsStr::to_str);
-        let test_only = file_name == Some("tests.rs")
-            || file_stem.is_some_and(|stem| stem.ends_with("_tests"));
+        let test_only =
+            file_name == Some("tests.rs") || file_stem.is_some_and(|stem| stem.ends_with("_tests"));
         if !test_only {
             output.insert(relative.to_path_buf());
         }

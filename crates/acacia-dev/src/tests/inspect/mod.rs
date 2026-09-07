@@ -47,10 +47,13 @@ fn all_selects_catalog_order() {
 #[test]
 fn help_flags_do_not_start_inspection() {
     for flag in ["-h", "--help"] {
-        assert_eq!(
-            parse_inspect_request(&[flag.to_string()]).unwrap(),
-            InspectRequest::Help
-        );
+        let options = crate::SelectionOptions::parse("inspect", &[flag.into()]).unwrap();
+        assert!(options.help);
+        assert_eq!(options.selection, "all");
+        let options =
+            crate::SelectionOptions::parse("inspect", &["core".into(), flag.into()]).unwrap();
+        assert!(options.help);
+        assert_eq!(options.selection, "core");
     }
 }
 

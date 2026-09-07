@@ -7,7 +7,7 @@ use std::{
 use clap::ValueEnum;
 use toml_edit::DocumentMut;
 
-use crate::{prepare_help_alias_args, process_helpers::exit_status_label, workspace_root};
+use crate::{process_helpers::exit_status_label, workspace_root};
 
 const PROJECT_DIR: &str = "project";
 const STAGED_DIR: &str = "staged";
@@ -35,7 +35,7 @@ struct ProbeOptions {
 }
 
 pub(super) fn nostd_host_probe(args: Vec<String>) -> Result<(), String> {
-    let clap_args = prepare_help_alias_args("nostd-host-probe", &args, &["--out"])?;
+    let clap_args = acacia_dev_bundle::prepare_clap_args(&args, &["--out"]);
     let options: ProbeOptions = acacia_dev_bundle::parse_clap("nostd-host-probe", &clap_args)?;
     if options.help {
         print_help();
