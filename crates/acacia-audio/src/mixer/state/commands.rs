@@ -3,6 +3,7 @@ use crate::command::{AudioCommand, VoiceStart};
 use crate::mixer::reclaim::Reclaim;
 use crate::mixer::voice_table::{ScheduledVoice, TableInsert};
 use crate::voice::fade::FadeState;
+use crate::PlaybackState;
 
 const MIN_PITCH: f32 = 1.0 / 16.0;
 
@@ -14,6 +15,7 @@ impl MixerEngine {
         }
         if self.command_exceeds_render_limits(&command) {
             self.diagnostics.reject_voice();
+            command.report_retired(PlaybackState::Rejected, self.clock.current_samples());
             self.reclaimer.defer(Reclaim::Command(command));
             return Ok(());
         }
@@ -56,6 +58,9 @@ impl MixerEngine {
                     Ok(stream) => stream,
                     Err(stream) => {
                         self.diagnostics.reject_voice();
+                        if let Some(monitor) = &start.monitor {
+                            monitor.update(PlaybackState::Rejected, self.clock.current_samples());
+                        }
                         self.reclaimer
                             .defer(Reclaim::Command(AudioCommand::PlayStream {
                                 voice_id,
@@ -78,29 +83,47 @@ impl MixerEngine {
                 self.start_voice_at(voice, start_at);
             }
             AudioCommand::StopVoice { voice_id, fade } => {
+                let sample = self.clock.current_samples();
                 if let Some(scheduled) = self.scheduled_voices.take(&voice_id) {
+                    scheduled.voice.report(PlaybackState::Stopped, sample);
                     self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
                 }
                 let duration = fade.duration_samples(self.output_sample_rate);
                 if duration == 0 {
                     if let Some(voice) = self.active_voices.take(&voice_id) {
+                        voice.report(PlaybackState::Stopped, sample);
                         self.reclaimer.defer(Reclaim::Voice(voice));
                     }
                 } else if let Some(voice) = self.active_voices.get_mut(&voice_id) {
                     voice.fade =
                         FadeState::new_transition(voice.fade.current, 0.0, duration, fade.shape);
                     voice.state = VoiceState::Stopping;
+                    voice.report(PlaybackState::Stopping, sample);
                 }
             }
             AudioCommand::PauseVoice { voice_id } => {
+                let sample = self.clock.current_samples();
                 if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.state = VoiceState::Paused;
+                    if voice.state != VoiceState::Stopping {
+                        voice.state = VoiceState::Paused;
+                        voice.report(PlaybackState::Paused, sample);
+                    }
                 }
             }
             AudioCommand::ResumeVoice { voice_id } => {
+                let sample = self.clock.current_samples();
+                let scheduled = self.scheduled_voices.get_mut(&voice_id).is_some();
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     if voice.state == VoiceState::Paused {
                         voice.state = VoiceState::Playing;
+                        voice.report(
+                            if scheduled {
+                                PlaybackState::Scheduled
+                            } else {
+                                PlaybackState::Playing
+                            },
+                            sample,
+                        );
                     }
                 }
             }
@@ -282,7 +305,7 @@ impl MixerEngine {
 
     pub(super) fn dispatch_scheduled_at(&mut self, current: u64) {
         while let Some(scheduled) = self.scheduled_voices.take_next_ready(current) {
-            self.insert_active(scheduled.voice);
+            self.insert_active(scheduled.voice, current);
         }
     }
 
@@ -320,6 +343,7 @@ impl MixerEngine {
         let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
         let volume = sanitize_volume(start.volume);
         ActiveVoice {
+            monitor: start.monitor,
             id,
             sample_source,
             clip_sample_rate,
@@ -348,11 +372,19 @@ impl MixerEngine {
         if let Some(dsp_sample) = start_at.filter(|sample| *sample > self.clock.current_samples()) {
             self.insert_scheduled(ScheduledVoice { dsp_sample, voice });
         } else {
-            self.insert_active(voice);
+            self.insert_active(voice, self.clock.current_samples());
         }
     }
 
-    fn insert_active(&mut self, voice: ActiveVoice) {
+    fn insert_active(&mut self, voice: ActiveVoice, sample: u64) {
+        voice.report(
+            if voice.state == VoiceState::Paused {
+                PlaybackState::Paused
+            } else {
+                PlaybackState::Playing
+            },
+            sample,
+        );
         for spatial in &mut self.spatial_voices {
             if spatial.voice == Some(voice.id) {
                 spatial.reset();
@@ -361,9 +393,11 @@ impl MixerEngine {
         match self.active_voices.insert(voice) {
             TableInsert::Inserted => {}
             TableInsert::Replaced(voice) | TableInsert::Evicted(voice) => {
+                voice.report(PlaybackState::Evicted, sample);
                 self.reclaimer.defer(Reclaim::Voice(voice));
             }
             TableInsert::Rejected(voice) => {
+                voice.report(PlaybackState::Rejected, sample);
                 self.diagnostics.reject_voice();
                 self.reclaimer.defer(Reclaim::Voice(voice));
             }
@@ -371,12 +405,16 @@ impl MixerEngine {
     }
 
     fn insert_scheduled(&mut self, scheduled: ScheduledVoice) {
+        let sample = self.clock.current_samples();
+        scheduled.voice.report(PlaybackState::Scheduled, sample);
         match self.scheduled_voices.insert(scheduled) {
             TableInsert::Inserted => {}
             TableInsert::Replaced(scheduled) | TableInsert::Evicted(scheduled) => {
+                scheduled.voice.report(PlaybackState::Evicted, sample);
                 self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
             }
             TableInsert::Rejected(scheduled) => {
+                scheduled.voice.report(PlaybackState::Rejected, sample);
                 self.diagnostics.reject_scheduled();
                 self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
             }

@@ -5,6 +5,9 @@ pub(super) fn drain_retired_runtime_commands(
 ) -> usize {
     let mut drained = 0;
     while let Ok(command) = receiver.try_recv() {
+        command
+            .command
+            .report_retired(crate::PlaybackState::Stopped, 0);
         drop(command);
         drained += 1;
     }
@@ -62,9 +65,10 @@ fn spawn_process_audio_reclaim_drainer(
     Ok(())
 }
 
-pub(super) fn drain_audio_reclaims(state: Option<acacia_ecs::Res<'_, AudioState>>) {
-    if let Some(state) = state {
+pub(super) fn drain_audio_reclaims(state: Option<acacia_ecs::ResMut<'_, AudioState>>) {
+    if let Some(mut state) = state {
         state.drain_reclaims();
+        state.reconcile_voices();
     }
 }
 

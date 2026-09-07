@@ -13,7 +13,7 @@ use resample::{convert_source_format_into, streaming_input_frames, ResampleSpec}
 enum VoiceRenderResult {
     Rendered {
         bus: BusId,
-        finished: bool,
+        finished: Option<usize>,
         underrun_frames: u64,
     },
     Finished,
@@ -123,8 +123,15 @@ impl MixerEngine {
                     .position(|bus| bus.id == voice.bus)
                     .unwrap_or(0);
                 if paused[bus_index] {
+                    voice.report(crate::PlaybackState::Paused, dispatch_sample);
                     continue;
                 }
+                let state = match voice.state {
+                    VoiceState::Paused => crate::PlaybackState::Paused,
+                    VoiceState::Stopping => crate::PlaybackState::Stopping,
+                    _ => crate::PlaybackState::Playing,
+                };
+                voice.report(state, dispatch_sample);
                 spatial_state.bind(voice.id);
                 render_voice_to_scratch(
                     voice,
@@ -142,8 +149,8 @@ impl MixerEngine {
                     finished,
                     underrun_frames,
                 } => (Some(bus), finished, underrun_frames),
-                VoiceRenderResult::Finished => (None, true, 0),
-                VoiceRenderResult::Skipped => (None, false, 0),
+                VoiceRenderResult::Finished => (None, Some(0), 0),
+                VoiceRenderResult::Skipped => (None, None, 0),
             };
             diagnostics.record_stream_underrun(underrun_frames);
 
@@ -161,8 +168,16 @@ impl MixerEngine {
                 }
             }
 
-            if finished {
+            if let Some(frame) = finished {
                 let voice = slot.take().expect("rendered slot still contains its voice");
+                voice.report(
+                    if voice.state == VoiceState::Stopping {
+                        crate::PlaybackState::Stopped
+                    } else {
+                        crate::PlaybackState::Finished
+                    },
+                    dispatch_sample.saturating_add(frame as u64),
+                );
                 reclaimer.defer(Reclaim::Voice(voice));
                 finished_voices += 1;
             }
@@ -200,15 +215,19 @@ fn render_voice_to_scratch(
     if voice.spatial.is_none() {
         spatial_state.tail_remaining = 0;
     }
+    let stop_frame =
+        (voice.state == VoiceState::Stopping).then_some(voice.fade.remaining_samples() as usize);
     if spatial_state.tail_remaining > 0 {
+        let end_frame = spatial_state
+            .tail_remaining
+            .min(stop_frame.unwrap_or(usize::MAX));
         scratch.clear();
         scratch.processed.resize(shape.sample_count, 0.0);
         apply_voice_gains(voice, shape, listener, scratch, spatial_state);
         spatial_state.tail_remaining = spatial_state.tail_remaining.saturating_sub(shape.frames);
         return VoiceRenderResult::Rendered {
             bus: voice.bus,
-            finished: spatial_state.tail_remaining == 0
-                || (voice.state == VoiceState::Stopping && voice.fade.is_complete()),
+            finished: (end_frame <= shape.frames).then_some(end_frame),
             underrun_frames: 0,
         };
     }
@@ -321,10 +340,12 @@ fn render_voice_to_scratch(
                     shape.sample_rate,
                 );
                 scratch.processed.resize(shape.sample_count, 0.0);
+                let underrun_frames = stream.underrun_frames() - underruns_before;
+                apply_voice_gains(voice, shape, listener, scratch, spatial_state);
                 return VoiceRenderResult::Rendered {
                     bus: voice.bus,
-                    finished: false,
-                    underrun_frames: stream.underrun_frames() - underruns_before,
+                    finished: stop_frame.filter(|frame| *frame <= shape.frames),
+                    underrun_frames,
                 };
             }
             let decoded_frames = decoded.len() / clip_channels;
@@ -369,10 +390,24 @@ fn render_voice_to_scratch(
             .tail_frames()
             .saturating_sub(silent_frames);
     }
-    let fade_finished = voice.state == VoiceState::Stopping && voice.fade.is_complete();
+    let source_end = if source_finished && spatial_state.tail_remaining == 0 {
+        let tail = if voice.spatial.is_some() && shape.channels == 2 {
+            spatial_state.renderer.tail_frames()
+        } else {
+            0
+        };
+        Some((scratch.channel_matched.len() / shape.channels + tail).min(shape.frames))
+    } else {
+        None
+    };
+    let fade_end = stop_frame.filter(|frame| *frame <= shape.frames);
+    let finished = match (source_end, fade_end) {
+        (Some(source), Some(fade)) => Some(source.min(fade)),
+        (source, fade) => source.or(fade),
+    };
     VoiceRenderResult::Rendered {
         bus: voice.bus,
-        finished: (source_finished && spatial_state.tail_remaining == 0) || fade_finished,
+        finished,
         underrun_frames,
     }
 }

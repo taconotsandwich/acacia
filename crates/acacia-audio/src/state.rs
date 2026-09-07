@@ -36,6 +36,7 @@ pub struct AudioSourceKey {
 }
 
 pub struct AudioState {
+    monitors: HashMap<VoiceId, crate::VoiceMonitor>,
     command_tx: AudioCommandSender,
     pub voice_pool: VoicePool,
     pub tracked_audio_sources: HashMap<AudioSourceKey, Vec<VoiceId>>,
@@ -172,6 +173,7 @@ impl AudioState {
         voice_pool.max_virtual_voices = config.virtual_voices as usize;
         Self {
             command_tx,
+            monitors: HashMap::new(),
             voice_pool,
             tracked_audio_sources: HashMap::new(),
             diagnostics,
@@ -199,6 +201,7 @@ impl AudioState {
         runtime_config_frozen: bool,
         config: &AudioConfig,
     ) {
+        self.retire_monitors();
         self.streams = None;
         self.command_tx = AudioCommandSender::Runtime(command_tx);
         self.clock = clock;
@@ -301,6 +304,7 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
 }
 
 mod play;
+mod playback;
 pub use play::{Placement, PlayOptions};
 
 #[cfg(test)]

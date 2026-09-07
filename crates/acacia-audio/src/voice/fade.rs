@@ -125,6 +125,14 @@ impl FadeState {
     pub fn is_complete(&self) -> bool {
         !self.active
     }
+
+    pub(crate) fn remaining_samples(&self) -> u32 {
+        if self.active {
+            self.duration.saturating_sub(self.elapsed)
+        } else {
+            0
+        }
+    }
 }
 
 #[cfg(test)]

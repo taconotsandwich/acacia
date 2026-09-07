@@ -49,21 +49,32 @@ pub(super) fn apply_voice_gains(
         return;
     }
 
-    let frames_available = scratch.channel_matched.len().min(shape.sample_count) / shape.channels;
     if shape.channels == 2 {
         let (left_gain, right_gain) = constant_power_pan(voice.pan * std::f32::consts::FRAC_PI_2);
-        for frame in 0..frames_available {
+        for frame in 0..shape.frames {
             let gain = voice.volume_fade.advance() * voice.fade.advance();
-            scratch.processed[frame * 2] = scratch.channel_matched[frame * 2] * gain * left_gain;
-            scratch.processed[frame * 2 + 1] =
-                scratch.channel_matched[frame * 2 + 1] * gain * right_gain;
+            scratch.processed[frame * 2] = scratch
+                .channel_matched
+                .get(frame * 2)
+                .copied()
+                .unwrap_or(0.0)
+                * gain
+                * left_gain;
+            scratch.processed[frame * 2 + 1] = scratch
+                .channel_matched
+                .get(frame * 2 + 1)
+                .copied()
+                .unwrap_or(0.0)
+                * gain
+                * right_gain;
         }
     } else {
-        for frame in 0..frames_available {
+        for frame in 0..shape.frames {
             let gain = voice.volume_fade.advance() * voice.fade.advance();
             let start = frame * shape.channels;
             for sample in start..start + shape.channels {
-                scratch.processed[sample] = scratch.channel_matched[sample] * gain;
+                scratch.processed[sample] =
+                    scratch.channel_matched.get(sample).copied().unwrap_or(0.0) * gain;
             }
         }
     }

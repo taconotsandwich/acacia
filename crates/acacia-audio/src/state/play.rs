@@ -72,6 +72,7 @@ impl Default for PlayOptions {
 
 impl AudioState {
     pub fn play(&mut self, clip: &AudioClip, options: &PlayOptions) -> Result<VoiceId, AudioError> {
+        self.reconcile_voices();
         let output_sample_rate = self.clock.sample_rate();
         validate_clip(clip, output_sample_rate).inspect_err(|_| self.diagnostics.reject_voice())?;
         validate_options(options)?;
@@ -125,7 +126,9 @@ impl AudioState {
             return Err(AudioError::NoVoiceSlot);
         };
         let voice_id = allocation.id;
+        let monitor = crate::VoiceMonitor::default();
         let start = VoiceStart {
+            monitor: Some(monitor.clone()),
             bus: options.bus,
             priority: options.priority,
             start_at: options.start_at,
@@ -148,6 +151,7 @@ impl AudioState {
             self.voice_pool.rollback(allocation);
             return Err(AudioError::CommandQueueFull);
         }
+        self.monitors.insert(voice_id, monitor);
         if let Some(source) = tracked_source {
             self.tracked_audio_sources
                 .entry(source)
@@ -287,13 +291,20 @@ impl AudioState {
     }
 
     pub fn voice_state(&self, voice_id: VoiceId) -> VoiceState {
+        if self
+            .monitors
+            .get(&voice_id)
+            .is_some_and(|monitor| monitor.read().state.is_terminal())
+        {
+            return VoiceState::Inactive;
+        }
         self.find_voice(voice_id)
             .map_or(VoiceState::Inactive, |voice| voice.state)
     }
 
     #[cfg(feature = "ffi")]
     pub(crate) fn has_voice(&self, voice_id: VoiceId) -> bool {
-        self.find_voice(voice_id).is_some()
+        self.voice_state(voice_id) != VoiceState::Inactive
     }
 
     pub fn voice_volume(&self, voice_id: VoiceId) -> Option<f32> {

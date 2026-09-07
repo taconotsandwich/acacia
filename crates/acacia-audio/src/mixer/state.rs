@@ -20,6 +20,7 @@ use crate::{BusId, VoiceId};
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub monitor: Option<crate::VoiceMonitor>,
     pub id: VoiceId,
     pub sample_source: VoiceSampleSource,
     pub clip_sample_rate: u32,
@@ -36,6 +37,14 @@ pub struct ActiveVoice {
     pub state: VoiceState,
     pub fade: FadeState,
     pub spatial: Option<SpatialParams>,
+}
+
+impl ActiveVoice {
+    pub(crate) fn report(&self, state: crate::PlaybackState, sample: u64) {
+        if let Some(monitor) = &self.monitor {
+            monitor.update(state, sample);
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -217,6 +226,7 @@ impl MixerEngine {
         if !self.can_accept_command() {
             return Err(command);
         }
+        command.report_retired(crate::PlaybackState::Stopped, self.clock.current_samples());
         self.reclaimer.defer(Reclaim::Command(command));
         Ok(())
     }
@@ -224,10 +234,17 @@ impl MixerEngine {
     pub(crate) fn reset_runtime_generation(&mut self) {
         self.reclaimer.retry_pending();
         let reclaimer = &mut self.reclaimer;
-        self.active_voices
-            .drain(|voice| reclaimer.defer(Reclaim::Voice(voice)));
-        self.scheduled_voices
-            .drain(|scheduled| reclaimer.defer(Reclaim::Voice(scheduled.voice)));
+        let sample = self.clock.current_samples();
+        self.active_voices.drain(|voice| {
+            voice.report(crate::PlaybackState::Stopped, sample);
+            reclaimer.defer(Reclaim::Voice(voice));
+        });
+        self.scheduled_voices.drain(|scheduled| {
+            scheduled
+                .voice
+                .report(crate::PlaybackState::Stopped, sample);
+            reclaimer.defer(Reclaim::Voice(scheduled.voice));
+        });
         self.master_volume = 1.0;
         self.speed_of_sound = self.default_speed_of_sound;
         self.listener = ListenerState::default();

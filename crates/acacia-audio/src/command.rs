@@ -37,6 +37,7 @@ impl Default for SpatialParams {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct VoiceStart {
+    pub monitor: Option<crate::VoiceMonitor>,
     pub bus: BusId,
     pub priority: u8,
     pub start_at: Option<u64>,
@@ -52,6 +53,7 @@ pub struct VoiceStart {
 impl Default for VoiceStart {
     fn default() -> Self {
         Self {
+            monitor: None,
             bus: BusId(0),
             priority: 128,
             start_at: None,
@@ -62,6 +64,16 @@ impl Default for VoiceStart {
             pitch: 1.0,
             pan: 0.0,
             spatial: None,
+        }
+    }
+}
+
+impl AudioCommand {
+    pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
+        if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self {
+            if let Some(monitor) = &start.monitor {
+                monitor.update(state, sample);
+            }
         }
     }
 }

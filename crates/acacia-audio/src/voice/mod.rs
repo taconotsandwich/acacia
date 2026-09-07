@@ -1,4 +1,5 @@
 pub mod fade;
+pub mod monitor;
 pub mod pool;
 pub mod scoring;
 pub mod source;
