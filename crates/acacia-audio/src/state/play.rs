@@ -44,6 +44,8 @@ pub struct PlayOptions {
     pub priority: u8,
     pub fade_in: Fade,
     pub attenuation: Option<Attenuation>,
+    pub cone: Option<crate::DirectionalCone>,
+    pub occlusion: crate::OcclusionParams,
     pub placement: Option<Placement>,
     pub start_at: Option<u64>,
 }
@@ -60,6 +62,8 @@ impl Default for PlayOptions {
             priority: 128,
             fade_in: Fade::NONE,
             attenuation: None,
+            cone: None,
+            occlusion: Default::default(),
             placement: None,
             start_at: None,
         }
@@ -81,6 +85,8 @@ impl AudioState {
                 min_distance: attenuation.min_distance,
                 max_distance: attenuation.max_distance,
                 attenuation_model: attenuation.model.clone(),
+                cone: options.cone,
+                occlusion: options.occlusion,
             });
         let voice_position = position.unwrap_or(Vec3::ZERO);
         let (min_distance, max_distance, attenuation_model) = attenuation

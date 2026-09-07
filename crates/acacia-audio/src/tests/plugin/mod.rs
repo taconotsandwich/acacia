@@ -216,6 +216,16 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                 min_distance: 2.0,
                 max_distance: 30.0,
                 attenuation_model: crate::AttenuationModel::Logarithmic,
+                cone: Some(crate::DirectionalCone {
+                    inner_angle: 60.0,
+                    outer_angle: 120.0,
+                    outer_gain: 0.2,
+                    ..Default::default()
+                }),
+                occlusion: crate::OcclusionParams {
+                    occlusion: 0.5,
+                    obstruction: 0.25,
+                },
                 loop_enabled: true,
                 play_on_start: true,
                 play_on_start_clip: None,
@@ -265,6 +275,15 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(component.volume, 0.7);
     assert_eq!(component.pitch, 1.25);
     assert_eq!(component.pan, -0.2);
+    assert_eq!(component.cone.unwrap().inner_angle, 60.0);
+    assert_eq!(component.cone.unwrap().outer_gain, 0.2);
+    assert_eq!(
+        component.occlusion,
+        crate::OcclusionParams {
+            occlusion: 0.5,
+            obstruction: 0.25
+        }
+    );
     assert_eq!(component.min_distance, 2.0);
     assert_eq!(component.max_distance, 30.0);
     assert!(matches!(

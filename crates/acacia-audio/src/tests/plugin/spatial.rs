@@ -31,7 +31,7 @@ fn source_velocity_zero_on_first_frame_then_nonzero_when_moving() {
         entity,
         AudioSourceDomain::Source3D,
         &settings,
-        glam::Vec3::ZERO,
+        (glam::Vec3::ZERO, glam::Vec3::Z),
         0.1,
     );
     assert_eq!(drain_spatial_velocity(&rx), Some(glam::Vec3::ZERO));
@@ -43,7 +43,7 @@ fn source_velocity_zero_on_first_frame_then_nonzero_when_moving() {
         entity,
         AudioSourceDomain::Source3D,
         &settings,
-        glam::Vec3::new(1.0, 0.0, 0.0),
+        (glam::Vec3::new(1.0, 0.0, 0.0), glam::Vec3::Z),
         0.1,
     );
     assert_eq!(
@@ -68,7 +68,7 @@ fn source_velocity_zero_on_teleport() {
         entity,
         AudioSourceDomain::Source3D,
         &settings,
-        glam::Vec3::ZERO,
+        (glam::Vec3::ZERO, glam::Vec3::Z),
         0.1,
     );
     let _ = drain_spatial_velocity(&rx);
@@ -80,10 +80,40 @@ fn source_velocity_zero_on_teleport() {
         entity,
         AudioSourceDomain::Source3D,
         &settings,
-        glam::Vec3::new(200.0, 0.0, 0.0),
+        (glam::Vec3::new(200.0, 0.0, 0.0), glam::Vec3::Z),
         0.1,
     );
     assert_eq!(drain_spatial_velocity(&rx), Some(glam::Vec3::ZERO));
+}
+
+#[test]
+fn changing_source_orientation_updates_directional_cone_without_motion() {
+    let (state, rx) = test_audio_state();
+    let mut cache = AudioSourceVelocityCache::default();
+    let settings = AudioSourceSettings {
+        instances: vec![VoiceId(1)],
+        cone: Some(crate::DirectionalCone::default()),
+        ..Default::default()
+    };
+    for forward in [glam::Vec3::Z, glam::Vec3::X] {
+        update_source_spatial(
+            &state,
+            &mut cache,
+            Entity::new(1, 0),
+            AudioSourceDomain::Source3D,
+            &settings,
+            (glam::Vec3::ZERO, forward),
+            0.1,
+        );
+        let AudioCommand::UpdateVoice {
+            spatial: Some(spatial),
+            ..
+        } = rx.try_recv().unwrap()
+        else {
+            panic!("expected source update");
+        };
+        assert_eq!(spatial.cone.unwrap().forward, forward);
+    }
 }
 
 #[test]

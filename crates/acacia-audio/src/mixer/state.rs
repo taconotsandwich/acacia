@@ -57,6 +57,8 @@ pub struct MixerEngine {
     render_limits: RenderLimits,
     output_sample_rate: u32,
     render_scratch: RenderScratch,
+    spatial_voices: Box<[crate::spatial::voice::SpatialVoiceState]>,
+    spatializer: crate::spatial::hrtf::Spatializer,
     diagnostics: AudioDiagnostics,
     reclaimer: Reclaimer,
     local_reclaim_rx: Option<Receiver<Reclaim>>,
@@ -132,6 +134,15 @@ impl MixerEngine {
             render_limits: limits,
             output_sample_rate: config.sample_rate,
             render_scratch: RenderScratch::default(),
+            spatial_voices: (0..physical_voices.clamp(1, 256))
+                .map(|_| {
+                    crate::spatial::voice::SpatialVoiceState::new(
+                        config.spatializer,
+                        config.sample_rate,
+                    )
+                })
+                .collect(),
+            spatializer: config.spatializer,
             diagnostics: diagnostics.clone(),
             reclaimer: Reclaimer::new(reclaim_tx, physical_voices, diagnostics),
             local_reclaim_rx,
@@ -149,6 +160,12 @@ impl MixerEngine {
     /// Later renders split oversized frame counts into chunks of `max_frames`.
     pub fn prepare_render(&mut self, limits: RenderLimits, sample_rate: u32) {
         let limits = limits.normalized();
+        if sample_rate != self.output_sample_rate {
+            for spatial in &mut self.spatial_voices {
+                *spatial =
+                    crate::spatial::voice::SpatialVoiceState::new(self.spatializer, sample_rate);
+            }
+        }
         self.graph.prepare(limits, sample_rate);
         self.render_scratch.prepare(limits);
         self.render_limits = limits;
@@ -216,6 +233,9 @@ impl MixerEngine {
         self.listener = ListenerState::default();
         self.clock.set_paused(false);
         self.graph.reset();
+        for spatial in &mut self.spatial_voices {
+            spatial.reset();
+        }
     }
 }
 

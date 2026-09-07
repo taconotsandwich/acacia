@@ -15,6 +15,10 @@ pub struct SpatialParams {
     pub min_distance: f32,
     pub max_distance: f32,
     pub attenuation_model: AttenuationModel,
+    #[serde(default)]
+    pub cone: Option<crate::spatial::cone::DirectionalCone>,
+    #[serde(default)]
+    pub occlusion: crate::spatial::occlusion::OcclusionParams,
 }
 
 impl Default for SpatialParams {
@@ -25,6 +29,8 @@ impl Default for SpatialParams {
             min_distance: 1.0,
             max_distance: 100.0,
             attenuation_model: AttenuationModel::InverseSquared,
+            cone: None,
+            occlusion: Default::default(),
         }
     }
 }

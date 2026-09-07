@@ -353,6 +353,11 @@ impl MixerEngine {
     }
 
     fn insert_active(&mut self, voice: ActiveVoice) {
+        for spatial in &mut self.spatial_voices {
+            if spatial.voice == Some(voice.id) {
+                spatial.reset();
+            }
+        }
         match self.active_voices.insert(voice) {
             TableInsert::Inserted => {}
             TableInsert::Replaced(voice) | TableInsert::Evicted(voice) => {

@@ -38,6 +38,8 @@ pub(crate) unsafe fn resolve_play_options(
         resolved.volume = defaults.volume;
         resolved.pitch = defaults.pitch;
         resolved.pan = defaults.pan;
+        resolved.cone = defaults.cone;
+        resolved.occlusion = defaults.occlusion;
         resolved.looping = defaults.loop_enabled;
         resolved.attenuation = Some(Attenuation {
             min_distance: defaults.min_distance,

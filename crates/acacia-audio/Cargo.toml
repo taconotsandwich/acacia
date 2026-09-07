@@ -29,6 +29,7 @@ flac = ["dep:claxon"]
 opus = ["dep:ropus", "dep:ogg"]
 # In-house decoder; the format is small enough that no crate is needed.
 qoa = []
+hrtf = []
 authoring = [
     "acacia-api-desc?/authoring",
     "acacia-app/authoring",

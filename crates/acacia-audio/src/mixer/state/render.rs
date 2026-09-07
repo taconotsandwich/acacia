@@ -1,8 +1,11 @@
 use super::*;
 use crate::mixer::reclaim::Reclaim;
 use crate::spatial::doppler::doppler_pitch;
-use crate::spatial::panning::{compute_pan_angle, constant_power_pan};
+use crate::spatial::panning::constant_power_pan;
+use crate::spatial::voice::SpatialVoiceState;
+mod gains;
 use crate::voice::stream::StreamingReadStatus;
+use gains::apply_voice_gains;
 
 use crate::resample;
 use resample::{convert_source_format_into, streaming_input_frames, ResampleSpec};
@@ -106,7 +109,11 @@ impl MixerEngine {
         };
 
         let mut finished_voices = 0;
-        for slot in active_voices.slots_mut() {
+        for (slot, spatial_state) in active_voices
+            .slots_mut()
+            .iter_mut()
+            .zip(self.spatial_voices.iter_mut())
+        {
             let result = {
                 let Some(voice) = slot.as_mut() else {
                     continue;
@@ -118,7 +125,15 @@ impl MixerEngine {
                 if paused[bus_index] {
                     continue;
                 }
-                render_voice_to_scratch(voice, shape, &listener, speed_of_sound, scratch)
+                spatial_state.bind(voice.id);
+                render_voice_to_scratch(
+                    voice,
+                    shape,
+                    &listener,
+                    speed_of_sound,
+                    scratch,
+                    spatial_state,
+                )
             };
 
             let (bus, finished, underrun_frames) = match result {
@@ -176,11 +191,27 @@ fn render_voice_to_scratch(
     listener: &ListenerState,
     speed_of_sound: f32,
     scratch: &mut RenderScratch,
+    spatial_state: &mut SpatialVoiceState,
 ) -> VoiceRenderResult {
     if voice.state == VoiceState::Paused || voice.state == VoiceState::Inactive {
         return VoiceRenderResult::Skipped;
     }
 
+    if voice.spatial.is_none() {
+        spatial_state.tail_remaining = 0;
+    }
+    if spatial_state.tail_remaining > 0 {
+        scratch.clear();
+        scratch.processed.resize(shape.sample_count, 0.0);
+        apply_voice_gains(voice, shape, listener, scratch, spatial_state);
+        spatial_state.tail_remaining = spatial_state.tail_remaining.saturating_sub(shape.frames);
+        return VoiceRenderResult::Rendered {
+            bus: voice.bus,
+            finished: spatial_state.tail_remaining == 0
+                || (voice.state == VoiceState::Stopping && voice.fade.is_complete()),
+            underrun_frames: 0,
+        };
+    }
     let clip_channels = usize::from(voice.clip_channels);
     if clip_channels == 0 {
         return VoiceRenderResult::Finished;
@@ -328,11 +359,20 @@ fn render_voice_to_scratch(
     };
 
     scratch.processed.resize(shape.sample_count, 0.0);
-    apply_voice_gains(voice, shape, listener, scratch);
+    apply_voice_gains(voice, shape, listener, scratch, spatial_state);
+    if source_finished && voice.spatial.is_some() && shape.channels == 2 {
+        let silent_frames = shape
+            .frames
+            .saturating_sub(scratch.channel_matched.len() / shape.channels);
+        spatial_state.tail_remaining = spatial_state
+            .renderer
+            .tail_frames()
+            .saturating_sub(silent_frames);
+    }
     let fade_finished = voice.state == VoiceState::Stopping && voice.fade.is_complete();
     VoiceRenderResult::Rendered {
         bus: voice.bus,
-        finished: source_finished || fade_finished,
+        finished: (source_finished && spatial_state.tail_remaining == 0) || fade_finished,
         underrun_frames,
     }
 }
@@ -363,77 +403,6 @@ fn copy_buffer_frames(
         output.extend_from_slice(&clip_data[sample_start..sample_end]);
         frame += count;
         copied += count;
-    }
-}
-
-fn apply_voice_gains(
-    voice: &mut ActiveVoice,
-    shape: RenderCallbackShape,
-    listener: &ListenerState,
-    scratch: &mut RenderScratch,
-) {
-    if shape.channels == 2 {
-        let (attenuation, mut left_gain, mut right_gain) = if let Some(spatial) = &voice.spatial {
-            let distance = (spatial.position - listener.position).length();
-            let attenuation = spatial.attenuation_model.evaluate(
-                distance,
-                spatial.min_distance,
-                spatial.max_distance,
-            );
-            let angle = compute_pan_angle(
-                spatial.position,
-                listener.position,
-                listener.forward,
-                listener.up,
-            );
-            let (left, right) = constant_power_pan(angle);
-            (attenuation, left, right)
-        } else {
-            let angle = voice.pan * std::f32::consts::FRAC_PI_2;
-            let (left, right) = constant_power_pan(angle);
-            (1.0, left, right)
-        };
-        if voice.spatial.is_some() {
-            let (pan_left, pan_right) = pan_balance_gains(voice.pan);
-            left_gain *= pan_left;
-            right_gain *= pan_right;
-        }
-
-        let frames_available = scratch.channel_matched.len().min(shape.sample_count) / 2;
-        for frame in 0..frames_available {
-            let gain = voice.volume_fade.advance() * attenuation * voice.fade.advance();
-            scratch.processed[frame * 2] = scratch.channel_matched[frame * 2] * gain * left_gain;
-            scratch.processed[frame * 2 + 1] =
-                scratch.channel_matched[frame * 2 + 1] * gain * right_gain;
-        }
-        return;
-    }
-
-    let attenuation = if let Some(spatial) = &voice.spatial {
-        let distance = (spatial.position - listener.position).length();
-        spatial
-            .attenuation_model
-            .evaluate(distance, spatial.min_distance, spatial.max_distance)
-    } else {
-        1.0
-    };
-    let frames_available = scratch.channel_matched.len().min(shape.sample_count) / shape.channels;
-    for frame in 0..frames_available {
-        let gain = voice.volume_fade.advance() * attenuation * voice.fade.advance();
-        let start = frame * shape.channels;
-        let end = start + shape.channels;
-        for sample in start..end {
-            scratch.processed[sample] = scratch.channel_matched[sample] * gain;
-        }
-    }
-}
-
-fn pan_balance_gains(pan: f32) -> (f32, f32) {
-    let pan = pan.clamp(-1.0, 1.0);
-    if pan < 0.0 {
-        (1.0, 1.0 + pan)
-    } else {
-        (1.0 - pan, 1.0)
     }
 }
 

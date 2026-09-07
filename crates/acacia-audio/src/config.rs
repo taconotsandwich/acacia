@@ -35,6 +35,8 @@ pub struct AudioConfig {
     pub stream_ring_ms: u32,
     pub max_stream_voices: u32,
     pub speed_of_sound: f32,
+    #[serde(default)]
+    pub spatializer: crate::spatial::hrtf::Spatializer,
     pub buses: Vec<BusConfig>,
     #[serde(default)]
     pub master: MasterConfig,
@@ -55,6 +57,7 @@ impl Default for AudioConfig {
             stream_ring_ms: 1500,
             max_stream_voices: 16,
             speed_of_sound: 343.0,
+            spatializer: Default::default(),
             master: MasterConfig::default(),
             sends: Vec::new(),
             vcas: Vec::new(),
@@ -97,6 +100,7 @@ struct AudioConfigTable {
     max_stream_voices: u32,
     #[serde(deserialize_with = "deserialize_finite_float")]
     speed_of_sound: f32,
+    spatializer: crate::spatial::hrtf::Spatializer,
     buses: Vec<BusConfig>,
     master: MasterConfig,
     sends: Vec<SendConfig>,
@@ -115,6 +119,7 @@ impl Default for AudioConfigTable {
             stream_ring_ms: config.stream_ring_ms,
             max_stream_voices: config.max_stream_voices,
             speed_of_sound: config.speed_of_sound,
+            spatializer: config.spatializer,
             buses: config.buses,
             master: config.master,
             sends: config.sends,
@@ -134,6 +139,7 @@ impl From<AudioConfigTable> for AudioConfig {
             stream_ring_ms: table.stream_ring_ms,
             max_stream_voices: table.max_stream_voices,
             speed_of_sound: table.speed_of_sound,
+            spatializer: table.spatializer,
             buses: table.buses,
             master: table.master,
             sends: table.sends,
@@ -153,6 +159,7 @@ impl From<&AudioConfig> for AudioConfigTable {
             stream_ring_ms: config.stream_ring_ms,
             max_stream_voices: config.max_stream_voices,
             speed_of_sound: config.speed_of_sound,
+            spatializer: config.spatializer,
             buses: config.buses.clone(),
             master: config.master.clone(),
             sends: config.sends.clone(),
@@ -232,6 +239,14 @@ impl AudioConfig {
             return Err(SettingsError::InvalidValue {
                 field: "speed_of_sound".to_string(),
                 message: "must be finite and greater than zero".to_string(),
+            });
+        }
+        if !cfg!(feature = "hrtf")
+            && self.spatializer == crate::spatial::hrtf::Spatializer::StructuralHrtf
+        {
+            return Err(SettingsError::InvalidValue {
+                field: "spatializer".into(),
+                message: "StructuralHrtf requires the audio_hrtf build feature".into(),
             });
         }
         let mut names = HashSet::with_capacity(self.buses.len());
@@ -391,6 +406,21 @@ impl AuthoringSettingsProvider for AudioConfig {
                             tooltip: Some("Speed of sound in m/s for 3D audio".to_string()),
                             range: None,
                             variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "spatializer".into(),
+                            label: "Spatial Renderer".into(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some(
+                                "StructuralHrtf models ear timing and head shadow for headphones"
+                                    .into(),
+                            ),
+                            range: None,
+                            variants: Some(if cfg!(feature = "hrtf") {
+                                vec!["Panning".into(), "StructuralHrtf".into()]
+                            } else {
+                                vec!["Panning".into()]
+                            }),
                         },
                     ],
                 },

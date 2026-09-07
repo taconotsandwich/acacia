@@ -264,6 +264,7 @@ fn spatial_with_velocity(velocity: Vec3) -> SpatialParams {
         min_distance: 0.1,
         max_distance: 1000.0,
         attenuation_model: AttenuationModel::Linear,
+        ..Default::default()
     }
 }
 

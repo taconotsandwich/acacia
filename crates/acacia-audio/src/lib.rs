@@ -101,3 +101,5 @@ pub use voice::{
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
+
+pub use spatial::{cone::DirectionalCone, hrtf::Spatializer, occlusion::OcclusionParams};

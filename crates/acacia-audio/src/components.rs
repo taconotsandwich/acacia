@@ -33,6 +33,8 @@ pub struct AudioSourceSettings {
     pub min_distance: f32,
     pub max_distance: f32,
     pub attenuation_model: AttenuationModel,
+    pub cone: Option<crate::spatial::cone::DirectionalCone>,
+    pub occlusion: crate::spatial::occlusion::OcclusionParams,
     pub loop_enabled: bool,
     /// If true, automatically send a PlayVoice command when the component is
     /// first added to an entity (play-on-start behaviour).
@@ -55,6 +57,8 @@ impl Default for AudioSourceSettings {
             min_distance: 1.0,
             max_distance: 100.0,
             attenuation_model: AttenuationModel::InverseSquared,
+            cone: None,
+            occlusion: Default::default(),
             loop_enabled: false,
             play_on_start: false,
             play_on_start_clip: None,
@@ -74,6 +78,8 @@ impl AudioSourceSettings {
             min_distance: self.min_distance,
             max_distance: self.max_distance,
             attenuation_model: self.attenuation_model.clone(),
+            cone: self.cone,
+            occlusion: self.occlusion,
         }
     }
 }

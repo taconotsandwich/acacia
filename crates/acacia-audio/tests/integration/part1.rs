@@ -325,6 +325,7 @@ fn spatial_commands_emitted_on_transform_change() {
         min_distance: 1.0,
         max_distance: 50.0,
         attenuation_model: AttenuationModel::Inverse,
+        ..Default::default()
     };
 
     let cmd = AudioCommand::SetVoiceSpatial {

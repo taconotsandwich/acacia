@@ -209,7 +209,7 @@ pub(super) fn audio_source_spatial_update(
                 entity,
                 AudioSourceDomain::Source3D,
                 source.settings(),
-                transform.position,
+                (transform.position, transform.rotation * glam::Vec3::Z),
                 dt,
             );
         }
@@ -224,7 +224,10 @@ pub(super) fn audio_source_spatial_update(
                 entity,
                 AudioSourceDomain::Source2D,
                 source.settings(),
-                glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
+                (
+                    glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
+                    glam::Vec3::new(-transform.rotation.sin(), transform.rotation.cos(), 0.0),
+                ),
                 dt,
             );
         }
@@ -237,18 +240,23 @@ pub(super) fn update_source_spatial(
     entity: Entity,
     domain: AudioSourceDomain,
     source: &AudioSourceSettings,
-    position: glam::Vec3,
+    pose: (glam::Vec3, glam::Vec3),
     dt: f32,
 ) {
+    let (position, forward) = pose;
     let prev = velocity_cache.positions.get(&entity).copied();
     let velocity = velocity_from_delta(prev, position, dt);
     velocity_cache.positions.insert(entity, position);
 
+    let mut spatial = source.spatial_params_at_with_velocity(position, velocity);
+    if let Some(cone) = &mut spatial.cone {
+        cone.forward = forward;
+    }
     let desired = CachedVoiceUpdate {
         volume: source.volume,
         pitch: source.pitch,
         pan: source.pan,
-        spatial: Some(source.spatial_params_at_with_velocity(position, velocity)),
+        spatial: Some(spatial),
     };
     for &voice_id in &source.instances {
         send_voice_update(state, velocity_cache, voice_id, &desired);
@@ -358,6 +366,8 @@ fn play_on_start_source(state: &mut AudioState, key: AudioSourceKey, source: &Au
         looping: clip.looping,
         priority: clip.priority,
         attenuation,
+        cone: source.cone,
+        occlusion: source.occlusion,
         placement,
         ..PlayOptions::default()
     };

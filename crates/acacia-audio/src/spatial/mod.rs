@@ -1,6 +1,10 @@
 pub mod attenuation;
+pub mod cone;
 pub mod doppler;
+pub mod hrtf;
+pub mod occlusion;
 pub mod panning;
+pub(crate) mod voice;
 
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -25,3 +29,7 @@ impl Default for ListenerState {
 }
 
 impl acacia_ecs::Resource for ListenerState {}
+
+#[cfg(test)]
+#[path = "../tests/spatial/extensions.rs"]
+mod extensions;
