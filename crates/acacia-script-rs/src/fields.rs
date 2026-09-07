@@ -20,7 +20,7 @@
 //!   assigns it onto `self`, leaving non-`#[field]` members at their `Default`.
 //!
 //! [`field_deserialize_thunk`] is the always-present `extern "C"` thunk the
-//! derive registers into a script's [`ScriptRecord`](crate::abi::ScriptRecord):
+//! derive registers into a script's [`ScriptRecord`](crate::registry::records::ScriptRecord):
 //! it parses the payload, runs the type's [`DeserializeFields`] impl, and maps
 //! the outcome onto a [`DeserializeStatus`].
 //!
@@ -50,8 +50,8 @@ use uuid::Uuid;
 // `__private` without a direct scripting-core path in generated code.
 pub use acacia_scripting_core::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
 
-use crate::abi::{DeserializeStatus, FieldKind};
 use crate::reference::NodeRef;
+use crate::registry::records::{DeserializeStatus, FieldKind};
 
 /// A Rust type that can be read from an authored script-field table and declares
 /// its [`FieldKind`].
@@ -82,7 +82,7 @@ pub trait FieldValue: Sized {
 
     /// Whether this field holds a `Vec` of [`Self::KIND`] rather than a single
     /// value. The derive stamps it into the record's
-    /// [`FieldMeta::list`](crate::abi::FieldMeta::list).
+    /// [`FieldMeta::list`](crate::registry::records::FieldMeta::list).
     const IS_LIST: bool = false;
 
     /// Read this type's value for `key`, or `None` if the field was not authored

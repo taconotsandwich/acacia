@@ -23,12 +23,12 @@ use acacia_scripting_core::ScriptTypeId;
 
 use super::install_declared_script_nodes;
 use crate::__private::{access_list, access_name, EMPTY_ACCESS};
-use crate::abi::{AccessList, AccessName, ScriptRecord};
 use crate::access::{resolve_script_access, ResourceAccessRegistry};
 use crate::attach::attach_pending_native_scripts;
 use crate::callbacks::{FixedUpdate, LateUpdate, OnDisable, OnEnable, Start, Update};
 use crate::ctx::ScriptCtx;
 use crate::lifecycle::{states_mut, NativeScriptStates};
+use crate::registry::records::{AccessList, AccessName, ScriptRecord};
 use crate::registry::NativeScriptRegistry;
 use crate::runners::run_native_update;
 use crate::schedule::{native_script_update_key, NATIVE_SCRIPT_UPDATE_PHASE};
@@ -42,7 +42,7 @@ use crate::test_support::{cid_of, registry_of, script, stage, world_with_columns
 macro_rules! record_decl {
     ($ty:ty, $name:expr, $cr:expr, $cw:expr, $rr:expr, $rw:expr) => {{
         use crate::__private::*;
-        let slots: [crate::abi::OptCallbackThunk; 11] = [
+        let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_enable_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).start_slot(),

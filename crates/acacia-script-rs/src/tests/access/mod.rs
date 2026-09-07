@@ -23,7 +23,7 @@ use acacia_ecs::{Access, ComponentTypeId, Event, Resource, World, WorldAccess};
 use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
-use crate::abi::{AccessList, AccessName, ScriptRecord};
+use crate::registry::records::{AccessList, AccessName, ScriptRecord};
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 

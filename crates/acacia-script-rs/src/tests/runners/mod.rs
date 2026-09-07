@@ -23,13 +23,13 @@ use acacia_scripting_core::ScriptTypeId;
 
 use super::{run_native_fixed_update, run_native_late_update, run_native_update};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
-use crate::abi::ScriptRecord;
 use crate::attach::attach_pending_native_scripts;
 use crate::callbacks::{
     Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
 use crate::ctx::ScriptCtx;
 use crate::lifecycle::{states_mut, NativeScriptStates};
+use crate::registry::records::ScriptRecord;
 use crate::teardown::install_native_script_teardown_observer;
 use crate::test_support::{cid_of, record, registry_of, script, stage, world_with_columns};
 

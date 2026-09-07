@@ -8,7 +8,7 @@ use core::alloc::{Layout, LayoutError};
 
 use acacia_ecs::{ComponentTypeId, World};
 
-use crate::abi::RegisterColumnFn;
+use crate::registry::records::RegisterColumnFn;
 use crate::registry::NativeScriptRegistry;
 use crate::ScriptTypeId;
 

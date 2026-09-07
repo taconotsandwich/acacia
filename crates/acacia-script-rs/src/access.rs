@@ -147,10 +147,10 @@ impl AccessAxis {
         }
     }
 
-    /// Map a wire [`CLAIM_AXIS_*`](crate::abi::CLAIM_AXIS_COUNT) value to its
+    /// Map a wire [`CLAIM_AXIS_*`](crate::registry::records::CLAIM_AXIS_COUNT) value to its
     /// axis, or `None` for an out-of-range value (a malformed manifest).
     pub fn from_claim_axis(raw: usize) -> Option<Self> {
-        use crate::abi::{
+        use crate::registry::records::{
             CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ,
             CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
         };

@@ -9,7 +9,7 @@
 //! function also fills in each entry's [`ScriptTypeEntry::component_type_id`].
 //!
 //! [`NativeScriptRegistry::register_records`] consumes a borrowed run of
-//! [`crate::abi::ScriptRecord`]s, validates every one, and either registers all
+//! [`crate::registry::records::ScriptRecord`]s, validates every one, and either registers all
 //! of them or none (validation is all-or-nothing, so a bad record leaves the
 //! registry untouched). Validation failures are *hard* errors with full context:
 //!
@@ -42,17 +42,18 @@ use acacia_scripting_core::{
     CallbackMask, ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptTypeId,
 };
 
-use crate::abi::{
-    CallbackThunk, ConstructThunk, DeserializeThunk, FieldKind, RegisterColumnFn, ScriptRecord,
-};
 use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
 use crate::mask::Callback;
+use crate::registry::records::{
+    CallbackThunk, ConstructThunk, DeserializeThunk, FieldKind, RegisterColumnFn, ScriptRecord,
+};
 
 mod data_registry;
 mod error;
 mod linked;
 mod manifest;
+pub mod records;
 
 pub use data_registry::{register_native_records, DataTypeEntry, NativeDataRegistry};
 pub use error::RegistryError;
@@ -61,7 +62,7 @@ pub use linked::register_linked_native;
 use manifest::callback_index;
 
 /// One authored `#[field]`'s host-side metadata: the safe mirror of a
-/// [`crate::abi::FieldMeta`]. The editor's native behaviour manifest is built
+/// [`crate::registry::records::FieldMeta`]. The editor's native behaviour manifest is built
 /// from these so each carries the field's authored key and its validated
 /// [`FieldKind`].
 #[derive(Clone, PartialEq, Debug)]
@@ -85,7 +86,7 @@ pub struct ScriptFieldInfo {
 }
 
 /// A registered script's layout claim on one declared access name: the
-/// host-side mirror of a [`crate::abi::LayoutClaim`], validated at
+/// host-side mirror of a [`crate::registry::records::LayoutClaim`], validated at
 /// registration (known axis, name present in that axis's access list, no
 /// duplicates). Access resolution compares each claim against the host's own
 /// layout for the resolved type and rejects the script on mismatch, turning a
@@ -184,7 +185,7 @@ impl ForeignClaims for ForeignClaimTable {
 }
 
 /// A registered Rust script type: the safe host-side mirror of one
-/// [`crate::abi::ScriptRecord`]. Holds no per-instance state.
+/// [`crate::registry::records::ScriptRecord`]. Holds no per-instance state.
 pub struct ScriptTypeEntry {
     name: ScriptName,
     type_id: ScriptTypeId,

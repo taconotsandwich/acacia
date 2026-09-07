@@ -12,15 +12,15 @@
 //! caught, logged, and dispatch **continues** - the panicking script is not
 //! disabled and the other scripts in the same pass still run. The callback
 //! thunk catches inside the plugin image and returns a fault status before the
-//! panic can cross the dylib boundary (see [`crate::abi`]).
+//! panic can cross the dylib boundary (see [`crate::registry::records`]).
 
 use acacia_ecs::{Access, ComponentTypeId, Entity, World, WorldAccess};
 use acacia_scripting_core::script_commands::DeferredCommandScope;
 use acacia_scripting_core::time::TimeResource;
 
-use crate::abi::CallbackThunk;
 use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::mask::Callback;
+use crate::registry::records::CallbackThunk;
 
 pub(crate) type DeferredScope = DeferredCommandScope;
 

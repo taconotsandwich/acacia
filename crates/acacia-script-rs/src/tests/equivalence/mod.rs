@@ -37,10 +37,10 @@ use acacia_ecs::{
 use acacia_scripting_core::time::TimeResource;
 
 use crate::__private::{access_list, access_name, EMPTY_ACCESS};
-use crate::abi::{AccessList, AccessName, ScriptRecord};
 use crate::access::{resolve_script_access, ResourceAccessRegistry};
 use crate::attach::attach_pending_native_scripts;
 use crate::install_declared_script_nodes;
+use crate::registry::records::{AccessList, AccessName, ScriptRecord};
 use crate::registry::NativeScriptRegistry;
 use crate::runners::{run_native_fixed_update, run_native_late_update, run_native_update};
 use crate::schedule::{
@@ -120,7 +120,7 @@ pub(super) const E: AccessList = EMPTY_ACCESS;
 macro_rules! eq_record {
     ($ty:ty, $name:expr, $cr:expr, $cw:expr, $rr:expr, $rw:expr) => {{
         use crate::__private::*;
-        let slots: [crate::abi::OptCallbackThunk; 11] = [
+        let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_enable_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).start_slot(),

@@ -14,15 +14,15 @@ use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use acacia_scripting_core::{encode_fields, AuthoredValue, CallbackMask, ScriptTypeId};
 
 use super::*;
-use crate::abi::{
-    AccessList, AccessName, CallbackStatus, DeserializeStatus, FieldKind, FieldMeta, LayoutClaim,
-    ScriptRecord, CLAIM_AXIS_RESOURCE_READ,
-};
 use crate::access::AccessAxis;
 use crate::callbacks::Update;
 use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::identity::ScriptNameError;
 use crate::mask::Callback;
+use crate::registry::records::{
+    AccessList, AccessName, CallbackStatus, DeserializeStatus, FieldKind, FieldMeta, LayoutClaim,
+    ScriptRecord, CLAIM_AXIS_RESOURCE_READ,
+};
 
 // ---- A real test script and its hand-written ABI thunks --------------------
 

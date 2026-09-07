@@ -12,7 +12,7 @@ use crate::test_prelude::*;
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::{PendingScriptFields, ScriptTypeId};
 
-use crate::abi::ScriptRecord;
+use crate::registry::records::ScriptRecord;
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 
@@ -24,7 +24,7 @@ use crate::storage::register_script_components;
 macro_rules! record {
     ($ty:ty, $name:expr) => {{
         use crate::__private::*;
-        let slots: [crate::abi::OptCallbackThunk; 11] = [
+        let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_enable_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).start_slot(),

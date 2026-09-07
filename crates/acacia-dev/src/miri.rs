@@ -34,7 +34,6 @@ const MIRIFLAGS: &str = "-Zmiri-disable-isolation -Zmiri-ignore-leaks";
 /// may name `parallel::`; see the module note for the exclusions and why they
 /// are exclusions.
 const SUITES: &[&str] = &[
-    "abi::",
     "access::",
     "application::",
     "attach::",

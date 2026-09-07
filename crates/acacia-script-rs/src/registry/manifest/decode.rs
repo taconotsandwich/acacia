@@ -9,7 +9,7 @@ use acacia_scripting_core::authored_fields::{AuthoredFieldError, AuthoredScriptF
 use acacia_scripting_core::glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
-use crate::abi::FieldKind;
+use crate::registry::records::FieldKind;
 use crate::registry::ScriptFieldInfo;
 
 /// Run one declared field's default through the same typed reader the attach

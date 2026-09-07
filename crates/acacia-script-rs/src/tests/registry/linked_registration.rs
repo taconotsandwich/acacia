@@ -5,7 +5,7 @@
 use core::ptr::fn_addr_eq;
 
 use super::*;
-use crate::abi::CallbackThunk;
+use crate::registry::records::CallbackThunk;
 use crate::registry::register_native_records;
 
 /// Whether two callback slots hold the same thunk. Function pointers carry no

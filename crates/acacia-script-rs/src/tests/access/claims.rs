@@ -11,7 +11,7 @@ use core::mem::{align_of, size_of};
 use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
-use crate::abi::{
+use crate::registry::records::{
     AccessName, LayoutClaim, ScriptRecord, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ,
     CLAIM_AXIS_RESOURCE_READ,
 };

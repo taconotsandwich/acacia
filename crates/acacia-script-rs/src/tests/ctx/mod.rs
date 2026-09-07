@@ -27,8 +27,8 @@ use acacia_ecs::{
 use acacia_scripting_core::script_commands;
 
 use super::{ScriptCtx, ScriptSeams};
-use crate::abi::ScriptRecord;
 use crate::lifecycle::NativeScriptStates;
+use crate::registry::records::ScriptRecord;
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 use crate::ScriptTypeId;

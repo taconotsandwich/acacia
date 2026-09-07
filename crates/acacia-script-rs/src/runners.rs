@@ -73,10 +73,10 @@ use alloc::vec::Vec;
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::script_commands;
 
-use crate::abi::CallbackThunk;
 use crate::invoke::{invoke_callback, FrameTiming};
 use crate::lifecycle::{states_mut, NativeScriptStates};
 use crate::mask::Callback;
+use crate::registry::records::CallbackThunk;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
 
 /// The outcome of one stage-runner pass, for tests and diagnostics.

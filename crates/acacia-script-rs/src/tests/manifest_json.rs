@@ -14,9 +14,9 @@ use acacia_scripting_core::ScriptReferenceField;
 
 use super::{document_script_reference_fields, field_kind_json, render_manifest_from_registries};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
-use crate::abi::{FieldKind, SCRIPT_ABI_REVISION};
 use crate::callbacks::Update;
 use crate::ctx::ScriptCtx;
+use crate::registry::records::{FieldKind, SCRIPT_ABI_REVISION};
 use crate::registry::NativeDataRegistry;
 use crate::test_support::{record, registry_of};
 

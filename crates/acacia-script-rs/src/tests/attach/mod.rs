@@ -20,9 +20,9 @@ use std::sync::Mutex;
 
 use super::*;
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldValue};
-use crate::abi::ScriptRecord;
 use crate::callbacks::{Awake, OnDestroy, OnDisable, OnEnable, Update};
 use crate::ctx::ScriptCtx;
+use crate::registry::records::ScriptRecord;
 use crate::storage::register_script_components;
 use crate::teardown::install_native_script_teardown_observer;
 use acacia_ecs::world::ComponentHook;
@@ -48,7 +48,7 @@ macro_rules! record {
         // method resolution can pick between them, plus `make_record` /
         // `field_deserialize_thunk` / `EMPTY_ACCESS`.
         use crate::__private::*;
-        let slots: [crate::abi::OptCallbackThunk; 11] = [
+        let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_enable_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).start_slot(),

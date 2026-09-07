@@ -100,7 +100,6 @@ use acacia_core::__private::sync::{Mutex, MutexGuard};
 use acacia_ecs::{Access, ComponentTypeId, DisabledByParent, Entity, System, World, WorldAccess};
 use acacia_scripting_core::script_commands::{apply_core_commands, CoreCommand};
 
-use crate::abi::CallbackThunk;
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::ctx::ScriptSeams;
 use crate::invoke::{invoke_callback_declared, DeferredScope, FrameTiming};
@@ -108,6 +107,7 @@ use crate::lifecycle::{
     apply_state_writes, DeclaredToggleScope, DeferredStateWrite, NativeScriptStates, StateWriteKind,
 };
 use crate::mask::Callback;
+use crate::registry::records::CallbackThunk;
 use crate::registry::NativeScriptRegistry;
 
 pub use install::install_declared_script_nodes;

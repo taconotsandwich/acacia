@@ -11,8 +11,8 @@ use acacia_core::__private::collections::{HashMap, HashSet};
 use acacia_scripting_core::authored_fields::AuthoredScriptFields;
 use acacia_scripting_core::field_tlv::decode_fields;
 
-use crate::abi::{FieldKind, FieldMeta, ScriptRecord, CLAIM_AXIS_COUNT};
 use crate::access::AccessAxis;
+use crate::registry::records::{FieldKind, FieldMeta, ScriptRecord, CLAIM_AXIS_COUNT};
 use crate::registry::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo};
 
 use super::decode::check_default_value;

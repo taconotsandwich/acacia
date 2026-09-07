@@ -34,8 +34,8 @@ use acacia_script_manifest::{
 use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::{ScriptReferenceField, ScriptReferenceFieldRegistry};
 
-use crate::abi::{FieldKind, SCRIPT_ABI_REVISION};
 use crate::access::AccessAxis;
+use crate::registry::records::{FieldKind, SCRIPT_ABI_REVISION};
 use crate::registry::{
     DataTypeEntry, DeclaredLayoutClaim, NativeDataRegistry, NativeScriptRegistry, ScriptFieldInfo,
     ScriptTypeEntry,

@@ -40,11 +40,11 @@ use acacia_scripting_core::{
     script_commands, PendingScriptFields, ScriptTypeId, PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
 };
 
-use crate::abi::DeserializeStatus;
 use crate::ctx::ScriptSeams;
 use crate::invoke::{invoke_callback, FrameTiming};
 use crate::lifecycle;
 use crate::mask::Callback;
+use crate::registry::records::DeserializeStatus;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
 
 /// The outcome of one native attach pass.

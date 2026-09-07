@@ -174,7 +174,7 @@ fn mirror_state(state: HandleState) -> AssetState {
 /// always has one and a plugin author cannot forget to install it. Its layout
 /// and the meaning of each entry are part of the script plugin contract, like
 /// the rest of the seams a `ScriptCtx` points at, so changing either bumps
-/// [`SCRIPT_ABI_REVISION`](crate::abi::SCRIPT_ABI_REVISION).
+/// [`SCRIPT_ABI_REVISION`](crate::registry::records::SCRIPT_ABI_REVISION).
 ///
 /// The entries are plain Rust `fn` pointers, not `extern "C"` ones: host and
 /// plugin are built by the same compiler from the same sources, which is the

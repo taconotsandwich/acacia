@@ -74,7 +74,6 @@ mod test_prelude {
     pub(crate) use alloc::vec::Vec;
 }
 
-pub mod abi;
 pub mod access;
 pub mod application;
 pub mod attach;
@@ -159,13 +158,6 @@ pub mod __private;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs_derive::{data, script};
 
-pub use abi::{
-    AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
-    DeserializeStatus, DeserializeThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
-    ScriptRecord, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
-    CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
-    SCRIPT_ABI_REVISION,
-};
 pub use access::{
     event_name, read_component, read_event_stream, read_resource, resolve_script_access,
     resource_name, write_resource, AccessAxis, AccessResolveError, EventAccessRegistry,
@@ -195,6 +187,13 @@ pub use manifest_json::{
 pub use mask::{combine, Callback};
 pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
 pub use reference::NodeRef;
+pub use registry::records::{
+    AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
+    DeserializeStatus, DeserializeThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
+    ScriptRecord, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
+    CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
+    SCRIPT_ABI_REVISION,
+};
 pub use registry::{
     register_native_records, DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable,
     ForeignClaims, NativeDataRegistry, NativeScriptRegistry, RegistryError, ScriptFieldInfo,

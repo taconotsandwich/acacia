@@ -10,7 +10,7 @@ use acacia_ecs::WorldAccess;
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
-use crate::abi::ScriptRecord;
+use crate::registry::records::ScriptRecord;
 
 /// A no-callback record for `T` built from the crate's real production thunks.
 fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> ScriptRecord {

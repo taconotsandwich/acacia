@@ -18,7 +18,7 @@ use acacia_core::__private::collections::HashMap;
 
 use acacia_scripting_core::ScriptTypeId;
 
-use crate::abi::{DataRecord, ScriptRecord};
+use crate::registry::records::{DataRecord, ScriptRecord};
 
 use super::data_registry::build_entry as build_data_entry;
 use super::manifest::build_entry;

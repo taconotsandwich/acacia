@@ -3,7 +3,7 @@ use core::mem::{align_of, size_of};
 use acacia_scripting_core::authored_fields::AuthoredScriptFields;
 
 use super::*;
-use crate::abi::DataRecord;
+use crate::registry::records::DataRecord;
 
 #[derive(Debug, PartialEq)]
 struct WeaponData {

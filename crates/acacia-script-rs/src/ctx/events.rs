@@ -20,7 +20,7 @@
 //! That is a deliberate boundary decision, not a shortcut. The callback set is
 //! the eight the C# model has, pinned bit-for-bit by
 //! [`CallbackMask`](acacia_scripting_core::CallbackMask) and by the eight thunk
-//! slots in [`ScriptRecord`](crate::abi::ScriptRecord), and both sides of that
+//! slots in [`ScriptRecord`](crate::registry::records::ScriptRecord), and both sides of that
 //! mask are shared with the managed host. Delivering events by polling adds a
 //! capability without touching the mask, the record layout's thunk slots, or
 //! anything managed - and it costs a script nothing, because an event stream
