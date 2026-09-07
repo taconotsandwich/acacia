@@ -200,3 +200,82 @@ fn production_ui_blur_spreads_coverage_without_filling_the_surface() {
     assert_pixel(&pixels, [24, 24], [255, 0, 0, 255], 2);
     assert_pixel(&pixels, [4, 4], [0, 0, 0, 255], 1);
 }
+
+#[test]
+fn production_ui_filters_clamp_each_operation_and_preserve_blur_order() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let format = acacia_gpu::TextureFormat::Rgba8Unorm;
+    let pixels = render(
+        &gpu,
+        scene(&[UiLayerEffect::Filter(vec![
+            UiFilterOp::Brightness(2.0),
+            UiFilterOp::Brightness(0.5),
+        ])]),
+        format,
+    );
+    assert_pixel(&pixels, [28, 28], [128, 0, 0, 255], 2);
+    let mut values = Vec::new();
+    for ops in [
+        vec![UiFilterOp::Brightness(2.0), UiFilterOp::Blur(2.0)],
+        vec![UiFilterOp::Blur(2.0), UiFilterOp::Brightness(2.0)],
+    ] {
+        let mut list = scene(&[UiLayerEffect::Filter(ops)]);
+        list.rect_instances[0] = acacia_ui_paint::UiRectInstance::solid(
+            [16.0, 16.0],
+            [12.0, 24.0],
+            [1.0, 0.0, 0.0, 1.0],
+        );
+        list.rect_instances
+            .push(acacia_ui_paint::UiRectInstance::solid(
+                [28.0, 16.0],
+                [12.0, 24.0],
+                [0.0, 0.0, 1.0, 1.0],
+            ));
+        list.batches[0].instance_count = 2;
+        values.push(ui_pixels::pixel(&render(&gpu, list, format), [27, 28]));
+    }
+    assert!(values[1][0] > values[0][0] + 50, "{values:?}");
+    assert!(values[1][2] > values[0][2] + 40, "{values:?}");
+}
+
+#[test]
+fn production_ui_blur_samples_before_ancestor_clipping_and_composites_inside_it() {
+    use acacia_ui_paint::clip::{ClipId, ClipShape};
+    use ui_pixels::{render_in, CanvasMode};
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for mode in [
+        CanvasMode::Overlay,
+        CanvasMode::Camera { screen_rect: None },
+        CanvasMode::World {
+            projection: glam::Mat4::IDENTITY,
+            depth_test: true,
+        },
+    ] {
+        for shape in [
+            ClipShape::Rect([20.0, 20.0, 16.0, 16.0]),
+            ClipShape::Ellipse {
+                center: [28.0; 2],
+                radii: [8.0; 2],
+            },
+        ] {
+            let mut list = scene(&[
+                UiLayerEffect::None,
+                UiLayerEffect::Filter(vec![UiFilterOp::Blur(2.0)]),
+            ]);
+            let clip = list.clips.push_shape(ClipId::ROOT, shape.clone());
+            let layer = list.layers.resolve_order().next().unwrap();
+            list.layers.set_boundary_clip(layer, clip);
+            list.batches[0].clip = clip;
+            let pixels = render_in(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm, mode);
+            assert_pixel(&pixels, [19, 28], [0, 0, 0, 255], 1);
+            assert_pixel(&pixels, [21, 28], [255, 0, 0, 255], 4);
+            if matches!(shape, ClipShape::Ellipse { .. }) {
+                assert_pixel(&pixels, [21, 21], [0, 0, 0, 255], 1);
+            }
+        }
+    }
+}

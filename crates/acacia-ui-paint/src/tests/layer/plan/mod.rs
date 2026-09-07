@@ -260,7 +260,7 @@ fn a_masked_layer_carries_its_mask_as_far_as_the_composite() {
     let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0);
 
     assert!(
-        !plans[0].effect.is_blurred(),
+        plans[0].filters.is_empty(),
         "a mask is applied where the layer was going back anyway"
     );
     let uniform = UiCompositeUniform::new(
@@ -274,7 +274,7 @@ fn a_masked_layer_carries_its_mask_as_far_as_the_composite() {
 }
 
 #[test]
-fn a_filtered_layers_composite_is_the_whole_chain_folded() {
+fn a_filtered_layer_reserves_ordered_passes_before_its_final_composite() {
     let mut list = draw_list(4);
     let layer = list.layers.open(UiLayerId::ROOT, 0, 6.0);
     list.layers.set_effect(
@@ -285,8 +285,9 @@ fn a_filtered_layers_composite_is_the_whole_chain_folded() {
     list.layers.close(layer, 4);
     let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0);
 
-    assert_eq!(plans[0].effect.alpha, 0.5);
-    assert_eq!(plans[0].effect.blur, 2.0);
+    assert_eq!(plans[0].effect.alpha, 1.0);
+    assert_eq!(plans[0].filters.len(), 3);
+    assert_eq!(plans[0].uniform_base, 0);
     let uniform = UiCompositeUniform::new(
         [0.0; 16],
         plans[0].bounds,
@@ -294,7 +295,7 @@ fn a_filtered_layers_composite_is_the_whole_chain_folded() {
         plans[0].surface,
         &plans[0].effect,
     );
-    assert_eq!(uniform.params[0], 0.5);
+    assert_eq!(uniform.params[0], 1.0);
     assert_eq!(uniform.params[1], 0.0, "nothing masks it");
     assert_eq!(uniform.blur, [0.0; 4], "the blur is the passes before it");
 }

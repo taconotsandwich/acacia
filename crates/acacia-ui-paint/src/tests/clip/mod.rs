@@ -306,3 +306,30 @@ fn a_shape_nests_inside_whatever_already_cut_it() {
         "inside the circle, outside the rectangle above it"
     );
 }
+
+#[test]
+fn isolated_content_keeps_only_clips_inside_its_boundary() {
+    let mut tree = ClipTree::new();
+    let boundary = tree.push_shape(
+        ClipId::ROOT,
+        ClipShape::Ellipse {
+            center: [20.0; 2],
+            radii: [5.0; 2],
+        },
+    );
+    let inner = tree.push_shape(
+        boundary,
+        ClipShape::RoundedRect {
+            rect: [-8.0, -4.0, 50.0, 40.0],
+            radii: [3.0; 4],
+        },
+    );
+    assert_eq!(
+        tree.rect_since(inner, boundary),
+        Some([-8.0, -4.0, 50.0, 40.0])
+    );
+    assert_eq!(tree.stencil_chain_since(inner, boundary).len(), 1);
+    assert_eq!(tree.stencil_chain(inner).len(), 2);
+    assert_eq!(tree.rect_since(boundary, boundary), None);
+    assert!(tree.stencil_chain_since(boundary, boundary).is_empty());
+}

@@ -18,7 +18,11 @@ fn close(left: [f32; 3], right: [f32; 3]) -> bool {
 }
 
 fn filtered(ops: Vec<UiFilterOp>) -> UiLayerComposite {
-    UiLayerComposite::of(&UiLayerEffect::Filter(ops))
+    let passes = UiFilterPass::ordered(&ops);
+    let UiFilterPass::Color(color) = &passes[0] else {
+        panic!("expected color pass")
+    };
+    color.clone()
 }
 
 const COLOR: [f32; 3] = [0.25, 0.5, 0.75];
@@ -28,7 +32,6 @@ fn an_unfiltered_layer_is_composited_exactly_as_it_was_drawn() {
     let folded = UiLayerComposite::of(&UiLayerEffect::None);
     assert!(close(apply(&folded.color, COLOR), COLOR));
     assert_eq!(folded.alpha, 1.0);
-    assert_eq!(folded.blur, 0.0);
     assert_eq!(folded.mask_mode(), 0.0);
 }
 
@@ -95,40 +98,60 @@ fn opacity_is_kept_out_of_the_colour() {
 }
 
 #[test]
-fn a_chain_applies_in_the_order_it_was_written() {
-    let brightened_then_pushed =
-        filtered(vec![UiFilterOp::Brightness(2.0), UiFilterOp::Contrast(2.0)]);
-    let pushed_then_brightened =
-        filtered(vec![UiFilterOp::Contrast(2.0), UiFilterOp::Brightness(2.0)]);
-    // 0.25 -> 0.5 -> 0.5, against 0.25 -> 0.0 -> 0.0.
-    assert!(close(
-        apply(&brightened_then_pushed.color, [0.25, 0.25, 0.25]),
-        [0.5, 0.5, 0.5]
-    ));
-    assert!(close(
-        apply(&pushed_then_brightened.color, [0.25, 0.25, 0.25]),
-        [0.0, 0.0, 0.0]
-    ));
+fn color_passes_clamp_before_the_next_operation() {
+    let mut value = [1.0; 3];
+    let passes = UiFilterPass::ordered(&[UiFilterOp::Brightness(2.0), UiFilterOp::Brightness(0.5)]);
+    for pass in passes {
+        let UiFilterPass::Color(color) = pass else {
+            panic!("expected color")
+        };
+        value = apply(&color.color, value).map(|value| value.clamp(0.0, 1.0));
+    }
+    assert!(close(value, [0.5; 3]));
 }
 
 #[test]
-fn every_blur_in_a_chain_becomes_one_of_the_summed_variance() {
-    let folded = filtered(vec![UiFilterOp::Blur(3.0), UiFilterOp::Blur(4.0)]);
-    assert!((folded.blur - 5.0).abs() < 1e-4);
-    assert!(folded.is_blurred());
-    // Nothing else about the layer changed, so the composite is the plain one.
-    assert!(close(apply(&folded.color, COLOR), COLOR));
-    assert_eq!(folded.alpha, 1.0);
-}
-
-#[test]
-fn an_operation_that_asks_for_less_than_nothing_is_held_at_nothing() {
-    let folded = filtered(vec![
-        UiFilterOp::Brightness(-1.0),
-        UiFilterOp::Opacity(4.0),
-        UiFilterOp::Blur(-2.0),
+fn blurs_keep_their_place_between_color_operations() {
+    let passes = UiFilterPass::ordered(&[
+        UiFilterOp::Brightness(2.0),
+        UiFilterOp::Blur(3.0),
+        UiFilterOp::Contrast(0.5),
+        UiFilterOp::Blur(4.0),
     ]);
-    assert!(close(apply(&folded.color, COLOR), [0.0, 0.0, 0.0]));
-    assert_eq!(folded.alpha, 1.0);
-    assert_eq!(folded.blur, 0.0);
+    assert_eq!(passes.len(), 6);
+    assert!(matches!(passes[0], UiFilterPass::Color(_)));
+    assert_eq!(
+        passes[1],
+        UiFilterPass::Blur {
+            axis: UiBlurAxis::Across,
+            sigma: 3.0
+        }
+    );
+    assert_eq!(
+        passes[2],
+        UiFilterPass::Blur {
+            axis: UiBlurAxis::Down,
+            sigma: 3.0
+        }
+    );
+    assert!(matches!(passes[3], UiFilterPass::Color(_)));
+    assert_eq!(
+        passes[4],
+        UiFilterPass::Blur {
+            axis: UiBlurAxis::Across,
+            sigma: 4.0
+        }
+    );
+    assert_eq!(
+        passes[5],
+        UiFilterPass::Blur {
+            axis: UiBlurAxis::Down,
+            sigma: 4.0
+        }
+    );
+}
+
+#[test]
+fn a_nonpositive_blur_needs_no_pass() {
+    assert!(UiFilterPass::ordered(&[UiFilterOp::Blur(-2.0), UiFilterOp::Blur(0.0)]).is_empty());
 }

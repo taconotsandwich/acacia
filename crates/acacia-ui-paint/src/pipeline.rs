@@ -46,6 +46,7 @@ pub struct UiPipelineRes {
     /// One half of the separable blur a filtered layer is put through before
     /// it is composited, over the same group the composite uses.
     pub blur_pipeline: acacia_gpu::api::RenderPipeline,
+    pub filter_pipeline: acacia_gpu::api::RenderPipeline,
     /// The flavour of every pipeline above that a pass carrying a stencil
     /// attachment draws through, and the two the marking itself is done with.
     pub stencil: UiStencilPipelines,
@@ -499,6 +500,16 @@ impl UiPipelineRes {
             None,
             None,
         )?;
+        let filter_pipeline = create_composite_pipeline(
+            gpu,
+            "ui_layer_filter",
+            &composite_pipeline_layout,
+            &composite_module,
+            ("vs_filter", "fs_main"),
+            target_format,
+            None,
+            None,
+        )?;
 
         let clip_mask_package = plain_package(shaders, "ui_clip_mask")?;
         let clip_mask_module =
@@ -563,6 +574,7 @@ impl UiPipelineRes {
             composite_depth_pipeline,
             composite_depth_always_pipeline,
             blur_pipeline,
+            filter_pipeline,
             layer_clear_pipeline,
             stencil,
             view_bg_layout,

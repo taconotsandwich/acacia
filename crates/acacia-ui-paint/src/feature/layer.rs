@@ -6,19 +6,16 @@ pub(super) fn ui_layer_surface_name(target: &str, layer: UiLayerId) -> String {
     format!("ui_layer_{target}_{}", layer.index())
 }
 
-/// The name of the surface a layer is composited from.
-///
-/// A blurred layer is composited from what the second half of its blur wrote
-/// rather than from what it drew, so the two names come apart for exactly the
-/// layers a blur was asked of, and everything that reads a layer's result --
-/// its parent's declared reads, and the composite itself -- asks for it by
-/// this name without knowing which case it is in.
 pub(super) fn ui_layer_result_name(target: &str, plan: &UiLayerPlan) -> String {
+    ui_layer_filter_name(target, plan, plan.filters.len())
+}
+
+fn ui_layer_filter_name(target: &str, plan: &UiLayerPlan, stage: usize) -> String {
     let surface = ui_layer_surface_name(target, plan.layer);
-    if plan.effect.is_blurred() {
-        format!("{surface}_blurred")
-    } else {
+    if stage == 0 {
         surface
+    } else {
+        format!("{surface}_filter_{stage}")
     }
 }
 
@@ -75,17 +72,11 @@ pub(super) fn add_ui_layer_passes(
                 draw_ui_layer(ctx, world, res, target, &pass_plans, index);
             });
         });
-        add_ui_blur_passes(target, format, graph, plans, index);
+        add_ui_filter_passes(target, format, graph, plans, index);
     }
 }
 
-/// The two passes a blurred layer's surface goes through on its way to being
-/// composited, and none at all for a layer that asked for no blur.
-///
-/// A Gaussian is separable, so the pair costs what one pass of the same reach
-/// would in each direction rather than the square of it, and the pair is what
-/// the composite then reads.
-fn add_ui_blur_passes(
+fn add_ui_filter_passes(
     target: &'static str,
     format: acacia_gpu::api::TextureFormat,
     graph: &mut RenderGraph,
@@ -93,39 +84,21 @@ fn add_ui_blur_passes(
     index: usize,
 ) {
     let plan = &plans[index];
-    if !plan.effect.is_blurred() {
-        return;
-    }
-    let surface = ui_layer_surface_name(target, plan.layer);
-    let across = format!("{surface}_blur");
-    let down = ui_layer_result_name(target, plan);
-    let axis = UiBlurAxis::Across;
-    add_ui_blur_pass(format, graph, plans, index, axis, surface, across.clone());
-    add_ui_blur_pass(format, graph, plans, index, UiBlurAxis::Down, across, down);
-}
-
-/// One half of a layer's blur: a pass reading `from` and writing `to`, both the
-/// size of the layer's own surface.
-fn add_ui_blur_pass(
-    format: acacia_gpu::api::TextureFormat,
-    graph: &mut RenderGraph,
-    plans: &Arc<Vec<UiLayerPlan>>,
-    index: usize,
-    axis: UiBlurAxis,
-    from: String,
-    to: String,
-) {
-    let (width, height) = plans[index].surface;
-    let pass_plans = Arc::clone(plans);
-    let source = from.clone();
-    let pass_name = to.clone();
-    graph.add_pass(&pass_name, |b| {
-        b.read(&from);
-        b.write_color_fixed(&to, format, width, height);
-        b.set_execute_with_world(move |ctx, world, res| {
-            draw_ui_layer_blur(ctx, world, res, &source, &pass_plans, index, axis);
+    for stage in 0..plan.filters.len() {
+        let from = ui_layer_filter_name(target, plan, stage);
+        let to = ui_layer_filter_name(target, plan, stage + 1);
+        let (width, height) = plan.surface;
+        let pass_plans = Arc::clone(plans);
+        let source = from.clone();
+        let pass_name = to.clone();
+        graph.add_pass(&pass_name, |b| {
+            b.read(&from);
+            b.write_color_fixed(&to, format, width, height);
+            b.set_execute_with_world(move |ctx, world, res| {
+                draw_ui_layer_filter(ctx, world, res, &source, &pass_plans, index, stage);
+            });
         });
-    });
+    }
 }
 
 /// Draw what one isolated layer holds, into the surface it was given.
@@ -189,6 +162,7 @@ fn draw_ui_layer(
                     render_target: Some(plan.surface_rect()),
                     layout_size: [width as f32, height as f32],
                     clip_origin: [plan.bounds[0], plan.bounds[1]],
+                    clip_stop: plan.boundary_clip,
                 },
             ),
             UiLayerStep::Composite(child) => {
@@ -198,26 +172,32 @@ fn draw_ui_layer(
                     res,
                     &pipeline_res,
                     &gpu_buffers,
+                    &draw_list.clips,
                     target,
                     plans,
                     child,
                     &base,
-                    CompositeTarget::Stencil,
+                    CompositeTarget::Stencil {
+                        stop: plan.boundary_clip,
+                        view_base: plan.view_base,
+                        size: plan.surface,
+                        viewport: plan.surface_rect(),
+                    },
                 );
             }
         }
     }
 }
 
-/// Blur one layer's surface along one axis, into the surface that follows it.
-fn draw_ui_layer_blur(
+/// Apply one authored filter stage to the previous stage's surface.
+fn draw_ui_layer_filter(
     ctx: &mut acacia_render::context::RenderPassContext<'_>,
     world: &World,
     res: &acacia_render::context::RenderResources<'_>,
     source: &str,
     plans: &[UiLayerPlan],
     index: usize,
-    axis: UiBlurAxis,
+    stage: usize,
 ) {
     let Some(plan) = plans.get(index) else {
         return;
@@ -231,12 +211,17 @@ fn draw_ui_layer_blur(
     let Some(view) = graph_texture_view(res, source) else {
         return;
     };
-    let slot = index * UNIFORMS_PER_LAYER
-        + match axis {
-            UiBlurAxis::Across => 1,
-            UiBlurAxis::Down => 2,
-        };
-    let uniform = UiCompositeUniform::blur(plan.content, plan.surface, axis, plan.effect.blur);
+    let slot = plan.uniform_base + stage + 1;
+    let (uniform, pipeline) = match &plan.filters[stage] {
+        UiFilterPass::Blur { axis, sigma } => (
+            UiCompositeUniform::blur(plan.content, plan.surface, *axis, *sigma),
+            &pipeline_res.blur_pipeline,
+        ),
+        UiFilterPass::Color(effect) => (
+            UiCompositeUniform::new([0.0; 16], [0.0; 4], plan.content, plan.surface, effect),
+            &pipeline_res.filter_pipeline,
+        ),
+    };
     let pass = ctx.pass();
     gpu_buffers.record_composite_at(pass, slot, &uniform);
     let Some(bind_group) =
@@ -244,7 +229,7 @@ fn draw_ui_layer_blur(
     else {
         return;
     };
-    pass.set_pipeline(&pipeline_res.blur_pipeline);
+    pass.set_pipeline(pipeline);
     pass.set_bind_group(0, &bind_group, &[]);
     pass.draw(0..6, 0..1);
 }
@@ -256,8 +241,15 @@ fn draw_ui_layer_blur(
 /// landing on a canvas and a layer landing in another layer's surface.
 #[derive(Clone, Copy)]
 pub(super) enum CompositeTarget {
-    Stencil,
-    Depth { test: bool },
+    Stencil {
+        stop: crate::ClipId,
+        view_base: usize,
+        size: (u32, u32),
+        viewport: [u32; 4],
+    },
+    Depth {
+        test: bool,
+    },
 }
 
 pub(super) fn composite_ui_layer(
@@ -265,24 +257,53 @@ pub(super) fn composite_ui_layer(
     res: &acacia_render::context::RenderResources<'_>,
     pipeline_res: &UiPipelineRes,
     gpu_buffers: &UiGpuBuffers,
+    clips: &crate::ClipTree,
     target: &str,
     plans: &[UiLayerPlan],
     child: UiLayerId,
     base: &[f32; 16],
     attachment: CompositeTarget,
 ) {
-    let Some((slot, plan)) = ui_layer_plan(plans, child) else {
+    let Some((_, plan)) = ui_layer_plan(plans, child) else {
         return;
     };
     let Some(view) = graph_texture_view(res, &ui_layer_result_name(target, plan)) else {
         return;
+    };
+    let mut cut = match attachment {
+        CompositeTarget::Stencil {
+            stop,
+            view_base,
+            size,
+            viewport,
+        } => {
+            let scissor = match clips.rect_since(plan.boundary_clip, stop) {
+                Some(rect) => projected_clip_scissor(rect, base, size, viewport),
+                None => Some(viewport),
+            };
+            let Some([x, y, width, height]) = scissor else {
+                return;
+            };
+            pass.set_scissor_rect(x, y, width, height);
+            let mut cut = UiStencilCut::new(true, stop);
+            cut.enter(
+                pass,
+                pipeline_res,
+                gpu_buffers,
+                clips,
+                plan.boundary_clip,
+                gpu_buffers.view_dynamic_offset(view_base),
+            );
+            Some(cut)
+        }
+        CompositeTarget::Depth { .. } => None,
     };
     let mask = plan
         .effect
         .mask
         .as_ref()
         .and_then(|(source, _)| gpu_buffers.image_source_view(source));
-    let slot = slot * UNIFORMS_PER_LAYER;
+    let slot = plan.uniform_base;
     let mut uniform =
         UiCompositeUniform::new(*base, plan.bounds, plan.content, plan.surface, &plan.effect);
     // A mask whose pixels have not arrived leaves the layer as it is, rather
@@ -297,12 +318,56 @@ pub(super) fn composite_ui_layer(
         return;
     };
     pass.set_pipeline(match attachment {
-        CompositeTarget::Stencil => &pipeline_res.stencil.composite,
+        CompositeTarget::Stencil { .. } => &pipeline_res.stencil.composite,
         CompositeTarget::Depth { test: true } => &pipeline_res.composite_depth_pipeline,
         CompositeTarget::Depth { test: false } => &pipeline_res.composite_depth_always_pipeline,
     });
     pass.set_bind_group(0, &bind_group, &[]);
     pass.draw(0..6, 0..1);
+    if let Some(cut) = &mut cut {
+        cut.leave(pass, pipeline_res, gpu_buffers);
+    }
+}
+
+fn projected_clip_scissor(
+    [x, y, width, height]: [f32; 4],
+    base: &[f32; 16],
+    size: (u32, u32),
+    viewport: [u32; 4],
+) -> Option<[u32; 4]> {
+    if width <= 0.0 || height <= 0.0 {
+        return None;
+    }
+    let matrix = Mat4::from_cols_array(base);
+    let corners = [
+        [x, y],
+        [x + width, y],
+        [x, y + height],
+        [x + width, y + height],
+    ];
+    let mut min = [f32::INFINITY; 2];
+    let mut max = [f32::NEG_INFINITY; 2];
+    for [x, y] in corners {
+        let p = matrix * Vec4::new(x, y, 0.0, 1.0);
+        if !p.is_finite() || p.w <= 0.0 {
+            return None;
+        }
+        let pixel = [
+            (p.x / p.w + 1.0) * 0.5 * size.0 as f32,
+            (1.0 - p.y / p.w) * 0.5 * size.1 as f32,
+        ];
+        for axis in 0..2 {
+            min[axis] = min[axis].min(pixel[axis]);
+            max[axis] = max[axis].max(pixel[axis]);
+        }
+    }
+    super::scissor::clamp_float_rect_to_render_target(
+        min[0],
+        min[1],
+        max[0] - min[0],
+        max[1] - min[1],
+        Some(viewport),
+    )
 }
 
 /// The texture the render graph is holding under `name`, if it has one.

@@ -22,10 +22,10 @@ use crate::batch::{
     UiWorldSpaceDrawList,
 };
 use crate::gpu_buffers::{orthographic_2d, screen_rect_orthographic_2d, UiGpuBuffers};
-use crate::instance::{UiBlurAxis, UiCompositeUniform, UiImageSampler, UiImageSource};
+use crate::instance::{UiCompositeUniform, UiImageSampler, UiImageSource};
 use crate::layer::{
-    ui_canvas_steps, ui_layer_plan, ui_layer_steps, UiLayerId, UiLayerPlan, UiLayerStep,
-    UNIFORMS_PER_LAYER,
+    ui_canvas_steps, ui_layer_plan, ui_layer_steps, UiFilterPass, UiLayerId, UiLayerPlan,
+    UiLayerStep,
 };
 use crate::pipeline::UiPipelineRes;
 use crate::upload::ui_frame_layer_plans;
@@ -104,6 +104,7 @@ impl Resource for UiScreenCameraAuthoringPreview {}
 
 mod layer;
 mod render;
+mod scissor;
 
 use layer::{add_ui_layer_passes, composite_ui_layer, CompositeTarget};
 use render::{
@@ -261,17 +262,23 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                 },
                 |entry| entry_targets_render_window(entry, render_window),
                 |_| false,
-                |pass, layer, base, _| {
+                |pass, layer, base, _, view_base, viewport| {
                     composite_ui_layer(
                         pass,
                         res,
                         &pipeline_res,
                         &gpu_buffers,
+                        &draw_list.clips,
                         target,
                         &plans,
                         layer,
                         base,
-                        CompositeTarget::Stencil,
+                        CompositeTarget::Stencil {
+                            stop: crate::ClipId::ROOT,
+                            view_base,
+                            size: target_size.unwrap_or((viewport[2], viewport[3])),
+                            viewport,
+                        },
                     );
                 },
             );
@@ -377,12 +384,13 @@ impl RenderFeature for UiScreenCameraFeature {
                             )
                     },
                     |entry| entry.depth_test,
-                    |pass, layer, base, test| {
+                    |pass, layer, base, test, _, _| {
                         composite_ui_layer(
                             pass,
                             res,
                             &pipeline_res,
                             &gpu_buffers,
+                            &draw_list.clips,
                             "camera",
                             &plans,
                             layer,
@@ -514,6 +522,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                                     res,
                                     &pipeline_res,
                                     &gpu_buffers,
+                                    &draw_list.clips,
                                     "world",
                                     &plans,
                                     layer,
@@ -548,6 +557,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                                     ]),
                                     layout_size: entry.layout_size,
                                     clip_origin: [0.0, 0.0],
+                                    clip_stop: crate::ClipId::ROOT,
                                 },
                             ),
                         }

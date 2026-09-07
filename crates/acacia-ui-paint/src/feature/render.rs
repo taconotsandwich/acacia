@@ -1,3 +1,4 @@
+use super::scissor::*;
 use super::*;
 
 pub(super) struct UiBatchRenderInput<'a> {
@@ -22,6 +23,7 @@ pub(super) struct UiBatchRenderInput<'a> {
     /// canvas pixels, and an isolated layer's surface starts at the layer's own
     /// origin rather than the canvas's, so its scissors are moved by that much.
     pub(super) clip_origin: [f32; 2],
+    pub(super) clip_stop: crate::ClipId,
 }
 
 pub(super) struct UiEntryRenderInput<'a> {
@@ -56,12 +58,13 @@ pub(super) fn render_ui_batches(
         render_target,
         layout_size,
         clip_origin,
+        clip_stop,
     } = input;
     // The clips are stated in canvas pixels, so the masks that cut them are
     // drawn through the canvas's own view rather than any batch's transformed
     // one -- the same space the scissors below are computed in.
     let mask_view_offset = gpu_buffers.view_dynamic_offset(view_base);
-    let mut cut = UiStencilCut::new(stencil);
+    let mut cut = UiStencilCut::new(stencil, clip_stop);
     for batch in batches {
         if batch.instance_count == 0 {
             continue;
@@ -71,7 +74,7 @@ pub(super) fn render_ui_batches(
         if !cut.holds(batch.clip) {
             cut.leave(pass, pipeline_res, gpu_buffers);
         }
-        let scissor = clips.scissor(batch.clip);
+        let scissor = clips.rect_since(batch.clip, clip_stop);
         if let Some(target_rect) = target_rect {
             match scissor {
                 Some(scissor) => {
@@ -229,113 +232,20 @@ pub(super) fn render_ui_batches(
     cut.leave(pass, pipeline_res, gpu_buffers);
 }
 
-pub(super) fn scale_scissor_to_target_rect(
-    [x, y, w, h]: [u32; 4],
-    [target_x, target_y, target_width, target_height]: [i32; 4],
-    render_target: Option<[u32; 4]>,
-    layout_size: [f32; 2],
-) -> Option<[u32; 4]> {
-    if target_width <= 0 || target_height <= 0 {
-        return None;
-    }
-    let layout_width = layout_size[0].max(1.0);
-    let layout_height = layout_size[1].max(1.0);
-    let scale_x = target_width as f32 / layout_width;
-    let scale_y = target_height as f32 / layout_height;
-    let sx = target_x as f32 + x as f32 * scale_x;
-    let sy = target_y as f32 + y as f32 * scale_y;
-    let sw = w as f32 * scale_x;
-    let sh = h as f32 * scale_y;
-    clamp_float_rect_to_render_target(sx, sy, sw, sh, render_target)
-}
-
-fn clamp_screen_rect_to_render_target(
-    [x, y, w, h]: [i32; 4],
-    render_target: Option<[u32; 4]>,
-) -> Option<[u32; 4]> {
-    clamp_float_rect_to_render_target(x as f32, y as f32, w as f32, h as f32, render_target)
-}
-
-/// The rectangle a clip scissors to, in the pixels of the pass drawing it.
-///
-/// An isolated layer draws its own batches into a surface that begins at the
-/// layer's bounds, and the clips those batches name are still stated in canvas
-/// pixels, so the scissor is the clip moved back by that origin. `origin` is
-/// zero for anything drawn straight onto a canvas, which is the case the fast
-/// path below is for.
-pub(super) fn clamp_scissor_to_render_target(
-    [x, y, w, h]: [u32; 4],
-    origin: [f32; 2],
-    render_target: Option<[u32; 4]>,
-) -> Option<[u32; 4]> {
-    if render_target.is_none() && origin == [0.0, 0.0] {
-        return (w > 0 && h > 0).then_some([x, y, w, h]);
-    }
-
-    clamp_float_rect_to_render_target(
-        x as f32 - origin[0],
-        y as f32 - origin[1],
-        w as f32,
-        h as f32,
-        render_target,
-    )
-}
-
-fn clamp_float_rect_to_render_target(
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-    render_target: Option<[u32; 4]>,
-) -> Option<[u32; 4]> {
-    if !x.is_finite() || !y.is_finite() || !w.is_finite() || !h.is_finite() || w <= 0.0 || h <= 0.0
-    {
-        return None;
-    }
-    let Some([target_x, target_y, target_width, target_height]) = render_target else {
-        let left = x.floor().max(0.0);
-        let top = y.floor().max(0.0);
-        let right = (x + w).ceil().max(0.0);
-        let bottom = (y + h).ceil().max(0.0);
-        if right <= left || bottom <= top {
-            return None;
-        }
-        return Some([
-            left as u32,
-            top as u32,
-            (right - left) as u32,
-            (bottom - top) as u32,
-        ]);
-    };
-    if target_width == 0 || target_height == 0 {
-        return None;
-    }
-    let target_left = target_x as f32;
-    let target_top = target_y as f32;
-    let target_right = target_left + target_width as f32;
-    let target_bottom = target_top + target_height as f32;
-    let left = x.floor().max(target_left);
-    let top = y.floor().max(target_top);
-    let right = (x + w).ceil().min(target_right);
-    let bottom = (y + h).ceil().min(target_bottom);
-    if right <= left || bottom <= top {
-        return None;
-    }
-    Some([
-        left as u32,
-        top as u32,
-        (right - left) as u32,
-        (bottom - top) as u32,
-    ])
-}
-
 pub(super) fn render_ui_entries(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     entries: &[UiCanvasDrawEntry],
     input: UiEntryRenderInput<'_>,
     include_entry: impl Fn(&UiCanvasDrawEntry) -> bool,
     depth_test: impl Fn(&UiCanvasDrawEntry) -> bool,
-    mut composite: impl FnMut(&mut acacia_gpu::api::RenderPass<'_>, UiLayerId, &[f32; 16], bool),
+    mut composite: impl FnMut(
+        &mut acacia_gpu::api::RenderPass<'_>,
+        UiLayerId,
+        &[f32; 16],
+        bool,
+        usize,
+        [u32; 4],
+    ),
 ) {
     let UiEntryRenderInput {
         draw_list,
@@ -395,11 +305,11 @@ pub(super) fn render_ui_entries(
                         render_target,
                         layout_size: entry.layout_size,
                         clip_origin: [0.0, 0.0],
+                        clip_stop: crate::ClipId::ROOT,
                     },
                 ),
                 UiLayerStep::Composite(layer) => {
-                    // A composite covers the whole canvas: what it puts back
-                    // was already clipped on the way into its surface.
+                    // Restore the canvas extent before applying the layer boundary clip.
                     let canvas = match entry.screen_rect {
                         Some(rect) => clamp_screen_rect_to_render_target(rect, render_target),
                         None => full_render_target_scissor(render_target),
@@ -407,7 +317,9 @@ pub(super) fn render_ui_entries(
                     if let Some([x, y, w, h]) = canvas {
                         pass.set_scissor_rect(x, y, w, h);
                     }
-                    composite(pass, layer, &base, depth_test(entry));
+                    if let Some(canvas) = canvas {
+                        composite(pass, layer, &base, depth_test(entry), view_index, canvas);
+                    }
                 }
             }
         }

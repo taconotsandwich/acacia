@@ -8,14 +8,16 @@ pub(super) struct UiStencilCut {
     current: Option<ClipId>,
     marked: bool,
     view_offset: u32,
+    stop: ClipId,
 }
 impl UiStencilCut {
-    pub(super) fn new(enabled: bool) -> Self {
+    pub(super) fn new(enabled: bool, stop: ClipId) -> Self {
         Self {
             enabled,
             current: None,
             marked: false,
             view_offset: 0,
+            stop,
         }
     }
     pub(super) fn holds(&self, clip: ClipId) -> bool {
@@ -35,7 +37,7 @@ impl UiStencilCut {
         }
         self.current = Some(clip);
         self.view_offset = view_offset;
-        let chain = clips.stencil_chain(clip);
+        let chain = clips.stencil_chain_since(clip, self.stop);
         self.marked = !chain.is_empty();
         if chain.is_empty() {
             pass.set_stencil_reference(0);

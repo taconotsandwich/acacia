@@ -377,10 +377,7 @@ mod tests;
 /// treats everything outside it as the nothing that is there, so a layer fades
 /// into its own padding instead of smearing along the edge of it.
 ///
-/// The rest is the effect. `color` and `params` are what the composite applies
-/// in the fragment that was going to run anyway; `blur` is the one operation
-/// that cannot be folded into them, and is filled in only for the two passes
-/// that carry it out.
+/// Each pass uses either `color` and `params` or one separable `blur` step.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UiCompositeUniform {

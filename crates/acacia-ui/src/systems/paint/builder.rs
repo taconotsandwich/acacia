@@ -152,6 +152,9 @@ impl DrawListBuilder {
         let start = self.draw_list.batches.len();
         let layer = self.draw_list.layers.open(self.current_layer, start, reach);
         self.draw_list.layers.set_effect(layer, effect);
+        self.draw_list
+            .layers
+            .set_boundary_clip(layer, self.current_clip);
         self.open_layers.push(layer);
         self.current_layer = layer;
         layer

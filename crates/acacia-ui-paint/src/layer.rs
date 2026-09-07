@@ -20,10 +20,10 @@ use std::ops::Range;
 mod effect;
 mod plan;
 
-pub use effect::{UiColorTransform, UiLayerComposite, COLOR_IDENTITY};
+pub use effect::{UiColorTransform, UiFilterPass, UiLayerComposite, COLOR_IDENTITY};
 pub use plan::{
     padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps,
-    ui_layer_view_end, UiLayerPlan, UNIFORMS_PER_LAYER,
+    ui_layer_view_end, UiLayerPlan,
 };
 
 /// Names one node of a frame's layer graph.
@@ -149,6 +149,7 @@ impl UiLayerEffect {
 #[derive(Debug, Clone)]
 struct UiLayerNode {
     parent: UiLayerId,
+    boundary_clip: crate::ClipId,
     batch_start: usize,
     batch_count: usize,
     /// Where the subtree drew, in canvas space, or `None` while it has drawn
@@ -162,6 +163,7 @@ impl UiLayerNode {
     fn root() -> Self {
         Self {
             parent: UiLayerId::ROOT,
+            boundary_clip: crate::ClipId::ROOT,
             batch_start: 0,
             batch_count: 0,
             content: None,
@@ -221,6 +223,7 @@ impl UiLayerTree {
         let id = UiLayerId(self.nodes.len() as u32);
         self.nodes.push(UiLayerNode {
             parent,
+            boundary_clip: crate::ClipId::ROOT,
             batch_start,
             batch_count: 0,
             content: None,
@@ -240,6 +243,18 @@ impl UiLayerTree {
         if let Some(node) = self.nodes.get_mut(layer.index()) {
             node.effect = effect;
         }
+    }
+
+    pub fn set_boundary_clip(&mut self, layer: UiLayerId, clip: crate::ClipId) {
+        if let Some(node) = self.nodes.get_mut(layer.index()) {
+            node.boundary_clip = clip;
+        }
+    }
+
+    pub fn boundary_clip(&self, layer: UiLayerId) -> crate::ClipId {
+        self.nodes
+            .get(layer.index())
+            .map_or(crate::ClipId::ROOT, |node| node.boundary_clip)
     }
 
     /// Close `layer` at `batch_end`: everything from where it opened up to

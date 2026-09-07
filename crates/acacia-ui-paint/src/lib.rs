@@ -46,8 +46,8 @@ pub use instance::{
 };
 pub use layer::{
     padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps,
-    ui_layer_view_end, UiColorTransform, UiFilterOp, UiLayerComposite, UiLayerEffect, UiLayerId,
-    UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, COLOR_IDENTITY, UNIFORMS_PER_LAYER,
+    ui_layer_view_end, UiColorTransform, UiFilterOp, UiFilterPass, UiLayerComposite, UiLayerEffect,
+    UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, COLOR_IDENTITY,
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;

@@ -1,5 +1,4 @@
-// ui/ui_composite.wgsl -- resolving an isolated UI layer: the blur that
-// precedes it, and the composite that puts it back where it came from.
+// Ordered filter stages and the composite that places an isolated UI layer.
 //
 // A layer draws into a surface of its own, at its own origin, and this is what
 // draws that surface onto whatever the layer sits in. The quad is positioned in
@@ -78,8 +77,21 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     return out;
 }
 
+@vertex
+fn vs_filter(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
+    let corner = quad_corner(vertex_index);
+    var out: VertexOutput;
+    out.clip_position = vec4<f32>(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
+    out.uv = corner;
+    out.mask_uv = corner;
+    return out;
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    if (any(in.uv < composite.uv.xy) || any(in.uv > composite.uv.zw)) {
+        return vec4<f32>(0.0);
+    }
     let texel = textureSampleLevel(layer_texture, layer_sampler, in.uv, 0.0);
     var alpha = texel.a * composite.params.x;
     let mode = composite.params.y;

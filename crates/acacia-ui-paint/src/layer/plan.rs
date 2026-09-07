@@ -16,7 +16,7 @@
 use std::ops::Range;
 
 use crate::batch::{UiCanvasDrawEntry, UiDrawList};
-use crate::layer::{UiLayerComposite, UiLayerId, UiLayerStep, UiLayerTree};
+use crate::layer::{UiFilterPass, UiLayerComposite, UiLayerId, UiLayerStep, UiLayerTree};
 
 /// The granularity a surface is allocated at.
 ///
@@ -33,13 +33,6 @@ const SURFACE_BLOCK: u32 = 64;
 /// and keeps the content, rather than asking for a texture that would fail to
 /// allocate.
 const MAX_SURFACE: u32 = 8192;
-
-/// How many uniform slots one planned layer owns: the composite that puts it
-/// back, and the two halves of the blur that may precede it.
-///
-/// They are counted per layer rather than per blurred layer so a slot is found
-/// from the plan's own position, which every pass already knows.
-pub const UNIFORMS_PER_LAYER: usize = 3;
 
 /// The size a surface is allocated at to hold `width` by `height` pixels.
 pub fn padded_surface_size(width: u32, height: u32) -> (u32, u32) {
@@ -58,6 +51,7 @@ pub struct UiLayerPlan {
     /// What the layer composites back into. [`UiLayerId::ROOT`] is the canvas
     /// itself.
     pub parent: UiLayerId,
+    pub boundary_clip: crate::ClipId,
     /// Where the layer drew, in the space of whatever it sits in, already grown
     /// by how far its effect reads.
     pub bounds: [f32; 4],
@@ -69,8 +63,10 @@ pub struct UiLayerPlan {
     /// goes here, and the views its transformed batches name follow it.
     pub view_base: usize,
     pub view_count: usize,
-    /// The layer's effect, folded into what the passes apply: a colour
-    /// transform, an alpha multiplier, a blur and a mask.
+    /// The first uniform slot; ordered passes occupy the following slots.
+    pub uniform_base: usize,
+    pub filters: Vec<UiFilterPass>,
+    /// The final composite, after the ordered filter passes.
     pub effect: UiLayerComposite,
 }
 
@@ -123,6 +119,7 @@ pub fn ui_layer_plans(
     let layers = &draw_list.layers;
     let mut plans: Vec<UiLayerPlan> = Vec::new();
     let mut view_slot = first_view_slot;
+    let mut uniform_slot = 0;
     // `resolve_order` is deepest first; opened order is the reverse of it, and
     // that is the one where a parent is decided before its children.
     let opened: Vec<UiLayerId> = layers.resolve_order().collect();
@@ -154,18 +151,24 @@ pub fn ui_layer_plans(
             .map(|batch| batch.view_slot as usize)
             .max()
             .unwrap_or(0);
+        let filters = UiFilterPass::ordered(layers.effect(layer).filter_ops());
+        let uniform_count = filters.len() + 1;
         plans.push(UiLayerPlan {
             layer,
             canvas: canvas.entity,
             parent,
+            boundary_clip: layers.boundary_clip(layer),
             bounds,
             content,
             surface,
             view_base: view_slot,
             view_count,
+            uniform_base: uniform_slot,
+            filters,
             effect: UiLayerComposite::of(layers.effect(layer)),
         });
         view_slot += view_count;
+        uniform_slot += uniform_count;
     }
     plans
 }

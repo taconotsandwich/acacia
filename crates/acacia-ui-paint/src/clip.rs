@@ -192,19 +192,36 @@ impl ClipTree {
     /// already, and marking it would only be a slower way of saying the same
     /// thing. Every shaped ancestor participates in the intersection.
     pub fn stencil_chain(&self, id: ClipId) -> Vec<u32> {
+        self.stencil_chain_since(id, ClipId::ROOT)
+    }
+
+    /// Shapes inside an isolation boundary; the boundary is applied at composite time.
+    pub fn stencil_chain_since(&self, id: ClipId, stop: ClipId) -> Vec<u32> {
         let mut chain = Vec::new();
         let mut current = id;
-        loop {
+        while current != stop && current != ClipId::ROOT {
             let node = self.node(current);
             if let Some(slot) = node.mask_slot {
                 chain.push(slot);
             }
-            if current == ClipId::ROOT {
-                break;
-            }
             current = node.parent;
         }
         chain
+    }
+
+    pub fn rect_since(&self, id: ClipId, stop: ClipId) -> Option<[f32; 4]> {
+        let mut bounds = ClipBounds::Unbounded;
+        let mut current = id;
+        while current != stop && current != ClipId::ROOT {
+            let node = self.node(current);
+            bounds = bounds.intersect(node.shape.bounds());
+            current = node.parent;
+        }
+        match bounds {
+            ClipBounds::Unbounded => None,
+            ClipBounds::Rect(rect) => Some(rect),
+            ClipBounds::Empty => Some([0.0; 4]),
+        }
     }
 
     /// The rectangle `id` and its ancestors together let through, or `None`
