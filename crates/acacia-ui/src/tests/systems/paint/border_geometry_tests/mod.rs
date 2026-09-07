@@ -79,7 +79,10 @@ fn uniform_colour_rounded_border_is_one_ring_with_per_side_widths() {
     let ring = rects[0];
     assert_eq!(ring.position, [5.0, 7.0]);
     assert_eq!(ring.size, [100.0, 80.0]);
-    assert_eq!(ring.color, [0.2, 0.4, 0.6, 1.0]);
+    assert_eq!(
+        ring.color,
+        acacia_ui_paint::srgb_to_linear([0.2, 0.4, 0.6, 1.0])
+    );
     // Outer radii preserved per corner; per-side widths reach the shader.
     assert_eq!(ring.corner_radii, radii);
     assert_eq!(ring.border_widths, [2.0, 4.0, 6.0, 8.0]);

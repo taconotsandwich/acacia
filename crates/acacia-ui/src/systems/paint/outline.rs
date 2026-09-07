@@ -32,7 +32,7 @@ pub(super) fn push_outline(
         return;
     }
     let color = style.outline_color.resolve(style.color);
-    let rgba = [color.r, color.g, color.b, color.a * opacity];
+    let rgba = linear_rgba(color, opacity);
     if rgba[3] <= 0.0 {
         return;
     }

@@ -88,7 +88,8 @@ impl UiGradientRamps {
     }
 
     /// The whole store as `RAMP_WIDTH` by [`UiGradientRamps::height`] RGBA8
-    /// texels, row-major. Rows past the occupied ones are transparent.
+    /// texels with sRGB-encoded RGB and linear alpha, row-major. Rows past the
+    /// occupied ones are transparent.
     pub fn texels(&self) -> &[u8] {
         &self.texels
     }
@@ -123,12 +124,15 @@ impl Default for UiGradientRamps {
 
 /// Write `stops` across `out` as `RAMP_WIDTH` RGBA8 texels.
 ///
-/// Each texel is sampled at its own centre, so the two ends of the ramp hold
-/// the two ends of the colour line rather than half a texel short of them.
+/// Each texel samples the linear color line at its center, then stores encoded
+/// RGB for precision. Alpha remains linear.
 fn rasterize(stops: &[NormalizedStop], out: &mut [u8]) {
     for (texel, bytes) in out.chunks_exact_mut(4).enumerate() {
         let along = (texel as f32 + 0.5) / RAMP_WIDTH as f32;
-        for (byte, channel) in bytes.iter_mut().zip(sample(stops, along)) {
+        for (byte, channel) in bytes
+            .iter_mut()
+            .zip(crate::color::linear_to_srgb(sample(stops, along)))
+        {
             *byte = (channel * 255.0 + 0.5) as u8;
         }
     }

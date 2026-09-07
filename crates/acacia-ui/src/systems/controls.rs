@@ -273,7 +273,7 @@ pub(super) fn append_control_parts(
 ) {
     let style = view.style(idx);
     if let Some(ascending) = view.nodes[idx as usize].table_sort {
-        let color = scale_alpha(
+        let color = paint_color(
             [style.color.r, style.color.g, style.color.b, style.color.a],
             opacity,
         );
@@ -296,7 +296,7 @@ pub(super) fn append_control_parts(
         }
     }
     if let Some(expanded) = view.nodes[idx as usize].item_expanded {
-        let color = scale_alpha(
+        let color = paint_color(
             [style.color.r, style.color.g, style.color.b, style.color.a],
             opacity,
         );
@@ -318,7 +318,7 @@ pub(super) fn append_control_parts(
         }
     }
     if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
-        let color = scale_alpha(
+        let color = paint_color(
             [style.color.r, style.color.g, style.color.b, style.color.a],
             opacity,
         );
@@ -348,7 +348,7 @@ pub(super) fn append_control_parts(
                     layout.y + inset,
                     width,
                     height,
-                    scale_alpha(CONTROL_ACCENT, opacity),
+                    paint_color(CONTROL_ACCENT, opacity),
                 ));
             }
         }
@@ -361,7 +361,7 @@ pub(super) fn append_control_parts(
                     layout.y,
                     fill_width,
                     layout.height,
-                    scale_alpha(CONTROL_ACCENT, opacity),
+                    paint_color(CONTROL_ACCENT, opacity),
                 ));
             }
             let knob = (layout.height * 2.0).max(12.0);
@@ -370,7 +370,7 @@ pub(super) fn append_control_parts(
                 layout.y + layout.height * 0.5 - knob * 0.5,
                 knob,
                 knob,
-                scale_alpha(CONTROL_KNOB, opacity),
+                paint_color(CONTROL_KNOB, opacity),
             ));
         }
         Some(ControlKind::TextInput) if text_input.focused => {
@@ -397,7 +397,7 @@ pub(super) fn append_control_parts(
                         layout.y + rect.top,
                         rect.width,
                         rect.height,
-                        scale_alpha(highlight, opacity),
+                        paint_color(highlight, opacity),
                     ));
                 }
             }
@@ -411,7 +411,7 @@ pub(super) fn append_control_parts(
                             layout.y + rect.top + rect.height - 2.0,
                             rect.width.max(CARET_WIDTH),
                             1.0,
-                            scale_alpha([color.r, color.g, color.b, alpha * 0.65], opacity),
+                            paint_color([color.r, color.g, color.b, alpha * 0.65], opacity),
                         ));
                     }
                 }
@@ -422,7 +422,7 @@ pub(super) fn append_control_parts(
                 caret.y,
                 caret.width,
                 caret.height,
-                scale_alpha([color.r, color.g, color.b, alpha], opacity),
+                paint_color([color.r, color.g, color.b, alpha], opacity),
             ));
         }
         // A progress bar is no control kind -- nothing presses one -- so its
@@ -431,9 +431,9 @@ pub(super) fn append_control_parts(
     }
 }
 
-fn scale_alpha(mut color: [f32; 4], opacity: f32) -> [f32; 4] {
+fn paint_color(mut color: [f32; 4], opacity: f32) -> [f32; 4] {
     color[3] *= opacity;
-    color
+    acacia_ui_paint::srgb_to_linear(color)
 }
 
 #[cfg(test)]

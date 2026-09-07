@@ -1,3 +1,4 @@
+mod colors;
 mod gallery;
 mod keyed;
 mod table;

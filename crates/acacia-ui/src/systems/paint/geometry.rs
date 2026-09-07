@@ -83,7 +83,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.shadows.push(UiShadowInstance {
             position: [sx, sy],
             size: [sw, sh],
-            color: [sc.r, sc.g, sc.b, sc.a * opacity],
+            color: linear_rgba(sc, opacity),
             corner_radius: shadow_corner_radius,
             blur_radius: shadow.blur_radius,
             inset: 0.0,
@@ -102,7 +102,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.rects.push(UiRectInstance::fill(
             [background.rect.x, background.rect.y],
             [background.rect.width, background.rect.height],
-            [bg.r, bg.g, bg.b, bg.a * opacity],
+            linear_rgba(bg, opacity),
             background.corner_radii,
         ));
     }
@@ -183,7 +183,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.shadows.push(UiShadowInstance {
             position: [sx, sy],
             size: [sw, sh],
-            color: [sc.r, sc.g, sc.b, sc.a * opacity],
+            color: linear_rgba(sc, opacity),
             corner_radius: shadow_corner_radius,
             blur_radius: shadow.blur_radius,
             inset: 1.0,
@@ -251,7 +251,7 @@ pub(super) fn append_shaped_text(
                     size: [glyph.width, glyph.height],
                     uv_min: glyph.uv_min,
                     uv_max: glyph.uv_max,
-                    color: [color.r, color.g, color.b, color.a * opacity],
+                    color: linear_rgba(color, opacity),
                 });
             }
         }
@@ -280,7 +280,7 @@ fn append_decorations(
         return;
     }
     let color = style.text_decoration_color.resolve(color);
-    let color = [color.r, color.g, color.b, color.a * opacity];
+    let color = linear_rgba(color, opacity);
     let thickness = style.text_decoration_thickness;
     let drawn = style.text_decoration_style;
     for run in &line.decorations {
@@ -477,7 +477,7 @@ pub(super) fn emit_borders_to_geo(
     }
 
     let bc = &style.border_color;
-    let side_color = |c: acacia_ui_style::Color| [c.r, c.g, c.b, c.a * opacity];
+    let side_color = |c: acacia_ui_style::Color| linear_rgba(c, opacity);
     let ct = side_color(bc.top);
     let cr = side_color(bc.right);
     let cb = side_color(bc.bottom);

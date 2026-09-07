@@ -33,8 +33,7 @@ pub use ramp::{UiGradientRamps, RAMP_WIDTH};
 /// to carry a failure case for a unit it could not resolve.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GradientStop {
-    /// Un-premultiplied RGBA, in the same encoding every other colour in a draw
-    /// list carries.
+    /// Un-premultiplied linear RGBA, like every other draw-list color.
     pub color: [f32; 4],
     /// Where the stop sits on the colour line, or `None` when the author left
     /// it to be distributed.
@@ -44,7 +43,7 @@ pub struct GradientStop {
 /// One stop of a [`NormalizedGradient`]: always placed, never out of order.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NormalizedStop {
-    /// Un-premultiplied RGBA, every channel in `0..=1`.
+    /// Un-premultiplied linear RGBA, every channel in `0..=1`.
     pub color: [f32; 4],
     /// Position on the colour line, in `0..=1`.
     pub position: f32,

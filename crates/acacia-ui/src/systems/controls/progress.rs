@@ -13,7 +13,7 @@ use acacia_ui_layout::LayoutResult;
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::MountedDom;
 
-use super::{control_range, control_value, fill_rect, scale_alpha, CONTROL_ACCENT};
+use super::{control_range, control_value, fill_rect, paint_color, CONTROL_ACCENT};
 
 /// The tag a progress bar is written with.
 const PROGRESS_TAG: &str = "progress";
@@ -70,6 +70,6 @@ pub(super) fn append_parts(
         layout.y,
         width,
         layout.height,
-        scale_alpha(fill, opacity),
+        paint_color(fill, opacity),
     ));
 }

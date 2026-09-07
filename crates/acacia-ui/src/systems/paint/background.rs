@@ -65,7 +65,7 @@ pub(super) fn gradient_quad(
         .stops
         .iter()
         .map(|stop| acacia_ui_paint::GradientStop {
-            color: [stop.color.r, stop.color.g, stop.color.b, stop.color.a],
+            color: linear_rgba(stop.color, 1.0),
             position: stop.position.map(|position| {
                 if line_length > 0.0 {
                     resolve_lp(&position, line_length) / line_length

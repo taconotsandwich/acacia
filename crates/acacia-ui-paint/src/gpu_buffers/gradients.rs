@@ -12,10 +12,9 @@ impl UiGpuBuffers {
     /// is current whenever it was uploaded at the store's revision, and only a
     /// store that has outgrown its texture pays for a new one.
     ///
-    /// The texels are stored unencoded rather than as sRGB: a ramp holds the
-    /// same colour values a rect fill carries for the same declaration, so a
-    /// gradient between two colours meets a flat background of either one
-    /// without a seam.
+    /// RGB texels use sRGB storage to retain dark-color precision. Texture
+    /// sampling decodes them to the same linear values carried by rect fills.
+    /// Alpha remains linear through storage and sampling.
     pub fn ensure_gradient_ramps(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
@@ -40,7 +39,7 @@ impl UiGpuBuffers {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: acacia_gpu::api::TextureDimension::D2,
-                format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
+                format: acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
                 usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
                     | acacia_gpu::api::TextureUsages::COPY_DST,
                 view_formats: &[],

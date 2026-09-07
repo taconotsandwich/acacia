@@ -54,20 +54,20 @@ fn the_store_doubles_and_keeps_what_it_rasterized() {
     assert_eq!(ramps.len(), 5);
     // Row zero was rasterized when the store was one row tall and has survived
     // three regrowths since.
-    assert_eq!(texel(&ramps, 0, 0), [0, 0, 0, 255]);
-    assert_eq!(texel(&ramps, 4, 0), [128, 128, 128, 255]);
+    assert_eq!(texel(&ramps, 0, 0), [6, 6, 6, 255]);
+    assert_eq!(texel(&ramps, 4, 0), [188, 188, 188, 255]);
     // Rows nothing has claimed are transparent rather than stale.
     assert_eq!(texel(&ramps, 7, 0), [0, 0, 0, 0]);
 }
 
 #[test]
-fn a_ramp_reaches_both_ends_of_its_colour_line() {
+fn a_linear_ramp_is_encoded_for_srgb_texture_storage() {
     let mut ramps = UiGradientRamps::new();
     let row = ramps.row(&normalize(&[unplaced(BLACK), unplaced(WHITE)]));
 
-    assert_eq!(texel(&ramps, row, 0), [0, 0, 0, 255]);
+    assert_eq!(texel(&ramps, row, 0), [6, 6, 6, 255]);
     assert_eq!(texel(&ramps, row, 255), [255, 255, 255, 255]);
-    assert_eq!(texel(&ramps, row, 127), [127, 127, 127, 255]);
+    assert_eq!(texel(&ramps, row, 127), [187, 187, 187, 255]);
 }
 
 #[test]
@@ -94,4 +94,15 @@ fn the_revision_moves_only_when_a_ramp_is_rasterized() {
 
     ramps.row(&normalize(&[unplaced(BLACK), unplaced(WHITE)]));
     assert_ne!(ramps.revision(), after_first);
+}
+
+#[test]
+fn an_encoded_ramp_retains_dark_rgb_precision_and_linear_alpha() {
+    let authored = [16.0 / 255.0, 18.0 / 255.0, 23.0 / 255.0, 0.5];
+    let linear = crate::srgb_to_linear(authored);
+    let mut ramps = UiGradientRamps::new();
+    let row = ramps.row(&normalize(&[unplaced(linear), unplaced(linear)]));
+    for sample in [0, 127, 255] {
+        assert_eq!(texel(&ramps, row, sample), [16, 18, 23, 128]);
+    }
 }

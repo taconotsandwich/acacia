@@ -316,6 +316,6 @@ pub(crate) fn append(
         .push(acacia_ui_paint::UiRectInstance::solid(
             [x, y],
             [width, height],
-            [color.r, color.g, color.b, color.a * opacity * 0.35],
+            crate::systems::paint::linear_rgba(color, opacity * 0.35),
         ));
 }
