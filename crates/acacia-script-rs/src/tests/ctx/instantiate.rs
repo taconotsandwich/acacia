@@ -43,7 +43,9 @@ fn instantiate_reserves_now_and_clones_at_flush() {
     script_commands::exit_deferred();
 
     assert!(world.has_component_by_id(inst, health_id));
-    assert_eq!(world.get_component::<Health>(inst).unwrap().hp, 55);
+    let access = WorldAccess::from_shared(&world);
+    let row = access.component_row_by_id(inst, health_id).unwrap();
+    assert_eq!(row.project(|slot| slot.typed::<Health>().unwrap()).hp, 55);
 }
 
 #[test]

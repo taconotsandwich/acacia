@@ -421,7 +421,11 @@ fn collect_tick_plan<'a>(
 /// `OnDisable` transition).
 fn column_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
     let mut entities = Vec::new();
-    world.for_each_component_bytes(cid, |entity, _| entities.push(entity));
+    for table in world.archetypes().tables_iter() {
+        if table.has_component(cid) {
+            entities.extend_from_slice(table.entities());
+        }
+    }
     entities.sort_by_key(|e| e.index());
     entities
 }
