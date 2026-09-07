@@ -1,7 +1,7 @@
 // Gated end-to-end coverage for the C#-free Rust-script embedded-host pipeline.
 //
-// This drives a real desktop `--profile release` build (a nested cargo runtime
-// build that embeds the single native plugin) and then boots what it linked, so
+// This drives real desktop development and release builds (nested cargo runtime
+// builds that embed the project's Rust scripts) and then boots what they linked, so
 // it is `#[ignore]`d and additionally gated on
 // `ACACIA_RUST_EMBEDDED_PROJECT_DIR`. `cargo test -p acacia-build` therefore
 // stays fast by default; run it explicitly against a scaffolded project:
@@ -12,8 +12,7 @@
 // `ACACIA_RUST_EMBEDDED_PROJECT_DIR` must point at a C#-free project: no `.csproj`,
 // and `[engine.packages]` that include `acacia-platform-build`, the host platform
 // package, and `acacia-script-rs` but NOT `acacia-script-cs`. It must declare
-// exactly ONE `[native_plugins]` entry whose crate exposes a `#[script]`, so the
-// `release` build takes the embedded-host path.
+// one or more `[native_plugins]` entries whose crates expose a `#[script]`.
 //
 // The plugin is compiled as a path dependency inside the generated
 // `acacia-runtime-host` cargo graph. The assertions lock the decoupling fixes
@@ -21,8 +20,8 @@
 //   - pure-Rust node files pack with no `field_map.bin` (build/assets.rs),
 //   - native scripts expand without the C# field map (acacia-node),
 //   - no managed metadata is produced anywhere for a C#-free project,
-//   - the sole plugin ships with no dylib staged, and
-//   - the host, booted headless, wires that plugin's `#[script]` types in.
+//   - every plugin ships with no dylib staged, and
+//   - the host, booted headless, wires every plugin's `#[script]` types in.
 //
 // The last one is the load-bearing assertion. The host reaches its embedded
 // plugin through `extern crate` and the plugin's `#[used]` record slices alone:
@@ -36,15 +35,15 @@
 // `[build.features] tracing_level` has to leave `info` compiled in. The default
 // (`trace`) does; the test asserts it rather than quietly proving nothing.
 
-/// End-to-end: a C#-free `--profile release` build of a single-plugin project
+/// End-to-end: C#-free development and release builds of a Rust-script project
 /// stages ZERO managed script artifacts, ships NO dynamically loaded plugin
 /// dylib (the plugin is embedded into the host exe), and the executable it
 /// links boots headless and wires at least one native Rust script from every
 /// plugin it embeds.
 #[test]
-#[ignore = "builds and boots a C#-free Rust-script release product end-to-end (nested cargo + \
+#[ignore = "builds and boots C#-free Rust-script products end-to-end (nested cargo + \
             embedded host); set ACACIA_RUST_EMBEDDED_PROJECT_DIR to a C#-free \
-            single-native-plugin scaffold and run with --ignored"]
+            Rust-script scaffold and run with --ignored"]
 fn rust_embedded_scripts_pack_link_and_wire_into_the_booted_host() {
     // Embedded release plugins only exercise the host desktop
     // target; `detect_native_host` returns `Some` only for a desktop platform
@@ -56,18 +55,23 @@ fn rust_embedded_scripts_pack_link_and_wire_into_the_booted_host() {
     };
 
     let project_dir = std::env::var("ACACIA_RUST_EMBEDDED_PROJECT_DIR").expect(
-        "set ACACIA_RUST_EMBEDDED_PROJECT_DIR to a C#-free single-native-plugin scaffold to run \
+        "set ACACIA_RUST_EMBEDDED_PROJECT_DIR to a C#-free Rust-script scaffold to run \
          the Rust-embedded scripting E2E test",
     );
     let project_dir =
         std::fs::canonicalize(&project_dir).unwrap_or_else(|_| PathBuf::from(&project_dir));
 
-    // `Release` compiles the sole native plugin and runtime together in the
-    // generated embedded-host Cargo graph.
-    cmd_build(&project_dir, BuildProfile::Release, host, ImportRole::Client)
-        .expect("C#-free Rust-embedded release build should succeed");
+    for profile in [BuildProfile::Dev, BuildProfile::Release] {
+        assert_rust_embedded_product(&project_dir, profile, host);
+    }
+}
 
-    let ctx = BuildContext::new(&project_dir, BuildProfile::Release, host)
+fn assert_rust_embedded_product(project_dir: &Path, profile: BuildProfile, host: TargetPlatform) {
+    eprintln!("Rust-embedded E2E: building {profile:?}");
+    cmd_build(project_dir, profile, host, ImportRole::Client)
+        .expect("C#-free Rust-embedded build should succeed");
+
+    let ctx = BuildContext::new(project_dir, profile, host)
         .expect("rebuilding the build context to resolve output paths");
 
     // (1) No managed script metadata anywhere in the build output. A C#-free
@@ -87,7 +91,7 @@ fn rust_embedded_scripts_pack_link_and_wire_into_the_booted_host() {
         );
     }
 
-    // (2) No dynamically loaded plugin dylib: the single plugin is embedded in
+    // (2) No dynamically loaded plugin dylib: every plugin is embedded in
     // the host cargo graph, so `data/plugins` is never populated.
     let plugins_dir = ctx.build_dir.join("data").join("plugins");
     let staged_plugin_dylibs = if plugins_dir.is_dir() {
@@ -97,7 +101,7 @@ fn rust_embedded_scripts_pack_link_and_wire_into_the_booted_host() {
     };
     assert!(
         staged_plugin_dylibs.is_empty(),
-        "single-plugin release build staged a dynamic plugin dylib under {}: {:?}",
+        "{profile:?} build staged a dynamic plugin dylib under {}: {:?}",
         plugins_dir.display(),
         staged_plugin_dylibs
     );
@@ -149,21 +153,23 @@ fn rust_embedded_scripts_pack_link_and_wire_into_the_booted_host() {
     // Every plugin the host embeds wired at least one script. The build records
     // the embedded set in the runtime manifest it ships, and each script's name
     // is `<library ident>::<Type>`, so the boot line attributes scripts to
-    // plugins on its own. This route embeds exactly one plugin today - an
-    // embedded host takes exactly one native plugin, and a Rust-scripting
-    // product exactly one script-bearing plugin - but asserting per plugin
-    // costs nothing and scales if that ever changes.
+    // plugins on its own.
     let manifest_bytes =
         std::fs::read(data_dir.join("runtime.bin")).expect("read the staged runtime manifest");
     let runtime_manifest = acacia_loader::binary_manifest::from_bytes(&manifest_bytes)
         .expect("decode the staged runtime manifest");
     assert!(
         !runtime_manifest.embedded_native_plugins.is_empty(),
-        "the release build embedded no native plugin, so this test proved nothing"
+        "the {profile:?} build embedded no native plugin, so this test proved nothing"
     );
     let plugins =
-        acacia_project::native_plugins::resolve_native_plugins(&project_dir, &ctx.manifest)
+        acacia_project::native_plugins::resolve_native_plugins(project_dir, &ctx.manifest)
             .expect("resolve the project's declared native plugins");
+    assert_eq!(
+        runtime_manifest.embedded_native_plugins.len(),
+        plugins.len(),
+        "the {profile:?} host must retain every declared script crate"
+    );
     for key in &runtime_manifest.embedded_native_plugins {
         let plugin = plugins
             .iter()
