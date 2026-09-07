@@ -1997,16 +1997,21 @@ dependencies = [
 name = "acacia-script-cs"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-input",
  "acacia-loader",
  "acacia-node",
  "acacia-physics3d",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
+ "acacia-ui",
+ "acacia-ui-compiler",
+ "acacia-window",
  "crossbeam-channel",
  "insta",
  "libloading 0.9.0",
