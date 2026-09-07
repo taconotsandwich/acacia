@@ -191,6 +191,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .with_timeout(Duration::from_secs(900)),
         editor_package_test_step(),
         editor_runtime_package_test_step(),
+        play_child_package_test_step(),
+        linked_project_play_step(),
         editor_host_package_test_step(),
         libtest_step(
             "fast.managed-engine-sniff",
@@ -490,8 +492,8 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("end_to_end"))
-            ],
+                CargoTestTarget::IntegrationTest("end_to_end"),
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -509,8 +511,8 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("collision_integration"))
-            ],
+                CargoTestTarget::IntegrationTest("collision_integration"),
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -528,7 +530,8 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("collision_invalidation"))],
+                CargoTestTarget::IntegrationTest("collision_invalidation"),
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -546,8 +549,8 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("shader_parse"))
-            ],
+                CargoTestTarget::IntegrationTest("shader_parse"),
+            )],
         )
         .with_timeout(Duration::from_secs(180)),
     ]
@@ -579,8 +582,8 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-physics3d",
-                CargoTestTarget::IntegrationTest("ffi"))
-            ],
+                CargoTestTarget::IntegrationTest("ffi"),
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -607,8 +610,8 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-physics2d",
-                CargoTestTarget::IntegrationTest("ffi"))
-            ],
+                CargoTestTarget::IntegrationTest("ffi"),
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         physics_3d_rapier_test_step(),
