@@ -267,14 +267,7 @@ fn source_ui_document_replaces_loaded_catalog_handle() {
 
     assert_eq!(loaded, 1);
     let document = handle.get().expect("source document should replace handle");
-    let state = document
-        .dom
-        .query_selector("#state")
-        .expect("state element");
-    assert_eq!(
-        document.dom.direct_text_content(state).as_deref(),
-        Some("source")
-    );
+    assert_eq!(document.bytes(), source.as_slice());
 }
 
 #[test]
