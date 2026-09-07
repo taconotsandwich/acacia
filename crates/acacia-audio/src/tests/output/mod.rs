@@ -394,13 +394,37 @@ fn native_output_reports_autoplay_resumed_from_open() {
     // listener sets is already true when the handle is constructed.
     assert!(autoplay_resumed_at_open());
 
-    // E5 reads the flag through the accessor; it is a bare `AtomicBool` on
-    // the handle so the FFI can expose it without a web-specific type.
+    // The stream and resource share the same atomic without retaining CPAL
+    // handles inside the ECS world.
     fn flag(stream: &AudioOutputStream) -> &AtomicBool {
         &stream.web_autoplay_resumed
     }
     let read: fn(&AudioOutputStream) -> bool = AudioOutputStream::web_autoplay_resumed;
     let _ = (flag, read);
+}
+
+#[test]
+fn autoplay_status_is_shared_with_the_audio_resource() {
+    let config = AudioConfig::default();
+    let (sender, _receiver) = runtime_channel(1);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let control = AudioRuntimeControl::new();
+    let generation = control.begin_generation();
+    let state = crate::AudioState::from_runtime(
+        sender,
+        std::sync::Arc::new(crate::DspClock::new(config.sample_rate)),
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        control.clone(),
+        generation,
+        true,
+        &config,
+    );
+    assert!(!state.web_autoplay_resumed());
+    control.autoplay_resumed.store(true, Ordering::Release);
+    assert!(state.web_autoplay_resumed());
+    control.autoplay_resumed.store(false, Ordering::Release);
+    assert!(!state.web_autoplay_resumed());
 }
 
 #[test]
@@ -483,4 +507,22 @@ fn audio_output_device_smoke_honors_requested_sample_rate() {
 
     assert_eq!(resources.clock.sample_rate(), config.sample_rate);
     drop(stream);
+}
+
+#[test]
+fn web_activation_requires_clock_progress_and_clears_on_suspension() {
+    let resumed = AtomicBool::new(false);
+    let mut previous = cpal::StreamInstant::ZERO;
+    let at = cpal::StreamInstant::from_secs_f64;
+    assert!(!observe_web_output_clock(&mut previous, at(0.0), &resumed));
+    assert!(!resumed.load(Ordering::Acquire));
+    assert!(observe_web_output_clock(&mut previous, at(0.1), &resumed));
+    assert!(resumed.load(Ordering::Acquire));
+    assert!(!observe_web_output_clock(&mut previous, at(0.2), &resumed));
+    assert!(resumed.load(Ordering::Acquire));
+    assert!(!observe_web_output_clock(&mut previous, at(0.2), &resumed));
+    assert!(!resumed.load(Ordering::Acquire));
+    assert!(observe_web_output_clock(&mut previous, at(0.3), &resumed));
+    assert!(!observe_web_output_clock(&mut previous, at(0.0), &resumed));
+    assert!(!resumed.load(Ordering::Acquire));
 }

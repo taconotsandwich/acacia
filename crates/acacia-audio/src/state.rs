@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use acacia_core::Entity;
@@ -68,6 +68,7 @@ enum AudioCommandSender {
 #[derive(Clone)]
 pub(crate) struct AudioRuntimeControl {
     pub(crate) updates: Arc<RuntimeMailbox>,
+    pub(crate) autoplay_resumed: Arc<AtomicBool>,
     generation: Arc<AtomicU64>,
     render: Arc<std::sync::Mutex<Option<crate::mixer::control::RenderResources>>>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -78,6 +79,7 @@ impl AudioRuntimeControl {
     pub(crate) fn new() -> Self {
         Self {
             updates: Arc::new(RuntimeMailbox::default()),
+            autoplay_resumed: Arc::new(AtomicBool::new(false)),
             generation: Arc::new(AtomicU64::new(0)),
             render: Arc::new(std::sync::Mutex::new(None)),
             #[cfg(not(target_arch = "wasm32"))]
@@ -272,6 +274,13 @@ impl AudioState {
         self.diagnostics.snapshot()
     }
 
+    /// Output activation observed from the browser context clock, updated every 100 ms.
+    /// Native output is active once the stream starts; states without output report false.
+    pub fn web_autoplay_resumed(&self) -> bool {
+        self.runtime_control
+            .as_ref()
+            .is_some_and(|control| control.autoplay_resumed.load(Ordering::Acquire))
+    }
     pub(crate) fn clock_handle(&self) -> Arc<DspClock> {
         Arc::clone(&self.clock)
     }

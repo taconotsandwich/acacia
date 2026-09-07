@@ -1,0 +1,86 @@
+use crate::ffi::{
+    acacia_audio_get_diagnostics, acacia_audio_get_web_autoplay_resumed, FFI_ERROR_BOOL,
+};
+use crate::mixer::diagnostics::AudioDiagnostics;
+use crate::mixer::reclaim::reclaim_channel;
+use crate::state::AudioRuntimeControl;
+use crate::{AudioConfig, AudioState, DspClock};
+use acacia_ecs::world::World;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::{FfiAudioDiagnostics, StatusCode};
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+
+#[test]
+fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() {
+    let config = AudioConfig::default();
+    let (sender, _receiver) = crate::transport::runtime_channel(1);
+    let (_reclaim_sender, reclaims) = reclaim_channel(1);
+    let control = AudioRuntimeControl::new();
+    let diagnostics = AudioDiagnostics::default();
+    let state = AudioState::from_runtime(
+        sender,
+        Arc::new(DspClock::new(config.sample_rate)),
+        diagnostics.clone(),
+        reclaims,
+        control.clone(),
+        control.begin_generation(),
+        true,
+        &config,
+    );
+    let mut world = World::new();
+    world.insert_resource(state);
+    set_world_ptr(&mut world);
+
+    assert_eq!(acacia_audio_get_web_autoplay_resumed(), 0);
+    control.autoplay_resumed.store(true, Ordering::Release);
+    assert_eq!(acacia_audio_get_web_autoplay_resumed(), 1);
+    control.autoplay_resumed.store(false, Ordering::Release);
+    assert_eq!(acacia_audio_get_web_autoplay_resumed(), 0);
+
+    diagnostics.reject_voice();
+    diagnostics.reject_scheduled();
+    diagnostics.drop_command();
+    diagnostics.record_callback_overrun();
+    let underrun = u64::from(u32::MAX) + 37;
+    diagnostics.record_stream_underrun(underrun);
+    diagnostics.record_reclaim_overflow();
+    let mut out = std::mem::MaybeUninit::<FfiAudioDiagnostics>::uninit();
+    assert_eq!(
+        unsafe { acacia_audio_get_diagnostics(out.as_mut_ptr()) },
+        StatusCode::Ok
+    );
+    let out = unsafe { out.assume_init() };
+    assert_eq!(out.voices_rejected, 1);
+    assert_eq!(out.scheduled_rejected, 1);
+    assert_eq!(out.commands_dropped, 1);
+    assert_eq!(out.callback_overruns, 1);
+    assert_eq!(out.stream_starvations, 1);
+    assert_eq!(out.stream_underrun_frames, underrun);
+    assert_eq!(out.reclaim_overflow, 1);
+    clear_world_ptr();
+}
+
+#[test]
+fn unavailable_status_and_invalid_storage_report_failure_without_writing() {
+    clear_world_ptr();
+    assert_eq!(acacia_audio_get_web_autoplay_resumed(), FFI_ERROR_BOOL);
+    assert_eq!(
+        unsafe { acacia_audio_get_diagnostics(std::ptr::null_mut()) },
+        StatusCode::InvalidArgument
+    );
+    let mut storage = [17u64; 7];
+    assert_eq!(
+        std::mem::size_of::<FfiAudioDiagnostics>(),
+        std::mem::size_of_val(&storage)
+    );
+    assert_eq!(
+        unsafe { acacia_audio_get_diagnostics(storage.as_mut_ptr().cast()) },
+        StatusCode::InternalError
+    );
+    assert_eq!(storage, [17; 7]);
+    let mut world = World::new();
+    set_world_ptr(&mut world);
+    assert_eq!(acacia_audio_get_web_autoplay_resumed(), FFI_ERROR_BOOL);
+    clear_world_ptr();
+}

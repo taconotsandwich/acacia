@@ -38,6 +38,18 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioDiagnostics {
+    pub voices_rejected: u64,
+    pub scheduled_rejected: u64,
+    pub commands_dropped: u64,
+    pub callback_overruns: u64,
+    pub stream_starvations: u64,
+    pub stream_underrun_frames: u64,
+    pub reclaim_overflow: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioNotice {
     pub kind: u32,
     pub instance: u32,

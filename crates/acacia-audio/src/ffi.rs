@@ -39,6 +39,8 @@ pub(crate) fn status_from_audio_error(
 
 mod routing;
 pub use routing::*;
+mod status;
+pub use status::*;
 mod effects;
 pub use effects::*;
 mod clock;
@@ -120,6 +122,8 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_get_diagnostics,
+        acacia_audio_get_web_autoplay_resumed,
         acacia_audio_snapshot_register,
         acacia_audio_snapshot_activate,
         acacia_audio_snapshot_deactivate,

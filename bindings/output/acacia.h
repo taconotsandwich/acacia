@@ -36,6 +36,16 @@ typedef uint8_t acacia_handle_state;
 #define ACACIA_HANDLE_STATE_FAILED 3
 #define ACACIA_HANDLE_STATE_MISSING 4
 
+typedef struct acacia_audio_diagnostics {
+    uint64_t voices_rejected;
+    uint64_t scheduled_rejected;
+    uint64_t commands_dropped;
+    uint64_t callback_overruns;
+    uint64_t stream_starvations;
+    uint64_t stream_underrun_frames;
+    uint64_t reclaim_overflow;
+} acacia_audio_diagnostics;
+
 typedef struct acacia_audio_notice {
     uint32_t kind;
     uint32_t instance;
@@ -1058,6 +1068,8 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_get_diagnostics(acacia_audio_diagnostics* out);
+uint8_t acacia_audio_get_web_autoplay_resumed(void);
 int32_t acacia_audio_poll_notices(acacia_audio_notice* out, int32_t capacity);
 int32_t acacia_audio_event_get_marker_name(uint32_t id, uint32_t marker, uint8_t* out, int32_t capacity);
 float acacia_audio_get_master_volume(void);

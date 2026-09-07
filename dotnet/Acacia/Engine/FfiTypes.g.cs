@@ -13,6 +13,33 @@ public enum HandleState : byte
     Missing = 4,
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioDiagnostics
+{
+    public ulong VoicesRejected;
+    public ulong ScheduledRejected;
+    public ulong CommandsDropped;
+    public ulong CallbackOverruns;
+    public ulong StreamStarvations;
+    public ulong StreamUnderrunFrames;
+    public ulong ReclaimOverflow;
+}
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioNotice
+{
+    public uint Kind;
+    public uint Instance;
+    public uint Index;
+    public uint Bar;
+    public double Beat;
+    public ulong DspSample;
+    public uint SampleRate;
+    public float Position;
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioSource
