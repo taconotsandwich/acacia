@@ -242,6 +242,8 @@ pub struct UiSemanticNode {
     pub parent: Option<UiElementId>,
     /// Included children, in document order.
     pub children: Vec<UiElementId>,
+    /// Provisional active option while keyboard focus remains on its owner.
+    pub active_descendant: Option<UiElementId>,
     pub actions: UiSemanticActions,
 }
 

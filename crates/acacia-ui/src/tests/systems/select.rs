@@ -271,4 +271,35 @@ option:active { background-color: red; }
         assert!(!opened(&world, canvas));
         assert_eq!(selection(&world, canvas).keys.len(), 2);
     }
+
+    #[test]
+    fn select_semantics_tracks_provisional_option_without_moving_focus() {
+        let (mut world, canvas) = navigation_world(PAGE);
+        tab_key(&mut world);
+        tap_key(&mut world, &[], "Enter");
+        layout_popups(&mut world);
+        tap_key(&mut world, &[], "End");
+        {
+            let store = world.resource::<UiDocumentStore>();
+            let state = store.get(canvas).unwrap();
+            let pick = state.element_handle("pick").unwrap();
+            let option = state.element_handle("c").unwrap();
+            let semantics = state.derive_semantics();
+            assert_eq!(semantics.focus, Some(pick));
+            assert_eq!(semantics.get(pick).unwrap().active_descendant, Some(option));
+            assert!(!semantics.get(option).unwrap().state.selected);
+        }
+        tap_key(&mut world, &[], "Escape");
+        layout_popups(&mut world);
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        let semantics = state.derive_semantics();
+        assert_eq!(
+            semantics
+                .get(state.element_handle("pick").unwrap())
+                .unwrap()
+                .active_descendant,
+            None
+        );
+    }
 }

@@ -132,6 +132,7 @@ pub struct WindowAccessibilityNode {
     pub bounds: [f32; 4],
     /// Children in the order a reader walks them.
     pub children: Vec<WindowAccessibilityNodeId>,
+    pub active_descendant: Option<WindowAccessibilityNodeId>,
     pub disabled: bool,
     pub selected: bool,
     pub expanded: Option<bool>,

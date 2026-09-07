@@ -26,6 +26,10 @@ impl MountedUiInstance {
         let mut nodes = Vec::new();
         visit(self, self.root(), None, &mut nodes);
         tree_parents(self, &mut nodes);
+        let included: Vec<_> = nodes.iter().map(|node| node.id).collect();
+        for node in &mut nodes {
+            node.active_descendant = node.active_descendant.filter(|id| included.contains(id));
+        }
         let root = nodes.first().map(|node| node.id);
         let focus = self
             .focused_node
@@ -100,6 +104,14 @@ fn node_for(
             .unwrap_or_default(),
         parent,
         children: Vec::new(),
+        active_descendant: if role == UiSemanticRole::ComboBox {
+            crate::systems::controls::select::options(view, index)
+                .into_iter()
+                .find(|&option| crate::systems::controls::select::is_active(view, option))
+                .map(|option| instance.identify(option))
+        } else {
+            None
+        },
         actions: {
             let mut actions = actions_of(role, state);
             if role == UiSemanticRole::ColumnHeader && !state.disabled {
@@ -288,13 +300,19 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
                 }
             },
         ),
-        expanded: view.nodes[index as usize].item_expanded.or_else(|| crate::systems::controls::panels::foldout_owner(view, index)
-            .filter(|_| view.node(index).tag == "header")
-            .map(|owner| crate::systems::controls::panels::expanded(view, owner)))
-            .or_else(|| (role == UiSemanticRole::ComboBox).then(|| {
-                crate::systems::controls::select::popup(view, index)
-                    .is_some_and(|popup| view.is_open_popup(popup))
-            }))
+        expanded: view.nodes[index as usize]
+            .item_expanded
+            .or_else(|| {
+                crate::systems::controls::panels::foldout_owner(view, index)
+                    .filter(|_| view.node(index).tag == "header")
+                    .map(|owner| crate::systems::controls::panels::expanded(view, owner))
+            })
+            .or_else(|| {
+                (role == UiSemanticRole::ComboBox).then(|| {
+                    crate::systems::controls::select::popup(view, index)
+                        .is_some_and(|popup| view.is_open_popup(popup))
+                })
+            })
             .or_else(|| {
                 (role == UiSemanticRole::Splitter)
                     .then(|| crate::systems::controls::split::expanded(view, index))

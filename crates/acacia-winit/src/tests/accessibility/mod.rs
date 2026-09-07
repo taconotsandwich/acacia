@@ -12,6 +12,7 @@ fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
         description: None,
         value: WindowAccessibilityValue::None,
         bounds: [0.0, 0.0, 0.0, 0.0],
+        active_descendant: None,
         children: Vec::new(),
         disabled: false,
         selected: false,
@@ -256,4 +257,19 @@ fn tab_selection_and_disclosure_expansion_reach_accesskit() {
     let mut disclosure = node(8, WindowAccessibilityRole::Disclosure);
     disclosure.expanded = Some(false);
     assert_eq!(platform_node(&disclosure).is_expanded(), Some(false));
+}
+
+#[test]
+fn provisional_option_relationship_reaches_accesskit_without_changing_focus() {
+    let mut combo = node(2, WindowAccessibilityRole::ComboBox);
+    combo.active_descendant = Some(WindowAccessibilityNodeId(3));
+    let mut stated = update(vec![
+        node(1, WindowAccessibilityRole::Window),
+        combo,
+        node(3, WindowAccessibilityRole::Option),
+    ]);
+    stated.focus = Some(WindowAccessibilityNodeId(2));
+    let sent = tree_update(&stated).unwrap();
+    assert_eq!(sent.focus, NodeId(2));
+    assert_eq!(sent.nodes[1].1.active_descendant(), Some(NodeId(3)));
 }
