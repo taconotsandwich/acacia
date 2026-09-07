@@ -95,6 +95,7 @@ dependencies = [
  "acacia-app",
  "acacia-ecs",
  "acacia-rhi",
+ "acacia-rhi-ash",
  "acacia-rhi-metal",
  "acacia-rhi-wgpu",
  "bytemuck",
@@ -111,31 +112,6 @@ dependencies = [
  "acacia-core",
  "acacia-loader",
  "serde",
-]
-
-[[package]]
-name = "acacia-input"
-version = "0.1.0"
-dependencies = [
- "acacia-app",
- "acacia-binary",
- "acacia-ecs",
- "acacia-input-core",
- "serde",
- "smallvec",
- "thiserror",
- "tracing",
-]
-
-[[package]]
-name = "acacia-input-core"
-version = "0.1.0"
-dependencies = [
- "acacia-ecs",
- "foldhash 0.2.0",
- "hashbrown 0.17.1",
- "serde",
- "xxhash-rust",
 ]
 
 [[package]]
@@ -209,6 +185,17 @@ dependencies = [
  "raw-window-handle",
  "serde",
  "thiserror",
+]
+
+[[package]]
+name = "acacia-rhi-ash"
+version = "0.1.0"
+dependencies = [
+ "acacia-rhi",
+ "ash",
+ "naga",
+ "raw-window-handle",
+ "spirv",
 ]
 
 [[package]]
@@ -296,7 +283,6 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-input",
  "acacia-loader",
  "acacia-node",
  "acacia-ui-api",
@@ -308,6 +294,8 @@ dependencies = [
  "acacia-ui-text",
  "acacia-window",
  "glam",
+ "postcard",
+ "serde",
  "taffy",
  "tracing",
  "uuid",
@@ -734,6 +722,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f1f227452a390804cdb637b74a86990f2a7d7ba4b7d5693aac9b4dd6defd8d6"
 
 [[package]]
+name = "fixedbitset"
+version = "0.5.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d674e81391d1e1ab681a28d99df07927c6d4aa5b027d7da16ba32d1d21ecd99"
+
+[[package]]
 name = "foldhash"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -887,6 +881,8 @@ version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
 dependencies = [
+ "allocator-api2",
+ "equivalent",
  "foldhash 0.1.5",
 ]
 
@@ -1063,6 +1059,7 @@ dependencies = [
  "log",
  "num-traits",
  "once_cell",
+ "petgraph",
  "rustc-hash 1.1.0",
  "spirv",
  "thiserror",
@@ -1196,6 +1193,17 @@ dependencies = [
  "redox_syscall",
  "smallvec",
  "windows-link",
+]
+
+[[package]]
+name = "petgraph"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a98c6720655620a521dcc722d0ad66cd8afd5d86e34a89ef691c50b7b24de06"
+dependencies = [
+ "fixedbitset",
+ "hashbrown 0.15.5",
+ "indexmap",
 ]
 
 [[package]]
