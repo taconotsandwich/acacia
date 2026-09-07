@@ -1,6 +1,7 @@
 //! One component row projected out of a borrowed column.
 
 use super::{ByteColumn, ComponentColumn, TypedColumn};
+use core::any::Any;
 
 /// Exclusive view of one component row, handed to the closure of a scoped
 /// accessor such as `WorldAccess::with_component_mut_by_id`.
@@ -23,6 +24,10 @@ impl<'a> ComponentSlotMut<'a> {
     /// backed by the column guard only while this view is alive.
     pub fn as_mut_ptr(&mut self) -> *mut u8 {
         self.column.get_mut(self.row)
+    }
+
+    pub fn any_mut(self) -> Option<&'a mut dyn Any> {
+        self.column.row_any_mut(self.row)
     }
 
     /// Exclusive typed reference when the column stores `T` values; `None`

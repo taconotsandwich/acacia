@@ -19,6 +19,7 @@
 //! [`WorldAccess::get_component_ptr_by_id`]: super::WorldAccess::get_component_ptr_by_id
 
 use acacia_core::{ComponentTypeId, Entity};
+use core::any::Any;
 
 use super::WorldAccess;
 #[cfg(debug_assertions)]
@@ -77,6 +78,14 @@ impl<'w> ComponentRowMut<'w> {
     /// reference from it is the boundary caller's own contract.
     pub fn as_mut_ptr(&mut self) -> *mut u8 {
         self.column.ptr_at_mut(self.row)
+    }
+
+    pub fn any_mut(&mut self) -> Option<&mut dyn Any> {
+        self.column.get_mut().row_any_mut(self.row)
+    }
+
+    pub fn typed_mut<T: 'static>(&mut self) -> Option<&mut T> {
+        self.any_mut()?.downcast_mut::<T>()
     }
 }
 

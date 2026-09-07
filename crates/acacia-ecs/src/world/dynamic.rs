@@ -121,6 +121,28 @@ impl World {
         )
     }
 
+    pub fn add_boxed_component_by_id(
+        &mut self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+        value: alloc::boxed::Box<dyn core::any::Any + Send + Sync>,
+    ) -> Result<(), &'static str> {
+        if !self.is_alive(entity) {
+            return Err("entity is dead");
+        }
+        if self.component_registry.get(type_id).is_none() {
+            return Err("component type not registered");
+        }
+        if !self
+            .archetypes
+            .column_registration(type_id)
+            .accepts_boxed(value.as_ref())
+        {
+            return Err("component value type does not match registration");
+        }
+        self.add_owned_component_by_id(entity, type_id, OwnedValue::Typed(value))
+    }
+
     pub(super) fn add_owned_component_by_id(
         &mut self,
         entity: Entity,

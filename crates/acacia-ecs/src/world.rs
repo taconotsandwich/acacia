@@ -152,6 +152,17 @@ impl ComponentRegistryMut<'_> {
         type_id
     }
 
+    pub fn register_typed_by_id<T: Clone + Send + Sync + 'static>(
+        &mut self,
+        type_id: ComponentTypeId,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        self.registry.register_typed_by_id::<T>(type_id, name);
+        self.archetypes
+            .register_column(type_id, ColumnRegistration::typed_clonable::<T>());
+        type_id
+    }
+
     /// Register a dynamic component if absent and record its raw factory.
     ///
     /// # Panics

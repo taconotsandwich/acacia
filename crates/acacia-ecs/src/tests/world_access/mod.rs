@@ -1,6 +1,7 @@
 use super::*;
 
 mod split;
+mod typed_dynamic;
 
 #[cfg(debug_assertions)]
 #[test]
