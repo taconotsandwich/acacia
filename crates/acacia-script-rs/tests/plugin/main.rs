@@ -332,9 +332,20 @@ fn each_callback_thunk_dispatches_to_its_own_method() {
         let mut inst = Full::default();
         let thunk = full.callback(*cb).expect("Full implements all callbacks");
         // SAFETY: `inst` is a live `Full`; `cx` is a live `ScriptCtx`.
-        unsafe { thunk((&mut inst as *mut Full).cast(), &mut cx as *mut ScriptCtx) };
+        thunk(&mut inst, &mut cx);
         assert_eq!(inst.fired, 1u32 << i, "{cb:?} thunk hit the wrong method");
     }
+}
+
+#[test]
+fn callback_rejects_a_different_instance_type() {
+    let registry = load();
+    let mover = registry.get(id_of(&derived("Mover"))).unwrap();
+    let mut wrong = Full { fired: 7 };
+    let mut cx = ctx();
+    let status = mover.callback(Callback::Update).unwrap()(&mut wrong, &mut cx);
+    assert_eq!(status, acacia_script_rs::CallbackStatus::FAULT);
+    assert_eq!(wrong.fired, 7);
 }
 
 #[test]
@@ -346,10 +357,10 @@ fn update_thunk_has_the_expected_side_effect() {
 
     let update = mover.callback(Callback::Update).unwrap();
     // SAFETY: live instance and ctx.
-    unsafe {
-        update((&mut inst as *mut Mover).cast(), &mut cx as *mut ScriptCtx);
-        update((&mut inst as *mut Mover).cast(), &mut cx as *mut ScriptCtx);
-    }
+
+    update(&mut inst, &mut cx);
+    update(&mut inst, &mut cx);
+
     assert_eq!(inst.ticks, 2);
     assert!(!inst.destroyed);
 }

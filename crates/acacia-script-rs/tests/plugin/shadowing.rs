@@ -49,7 +49,7 @@ fn a_script_named_after_the_probe_carrier_dispatches() {
     let mut cx = ctx();
     let update = record.callback(Callback::Update).unwrap();
     // SAFETY: live instance and ctx.
-    unsafe { update((&mut inst as *mut Probe).cast(), &mut cx as *mut ScriptCtx) };
+    update(&mut inst, &mut cx);
     assert_eq!(inst.ticks, 1, "the thunk must reach this script's method");
 }
 
@@ -68,11 +68,7 @@ fn a_script_named_after_a_probe_trait_dispatches() {
     let mut cx = ctx();
     let update = record.callback(Callback::Update).unwrap();
     // SAFETY: live instance and ctx.
-    unsafe {
-        update(
-            (&mut inst as *mut UpdateSlot).cast(),
-            &mut cx as *mut ScriptCtx,
-        )
-    };
+
+    update(&mut inst, &mut cx);
     assert_eq!(inst.ticks, 1, "the thunk must reach this script's method");
 }

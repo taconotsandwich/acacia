@@ -69,13 +69,8 @@ impl FrameTiming {
 /// through a fresh [`ScriptCtx`], reporting the plugin entry point's fault status
 /// so one bad script cannot poison the rest of the pass.
 ///
-/// `world` proves exclusivity at the type level - nothing else reads or writes
-/// the world for the whole call - and is used for nothing else: both pointers
-/// the thunk receives derive from one shared [`WorldAccess`] formed from it
-/// first, so no unique reborrow of the world sits between the instance
-/// pointer's creation and the thunk's write through it. The instance's own
-/// column stays exclusively borrowed for the whole call, so the address the
-/// thunk writes through is backed by a live guard rather than by a promise.
+/// The instance stays under a live column guard for the callback's entire call.
+/// Checked projections recover its Rust type before dispatch.
 ///
 /// Returns `true` if the callback ran to completion, `false` if the instance was
 /// absent or the callback panicked (in which case it was logged and skipped).
@@ -100,7 +95,10 @@ pub(crate) fn invoke_callback(
     let Some(mut instance) = world.component_row_mut_by_id_unasserted(entity, cid) else {
         return false;
     };
-    let instance_ptr = instance.as_mut_ptr();
+    let Some(value) = instance.any_mut() else {
+        log_script_fault(script_name, callback, entity);
+        return false;
+    };
     let mut ctx = ScriptCtx::new(
         entity,
         timing.delta_time,
@@ -111,16 +109,7 @@ pub(crate) fn invoke_callback(
     )
     .for_instance(cid);
 
-    // SAFETY: `instance_ptr` addresses a live instance of the script type and
-    // `ctx` is a live `ScriptCtx` over the same world, both derived from the
-    // shared `world` above. `instance` holds `cid`'s column write guard for the
-    // whole statement, so the address stays backed by that borrow and any
-    // overlapping reach through `ctx` raises the cell's panic rather than
-    // aliasing the row; the context refuses the instance's own row outright.
-    // The dispatcher's `&mut World` keeps every other reader and writer out for
-    // the whole call, and structural commands are deferred. The thunk catches
-    // user panics before returning across the plugin boundary.
-    let status = unsafe { thunk(instance_ptr.cast(), &mut ctx as *mut ScriptCtx) };
+    let status = thunk(value, &mut ctx);
     if status.is_ok() {
         true
     } else {
@@ -140,14 +129,8 @@ pub(crate) fn invoke_callback(
 /// point exactly like any other script panic. Returns `true` if the callback ran
 /// to completion, `false` if the instance was absent or the callback faulted.
 ///
-/// # Safety
-///
-/// `cell` must wrap the live world; `access` must be the access the scheduler is
-/// currently enforcing for this node (so the caller is the unique writer of
-/// `cid` and every declared column); `seams` must be live. The caller runs this
-/// inside the scheduler's per-node dispatch, which upholds all of the above.
 #[allow(clippy::too_many_arguments)]
-pub(crate) unsafe fn invoke_callback_declared(
+pub(crate) fn invoke_callback_declared(
     cell: WorldAccess<'_>,
     access: &Access,
     seams: &ScriptSeams,
@@ -166,7 +149,10 @@ pub(crate) unsafe fn invoke_callback_declared(
     let Some(mut instance) = cell.component_row_mut_by_id(entity, cid) else {
         return false;
     };
-    let instance_ptr = instance.as_mut_ptr();
+    let Some(value) = instance.any_mut() else {
+        log_script_fault(script_name, callback, entity);
+        return false;
+    };
     // The caller's contract makes `cell`/`access`/`seams` live and
     // correctly-scoped for the context's whole life.
     let mut ctx = ScriptCtx::new_declared(
@@ -182,13 +168,7 @@ pub(crate) unsafe fn invoke_callback_declared(
     )
     .for_instance(cid);
 
-    // SAFETY: `instance_ptr` addresses a live instance of the script type, kept
-    // exclusively borrowed by `instance` for the whole statement; `ctx` is a
-    // live declared `ScriptCtx` over the same world, which refuses the
-    // instance's own row and raises the cell's panic on any other overlapping
-    // borrow of that column; structural commands are deferred, and the thunk
-    // catches user panics inside the plugin image.
-    let status = unsafe { thunk(instance_ptr.cast(), &mut ctx as *mut ScriptCtx) };
+    let status = thunk(value, &mut ctx);
     if status.is_ok() {
         true
     } else {

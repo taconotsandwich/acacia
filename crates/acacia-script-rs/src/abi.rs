@@ -2,7 +2,6 @@
 
 use alloc::boxed::Box;
 use core::any::Any;
-use core::ffi::c_void;
 use core::mem::{align_of, size_of};
 
 use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
@@ -15,17 +14,7 @@ pub use data_record::DataRecord;
 /// boundary type changes; the host rejects every other revision.
 pub const SCRIPT_ABI_REVISION: u32 = 0x1B4F_2D63;
 
-/// A per-callback dispatch thunk: `(instance, ctx)`.
-///
-/// The derive macro emits, for a script `S` implementing callback `cb`:
-/// `unsafe extern "C" fn(inst, ctx) -> CallbackStatus { ... }`.
-/// `instance` is a `*mut S` erased to `*mut c_void`; `ctx` is the host's live
-/// [`ScriptCtx`] passed opaquely by pointer.
-///
-/// The thunk catches inside the plugin image and returns [`CallbackStatus::FAULT`]
-/// instead of allowing a panic to cross the dylib boundary.
-pub type CallbackThunk =
-    unsafe extern "C" fn(instance: *mut c_void, ctx: *mut ScriptCtx) -> CallbackStatus;
+pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx) -> CallbackStatus;
 
 /// Result of one plugin callback entry point.
 #[repr(transparent)]

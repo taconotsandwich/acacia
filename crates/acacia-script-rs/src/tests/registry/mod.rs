@@ -9,7 +9,6 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
 use alloc::{format, vec};
-use core::ffi::c_void;
 
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use acacia_scripting_core::{encode_fields, AuthoredValue, CallbackMask, ScriptTypeId};
@@ -38,9 +37,8 @@ impl Update for Mover {
     }
 }
 
-unsafe extern "C" fn mover_update(inst: *mut c_void, ctx: *mut ScriptCtx) -> CallbackStatus {
-    (*inst.cast::<Mover>()).update(&mut *ctx);
-    CallbackStatus::OK
+fn mover_update(inst: &mut dyn core::any::Any, ctx: &mut ScriptCtx) -> CallbackStatus {
+    crate::__private::update_thunk::<Mover>(inst, ctx)
 }
 
 /// A default record with *no* callbacks; callers set mask/slots as needed.

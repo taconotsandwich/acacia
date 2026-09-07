@@ -1,9 +1,4 @@
-//! Concrete 64-bit-host pins complementing the target-relative const
-//! assertions in the parent module, plus the raw-representation facts the
-//! boundary relies on (null callback niche, fn-pointer addresses).
-
-use core::ffi::c_void;
-use core::mem::size_of;
+//! Persisted metadata discriminants and callback status conventions.
 
 use super::*;
 
@@ -53,32 +48,6 @@ fn field_kind_discriminants_are_pinned_and_dense() {
     for (expected, kind) in kinds.into_iter().enumerate() {
         assert_eq!(kind as u32, expected as u32);
     }
-}
-
-#[test]
-fn null_callback_slot_is_a_null_pointer() {
-    let none: OptCallbackThunk = None;
-    // SAFETY: OptCallbackThunk and usize are both pointer-sized (pinned by
-    // the const assertions); this reads the slot's raw representation.
-    let raw: usize = unsafe { core::mem::transmute::<OptCallbackThunk, usize>(none) };
-    assert_eq!(raw, 0, "a None callback slot must be a null pointer");
-}
-
-#[test]
-fn some_callback_slot_is_the_fn_address() {
-    // The thunk ABI is `C-unwind` (so a script panic can be caught host-side,
-    // not abort the process); the `-unwind` variant is the same pointer size
-    // as plain `C`, so the null-niche layout the boundary relies on is
-    // unchanged - this test and the `size_of` pins above still hold.
-    unsafe extern "C" fn noop(_: *mut c_void, _: *mut ScriptCtx) -> CallbackStatus {
-        CallbackStatus::OK
-    }
-    let f: CallbackThunk = noop;
-    let some: OptCallbackThunk = Some(f);
-    // SAFETY: pointer-sized transmute, as above.
-    let raw: usize = unsafe { core::mem::transmute::<OptCallbackThunk, usize>(some) };
-    assert_ne!(raw, 0);
-    assert_eq!(raw, f as usize);
 }
 
 #[test]

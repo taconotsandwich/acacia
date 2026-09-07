@@ -23,7 +23,6 @@ fn round_trip_registers_and_thunks_work() {
 
     // Drive the thunks end to end: construct, update twice, read, drop.
     let mut instance = (entry.construct())();
-    let p = (instance.downcast_mut::<Mover>().unwrap() as *mut Mover).cast::<c_void>();
     // The thunks under test ignore the context; back it with leaked storage so
     // its raw pointers stay valid for the duration of the test.
     let world: &'static World = Box::leak(Box::new(World::new()));
@@ -36,15 +35,11 @@ fn round_trip_registers_and_thunks_work() {
         WorldAccess::from_shared(world),
         seams,
     );
-    // SAFETY: `p` is aligned, Mover-sized storage; construct initializes it,
-    // the update thunk mutates it, then drop tears it down exactly once.
-    unsafe {
-        (entry.callback(Callback::Update).unwrap())(p, &mut cx);
-        (entry.callback(Callback::Update).unwrap())(p, &mut cx);
-        let ticks = instance.downcast_ref::<Mover>().unwrap().ticks;
-        assert_eq!(ticks, 2, "update thunk must mutate the instance");
-        assert!((entry.deserialize())(instance.as_mut(), &[]).is_ok());
-    }
+    (entry.callback(Callback::Update).unwrap())(instance.as_mut(), &mut cx);
+    (entry.callback(Callback::Update).unwrap())(instance.as_mut(), &mut cx);
+    let ticks = instance.downcast_ref::<Mover>().unwrap().ticks;
+    assert_eq!(ticks, 2, "update thunk must mutate the instance");
+    assert!((entry.deserialize())(instance.as_mut(), &[]).is_ok());
 }
 
 #[test]

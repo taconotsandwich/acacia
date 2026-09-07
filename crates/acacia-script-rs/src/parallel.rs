@@ -221,12 +221,12 @@ impl System for DeclaredScriptNode {
             // the executor is enforcing, so this node is the unique writer of
             // `self.cid` and every declared write column; `seams` is live.
             DeclaredStage::Update => {
-                let writes = unsafe { self.run_update(world, &seams, timing) };
+                let writes = { self.run_update(world, &seams, timing) };
                 self.pending_states.extend(writes);
             }
-            DeclaredStage::FixedUpdate | DeclaredStage::LateUpdate => unsafe {
+            DeclaredStage::FixedUpdate | DeclaredStage::LateUpdate => {
                 self.run_tick(world, &seams, timing)
-            },
+            }
         }
         let commands = scope.commit_and_take();
         // Move this worker's buffered commands onto the node: worker thread-locals
@@ -270,7 +270,7 @@ impl DeclaredScriptNode {
     /// `cell` wraps the live world; `self.access` is the access the executor is
     /// enforcing (making this node the unique writer of `self.cid` and every
     /// declared write column); `seams` is live.
-    unsafe fn run_update(
+    fn run_update(
         &self,
         cell: WorldAccess<'_>,
         seams: &ScriptSeams,
@@ -315,7 +315,7 @@ impl DeclaredScriptNode {
             if let Some(thunk) = thunk {
                 // SAFETY: `invoke_callback_declared`'s contract - `cell`/`access`/
                 // `seams` live and correctly scoped - holds by this method's own.
-                unsafe {
+                {
                     invoke_callback_declared(
                         cell,
                         &self.access,
@@ -342,7 +342,7 @@ impl DeclaredScriptNode {
             for &entity in &newly_started {
                 // SAFETY: `invoke_callback_declared`'s contract - `cell`/`access`/
                 // `seams` live and correctly scoped - holds by this method's own.
-                unsafe {
+                {
                     invoke_callback_declared(
                         cell,
                         &self.access,
@@ -374,7 +374,7 @@ impl DeclaredScriptNode {
         if let Some(update) = self.update_thunk {
             for &entity in &active {
                 // SAFETY: as the `Start` sub-pass above.
-                unsafe {
+                {
                     invoke_callback_declared(
                         cell,
                         &self.access,
@@ -400,7 +400,7 @@ impl DeclaredScriptNode {
     /// # Safety
     ///
     /// Same contract as [`Self::run_update`].
-    unsafe fn run_tick(&self, cell: WorldAccess<'_>, seams: &ScriptSeams, timing: FrameTiming) {
+    fn run_tick(&self, cell: WorldAccess<'_>, seams: &ScriptSeams, timing: FrameTiming) {
         let Some(tick) = self.tick_thunk else {
             return;
         };
@@ -428,7 +428,7 @@ impl DeclaredScriptNode {
         };
         for &entity in &due {
             // SAFETY: as in `run_update`.
-            unsafe {
+            {
                 invoke_callback_declared(
                     cell,
                     &self.access,

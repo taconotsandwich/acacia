@@ -33,11 +33,8 @@
 //! applies and yields `None`. Impl coherence makes the probe *exact*: every impl
 //! of a callback trait is visible crate-globally at monomorphization.
 
-#![allow(clippy::missing_safety_doc)]
-
 use alloc::boxed::Box;
 use core::any::Any;
-use core::ffi::c_void;
 use core::marker::PhantomData;
 
 use linkme::distributed_slice;
@@ -324,19 +321,16 @@ pub struct Probe<T>(pub PhantomData<T>);
 /// the emitted code is a single method call per callback.
 macro_rules! define_callback_probe {
     ($trait:ident, $method:ident, $thunk:ident, $slot_trait:ident, $fallback_trait:ident, $slot_method:ident) => {
-        /// Dispatch thunk: cast `inst` to the concrete type and call its method.
-        ///
-        /// The guard catches in the plugin image, before a user panic can cross
-        /// the dylib boundary into the host's separately linked Rust runtime.
-        pub unsafe extern "C" fn $thunk<T: $trait>(
-            inst: *mut c_void,
-            ctx: *mut ScriptCtx,
+        pub fn $thunk<T: $trait + 'static>(
+            inst: &mut dyn Any,
+            ctx: &mut ScriptCtx,
         ) -> CallbackStatus {
+            let Some(instance) = inst.downcast_mut::<T>() else {
+                return CallbackStatus::FAULT;
+            };
             let outcome =
                 guard_entry_point(concat!("script callback ", stringify!($trait)), || {
-                    // SAFETY: `inst` is a `*mut T` and `ctx` a live `ScriptCtx`,
-                    // per the ABI. The trait bound guarantees the method exists.
-                    unsafe { (&mut *(inst as *mut T)).$method(&mut *ctx) }
+                    instance.$method(ctx)
                 });
             if outcome.is_ok() {
                 CallbackStatus::OK
@@ -351,7 +345,7 @@ macro_rules! define_callback_probe {
             /// Resolve this callback's slot to `Some(thunk)`.
             fn $slot_method(&self) -> OptCallbackThunk;
         }
-        impl<T: $trait> $slot_trait for Probe<T> {
+        impl<T: $trait + 'static> $slot_trait for Probe<T> {
             fn $slot_method(&self) -> OptCallbackThunk {
                 Some($thunk::<T> as CallbackThunk)
             }
