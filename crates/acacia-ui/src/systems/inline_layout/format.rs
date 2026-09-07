@@ -324,7 +324,11 @@ impl Formatter<'_> {
     fn apply_line_alignment(&mut self) {
         let align = self.state.style(self.root).text_align;
         for (line_index, line) in self.lines.iter().enumerate() {
-            let remaining = (self.width - line.width).max(0.0);
+            let remaining = if self.width.is_finite() {
+                (self.width - line.width).max(0.0)
+            } else {
+                0.0
+            };
             let offset = match align {
                 TextAlign::Center => remaining * 0.5,
                 TextAlign::Right => remaining,

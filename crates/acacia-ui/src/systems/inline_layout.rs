@@ -20,12 +20,13 @@ pub(crate) fn build_inline_layout_state(
     roots.sort_unstable();
     let mut contexts = HashMap::with_capacity(roots.len());
     for root in roots {
-        let context = layout_tree.add_node(inline_context_style(0.0), root);
+        let context = layout_tree.add_node(inline_context_style(0.0, 0.0, false), root);
         contexts.insert(
             root,
             InlineContextState {
                 taffy_node: context,
                 height: 0.0,
+                max_content_width: 0.0,
                 intrinsic_size: [0.0, 0.0],
             },
         );
@@ -76,11 +77,37 @@ pub(crate) fn build_inline_layout_state(
     }
 }
 
-pub(super) fn prepare_inline_layout_styles(state: &mut MountedUiInstance) {
-    for context in state.inline_layout.contexts.values() {
-        state
-            .layout_tree
-            .set_style(context.taffy_node, inline_context_style(context.height));
+pub(super) fn prepare_inline_layout_styles(
+    state: &mut MountedUiInstance,
+    font_system: Option<&mut acacia_ui_text::FontSystem>,
+    fallback_width: f32,
+) {
+    if let Some(font_system) = font_system {
+        let mut roots: Vec<u32> = state.inline_layout.contexts.keys().copied().collect();
+        roots.sort_by_key(|root| std::cmp::Reverse(node_depth(state.view(), *root)));
+        for root in roots {
+            // The anonymous box must contribute text width before its flex/grid
+            // owner is measured. Measuring only after layout leaves an auto-sized
+            // title at zero width and puts all its glyphs after the center point.
+            let measured = format::format_context(state, root, f32::INFINITY, font_system);
+            let context = state.inline_layout.contexts.get_mut(&root).unwrap();
+            let width = measured.intrinsic_size[0];
+            context.max_content_width = if width.is_finite() {
+                // Taffy rounds boxes to pixels; never round a measured line down
+                // far enough to wrap a word that fitted its intrinsic width.
+                width.ceil()
+            } else {
+                fallback_width
+            };
+            context.intrinsic_size = [context.max_content_width, measured.intrinsic_size[1]];
+        }
+    }
+    for (&root, context) in &state.inline_layout.contexts {
+        let fill = state.style(root).display == acacia_ui_style::Display::Block;
+        state.layout_tree.set_style(
+            context.taffy_node,
+            inline_context_style(context.height, context.max_content_width, fill),
+        );
     }
 
     for index in 0..state.node_count() {
@@ -124,6 +151,7 @@ pub(super) fn format_inline_layout(
         let formatted = format::format_context(state, root, width.max(0.0), font_system);
 
         install::install_context(state, root, context_layout, formatted);
+        let fill = state.style(root).display == acacia_ui_style::Display::Block;
         let context = state
             .inline_layout
             .contexts
@@ -133,22 +161,35 @@ pub(super) fn format_inline_layout(
             context.height = context.intrinsic_size[1];
             height_changed = true;
         }
-        state
-            .layout_tree
-            .set_style(context.taffy_node, inline_context_style(context.height));
+        state.layout_tree.set_style(
+            context.taffy_node,
+            inline_context_style(context.height, context.max_content_width, fill),
+        );
     }
     height_changed
 }
 
-fn inline_context_style(height: f32) -> taffy::Style {
+fn inline_context_style(height: f32, width: f32, fill: bool) -> taffy::Style {
     taffy::Style {
         display: taffy::Display::Flex,
         flex_direction: taffy::FlexDirection::Row,
         flex_wrap: taffy::FlexWrap::Wrap,
         align_items: Some(taffy::AlignItems::FLEX_START),
         size: taffy::Size {
-            width: taffy::Dimension::percent(1.0),
+            width: taffy::Dimension::length(width.max(0.0)),
             height: taffy::Dimension::length(height.max(0.0)),
+        },
+        min_size: taffy::Size {
+            width: if fill {
+                taffy::LengthPercentageAuto::percent(1.0)
+            } else {
+                taffy::LengthPercentageAuto::length(0.0)
+            },
+            height: taffy::LengthPercentageAuto::auto(),
+        },
+        max_size: taffy::Size {
+            width: taffy::LengthPercentageAuto::percent(1.0),
+            height: taffy::LengthPercentageAuto::auto(),
         },
         ..taffy::Style::default()
     }

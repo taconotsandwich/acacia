@@ -84,7 +84,11 @@ pub fn ui_layout_system(world: &mut World) {
         let media = media_for_canvas(state, &frame_context, preferences);
         let mut history = Vec::new();
         loop {
-            super::inline_layout::prepare_inline_layout_styles(state);
+            super::inline_layout::prepare_inline_layout_styles(
+                state,
+                font_system.as_deref_mut(),
+                canvas_w,
+            );
             visual_order::refresh_visual_order(state);
             collections::prepare(state);
             compute_canvas_layout(state, font_system.as_deref_mut(), canvas_w, canvas_h);

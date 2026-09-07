@@ -132,6 +132,7 @@ pub(crate) struct UiPendingPaste {
 pub(crate) struct InlineContextState {
     pub(crate) taffy_node: taffy::NodeId,
     pub(crate) height: f32,
+    pub(crate) max_content_width: f32,
     pub(crate) intrinsic_size: [f32; 2],
 }
 

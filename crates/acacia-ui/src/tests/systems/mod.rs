@@ -52,6 +52,7 @@ include!("popup_modal.rs");
 include!("popup_authored.rs");
 include!("visual_order.rs");
 include!("inline_layout.rs");
+include!("inline_intrinsic.rs");
 include!("text_scale.rs");
 include!("white_space.rs");
 include!("letter_spacing.rs");

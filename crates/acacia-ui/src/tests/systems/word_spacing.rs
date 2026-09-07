@@ -107,7 +107,7 @@ fn the_measure_key_records_the_word_spacing() {
         "<style>",
         "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
         "body { flex-direction: column; }",
-        "div { display: flex; width: 320px; font-size: 16px; line-height: 20px; }",
+        "div { display: block; width: 320px; font-size: 16px; line-height: 20px; }",
         "#b { word-spacing: 4px; }",
         "</style>",
         "<div id=\"a\">a b</div><div id=\"b\">a b</div>"

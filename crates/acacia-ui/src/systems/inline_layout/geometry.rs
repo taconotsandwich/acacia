@@ -9,7 +9,7 @@ use crate::mounted::MountedUiInstance;
 pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Option<f32> {
     match value {
         LengthPercentageAuto::Px(value) => Some(value),
-        LengthPercentageAuto::Percent(value) => Some(basis * value / 100.0),
+        LengthPercentageAuto::Percent(value) => basis.is_finite().then_some(basis * value / 100.0),
         LengthPercentageAuto::Auto => None,
     }
 }
@@ -17,7 +17,13 @@ pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Opti
 fn resolve_length(value: LengthPercentage, basis: f32) -> f32 {
     match value {
         LengthPercentage::Px(value) => value,
-        LengthPercentage::Percent(value) => basis * value / 100.0,
+        LengthPercentage::Percent(value) => {
+            if basis.is_finite() {
+                basis * value / 100.0
+            } else {
+                0.0
+            }
+        }
     }
 }
 

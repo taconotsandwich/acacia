@@ -84,7 +84,7 @@ fn the_measure_key_records_the_tracking() {
         "<style>",
         "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
         "body { flex-direction: column; }",
-        "div { display: flex; width: 320px; font-size: 16px; line-height: 20px; }",
+        "div { display: block; width: 320px; font-size: 16px; line-height: 20px; }",
         "#b { letter-spacing: 3px; }",
         "</style>",
         "<div id=\"a\">ab</div><div id=\"b\">ab</div>"
