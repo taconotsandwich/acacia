@@ -27,6 +27,7 @@ mod commands;
 mod project;
 mod snapshot;
 mod systems;
+mod tree;
 mod value;
 
 pub use action::{UiActionEvent, UiScriptActionCursor};

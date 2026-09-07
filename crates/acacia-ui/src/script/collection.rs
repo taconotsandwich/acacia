@@ -90,18 +90,16 @@ fn decode_records(
 }
 
 /// The mounted record `record` names.
-///
-/// A record naming a parent describes a tree, and a flat projection would show
-/// it as a sibling of the record it hangs under. That is a shape this runtime
-/// does not project, so it is refused rather than flattened.
 fn decode_record(record: WireRecord, arena: &[u8]) -> Result<UiCollectionRecord, UiCommandError> {
-    if record.parent.get().is_some() {
-        return Err(UiCommandError::TransactionRejected);
-    }
-    Ok(UiCollectionRecord::new(
-        selection_key(record.key, arena)?,
-        decode_fields(record.fields, arena)?,
-    ))
+    Ok(UiCollectionRecord {
+        key: selection_key(record.key, arena)?,
+        parent: record
+            .parent
+            .get()
+            .map(|key| selection_key(key, arena))
+            .transpose()?,
+        fields: decode_fields(record.fields, arena)?,
+    })
 }
 
 /// The mounted field values a wire field list names.

@@ -77,6 +77,9 @@ fn apply_change(
                 return Err(UiCommandError::TransactionRejected);
             }
             let at = place_after(records, after.as_ref())?;
+            if after.is_some() && records[at - 1].parent != record.parent {
+                return Err(UiCommandError::TransactionRejected);
+            }
             records.insert(at, record.clone());
         }
         UiCollectionChange::Update { key, fields } => {
@@ -102,6 +105,9 @@ fn apply_change(
             let from = require(records, key)?;
             let record = records.remove(from);
             let at = place_after(records, after.as_ref())?;
+            if after.is_some() && records[at - 1].parent != record.parent {
+                return Err(UiCommandError::TransactionRejected);
+            }
             records.insert(at, record);
         }
         UiCollectionChange::Remove { key } => {
@@ -161,6 +167,19 @@ fn validate(
         .map(|&option| crate::systems::controls::select::key(state.view(), option))
         .collect();
     for (position, record) in records.iter().enumerate() {
+        let mut parent = record.parent.as_ref();
+        let mut depth = 0;
+        while let Some(key) = parent {
+            if key == &record.key || depth >= records.len() {
+                return Err(UiCommandError::TransactionRejected);
+            }
+            let ancestor = records
+                .iter()
+                .find(|record| &record.key == key)
+                .ok_or(UiCommandError::TransactionRejected)?;
+            parent = ancestor.parent.as_ref();
+            depth += 1;
+        }
         if static_keys.contains(&record.key) {
             return Err(UiCommandError::TransactionRejected);
         }

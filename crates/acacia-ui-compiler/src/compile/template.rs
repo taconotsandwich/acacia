@@ -280,7 +280,7 @@ impl DocumentBuilder<'_> {
     ) -> Option<acacia_ui_core::compiled::collection::CompiledListLayout> {
         use acacia_ui_core::compiled::collection::CompiledListLayout;
         let attributes = ["item-height", "estimated-item-height", "overscan"];
-        if element.tag != "list-view" {
+        if !matches!(element.tag.as_str(), "list-view" | "tree-view") {
             if attributes
                 .iter()
                 .any(|name| element.attribute(name).is_some())

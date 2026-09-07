@@ -21,6 +21,7 @@ mod project;
 mod recycle;
 mod select;
 mod selection;
+pub(crate) mod tree;
 mod values;
 pub(crate) mod virtual_list;
 

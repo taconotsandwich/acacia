@@ -99,8 +99,11 @@ fn platform_node(node: &WindowAccessibilityNode) -> Node {
                 .collect::<Vec<_>>(),
         );
     }
-    if matches!(node.role, WindowAccessibilityRole::Tab | WindowAccessibilityRole::Option) {
+    if matches!(node.role, WindowAccessibilityRole::Tab | WindowAccessibilityRole::Option | WindowAccessibilityRole::TreeItem) {
         out.set_selected(node.selected);
+    }
+    if let Some(level) = node.level {
+        out.set_level(level as usize);
     }
     if let Some(expanded) = node.expanded {
         out.set_expanded(expanded);
@@ -152,6 +155,8 @@ fn platform_role(role: WindowAccessibilityRole) -> Role {
         WindowAccessibilityRole::TabPanel => Role::TabPanel,
         WindowAccessibilityRole::Disclosure => Role::DisclosureTriangle,
         WindowAccessibilityRole::Splitter => Role::Splitter,
+        WindowAccessibilityRole::Tree => Role::Tree,
+        WindowAccessibilityRole::TreeItem => Role::TreeItem,
     }
 }
 

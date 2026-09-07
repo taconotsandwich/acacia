@@ -6,6 +6,7 @@
 //! already drives, and the bounds from the layout the player sees. Nothing is
 //! stored twice, and nothing here writes.
 
+use super::tree::parents as tree_parents;
 use acacia_ui_api::UiElementId;
 use acacia_ui_controls::ProgressDisplay;
 use acacia_ui_style::{Display, Visibility};
@@ -24,6 +25,7 @@ impl MountedUiInstance {
     pub fn derive_semantics(&self) -> UiSemanticTree {
         let mut nodes = Vec::new();
         visit(self, self.root(), None, &mut nodes);
+        tree_parents(self, &mut nodes);
         let root = nodes.first().map(|node| node.id);
         let focus = self
             .focused_node
@@ -81,6 +83,9 @@ fn node_for(
     let role = role_of(instance, index);
     let state = state_of(instance, index, role);
     UiSemanticNode {
+        level: instance.nodes[index as usize]
+            .item_depth
+            .map(|depth| depth + 1),
         id: instance.identify(index),
         node: index,
         role,
@@ -128,6 +133,12 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
     }
     if index == instance.root() {
         return UiSemanticRole::Document;
+    }
+    if instance.nodes[index as usize].item_depth.is_some() {
+        return UiSemanticRole::TreeItem;
+    }
+    if view.node(index).tag == "tree-view" {
+        return UiSemanticRole::Tree;
     }
     match control_kind(view, index) {
         Some(ControlKind::Button) => return UiSemanticRole::Button,
@@ -266,9 +277,9 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
                 }
             },
         ),
-        expanded: crate::systems::controls::panels::foldout_owner(view, index)
+        expanded: view.nodes[index as usize].item_expanded.or_else(|| crate::systems::controls::panels::foldout_owner(view, index)
             .filter(|_| view.node(index).tag == "header")
-            .map(|owner| crate::systems::controls::panels::expanded(view, owner))
+            .map(|owner| crate::systems::controls::panels::expanded(view, owner)))
             .or_else(|| (role == UiSemanticRole::ComboBox).then(|| {
                 crate::systems::controls::select::popup(view, index)
                     .is_some_and(|popup| view.is_open_popup(popup))
@@ -312,6 +323,11 @@ fn actions_of(role: UiSemanticRole, state: UiSemanticState) -> UiSemanticActions
             focus: true,
             set_value: true,
             invoke: true,
+            ..UiSemanticActions::default()
+        },
+        UiSemanticRole::TreeItem => UiSemanticActions {
+            focus: true,
+            invoke: state.expanded.is_some(),
             ..UiSemanticActions::default()
         },
         UiSemanticRole::Slider => UiSemanticActions {

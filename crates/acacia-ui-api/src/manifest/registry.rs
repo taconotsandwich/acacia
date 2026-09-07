@@ -24,16 +24,17 @@ use crate::{
     UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag, UiCommandTargetIndex,
     UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber, UiCommandTargetProperty,
     UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetStyle,
-    UiCommandTargetText, UiCommandWindow, UiCommandWindowDirection, UiCornerRadii, UiCubicBezier,
-    UiCustomStateEntry, UiDirectResult, UiDocumentInstanceId, UiDuration, UiEdgeSizes, UiElementId,
-    UiElementRect, UiElementSnapshot, UiFillRule, UiFilterItem, UiFilterItemKind, UiFilterList,
-    UiFocusDirection, UiGradient, UiGradientGeometry, UiGradientKind, UiGradientRadial,
-    UiGradientStop, UiHitTestResult, UiKeywordId, UiLengthPercentage, UiLengthPercentageUnit,
-    UiMessageRootKind, UiOptionActionReadError, UiOptionCollectionKey, UiOptionCommandError,
-    UiOptionElementId, UiOptionElementRect, UiOptionI64, UiOptionLengthPercentage, UiOptionValue,
-    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType,
-    UiPopupAlignment, UiPopupCloseReason, UiPopupOpenReason, UiPopupPlacement, UiPopupSide,
-    UiPosition2, UiPresentationCommand, UiPresentationCommandKind, UiPresentationCommands,
+    UiCommandTargetText, UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow,
+    UiCommandWindowDirection, UiCornerRadii, UiCubicBezier, UiCustomStateEntry, UiDirectResult,
+    UiDocumentInstanceId, UiDuration, UiEdgeSizes, UiElementId, UiElementRect, UiElementSnapshot,
+    UiFillRule, UiFilterItem, UiFilterItemKind, UiFilterList, UiFocusDirection, UiGradient,
+    UiGradientGeometry, UiGradientKind, UiGradientRadial, UiGradientStop, UiHitTestResult,
+    UiKeywordId, UiLengthPercentage, UiLengthPercentageUnit, UiMessageRootKind,
+    UiOptionActionReadError, UiOptionCollectionKey, UiOptionCommandError, UiOptionElementId,
+    UiOptionElementRect, UiOptionI64, UiOptionLengthPercentage, UiOptionValue, UiPointerButton,
+    UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiPopupAlignment,
+    UiPopupCloseReason, UiPopupOpenReason, UiPopupPlacement, UiPopupSide, UiPosition2,
+    UiPresentationCommand, UiPresentationCommandKind, UiPresentationCommands,
     UiPresentationSnapshot, UiPropertyId, UiRadialGradientShape, UiScrollAlignment,
     UiSelectionMode, UiShadow, UiSliceRef, UiStateId, UiStepPosition, UiSteps, UiStringRef,
     UiStyleValue, UiStyleValueKind, UiTimingFunction, UiTimingFunctionKind, UiTrack, UiTrackKind,
@@ -219,6 +220,8 @@ pub fn types() -> Vec<AbiTypeDesc> {
     entries.push(record::<UiCommandCollectionRecords>());
     entries.push(record::<UiCommandCollectionChanges>());
     entries.push(record::<UiCommandHitTest>());
+    entries.push(record::<UiCommandTreeKey>());
+    entries.push(record::<UiCommandTreeKeyFlag>());
     entries.push(enumeration::<UiPresentationCommandKind>());
     entries.push(union_of::<UiPresentationCommand>());
 

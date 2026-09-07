@@ -137,6 +137,23 @@ impl MountedUiInstance {
             return (false, false);
         };
         let mut projection = std::mem::take(slot);
+        let tree = self.view().node(element).tag == "tree-view";
+        let branches: Vec<_> = records
+            .iter()
+            .filter_map(|record| record.parent.clone())
+            .collect();
+        projection.expanded.retain(|key| {
+            records.iter().any(|record| &record.key == key) && branches.contains(key)
+        });
+        let logical = if tree {
+            super::tree::order(records, &projection.expanded)
+        } else {
+            (0..records.len()).map(|index| (index, 0)).collect()
+        };
+        let records: Vec<_> = logical
+            .iter()
+            .map(|&(index, _)| records[index].clone())
+            .collect();
         let previous_offsets = projection.rows.offsets.clone();
         let indices = if let Some(layout) = self.document.collection_views[index].layout {
             let node = &self.nodes[element as usize];
@@ -156,7 +173,7 @@ impl MountedUiInstance {
             let offset =
                 projection
                     .rows
-                    .sync(records, layout, gap, node.scroll_offset[1], viewport);
+                    .sync(&records, layout, gap, node.scroll_offset[1], viewport);
             self.nodes[element as usize].scroll_offset[1] = offset;
             self.nodes[element as usize].virtual_extent = Some(projection.rows.total());
             projection.rows.indices.clone()
@@ -178,6 +195,15 @@ impl MountedUiInstance {
             .map(|(key, _)| key)
             .ne(records.iter().map(|record| &record.key));
         self.assign(&mut projection, template, records);
+        for ((_, item), &index) in projection.mounted.iter().zip(&indices) {
+            let node = &mut self.nodes[projection.items[*item].root as usize];
+            node.item_depth = tree.then_some(logical[index].1);
+            node.item_expanded = node
+                .item_key
+                .as_ref()
+                .filter(|key| tree && branches.contains(key))
+                .map(|key| projection.expanded.contains(key));
+        }
         let moved = self.attach(element, &projection) || reassigned;
         if let Some(slot) = self.collections.projection_mut(index) {
             *slot = projection;

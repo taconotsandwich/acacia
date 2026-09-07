@@ -48,7 +48,7 @@ impl fmt::Display for UiCompileError {
 /// Every way an authored document can be wrong.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum UiCompileErrorKind {
-    #[error("list-view requires one positive finite row height or estimate, and nonnegative integer overscan")]
+    #[error("virtual collection requires one positive finite row height or estimate, and nonnegative integer overscan")]
     InvalidListLayout,
     #[error("no selected package declares the element <{tag}>")]
     UnknownElement { tag: String },

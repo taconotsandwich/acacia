@@ -55,6 +55,8 @@ pub enum WindowAccessibilityRole {
     ComboBox,
     ListBox,
     Option,
+    Tree,
+    TreeItem,
     Tab,
     TabList,
     TabPanel,
@@ -105,6 +107,7 @@ impl WindowAccessibilityActions {
 /// One node of a window's accessibility tree.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowAccessibilityNode {
+    pub level: Option<u32>,
     pub id: WindowAccessibilityNodeId,
     pub role: WindowAccessibilityRole,
     pub name: Option<String>,

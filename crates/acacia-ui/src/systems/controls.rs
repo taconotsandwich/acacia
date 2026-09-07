@@ -271,6 +271,28 @@ pub(super) fn append_control_parts(
     opacity: f32,
 ) {
     let style = view.style(idx);
+    if let Some(expanded) = view.nodes[idx as usize].item_expanded {
+        let color = scale_alpha(
+            [style.color.r, style.color.g, style.color.b, style.color.a],
+            opacity,
+        );
+        geo.control_rects.push(fill_rect(
+            layout.x + 4.0,
+            layout.y + layout.height * 0.5 - 1.0,
+            8.0,
+            2.0,
+            color,
+        ));
+        if !expanded {
+            geo.control_rects.push(fill_rect(
+                layout.x + 7.0,
+                layout.y + layout.height * 0.5 - 4.0,
+                2.0,
+                8.0,
+                color,
+            ));
+        }
+    }
     if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
         let color = scale_alpha(
             [style.color.r, style.color.g, style.color.b, style.color.a],

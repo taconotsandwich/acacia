@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 150
+types 152
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -774,6 +774,17 @@ record UiCommandHitTest size=24 align=8 lifetime=inline
   field window_x: f32 offset=16 size=4 align=4 constraint=finite lifetime=inline
   field window_y: f32 offset=20 size=4 align=4 constraint=finite lifetime=inline
 
+record UiCommandTreeKey size=48 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field key: UiCollectionKey offset=24 size=24 align=8 lifetime=arena
+
+record UiCommandTreeKeyFlag size=56 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field key: UiCollectionKey offset=24 size=24 align=8 lifetime=arena
+  field expanded: u32 offset=48 size=4 align=4 constraint=boolean lifetime=inline
+
 enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryGetText = 0
   variant TrySetText = 1
@@ -809,6 +820,8 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant ReplaceCollection = 31
   variant ApplyCollectionDiff = 32
   variant HitTestWindow = 33
+  variant TryGetTreeExpanded = 39
+  variant TrySetTreeExpanded = 40
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant TryGetText = 0 payload=UiCommandTarget
@@ -845,6 +858,8 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant ReplaceCollection = 31 payload=UiCommandCollectionRecords
   variant ApplyCollectionDiff = 32 payload=UiCommandCollectionChanges
   variant HitTestWindow = 33 payload=UiCommandHitTest
+  variant TryGetTreeExpanded = 39 payload=UiCommandTreeKey
+  variant TrySetTreeExpanded = 40 payload=UiCommandTreeKeyFlag
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0

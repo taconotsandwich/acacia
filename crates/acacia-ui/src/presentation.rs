@@ -15,6 +15,7 @@ mod geometry;
 mod popup;
 mod scroll;
 mod selection;
+mod tree;
 mod value;
 
 use acacia_ui_api::{
@@ -39,6 +40,7 @@ pub use selection::{
     presentation_selected_index, presentation_selected_key, presentation_selected_keys,
     set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
 };
+pub use tree::{presentation_tree_expanded, set_presentation_tree_expanded};
 pub use value::{
     presentation_checked, presentation_enabled, presentation_number, presentation_visible,
     set_presentation_checked, set_presentation_enabled, set_presentation_number,

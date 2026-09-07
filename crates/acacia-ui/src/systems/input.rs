@@ -48,6 +48,7 @@ pub(crate) use split::SplitGrab;
 mod shortcut;
 mod system;
 mod text_edit;
+mod tree;
 mod window;
 
 pub use capture::UiPointerCapture;

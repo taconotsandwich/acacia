@@ -20,6 +20,8 @@ use crate::presentation::UiBindingValue;
 pub struct UiCollectionRecord {
     /// What names this record, for as long as it is in the collection.
     pub key: UiSelectionKey,
+    /// The parent record in a hierarchy; absent records are roots.
+    pub parent: Option<UiSelectionKey>,
     /// The fields the templates read, by the identity each name derives.
     pub fields: Vec<(UiCollectionFieldId, UiBindingValue)>,
 }
@@ -27,7 +29,17 @@ pub struct UiCollectionRecord {
 impl UiCollectionRecord {
     /// A record with a key and fields.
     pub fn new(key: UiSelectionKey, fields: Vec<(UiCollectionFieldId, UiBindingValue)>) -> Self {
-        Self { key, fields }
+        Self {
+            key,
+            parent: None,
+            fields,
+        }
+    }
+
+    /// Place this record under another record with the given full typed key.
+    pub fn with_parent(mut self, parent: UiSelectionKey) -> Self {
+        self.parent = Some(parent);
+        self
     }
 
     /// What this record holds for `field`.
@@ -110,6 +122,7 @@ impl ProjectedItem {
 /// The copies one view projects through, and which record holds each.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct UiProjection {
+    pub(crate) expanded: Vec<UiSelectionKey>,
     pub(crate) rows: super::virtual_list::VirtualRows,
     /// Every copy ever materialized for this view, in the order taken.
     pub(crate) items: Vec<ProjectedItem>,

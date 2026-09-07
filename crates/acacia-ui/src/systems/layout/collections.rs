@@ -48,7 +48,17 @@ pub(super) fn prepare(state: &mut MountedUiInstance) {
             let mut style = computed_to_taffy(&node.computed_style);
             style.position = taffy::Position::Absolute;
             style.inset.top = taffy::LengthPercentageAuto::length(projection.rows.offsets[logical]);
-            style.inset.left = taffy::LengthPercentageAuto::length(0.0);
+            style.inset.left =
+                taffy::LengthPercentageAuto::length(node.item_depth.unwrap_or(0) as f32 * 16.0);
+            if node.item_depth.is_some() {
+                let padding = match node.computed_style.padding.left {
+                    acacia_ui_style::LengthPercentage::Px(px) => px,
+                    acacia_ui_style::LengthPercentage::Percent(percent) => {
+                        state.layout_tree.layout(parent).width * percent / 100.0
+                    }
+                };
+                style.padding.left = taffy::LengthPercentage::length(padding + 16.0);
+            }
             style.inset.right = taffy::LengthPercentageAuto::length(0.0);
             if let CompiledListLayout::Fixed { height, .. } = layout {
                 style.box_sizing = taffy::BoxSizing::BorderBox;

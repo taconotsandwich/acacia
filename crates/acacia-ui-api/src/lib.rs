@@ -67,9 +67,9 @@ pub use command::{
     UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag, UiCommandTargetIndex,
     UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber, UiCommandTargetProperty,
     UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetStyle,
-    UiCommandTargetText, UiCommandWindow, UiCommandWindowDirection, UiDirectResult,
-    UiPresentationCommand, UiPresentationCommandData, UiPresentationCommandKind,
-    UiPresentationCommands,
+    UiCommandTargetText, UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow,
+    UiCommandWindowDirection, UiDirectResult, UiPresentationCommand, UiPresentationCommandData,
+    UiPresentationCommandKind, UiPresentationCommands,
 };
 pub use geometry::{UiElementRect, UiHitTestResult};
 pub use ids::{

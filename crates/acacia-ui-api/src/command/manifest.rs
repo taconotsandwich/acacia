@@ -5,6 +5,7 @@
 //! so a result can be correlated without decoding the arguments. `ReadActions`
 //! is the sole stream read and deliberately has no command variant.
 
+use super::tree::{UiCommandTreeKey, UiCommandTreeKeyFlag};
 use crate::abi::{AbiPayload8, AbiRecord, AbiType, UiBool};
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::binding::{UiBindingUpdate, UiCollectionChange, UiCollectionRecord};
@@ -361,6 +362,10 @@ crate::abi_union! {
             ApplyCollectionDiff = 32 (arguments: UiCommandCollectionChanges),
             /// Hit test one window point.
             HitTestWindow = 33 (arguments: UiCommandHitTest),
+            /// Read whether one tree record is expanded.
+            TryGetTreeExpanded = 39 (arguments: UiCommandTreeKey),
+            /// Expand or collapse one tree record.
+            TrySetTreeExpanded = 40 (arguments: UiCommandTreeKeyFlag),
         }
     }
 }
@@ -382,6 +387,8 @@ const _: () = {
     }
 
     assert!(starts_with_command(UiCommandTarget::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandTreeKey::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandTreeKeyFlag::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetText::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetNumber::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetFlag::ABI_FIELDS));

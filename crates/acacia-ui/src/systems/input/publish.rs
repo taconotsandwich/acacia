@@ -48,17 +48,12 @@ pub(super) fn keyboard_target(
         return None;
     }
     let target = state.focused_node?;
-    (matches!(
-        control_kind(state.view(), target),
-        Some(
-            ControlKind::Button
-                | ControlKind::Toggle
-                | ControlKind::Radio
-                | ControlKind::Tab
-                | ControlKind::FoldoutHeader
-                | ControlKind::SplitView
-        )
-    ) && !is_within_disabled_control(state.view(), target)
+    ((state.nodes[target as usize].item_depth.is_some()
+        || matches!(
+            control_kind(state.view(), target),
+            Some(ControlKind::Button | ControlKind::Toggle | ControlKind::Radio | ControlKind::Tab | ControlKind::FoldoutHeader | ControlKind::SplitView)
+        ))
+        && !is_within_disabled_control(state.view(), target)
         && state.view().is_displayed(target))
     .then_some(target)
 }
@@ -109,6 +104,19 @@ pub(super) fn invoke(
     // A popup submitted or cancelled by what was invoked inside it says so and
     // then goes, which is the whole of what invoking a dialog's buttons does.
     if super::popup::submit_or_cancel(state, stream.as_deref_mut(), canvas, modifiers, target) {
+        return;
+    }
+    if super::tree::invoke(state, target) {
+        if let Some((view, item)) = state.tree_item(target) {
+            let root = state
+                .collections
+                .projection(view)
+                .expect("projected tree")
+                .items[item]
+                .root;
+            let expanded = state.nodes[root as usize].item_expanded.unwrap_or(false);
+            tree_expansion(state, stream, canvas, window, modifiers, root, expanded);
+        }
         return;
     }
     // Native toggle: invoking a two-state control flips it.
@@ -166,6 +174,27 @@ pub(super) fn invoke(
         }
         _ => {}
     }
+}
+
+/// Publish the expansion changed by the shared tree input reducer.
+pub(super) fn tree_expansion(
+    state: &MountedUiInstance,
+    stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    window: WindowId,
+    modifiers: UiActionModifiers,
+    root: u32,
+    expanded: bool,
+) {
+    push_ui_action(
+        stream,
+        canvas,
+        UiActionSource::new(state, root),
+        window,
+        UiActionKind::ValueChanged,
+        modifiers,
+        UiActionPayloadData::Value(UiValue::boolean(expanded)),
+    );
 }
 
 /// Reduce a radio's group and publish the value it now holds.

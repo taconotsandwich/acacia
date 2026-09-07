@@ -40,6 +40,7 @@ entry 12c2ef73-bafb-5e33-b1b7-2a91b883ffb4 element slider acacia-ui-core.element
 entry 135adff5-3b06-540c-9c5f-cfbbc82d152e pseudo-element selection acacia-ui-style.pseudo-element.selection coverage=ui_style_selectors
 entry 13bd68db-b769-557c-853d-dc01c20bc42b selector descendant acacia-ui-style.selector.descendant coverage=ui_style_selectors
 entry 13c05c46-06a2-5049-9395-42ad849ceb03 keyword overline acacia-ui-style.keyword.overline coverage=ui_style_cascade
+entry 1466838d-3132-5691-b82e-f3653678338a element tree-view acacia-ui-core.element.tree-view coverage=ui_collections
 entry 14be6315-0a3a-5d6a-ab53-7d4fae2cd7a7 property margin-right acacia-ui-style.property.margin-right coverage=ui_style_cascade
 entry 14cf66dc-2962-593f-9956-f4f2856e5e6c element input acacia-ui-core.element.input coverage=ui_controls
 entry 15d3406c-5970-5ad2-871b-5ae443046527 element select acacia-ui-core.element.select coverage=ui_controls

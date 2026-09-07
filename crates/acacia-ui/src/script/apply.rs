@@ -89,6 +89,12 @@ fn apply_one(
 ) -> Result<UiCommandResultValue, UiCommandError> {
     use UiPresentationCommandData as Command;
     match data {
+        Command::TryGetTreeExpanded(args) => boolean_value(read(store, args.element, |state| {
+            super::tree::expanded(state, args, arena)
+        })),
+        Command::TrySetTreeExpanded(args) => changed(write(store, args.element, |state| {
+            super::tree::set_expanded(state, args, arena)
+        })),
         Command::TryGetText(args) => text_value(
             read(store, args.element, |state| {
                 presentation_text(state, args.element)

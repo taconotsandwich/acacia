@@ -1,6 +1,8 @@
 //! Presentation commands and their results.
 
 mod manifest;
+mod tree;
+pub use tree::{UiCommandTreeKey, UiCommandTreeKeyFlag};
 
 pub use manifest::{
     UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,

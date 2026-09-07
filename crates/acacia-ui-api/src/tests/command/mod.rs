@@ -23,19 +23,19 @@ fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
 
 #[test]
 fn the_command_union_covers_the_method_manifest_without_read_actions() {
-    assert_eq!(UiPresentationCommandKind::ALL.len(), 34);
+    assert_eq!(UiPresentationCommandKind::ALL.len(), 36);
     let names: Vec<&str> = <UiPresentationCommand as AbiUnion>::ABI_VARIANTS
         .iter()
         .map(|variant| variant.name)
         .collect();
     assert_eq!(names.first(), Some(&"TryGetText"));
-    assert_eq!(names.last(), Some(&"HitTestWindow"));
+    assert_eq!(names.last(), Some(&"TrySetTreeExpanded"));
     assert!(!names.contains(&"ReadActions"));
-    for (index, variant) in <UiPresentationCommand as AbiUnion>::ABI_VARIANTS
+    for (kind, variant) in UiPresentationCommandKind::ALL
         .iter()
-        .enumerate()
+        .zip(<UiPresentationCommand as AbiUnion>::ABI_VARIANTS.iter())
     {
-        assert_eq!(variant.discriminant, index as u32);
+        assert_eq!(variant.discriminant, *kind as u32);
         assert!(variant.payload.is_some(), "{} has no payload", variant.name);
     }
 }

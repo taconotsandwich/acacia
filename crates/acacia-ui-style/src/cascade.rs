@@ -31,7 +31,7 @@ html, body, div, section, article, nav, aside, header, footer, main { display: b
 head, style, script, link, meta, title { display: none; }
 body { margin: 8px; }
 slider, input { touch-action: none; }
-list-view { display: block; overflow-y: auto; }
+list-view, tree-view { display: block; overflow-y: auto; }
 "#;
 
 /// The longhand `em` measures against, by the name its registry row states.

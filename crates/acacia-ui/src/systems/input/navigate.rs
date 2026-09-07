@@ -115,7 +115,23 @@ pub(super) fn apply(
         && state
             .focused_node
             .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::Radio));
-    let target = if tab {
+    let target = if let Some(target) = super::tree::navigate(state, step) {
+        match target {
+            super::tree::Navigation::Focus(target) => target,
+            super::tree::Navigation::Expanded(node, expanded) => {
+                super::publish::tree_expansion(
+                    state,
+                    stream.as_deref_mut(),
+                    canvas,
+                    window,
+                    modifiers,
+                    node,
+                    expanded,
+                );
+                Some(node)
+            }
+        }
+    } else if tab {
         controls::panels::tab_step(state.view(), state.focused_node.unwrap(), step)
     } else if radio {
         radio_step(state.view(), state.focused_node.unwrap(), step)

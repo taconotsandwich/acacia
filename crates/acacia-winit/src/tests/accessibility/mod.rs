@@ -4,6 +4,7 @@ use acacia_window::WindowAccessibilityActions;
 
 fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
     WindowAccessibilityNode {
+        level: None,
         id: WindowAccessibilityNodeId(id),
         role,
         name: None,
@@ -93,6 +94,20 @@ fn a_platform_tree_always_names_a_focused_node() {
             .focus,
         NodeId(2)
     );
+}
+
+#[test]
+fn tree_depth_and_expansion_reach_the_platform_reader() {
+    let mut tree = node(1, WindowAccessibilityRole::Tree);
+    tree.children = vec![WindowAccessibilityNodeId(2)];
+    let mut row = node(2, WindowAccessibilityRole::TreeItem);
+    row.level = Some(3);
+    row.expanded = Some(false);
+    let sent = tree_update(&update(vec![tree, row])).unwrap();
+    assert_eq!(sent.nodes[0].1.role(), Role::Tree);
+    assert_eq!(sent.nodes[1].1.role(), Role::TreeItem);
+    assert_eq!(sent.nodes[1].1.level(), Some(3));
+    assert_eq!(sent.nodes[1].1.is_expanded(), Some(false));
 }
 
 #[test]
