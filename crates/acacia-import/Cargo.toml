@@ -110,8 +110,6 @@ acacia-animation3d = [
 acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
-    "dep:hound",
-    "dep:lewton",
 ]
 acacia-ui = [
     "acacia-input",
@@ -292,8 +290,6 @@ glob = { workspace = true, optional = true }
 flume.workspace = true
 image = { workspace = true, optional = true }
 notify.workspace = true
-hound = { workspace = true, optional = true }
-lewton = { workspace = true, optional = true }
 serde.workspace = true
 sha2.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }

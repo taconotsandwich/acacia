@@ -1,5 +1,4 @@
 use std::fs;
-use std::io::Cursor;
 use std::path::Path;
 
 use acacia_asset::{
@@ -8,6 +7,7 @@ use acacia_asset::{
     ImporterSettingValue, ImporterSettings, ImporterSettingsSchema,
 };
 use acacia_audio::stream::imported::write_imported_audio_header;
+use acacia_audio::stream::probe::{probe, AudioProbe};
 use acacia_audio::{AudioClipLoadType, AudioCodec};
 use serde::Deserialize;
 
@@ -48,14 +48,21 @@ pub fn audio_import_settings_schema() -> ImporterSettingsSchema {
 enum AudioFormat {
     Wav = 0,
     Ogg = 1,
+    Flac = 2,
+    Opus = 3,
+    Qoa = 4,
 }
 
 impl AudioFormat {
-    fn codec(self) -> AudioCodec {
-        match self {
-            AudioFormat::Wav => AudioCodec::Wav,
-            AudioFormat::Ogg => AudioCodec::Vorbis,
-        }
+    fn accepts(self, codec: AudioCodec) -> bool {
+        matches!(
+            (self, codec),
+            (AudioFormat::Wav, AudioCodec::Wav)
+                | (AudioFormat::Ogg, AudioCodec::Vorbis | AudioCodec::Opus)
+                | (AudioFormat::Flac, AudioCodec::Flac)
+                | (AudioFormat::Opus, AudioCodec::Opus)
+                | (AudioFormat::Qoa, AudioCodec::Qoa)
+        )
     }
 }
 
@@ -87,24 +94,7 @@ fn decode_audio_settings(
     })
 }
 
-#[derive(Debug, Clone, Copy)]
-struct AudioMetadata {
-    sample_rate: u32,
-    channels: u16,
-    frames: u64,
-}
-
-impl AudioMetadata {
-    fn duration_seconds(self) -> Option<f64> {
-        if self.sample_rate == 0 {
-            None
-        } else {
-            Some(self.frames as f64 / self.sample_rate as f64)
-        }
-    }
-}
-
-/// Importer for audio files (WAV, OGG).
+/// Importer for audio files (WAV, Ogg Vorbis/Opus, FLAC, Opus, and QOA).
 ///
 /// Copies the source audio data to the cache wrapped in a thin engine header
 /// that records the original format. Full transcoding (e.g., WAV -> Opus) is
@@ -117,7 +107,7 @@ impl Importer for AudioImporter {
             "audio",
             "v1",
             "acacia-audio",
-            ["wav", "ogg"],
+            ["wav", "ogg", "flac", "opus", "qoa"],
             ImportStage::Source,
         )
     }
@@ -149,6 +139,9 @@ impl Importer for AudioImporter {
         let format = match ext.as_str() {
             "wav" => AudioFormat::Wav,
             "ogg" => AudioFormat::Ogg,
+            "flac" => AudioFormat::Flac,
+            "opus" => AudioFormat::Opus,
+            "qoa" => AudioFormat::Qoa,
             _ => {
                 return Err(AssetRegistryError::Import(format!(
                     "unsupported audio extension: {}",
@@ -166,13 +159,14 @@ impl Importer for AudioImporter {
         }
 
         let metadata = read_audio_metadata(format, &source_bytes)?;
+        let frames = metadata.total_frames.ok_or_else(|| {
+            AssetRegistryError::Import("audio file does not declare its frame count".to_string())
+        })?;
         let settings = decode_audio_settings(ctx.settings())?;
         let load_type = match settings.load_type {
             AudioImportLoadType::Auto => {
-                if metadata
-                    .duration_seconds()
-                    .is_some_and(|duration| duration > settings.streaming_threshold_seconds)
-                {
+                let duration = frames as f64 / f64::from(metadata.sample_rate);
+                if duration > settings.streaming_threshold_seconds {
                     AudioClipLoadType::Streaming
                 } else {
                     AudioClipLoadType::Buffer
@@ -203,11 +197,11 @@ impl Importer for AudioImporter {
 
         let mut data: Vec<u8> = Vec::with_capacity(36 + source_bytes.len());
         write_imported_audio_header(
-            format.codec(),
+            metadata.codec,
             load_type,
             metadata.sample_rate,
             metadata.channels,
-            metadata.frames,
+            frames,
             source_bytes.len(),
             &mut data,
         )
@@ -230,42 +224,16 @@ impl Importer for AudioImporter {
 fn read_audio_metadata(
     format: AudioFormat,
     bytes: &[u8],
-) -> Result<AudioMetadata, AssetRegistryError> {
-    match format {
-        AudioFormat::Wav => read_wav_metadata(bytes),
-        AudioFormat::Ogg => read_ogg_metadata(bytes),
+) -> Result<AudioProbe, AssetRegistryError> {
+    let metadata = probe(bytes)
+        .map_err(|error| AssetRegistryError::Import(format!("failed to inspect audio: {error}")))?;
+    if !format.accepts(metadata.codec) {
+        return Err(AssetRegistryError::Import(format!(
+            "audio payload codec {:?} does not match its file extension",
+            metadata.codec
+        )));
     }
-}
-
-fn read_wav_metadata(bytes: &[u8]) -> Result<AudioMetadata, AssetRegistryError> {
-    let reader = hound::WavReader::new(Cursor::new(bytes))
-        .map_err(|err| AssetRegistryError::Import(format!("failed to inspect WAV audio: {err}")))?;
-    let spec = reader.spec();
-    Ok(AudioMetadata {
-        sample_rate: spec.sample_rate,
-        channels: spec.channels,
-        frames: u64::from(reader.duration()),
-    })
-}
-
-fn read_ogg_metadata(bytes: &[u8]) -> Result<AudioMetadata, AssetRegistryError> {
-    let cursor = Cursor::new(bytes.to_vec());
-    let mut reader = lewton::inside_ogg::OggStreamReader::new(cursor).map_err(|err| {
-        AssetRegistryError::Import(format!("failed to inspect Ogg Vorbis audio: {err}"))
-    })?;
-    let sample_rate = reader.ident_hdr.audio_sample_rate;
-    let channels = u16::from(reader.ident_hdr.audio_channels);
-    let mut samples = 0u64;
-    while let Some(packet) = reader.read_dec_packet_itl().map_err(|err| {
-        AssetRegistryError::Import(format!("failed to inspect Ogg Vorbis audio: {err}"))
-    })? {
-        samples += packet.len() as u64;
-    }
-    Ok(AudioMetadata {
-        sample_rate,
-        channels,
-        frames: samples / u64::from(channels.max(1)),
-    })
+    Ok(metadata)
 }
 
 #[cfg(test)]
