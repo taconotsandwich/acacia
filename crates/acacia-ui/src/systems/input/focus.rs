@@ -75,7 +75,10 @@ pub struct UiFocusScopeFrame {
 /// place in the tab order is asking for focus, and so is every enabled native
 /// control. Nothing inside a disabled control takes focus whatever it states.
 pub(crate) fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
-    if (node as usize) >= view.len() || !shown(view, node) || is_within_disabled_control(view, node)
+    if (node as usize) >= view.len()
+        || !shown(view, node)
+        || !controls::panels::shown(view, node)
+        || is_within_disabled_control(view, node)
     {
         return false;
     }

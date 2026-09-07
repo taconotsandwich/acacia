@@ -12,6 +12,8 @@ fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
         bounds: [0.0, 0.0, 0.0, 0.0],
         children: Vec::new(),
         disabled: false,
+        selected: false,
+        expanded: None,
         actions: WindowAccessibilityActions::default(),
     }
 }
@@ -194,4 +196,15 @@ fn a_request_meant_for_another_tree_is_not_ours() {
     let mut elsewhere = request(Action::Focus, None);
     elsewhere.target_tree = TreeId(accesskit::Uuid::from_u128(1));
     assert!(window_request(&elsewhere).is_none());
+}
+
+#[test]
+fn tab_selection_and_disclosure_expansion_reach_accesskit() {
+    let mut tab = node(7, WindowAccessibilityRole::Tab);
+    tab.selected = true;
+    assert_eq!(platform_node(&tab).role(), Role::Tab);
+    assert_eq!(platform_node(&tab).is_selected(), Some(true));
+    let mut disclosure = node(8, WindowAccessibilityRole::Disclosure);
+    disclosure.expanded = Some(false);
+    assert_eq!(platform_node(&disclosure).is_expanded(), Some(false));
 }

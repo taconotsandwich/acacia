@@ -11,6 +11,8 @@ fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
         bounds: [0.0, 0.0, 0.0, 0.0],
         children: Vec::new(),
         disabled: false,
+        selected: false,
+        expanded: None,
         actions: WindowAccessibilityActions::default(),
     }
 }

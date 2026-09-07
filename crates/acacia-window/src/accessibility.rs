@@ -55,6 +55,10 @@ pub enum WindowAccessibilityRole {
     ComboBox,
     ListBox,
     Option,
+    Tab,
+    TabList,
+    TabPanel,
+    Disclosure,
 }
 
 /// The value a node holds.
@@ -104,6 +108,8 @@ pub struct WindowAccessibilityNode {
     /// Children in the order a reader walks them.
     pub children: Vec<WindowAccessibilityNodeId>,
     pub disabled: bool,
+    pub selected: bool,
+    pub expanded: Option<bool>,
     pub actions: WindowAccessibilityActions,
 }
 

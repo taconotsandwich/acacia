@@ -31,7 +31,7 @@ mod clipboard;
 mod dispatch;
 mod drag;
 mod field_input;
-mod focus;
+pub(crate) mod focus;
 mod frame;
 mod gesture;
 mod hit_test;

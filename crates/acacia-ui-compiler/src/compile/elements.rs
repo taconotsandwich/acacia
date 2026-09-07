@@ -153,6 +153,7 @@ impl DocumentBuilder<'_> {
         if let Some(text) = slot {
             self.text_slots.push(CompiledTextSlot { element: id, text });
         }
+        self.validate_panel(id, range);
         self.record_bindings(element, id, slot.is_some(), range);
         self.record_collection_view(element, options.unwrap_or(id), range);
         id

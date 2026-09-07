@@ -99,11 +99,17 @@ pub(super) fn apply(
     if !is_sequential(step) && answers_directions(state.view(), state.focused_node) {
         return false;
     }
+    let tab = !is_sequential(step)
+        && state
+            .focused_node
+            .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::Tab));
     let radio = !is_sequential(step)
         && state
             .focused_node
             .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::Radio));
-    let target = if radio {
+    let target = if tab {
+        controls::panels::tab_step(state.view(), state.focused_node.unwrap(), step)
+    } else if radio {
         radio_step(state.view(), state.focused_node.unwrap(), step)
     } else {
         focus_step(state, step)
@@ -122,7 +128,7 @@ pub(super) fn apply(
         previous.map(|node| UiActionSource::new(state, node)),
         Some(UiActionSource::new(state, target)),
     );
-    if radio {
+    if radio || tab {
         super::publish::invoke(state, stream, canvas, window, modifiers, target);
     }
     true
@@ -199,7 +205,10 @@ fn tab_order(view: MountedDom<'_>, scope: u32) -> Vec<u32> {
     while let Some(node) = stack.pop() {
         stack.extend(view.children(node).iter().rev().copied());
         let index = focus::tab_index(view, node).unwrap_or(0);
-        if index < 0 || !focus::is_focusable(view, node) || !radio_tab_stop(view, node) {
+        if index < 0
+            || !focus::is_focusable(view, node)
+            || (!radio_tab_stop(view, node) || !controls::panels::tab_stop(view, node))
+        {
             continue;
         }
         let ranked = if index > 0 { (0, index) } else { (1, 0) };

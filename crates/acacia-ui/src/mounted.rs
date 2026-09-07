@@ -352,6 +352,7 @@ impl MountedUiInstance {
         };
         crate::systems::controls::radio::initialize(&mut instance);
         crate::systems::controls::select::initialize(&mut instance);
+        crate::systems::controls::panels::initialize(&mut instance);
         instance
     }
 

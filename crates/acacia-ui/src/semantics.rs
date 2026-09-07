@@ -70,6 +70,10 @@ pub enum UiSemanticRole {
     ListBox,
     /// One selectable option.
     Option,
+    Tab,
+    TabList,
+    TabPanel,
+    Disclosure,
 }
 
 impl UiSemanticRole {
@@ -88,6 +92,10 @@ impl UiSemanticRole {
         Self::ComboBox,
         Self::ListBox,
         Self::Option,
+        Self::Tab,
+        Self::TabList,
+        Self::TabPanel,
+        Self::Disclosure,
     ];
 
     /// The name `accessibility-role` uses for this role.
@@ -106,6 +114,10 @@ impl UiSemanticRole {
             Self::ComboBox => "combobox",
             Self::ListBox => "listbox",
             Self::Option => "option",
+            Self::Tab => "tab",
+            Self::TabList => "tab-list",
+            Self::TabPanel => "tab-panel",
+            Self::Disclosure => "disclosure",
         }
     }
 
@@ -134,7 +146,7 @@ pub struct UiSemanticState {
     /// several others that disagree, or work that cannot say how far along it
     /// is.
     pub indeterminate: bool,
-    /// This option is part of its control's selection.
+    /// This element is part of its control's selection.
     pub selected: bool,
     /// Whether a disclosure or popup control is expanded.
     pub expanded: Option<bool>,

@@ -81,6 +81,7 @@ pub fn set_presentation_selected_index(
     } else {
         selection
     };
+    crate::systems::controls::panels::validate_selection(state.view(), node, &selection)?;
     Ok(state.set_selection_at(node, selection))
 }
 
@@ -119,6 +120,7 @@ pub fn set_presentation_selected_key(
     } else {
         selection
     };
+    crate::systems::controls::panels::validate_selection(state.view(), node, &selection)?;
     Ok(state.set_selection_at(node, selection))
 }
 

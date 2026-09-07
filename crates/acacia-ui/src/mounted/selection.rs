@@ -25,10 +25,16 @@ impl MountedUiInstance {
         } else {
             selection
         };
+        let Some(selection) =
+            crate::systems::controls::panels::normalize(self.view(), idx, selection)
+        else {
+            return false;
+        };
         if self.nodes[idx as usize].selection == selection {
             return false;
         }
         self.nodes[idx as usize].selection = selection;
+        crate::systems::controls::panels::selection_changed(self, idx);
         if select {
             self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY);
             for option in crate::systems::controls::select::options(self.view(), idx) {

@@ -24,6 +24,7 @@ pub(crate) mod progress;
 pub(crate) mod select;
 pub(crate) use number::{control_range, control_value, set_control_value};
 pub(super) use number::{set_slider_value_from_pointer, slider_fraction, step_slider_value};
+pub(crate) mod panels;
 pub(crate) mod radio;
 
 use acacia_ui_controls::{TextFieldPolicy, TextFieldState, TextSelection};
@@ -77,6 +78,8 @@ pub(crate) enum ControlKind {
     TextInput,
     Select,
     Option,
+    Tab,
+    FoldoutHeader,
 }
 
 impl ControlKind {
@@ -91,6 +94,8 @@ impl ControlKind {
 /// element.
 pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
     match view.node(idx).tag.as_str() {
+        "tab" if panels::tabs_owner(view, idx).is_some() => Some(ControlKind::Tab),
+        "header" if panels::foldout_owner(view, idx).is_some() => Some(ControlKind::FoldoutHeader),
         "button" => Some(ControlKind::Button),
         "toggle" => Some(ControlKind::Toggle),
         "radio" => Some(ControlKind::Radio),
@@ -144,7 +149,11 @@ pub(super) fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> O
 pub(crate) fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
-        if (control_kind(view, idx).is_some() || view.node(idx).tag == "radio-group")
+        if (control_kind(view, idx).is_some()
+            || matches!(
+                view.node(idx).tag.as_str(),
+                "radio-group" | "tabs" | "foldout"
+            ))
             && view.is_disabled(idx)
         {
             return true;

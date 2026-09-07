@@ -104,6 +104,7 @@ impl CompiledBindingTarget {
                 }
                 "input" | "textarea" => Some(CompiledBindingKind::Text),
                 "slider" | "progress" => Some(CompiledBindingKind::Number),
+                "foldout" => Some(CompiledBindingKind::Boolean),
                 _ => None,
             },
             Self::Checked => {

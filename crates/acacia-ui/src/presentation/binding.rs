@@ -184,6 +184,28 @@ fn validate(
                 value,
             )?;
         }
+        let selection = match (bound.target, value) {
+            (CompiledBindingTarget::SelectedIndex, UiBindingValue::Integer(index)) => {
+                Some(MountedSelection {
+                    index: Some(*index),
+                    keys: Vec::new(),
+                })
+            }
+            (CompiledBindingTarget::SelectedKey, UiBindingValue::CollectionKey(key)) => {
+                Some(MountedSelection {
+                    index: None,
+                    keys: vec![key.clone()],
+                })
+            }
+            _ => None,
+        };
+        if let Some(selection) = selection {
+            crate::systems::controls::panels::validate_selection(
+                state.view(),
+                bound.element,
+                &selection,
+            )?;
+        }
     }
     Ok(slot)
 }
@@ -217,7 +239,8 @@ pub(crate) fn writable(
     let offered = match target {
         CompiledBindingTarget::Text => true,
         CompiledBindingTarget::Value => {
-            control == Some(ControlKind::Slider)
+            state.view().node(element).tag == "foldout"
+                || control == Some(ControlKind::Slider)
                 || crate::systems::controls::progress::is_progress(state.view(), element)
         }
         CompiledBindingTarget::Checked => control.is_some_and(ControlKind::is_two_state),
@@ -238,7 +261,11 @@ pub(crate) fn writable(
 
 /// How many records the element at `element` may have selected.
 fn selection_mode(state: &MountedUiInstance, element: u32) -> UiSelectionMode {
-    UiSelectionMode::from_authored(state.value_at(element, SELECTION_MODE_ATTRIBUTE))
+    UiSelectionMode::for_element(
+        &state.view().node(element).tag,
+        state.value_at(element, SELECTION_MODE_ATTRIBUTE),
+        state.value_at(element, "multiple"),
+    )
 }
 
 /// Drive every element the slot at `slot` binds with `value`, then record it as
@@ -278,6 +305,9 @@ pub(crate) fn drive(
             // The element was proved to hold a writable slot, so the write
             // cannot be refused here.
             state.write_text_at(element, text).unwrap_or(false)
+        }
+        (CompiledBindingTarget::Value, UiBindingValue::Boolean(expanded)) => {
+            crate::systems::controls::panels::set_expanded(state, element, *expanded)
         }
         (CompiledBindingTarget::Value, UiBindingValue::Number(number)) => {
             set_control_value(state, element, *number as f32).is_some()

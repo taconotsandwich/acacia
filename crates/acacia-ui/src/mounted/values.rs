@@ -113,6 +113,9 @@ impl<'a> MountedDom<'a> {
         let Some(parent) = self.dom.nodes[idx as usize].parent else {
             return false;
         };
+        if let Some(selected) = crate::systems::controls::panels::is_selected(self, idx) {
+            return selected;
+        }
         let selection = self.selection(parent);
         if let Some(key) = &self.nodes[idx as usize].item_key {
             return selection.keys.contains(key)
@@ -363,6 +366,7 @@ impl MountedUiInstance {
             Some(slot) => slot.1 = value.to_owned(),
             None => values.push((name.to_owned(), value.to_owned())),
         }
+        crate::systems::controls::panels::value_changed(self, idx, name);
         self.nodes[idx as usize]
             .dirty
             .insert(DirtyFlags::SEMANTICS_DIRTY);

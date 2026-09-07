@@ -77,6 +77,9 @@ const CONTROL_ELEMENTS: &[&str] = &[
     "progress",
     "select",
     "option",
+    "tabs",
+    "tab",
+    "foldout",
 ];
 
 /// Elements that mount as popups: a subgraph shown somewhere other than where
@@ -147,6 +150,8 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "max",
     "step",
     "indeterminate",
+    "expanded",
+    "orientation",
     SELECTION_MODE_ATTRIBUTE,
 ];
 

@@ -137,12 +137,20 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
         Some(ControlKind::TextInput) => return UiSemanticRole::TextInput,
         Some(ControlKind::Select) => return UiSemanticRole::ComboBox,
         Some(ControlKind::Option) => return UiSemanticRole::Option,
+        Some(ControlKind::Tab) => return UiSemanticRole::Tab,
+        Some(ControlKind::FoldoutHeader) => return UiSemanticRole::Disclosure,
         None => {}
     }
     // A progress bar is not a control kind -- nothing presses one -- but it is
     // still what it is to a reader.
     if crate::systems::controls::select::popup_owner(view, index).is_some() {
         return UiSemanticRole::ListBox;
+    }
+    if view.node(index).tag == "tabs" {
+        return UiSemanticRole::TabList;
+    }
+    if crate::systems::controls::panels::tabs_owner(view, index).is_some() {
+        return UiSemanticRole::TabPanel;
     }
     if progress::is_progress(view, index) {
         return UiSemanticRole::Progress;
@@ -238,13 +246,16 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
     let two_state = matches!(role, UiSemanticRole::CheckBox | UiSemanticRole::Radio);
     UiSemanticState {
         disabled: is_within_disabled_control(view, index) || view.is_disabled(index),
+        selected: view.is_selected(index),
+        expanded: crate::systems::controls::panels::foldout_owner(view, index)
+            .filter(|_| view.node(index).tag == "header")
+            .map(|owner| crate::systems::controls::panels::expanded(view, owner))
+            .or_else(|| (role == UiSemanticRole::ComboBox).then(|| {
+                crate::systems::controls::select::popup(view, index)
+                    .is_some_and(|popup| view.is_open_popup(popup))
+            })),
         focused: instance.focused_node == Some(index),
         checked: two_state && view.is_checked(index),
-        selected: role == UiSemanticRole::Option && view.is_selected(index),
-        expanded: (role == UiSemanticRole::ComboBox).then(|| {
-            crate::systems::controls::select::popup(view, index)
-                .is_some_and(|popup| view.is_open_popup(popup))
-        }),
         indeterminate: (two_state || role == UiSemanticRole::Progress)
             && view.is_indeterminate(index),
     }
@@ -263,7 +274,9 @@ fn actions_of(role: UiSemanticRole, state: UiSemanticState) -> UiSemanticActions
         UiSemanticRole::Button
         | UiSemanticRole::CheckBox
         | UiSemanticRole::Radio
-        | UiSemanticRole::Option => UiSemanticActions {
+        | UiSemanticRole::Option
+        | UiSemanticRole::Tab
+        | UiSemanticRole::Disclosure => UiSemanticActions {
             invoke: true,
             ..UiSemanticActions::default()
         },

@@ -4,6 +4,7 @@ mod binding;
 pub(crate) mod component;
 mod elements;
 mod expand;
+mod panels;
 mod slot;
 mod styles;
 pub(crate) mod template;

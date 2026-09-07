@@ -52,6 +52,8 @@ pub enum UiCompileErrorKind {
     UnknownElement { tag: String },
     #[error("invalid select options: {reason}")]
     InvalidSelectOptions { reason: String },
+    #[error("invalid <{tag}>: {reason}")]
+    InvalidPanel { tag: String, reason: String },
     #[error("data-acacia-id is empty")]
     EmptyLocalId,
     #[error(

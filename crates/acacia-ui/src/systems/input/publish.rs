@@ -50,7 +50,13 @@ pub(super) fn keyboard_target(
     let target = state.focused_node?;
     (matches!(
         control_kind(state.view(), target),
-        Some(ControlKind::Button | ControlKind::Toggle | ControlKind::Radio)
+        Some(
+            ControlKind::Button
+                | ControlKind::Toggle
+                | ControlKind::Radio
+                | ControlKind::Tab
+                | ControlKind::FoldoutHeader
+        )
     ) && !is_within_disabled_control(state.view(), target)
         && state.view().is_displayed(target))
     .then_some(target)
@@ -115,6 +121,31 @@ pub(super) fn invoke(
         // it. What changed is the group's one value, so that is what is
         // published -- once, however many members the reduction turned off.
         Some(ControlKind::Radio) => select_radio(state, stream, canvas, window, modifiers, control),
+        Some(ControlKind::Tab | ControlKind::FoldoutHeader) => {
+            if let Some((owner, value)) = controls::panels::invoke(state, control) {
+                if let Some(stream) = stream {
+                    let value = match value {
+                        crate::UiBindingValue::Boolean(value) => UiValue::boolean(value),
+                        crate::UiBindingValue::Text(value) => {
+                            let Some(text) = stream.push_text(&value) else {
+                                return;
+                            };
+                            UiValue::text(text)
+                        }
+                        _ => return,
+                    };
+                    push_ui_action(
+                        Some(stream),
+                        canvas,
+                        UiActionSource::new(state, owner),
+                        window,
+                        UiActionKind::ValueChanged,
+                        modifiers,
+                        UiActionPayloadData::Value(value),
+                    );
+                }
+            }
+        }
         _ => {}
     }
 }

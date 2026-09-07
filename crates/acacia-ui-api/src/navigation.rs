@@ -72,6 +72,15 @@ impl UiSelectionMode {
         }
     }
 
+    /// The selection offered by an element and its authored mode.
+    pub fn for_element(tag: &str, value: Option<&str>, _multiple: Option<&str>) -> Self {
+        if tag == "tabs" {
+            Self::Single
+        } else {
+            Self::from_authored(value)
+        }
+    }
+
     /// The mode `value` declares.
     ///
     /// An element that declares nothing, or a word this engine does not know,

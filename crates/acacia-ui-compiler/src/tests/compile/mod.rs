@@ -3,6 +3,7 @@ mod collection;
 mod component;
 mod identity;
 mod select;
+mod panels;
 mod slot;
 
 use acacia_api_desc::DescriptorKey;

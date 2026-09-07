@@ -79,6 +79,8 @@ fn window_tree(window: WindowId, frame_context: &UiFrameContext) -> WindowAccess
             bounds: [0.0, 0.0, width * scale, height * scale],
             children: Vec::new(),
             disabled: false,
+            selected: false,
+            expanded: None,
             actions: WindowAccessibilityActions::default(),
         }],
     }
@@ -141,6 +143,8 @@ fn published_node(node: &UiSemanticNode, bounds: [f32; 4]) -> WindowAccessibilit
         bounds,
         children: node.children.iter().copied().map(node_id).collect(),
         disabled: node.state.disabled,
+        selected: node.state.selected,
+        expanded: node.state.expanded,
         actions: published_actions(node.actions),
     }
 }
@@ -167,6 +171,10 @@ fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
         UiSemanticRole::ComboBox => WindowAccessibilityRole::ComboBox,
         UiSemanticRole::ListBox => WindowAccessibilityRole::ListBox,
         UiSemanticRole::Option => WindowAccessibilityRole::Option,
+        UiSemanticRole::Tab => WindowAccessibilityRole::Tab,
+        UiSemanticRole::TabList => WindowAccessibilityRole::TabList,
+        UiSemanticRole::TabPanel => WindowAccessibilityRole::TabPanel,
+        UiSemanticRole::Disclosure => WindowAccessibilityRole::Disclosure,
     }
 }
 
