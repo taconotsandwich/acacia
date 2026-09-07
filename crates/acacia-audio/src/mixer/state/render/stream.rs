@@ -21,10 +21,14 @@ pub(super) fn render_stream(
     let channels = usize::from(voice.clip_channels);
     let underruns_before = stream.underrun_frames();
     match stream.synchronize_resample_generation() {
-        Some(true) => voice.resample_phase = 0.0,
+        Some(true) => {
+            voice.resample_phase = 0.0;
+            voice.resample_history.clear();
+        }
         Some(false) => {}
         None => {
             voice.resample_phase = 0.0;
+            voice.resample_history.clear();
             return StreamRenderResult::Skipped;
         }
     }
@@ -44,6 +48,7 @@ pub(super) fn render_stream(
     let read = stream.pull_resample_input(body_frames);
     if read.status == StreamingReadStatus::Flushed || read.generation_changed {
         voice.resample_phase = 0.0;
+        voice.resample_history.clear();
         return StreamRenderResult::Skipped;
     }
     let copied = (stream.resample_input().len() / channels).min(body_frames);
@@ -57,12 +62,14 @@ pub(super) fn render_stream(
                 Some(false) => {}
                 _ => {
                     voice.resample_phase = 0.0;
+                    voice.resample_history.clear();
                     return StreamRenderResult::Skipped;
                 }
             }
             let read = release.pull_resample_input(input_frames - copied);
             if read.status == StreamingReadStatus::Flushed || read.generation_changed {
                 voice.resample_phase = 0.0;
+                voice.resample_history.clear();
                 return StreamRenderResult::Skipped;
             }
             let count = (release.resample_input().len() / channels).min(input_frames - copied);
@@ -84,17 +91,30 @@ pub(super) fn render_stream(
             underrun_frames: stream.underrun_frames() - underruns_before,
         };
     }
+    let usable = (scratch.decoded.len() / channels).saturating_sub(if ended {
+        0
+    } else {
+        resample::filter_lookahead(source_rate, shape.sample_rate, voice.resample_phase)
+    });
+    let available_output = resample::available_output_frames(
+        usable,
+        voice.resample_phase,
+        source_rate,
+        shape.sample_rate,
+    );
     convert_source_format_into(
         &scratch.decoded,
         ResampleSpec {
+            history: voice.resample_history.samples(),
             input_channels: channels,
             source_rate,
             output_rate: shape.sample_rate,
             source_phase: voice.resample_phase,
             output_channels: shape.channels,
-            max_output_frames: shape.frames,
+            max_output_frames: shape.frames.min(available_output),
         },
         &mut scratch.channel_matched,
+        &mut scratch.resample,
     );
     let rendered = scratch.channel_matched.len() / shape.channels;
     if !ended {
@@ -110,6 +130,9 @@ pub(super) fn render_stream(
             + rendered as f64 * f64::from(source_rate) / f64::from(shape.sample_rate),
     );
     let consumed = (next_source.floor() as usize).min(scratch.decoded.len() / channels);
+    voice
+        .resample_history
+        .advance(&scratch.decoded, consumed, channels);
     voice.resample_phase = next_source - consumed as f64;
     let mut finished;
     if until_release.is_some_and(|remaining| consumed >= remaining) {

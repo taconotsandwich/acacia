@@ -29,6 +29,7 @@ pub struct ActiveVoice {
     pub clip_channels: u16,
     pub playback_position: usize,
     pub resample_phase: f64,
+    pub(crate) resample_history: crate::resample::ResampleHistory,
     pub bus: BusId,
     pub priority: u8,
     pub volume: f32,
@@ -79,6 +80,7 @@ pub struct MixerEngine {
 
 #[derive(Debug, Default)]
 struct RenderScratch {
+    resample: crate::resample::ResampleScratch,
     decoded: Vec<f32>,
     channel_matched: Vec<f32>,
     processed: Vec<f32>,
@@ -190,6 +192,7 @@ impl MixerEngine {
     /// Allocate every callback buffer for the accepted source and output shape.
     /// Later renders split oversized frame counts into chunks of `max_frames`.
     pub fn prepare_render(&mut self, limits: RenderLimits, sample_rate: u32) {
+        crate::resample::prepare_resampling();
         let limits = limits.normalized();
         if sample_rate != self.output_sample_rate {
             for spatial in &mut self.spatial_voices {

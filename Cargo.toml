@@ -287,6 +287,8 @@ opt-level = 2
 # Hot-path crates: full optimization even in dev
 [profile.dev.package.acacia-ecs]
 opt-level = 3
+[profile.dev.package.acacia-audio]
+opt-level = 3
 [profile.dev.package.acacia-render]
 opt-level = 3
 [profile.dev.package.acacia-gpu]

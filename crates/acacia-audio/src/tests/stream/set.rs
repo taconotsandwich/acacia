@@ -79,11 +79,19 @@ fn refill_preserves_fractional_phase_and_exact_duration_across_chunks() {
         for (frame, sample) in output.iter().enumerate() {
             let position =
                 (frame as f64 * f64::from(source_rate) / f64::from(output_rate)).min(4095.0);
+            assert!(sample.is_finite());
+            if !(64.0..4032.0).contains(&position) {
+                continue;
+            }
             assert!(
                 (*sample - position as f32 / 4096.0).abs() < 1e-5,
                 "frame {frame}"
             );
         }
+        let maximum_step = 4.0 * source_rate as f32 / output_rate as f32 / 4096.0;
+        assert!(output
+            .windows(2)
+            .all(|pair| (pair[1] - pair[0]).abs() < maximum_step));
         drop(source);
         set.pump(0);
         assert!(set.is_empty());

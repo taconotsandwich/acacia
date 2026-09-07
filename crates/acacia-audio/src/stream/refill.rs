@@ -18,6 +18,8 @@ pub(super) struct DecodedStream {
     input: Vec<f32>,
     output: Vec<f32>,
     phase_numerator: u64,
+    history: crate::resample::ResampleHistory,
+    resample: crate::resample::ResampleScratch,
 }
 
 impl DecodedStream {
@@ -32,6 +34,7 @@ impl DecodedStream {
         mut producer: StreamingVoiceProducer,
         diagnostics: &AudioDiagnostics,
     ) -> Self {
+        crate::resample::prepare_resampling();
         let channels = usize::from(producer.channels());
         let result = open_decoder(codec, source).and_then(|mut decoder| {
             if decoder.sample_rate() != source_rate || decoder.channels() != producer.channels() {
@@ -58,6 +61,8 @@ impl DecodedStream {
             input: Vec::with_capacity((DECODE_FRAMES + 2) * channels),
             output: Vec::with_capacity(DECODE_FRAMES * channels),
             phase_numerator: 0,
+            history: Default::default(),
+            resample: Default::default(),
         }
     }
 
@@ -125,7 +130,11 @@ impl DecodedStream {
         let usable = if self.ended || direct {
             available
         } else {
-            available.saturating_sub(1)
+            available.saturating_sub(crate::resample::filter_lookahead(
+                source_rate,
+                output_rate,
+                self.phase_numerator as f64 / f64::from(output_rate),
+            ))
         };
         let remaining =
             (usable as u64 * u64::from(output_rate)).saturating_sub(self.phase_numerator);
@@ -135,6 +144,7 @@ impl DecodedStream {
         convert_source_format_into(
             &self.input,
             ResampleSpec {
+                history: self.history.samples(),
                 input_channels: channels,
                 source_rate,
                 output_rate,
@@ -143,6 +153,7 @@ impl DecodedStream {
                 max_output_frames: output_frames,
             },
             &mut self.output,
+            &mut self.resample,
         );
         for sample in &mut self.output {
             if !sample.is_finite() {
@@ -152,6 +163,7 @@ impl DecodedStream {
         let written = self.producer.write_interleaved(&self.output);
         self.phase_numerator += written as u64 * u64::from(source_rate);
         let consumed = ((self.phase_numerator / u64::from(output_rate)) as usize).min(available);
+        self.history.advance(&self.input, consumed, channels);
         self.input.copy_within(consumed * channels.., 0);
         self.input.truncate((available - consumed) * channels);
         self.phase_numerator -= consumed as u64 * u64::from(output_rate);

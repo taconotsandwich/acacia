@@ -74,7 +74,7 @@ fn configured_impulse_waits_for_loading_then_installs_audible_convolution() {
 #[test]
 fn impulse_is_resampled_to_the_output_rate_before_preparation() {
     let (mut mixer, receiver) = controls(8);
-    let handle = loaded(&[1.0, 0.0], 24_000);
+    let handle = loaded(&[0.5, 0.5], 24_000);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
     let AudioCommand::SetBusEffect {
         effect: Some(mut effect),
@@ -83,11 +83,11 @@ fn impulse_is_resampled_to_the_output_rate_before_preparation() {
     else {
         panic!("prepared effect")
     };
-    let mut signal = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-    effect.process(&mut signal, 4, 2, 48_000);
+    let mut signal = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    effect.process(&mut signal, 5, 2, 48_000);
     for (actual, expected) in signal
         .into_iter()
-        .zip([1.0, 1.0, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0])
+        .zip([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.0, 0.0])
     {
         assert!((actual - expected).abs() < 1e-5);
     }

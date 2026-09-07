@@ -1,3 +1,31 @@
+mod filter;
+mod history;
+pub(crate) use filter::Scratch as ResampleScratch;
+pub(crate) use history::ResampleHistory;
+pub(crate) const MAX_FILTER_LOOKAHEAD: usize = filter::HALF;
+
+pub(crate) fn prepare_resampling() {
+    filter::prepare();
+}
+
+pub(crate) fn filter_lookahead(source_rate: u32, output_rate: u32, phase: f64) -> usize {
+    if source_rate == output_rate && phase == 0.0 {
+        0
+    } else {
+        filter::HALF
+    }
+}
+
+pub(crate) fn available_output_frames(
+    input_frames: usize,
+    phase: f64,
+    source_rate: u32,
+    output_rate: u32,
+) -> usize {
+    (((input_frames as f64 - phase).max(0.0) * f64::from(output_rate) / f64::from(source_rate))
+        .ceil()) as usize
+}
+
 pub(crate) fn snap_source_frame(position: f64) -> f64 {
     // A fractional resampling step can land a few ULPs from an integral source
     // frame. Share that boundary between playback, loop wrapping, and markers.
@@ -25,12 +53,14 @@ pub(crate) fn streaming_input_frames(
     let ratio = src_rate as f64 / dst_rate as f64;
     let last_output_position = source_phase + (output_frames - 1) as f64 * ratio;
     let next_output_position = source_phase + output_frames as f64 * ratio;
-    let interpolation_frames = (last_output_position.floor() as usize).saturating_add(2);
+    let interpolation_frames =
+        (last_output_position.floor() as usize).saturating_add(filter::HALF + 1);
     let retained_frames = (next_output_position.floor() as usize).saturating_add(1);
     interpolation_frames.max(retained_frames)
 }
 
-pub(crate) struct ResampleSpec {
+pub(crate) struct ResampleSpec<'a> {
+    pub(crate) history: &'a [f32],
     pub(crate) input_channels: usize,
     pub(crate) source_rate: u32,
     pub(crate) output_rate: u32,
@@ -39,8 +69,14 @@ pub(crate) struct ResampleSpec {
     pub(crate) max_output_frames: usize,
 }
 
-pub(crate) fn convert_source_format_into(input: &[f32], spec: ResampleSpec, output: &mut Vec<f32>) {
+pub(crate) fn convert_source_format_into(
+    input: &[f32],
+    spec: ResampleSpec<'_>,
+    output: &mut Vec<f32>,
+    scratch: &mut ResampleScratch,
+) {
     let ResampleSpec {
+        history,
         input_channels,
         source_rate: src_rate,
         output_rate: dst_rate,
@@ -52,6 +88,7 @@ pub(crate) fn convert_source_format_into(input: &[f32], spec: ResampleSpec, outp
 
     if input.is_empty()
         || input_channels == 0
+        || input_channels > 8
         || output_channels == 0
         || src_rate == 0
         || dst_rate == 0
@@ -78,81 +115,34 @@ pub(crate) fn convert_source_format_into(input: &[f32], spec: ResampleSpec, outp
     .min(max_output_frames);
     output.resize(dst_frames.saturating_mul(output_channels), 0.0);
 
+    let mut filter =
+        (!direct).then(|| filter::Filter::new(input, history, input_channels, ratio, scratch));
+
     for dst_frame in 0..dst_frames {
         let src_pos = source_phase + dst_frame as f64 * ratio;
-        let src_frame_0 = (src_pos.floor() as usize).min(src_frames - 1);
-        let frac = (src_pos - src_frame_0 as f64) as f32;
-        let src_frame_1 = (src_frame_0 + 1).min(src_frames - 1);
-        let output_start = dst_frame * output_channels;
-
-        if input_channels == output_channels {
-            for channel in 0..input_channels {
-                output[output_start + channel] = interpolated_sample(
-                    input,
-                    input_channels,
-                    src_frame_0,
-                    src_frame_1,
-                    channel,
-                    frac,
-                    direct,
-                );
-            }
-        } else if input_channels == 1 {
-            let sample = interpolated_sample(
-                input,
-                input_channels,
-                src_frame_0,
-                src_frame_1,
-                0,
-                frac,
-                direct,
-            );
-            output[output_start..output_start + output_channels].fill(sample);
-        } else if output_channels == 1 {
-            let mut sum = 0.0;
-            for channel in 0..input_channels {
-                sum += interpolated_sample(
-                    input,
-                    input_channels,
-                    src_frame_0,
-                    src_frame_1,
-                    channel,
-                    frac,
-                    direct,
-                );
-            }
-            output[output_start] = sum / input_channels as f32;
+        let frame = if direct {
+            let mut frame = [0.0; 8];
+            frame[..input_channels]
+                .copy_from_slice(&input[dst_frame * input_channels..][..input_channels]);
+            frame
         } else {
-            for channel in 0..input_channels.min(output_channels) {
-                output[output_start + channel] = interpolated_sample(
-                    input,
-                    input_channels,
-                    src_frame_0,
-                    src_frame_1,
-                    channel,
-                    frac,
-                    direct,
-                );
-            }
+            filter
+                .as_mut()
+                .expect("non-unity conversion filter")
+                .frame(src_pos)
+        };
+        let destination = &mut output[dst_frame * output_channels..][..output_channels];
+        if input_channels == output_channels {
+            destination.copy_from_slice(&frame[..input_channels]);
+        } else if input_channels == 1 {
+            destination.fill(frame[0]);
+        } else if output_channels == 1 {
+            destination[0] = frame[..input_channels].iter().sum::<f32>() / input_channels as f32;
+        } else {
+            let count = input_channels.min(output_channels);
+            destination[..count].copy_from_slice(&frame[..count]);
         }
     }
-}
-
-fn interpolated_sample(
-    input: &[f32],
-    input_channels: usize,
-    src_frame_0: usize,
-    src_frame_1: usize,
-    channel: usize,
-    fraction: f32,
-    direct: bool,
-) -> f32 {
-    let sample_0 = input[src_frame_0 * input_channels + channel];
-    if direct {
-        return sample_0;
-    }
-    let sample_1 = input[src_frame_1 * input_channels + channel];
-    sample_0 + fraction * (sample_1 - sample_0)
 }
 
 #[cfg(test)]

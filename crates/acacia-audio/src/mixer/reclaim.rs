@@ -19,6 +19,10 @@ use crate::command::{AudioCommand, SpatialParams};
 const RECLAIM_QUEUE_SPARE: usize = 64;
 
 #[derive(Debug)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "retiring a voice must not allocate a box on the callback"
+)]
 pub(crate) enum Reclaim {
     Voice(ActiveVoice),
     Command(AudioCommand),

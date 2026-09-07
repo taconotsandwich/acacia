@@ -37,7 +37,7 @@ impl RenderLimits {
             (self.max_frames as f64 * f64::from(self.max_rate_ratio) * f64::from(self.max_pitch))
                 .ceil() as usize;
         frames
-            .saturating_add(2)
+            .saturating_add(crate::resample::MAX_FILTER_LOOKAHEAD + 1)
             .saturating_mul(usize::from(self.max_source_channels))
     }
 }

@@ -165,10 +165,12 @@ impl AudioMixer {
         };
         if clip.sample_rate == 0
             || clip.channels == 0
+            || clip.channels > 8
             || samples.len() % usize::from(clip.channels) != 0
         {
             return Err(AudioError::InvalidClipMetadata);
         }
+        crate::resample::prepare_resampling();
         let mut resampled = Vec::new();
         let rate = self.resources.sample_rate;
         let samples = if clip.sample_rate == rate {
@@ -180,6 +182,7 @@ impl AudioMixer {
             crate::resample::convert_source_format_into(
                 samples,
                 crate::resample::ResampleSpec {
+                    history: &[],
                     input_channels: channels,
                     source_rate: clip.sample_rate,
                     output_rate: rate,
@@ -188,6 +191,7 @@ impl AudioMixer {
                     max_output_frames: frames,
                 },
                 &mut resampled,
+                &mut crate::resample::ResampleScratch::default(),
             );
             &resampled
         };

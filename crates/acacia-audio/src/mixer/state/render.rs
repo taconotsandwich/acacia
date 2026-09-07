@@ -310,6 +310,7 @@ fn render_voice_to_scratch(
             convert_source_format_into(
                 &scratch.decoded,
                 ResampleSpec {
+                    history: voice.resample_history.samples(),
                     input_channels: clip_channels,
                     source_rate: effective_src_rate,
                     output_rate: shape.sample_rate,
@@ -318,6 +319,7 @@ fn render_voice_to_scratch(
                     max_output_frames: source_frames,
                 },
                 &mut scratch.channel_matched,
+                &mut scratch.resample,
             );
             let decoded_frames = scratch.decoded.len() / clip_channels;
             let rendered_frames = scratch.channel_matched.len() / shape.channels;
@@ -326,6 +328,9 @@ fn render_voice_to_scratch(
                     + rendered_frames as f64 * effective_src_rate as f64 / shape.sample_rate as f64,
             );
             let consumed_frames = (next_source_position.floor() as usize).min(decoded_frames);
+            voice
+                .resample_history
+                .advance(&scratch.decoded, consumed_frames, clip_channels);
             voice.resample_phase = next_source_position - consumed_frames as f64;
             let next_frame = start_frame.saturating_add(consumed_frames);
             voice.playback_position = if voice.looping {

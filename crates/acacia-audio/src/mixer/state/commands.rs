@@ -451,6 +451,7 @@ impl MixerEngine {
                 .unwrap_or(usize::MAX)
                 .saturating_mul(usize::from(clip_channels)),
             resample_phase: 0.0,
+            resample_history: Default::default(),
             bus: start.bus,
             priority: start.priority,
             volume,
