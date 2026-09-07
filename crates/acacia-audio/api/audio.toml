@@ -213,6 +213,13 @@ fields = [
     { name = "falloff_model", type = "u8" },
     { name = "loop_enabled", type = "u8" },
     { name = "is_playing", type = "u8" },
+    { name = "cone_enabled", type = "u8" },
+    { name = "cone_inner_angle", type = "f32" },
+    { name = "cone_outer_angle", type = "f32" },
+    { name = "cone_outer_gain", type = "f32" },
+    { name = "occlusion", type = "f32" },
+    { name = "obstruction", type = "f32" },
+
 ]
 
 [[functions]]
@@ -537,4 +544,37 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "bus", type = "u32" },
+]
+
+[[types]]
+name = "AudioCone"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioCone"
+fields = [
+    { name = "inner_angle", type = "f32" },
+    { name = "outer_angle", type = "f32" },
+    { name = "outer_gain", type = "f32" },
+    { name = "forward_x", type = "f32" },
+    { name = "forward_y", type = "f32" },
+    { name = "forward_z", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_set_cone"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "value", type = "*const AudioCone" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_set_occlusion"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "occlusion", type = "f32" },
+    { name = "obstruction", type = "f32" },
 ]

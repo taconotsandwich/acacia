@@ -9,6 +9,8 @@ const PLAY_OPT_LOOP: u32 = 1 << 5;
 const PLAY_OPT_PRIORITY: u32 = 1 << 6;
 const PLAY_OPT_FADE_IN: u32 = 1 << 7;
 const PLAY_OPT_ATTENUATION: u32 = 1 << 8;
+const PLAY_OPT_CONE: u32 = 1 << 9;
+const PLAY_OPT_OCCLUSION: u32 = 1 << 10;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -26,6 +28,14 @@ pub struct FfiAudioPlayOptions {
     pub fade_in_seconds: f32,
     pub attenuation_min_distance: f32,
     pub attenuation_max_distance: f32,
+    pub cone_inner_angle: f32,
+    pub cone_outer_angle: f32,
+    pub cone_outer_gain: f32,
+    pub cone_forward_x: f32,
+    pub cone_forward_y: f32,
+    pub cone_forward_z: f32,
+    pub occlusion: f32,
+    pub obstruction: f32,
 }
 
 pub(crate) unsafe fn resolve_play_options(
@@ -102,6 +112,24 @@ pub(crate) unsafe fn resolve_play_options(
         resolved.fade_in = resolve_fade(ffi.fade_in_seconds, ffi.fade_in_shape)?;
     }
 
+    if ffi.flags & PLAY_OPT_CONE != 0 {
+        let cone = crate::DirectionalCone {
+            inner_angle: ffi.cone_inner_angle,
+            outer_angle: ffi.cone_outer_angle,
+            outer_gain: ffi.cone_outer_gain,
+            forward: glam::Vec3::new(ffi.cone_forward_x, ffi.cone_forward_y, ffi.cone_forward_z),
+        };
+        cone.validate()?;
+        resolved.cone = Some(cone);
+    }
+    if ffi.flags & PLAY_OPT_OCCLUSION != 0 {
+        let occlusion = crate::OcclusionParams {
+            occlusion: ffi.occlusion,
+            obstruction: ffi.obstruction,
+        };
+        occlusion.validate()?;
+        resolved.occlusion = occlusion;
+    }
     Ok(resolved)
 }
 

@@ -23,6 +23,26 @@ impl Default for DirectionalCone {
 }
 
 impl DirectionalCone {
+    pub fn validate(self) -> Result<(), crate::AudioError> {
+        let cone = self;
+        if !cone.forward.is_finite()
+            || !cone.forward.length_squared().is_finite()
+            || cone.forward.length_squared() == 0.0
+            || !cone.inner_angle.is_finite()
+            || !cone.outer_angle.is_finite()
+            || !(0.0..=360.0).contains(&cone.inner_angle)
+            || !(cone.inner_angle..=360.0).contains(&cone.outer_angle)
+            || !cone.outer_gain.is_finite()
+            || !(0.0..=1.0).contains(&cone.outer_gain)
+        {
+            return Err(crate::AudioError::InvalidParameter {
+            name: "cone",
+            reason: "requires a finite nonzero forward, 0 <= inner <= outer <= 360 degrees and gain in 0..=1",
+        });
+        }
+        Ok(())
+    }
+
     pub fn gain(self, toward_listener: Vec3) -> f32 {
         let forward = self.forward.normalize_or_zero();
         let direction = toward_listener.normalize_or_zero();

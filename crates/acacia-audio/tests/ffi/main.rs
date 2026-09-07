@@ -19,6 +19,7 @@ mod mixer;
 mod playback;
 mod routing;
 mod source;
+mod spatial;
 mod support;
 mod voice;
 

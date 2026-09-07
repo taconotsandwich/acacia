@@ -35,6 +35,12 @@ fn ffi_source_data() -> FfiAudioSource {
         falloff_model: 2,
         loop_enabled: 1,
         is_playing: 0,
+        cone_enabled: 0,
+        cone_inner_angle: 360.0,
+        cone_outer_angle: 360.0,
+        cone_outer_gain: 1.0,
+        occlusion: 0.0,
+        obstruction: 0.0,
     }
 }
 
@@ -49,6 +55,12 @@ fn blank_source_data() -> FfiAudioSource {
         falloff_model: 0,
         loop_enabled: 0,
         is_playing: 0,
+        cone_enabled: 0,
+        cone_inner_angle: 360.0,
+        cone_outer_angle: 360.0,
+        cone_outer_gain: 1.0,
+        occlusion: 0.0,
+        obstruction: 0.0,
     }
 }
 

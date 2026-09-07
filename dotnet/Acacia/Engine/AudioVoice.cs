@@ -122,6 +122,18 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
         }
     }
 
+    public unsafe void SetCone(AudioCone? cone)
+    {
+        FfiAudioCone value = cone?.ToNative() ?? default;
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_cone(Id.NativeValue, cone.HasValue ? (IntPtr)(&value) : IntPtr.Zero), "Audio voice cone change failed");
+    }
+
+    public void SetOcclusion(AudioOcclusion occlusion)
+    {
+        occlusion.Validate();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_occlusion(Id.NativeValue, occlusion.Occlusion, occlusion.Obstruction), "Audio voice occlusion change failed");
+    }
+
     public bool Equals(AudioVoice other) => Id == other.Id;
 
     public override bool Equals(object? obj) => obj is AudioVoice other && Equals(other);

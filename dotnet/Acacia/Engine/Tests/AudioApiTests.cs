@@ -244,7 +244,7 @@ public class AudioApiTests
     [Fact]
     public void FfiAudioPlayOptions_LayoutIsStable()
     {
-        Assert.Equal(40, Marshal.SizeOf<FfiAudioPlayOptions>());
+        Assert.Equal(72, Marshal.SizeOf<FfiAudioPlayOptions>());
         Assert.Equal(0, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Flags)).ToInt32());
         Assert.Equal(4, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.BusId)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Volume)).ToInt32());
@@ -338,6 +338,35 @@ public class AudioApiTests
         Assert.Equal(0.1f, value.ReleaseSeconds);
         Assert.Equal(16, Marshal.SizeOf<FfiAudioSidechain>());
         Assert.Equal(12, Marshal.OffsetOf<FfiAudioSidechain>(nameof(FfiAudioSidechain.ReleaseSeconds)).ToInt32());
+    }
+
+    [Fact]
+    public void SpatialOptions_MarshalFieldsAndRejectInvalidInputs()
+    {
+        var cone = new AudioCone { InnerAngle = 30f, OuterAngle = 90f, OuterGain = 0.25f, Forward = Vector3.UnitX };
+        var ffi = FfiAudioPlayOptions.From(new AudioPlayOptions { Cone = cone, Occlusion = new AudioOcclusion { Occlusion = 0.4f, Obstruction = 0.6f } });
+        Assert.Equal((1u << 9) | (1u << 10), ffi.Flags);
+        Assert.Equal(30f, ffi.ConeInnerAngle);
+        Assert.Equal(90f, ffi.ConeOuterAngle);
+        Assert.Equal(0.25f, ffi.ConeOuterGain);
+        Assert.Equal(1f, ffi.ConeForwardX);
+        Assert.Equal(0.4f, ffi.Occlusion);
+        Assert.Equal(0.6f, ffi.Obstruction);
+        Assert.Equal(24, Marshal.SizeOf<FfiAudioCone>());
+        Assert.Equal(48, Marshal.SizeOf<FfiAudioSource>());
+        Assert.Equal(27, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.ConeEnabled)).ToInt32());
+        Assert.Equal(40, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.Occlusion)).ToInt32());
+        Assert.Equal(40, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.ConeInnerAngle)).ToInt32());
+        Assert.Equal(68, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Obstruction)).ToInt32());
+        Assert.Throws<ArgumentOutOfRangeException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Cone = cone with { Forward = Vector3.Zero } }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Cone = cone with { OuterAngle = 10f } }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Occlusion = new AudioOcclusion { Obstruction = 1.1f } }));
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).SetCone(null));
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).SetOcclusion(default));
+        var entity = new EntityRef(new Entity { Bits = 1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioSource3D(entity).Cone = cone with { OuterGain = float.NaN });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioSource2D(entity).Occlusion = -0.1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioSource3D(entity).Obstruction = 1.1f);
     }
 
     private sealed class TestAudioAsset : AudioAsset

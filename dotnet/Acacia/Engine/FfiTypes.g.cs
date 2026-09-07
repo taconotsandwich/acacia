@@ -26,6 +26,12 @@ internal struct FfiAudioSource
     public byte FalloffModel;
     public byte LoopEnabled;
     public byte IsPlaying;
+    public byte ConeEnabled;
+    public float ConeInnerAngle;
+    public float ConeOuterAngle;
+    public float ConeOuterGain;
+    public float Occlusion;
+    public float Obstruction;
 }
 
 #endif
@@ -58,6 +64,19 @@ internal struct FfiAudioSidechain
     public float Ratio;
     public float AttackSeconds;
     public float ReleaseSeconds;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioCone
+{
+    public float InnerAngle;
+    public float OuterAngle;
+    public float OuterGain;
+    public float ForwardX;
+    public float ForwardY;
+    public float ForwardZ;
 }
 
 #endif

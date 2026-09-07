@@ -100,6 +100,8 @@ internal static class AudioGuards
 
     internal static void RequirePlayOptions(in AudioPlayOptions options, string name)
     {
+        options.Cone?.Validate();
+        options.Occlusion?.Validate();
         if (options.Volume is { } volume)
             RequireNonNegative(volume, $"{name}.{nameof(AudioPlayOptions.Volume)}");
         if (options.Pitch is { } pitch)
@@ -127,6 +129,10 @@ internal static class AudioGuards
                 Mode = (AudioAttenuationMode)data.FalloffModel,
             },
             $"{name}.Attenuation");
+        RequireBoolByte(data.ConeEnabled, $"{name}.ConeEnabled");
+        if (data.ConeEnabled != 0)
+            new AudioCone { InnerAngle = data.ConeInnerAngle, OuterAngle = data.ConeOuterAngle, OuterGain = data.ConeOuterGain }.Validate();
+        new AudioOcclusion { Occlusion = data.Occlusion, Obstruction = data.Obstruction }.Validate();
         RequireBoolByte(data.LoopEnabled, $"{name}.{nameof(FfiAudioSource.LoopEnabled)}");
         RequireBoolByte(data.IsPlaying, $"{name}.{nameof(FfiAudioSource.IsPlaying)}");
     }

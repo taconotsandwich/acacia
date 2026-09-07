@@ -42,8 +42,10 @@ pub use routing::*;
 mod effects;
 pub use effects::*;
 mod discovery;
+mod spatial;
 mod value;
 pub use discovery::*;
+pub use spatial::{acacia_audio_voice_set_cone, acacia_audio_voice_set_occlusion};
 
 mod options;
 pub(crate) use options::resolve_play_options;
@@ -110,6 +112,8 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_voice_set_cone,
+        acacia_audio_voice_set_occlusion,
         acacia_audio_bus_set_send,
         acacia_audio_bus_get_send,
         acacia_audio_bus_remove_send,

@@ -48,6 +48,12 @@ pub struct FfiAudioSource {
     pub falloff_model: u8,
     pub loop_enabled: u8,
     pub is_playing: u8,
+    pub cone_enabled: u8,
+    pub cone_inner_angle: f32,
+    pub cone_outer_angle: f32,
+    pub cone_outer_gain: f32,
+    pub occlusion: f32,
+    pub obstruction: f32,
 }
 
 #[repr(C)]
@@ -74,6 +80,17 @@ pub struct FfiAudioSidechain {
     pub ratio: f32,
     pub attack_seconds: f32,
     pub release_seconds: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioCone {
+    pub inner_angle: f32,
+    pub outer_angle: f32,
+    pub outer_gain: f32,
+    pub forward_x: f32,
+    pub forward_y: f32,
+    pub forward_z: f32,
 }
 
 #[repr(C)]

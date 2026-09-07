@@ -7,6 +7,23 @@ pub struct OcclusionParams {
     pub obstruction: f32,
 }
 
+impl OcclusionParams {
+    pub fn validate(self) -> Result<(), crate::AudioError> {
+        let params = self;
+        if [params.occlusion, params.obstruction]
+            .into_iter()
+            .all(|v| v.is_finite() && (0.0..=1.0).contains(&v))
+        {
+            Ok(())
+        } else {
+            Err(crate::AudioError::InvalidParameter {
+                name: "occlusion",
+                reason: "occlusion and obstruction must be finite and in 0..=1",
+            })
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct OcclusionFilter {
     history: [f32; 8],

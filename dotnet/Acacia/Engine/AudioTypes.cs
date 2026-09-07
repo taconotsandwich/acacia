@@ -137,6 +137,8 @@ public readonly record struct AudioPlayOptions
     public AudioFade? FadeIn { get; init; }
     /// <summary>Spatial attenuation override.</summary>
     public AudioAttenuation? Attenuation { get; init; }
+    public AudioCone? Cone { get; init; }
+    public AudioOcclusion? Occlusion { get; init; }
 }
 
 /// <summary>Options for creating an audio source through <see cref="Audio.Spawn3D"/> or <see cref="Audio.Spawn2D"/>.</summary>
@@ -165,6 +167,8 @@ internal enum FfiAudioPlayOptionFlags : uint
     Priority = 1u << 6,
     FadeIn = 1u << 7,
     Attenuation = 1u << 8,
+    Cone = 1u << 9,
+    Occlusion = 1u << 10,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -183,6 +187,15 @@ internal struct FfiAudioPlayOptions
     public float FadeInSeconds;
     public float AttenuationMinDistance;
     public float AttenuationMaxDistance;
+    public float ConeInnerAngle;
+    public float ConeOuterAngle;
+    public float ConeOuterGain;
+    public float ConeForwardX;
+    public float ConeForwardY;
+    public float ConeForwardZ;
+    public float Occlusion;
+    public float Obstruction;
+
 
     public static FfiAudioPlayOptions From(in AudioPlayOptions options)
     {
@@ -249,6 +262,22 @@ internal struct FfiAudioPlayOptions
             ffi.AttenuationMode = (byte)attenuation.Mode;
         }
 
+        if (options.Cone is { } cone)
+        {
+            flags |= FfiAudioPlayOptionFlags.Cone;
+            ffi.ConeInnerAngle = cone.InnerAngle;
+            ffi.ConeOuterAngle = cone.OuterAngle;
+            ffi.ConeOuterGain = cone.OuterGain;
+            ffi.ConeForwardX = cone.Forward.X;
+            ffi.ConeForwardY = cone.Forward.Y;
+            ffi.ConeForwardZ = cone.Forward.Z;
+        }
+        if (options.Occlusion is { } occlusion)
+        {
+            flags |= FfiAudioPlayOptionFlags.Occlusion;
+            ffi.Occlusion = occlusion.Occlusion;
+            ffi.Obstruction = occlusion.Obstruction;
+        }
         ffi.Flags = (uint)flags;
         return ffi;
     }

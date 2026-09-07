@@ -102,7 +102,7 @@ pub extern "C" fn acacia_audio_voice_get_state(voice_id: u32) -> u8 {
     .unwrap_or(0)
 }
 
-fn with_audio_state_mut(
+pub(super) fn with_audio_state_mut(
     update: impl FnOnce(&mut AudioState) -> Result<(), crate::AudioError>,
 ) -> StatusCode {
     match with_world_mut(|world| match update(world.resource_mut::<AudioState>()) {
