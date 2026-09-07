@@ -15,8 +15,17 @@ public sealed class AudioEventInstance : IDisposable
 {
     private bool _released;
 
-    internal AudioEventInstance(uint id) => Id = id;
+    internal AudioEventInstance(uint id, string eventPath = "") { Id = id; EventPath = eventPath; }
     internal uint Id { get; }
+    internal string EventPath { get; }
+    internal bool LocallyReleased => _released;
+    internal List<AudioCallback<AudioMarker>> MarkerCallbacks { get; } = new();
+
+    public IDisposable OnMarker(Action<AudioMarker> callback)
+    {
+        ObjectDisposedException.ThrowIf(_released, this);
+        return new AudioCallback<AudioMarker>(MarkerCallbacks, callback);
+    }
 
     public bool IsReleased => _released || AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(Id), "Audio event ownership read failed");
 
@@ -164,7 +173,14 @@ public sealed class AudioEventInstance : IDisposable
             return;
         if (!IsReleased)
             AudioInterop.Check(NativeMethods.acacia_audio_event_release(Id), "Audio event release failed");
+        Invalidate();
+        AudioEventDispatcher.Unregister(this);
+    }
+
+    internal void Invalidate()
+    {
         _released = true;
+        foreach (var callback in MarkerCallbacks.ToArray()) callback.Dispose();
     }
 
     internal static float RequireFinite(float value)

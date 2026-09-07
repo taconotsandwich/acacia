@@ -1,0 +1,122 @@
+using System.Runtime.InteropServices;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public class AudioEventDispatcherTests : IDisposable
+{
+    public AudioEventDispatcherTests() => AudioEventDispatcher.ResetForPlayExit();
+    public void Dispose() => AudioEventDispatcher.ResetForPlayExit();
+
+    [Fact]
+    public void NoticesRouteToTheRegisteredInstanceAndKeepAudioSampleTiming()
+    {
+        var instance = new AudioEventInstance(7, "audio/dialogue.audioevent");
+        AudioEventDispatcher.Register(instance);
+        var seen = new List<string>();
+        int thread = Environment.CurrentManagedThreadId;
+        using var marker = instance.OnMarker(value => { Assert.Equal("開頭", value.Name); Assert.Equal(0.5, value.Position); seen.Add("marker"); });
+        using var beat = AudioClock.OnBeat(value =>
+        {
+            Assert.Equal(new AudioBeatEvent(4, 2, 1, 2), value);
+            Assert.Equal(thread, Environment.CurrentManagedThreadId);
+            seen.Add("beat");
+        });
+        using var bar = AudioClock.OnBar(value => { Assert.Equal(new AudioBarEvent(2, 2), value); seen.Add("bar"); });
+        using var programmer = Audio.RegisterProgrammerCallback("audio/dialogue.audioevent", value => { Assert.Same(instance, value); seen.Add("programmer"); });
+        AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] {
+            new() { Kind = 0, Instance = 7, Index = 2, Position = 0.5f },
+            new() { Kind = 1, Beat = 4, Bar = 2, Index = 1, DspSample = 96_000, SampleRate = 48_000 },
+            new() { Kind = 2, Bar = 2, DspSample = 96_000, SampleRate = 48_000 },
+            new() { Kind = 3, Instance = 7 },
+            new() { Kind = 3, Instance = 8 },
+        }, (id, index) => { Assert.Equal(7u, id); Assert.Equal(2u, index); return "開頭"; });
+        Assert.Equal(new[] { "marker", "beat", "bar", "programmer" }, seen);
+        Assert.Equal(40, Marshal.SizeOf<FfiAudioNotice>());
+        Assert.Equal(24, Marshal.OffsetOf<FfiAudioNotice>(nameof(FfiAudioNotice.DspSample)).ToInt32());
+    }
+
+    [Fact]
+    public void RemovingAndAddingCallbacksDuringDispatchChangesSubsequentDelivery()
+    {
+        var seen = new List<string>();
+        IDisposable? first = null;
+        IDisposable? second = null;
+        IDisposable? added = null;
+        first = AudioClock.OnBeat(_ =>
+        {
+            seen.Add("first");
+            first!.Dispose();
+            second!.Dispose();
+            added = AudioClock.OnBeat(_ => seen.Add("added"));
+        });
+        second = AudioClock.OnBeat(_ => seen.Add("second"));
+        AudioEventDispatcher.DispatchNative(new[] { Beat(), Beat() }, NoMarker);
+        Assert.Equal(new[] { "first", "added" }, seen);
+        added!.Dispose();
+        AudioEventDispatcher.DispatchNative(new[] { Beat() }, NoMarker);
+        Assert.Equal(2, seen.Count);
+    }
+
+    [Fact]
+    public void PlayExitInsideACallbackInvalidatesHandlesAndDropsRemainingOldNotices()
+    {
+        var instance = new AudioEventInstance(7, "audio/event");
+        AudioEventDispatcher.Register(instance);
+        int oldHits = 0;
+        int newHits = 0;
+        using var old = AudioClock.OnBeat(_ =>
+        {
+            oldHits++;
+            AudioEventDispatcher.ResetForPlayExit();
+            AudioClock.OnBeat(_ => newHits++);
+        });
+        using var marker = instance.OnMarker(_ => oldHits++);
+        AudioEventDispatcher.DispatchNative(new[] { Beat(), Beat(), new FfiAudioNotice { Kind = 0, Instance = 7 } }, NoMarker);
+        Assert.Equal(1, oldHits);
+        Assert.Equal(0, newHits);
+        Assert.True(instance.IsReleased);
+        Assert.Throws<ObjectDisposedException>(() => instance.Start());
+        Assert.Throws<ObjectDisposedException>(() => instance.OnMarker(_ => { }));
+        instance.Dispose();
+        old.Dispose();
+        AudioEventDispatcher.DispatchNative(new[] { Beat() }, NoMarker);
+        Assert.Equal(1, newHits);
+    }
+
+    [Fact]
+    public void AReleasedNativeEventInvalidatesItsWrapperAndStopsMarkerDelivery()
+    {
+        var instance = new AudioEventInstance(7);
+        AudioEventDispatcher.Register(instance);
+        int hits = 0;
+        using var marker = instance.OnMarker(_ => hits++);
+        AudioEventDispatcher.DispatchNative(new[] {
+            new FfiAudioNotice { Kind = 4, Instance = 7, Index = 0 },
+            new FfiAudioNotice { Kind = 0, Instance = 7 },
+            new FfiAudioNotice { Kind = 4, Instance = 7, Index = 1 },
+            new FfiAudioNotice { Kind = 0, Instance = 7 },
+        }, (_, _) => "marker");
+        Assert.Equal(1, hits);
+        Assert.True(instance.IsReleased);
+        instance.Dispose();
+    }
+
+    [Fact]
+    public void CallbackFailuresAreContainedAndFatalEngineErrorsStillAbortDispatch()
+    {
+        int hits = 0;
+        using var failing = AudioClock.OnBeat(_ => throw new InvalidOperationException("gameplay failure"));
+        using var continuing = AudioClock.OnBeat(_ => hits++);
+        AudioEventDispatcher.DispatchNative(new[] { Beat(), Beat() }, NoMarker);
+        Assert.Equal(2, hits);
+        AudioEventDispatcher.ResetForPlayExit();
+        using var fatal = AudioClock.OnBeat(_ => throw new ScriptDispatchFatalException("fatal engine error"));
+        using var after = AudioClock.OnBeat(_ => hits++);
+        Assert.Throws<ScriptDispatchFatalException>(() => AudioEventDispatcher.DispatchNative(new[] { Beat() }, NoMarker));
+        Assert.Equal(2, hits);
+    }
+
+    private static FfiAudioNotice Beat() => new() { Kind = 1, Beat = 1, Bar = 1, Index = 2, DspSample = 24_000, SampleRate = 48_000 };
+    private static string NoMarker(uint id, uint marker) => throw new InvalidOperationException("unexpected marker lookup");
+}

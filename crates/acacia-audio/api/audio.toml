@@ -1,5 +1,41 @@
 # --- Static Audio functions ---
 
+[[types]]
+name = "AudioNotice"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioNotice"
+fields = [
+    { name = "kind", type = "u32" },
+    { name = "instance", type = "u32" },
+    { name = "index", type = "u32" },
+    { name = "bar", type = "u32" },
+    { name = "beat", type = "f64" },
+    { name = "dsp_sample", type = "u64" },
+    { name = "sample_rate", type = "u32" },
+    { name = "position", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_poll_notices"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "out", type = "*mut AudioNotice" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_marker_name"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "id", type = "u32" },
+    { name = "marker", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
 [[functions]]
 name = "acacia_audio_get_master_volume"
 returns = "f32"

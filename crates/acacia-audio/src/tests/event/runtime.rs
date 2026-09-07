@@ -4,6 +4,9 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
 
+#[cfg(feature = "ffi")]
+#[path = "runtime/ffi_notices.rs"]
+mod ffi_notices;
 #[path = "runtime/timing.rs"]
 mod timing;
 

@@ -25,10 +25,16 @@ public static partial class Audio
     {
         ArgumentNullException.ThrowIfNull(asset);
         RuntimeReferenceGuards.RequireAssetId(asset.Id, nameof(asset));
+        string path = Assets.GetPath(asset.Id) ?? asset.Id.ToString();
         uint id;
         AudioInterop.Check(NativeMethods.acacia_audio_event_create(asset.Handle, (IntPtr)(&id)), "Audio event creation failed");
-        return new AudioEventInstance(id);
+        var instance = new AudioEventInstance(id, path);
+        AudioEventDispatcher.Register(instance);
+        return instance;
     }
+
+    public static IDisposable RegisterProgrammerCallback(string eventPath, Action<AudioEventInstance> callback)
+        => AudioEventDispatcher.RegisterProgrammer(eventPath, callback);
 
     public static AudioEventInstance PlayEvent(AudioEventAsset asset, in AudioEventPlayOptions options = default)
         => PlayEventCore(asset, options, null);

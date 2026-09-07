@@ -38,6 +38,19 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioNotice {
+    pub kind: u32,
+    pub instance: u32,
+    pub index: u32,
+    pub bar: u32,
+    pub beat: f64,
+    pub dsp_sample: u64,
+    pub sample_rate: u32,
+    pub position: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioSource {
     pub bus_id: u32,
     pub volume: f32,

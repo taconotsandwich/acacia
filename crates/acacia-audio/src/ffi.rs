@@ -44,6 +44,8 @@ pub use effects::*;
 mod clock;
 mod event;
 pub use event::*;
+mod notices;
+pub use notices::*;
 mod discovery;
 mod spatial;
 mod value;
@@ -116,6 +118,8 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_poll_notices,
+        acacia_audio_event_get_marker_name,
         acacia_audio_event_create,
         acacia_audio_event_start,
         acacia_audio_event_stop,
