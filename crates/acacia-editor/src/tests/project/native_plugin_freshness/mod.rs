@@ -60,6 +60,53 @@ fn epoch(seconds: u64) -> SystemTime {
 }
 
 #[test]
+fn rust_script_freshness_uses_the_published_project_image() {
+    use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().canonicalize().unwrap();
+    write_plugin_project(&project, epoch(10));
+    let manifest = plugin_dir(&project).join("Cargo.toml");
+    let contents = std::fs::read_to_string(&manifest)
+        .unwrap()
+        .replace("[\"cdylib\"]", "[\"rlib\"]");
+    write_at(
+        &manifest,
+        &format!("{contents}\n[dependencies]\nacacia-script-rs = \"*\"\n"),
+        epoch(10),
+    );
+    write_plugin_source(&project, "src/lib.rs", epoch(10));
+    assert!(matches!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::NeverBuilt { .. }
+    ));
+    let root = image_root(&project);
+    let executable = root.join("images/fixture/project-play");
+    let metadata = root.join("images/fixture/scripts.json");
+    write_at(&executable, "fixture", epoch(20));
+    write_at(&metadata, "{}", epoch(20));
+    let image = ProjectPlayImage {
+        executable,
+        manifest: metadata,
+        project_root: project.clone(),
+        script_crates: vec![plugin_dir(&project).canonicalize().unwrap()],
+    };
+    std::fs::write(
+        root.join("current.json"),
+        serde_json::to_vec(&image).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Fresh
+    );
+    write_plugin_source(&project, "src/lib.rs", epoch(30));
+    assert!(matches!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Stale { .. }
+    ));
+}
+
+#[test]
 fn a_project_without_native_plugins_never_needs_a_rebuild() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
