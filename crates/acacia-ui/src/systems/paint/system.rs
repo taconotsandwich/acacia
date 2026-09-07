@@ -61,7 +61,7 @@ pub fn ui_paint_system(world: &mut World) {
         let focused_field = focused_node.and_then(|node| state.text_fields.get(&node));
         paint_node_cached(
             MountedDom {
-                dom: &state.document.dom,
+                dom: &state.dom,
                 nodes: &state.nodes,
                 visual_order: &state.visual_order,
                 popups: &state.popups,

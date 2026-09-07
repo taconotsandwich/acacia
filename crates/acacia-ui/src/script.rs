@@ -22,6 +22,7 @@
 mod action;
 mod apply;
 mod arena;
+mod collection;
 mod commands;
 mod project;
 mod snapshot;

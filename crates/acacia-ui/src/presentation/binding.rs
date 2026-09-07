@@ -63,7 +63,7 @@ impl UiBindingValue {
     /// These are the same limits the element surface applies to the facets a
     /// binding drives, stated once so a batch is refused before it starts
     /// rather than in the middle.
-    fn unwritable(&self) -> Option<UiCommandError> {
+    pub(crate) fn unwritable(&self) -> Option<UiCommandError> {
         let refused = match self {
             // A value that is not a number says nothing a slider can hold.
             Self::Number(value) => !value.is_finite(),
@@ -182,7 +182,7 @@ fn validate(
 
 /// Whether `element` still offers `target`, from the same questions the element
 /// surface asks before writing the facet itself.
-fn writable(
+pub(crate) fn writable(
     state: &MountedUiInstance,
     element: u32,
     target: CompiledBindingTarget,
@@ -202,8 +202,7 @@ fn writable(
         // Replacing text an element does not hold as one writable run would
         // delete what the author wrote.
         return state
-            .document
-            .text_slot(element)
+            .text_slot_of(element)
             .map(|_| ())
             .ok_or(UiCommandError::TopologyMutation);
     }
@@ -256,7 +255,7 @@ fn commit(state: &mut MountedUiInstance, slot: u32, value: UiBindingValue) -> bo
 /// `previous` is what the slot last held, which a bound class needs: a class
 /// the slot put on the element is the one it takes off again when the slot is
 /// written with another name.
-fn drive(
+pub(crate) fn drive(
     state: &mut MountedUiInstance,
     element: u32,
     target: CompiledBindingTarget,

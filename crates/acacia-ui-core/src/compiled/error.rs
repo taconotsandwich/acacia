@@ -40,6 +40,20 @@ pub enum CompiledUiDocumentError {
     DuplicateBindingSlot { name: String },
     #[error("compiled ui document: binding slot index {index} is out of range")]
     BindingSlotOutOfRange { index: u32 },
+    #[error("compiled ui document: item template root {node} has a parent")]
+    ItemTemplateRootHasParent { node: u32 },
+    #[error("compiled ui document: item template index {index} is out of range")]
+    ItemTemplateOutOfRange { index: u32 },
+    #[error("compiled ui document: collection field {id} is not declared")]
+    CollectionFieldOutOfRange { id: u32 },
+    #[error("compiled ui document: the collection field '{name}' is declared twice")]
+    DuplicateCollectionField { name: String },
+    #[error(
+        "compiled ui document: collection field '{name}' is not the identity its name derives"
+    )]
+    CollectionFieldNotDerived { name: String },
+    #[error("compiled ui document: collection '{name}' is not the identity its name derives")]
+    CollectionNotDerived { name: String },
     #[error("compiled ui document: package index {index} is out of range")]
     PackageOutOfRange { index: u32 },
     #[error("compiled ui document: component instance {id} is out of range")]

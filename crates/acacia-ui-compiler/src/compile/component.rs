@@ -292,7 +292,7 @@ pub(crate) fn slot_identity(
 }
 
 /// The declared identity of `element`, or the reason it has none.
-fn identity(
+pub(crate) fn identity(
     element: &UiSourceElement,
     attribute: &str,
     range: UiSourceRange,

@@ -6,6 +6,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use std::sync::{Arc, Mutex};
 
+mod collection;
 mod presentation;
 
 fn setup() -> World {

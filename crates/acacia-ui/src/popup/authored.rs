@@ -159,14 +159,14 @@ pub(crate) fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnch
         .value(node, ANCHOR)
         .or_else(|| view.value(node, CONTEXT_MENU_FOR))?;
     state
-        .find_authored_node(named.trim().trim_start_matches('#'))
+        .find_local_node(node, named.trim().trim_start_matches('#'))
         .map(UiPopupAnchor::Element)
 }
 
 /// The element `node` is the context menu of, when it is one.
 pub(crate) fn context_target(state: &MountedUiInstance, node: u32) -> Option<u32> {
     let named = state.view().value(node, CONTEXT_MENU_FOR)?;
-    state.find_authored_node(named.trim().trim_start_matches('#'))
+    state.find_local_node(node, named.trim().trim_start_matches('#'))
 }
 
 /// How long `node`'s anchor is hovered before it shows, in seconds. The

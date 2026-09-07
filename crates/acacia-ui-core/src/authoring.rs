@@ -49,6 +49,9 @@ const COMPONENT_SCENARIO: &str = "ui_components";
 /// Coverage owner of the slot surface.
 const SLOT_SCENARIO: &str = "ui_slots";
 
+/// Coverage owner of the collection projection surface.
+const COLLECTION_SCENARIO: &str = "ui_collections";
+
 /// Elements the compiler reads as document structure rather than mounting.
 const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
 
@@ -92,6 +95,13 @@ const COMPONENT_ELEMENTS: &[&str] = &["ui-component", "ui-param", "ui-use"];
 /// Neither mounts. A slot is replaced by the content its use site supplied,
 /// compiled where the slot stands.
 const SLOT_ELEMENTS: &[&str] = &["ui-slot", "ui-fill"];
+
+/// Elements the compiler reads as item-template definitions.
+///
+/// A template does not mount either. It is compiled once, as a subgraph
+/// nothing in the document reaches, and a mounted instance copies it for each
+/// record a collection holds.
+const TEMPLATE_ELEMENTS: &[&str] = &["ui-template"];
 
 /// Elements HTML closes at their own tag.
 ///
@@ -188,6 +198,12 @@ const COMPONENT_ATTRIBUTES: &[&str] = &["component", "default"];
 /// Attributes the slot surface reads.
 const SLOT_ATTRIBUTES: &[&str] = &["slot"];
 
+/// Attributes the collection projection surface reads: the collection an
+/// element repeats, the template it repeats, and the key that names each
+/// repetition. The key stands on the template's own root because it identifies
+/// one record, not the element the records are projected into.
+const COLLECTION_ATTRIBUTES: &[&str] = &["data-items", "data-item-template", "data-item-key"];
+
 /// What the engine does with an authored element.
 ///
 /// An author writes three kinds of element and the difference is not a matter
@@ -217,7 +233,10 @@ pub fn authored_element_role(tag: &str) -> UiAuthoredElementRole {
     if DOCUMENT_ELEMENTS.contains(&name) {
         return UiAuthoredElementRole::Document;
     }
-    if COMPONENT_ELEMENTS.contains(&name) || SLOT_ELEMENTS.contains(&name) {
+    if COMPONENT_ELEMENTS.contains(&name)
+        || SLOT_ELEMENTS.contains(&name)
+        || TEMPLATE_ELEMENTS.contains(&name)
+    {
         return UiAuthoredElementRole::Definition;
     }
     UiAuthoredElementRole::Mounted
@@ -250,6 +269,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (POPUP_ELEMENTS, POPUP_SCENARIO),
         (COMPONENT_ELEMENTS, COMPONENT_SCENARIO),
         (SLOT_ELEMENTS, SLOT_SCENARIO),
+        (TEMPLATE_ELEMENTS, COLLECTION_SCENARIO),
     ];
     for (names, scenario) in elements {
         fragment = entries(fragment, UiAuthoringEntryKind::Element, names, scenario);
@@ -265,6 +285,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (FOCUS_ATTRIBUTES, FOCUS_SCENARIO),
         (COMPONENT_ATTRIBUTES, COMPONENT_SCENARIO),
         (SLOT_ATTRIBUTES, SLOT_SCENARIO),
+        (COLLECTION_ATTRIBUTES, COLLECTION_SCENARIO),
     ];
     for (names, scenario) in attributes {
         fragment = entries(fragment, UiAuthoringEntryKind::Attribute, names, scenario);

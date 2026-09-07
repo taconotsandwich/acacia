@@ -70,7 +70,10 @@ pub fn ui_layout_system(world: &mut World) {
         // What each box that has scrolled is showing, measured against the
         // layout about to be replaced. Taken before the passes below move
         // anything, put back once they have stopped moving it.
-        let anchors = super::scroll::anchor::capture(state);
+        let anchors = state
+            .pending_scroll_anchors
+            .take()
+            .unwrap_or_else(|| super::scroll::anchor::capture(state));
 
         // A `@container` rule reads a box this layout produces, so the two
         // settle against each other: lay the document out, let the boxes that
@@ -138,7 +141,7 @@ fn compute_canvas_layout(
     canvas_h: f32,
 ) {
     let MountedUiInstance {
-        document,
+        dom,
         nodes,
         layout_tree,
         measure_cache,
@@ -149,7 +152,7 @@ fn compute_canvas_layout(
         ..
     } = state;
     let view = MountedDom {
-        dom: &document.dom,
+        dom,
         nodes: &nodes[..],
         visual_order,
         popups,

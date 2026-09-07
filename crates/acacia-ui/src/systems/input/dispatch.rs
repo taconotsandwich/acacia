@@ -172,7 +172,13 @@ pub(super) fn route_window(
                     continue;
                 };
                 if !is_within_disabled_control(state.view(), target) {
-                    captures.take(window, frame.pointer, entity, target);
+                    captures.take(
+                        window,
+                        frame.pointer,
+                        entity,
+                        target,
+                        state.identify(target),
+                    );
                 }
             }
             // The element the primary pointer is bound to on this canvas.

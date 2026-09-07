@@ -12,6 +12,7 @@
 //! document whose every index resolves.
 
 pub mod binding;
+pub mod collection;
 pub mod component;
 pub mod error;
 pub mod node;
@@ -31,6 +32,10 @@ pub use binding::{
     CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface,
     CompiledBindingTarget,
 };
+pub use collection::{
+    CompiledCollectionField, CompiledCollectionView, CompiledItemBinding, CompiledItemSource,
+    CompiledItemTemplate, INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE,
+};
 pub use component::{CompiledComponentInstance, CompiledInstanceId};
 pub use error::CompiledUiDocumentError;
 pub use node::{
@@ -47,7 +52,7 @@ pub use text::{writable_text_slot, CompiledTextSlot};
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 6;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 7;
 
 /// The tables a compiled document is made of.
 ///
@@ -79,6 +84,15 @@ pub struct CompiledUiDocumentParts {
     pub binding_slots: Vec<CompiledBindingSlot>,
     /// Every compiled binding, in document order.
     pub bindings: Vec<CompiledBinding>,
+    /// Every `<ui-template>` the document declares, in authored order.
+    pub item_templates: Vec<CompiledItemTemplate>,
+    /// Every binding inside an item template, in template order.
+    pub item_bindings: Vec<CompiledItemBinding>,
+    /// Every element that projects a collection, in document order.
+    pub collection_views: Vec<CompiledCollectionView>,
+    /// Every record field the document's templates read, in the order first
+    /// read.
+    pub collection_fields: Vec<CompiledCollectionField>,
     /// Every package this document needs.
     pub packages: Vec<CompiledPackageRequirement>,
     /// Every element an engine package owns.
@@ -329,6 +343,26 @@ impl CompiledUiDocument {
     /// Every element an engine package owns.
     pub fn package_elements(&self) -> &[CompiledPackageElement] {
         &self.parts.package_elements
+    }
+
+    /// Every item template the document declares, in authored order.
+    pub fn item_templates(&self) -> &[CompiledItemTemplate] {
+        &self.parts.item_templates
+    }
+
+    /// Every binding inside an item template.
+    pub fn item_bindings(&self) -> &[CompiledItemBinding] {
+        &self.parts.item_bindings
+    }
+
+    /// Every element that projects a collection.
+    pub fn collection_views(&self) -> &[CompiledCollectionView] {
+        &self.parts.collection_views
+    }
+
+    /// Every record field the document's templates read.
+    pub fn collection_fields(&self) -> &[CompiledCollectionField] {
+        &self.parts.collection_fields
     }
 
     /// The authoring manifest this document was compiled against.

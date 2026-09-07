@@ -13,12 +13,13 @@ pub use authoring::{
     UiAuthoredElementRole, CORE_AUTHORING_OWNER, CORE_AUTHORING_SCHEMA_VERSION,
 };
 pub use compiled::{
-    CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument, CompiledUiDocumentError,
-    CompiledUiDocumentParts, COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
+    CompiledBindingKind, CompiledBindingTarget, CompiledItemSource, CompiledUiDocument,
+    CompiledUiDocumentError, CompiledUiDocumentParts, COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
 };
 pub use css_loader::{CascadingStyleSheets, CssLoader};
 pub use document::{
-    UIDocument, UIDocumentLoader, UiBinding, UiBindingSlot, UiDocumentPackage, UiTextSlot,
+    UIDocument, UIDocumentLoader, UiBinding, UiBindingSlot, UiCollectionField, UiCollectionView,
+    UiDocumentPackage, UiItemBinding, UiItemTemplate, UiTextSlot,
 };
 pub use dom::{DomNode, DomNodeKind, DomTree};
 

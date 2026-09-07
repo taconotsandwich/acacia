@@ -415,7 +415,7 @@ pub fn build_canvas_state_from_shared(
     }
     state.inline_layout = crate::systems::inline_layout::build_inline_layout_state(
         MountedDom {
-            dom: &state.document.dom,
+            dom: &state.dom,
             nodes: &state.nodes,
             visual_order: &state.visual_order,
             popups: &state.popups,
@@ -476,7 +476,7 @@ fn canvas_state_document_matches(
     doc: &crate::document::UIDocument,
     external_css_keys: &[String],
 ) -> bool {
-    acacia_ui_core::dom::content_matches(state.dom(), &doc.dom)
+    acacia_ui_core::dom::content_matches(&state.document.dom, &doc.dom)
         && state.inline_stylesheet_count == doc.stylesheets.len()
         && state.stylesheets.get(..state.inline_stylesheet_count) == Some(&doc.stylesheets)
         && state.external_css_keys == external_css_keys

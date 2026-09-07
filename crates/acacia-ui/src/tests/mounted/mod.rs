@@ -10,10 +10,13 @@ use acacia_ui_api::{UiElementId, UiStateId};
 use crate::tests::number_value;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
-    intern_custom_state, parse_stylesheet, MediaEnvironment, StyleContext, StyleResolver,
+    intern_custom_state, parse_stylesheet, MediaEnvironment, PseudoState, StyleContext,
+    StyleResolver,
 };
 
 use super::*;
+
+mod collection;
 
 /// The document both mounts of these tests share.
 const MARKUP: &str =

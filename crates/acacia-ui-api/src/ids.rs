@@ -90,6 +90,31 @@ impl UiBindingId {
     }
 }
 
+impl UiCollectionId {
+    /// Derive the identifier of an authored collection name.
+    ///
+    /// `data-items` names a collection the same way `data-bind-text` names a
+    /// binding: the name is the identity, so a caller that knows what the
+    /// document was authored with reaches the collection without asking a
+    /// running engine what number it was given. Zero is reserved for "no
+    /// collection".
+    pub const fn from_name(name: &str) -> Self {
+        Self::new(derived_id(name))
+    }
+}
+
+impl UiCollectionFieldId {
+    /// Derive the identifier of a record field name.
+    ///
+    /// A template reads `$item.<field>`; a record carries its fields under the
+    /// same names. Both sides compute this number from the name, so a record
+    /// written by a caller that never saw the compiled document still lands in
+    /// the fields the template reads. Zero is reserved for "no field".
+    pub const fn from_name(name: &str) -> Self {
+        Self::new(derived_id(name))
+    }
+}
+
 /// The identifier an authored name derives.
 ///
 /// This is the 32-bit FNV-1a hash of the name's UTF-8 bytes, with zero

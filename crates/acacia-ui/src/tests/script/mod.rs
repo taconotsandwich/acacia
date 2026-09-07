@@ -34,6 +34,7 @@ include!("snapshot.rs");
 include!("actions.rs");
 include!("popups.rs");
 include!("radio_progress.rs");
+include!("collections.rs");
 
 /// The window every canvas here is placed on.
 const WINDOW: u64 = PRIMARY_WINDOW_ID.0;

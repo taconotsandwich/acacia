@@ -756,15 +756,17 @@ record UiCommandBindingUpdates size=16 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
   field updates: UiSliceRef element=UiBindingUpdate offset=8 size=8 align=4 lifetime=arena
 
-record UiCommandCollectionRecords size=24 align=8 lifetime=arena
+record UiCommandCollectionRecords size=32 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field collection: UiCollectionId offset=8 size=4 align=4 lifetime=inline
-  field records: UiSliceRef element=UiCollectionRecord offset=12 size=8 align=4 lifetime=arena
+  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field collection: UiCollectionId offset=16 size=4 align=4 lifetime=inline
+  field records: UiSliceRef element=UiCollectionRecord offset=20 size=8 align=4 lifetime=arena
 
-record UiCommandCollectionChanges size=24 align=8 lifetime=arena
+record UiCommandCollectionChanges size=32 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field collection: UiCollectionId offset=8 size=4 align=4 lifetime=inline
-  field changes: UiSliceRef element=UiCollectionChange offset=12 size=8 align=4 lifetime=arena
+  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field collection: UiCollectionId offset=16 size=4 align=4 lifetime=inline
+  field changes: UiSliceRef element=UiCollectionChange offset=20 size=8 align=4 lifetime=arena
 
 record UiCommandHitTest size=24 align=8 lifetime=inline
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline

@@ -1,4 +1,5 @@
 mod binding;
+mod collection;
 mod component;
 mod identity;
 mod slot;

@@ -9,7 +9,7 @@
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_api::UiBindingId;
+use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
 use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
 use acacia_ui_style::{
     parse_container_condition, parse_media_condition, parse_style_rule, StyleParseError, StyleRule,
@@ -21,6 +21,10 @@ use crate::compiled::{
     CompiledNodeKind, CompiledUiDocument,
 };
 use crate::dom::{DomNode, DomTree};
+
+mod collection;
+
+pub use collection::{UiCollectionField, UiCollectionView, UiItemBinding, UiItemTemplate};
 
 #[derive(Clone)]
 pub struct UIDocument {
@@ -39,6 +43,14 @@ pub struct UIDocument {
     pub binding_slots: Vec<UiBindingSlot>,
     /// Every element one of those slots drives, in document order.
     pub bindings: Vec<UiBinding>,
+    /// Every item template the document declares, in authored order. Each one
+    /// is a tree of its own: it is copied into a mounted instance once per
+    /// record, and is never part of the mounted document by standing here.
+    pub item_templates: Vec<UiItemTemplate>,
+    /// Every element that projects a collection, in document order.
+    pub collection_views: Vec<UiCollectionView>,
+    /// Every record field the templates read, in the order first read.
+    pub collection_fields: Vec<UiCollectionField>,
 }
 
 /// One element of a mounted document whose text may be replaced.
@@ -113,6 +125,9 @@ impl UIDocument {
             // binding name, so nothing declares one.
             binding_slots: Vec::new(),
             bindings: Vec::new(),
+            item_templates: Vec::new(),
+            collection_views: Vec::new(),
+            collection_fields: Vec::new(),
         }
     }
 
@@ -154,6 +169,28 @@ impl UIDocument {
                     })
                 })
                 .collect(),
+            item_templates: collection::item_templates(compiled),
+            collection_views: compiled
+                .collection_views()
+                .iter()
+                .filter_map(|view| {
+                    Some(UiCollectionView {
+                        element: mounted_index(view.element)??,
+                        collection: view.collection,
+                        name: compiled.string(view.name).to_owned(),
+                        template: view.template,
+                    })
+                })
+                .collect(),
+            collection_fields: compiled
+                .collection_fields()
+                .iter()
+                .map(|field| UiCollectionField {
+                    id: field.id,
+                    name: compiled.string(field.name).to_owned(),
+                    kind: field.kind,
+                })
+                .collect(),
             dom,
             stylesheets: vec![compiled_stylesheet(compiled)],
             css_hrefs: compiled.stylesheet_links().map(str::to_owned).collect(),
@@ -188,6 +225,31 @@ impl UIDocument {
             .map(|index| (index as u32, &self.binding_slots[index]))
     }
 
+    /// The item template at `index`.
+    pub fn item_template(&self, index: u32) -> Option<&UiItemTemplate> {
+        self.item_templates.get(index as usize)
+    }
+
+    /// The record field `id` names, when a template reads one.
+    pub fn collection_field(&self, id: UiCollectionFieldId) -> Option<&UiCollectionField> {
+        self.collection_fields.iter().find(|field| field.id == id)
+    }
+
+    /// Every element that projects the collection `id`, in document order.
+    pub fn collection_views_of(
+        &self,
+        id: UiCollectionId,
+    ) -> impl Iterator<Item = &UiCollectionView> {
+        self.collection_views
+            .iter()
+            .filter(move |view| view.collection == id)
+    }
+
+    /// Whether this document projects the collection `id` anywhere.
+    pub fn declares_collection(&self, id: UiCollectionId) -> bool {
+        self.collection_views_of(id).next().is_some()
+    }
+
     /// Every element the slot at `slot` drives, in document order.
     ///
     /// A name bound by several elements is one slot: one write drives every
@@ -204,7 +266,7 @@ impl UIDocument {
 /// The compiler answers this for the documents it writes; a projection that
 /// builds its own nodes gets the same answer from the same rule rather than a
 /// second idea of what a slot is.
-fn derived_text_slots(dom: &DomTree) -> Vec<UiTextSlot> {
+pub(crate) fn derived_text_slots(dom: &DomTree) -> Vec<UiTextSlot> {
     (0..dom.nodes.len() as u32)
         .filter(|index| dom.nodes[*index as usize].is_element())
         .filter_map(|element| {
@@ -226,7 +288,7 @@ fn compiled_dom(compiled: &CompiledUiDocument) -> (DomTree, Vec<Option<u32>>) {
     (DomTree { nodes, root: 0 }, mounted)
 }
 
-fn push_compiled_node(
+pub(crate) fn push_compiled_node(
     compiled: &CompiledUiDocument,
     id: CompiledNodeId,
     parent: Option<u32>,

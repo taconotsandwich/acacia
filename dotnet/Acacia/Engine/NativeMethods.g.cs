@@ -20073,6 +20073,78 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Replace everything one collection of a mounted UICanvas holds. The replacement is checked whole before any of it is stored, so a refused call leaves the collection and the canvas exactly as they were; an empty replacement empties the collection.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_collection_replace")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_collection_replace_native(Entity canvas_entity, IntPtr name_ptr, int name_len, IntPtr keys, int key_count, IntPtr fields, int field_count);
+
+    internal static StatusCode acacia_ui_collection_replace(Entity canvas_entity, IntPtr name_ptr, int name_len, IntPtr keys, int key_count, IntPtr fields, int field_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_collection_replace_native(canvas_entity, name_ptr, name_len, keys, key_count, fields, field_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_collection_replace_native(canvas_entity, name_ptr, name_len, keys, key_count, fields, field_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_collection_replace", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Apply an ordered diff to one collection of a mounted UICanvas as one transaction. A change naming a record the fold does not hold rejects the whole batch instead of being skipped.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_collection_apply")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_collection_apply_native(Entity canvas_entity, IntPtr name_ptr, int name_len, IntPtr changes, int change_count, IntPtr fields, int field_count);
+
+    internal static StatusCode acacia_ui_collection_apply(Entity canvas_entity, IntPtr name_ptr, int name_len, IntPtr changes, int change_count, IntPtr fields, int field_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_collection_apply_native(canvas_entity, name_ptr, name_len, changes, change_count, fields, field_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_collection_apply_native(canvas_entity, name_ptr, name_len, changes, change_count, fields, field_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_collection_apply", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Report how many records one collection of a mounted UICanvas holds.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_collection_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_collection_count_native(Entity canvas_entity, IntPtr name_ptr, int name_len, IntPtr out_count);
+
+    internal static StatusCode acacia_ui_collection_count(Entity canvas_entity, IntPtr name_ptr, int name_len, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_collection_count_native(canvas_entity, name_ptr, name_len, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_collection_count_native(canvas_entity, name_ptr, name_len, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_collection_count", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return the stable id of the primary runtime window.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_primary_id")]

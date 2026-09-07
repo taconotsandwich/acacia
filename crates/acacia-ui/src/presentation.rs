@@ -8,7 +8,8 @@
 //! author did not write cannot be reached, created or deleted through this
 //! surface.
 
-mod binding;
+pub(crate) mod binding;
+mod collection;
 mod focus;
 mod geometry;
 mod popup;
@@ -26,6 +27,9 @@ use crate::{DomTree, MountedUiInstance};
 pub use binding::{
     apply_presentation_bindings, presentation_binding, set_presentation_binding, UiBindingValue,
     UiBindingWrite,
+};
+pub use collection::{
+    apply_presentation_collection_diff, presentation_collection, replace_presentation_collection,
 };
 pub use focus::{clear_presentation_focus, move_presentation_focus, try_presentation_focus};
 pub use geometry::{presentation_element_rect, presentation_hit_test};
@@ -77,7 +81,7 @@ pub fn presentation_text(
     element: UiElementId,
 ) -> Result<String, UiCommandError> {
     let node = element_of(state, element)?;
-    if state.document.text_slot(node).is_none() {
+    if state.text_slot_of(node).is_none() {
         return Err(UiCommandError::WrongValueKind);
     }
     Ok(state.direct_text_content(node).unwrap_or_default())

@@ -453,6 +453,9 @@ impl<'a> MountedDom<'a> {
                 return false;
             }
             current = self.parent(node);
+            if current.is_none() && node != self.root() {
+                return false;
+            }
         }
         true
     }

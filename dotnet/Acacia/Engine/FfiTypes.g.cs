@@ -981,6 +981,64 @@ internal unsafe struct FfiUiBindingWrite
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+internal enum UiCollectionKeyEncoding : byte
+{
+    None = 0,
+    Integer = 1,
+    Text = 2,
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+public enum UiCollectionDiffKind : byte
+{
+    Insert = 0,
+    Update = 1,
+    Move = 2,
+    Remove = 3,
+    Clear = 4,
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiUiCollectionKey
+{
+    public byte Kind;
+    public long Integer;
+    public IntPtr TextPtr;
+    public int TextLen;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiUiCollectionField
+{
+    public int Record;
+    public IntPtr NamePtr;
+    public int NameLen;
+    public byte Kind;
+    public byte Boolean;
+    public long Integer;
+    public double Number;
+    public IntPtr TextPtr;
+    public int TextLen;
+    public fixed byte Asset[16];
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiUiCollectionChange
+{
+    public byte Kind;
+    public FfiUiCollectionKey Key;
+    public FfiUiCollectionKey After;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct FfiUiBindingValue
 {

@@ -25,7 +25,7 @@
 
 use crate::mounted::MountedUiInstance;
 
-use super::{area, rect_within, ScrollArea, ScrollView, AXES};
+use super::{area, rect_within, ScrollArea, AXES};
 
 /// One box's hold on the content it is showing.
 #[derive(Clone, Debug)]
@@ -34,6 +34,8 @@ pub(crate) struct ScrollAnchor {
     container: u32,
     /// The descendant it is holding still.
     node: u32,
+    container_id: acacia_ui_api::UiElementId,
+    node_id: acacia_ui_api::UiElementId,
     /// Where that descendant sat in the box's content when the anchor was
     /// taken.
     position: [f32; 2],
@@ -55,7 +57,7 @@ pub(crate) fn capture(state: &MountedUiInstance) -> Vec<ScrollAnchor> {
         if area.offset == [0.0, 0.0] {
             continue;
         }
-        anchors.extend(choose(view, node, &area));
+        anchors.extend(choose(state, node, &area));
     }
     anchors
 }
@@ -66,6 +68,10 @@ pub(crate) fn restore(state: &mut MountedUiInstance, anchors: &[ScrollAnchor]) {
     {
         let view = state.scroll_view();
         for anchor in anchors {
+            if state.resolve(anchor.container_id).is_err() || state.resolve(anchor.node_id).is_err()
+            {
+                continue;
+            }
             let (Some(rect), Some(area)) = (
                 rect_within(view, anchor.container, anchor.node),
                 area(view, anchor.container),
@@ -90,7 +96,8 @@ pub(crate) fn restore(state: &mut MountedUiInstance, anchors: &[ScrollAnchor]) {
 /// The walk stops at a box that cuts its own overflow off, because what such a
 /// box shows is its own to decide and moves with its own offset rather than
 /// this one's.
-fn choose(view: ScrollView<'_>, container: u32, area: &ScrollArea) -> Option<ScrollAnchor> {
+fn choose(state: &MountedUiInstance, container: u32, area: &ScrollArea) -> Option<ScrollAnchor> {
+    let view = state.scroll_view();
     let start = area.offset[1];
     let end = start + area.viewport[1];
     let mut stack: Vec<u32> = view.dom.children(container).iter().rev().copied().collect();
@@ -102,6 +109,8 @@ fn choose(view: ScrollView<'_>, container: u32, area: &ScrollArea) -> Option<Scr
             return Some(ScrollAnchor {
                 container,
                 node,
+                container_id: state.identify(container),
+                node_id: state.identify(node),
                 position: [rect[0], rect[1]],
             });
         }

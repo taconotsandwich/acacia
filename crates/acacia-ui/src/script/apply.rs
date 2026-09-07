@@ -23,6 +23,7 @@ use acacia_ui_api::{
 };
 
 use super::arena::{arena_slice, UiMessageArena};
+use super::collection::{apply_collection_diff, replace_collection};
 use super::value::{arena_text, binding_value, collection_key, selection_key, wire_value};
 use crate::action_stream::UiActionStream;
 use crate::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal, UiSelectionKey};
@@ -185,14 +186,21 @@ fn apply_one(
         )),
         Command::TryOpenPopup(args) => open_popup(store, stream, args.popup, args.anchor.get()),
         Command::TryClosePopup(args) => close_popup(store, stream, args.element),
-        // Scrolling an element into view and replacing or diffing a collection
-        // are commands the manifest declares and this runtime does not yet
-        // implement. A declared command with no implementation is refused in
-        // the same closed terms as any other refusal, so a caller learns it now
-        // rather than watching for a change that never arrives.
-        Command::TryScrollIntoView(_)
-        | Command::ReplaceCollection(_)
-        | Command::ApplyCollectionDiff(_) => Err(UiCommandError::PropertyNotWritable),
+        Command::ReplaceCollection(args) => replace_collection(
+            store,
+            args.document_instance,
+            args.collection,
+            args.records,
+            arena,
+        ),
+        Command::ApplyCollectionDiff(args) => apply_collection_diff(
+            store,
+            args.document_instance,
+            args.collection,
+            args.changes,
+            arena,
+        ),
+        Command::TryScrollIntoView(_) => Err(UiCommandError::PropertyNotWritable),
     }
 }
 

@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use acacia_core::Entity;
-use acacia_ui_api::UiPointerId;
+use acacia_ui_api::{UiElementId, UiPointerId};
 use acacia_window::WindowId;
 
 use super::*;
@@ -34,12 +34,13 @@ pub struct UiPointerCapture {
 impl acacia_ecs::Resource for UiPointerCapture {}
 
 /// The element one pointer is bound to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Capture {
     /// The canvas the element belongs to.
     pub(super) canvas: Entity,
     /// The element itself, as a node index into that canvas.
     pub(super) node: u32,
+    element: UiElementId,
 }
 
 impl UiPointerCapture {
@@ -68,9 +69,16 @@ impl UiPointerCapture {
         pointer: UiPointerId,
         canvas: Entity,
         node: u32,
+        element: UiElementId,
     ) {
-        self.held
-            .insert((window, pointer), Capture { canvas, node });
+        self.held.insert(
+            (window, pointer),
+            Capture {
+                canvas,
+                node,
+                element,
+            },
+        );
     }
 
     /// The element `pointer` is bound to on `canvas`, where `canvas` is the one
@@ -105,6 +113,21 @@ impl UiPointerCapture {
         self.held
             .retain(|&(window, pointer), capture| keep(window, pointer, *capture));
     }
+}
+
+pub(super) fn release_stale(world: &mut World) {
+    let resources = world.resources();
+    let Some(store) = resources.borrow::<UiDocumentStore>() else {
+        return;
+    };
+    let Some(mut captures) = resources.borrow_mut::<UiPointerCapture>() else {
+        return;
+    };
+    captures.retain(|_, _, capture| {
+        store
+            .get(capture.canvas)
+            .is_some_and(|state| state.resolve(capture.element) == Ok(capture.node))
+    });
 }
 
 /// Let go of every pointer whose press has ended.

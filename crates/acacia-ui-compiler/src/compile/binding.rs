@@ -3,10 +3,11 @@
 use acacia_ui_api::{UiBindingId, UiSelectionMode, SELECTION_MODE_ATTRIBUTE};
 use acacia_ui_core::compiled::{
     CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface,
-    CompiledBindingTarget, CompiledNodeId,
+    CompiledBindingTarget, CompiledItemBinding, CompiledItemSource, CompiledNodeId,
+    INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE,
 };
 
-use crate::compile::DocumentBuilder;
+use crate::compile::{is_authoring_identity, DocumentBuilder};
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceElement, UiSourceRange};
 
@@ -83,15 +84,140 @@ impl DocumentBuilder<'_> {
                 self.error(range, unbindable(target, name, &element.tag));
                 continue;
             };
-            let Some(slot) = self.binding_slot(&value, kind, range) else {
-                continue;
-            };
-            self.bindings.push(CompiledBinding {
-                element: id,
-                target,
-                slot,
-            });
+            match self.template {
+                Some(template) => {
+                    self.record_item_binding(template, id, target, name, &value, kind, range)
+                }
+                None => self.record_slot_binding(id, target, name, &value, kind, range),
+            }
         }
+    }
+
+    /// Record one binding that reads a declared slot.
+    ///
+    /// A record reference at document scope is refused rather than taken for a
+    /// slot name: `$item.label` outside a template names nothing, and a slot
+    /// called `$item.label` is not what the author meant to declare.
+    fn record_slot_binding(
+        &mut self,
+        id: CompiledNodeId,
+        target: CompiledBindingTarget,
+        attribute: &str,
+        value: &str,
+        kind: CompiledBindingKind,
+        range: UiSourceRange,
+    ) {
+        if value.starts_with('$') {
+            self.error(
+                range,
+                UiCompileErrorKind::ItemReferenceOutsideTemplate {
+                    attribute: attribute.to_owned(),
+                    value: value.to_owned(),
+                },
+            );
+            return;
+        }
+        let Some(slot) = self.binding_slot(value, kind, range) else {
+            return;
+        };
+        self.bindings.push(CompiledBinding {
+            element: id,
+            target,
+            slot,
+        });
+    }
+
+    /// Record one binding that reads the record being projected.
+    ///
+    /// Inside a template there are exactly three things to read -- a field of
+    /// the record, its key, or where it landed -- and each says what it
+    /// carries. A target that holds something else is refused here, so a
+    /// projection never has to decide what to do with a value it cannot write.
+    #[allow(clippy::too_many_arguments)]
+    fn record_item_binding(
+        &mut self,
+        template: u32,
+        id: CompiledNodeId,
+        target: CompiledBindingTarget,
+        attribute: &str,
+        value: &str,
+        kind: CompiledBindingKind,
+        range: UiSourceRange,
+    ) {
+        let Some(source) = self.item_source(attribute, value, kind, range) else {
+            return;
+        };
+        if !source.supplies(kind) {
+            self.error(
+                range,
+                UiCompileErrorKind::UnreadableItemSource {
+                    attribute: attribute.to_owned(),
+                    value: value.to_owned(),
+                    carries: kind.name(),
+                },
+            );
+            return;
+        }
+        self.item_bindings.push(CompiledItemBinding {
+            template,
+            element: id,
+            target,
+            source,
+        });
+    }
+
+    /// What `value` reads off the record, or the reason it reads nothing.
+    fn item_source(
+        &mut self,
+        attribute: &str,
+        value: &str,
+        kind: CompiledBindingKind,
+        range: UiSourceRange,
+    ) -> Option<CompiledItemSource> {
+        if value == KEY_REFERENCE {
+            return Some(CompiledItemSource::Key);
+        }
+        if value == INDEX_REFERENCE {
+            return Some(CompiledItemSource::Index);
+        }
+        if let Some(field) = value.strip_prefix(ITEM_REFERENCE) {
+            let field = field.strip_prefix('.').unwrap_or_default();
+            if field.is_empty() {
+                self.error(
+                    range,
+                    UiCompileErrorKind::EmptyItemField {
+                        attribute: attribute.to_owned(),
+                    },
+                );
+                return None;
+            }
+            if !is_authoring_identity(field) {
+                self.error(
+                    range,
+                    UiCompileErrorKind::InvalidItemField {
+                        attribute: attribute.to_owned(),
+                        value: field.to_owned(),
+                    },
+                );
+                return None;
+            }
+            return self
+                .item_field(field, kind, range)
+                .map(CompiledItemSource::Field);
+        }
+        let kind = if value.starts_with('$') {
+            UiCompileErrorKind::UnknownItemReference {
+                attribute: attribute.to_owned(),
+                value: value.to_owned(),
+            }
+        } else {
+            UiCompileErrorKind::BindingNameInsideTemplate {
+                attribute: attribute.to_owned(),
+                value: value.to_owned(),
+            }
+        };
+        self.error(range, kind);
+        None
     }
 
     /// The slot `name` names, declaring it when nothing has bound it yet.

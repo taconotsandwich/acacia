@@ -140,6 +140,63 @@ pub enum UiCompileErrorKind {
         component: String,
         name: Option<String>,
     },
+    #[error("the item template '{name}' is declared twice")]
+    DuplicateItemTemplate { name: String },
+    #[error("the item template '{name}' holds no element: a record is projected as one")]
+    EmptyItemTemplate { name: String },
+    #[error("the item template '{name}' holds {count} elements: a record is projected as one")]
+    ItemTemplateHoldsMany { name: String, count: usize },
+    #[error("no item template named '{name}' is declared")]
+    UnknownItemTemplate { name: String },
+    #[error("data-items needs a data-item-template naming what one record looks like")]
+    MissingItemTemplate,
+    #[error("data-item-template needs a data-items naming the collection it repeats")]
+    MissingItems,
+    #[error(
+        "data-items '{value}' is not an identity: \
+             start with a letter, then letters, digits, '-' or '_'"
+    )]
+    InvalidCollectionName { value: String },
+    #[error("the collection names '{name}' and '{other}' cannot be told apart")]
+    CollectionNameCollision { name: String, other: String },
+    #[error("a collection is not projected inside an item template")]
+    CollectionInsideTemplate,
+    #[error("the item template '{name}' needs data-item-key=\"$key\" on its root")]
+    MissingItemKey { name: String },
+    #[error("data-item-key is written '$key', not '{value}'")]
+    InvalidItemKey { value: String },
+    #[error("data-item-key is only read on the root of a <ui-template>")]
+    ItemKeyOutsideTemplate,
+    #[error("{attribute} reads '{value}', which only an item template holds")]
+    ItemReferenceOutsideTemplate { attribute: String, value: String },
+    #[error(
+        "{attribute} names the binding '{value}': inside an item template, write \
+             $item.<field>, $key or $index"
+    )]
+    BindingNameInsideTemplate { attribute: String, value: String },
+    #[error("{attribute} reads '{value}': write $item.<field>, $key or $index")]
+    UnknownItemReference { attribute: String, value: String },
+    #[error("{attribute} reads no field: write $item.<field>")]
+    EmptyItemField { attribute: String },
+    #[error(
+        "{attribute} reads the field '{value}', which is not a name: \
+             start with a letter, then letters, digits, '-' or '_'"
+    )]
+    InvalidItemField { attribute: String, value: String },
+    #[error("the field '{name}' carries {carries}: it cannot also be read as {bound}")]
+    ConflictingItemFieldKind {
+        name: String,
+        carries: &'static str,
+        bound: &'static str,
+    },
+    #[error("the field names '{name}' and '{other}' cannot be told apart")]
+    ItemFieldNameCollision { name: String, other: String },
+    #[error("{attribute} carries {carries}, which '{value}' does not hold")]
+    UnreadableItemSource {
+        attribute: String,
+        value: String,
+        carries: &'static str,
+    },
     #[error("dropped CSS: {diagnostic}")]
     DroppedCss { diagnostic: CssDiagnostic },
     #[error("{0}")]
@@ -170,7 +227,22 @@ impl UiCompileErrorKind {
             | Self::UnknownComponentArgument { name, .. }
             | Self::MissingComponentArgument { name, .. }
             | Self::BindingNameCollision { name, .. }
-            | Self::ConflictingBindingKind { name, .. } => Some(name),
+            | Self::ConflictingBindingKind { name, .. }
+            | Self::DuplicateItemTemplate { name }
+            | Self::EmptyItemTemplate { name }
+            | Self::ItemTemplateHoldsMany { name, .. }
+            | Self::UnknownItemTemplate { name }
+            | Self::MissingItemKey { name }
+            | Self::CollectionNameCollision { name, .. }
+            | Self::ConflictingItemFieldKind { name, .. }
+            | Self::ItemFieldNameCollision { name, .. } => Some(name),
+            Self::InvalidCollectionName { value }
+            | Self::InvalidItemKey { value }
+            | Self::ItemReferenceOutsideTemplate { value, .. }
+            | Self::BindingNameInsideTemplate { value, .. }
+            | Self::UnknownItemReference { value, .. }
+            | Self::InvalidItemField { value, .. }
+            | Self::UnreadableItemSource { value, .. } => Some(value),
             Self::DuplicateSlot { name, .. }
             | Self::DuplicateFill { name }
             | Self::UnknownSlot { name, .. } => name.as_deref(),
@@ -188,7 +260,9 @@ impl UiCompileErrorKind {
             Self::SelectionModeRequired { mode, .. } => Some(mode),
             Self::UnknownComponentParamType { available, .. } => Some(available),
             Self::InvalidComponentArgument { expected, .. } => Some(expected),
-            Self::ConflictingBindingKind { carries, .. } => Some(carries),
+            Self::ConflictingBindingKind { carries, .. }
+            | Self::ConflictingItemFieldKind { carries, .. }
+            | Self::UnreadableItemSource { carries, .. } => Some(carries),
             _ => None,
         }
     }
@@ -203,7 +277,13 @@ impl UiCompileErrorKind {
             | Self::UnbindableTarget { attribute, .. }
             | Self::SelectionModeRequired { attribute, .. }
             | Self::MissingComponentName { attribute, .. }
-            | Self::InvalidComponentName { attribute, .. } => Some(attribute),
+            | Self::InvalidComponentName { attribute, .. }
+            | Self::ItemReferenceOutsideTemplate { attribute, .. }
+            | Self::BindingNameInsideTemplate { attribute, .. }
+            | Self::UnknownItemReference { attribute, .. }
+            | Self::EmptyItemField { attribute }
+            | Self::InvalidItemField { attribute, .. }
+            | Self::UnreadableItemSource { attribute, .. } => Some(attribute),
             Self::EmptyLocalId | Self::InvalidLocalId { .. } | Self::DuplicateLocalId { .. } => {
                 Some(crate::compile::LOCAL_ID_ATTRIBUTE)
             }

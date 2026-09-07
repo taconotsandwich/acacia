@@ -108,6 +108,19 @@ impl<'a> MountedDom<'a> {
             return false;
         };
         let selection = self.selection(parent);
+        if let Some(key) = &self.nodes[idx as usize].item_key {
+            return selection.keys.contains(key)
+                || selection
+                    .index
+                    .and_then(|index| usize::try_from(index).ok())
+                    .and_then(|position| {
+                        self.dom
+                            .element_children(parent)
+                            .filter(|&child| self.nodes[child as usize].item_key.is_some())
+                            .nth(position)
+                    })
+                    == Some(idx);
+        }
         let by_index = selection.index.and_then(|index| {
             let position = usize::try_from(index).ok()?;
             self.dom.element_children(parent).nth(position)
@@ -400,8 +413,7 @@ impl MountedUiInstance {
     /// document holds one; an element authored empty keeps it on itself.
     pub fn write_text_at(&mut self, element: u32, value: &str) -> Result<bool, UiHandleRefusal> {
         let slot = self
-            .document
-            .text_slot(element)
+            .text_slot_of(element)
             .ok_or(UiHandleRefusal::NotWritableText)?;
         if self.view().direct_text_content(element).as_deref() == Some(value) {
             return Ok(false);
@@ -495,7 +507,7 @@ impl MountedUiInstance {
     pub fn write_class_at(&mut self, element: u32, class_name: &str, enabled: bool) -> bool {
         let classes = match self.nodes[element as usize].classes.take() {
             Some(classes) => classes,
-            None => self.document.dom.nodes[element as usize].classes.clone(),
+            None => self.dom.nodes[element as usize].classes.clone(),
         };
         let mut classes = classes;
         let existing = classes.iter().position(|class| class == class_name);

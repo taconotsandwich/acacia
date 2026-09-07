@@ -12,6 +12,7 @@ entry 050e6bb1-0c89-5e38-ad34-ad611beeab9a keyword pre-line acacia-ui-style.keyw
 entry 0606a738-0e30-5bde-8eb4-a2b05d0025e1 keyword flex-start acacia-ui-style.keyword.flex-start coverage=ui_style_cascade
 entry 06107901-29a0-5f7d-add4-8d15b3ab771c keyword space-around acacia-ui-style.keyword.space-around coverage=ui_style_cascade
 entry 067472ff-7eed-5d20-bc1d-bcd04246a6b5 property row-gap acacia-ui-style.property.row-gap coverage=ui_style_cascade
+entry 0720e119-9786-582b-a5aa-4ad6999cf34d attribute data-item-template acacia-ui-core.attribute.data-item-template coverage=ui_collections
 entry 080f8943-2e31-557c-ad44-d4650688c0ff keyword ellipsis acacia-ui-style.keyword.ellipsis coverage=ui_style_cascade
 entry 08c677e7-936b-59ca-b47a-b2af8c58147b property background-position acacia-ui-style.property.background-position coverage=ui_style_cascade
 entry 0a6305b1-eb17-5cbe-acb0-74cad436e0ca attribute dismiss-on-escape acacia-ui-core.attribute.dismiss-on-escape coverage=ui_popups
@@ -225,6 +226,7 @@ entry 91650b85-8bc4-5526-800c-08dccb51adef property padding-left acacia-ui-style
 entry 93040973-5e51-51e9-9e13-97553ff17aff property top acacia-ui-style.property.top coverage=ui_style_cascade
 entry 960b7369-935f-50f8-961e-20e2f26a7362 property container-name acacia-ui-style.property.container-name coverage=ui_style_cascade
 entry 97b12892-c2d0-55fd-929d-388bd146ba36 property border-top-width acacia-ui-style.property.border-top-width coverage=ui_style_cascade
+entry 98032382-271f-5463-ace4-1494a11432ca attribute data-items acacia-ui-core.attribute.data-items coverage=ui_collections
 entry 9803deea-6ee8-5487-98f9-cd451db0b648 property font-weight acacia-ui-style.property.font-weight coverage=ui_style_cascade
 entry 986ec203-fc9f-5273-9caf-be366e7b781e keyword box-only acacia-ui-style.keyword.box-only coverage=ui_style_cascade
 entry 995ddb40-06ae-5659-b714-7442e7e2b437 element html acacia-ui-core.element.html coverage=ui_document_structure
@@ -305,7 +307,9 @@ entry d50732d3-f47c-5cde-a06c-f39cfcbeb45b property border-top-color acacia-ui-s
 entry d5a483be-f303-5cfb-aff9-b64ee89f650e keyword visible acacia-ui-style.keyword.visible coverage=ui_style_cascade
 entry d5c45835-e75b-57fa-a8ed-5ebfce716ef9 keyword pointer acacia-ui-style.keyword.pointer coverage=ui_style_cascade
 entry d6358e1d-8bca-5cf5-83db-d8fe197ec942 keyword row dense acacia-ui-style.keyword.row dense coverage=ui_style_cascade
+entry d7df875e-4ddb-5c07-9e9d-59523c45e2fc attribute data-item-key acacia-ui-core.attribute.data-item-key coverage=ui_collections
 entry d872b1c2-f4e1-5f3d-92f6-fe85f0f9c3ce attribute focus-scope acacia-ui-core.attribute.focus-scope coverage=ui_focus
+entry d9d0b984-15be-52f2-b367-44ff30bdbf54 element ui-template acacia-ui-core.element.ui-template coverage=ui_collections
 entry d9f300d1-1ed5-59a5-bc9c-1a9e1164d418 attribute popup-placement acacia-ui-core.attribute.popup-placement coverage=ui_popups
 entry da03666a-990c-57bb-aa01-271a85205134 attribute open acacia-ui-core.attribute.open coverage=ui_popups
 entry da840dfc-d9a0-5454-803e-00ad974009ab property scale acacia-ui-style.property.scale coverage=ui_style_cascade

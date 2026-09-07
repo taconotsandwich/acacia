@@ -8,10 +8,17 @@
 //! `Arc<UIDocument>` therefore hover, scroll, type and restyle independently.
 //!
 //! Per-node mounted state is a column of [`MountedNode`] parallel to the
-//! document's nodes: index `i` of `nodes` is index `i` of `document.dom.nodes`.
+//! document's nodes: index `i` of `nodes` is index `i` of `dom.nodes`, the
+//! instance's own copy of the authored tree. The copy is what a projection
+//! appends to: a record's elements are mounted nodes like any other, and the
+//! authored document stays what the author wrote.
 
+pub(crate) mod collection;
 pub(crate) mod generated;
 mod identity;
+mod node;
+mod project;
+mod recycle;
 mod select;
 mod values;
 
@@ -21,11 +28,10 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_api::UiStateId;
 use acacia_ui_controls::{TextComposition, TextFieldState, TextSelection};
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree, VisualOrder};
-use acacia_ui_paint::{PaintList, UiDynamicSourceId};
-use acacia_ui_style::{Color, ComputedStyle, Declaration, PseudoState, Stylesheet};
+use acacia_ui_paint::PaintList;
+use acacia_ui_style::{ComputedStyle, Stylesheet};
 use acacia_ui_text::ShapedText;
 
 use crate::canvas_state::{InlineLayoutState, TextMeasureKey};
@@ -38,114 +44,11 @@ use crate::semantics::UiSemanticTree;
 use crate::systems::scroll::ScrollbarGrab;
 use crate::systems::{DragState, GestureState, UiFocusModality, UiFocusScopeFrame};
 
+pub use collection::{UiCollectionChange, UiCollectionRecord};
 pub use identity::UiHandleRefusal;
+pub use node::MountedNode;
+pub(crate) use node::SelectionStyle;
 pub use values::{MountedSelection, UiSelectionKey};
-
-/// One node's mounted state.
-///
-/// Everything here is derived or runtime state. The authored node it belongs to
-/// -- tag, id, authored classes, authored attributes, inline style, topology --
-/// stays in the shared document and is never written.
-#[derive(Clone, Debug)]
-pub struct MountedNode {
-    /// What must be recomputed for this node before the next frame.
-    pub dirty: DirtyFlags,
-    /// Interaction state the selector engine reads for `:hover`/`:active`/
-    /// `:focus`.
-    pub pseudo_state: PseudoState,
-    /// The style the cascade resolved for this node.
-    pub computed_style: ComputedStyle,
-    /// The layout node this node owns in the canvas's layout tree.
-    pub taffy_node: Option<taffy::NodeId>,
-    /// How far this node has scrolled its own content.
-    pub scroll_offset: [f32; 2],
-    /// The box a `@container` rule written under this node reads, as the last
-    /// layout measured it, or `None` while this node is not a query container.
-    pub container: Option<acacia_ui_style::ContainerBox>,
-    /// Attribute values written at runtime, shadowing the authored ones.
-    pub(crate) values: Vec<(String, String)>,
-    /// Text written at runtime. On a text node it replaces that node's authored
-    /// text; on an element it is the text of a writable slot the document holds
-    /// no text node for.
-    pub(crate) text: Option<String>,
-    /// The runtime class list, or `None` while it is still the authored one.
-    pub(crate) classes: Option<Vec<String>>,
-    /// The custom presentation states set on this node, by the identifiers the
-    /// one interned store handed out, in ascending order. A document never
-    /// authors one: a state exists because a runtime surface set it.
-    pub(crate) custom_states: Vec<UiStateId>,
-    /// Style overrides written at runtime, in write order.
-    pub(crate) presentation: Vec<Declaration>,
-    /// The dynamic image source a package attached to this element, when one
-    /// is attached. Paint draws it where a catalog `background-image` would go,
-    /// so an element a package feeds frames to needs no CSS at all.
-    pub(crate) dynamic_image: Option<UiDynamicSourceId>,
-    /// Whether the runtime shows this node. The presentation surface's own
-    /// gate: closing it forces `display: none` when styles resolve, so layout,
-    /// paint, hit-testing and semantics all honour it without a second model of
-    /// what is showing. Opening it removes the gate and nothing else -- a node
-    /// the author hid stays hidden.
-    pub(crate) visible: bool,
-    /// What this node has selected, for an element that selects.
-    pub(crate) selection: MountedSelection,
-    /// What a `::selection` rule says the selected run of this node's text is
-    /// drawn in, or `None` while no rule says anything about it. It is a style
-    /// of a fragment rather than of a node: it has no box and no place in the
-    /// tree, and it is stored here only because the fragment is part of what
-    /// this node paints.
-    pub(crate) selection_style: Option<SelectionStyle>,
-}
-
-/// How the selected run of one element's text is drawn.
-///
-/// Only what an author actually wrote is kept. A `background` nobody declared
-/// leaves the runtime's own highlight in place, and a `color` nobody declared
-/// leaves the selected glyphs the colour the rest of the text is drawn in, so
-/// a rule that says one thing changes exactly that one thing.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct SelectionStyle {
-    /// The fill drawn behind the selected run.
-    pub(crate) background: Option<Color>,
-    /// The colour the selected glyphs are drawn in.
-    pub(crate) color: Option<Color>,
-}
-
-impl MountedNode {
-    /// Record this node's damage.
-    ///
-    /// Anything that changes how a node resolves, lays out or draws can change
-    /// what it means to a reader, so every damage recorded here stales the
-    /// semantic derivation with it. The semantics pass is the only one that
-    /// clears that flag, which is why it survives the style, layout and paint
-    /// passes clearing their own.
-    pub fn mark(&mut self, flags: DirtyFlags) {
-        if flags.is_empty() {
-            return;
-        }
-        self.dirty |= flags | DirtyFlags::SEMANTICS_DIRTY;
-    }
-
-    /// A node that has been mounted but not yet resolved, laid out or painted.
-    fn new() -> Self {
-        Self {
-            dirty: DirtyFlags::all(),
-            pseudo_state: PseudoState::empty(),
-            computed_style: ComputedStyle::default(),
-            taffy_node: None,
-            scroll_offset: [0.0, 0.0],
-            container: None,
-            values: Vec::new(),
-            text: None,
-            classes: None,
-            custom_states: Vec::new(),
-            presentation: Vec::new(),
-            dynamic_image: None,
-            visible: true,
-            selection: MountedSelection::default(),
-            selection_style: None,
-        }
-    }
-}
 
 /// A borrowed read view of one mounted document: the shared authored tree and
 /// the mounted column beside it.
@@ -172,7 +75,7 @@ impl<'a> MountedDom<'a> {
     /// The view of one instance.
     pub fn of(instance: &'a MountedUiInstance) -> Self {
         Self {
-            dom: &instance.document.dom,
+            dom: &instance.dom,
             nodes: &instance.nodes,
             visual_order: &instance.visual_order,
             popups: &instance.popups,
@@ -229,14 +132,24 @@ impl<'a> MountedDom<'a> {
 pub struct MountedUiInstance {
     /// The document this instance mounted. Shared, and never written.
     pub document: Arc<UIDocument>,
-    /// Mounted state per document node, in document node order.
+    /// The tree this instance mounts: the document's, plus the records it has
+    /// projected into it. It starts as a copy of the authored tree and only
+    /// ever grows, so a node index never means a different node than it did.
+    pub(crate) dom: DomTree,
+    /// Mounted state per node, in node order.
     pub nodes: Vec<MountedNode>,
+    /// What each collection the document projects currently holds, and where
+    /// each record's copy of the template stands.
+    pub(crate) collections: collection::UiCollections,
     /// First identity slot of this canvas's contiguous range.
     pub(crate) slot_base: u64,
     /// How many slots that range holds.
     pub(crate) slot_capacity: u64,
+    /// The further ranges projected nodes were given, in the order taken.
+    pub(crate) slot_extra: Vec<identity::SlotSegment>,
     /// Mount generation every identity this instance hands out reports.
     pub(crate) generation: u32,
+    pub(crate) pending_scroll_anchors: Option<Vec<crate::systems::scroll::anchor::ScrollAnchor>>,
     pub layout_tree: LayoutTree,
     /// The visual order every box's children are traversed in, derived from
     /// their `order`. The document's own child lists keep the authored order.
@@ -376,10 +289,14 @@ impl MountedUiInstance {
         let mut instance = Self {
             nodes: vec![MountedNode::new(); node_count],
             bindings: vec![None; document.binding_slots.len()],
+            dom: document.dom.clone(),
+            collections: collection::UiCollections::of(&document),
             document,
             slot_base,
             slot_capacity,
+            slot_extra: Vec::new(),
             generation: 1,
+            pending_scroll_anchors: None,
             layout_tree: LayoutTree::new(),
             visual_order: VisualOrder::default(),
             paint_list: PaintList::new(),
@@ -441,10 +358,10 @@ impl MountedUiInstance {
         &self.document
     }
 
-    /// The authored tree. Reads only: a mounted instance never rewrites what
-    /// the author wrote.
+    /// The mounted tree: what the author wrote, plus whatever the instance has
+    /// projected into it. The authored document itself is never rewritten.
     pub fn dom(&self) -> &DomTree {
-        &self.document.dom
+        &self.dom
     }
 
     /// What `control` holds beside its value, when anything has edited it.
@@ -486,11 +403,11 @@ impl MountedUiInstance {
     /// The tree and the mounted column, borrowed apart, for a pass that walks
     /// topology while writing mounted state.
     pub fn split_mut(&mut self) -> (&DomTree, &mut [MountedNode]) {
-        (&self.document.dom, &mut self.nodes)
+        (&self.dom, &mut self.nodes)
     }
 
     pub fn root(&self) -> u32 {
-        self.document.dom.root
+        self.dom.root
     }
 
     pub fn node_count(&self) -> usize {

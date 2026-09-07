@@ -88,6 +88,72 @@ says with kind which one it means; only that payload is read. Names and text are
 and an asset is sixteen UUID bytes."""
 
 [[types]]
+name = "UiCollectionKeyEncoding"
+kind = "enum"
+repr = "u8"
+doc = """How one collection key travels across this surface. None is a key naming no record at \
+all, which is what an optional key carries when it names none. This is the wire spelling, not \
+the shape a decoded action reports."""
+variants = ["None", "Integer", "Text"]
+
+[[types]]
+name = "UiCollectionDiffKind"
+kind = "enum"
+repr = "u8"
+public = true
+doc = "Which change one entry of a collection diff makes."
+variants = ["Insert", "Update", "Move", "Remove", "Clear"]
+
+[[types]]
+name = "UiCollectionKey"
+kind = "struct"
+csharp_name = "FfiUiCollectionKey"
+generate_ffi = true
+fields = [
+    { name = "kind", type = "u8" },
+    { name = "integer", type = "i64" },
+    { name = "text_ptr", type = "*const u8" },
+    { name = "text_len", type = "i32" },
+]
+doc = """One record's stable identity. The record carries a place for each spelling and says with \
+kind which one it means; only that payload is read."""
+
+[[types]]
+name = "UiCollectionField"
+kind = "struct"
+csharp_name = "FfiUiCollectionField"
+generate_ffi = true
+fields = [
+    { name = "record", type = "i32" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "kind", type = "u8" },
+    { name = "boolean", type = "u8" },
+    { name = "integer", type = "i64" },
+    { name = "number", type = "f64" },
+    { name = "text_ptr", type = "*const u8" },
+    { name = "text_len", type = "i32" },
+    { name = "asset", type = "[u8; 16]" },
+]
+doc = """One field of one record. record is the position of the record or the change the field \
+belongs to, which is what makes a flat array of fields describe a list of records. Names and \
+text are UTF-8 bytes, and an asset is sixteen UUID bytes."""
+
+[[types]]
+name = "UiCollectionChange"
+kind = "struct"
+csharp_name = "FfiUiCollectionChange"
+generate_ffi = true
+fields = [
+    { name = "kind", type = "u8" },
+    { name = "key", type = "UiCollectionKey" },
+    { name = "after", type = "UiCollectionKey" },
+]
+doc = """One change in a collection diff. key names the record the change is about and is unused \
+by a clear; after names the sibling an insert or a move places it behind, and a key of kind None \
+places it at the start."""
+
+[[types]]
 name = "UiBindingValue"
 kind = "struct"
 csharp_name = "FfiUiBindingValue"
@@ -468,3 +534,45 @@ params = [
 ]
 doc = """Read what one binding slot of a mounted UICanvas holds. Always reports the whole text \
 length in out_value, and copies the text when out_text_capacity is large enough to hold it."""
+
+[[functions]]
+name = "acacia_ui_collection_replace"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "keys", type = "*const UiCollectionKey" },
+    { name = "key_count", type = "i32" },
+    { name = "fields", type = "*const UiCollectionField" },
+    { name = "field_count", type = "i32" },
+]
+doc = """Replace everything one collection of a mounted UICanvas holds. The replacement is \
+checked whole before any of it is stored, so a refused call leaves the collection and the canvas \
+exactly as they were; an empty replacement empties the collection."""
+
+[[functions]]
+name = "acacia_ui_collection_apply"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "changes", type = "*const UiCollectionChange" },
+    { name = "change_count", type = "i32" },
+    { name = "fields", type = "*const UiCollectionField" },
+    { name = "field_count", type = "i32" },
+]
+doc = """Apply an ordered diff to one collection of a mounted UICanvas as one transaction. A \
+change naming a record the fold does not hold rejects the whole batch instead of being skipped."""
+
+[[functions]]
+name = "acacia_ui_collection_count"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_count", type = "*mut i32", web_single_value = true },
+]
+doc = "Report how many records one collection of a mounted UICanvas holds."

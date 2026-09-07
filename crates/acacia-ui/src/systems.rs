@@ -14,7 +14,7 @@ pub(crate) mod animation;
 mod canvas_sync;
 pub(crate) mod controls;
 pub(crate) mod coordinates;
-mod inline_layout;
+pub(crate) mod inline_layout;
 mod input;
 mod layout;
 mod paint;

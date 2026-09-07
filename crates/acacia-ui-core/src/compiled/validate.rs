@@ -1,7 +1,8 @@
 //! The check every compiled document passes before it exists.
 
-use acacia_ui_api::UiBindingId;
+use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
 
+use crate::compiled::collection::CompiledItemSource;
 use crate::compiled::component::CompiledInstanceId;
 use crate::compiled::error::CompiledUiDocumentError;
 use crate::compiled::node::{CompiledNodeId, CompiledNodeKind};
@@ -24,6 +25,7 @@ pub(crate) fn validate(parts: &CompiledUiDocumentParts) -> Checked {
     checker.local_ids()?;
     checker.text_slots()?;
     checker.bindings()?;
+    checker.collections()?;
     checker.packages()?;
     checker.styles()?;
     checker.source()
@@ -138,10 +140,21 @@ impl Checker<'_> {
         Ok(())
     }
 
-    /// Every node hangs off the root exactly once.
+    /// Every node hangs off the root, or off one item template's root,
+    /// exactly once.
+    ///
+    /// A template is a subgraph nothing in the document reaches: it is not a
+    /// child of the element that projects it, because the element projects it
+    /// once per record rather than holding it once. So a template root is a
+    /// root here as much as the document's own is, and every node still has
+    /// exactly one owner.
     fn reachability(&self) -> Checked {
         let mut visited = vec![false; self.parts.nodes.len()];
         let mut stack = vec![self.parts.root];
+        for template in &self.parts.item_templates {
+            self.node(template.root)?;
+            stack.push(template.root);
+        }
         while let Some(id) = stack.pop() {
             let slot = &mut visited[id.index() as usize];
             if *slot {
@@ -165,13 +178,14 @@ impl Checker<'_> {
     /// declares its identities twice, once in each expansion. Only a name
     /// repeated inside a single scope leaves an element no one can address.
     fn local_ids(&self) -> Checked {
-        let mut seen: Vec<(CompiledStringId, Option<CompiledInstanceId>)> =
+        let mut seen: Vec<(CompiledStringId, Option<CompiledInstanceId>, CompiledNodeId)> =
             Vec::with_capacity(self.parts.local_ids.len());
         for local_id in &self.parts.local_ids {
             self.string(local_id.name)?;
             self.element(local_id.element)?;
             let scope = self.parts.nodes[local_id.element.index() as usize].instance;
-            if seen.contains(&(local_id.name, scope)) {
+            let root = self.tree_root(local_id.element);
+            if seen.contains(&(local_id.name, scope, root)) {
                 let name = self
                     .strings()
                     .get(local_id.name)
@@ -179,9 +193,85 @@ impl Checker<'_> {
                     .to_owned();
                 return Err(CompiledUiDocumentError::DuplicateLocalId { name });
             }
-            seen.push((local_id.name, scope));
+            seen.push((local_id.name, scope, root));
         }
         Ok(())
+    }
+
+    fn tree_root(&self, mut node: CompiledNodeId) -> CompiledNodeId {
+        while let Some(parent) = self.parts.nodes[node.index() as usize].parent {
+            node = parent;
+        }
+        node
+    }
+
+    /// Every collection table names something that exists, and every name in
+    /// them is the identity it derives.
+    fn collections(&self) -> Checked {
+        for template in &self.parts.item_templates {
+            self.string(template.name)?;
+            self.element(template.root)?;
+            if self.parts.nodes[template.root.index() as usize]
+                .parent
+                .is_some()
+            {
+                return Err(CompiledUiDocumentError::ItemTemplateRootHasParent {
+                    node: template.root.index(),
+                });
+            }
+        }
+        self.collection_fields()?;
+        for binding in &self.parts.item_bindings {
+            self.template(binding.template)?;
+            self.element(binding.element)?;
+            let CompiledItemSource::Field(id) = binding.source else {
+                continue;
+            };
+            if !self.parts.collection_fields.iter().any(|f| f.id == id) {
+                return Err(CompiledUiDocumentError::CollectionFieldOutOfRange { id: id.get() });
+            }
+        }
+        for view in &self.parts.collection_views {
+            self.element(view.element)?;
+            self.string(view.name)?;
+            self.template(view.template)?;
+            let name = self.strings().get(view.name).unwrap_or_default();
+            if view.collection != UiCollectionId::from_name(name) {
+                return Err(CompiledUiDocumentError::CollectionNotDerived {
+                    name: name.to_owned(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// One field name is one identity carrying one kind.
+    fn collection_fields(&self) -> Checked {
+        for (index, field) in self.parts.collection_fields.iter().enumerate() {
+            self.string(field.name)?;
+            let name = self.strings().get(field.name).unwrap_or_default();
+            if field.id != UiCollectionFieldId::from_name(name) {
+                return Err(CompiledUiDocumentError::CollectionFieldNotDerived {
+                    name: name.to_owned(),
+                });
+            }
+            if self.parts.collection_fields[..index]
+                .iter()
+                .any(|earlier| earlier.id == field.id)
+            {
+                return Err(CompiledUiDocumentError::DuplicateCollectionField {
+                    name: name.to_owned(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn template(&self, index: u32) -> Checked {
+        if (index as usize) < self.parts.item_templates.len() {
+            return Ok(());
+        }
+        Err(CompiledUiDocumentError::ItemTemplateOutOfRange { index })
     }
 
     fn text_slots(&self) -> Checked {

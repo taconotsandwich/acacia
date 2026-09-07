@@ -15,19 +15,19 @@ use super::presentation::{mounted_state, mounted_state_mut, read_flag};
 use super::*;
 
 /// A slot nothing has committed into. Only a read answers this.
-const KIND_NONE: u8 = 0;
+pub(super) const KIND_NONE: u8 = 0;
 /// A true or false state.
-const KIND_BOOLEAN: u8 = 1;
+pub(super) const KIND_BOOLEAN: u8 = 1;
 /// A whole number, such as a selected position.
-const KIND_INTEGER: u8 = 2;
+pub(super) const KIND_INTEGER: u8 = 2;
 /// A finite real number, such as a slider's value.
-const KIND_NUMBER: u8 = 3;
+pub(super) const KIND_NUMBER: u8 = 3;
 /// Text.
-const KIND_TEXT: u8 = 4;
+pub(super) const KIND_TEXT: u8 = 4;
 /// An asset, as sixteen UUID bytes.
-const KIND_ASSET: u8 = 5;
+pub(super) const KIND_ASSET: u8 = 5;
 /// One or several collection keys, which this surface names but does not carry.
-const KIND_KEYS: u8 = 6;
+pub(super) const KIND_KEYS: u8 = 6;
 
 /// One value written into one binding slot.
 ///
@@ -316,33 +316,81 @@ unsafe fn read_updates(
     Ok(staged)
 }
 
+/// One typed value as a C caller spells it: a kind and a place for every
+/// payload the kind may name.
+///
+/// A binding write and a collection field carry the same seven pieces, so the
+/// reading of them is stated once here rather than in each record.
+#[derive(Clone, Copy)]
+pub(super) struct FfiValuePayload {
+    /// Which payload this value carries.
+    pub(super) kind: u8,
+    /// The payload of a boolean value, which is zero or one.
+    pub(super) boolean: u8,
+    /// The payload of an integer value.
+    pub(super) integer: i64,
+    /// The payload of a number value.
+    pub(super) number: f64,
+    /// UTF-8 bytes of a text value.
+    pub(super) text_ptr: *const u8,
+    /// Length of the text in bytes.
+    pub(super) text_len: i32,
+    /// The sixteen UUID bytes of an asset value.
+    pub(super) asset: [u8; 16],
+}
+
+/// The mounted value one payload carries.
+///
+/// # Safety
+///
+/// Every pointer inside `payload` must be valid for its declared length.
+pub(super) unsafe fn read_payload(
+    payload: FfiValuePayload,
+    what: &str,
+) -> Result<acacia_ui::UiBindingValue, StatusCode> {
+    match payload.kind {
+        KIND_BOOLEAN => Ok(acacia_ui::UiBindingValue::Boolean(read_flag(
+            what,
+            payload.boolean,
+        )?)),
+        KIND_INTEGER => Ok(acacia_ui::UiBindingValue::Integer(payload.integer)),
+        KIND_NUMBER => Ok(acacia_ui::UiBindingValue::Number(payload.number)),
+        KIND_TEXT => {
+            let text = unsafe { read_utf8(payload.text_ptr, payload.text_len, "UI value text") }?;
+            Ok(acacia_ui::UiBindingValue::Text(text))
+        }
+        KIND_ASSET => Ok(acacia_ui::UiBindingValue::Asset(
+            acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(payload.asset)),
+        )),
+        KIND_KEYS => {
+            set_last_error("this UI surface cannot write a collection key value");
+            Err(StatusCode::InvalidArgument)
+        }
+        kind => {
+            set_last_error(&format!("`{kind}` is not a UI value kind"));
+            Err(StatusCode::InvalidArgument)
+        }
+    }
+}
+
 /// The value one staged record carries.
 ///
 /// # Safety
 ///
 /// Every pointer inside `record` must be valid for its declared length.
 unsafe fn read_value(record: &FfiUiBindingWrite) -> Result<acacia_ui::UiBindingValue, StatusCode> {
-    match record.kind {
-        KIND_BOOLEAN => Ok(acacia_ui::UiBindingValue::Boolean(read_flag(
+    unsafe {
+        read_payload(
+            FfiValuePayload {
+                kind: record.kind,
+                boolean: record.boolean,
+                integer: record.integer,
+                number: record.number,
+                text_ptr: record.text_ptr,
+                text_len: record.text_len,
+                asset: record.asset,
+            },
             "binding",
-            record.boolean,
-        )?)),
-        KIND_INTEGER => Ok(acacia_ui::UiBindingValue::Integer(record.integer)),
-        KIND_NUMBER => Ok(acacia_ui::UiBindingValue::Number(record.number)),
-        KIND_TEXT => {
-            let text = unsafe { read_utf8(record.text_ptr, record.text_len, "UI binding text") }?;
-            Ok(acacia_ui::UiBindingValue::Text(text))
-        }
-        KIND_ASSET => Ok(acacia_ui::UiBindingValue::Asset(
-            acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(record.asset)),
-        )),
-        KIND_KEYS => {
-            set_last_error("this UI surface cannot write a collection key binding");
-            Err(StatusCode::InvalidArgument)
-        }
-        kind => {
-            set_last_error(&format!("`{kind}` is not a UI binding value kind"));
-            Err(StatusCode::InvalidArgument)
-        }
+        )
     }
 }

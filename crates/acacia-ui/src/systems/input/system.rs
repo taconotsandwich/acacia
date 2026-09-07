@@ -19,6 +19,7 @@ pub fn ui_input_system(world: &mut World) {
     if world.get_resource::<UiPointerCapture>().is_none() {
         world.insert_resource(UiPointerCapture::new());
     }
+    capture::release_stale(world);
     let Some(keyboard) = read_keyboard_frame(world) else {
         return;
     };

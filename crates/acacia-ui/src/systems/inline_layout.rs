@@ -9,7 +9,7 @@ mod format;
 mod geometry;
 mod install;
 
-pub(super) fn build_inline_layout_state(
+pub(crate) fn build_inline_layout_state(
     view: MountedDom<'_>,
     layout_tree: &mut LayoutTree,
 ) -> InlineLayoutState {

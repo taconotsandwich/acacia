@@ -107,7 +107,7 @@ pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind
 pub(super) fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy {
     let view = state.view();
     TextFieldPolicy {
-        read_only: state.document().text_slot(idx).is_none()
+        read_only: state.text_slot_of(idx).is_none()
             || matches!(view.value(idx, "readonly"), Some(value) if value != "false"),
         secret: view.value(idx, "type") == Some("password"),
     }

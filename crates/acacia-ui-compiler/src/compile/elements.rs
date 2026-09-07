@@ -8,6 +8,9 @@ use acacia_ui_core::compiled::{
 };
 
 use crate::compile::component::{COMPONENT_TAG, FILL_TAG, SLOT_TAG, USE_TAG};
+use crate::compile::template::{
+    ITEMS_ATTRIBUTE, ITEM_KEY_ATTRIBUTE, ITEM_TEMPLATE_ATTRIBUTE, TEMPLATE_TAG,
+};
 use crate::compile::DocumentBuilder;
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceDocument, UiSourceElement, UiSourceNodeKind, UiSourceRange};
@@ -59,7 +62,7 @@ impl DocumentBuilder<'_> {
         };
         if let Some(element) = node.element() {
             match element.tag.as_str() {
-                COMPONENT_TAG | FILL_TAG => return,
+                COMPONENT_TAG | FILL_TAG | TEMPLATE_TAG => return,
                 USE_TAG => {
                     return self.expand_use(source, index, element, node.range(), parent, out);
                 }
@@ -143,6 +146,7 @@ impl DocumentBuilder<'_> {
             self.text_slots.push(CompiledTextSlot { element: id, text });
         }
         self.record_bindings(element, id, slot.is_some(), range);
+        self.record_collection_view(element, id, range);
         id
     }
 
@@ -219,6 +223,17 @@ impl DocumentBuilder<'_> {
                 LOCAL_ID_ATTRIBUTE => {
                     compiled.local_id = self.compile_local_id(value, index, id, range)
                 }
+                ITEMS_ATTRIBUTE | ITEM_TEMPLATE_ATTRIBUTE => {}
+                ITEM_KEY_ATTRIBUTE => {
+                    // A key names one record, so it belongs on the element a
+                    // record is projected as and nowhere else. The template's
+                    // own root is checked for it; anywhere else the attribute
+                    // would say nothing, so it is refused rather than dropped.
+                    let root = self.nodes[id.index() as usize].parent.is_none();
+                    if self.template.is_none() || !root {
+                        self.error(range, UiCompileErrorKind::ItemKeyOutsideTemplate);
+                    }
+                }
                 _ if CompiledBindingTarget::from_attribute(name).is_some() => {}
                 _ => {
                     let name = self.strings.intern(name);
@@ -263,8 +278,8 @@ impl DocumentBuilder<'_> {
         let declared = self
             .declared_ids
             .iter()
-            .find(|(known, _)| *known == name)
-            .map(|(_, declarer)| *declarer);
+            .find(|(known, template, _)| *known == name && *template == self.template)
+            .map(|(_, _, declarer)| *declarer);
         match declared {
             Some(declarer) if declarer != index => {
                 self.error(
@@ -276,7 +291,7 @@ impl DocumentBuilder<'_> {
                 return None;
             }
             Some(_) => {}
-            None => self.declared_ids.push((name, index)),
+            None => self.declared_ids.push((name, self.template, index)),
         }
         self.local_ids.push(CompiledLocalId { name, element });
         Some(name)

@@ -247,6 +247,8 @@ crate::abi_record! {
     pub struct UiCommandCollectionRecords {
         /// Identity of this command.
         pub command: UiCommandId,
+        /// Mounted document instance receiving the replacement.
+        pub document_instance: crate::UiDocumentInstanceId,
         /// Collection the command addresses.
         pub collection: UiCollectionId,
         /// Replacement records in the owning message arena.
@@ -259,6 +261,8 @@ crate::abi_record! {
     pub struct UiCommandCollectionChanges {
         /// Identity of this command.
         pub command: UiCommandId,
+        /// Mounted document instance receiving the diff.
+        pub document_instance: crate::UiDocumentInstanceId,
         /// Collection the command addresses.
         pub collection: UiCollectionId,
         /// Changes in the owning message arena.

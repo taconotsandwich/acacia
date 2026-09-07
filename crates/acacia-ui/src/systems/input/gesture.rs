@@ -146,6 +146,22 @@ pub(crate) struct GestureState {
 }
 
 impl GestureState {
+    pub(crate) fn forget_nodes(&mut self, removed: impl Fn(u32) -> bool) {
+        self.contacts.retain(|contact| !removed(contact.node));
+        if self.pan.is_some_and(|pan| removed(pan.node)) {
+            self.pan = None;
+        }
+        if self.pinch.is_some_and(|pinch| {
+            removed(pinch.node)
+                || pinch
+                    .pointers
+                    .iter()
+                    .any(|pointer| self.contact(*pointer).is_none())
+        }) {
+            self.pinch = None;
+        }
+    }
+
     /// The contact `pointer` is driving, while it is still down.
     fn contact(&self, pointer: UiPointerId) -> Option<Contact> {
         self.contacts

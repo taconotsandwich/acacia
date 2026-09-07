@@ -21,6 +21,10 @@ use helpers::{
 mod binding;
 pub use binding::*;
 
+#[path = "ui/collection.rs"]
+mod collection;
+pub use collection::*;
+
 #[path = "ui/canvas.rs"]
 mod canvas;
 pub use canvas::*;

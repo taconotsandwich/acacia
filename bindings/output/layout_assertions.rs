@@ -464,6 +464,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, world_size_y) == 80);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, depth_test) == 84);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, face_camera) == 85);
+    assert!(std::mem::offset_of!(FfiUiCollectionKey, kind) == 0);
+    assert!(std::mem::offset_of!(FfiUiCollectionKey, integer) == 8);
+    assert!(std::mem::offset_of!(FfiUiCollectionField, record) == 0);
+    assert!(std::mem::offset_of!(FfiUiCollectionChange, kind) == 0);
     assert!(std::mem::size_of::<FfiUiBindingValue>() == 48);
     assert!(std::mem::offset_of!(FfiUiBindingValue, kind) == 0);
     assert!(std::mem::offset_of!(FfiUiBindingValue, boolean) == 1);

@@ -19,7 +19,7 @@ pub(super) fn refresh_visual_order(state: &mut MountedUiInstance) {
         // Reading every child's `order` as zero leaves such a box in source
         // order and drops any traversal it recorded before.
         let owns_children = owns_its_children(state, parent);
-        let children = &state.document.dom.nodes[parent as usize].children;
+        let children = &state.dom.nodes[parent as usize].children;
         let style = &state.nodes[parent as usize].computed_style;
         let changed = visual.record(parent, style, children, |child| {
             if owns_children {
@@ -38,7 +38,7 @@ pub(super) fn refresh_visual_order(state: &mut MountedUiInstance) {
             continue;
         };
         let mut children: Vec<taffy::NodeId> = visual
-            .children(parent, &state.document.dom.nodes[parent as usize].children)
+            .children(parent, &state.dom.nodes[parent as usize].children)
             .iter()
             .filter_map(|child| state.nodes[*child as usize].taffy_node)
             .collect();

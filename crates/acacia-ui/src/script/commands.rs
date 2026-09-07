@@ -2,14 +2,15 @@
 
 use acacia_ecs::Resource;
 use acacia_ui_api::{
-    UiBindingId, UiBindingUpdate, UiBool, UiCollectionKey, UiCommandBinding,
-    UiCommandBindingUpdates, UiCommandBindingValue, UiCommandHitTest, UiCommandId,
-    UiCommandPopupAnchor, UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag,
-    UiCommandTargetIndex, UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber,
-    UiCommandTargetProperty, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetStyle,
-    UiCommandTargetText, UiCommandWindow, UiCommandWindowDirection, UiElementId, UiFocusDirection,
-    UiOptionCollectionKey, UiOptionI64, UiPresentationCommand, UiPresentationCommandData,
-    UiPropertyId, UiStateId, UiStyleValue, UiValue,
+    UiBindingId, UiBindingUpdate, UiBool, UiCollectionChange, UiCollectionFieldValue,
+    UiCollectionId, UiCollectionKey, UiCollectionRecord, UiCommandBinding, UiCommandBindingUpdates,
+    UiCommandBindingValue, UiCommandCollectionChanges, UiCommandCollectionRecords,
+    UiCommandHitTest, UiCommandId, UiCommandPopupAnchor, UiCommandTarget, UiCommandTargetClass,
+    UiCommandTargetFlag, UiCommandTargetIndex, UiCommandTargetKey, UiCommandTargetKeys,
+    UiCommandTargetNumber, UiCommandTargetProperty, UiCommandTargetState, UiCommandTargetStateFlag,
+    UiCommandTargetStyle, UiCommandTargetText, UiCommandWindow, UiCommandWindowDirection,
+    UiElementId, UiFocusDirection, UiOptionCollectionKey, UiOptionI64, UiPresentationCommand,
+    UiPresentationCommandData, UiPropertyId, UiStateId, UiStyleValue, UiValue,
 };
 
 use super::arena::UiMessageArena;
@@ -462,6 +463,63 @@ impl UiPresentationCommands {
                 command,
                 binding,
                 value,
+            }),
+        )
+    }
+
+    /// Spell a record whose fields live in this queue's arena.
+    ///
+    /// A record names its field values rather than carrying them, so it is
+    /// built here for the same reason a text key is: the reference it holds
+    /// names this queue's own arena.
+    pub fn record(
+        &mut self,
+        key: UiCollectionKey,
+        fields: &[UiCollectionFieldValue],
+    ) -> UiCollectionRecord {
+        UiCollectionRecord {
+            key,
+            parent: UiOptionCollectionKey::none(),
+            fields: self.arena.push_slice(fields),
+        }
+    }
+
+    /// Replace everything one collection holds.
+    pub fn replace_collection(
+        &mut self,
+        document_instance: acacia_ui_api::UiDocumentInstanceId,
+        collection: UiCollectionId,
+        records: &[UiCollectionRecord],
+    ) -> UiCommandId {
+        let command = self.claim();
+        let records = self.arena.push_slice(records);
+        self.push(
+            command,
+            UiPresentationCommandData::ReplaceCollection(UiCommandCollectionRecords {
+                command,
+                document_instance,
+                collection,
+                records,
+            }),
+        )
+    }
+
+    /// Apply an ordered diff to one collection as one transaction.
+    pub fn apply_collection_diff(
+        &mut self,
+        document_instance: acacia_ui_api::UiDocumentInstanceId,
+        collection: UiCollectionId,
+        changes: &[UiCollectionChange],
+    ) -> UiCommandId {
+        let command = self.claim();
+        let changes = self.arena.push_slice(changes);
+        self.push(
+            command,
+            UiPresentationCommandData::ApplyCollectionDiff(UiCommandCollectionChanges {
+                command,
+                document_instance,
+                collection,
+                changes,
             }),
         )
     }

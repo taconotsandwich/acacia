@@ -80,6 +80,17 @@ impl GeneratedBoxes {
         self.boxes.iter_mut()
     }
 
+    /// Drop every derived box.
+    ///
+    /// A derived box holds a layout node, so a rebuild of the layout tree
+    /// leaves every one of them naming a node that is gone. They are derived
+    /// from styles that are about to be resolved again, so dropping them is
+    /// all that is needed: the next style pass derives them afresh.
+    pub(crate) fn clear(&mut self) {
+        self.boxes.clear();
+        self.at_node.clear();
+    }
+
     /// Put `owner`'s derived boxes around `children`.
     ///
     /// Whoever rebuilds an owner's layout children rebuilds them from the
@@ -117,7 +128,7 @@ impl MountedUiInstance {
             .filter(|style| style.content != GeneratedContent::None)
             // Only an element owns derived boxes. A text run is content
             // itself, so there is no box of its own for one to sit inside.
-            .filter(|_| self.document.dom.nodes[owner as usize].is_element());
+            .filter(|_| self.dom.nodes[owner as usize].is_element());
         match (self.generated.boxes.remove(&(owner, slot)), wanted) {
             (None, None) => false,
             (Some(existing), None) => {
