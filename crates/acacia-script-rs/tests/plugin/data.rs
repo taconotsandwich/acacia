@@ -1,7 +1,6 @@
 //! End-to-end contract for `#[data]`: record registration, field metadata and
 //! defaults, lifecycle thunks, and expansion hygiene.
 
-use std::alloc::{alloc, dealloc, Layout};
 use std::mem::{align_of, size_of};
 use std::sync::OnceLock;
 
@@ -126,10 +125,6 @@ fn the_data_macro_records_round_trip_through_the_native_registry() {
     assert_eq!(entry.size(), size_of::<WeaponStats>());
     assert_eq!(entry.align(), align_of::<WeaponStats>());
     assert!(std::ptr::fn_addr_eq(entry.construct(), raw.construct));
-    assert!(std::ptr::fn_addr_eq(
-        entry.drop_in_place(),
-        raw.drop_in_place
-    ));
     assert!(std::ptr::fn_addr_eq(entry.deserialize(), raw.deserialize));
     assert_eq!(
         entry
@@ -276,7 +271,6 @@ fn fieldless_data_has_empty_metadata_and_defaults() {
 #[test]
 fn data_construct_and_deserialize_thunks_round_trip() {
     let record = data_record("WeaponStats");
-    let layout = Layout::from_size_align(record.size, record.align).unwrap();
     let payload = encode_fields(&[
         ("damage".to_string(), AuthoredValue::Float(99.25)),
         (
@@ -290,27 +284,19 @@ fn data_construct_and_deserialize_thunks_round_trip() {
         ),
     ]);
 
-    // SAFETY: storage uses the data record's own size and alignment. Construct
-    // initializes a WeaponStats, deserialize receives a valid TLV span, drop
-    // tears the value down exactly once, and only then is the storage freed.
-    unsafe {
-        let storage = alloc(layout);
-        assert!(!storage.is_null());
-        (record.construct)(storage.cast());
-        let value = &mut *storage.cast::<WeaponStats>();
-        assert_eq!(*value, WeaponStats::default());
-
-        let status = (record.deserialize)(storage.cast(), payload.as_ptr(), payload.len());
-        assert!(status.is_ok());
-        assert_eq!(value.damage, 99.25);
-        assert_eq!(value.title, "legendary");
-        assert!(!value.critical);
-        assert_eq!(value.levels, [8, 13]);
-        assert_eq!(value.internal_revision, 7);
-
-        (record.drop_in_place)(storage.cast());
-        dealloc(storage, layout);
-    }
+    let mut instance = (record.construct)();
+    assert_eq!(
+        instance.downcast_ref::<WeaponStats>().unwrap(),
+        &WeaponStats::default()
+    );
+    let status = (record.deserialize)(instance.as_mut(), &payload);
+    assert!(status.is_ok());
+    let value = instance.downcast_ref::<WeaponStats>().unwrap();
+    assert_eq!(value.damage, 99.25);
+    assert_eq!(value.title, "legendary");
+    assert!(!value.critical);
+    assert_eq!(value.levels, [8, 13]);
+    assert_eq!(value.internal_revision, 7);
 }
 
 #[test]

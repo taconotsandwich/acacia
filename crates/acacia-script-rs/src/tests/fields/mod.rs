@@ -85,13 +85,7 @@ fn run_thunk(payload: &[u8]) -> (DeserializeStatus, Demo) {
     let mut demo = Demo::default();
     // SAFETY: `demo` is a live, initialized `Demo`; `payload` is valid for its
     // length; the pointer is not aliased for the duration of the call.
-    let status = unsafe {
-        field_deserialize_thunk::<Demo>(
-            (&mut demo as *mut Demo).cast(),
-            payload.as_ptr(),
-            payload.len(),
-        )
-    };
+    let status = field_deserialize_thunk::<Demo>(&mut demo, payload.as_ref());
     (status, demo)
 }
 
@@ -135,14 +129,11 @@ fn zero_byte_payload_is_rejected() {
 }
 
 #[test]
-fn null_payload_is_rejected() {
-    let mut demo = Demo::default();
-    // SAFETY: a zero-length payload; the thunk never dereferences the null ptr.
-    let status = unsafe {
-        field_deserialize_thunk::<Demo>((&mut demo as *mut Demo).cast(), core::ptr::null(), 0)
-    };
-    assert_eq!(status, DeserializeStatus::INVALID_PAYLOAD);
-    assert_eq!(demo, Demo::default());
+fn instance_type_mismatch_is_reported_without_mutation() {
+    let mut wrong = String::from("unchanged");
+    let status = field_deserialize_thunk::<Demo>(&mut wrong, &tlv("speed = 4.5\n"));
+    assert_eq!(status, DeserializeStatus::INSTANCE_TYPE_MISMATCH);
+    assert_eq!(wrong, "unchanged");
 }
 
 #[test]
@@ -487,13 +478,7 @@ fn the_thunk_applies_list_fields() {
     };
     // SAFETY: `demo` is a live, initialized `ListDemo`; the payload is valid for
     // its length and the pointer is not aliased for the call.
-    let status = unsafe {
-        field_deserialize_thunk::<ListDemo>(
-            (&mut demo as *mut ListDemo).cast(),
-            payload.as_ptr(),
-            payload.len(),
-        )
-    };
+    let status = field_deserialize_thunk::<ListDemo>(&mut demo, payload.as_ref());
     assert!(status.is_ok());
     assert_eq!(
         demo,
@@ -511,13 +496,7 @@ fn the_thunk_applies_list_fields() {
         names: vec!["kept".to_owned()],
     };
     // SAFETY: as above.
-    let status = unsafe {
-        field_deserialize_thunk::<ListDemo>(
-            (&mut demo as *mut ListDemo).cast(),
-            payload.as_ptr(),
-            payload.len(),
-        )
-    };
+    let status = field_deserialize_thunk::<ListDemo>(&mut demo, payload.as_ref());
     assert!(status.is_ok());
     assert!(demo.weights.is_empty());
     assert_eq!(demo.names, ["kept"]);

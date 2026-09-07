@@ -43,7 +43,7 @@ use acacia_scripting_core::{
 };
 
 use crate::abi::{
-    CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk, FieldKind, ScriptRecord,
+    CallbackThunk, ConstructThunk, DeserializeThunk, FieldKind, RegisterColumnFn, ScriptRecord,
 };
 use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
@@ -193,8 +193,7 @@ pub struct ScriptTypeEntry {
     size: usize,
     align: usize,
     construct: ConstructThunk,
-    drop_in_place: DropThunk,
-    clone: CloneThunk,
+    register_column: RegisterColumnFn,
     deserialize: DeserializeThunk,
     callbacks: [Option<CallbackThunk>; 11],
     component_reads: Vec<String>,
@@ -247,14 +246,8 @@ impl ScriptTypeEntry {
         self.construct
     }
 
-    /// The in-place drop thunk.
-    pub fn drop_in_place(&self) -> DropThunk {
-        self.drop_in_place
-    }
-
-    /// The deep-clone thunk (prototype instantiation).
-    pub fn clone_thunk(&self) -> CloneThunk {
-        self.clone
+    pub fn register_column(&self) -> RegisterColumnFn {
+        self.register_column
     }
 
     /// The authored-field deserialize thunk.

@@ -1,9 +1,9 @@
-use core::mem::{align_of, size_of, MaybeUninit};
+use core::mem::{align_of, size_of};
 
 use acacia_scripting_core::authored_fields::AuthoredScriptFields;
 
 use super::*;
-use crate::abi::{ConstructThunk, DataRecord, DeserializeThunk, DropThunk};
+use crate::abi::{ConstructThunk, DataRecord, DeserializeThunk};
 
 #[derive(Debug, PartialEq)]
 struct WeaponData {
@@ -20,26 +20,15 @@ impl Default for WeaponData {
     }
 }
 
-unsafe extern "C" fn data_construct(dst: *mut c_void) {
-    dst.cast::<WeaponData>().write(WeaponData::default());
+fn data_construct() -> Box<dyn core::any::Any + Send + Sync> {
+    Box::new(WeaponData::default())
 }
 
-unsafe extern "C" fn data_drop(inst: *mut c_void) {
-    core::ptr::drop_in_place(inst.cast::<WeaponData>());
-}
-
-unsafe extern "C" fn data_deserialize(
-    inst: *mut c_void,
-    payload: *const u8,
-    payload_len: usize,
-) -> DeserializeStatus {
-    if payload_len == 0 {
+fn data_deserialize(inst: &mut dyn core::any::Any, payload: &[u8]) -> DeserializeStatus {
+    if payload.is_empty() {
         return DeserializeStatus::OK;
     }
-    if payload.is_null() {
-        return DeserializeStatus::INVALID_PAYLOAD;
-    }
-    let bytes = core::slice::from_raw_parts(payload, payload_len);
+    let bytes = payload;
     let Ok(fields) = AuthoredScriptFields::parse(bytes) else {
         return DeserializeStatus::INVALID_PAYLOAD;
     };
@@ -49,7 +38,9 @@ unsafe extern "C" fn data_deserialize(
     let Ok(title) = fields.read_string("title") else {
         return DeserializeStatus::FIELD_TYPE_MISMATCH;
     };
-    let value = &mut *inst.cast::<WeaponData>();
+    let Some(value) = inst.downcast_mut::<WeaponData>() else {
+        return DeserializeStatus::INSTANCE_TYPE_MISMATCH;
+    };
     if let Some(damage) = damage {
         value.damage = damage;
     }
@@ -69,7 +60,6 @@ fn data_record(
         size: size_of::<WeaponData>(),
         align: align_of::<WeaponData>(),
         construct: data_construct,
-        drop_in_place: data_drop,
         deserialize: data_deserialize,
         fields,
         field_defaults,
@@ -123,10 +113,8 @@ fn data_records_round_trip_layout_thunks_fields_and_defaults() {
     assert_eq!(entry.size(), size_of::<WeaponData>());
     assert_eq!(entry.align(), align_of::<WeaponData>());
     let construct: ConstructThunk = data_construct;
-    let drop_in_place: DropThunk = data_drop;
     let deserialize: DeserializeThunk = data_deserialize;
     assert!(core::ptr::fn_addr_eq(entry.construct(), construct));
-    assert!(core::ptr::fn_addr_eq(entry.drop_in_place(), drop_in_place));
     assert!(core::ptr::fn_addr_eq(entry.deserialize(), deserialize));
     assert_eq!(
         entry.fields(),
@@ -183,25 +171,20 @@ fn registered_data_construct_and_deserialize_thunks_work_on_real_storage() {
             AuthoredValue::Str("legendary".to_owned()),
         ),
     ]);
-    let mut storage = MaybeUninit::<WeaponData>::uninit();
-
-    // SAFETY: storage has WeaponData's size and alignment. Construct initializes
-    // it, deserialize receives a valid payload, and drop runs exactly once.
-    unsafe {
-        let ptr = storage.as_mut_ptr().cast::<c_void>();
-        (entry.construct())(ptr);
-        assert_eq!(&*storage.as_ptr(), &WeaponData::default());
-        let status = (entry.deserialize())(ptr, payload.as_ptr(), payload.len());
-        assert_eq!(status, DeserializeStatus::OK);
-        assert_eq!(
-            &*storage.as_ptr(),
-            &WeaponData {
-                damage: 99,
-                title: "legendary".to_owned(),
-            }
-        );
-        (entry.drop_in_place())(ptr);
-    }
+    let mut instance = (entry.construct())();
+    assert_eq!(
+        instance.downcast_ref::<WeaponData>().unwrap(),
+        &WeaponData::default()
+    );
+    let status = (entry.deserialize())(instance.as_mut(), &payload);
+    assert_eq!(status, DeserializeStatus::OK);
+    assert_eq!(
+        instance.downcast_ref::<WeaponData>().unwrap(),
+        &WeaponData {
+            damage: 99,
+            title: "legendary".to_owned()
+        }
+    );
 }
 
 #[test]

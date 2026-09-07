@@ -52,12 +52,8 @@ fn assert_same_scripts(left: &NativeScriptRegistry, right: &NativeScriptRegistry
             "{name} construct"
         );
         assert!(
-            fn_addr_eq(entry.drop_in_place(), other.drop_in_place()),
-            "{name} drop"
-        );
-        assert!(
-            fn_addr_eq(entry.clone_thunk(), other.clone_thunk()),
-            "{name} clone"
+            fn_addr_eq(entry.register_column(), other.register_column()),
+            "{name} column"
         );
         assert!(
             fn_addr_eq(entry.deserialize(), other.deserialize()),
@@ -94,10 +90,6 @@ fn assert_same_data(left: &NativeDataRegistry, right: &NativeDataRegistry) {
         assert!(
             fn_addr_eq(entry.construct(), other.construct()),
             "{name} construct"
-        );
-        assert!(
-            fn_addr_eq(entry.drop_in_place(), other.drop_in_place()),
-            "{name} drop"
         );
         assert!(
             fn_addr_eq(entry.deserialize(), other.deserialize()),

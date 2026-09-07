@@ -23,9 +23,8 @@
 //!   type implements the trait and `None` when it does not - never naming the
 //!   trait method in the `None` path. The mask is derived from the same slots
 //!   in [`make_record`], so mask and slots can never disagree.
-//! - **Fixed thunks.** [`construct_thunk`], [`drop_thunk`], and
-//!   [`deserialize_thunk`] are the always-present `extern "C"` thunks every
-//!   record carries.
+//! - **Construction and fields.** Safe per-type functions construct owned values
+//!   and deserialize authored fields before values enter their typed columns.
 //!
 //! The autoref-specialization trick (dtolnay): a method call on `Probe<T>`
 //! prefers the by-`&self` impl on `Probe<T>` (one autoref, gated on `T: Trait`)
@@ -36,6 +35,8 @@
 
 #![allow(clippy::missing_safety_doc)]
 
+use alloc::boxed::Box;
+use core::any::Any;
 use core::ffi::c_void;
 use core::marker::PhantomData;
 
@@ -57,10 +58,10 @@ use crate::mask::Callback;
 // passes `crate = ::acacia_script_rs::__private::linkme` to linkme's element
 // macro, so linkme's own generated code resolves through this re-export too.
 pub use crate::abi::{
-    AccessList, AccessName, CallbackStatus, CallbackThunk, CloneThunk, ConstructThunk, DataRecord,
-    DeserializeStatus, DeserializeThunk, DropThunk, FieldKind, FieldMeta, LayoutClaim,
-    OptCallbackThunk, ScriptRecord, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
-    CLAIM_AXIS_RESOURCE_WRITE, SCRIPT_ABI_REVISION,
+    AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
+    DeserializeStatus, DeserializeThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
+    ScriptRecord, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
+    SCRIPT_ABI_REVISION,
 };
 pub use ::linkme;
 
@@ -167,8 +168,7 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         size: core::mem::size_of::<T>(),
         align: core::mem::align_of::<T>(),
         construct: construct_thunk::<T>,
-        drop_in_place: drop_thunk::<T>,
-        clone: clone_thunk::<T>,
+        register_column: register_column::<T>,
         deserialize,
         awake: slots[0],
         on_enable: slots[1],
@@ -224,7 +224,6 @@ pub fn make_data_record<T: Default + Send + Sync + 'static>(
         size: core::mem::size_of::<T>(),
         align: core::mem::align_of::<T>(),
         construct: construct_thunk::<T>,
-        drop_in_place: drop_thunk::<T>,
         deserialize,
         fields,
         field_defaults: &[],
@@ -292,48 +291,26 @@ pub const fn access_list(names: &'static [AccessName]) -> AccessList {
 /// The empty declared-access list (an axis with no declared access).
 pub const EMPTY_ACCESS: AccessList = &[];
 
-/// Default-construct a `T` into caller-provided storage. The always-present
-/// construct thunk; requires `T: Default` (the `#[script]` requirement).
-pub unsafe extern "C" fn construct_thunk<T: Default>(dst: *mut c_void) {
-    // SAFETY: `dst` points to `size_of::<T>()` bytes aligned to `align_of::<T>()`
-    // per the ABI; `write` initializes without dropping uninitialized memory.
-    unsafe { core::ptr::write(dst as *mut T, T::default()) }
+pub fn construct_thunk<T: Default + Send + Sync + 'static>() -> Box<dyn Any + Send + Sync> {
+    Box::new(T::default())
 }
 
-/// Drop a `T` in place. The always-present drop thunk.
-pub unsafe extern "C" fn drop_thunk<T>(inst: *mut c_void) {
-    // SAFETY: `inst` points to a live, initialized `T` per the ABI.
-    unsafe { core::ptr::drop_in_place(inst as *mut T) }
+pub fn register_column<T: Clone + Send + Sync + 'static>(
+    world: &mut acacia_ecs::World,
+    id: acacia_ecs::ComponentTypeId,
+    name: &'static str,
+) {
+    world
+        .component_registry_mut()
+        .register_typed_by_id::<T>(id, name);
 }
 
-/// Deep-clone a `T` from `src` into caller-provided storage. The always-present
-/// clone thunk; requires `T: Clone` (the second `#[script]` requirement). Backs
-/// the dynamic component's clone glue so prototype instantiation deep-copies the
-/// script blob column instead of aliasing the source's heap allocations.
-pub unsafe extern "C" fn clone_thunk<T: Clone>(src: *const c_void, dst: *mut c_void) {
-    // SAFETY: `src` points to a live, initialized `T`; `dst` points to
-    // `size_of::<T>()` bytes aligned to `align_of::<T>()` per the ABI. We read a
-    // shared reference to clone `src` (never moving out of it), then `write` the
-    // clone into `dst` without dropping the uninitialized destination bytes.
-    unsafe {
-        let cloned = (*(src as *const T)).clone();
-        core::ptr::write(dst as *mut T, cloned);
+pub fn deserialize_thunk<T: 'static>(instance: &mut dyn Any, _payload: &[u8]) -> DeserializeStatus {
+    if instance.is::<T>() {
+        DeserializeStatus::OK
+    } else {
+        DeserializeStatus::INSTANCE_TYPE_MISMATCH
     }
-}
-
-/// The no-op authored-field deserialize thunk: applies nothing and reports
-/// success, leaving every field at its `Default`.
-///
-/// Real `#[script]`-derived records carry [`field_deserialize_thunk`], which
-/// reads each `#[field]` from the authored payload. This no-op is for records
-/// that carry no field machinery - hand-built records in tests, and any
-/// callsite that has no `DeserializeFields` impl to name.
-pub unsafe extern "C" fn deserialize_thunk<T>(
-    _inst: *mut c_void,
-    _payload: *const u8,
-    _payload_len: usize,
-) -> DeserializeStatus {
-    DeserializeStatus::OK
 }
 
 /// The autoref-specialization carrier. `#[script]` writes

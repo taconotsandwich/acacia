@@ -18,9 +18,7 @@ fn deserialize_thunk_applies_authored_fields() {
     let empty = encode_fields(&[]);
     // SAFETY: live instance; `empty` is a canonical empty field-TLV payload and
     // is valid for its length.
-    let status = unsafe {
-        (mover.deserialize())((&mut mv as *mut Mover).cast(), empty.as_ptr(), empty.len())
-    };
+    let status = (mover.deserialize())(&mut mv, &empty);
     assert!(status.is_ok());
     assert_eq!(mv.ticks, 0);
 
@@ -35,13 +33,7 @@ fn deserialize_thunk_applies_authored_fields() {
     ]);
     let mut h = Holder::default();
     // SAFETY: live instance; `payload` is valid for its length.
-    let status = unsafe {
-        (holder.deserialize())(
-            (&mut h as *mut Holder).cast(),
-            payload.as_ptr(),
-            payload.len(),
-        )
-    };
+    let status = (holder.deserialize())(&mut h, &payload);
     assert!(status.is_ok());
     assert_eq!(h.label, 7);
     assert_eq!(h.name, "knob");
@@ -56,8 +48,7 @@ fn deserialize_thunk_applies_authored_fields() {
     )]);
     let mut h2 = Holder::default();
     // SAFETY: live instance; `bad` is valid for its length.
-    let status =
-        unsafe { (holder.deserialize())((&mut h2 as *mut Holder).cast(), bad.as_ptr(), bad.len()) };
+    let status = (holder.deserialize())(&mut h2, &bad);
     assert_eq!(
         status,
         acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH
@@ -150,13 +141,7 @@ fn the_derive_deserializes_authored_lists() {
     ]);
     let mut c = Collector::default();
     // SAFETY: live instance; `payload` is valid for its length.
-    let status = unsafe {
-        (collector.deserialize())(
-            (&mut c as *mut Collector).cast(),
-            payload.as_ptr(),
-            payload.len(),
-        )
-    };
+    let status = (collector.deserialize())(&mut c, &payload);
     assert!(status.is_ok());
     assert_eq!(c.weights, [1.5, 2.0]);
     assert_eq!(c.tags, ["alpha", "beta"]);
@@ -171,13 +156,7 @@ fn the_derive_deserializes_authored_lists() {
     let empty = encode_fields(&[("tags".to_string(), AuthoredValue::Array(Vec::new()))]);
     let mut c2 = Collector::default();
     // SAFETY: live instance; `empty` is valid for its length.
-    let status = unsafe {
-        (collector.deserialize())(
-            (&mut c2 as *mut Collector).cast(),
-            empty.as_ptr(),
-            empty.len(),
-        )
-    };
+    let status = (collector.deserialize())(&mut c2, &empty);
     assert!(status.is_ok());
     assert!(c2.tags.is_empty());
 
@@ -190,9 +169,7 @@ fn the_derive_deserializes_authored_lists() {
     )]);
     let mut c3 = Collector::default();
     // SAFETY: live instance; `bad` is valid for its length.
-    let status = unsafe {
-        (collector.deserialize())((&mut c3 as *mut Collector).cast(), bad.as_ptr(), bad.len())
-    };
+    let status = (collector.deserialize())(&mut c3, &bad);
     assert_eq!(
         status,
         acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH

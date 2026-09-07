@@ -3,7 +3,7 @@
 //! failures (mask/thunk mismatch both directions, invalid name, duplicates,
 //! foreign collisions) are all exercised.
 
-use core::mem::{align_of, size_of, MaybeUninit};
+use core::mem::{align_of, size_of};
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 #[cfg(not(feature = "std"))]
@@ -38,26 +38,6 @@ impl Update for Mover {
     }
 }
 
-unsafe extern "C" fn mover_construct(dst: *mut c_void) {
-    dst.cast::<Mover>().write(Mover::default());
-}
-
-unsafe extern "C" fn mover_drop(inst: *mut c_void) {
-    core::ptr::drop_in_place(inst.cast::<Mover>());
-}
-
-unsafe extern "C" fn mover_clone(src: *const c_void, dst: *mut c_void) {
-    dst.cast::<Mover>().write((*src.cast::<Mover>()).clone());
-}
-
-unsafe extern "C" fn mover_deserialize(
-    _inst: *mut c_void,
-    _payload: *const u8,
-    _payload_len: usize,
-) -> DeserializeStatus {
-    DeserializeStatus::OK
-}
-
 unsafe extern "C" fn mover_update(inst: *mut c_void, ctx: *mut ScriptCtx) -> CallbackStatus {
     (*inst.cast::<Mover>()).update(&mut *ctx);
     CallbackStatus::OK
@@ -71,10 +51,9 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         execution_order: 0,
         size: size_of::<Mover>(),
         align: align_of::<Mover>(),
-        construct: mover_construct,
-        drop_in_place: mover_drop,
-        clone: mover_clone,
-        deserialize: mover_deserialize,
+        construct: crate::__private::construct_thunk::<Mover>,
+        register_column: crate::__private::register_column::<Mover>,
+        deserialize: crate::__private::deserialize_thunk::<Mover>,
         awake: None,
         on_enable: None,
         start: None,

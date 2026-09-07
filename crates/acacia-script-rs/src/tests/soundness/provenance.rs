@@ -11,8 +11,6 @@
 //! second pins the constructor's shape, so a unique world borrow cannot creep
 //! back into `ScriptCtx::new`.
 
-use core::mem::ManuallyDrop;
-
 use acacia_ecs::{Component, ComponentTypeId, Entity, Name, World, WorldAccess};
 use acacia_scripting_core::ScriptTypeId;
 
@@ -77,20 +75,14 @@ impl Update for Prober {
     }
 }
 
-/// Byte-move a default `T` into `entity`'s script column `cid`, the move the
-/// attach pass performs.
-fn attach_default<T: Default>(world: &mut World, entity: Entity, cid: ComponentTypeId) {
-    let value = ManuallyDrop::new(T::default());
-    let ptr = (&*value as *const T).cast::<u8>();
-    // SAFETY: `ptr` addresses `size_of::<T>()` bytes of a valid `T`; the column
-    // takes ownership of the moved bytes, and `ManuallyDrop` keeps this copy
-    // from dropping them again.
-    unsafe {
-        let bytes = core::slice::from_raw_parts(ptr, core::mem::size_of::<T>());
-        world
-            .add_component_by_id(entity, cid, bytes)
-            .expect("the script column is registered");
-    }
+fn attach_default<T: Default + Send + Sync + 'static>(
+    world: &mut World,
+    entity: Entity,
+    cid: ComponentTypeId,
+) {
+    world
+        .add_boxed_component_by_id(entity, cid, Box::new(T::default()))
+        .expect("script column registered");
 }
 
 #[test]

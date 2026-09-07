@@ -1,69 +1,7 @@
-//! The Rust-script plugin ABI.
-//!
-//! A Rust-script plugin is a dependency in the host graph: the `#[script]` and
-//! `#[data]` derives register one record builder per declared type, and the
-//! host reads the records those builders return.
-//!
-//! # Boundary rules
-//!
-//! - A record is an ordinary Rust value with ordinary Rust layout, holding
-//!   `&'static str` names and `&'static` slices rather than pointer/length
-//!   pairs. Both sides link the same `acacia-script-rs`, so a record's layout
-//!   is agreed exactly the way a [`ScriptCtx`]'s is, and
-//!   [`SCRIPT_ABI_REVISION`] is what pins the agreement. No trait objects and
-//!   no `dyn` ever cross - per-callback dispatch goes through `extern "C"`
-//!   function-pointer *thunks* the derive macro generates. Each thunk catches
-//!   user panics inside the plugin image; see *Callback panics*.
-//! - A [`ScriptCtx`] never crosses the ABI *by value*; it crosses only as an
-//!   opaque `*mut ScriptCtx` that a thunk casts back to `&mut ScriptCtx` before
-//!   calling the script's trait method. Both the plugin and the host link the
-//!   same `acacia-script-rs`, so the pointee layout is identical on both sides -
-//!   which makes that layout, and the meaning of every field in it, part of this
-//!   contract: changing either bumps [`SCRIPT_ABI_REVISION`].
-//! - A callback slot is `Some` exactly when the script implements that callback
-//!   trait. [`ScriptRecord::callback_mask`] must agree with every slot; the
-//!   host [`crate::registry`] rejects any record where they disagree.
-//! - Every represented script type is `Send + Sync + 'static`, and each record's
-//!   layout and lifecycle thunks exactly describe that type. The official derive
-//!   and record builder enforce these bounds at compile time.
-//!
-//! # Callback panics (the ABI-level decision)
-//!
-//! **A script callback that panics must not abort the process, and must not
-//! poison the other scripts dispatched in the same pass.** This mirrors the C#
-//! model exactly: an ordinary exception thrown from a managed lifecycle callback
-//! is caught, logged, and dispatch *continues* - the throwing script is not
-//! disabled and its siblings still run (the managed "Tier 1" policy, in
-//! `acacia-scripting-ffi`'s dispatch guards). Nothing about a Rust script's
-//! `panic!` is more fatal than a C# `throw`, so the two get the same treatment.
-//!
-//! That decision forces the callback thunk ABI: [`CallbackThunk`] is a
-//! non-unwinding `extern "C"` function returning [`CallbackStatus`]. Catching in
-//! the host is too late because a dylib links another Rust runtime; the plugin's
-//! thunk catches before the panic leaves its image and reports a fault status.
-//! The host turns that status into a logged, skipped callback (see
-//! `crate::invoke`). The always-present lifecycle thunks
-//! (construct / drop / clone / deserialize) stay `extern "C"`: those run the
-//! script's *data* machinery (`Default`/`Clone`/`drop`/field decode), never user
-//! callback bodies, and a panic in them is a genuine bug for which abort is the
-//! correct, conservative outcome - a half-constructed or half-dropped instance
-//! must never be caught and reused.
-//!
-//! # Contract
-//!
-//! [`ScriptRecord`] contains the complete
-//! storage layout, lifecycle and callback thunks, declared component/resource
-//! access, authored-field metadata plus the script's authored-field *defaults*
-//! (a field-TLV blob rendered from the type's `Default`), its
-//! [`execution_order`](ScriptRecord::execution_order), and its declared-access
-//! [`LayoutClaim`]s (the sizes/alignments the plugin compiled its declared
-//! resource/event types with, verified host-side at access resolution).
-//! [`DataRecord`] is that same contract narrowed to a plugin's *data-asset*
-//! types: layout, lifecycle thunks and authored fields, with nothing for
-//! dispatch, because a data type is deserialized from a file rather than
-//! attached to a node. [`SCRIPT_ABI_REVISION`] is the fingerprint of that
-//! layout, and the rendered JSON manifest carries it.
+//! Native records shared by the script crates and their linked host.
 
+use alloc::boxed::Box;
+use core::any::Any;
 use core::ffi::c_void;
 use core::mem::{align_of, size_of};
 
@@ -111,36 +49,9 @@ impl CallbackStatus {
 /// (a null pointer, via the fn-pointer null niche) when it does not.
 pub type OptCallbackThunk = Option<CallbackThunk>;
 
-/// Default-initializes one instance into caller-provided, correctly-aligned,
-/// [`ScriptRecord::size`]-byte storage. Emitted as
-/// `unsafe extern "C" fn(dst) { dst.cast::<S>().write(S::default()) }`.
-pub type ConstructThunk = unsafe extern "C" fn(dst: *mut c_void);
-
-/// Drops one instance in place. Emitted as
-/// `unsafe extern "C" fn(inst) { core::ptr::drop_in_place(inst.cast::<S>()) }`.
-pub type DropThunk = unsafe extern "C" fn(instance: *mut c_void);
-
-/// Clones one instance: reads the live `src` and writes an independent clone
-/// into uninitialized, correctly-aligned, [`ScriptRecord::size`]-byte `dst`.
-/// Emitted as
-/// `unsafe extern "C" fn(src, dst) { dst.cast::<S>().write((*src.cast::<S>()).clone()) }`.
-///
-/// A script struct may own heap data (a `String`/`Vec` field), so an archetype
-/// blob column cannot be bitwise-copied when a prototype is instantiated. This
-/// thunk is registered as the dynamic component's clone glue so the
-/// engine's `clone_entity_recursive` deep-copies each script column instead of
-/// aliasing the source allocation. `#[script]` therefore requires `Clone`.
-pub type CloneThunk = unsafe extern "C" fn(src: *const c_void, dst: *mut c_void);
-
-/// Applies an authored field payload onto an already-constructed instance.
-///
-/// `payload`/`payload_len` describe the byte span interpreted by the plugin's
-/// authored-field decoder. Returns [`DeserializeStatus`] (`OK` = applied).
-pub type DeserializeThunk = unsafe extern "C" fn(
-    instance: *mut c_void,
-    payload: *const u8,
-    payload_len: usize,
-) -> DeserializeStatus;
+pub type ConstructThunk = fn() -> Box<dyn Any + Send + Sync>;
+pub type DeserializeThunk = fn(&mut dyn Any, &[u8]) -> DeserializeStatus;
+pub type RegisterColumnFn = fn(&mut acacia_ecs::World, acacia_ecs::ComponentTypeId, &'static str);
 
 /// Result of a [`DeserializeThunk`] call. `0` is success; the non-zero codes
 /// classify a failure without changing the ABI (the struct stays `u32`-sized).
@@ -162,6 +73,8 @@ impl DeserializeStatus {
     /// (wrong kind, out of range, non-finite, or wrong arity). The instance is
     /// in a partially-applied state and must not be attached.
     pub const FIELD_TYPE_MISMATCH: Self = Self(2);
+
+    pub const INSTANCE_TYPE_MISMATCH: Self = Self(3);
 
     /// Whether the status is success.
     pub fn is_ok(self) -> bool {
@@ -333,10 +246,7 @@ pub struct ScriptRecord {
     pub align: usize,
     /// Default-construct thunk. Always non-null.
     pub construct: ConstructThunk,
-    /// In-place drop thunk. Always non-null.
-    pub drop_in_place: DropThunk,
-    /// Deep-clone thunk backing prototype instantiation. Always non-null.
-    pub clone: CloneThunk,
+    pub register_column: RegisterColumnFn,
     /// Authored-field deserialize thunk. Always non-null.
     pub deserialize: DeserializeThunk,
     /// `Awake` thunk, if implemented.
@@ -408,8 +318,6 @@ const _: () = {
     assert!(size_of::<OptCallbackThunk>() == PTR);
     assert!(size_of::<CallbackThunk>() == PTR);
     assert!(size_of::<ConstructThunk>() == PTR);
-    assert!(size_of::<DropThunk>() == PTR);
-    assert!(size_of::<CloneThunk>() == PTR);
     assert!(size_of::<DeserializeThunk>() == PTR);
     assert!(size_of::<CallbackStatus>() == size_of::<u32>());
     assert!(size_of::<DeserializeStatus>() == size_of::<u32>());

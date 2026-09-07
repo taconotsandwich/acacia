@@ -17,7 +17,6 @@
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
-use core::mem::ManuallyDrop;
 use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 
@@ -104,21 +103,15 @@ fn register_script<T: Default + Clone + Send + Sync + 'static>(
         .unwrap()
 }
 
-/// Byte-move `value` into `entity`'s dynamic column `cid` (the same move-out the
-/// engine performs), so a heap-owning field would be transferred, not copied.
-fn attach_value<T>(world: &mut World, entity: Entity, cid: ComponentTypeId, value: T) {
-    let value = ManuallyDrop::new(value);
-    let ptr = (&*value as *const T).cast::<u8>();
-    // SAFETY: `ptr` addresses `size_of::<T>()` bytes of a valid `T`;
-    // `add_component_by_id` moves them into the byte column, which becomes the
-    // owner. `value` is wrapped in `ManuallyDrop`, so the moved-out value is
-    // not dropped here.
-    unsafe {
-        let bytes = core::slice::from_raw_parts(ptr, core::mem::size_of::<T>());
-        world
-            .add_component_by_id(entity, cid, bytes)
-            .expect("insert must succeed");
-    }
+fn attach_value<T: Send + Sync + 'static>(
+    world: &mut World,
+    entity: Entity,
+    cid: ComponentTypeId,
+    value: T,
+) {
+    world
+        .add_boxed_component_by_id(entity, cid, Box::new(value))
+        .expect("insert must succeed");
 }
 
 /// Register the trio `set_parent` / `set_active` touch, so hierarchy tests can

@@ -3,7 +3,9 @@ fn round_trip_registers_and_thunks_work() {
     let records = [mover_record("test_game::Mover")];
 
     let mut registry = NativeScriptRegistry::new();
-    registry.register_records(&records, None).expect("registration should succeed");
+    registry
+        .register_records(&records, None)
+        .expect("registration should succeed");
 
     assert_eq!(registry.len(), 1);
     let id = ScriptTypeId::from_name("test_game::Mover");
@@ -20,23 +22,28 @@ fn round_trip_registers_and_thunks_work() {
     assert!(entry.component_type_id().is_none());
 
     // Drive the thunks end to end: construct, update twice, read, drop.
-    let mut slot = MaybeUninit::<Mover>::uninit();
-    let p = slot.as_mut_ptr().cast::<c_void>();
+    let mut instance = (entry.construct())();
+    let p = (instance.downcast_mut::<Mover>().unwrap() as *mut Mover).cast::<c_void>();
     // The thunks under test ignore the context; back it with leaked storage so
     // its raw pointers stay valid for the duration of the test.
     let world: &'static World = Box::leak(Box::new(World::new()));
     let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
-    let mut cx = ScriptCtx::new(Entity::new(1, 1), 0.016, 0.02, 0.0, WorldAccess::from_shared(world), seams);
+    let mut cx = ScriptCtx::new(
+        Entity::new(1, 1),
+        0.016,
+        0.02,
+        0.0,
+        WorldAccess::from_shared(world),
+        seams,
+    );
     // SAFETY: `p` is aligned, Mover-sized storage; construct initializes it,
     // the update thunk mutates it, then drop tears it down exactly once.
     unsafe {
-        (entry.construct())(p);
         (entry.callback(Callback::Update).unwrap())(p, &mut cx);
         (entry.callback(Callback::Update).unwrap())(p, &mut cx);
-        let ticks = (*slot.as_ptr()).ticks;
+        let ticks = instance.downcast_ref::<Mover>().unwrap().ticks;
         assert_eq!(ticks, 2, "update thunk must mutate the instance");
-        (entry.deserialize())(p, core::ptr::null(), 0);
-        (entry.drop_in_place())(p);
+        assert!((entry.deserialize())(instance.as_mut(), &[]).is_ok());
     }
 }
 
@@ -47,26 +54,12 @@ fn size_and_align_recorded_correctly() {
         _a: u64,
         _b: [u8; 5],
     }
-    unsafe extern "C" fn ctor(dst: *mut c_void) {
-        dst.cast::<Bulky>().write(Bulky::default());
-    }
-    unsafe extern "C" fn dtor(inst: *mut c_void) {
-        core::ptr::drop_in_place(inst.cast::<Bulky>());
-    }
-    unsafe extern "C" fn cln(src: *const c_void, dst: *mut c_void) {
-        dst.cast::<Bulky>().write((*src.cast::<Bulky>()).clone());
-    }
-    unsafe extern "C" fn de(_: *mut c_void, _: *const u8, _: usize) -> DeserializeStatus {
-        DeserializeStatus::OK
-    }
-
     let record = ScriptRecord {
         size: size_of::<Bulky>(),
         align: align_of::<Bulky>(),
-        construct: ctor,
-        drop_in_place: dtor,
-        clone: cln,
-        deserialize: de,
+        construct: crate::__private::construct_thunk::<Bulky>,
+        register_column: crate::__private::register_column::<Bulky>,
+        deserialize: crate::__private::deserialize_thunk::<Bulky>,
         ..bare_record("test_game::Bulky")
     };
     let records = [record];
@@ -211,7 +204,9 @@ fn foreign_collision_names_both_languages() {
     );
 
     let mut registry = NativeScriptRegistry::new();
-    let err = registry.register_records(&records, Some(&foreign)).unwrap_err();
+    let err = registry
+        .register_records(&records, Some(&foreign))
+        .unwrap_err();
     assert_eq!(
         err,
         RegistryError::ForeignCollision {
@@ -238,7 +233,9 @@ fn foreign_check_allows_unrelated_ids() {
     assert_eq!(foreign.len(), 1);
 
     let mut registry = NativeScriptRegistry::new();
-    registry.register_records(&records, Some(&foreign)).expect("no collision");
+    registry
+        .register_records(&records, Some(&foreign))
+        .expect("no collision");
     assert_eq!(registry.len(), 1);
 }
 
@@ -256,7 +253,9 @@ fn foreign_seam_accepts_a_closure() {
     };
 
     let mut registry = NativeScriptRegistry::new();
-    let err = registry.register_records(&records, Some(&seam)).unwrap_err();
+    let err = registry
+        .register_records(&records, Some(&seam))
+        .unwrap_err();
     assert!(matches!(err, RegistryError::ForeignCollision { .. }));
 }
 

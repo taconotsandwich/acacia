@@ -2,7 +2,7 @@
 //! the host reads it, beside the [`ScriptRecord`](super::ScriptRecord)s the
 //! same plugin declares.
 
-use super::{ConstructThunk, DeserializeThunk, DropThunk, FieldMeta};
+use super::{ConstructThunk, DeserializeThunk, FieldMeta};
 
 /// One data-asset type's complete manifest record: everything the host needs to
 /// materialize an instance of a plugin-declared data type from its authored
@@ -29,8 +29,6 @@ pub struct DataRecord {
     pub align: usize,
     /// Default-construct thunk. Always non-null.
     pub construct: ConstructThunk,
-    /// In-place drop thunk. Always non-null.
-    pub drop_in_place: DropThunk,
     /// Authored-field deserialize thunk: applies one authored payload onto a
     /// constructed instance. Always non-null.
     pub deserialize: DeserializeThunk,

@@ -82,17 +82,6 @@ fn some_callback_slot_is_the_fn_address() {
 }
 
 #[test]
-fn clone_thunk_is_a_pointer_sized_fn() {
-    // The clone thunk is an always-present slot (like construct/drop), not an
-    // Option, so it is bit-for-bit the function address.
-    unsafe extern "C" fn noop_clone(_: *const c_void, _: *mut c_void) {}
-    let f: CloneThunk = noop_clone;
-    assert_eq!(size_of::<CloneThunk>(), size_of::<usize>());
-    // A fn pointer casts directly to its non-null code address.
-    assert_ne!(f as usize, 0);
-}
-
-#[test]
 fn deserialize_status_ok_is_zero() {
     assert_eq!(DeserializeStatus::OK, DeserializeStatus(0));
     assert!(DeserializeStatus::OK.is_ok());

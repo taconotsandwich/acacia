@@ -71,7 +71,7 @@ fn access(names: &[AccessName]) -> AccessList {
 /// Build a zero-callback [`ScriptRecord`] for `T` carrying the four
 /// component/resource declared-access lists and no declared event reads. Most
 /// tests want this shape; [`record_ev`] adds the event axis.
-fn record<T: Default + Clone>(
+fn record<T: Default + Clone + Send + Sync + 'static>(
     name: &'static str,
     cr: &[AccessName],
     cw: &[AccessName],
@@ -83,7 +83,7 @@ fn record<T: Default + Clone>(
 
 /// Build a zero-callback [`ScriptRecord`] for `T` carrying every declared-access
 /// list. Uses the crate's real always-present thunks.
-fn record_ev<T: Default + Clone>(
+fn record_ev<T: Default + Clone + Send + Sync + 'static>(
     name: &'static str,
     cr: &[AccessName],
     cw: &[AccessName],
@@ -91,7 +91,7 @@ fn record_ev<T: Default + Clone>(
     rw: &[AccessName],
     er: &[AccessName],
 ) -> ScriptRecord {
-    use crate::__private::{clone_thunk, construct_thunk, deserialize_thunk, drop_thunk};
+    use crate::__private::{construct_thunk, deserialize_thunk, register_column};
     ScriptRecord {
         name,
         callback_mask: 0,
@@ -99,8 +99,7 @@ fn record_ev<T: Default + Clone>(
         size: size_of::<T>(),
         align: align_of::<T>(),
         construct: construct_thunk::<T>,
-        drop_in_place: drop_thunk::<T>,
-        clone: clone_thunk::<T>,
+        register_column: register_column::<T>,
         deserialize: deserialize_thunk::<T>,
         awake: None,
         on_enable: None,

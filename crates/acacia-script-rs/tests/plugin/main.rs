@@ -8,7 +8,6 @@
 //! construct/drop thunks, per-callback dispatch, declared-access lists, and
 //! zero-callback scripts.
 
-use std::alloc::{alloc, dealloc, Layout};
 use std::mem::{align_of, size_of};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -359,26 +358,18 @@ fn update_thunk_has_the_expected_side_effect() {
 fn construct_and_drop_thunks_round_trip() {
     let registry = load();
     let spy = registry.get(id_of(&derived("Spy"))).unwrap();
-    let layout = Layout::from_size_align(spy.size(), spy.align()).unwrap();
     assert_eq!(spy.size(), std::mem::size_of::<Spy>());
     assert_eq!(spy.align(), std::mem::align_of::<Spy>());
-
     DROP_COUNT.store(0, Ordering::SeqCst);
-    // SAFETY: `buf` is allocated with the script's own size/align; the construct
-    // thunk initializes it, the drop thunk tears it down, then it is freed.
-    unsafe {
-        let buf = alloc(layout);
-        assert!(!buf.is_null());
-        (spy.construct())(buf.cast());
-        assert_eq!(
-            DROP_COUNT.load(Ordering::SeqCst),
-            0,
-            "not dropped after construct"
-        );
-        (spy.drop_in_place())(buf.cast());
-        assert_eq!(DROP_COUNT.load(Ordering::SeqCst), 1, "dropped exactly once");
-        dealloc(buf, layout);
-    }
+    let instance = (spy.construct())();
+    assert!(instance.is::<Spy>());
+    assert_eq!(
+        DROP_COUNT.load(Ordering::SeqCst),
+        0,
+        "not dropped after construct"
+    );
+    drop(instance);
+    assert_eq!(DROP_COUNT.load(Ordering::SeqCst), 1, "dropped exactly once");
 }
 
 #[test]

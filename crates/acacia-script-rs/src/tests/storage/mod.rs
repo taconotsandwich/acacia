@@ -6,7 +6,6 @@
 //! construct/drop/clone thunks and the extern-"C"->ECS glue bridge are all
 //! exercised end to end (insert, read, mutate, despawn, prototype clone).
 
-use alloc::alloc::alloc;
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
@@ -33,37 +32,18 @@ fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
     registry
 }
 
-/// Attach `T`'s default column value onto `entity` through the type-erased
-/// construct thunk + `add_component_by_id`, seeding it with `seed`.
-///
-/// Mirrors the engine's own move-out pattern: an aligned scratch buffer is
-/// default-constructed in place, then byte-moved into the column (which becomes
-/// the owner). The scratch bytes are then just freed - never dropped as `T` -
-/// so a heap-owning field is moved, not double-freed.
-fn attach<T>(
+fn attach<T: 'static>(
     world: &mut World,
     entity: acacia_ecs::Entity,
     entry: &crate::registry::ScriptTypeEntry,
     seed: impl FnOnce(&mut T),
 ) {
     let cid = entry.component_type_id().expect("column registered");
-    let size = entry.size();
-    let layout = Layout::from_size_align(size, entry.align()).unwrap();
-    let construct = entry.construct();
-    // SAFETY: `buf` is `T`-sized and `T`-aligned; the construct thunk initializes
-    // it to `T::default()`, we seed it, then hand the bytes to the column. `buf`
-    // is freed as raw bytes afterwards, so the moved instance is not dropped here.
-    unsafe {
-        let buf = alloc(layout);
-        assert!(!buf.is_null());
-        construct(buf.cast());
-        seed(&mut *buf.cast::<T>());
-        let bytes = core::slice::from_raw_parts(buf, size);
-        world
-            .add_component_by_id(entity, cid, bytes)
-            .expect("insert must succeed");
-        alloc::alloc::dealloc(buf, layout);
-    }
+    let mut instance = (entry.construct())();
+    seed(instance.downcast_mut::<T>().expect("constructor type"));
+    world
+        .add_boxed_component_by_id(entity, cid, instance)
+        .expect("insert must succeed");
 }
 
 // ---- Id issuance -----------------------------------------------------------
@@ -111,7 +91,7 @@ fn two_types_get_distinct_ids_and_filled_slots() {
         .get(a)
         .expect("Alpha column registered");
     assert_eq!(a_info.layout.size(), core::mem::size_of::<Alpha>());
-    assert!(a_info.drop_fn.is_some() && a_info.clone_fn.is_some());
+    assert!(!a_info.byte_accessible && a_info.clone_supported);
     let b_info = world
         .component_registry()
         .get(b)

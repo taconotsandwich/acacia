@@ -9,7 +9,7 @@ use acacia_core::__private::collections::HashMap;
 
 use acacia_scripting_core::ScriptTypeId;
 
-use crate::abi::{ConstructThunk, DataRecord, DeserializeThunk, DropThunk, ScriptRecord};
+use crate::abi::{ConstructThunk, DataRecord, DeserializeThunk, ScriptRecord};
 use crate::identity::{ScriptName, RUST_PATH_SEPARATOR};
 
 use super::manifest::decode_record_fields;
@@ -25,7 +25,6 @@ pub struct DataTypeEntry {
     size: usize,
     align: usize,
     construct: ConstructThunk,
-    drop_in_place: DropThunk,
     deserialize: DeserializeThunk,
     fields: Vec<ScriptFieldInfo>,
 }
@@ -64,11 +63,6 @@ impl DataTypeEntry {
     /// The default-construct thunk.
     pub fn construct(&self) -> ConstructThunk {
         self.construct
-    }
-
-    /// The in-place drop thunk.
-    pub fn drop_in_place(&self) -> DropThunk {
-        self.drop_in_place
     }
 
     /// The authored-field deserialize thunk.
@@ -197,7 +191,6 @@ pub(super) fn build_entry(record: &DataRecord) -> Result<DataTypeEntry, Registry
         size: record.size,
         align: record.align,
         construct: record.construct,
-        drop_in_place: record.drop_in_place,
         deserialize: record.deserialize,
         fields,
     })
