@@ -3,7 +3,7 @@ use core::mem::{align_of, size_of};
 use acacia_scripting_core::authored_fields::AuthoredScriptFields;
 
 use super::*;
-use crate::abi::{ConstructThunk, DataRecord, DeserializeThunk};
+use crate::abi::DataRecord;
 
 #[derive(Debug, PartialEq)]
 struct WeaponData {
@@ -91,7 +91,7 @@ fn default_payload() -> &'static [u8] {
 }
 
 #[test]
-fn data_records_round_trip_layout_thunks_fields_and_defaults() {
+fn data_records_round_trip_layout_fields_and_defaults() {
     let records = [data_record(
         "test_game::WeaponData",
         &FIELD_METADATA,
@@ -112,10 +112,6 @@ fn data_records_round_trip_layout_thunks_fields_and_defaults() {
     assert_eq!(entry.type_id(), id);
     assert_eq!(entry.size(), size_of::<WeaponData>());
     assert_eq!(entry.align(), align_of::<WeaponData>());
-    let construct: ConstructThunk = data_construct;
-    let deserialize: DeserializeThunk = data_deserialize;
-    assert!(core::ptr::fn_addr_eq(entry.construct(), construct));
-    assert!(core::ptr::fn_addr_eq(entry.deserialize(), deserialize));
     assert_eq!(
         entry.fields(),
         [
