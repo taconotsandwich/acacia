@@ -27,6 +27,7 @@ pub(crate) fn status_from_audio_error(
         | crate::AudioError::Decode(_)
         | crate::AudioError::SeekOutOfRange { .. }
         | crate::AudioError::InvalidBus(_)
+        | crate::AudioError::InvalidEvent(_)
         | crate::AudioError::InvalidClipMetadata
         | crate::AudioError::TooManyChannels { .. }
         | crate::AudioError::SampleRateRatioExceeded { .. }
