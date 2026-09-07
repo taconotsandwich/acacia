@@ -1,12 +1,12 @@
 mod support;
 
 use acacia_editor_protocol::routes::api;
-use rmcp::model::CallToolRequestParams;
+use rmcp::model::{CallToolRequestParams, ClientInfo, ProtocolVersion};
 use rmcp::transport::StreamableHttpClientTransport;
-use rmcp::ServiceExt;
+use rmcp::{ClientLifecycleMode, ClientServiceExt};
 use serde_json::json;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::net::TcpStream;
+use tokio::net::{TcpStream, UnixListener};
 use tokio::time::timeout;
 
 use support::{tool_value, EditorSocket, McpProcess, StdioClient, DEADLINE, PNG};
@@ -79,25 +79,88 @@ async fn stdio_process_reports_missing_editor_as_a_tool_error() {
 }
 
 #[tokio::test]
+async fn stdio_process_exits_and_closes_a_stalled_editor_connection_on_eof() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("editor.sock");
+    let listener = UnixListener::bind(&path).unwrap();
+    let mut client = StdioClient::connect(&path).await;
+    client
+        .send(json!({
+            "jsonrpc": "2.0", "id": 100, "method": "tools/call",
+            "params": { "name": "editor.select", "arguments": { "node": "n1" } }
+        }))
+        .await;
+    let (connection, _) = timeout(DEADLINE, listener.accept()).await.unwrap().unwrap();
+    let mut connection = BufReader::new(connection);
+    let mut line = String::new();
+    timeout(DEADLINE, connection.read_line(&mut line))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&line).unwrap()["api"],
+        api::WORLD_SELECTION_SET
+    );
+    client.shutdown().await;
+    line.clear();
+    assert_eq!(
+        timeout(DEADLINE, connection.read_line(&mut line))
+            .await
+            .unwrap()
+            .unwrap(),
+        0
+    );
+}
+
+#[tokio::test]
 async fn http_process_shares_one_editor_connection_between_concurrent_sessions() {
+    for (version, lifecycle) in [
+        (
+            ProtocolVersion::V_2025_06_18,
+            ClientLifecycleMode::Initialize,
+        ),
+        (
+            ProtocolVersion::V_2026_07_28,
+            ClientLifecycleMode::Discover {
+                preferred_versions: vec![ProtocolVersion::V_2026_07_28],
+            },
+        ),
+    ] {
+        assert_http_clients_share_the_editor(version, lifecycle).await;
+    }
+}
+
+async fn assert_http_clients_share_the_editor(
+    version: ProtocolVersion,
+    lifecycle: ClientLifecycleMode,
+) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");
     let editor = EditorSocket::start(&path);
     let (process, uri) = McpProcess::http(&path).await;
     let first = timeout(
         DEADLINE,
-        ().serve(StreamableHttpClientTransport::from_uri(uri.clone())),
+        ClientInfo::default()
+            .with_protocol_version(version.clone())
+            .serve_with_lifecycle(
+                StreamableHttpClientTransport::from_uri(uri.clone()),
+                lifecycle.clone(),
+            ),
     )
     .await
     .unwrap()
     .unwrap();
     let second = timeout(
         DEADLINE,
-        ().serve(StreamableHttpClientTransport::from_uri(uri)),
+        ClientInfo::default()
+            .with_protocol_version(version.clone())
+            .serve_with_lifecycle(StreamableHttpClientTransport::from_uri(uri), lifecycle),
     )
     .await
     .unwrap()
     .unwrap();
+    assert_eq!(first.peer_info().unwrap().protocol_version, version);
+    assert_eq!(second.peer_info().unwrap().protocol_version, version);
     let request = |marker| {
         CallToolRequestParams::new("editor.dispatch").with_arguments(
             json!({ "api": api::HEADLESS_SNAPSHOT, "arguments": { "marker": marker } })

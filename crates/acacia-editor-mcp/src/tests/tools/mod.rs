@@ -136,7 +136,7 @@ fn unknown_tool_is_an_error() {
 
 #[test]
 fn tool_list_exposes_seven_tools_under_the_cap() {
-    let tools = tool_list();
+    let tools = serde_json::to_value(tool_list()).unwrap();
     let count = tools.as_array().unwrap().len();
     assert_eq!(count, 7);
     assert!(count < 10);
@@ -179,7 +179,7 @@ fn request_json(request: &EditorHostRequest) -> Value {
 
 #[test]
 fn generated_schemas_match_the_hand_written_literals() {
-    let tools = tool_list();
+    let tools = serde_json::to_value(tool_list()).unwrap();
     let mut expected = hand_written_schemas();
 
     // The generated schemas repeat the literals except in the places below,
@@ -237,7 +237,7 @@ fn generated_schemas_match_the_hand_written_literals() {
 
 #[test]
 fn route_backed_schemas_track_the_registry() {
-    let tools = tool_list();
+    let tools = serde_json::to_value(tool_list()).unwrap();
     for (index, api, exposed) in [
         (2, api::VIEWPORT_RENDER_FRAME, RENDER_FRAME_ARGUMENTS),
         (3, api::GAME_VIEW_RENDER_FRAME, RENDER_FRAME_ARGUMENTS),

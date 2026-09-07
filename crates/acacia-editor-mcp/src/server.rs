@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerInfo, Tool,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerInfo,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -58,7 +58,7 @@ impl ServerHandler for EditorMcpServer {
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        advertised_tools().map(ListToolsResult::with_all_items)
+        Ok(ListToolsResult::with_all_items(tools::tool_list()))
     }
 
     async fn call_tool(
@@ -87,9 +87,6 @@ impl ServerHandler for EditorMcpServer {
             _ = tokio::time::sleep(REQUEST_TIMEOUT) => return Ok(interrupted("timed out after 30 seconds")),
             result = operation => result,
         };
-        let result: CallToolResult = serde_json::from_value(result).map_err(|err| {
-            ErrorData::internal_error(format!("tool result is not a CallToolResult: {err}"), None)
-        })?;
         Ok(result.into())
     }
 }
@@ -99,15 +96,6 @@ fn interrupted(reason: &str) -> CallToolResponse {
         "editor request {reason}; execution of an in-flight edit is uncertain; request was not replayed"
     ))])
     .into()
-}
-
-/// [`tools::tool_list`] as the SDK types it. The list already is JSON in the
-/// MCP `Tool` shape, so deserialising it is the whole bridge and the
-/// registry-generated `inputSchema` objects reach the wire unchanged.
-fn advertised_tools() -> Result<Vec<Tool>, ErrorData> {
-    serde_json::from_value(tools::tool_list()).map_err(|err| {
-        ErrorData::internal_error(format!("tool list is not a list of MCP tools: {err}"), None)
-    })
 }
 
 #[cfg(test)]

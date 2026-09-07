@@ -236,10 +236,11 @@ async fn initialize_echoes_protocol_version_and_advertises_tools() {
             })
             .collect();
         assert_eq!(names, ADVERTISED_TOOLS, "{listed}");
-        // The schemas are the registry's own -- commit 7 made `RouteSpec::arguments`
-        // their source and `list_tools` only retypes the JSON `tool_list` builds --
-        // so comparing them against literals here would pin the wrong thing.
-        assert_eq!(listed, &crate::tools::tool_list());
+        // The wire schemas must match the published SDK tool definitions.
+        assert_eq!(
+            listed,
+            &serde_json::to_value(crate::tools::tool_list()).unwrap()
+        );
         client.shutdown().await;
     }
 }

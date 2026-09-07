@@ -8,6 +8,7 @@ use acacia_editor_protocol::{
     routes::{api, route_spec, validate_live_arguments, RouteArgument},
     EditorHostRequest, EditorHostValue,
 };
+use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool};
 use serde_json::{json, Value};
 
 use crate::proxy::ShellProxy;
@@ -20,57 +21,57 @@ use crate::proxy::ShellProxy;
 /// `editor.describe` are meta-tools over the whole registry -- their `api`
 /// argument names the route to reach at call time, so no single `RouteSpec`
 /// describes them -- and keep small explicit schemas.
-pub fn tool_list() -> Value {
-    json!([
-        {
-            "name": "editor.dispatch",
-            "description": "Dispatch any editor host route or live Viewport/Game View route against the LIVE running editor; edits repaint the window. Use editor.describe to discover host routes and their arguments.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
+pub fn tool_list() -> Vec<Tool> {
+    vec![
+        Tool::new(
+            "editor.dispatch",
+            "Dispatch any editor host route or live Viewport/Game View route against the LIVE running editor; edits repaint the window. Use editor.describe to discover host routes and their arguments.",
+            JsonObject::from_iter([
+                ("type".into(), json!("object")),
+                ("properties".into(), json!({
                     "api": { "type": "string", "description": "Canonical route name returned by editor.describe." },
                     "arguments": { "type": "object", "description": "Route arguments (ordinary JSON)." }
-                },
-                "required": ["api"],
-                "additionalProperties": false
-            }
-        },
-        {
-            "name": "editor.describe",
-            "description": "Describe one editor route (its arguments and return shape), or list every route when no api is given. Self-documentation for editor.dispatch.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
+                })),
+                ("required".into(), json!(["api"])),
+                ("additionalProperties".into(), json!(false)),
+            ]),
+        ),
+        Tool::new(
+            "editor.describe",
+            "Describe one editor route (its arguments and return shape), or list every route when no api is given. Self-documentation for editor.dispatch.",
+            JsonObject::from_iter([
+                ("type".into(), json!("object")),
+                ("properties".into(), json!({
                     "api": { "type": "string", "description": "Route to describe; omit to list all routes." }
-                }
-            }
-        },
-        {
-            "name": "editor.viewport.render_frame",
-            "description": "Capture the LIVE authoring Viewport as a PNG image. Omit both dimensions for the current size, or provide width and height together; each must be in 1..=4096.",
-            "inputSchema": render_frame_schema(api::VIEWPORT_RENDER_FRAME)
-        },
-        {
-            "name": "editor.game_view.render_frame",
-            "description": "Capture the LIVE Game View as a PNG image using the runtime camera stack. Omit both dimensions for the current size, or provide width and height together; each must be in 1..=4096.",
-            "inputSchema": render_frame_schema(api::GAME_VIEW_RENDER_FRAME)
-        },
-        {
-            "name": "editor.game_view.play",
-            "description": "Drive the visible Game View play mode: enter, stop, pause, resume, step, or query state.",
-            "inputSchema": route_schema(api::GAME_VIEW_PLAY, PLAY_ARGUMENTS)
-        },
-        {
-            "name": "editor.select",
-            "description": "Select a world node by node id (sugar over Selection.Set).",
-            "inputSchema": route_schema(api::WORLD_SELECTION_SET, SELECT_ARGUMENTS)
-        },
-        {
-            "name": "editor.set_property",
-            "description": "Set one inspector property on a node (sugar over Inspector.SetValue).",
-            "inputSchema": route_schema(api::INSPECTION_INSPECTOR_SET_VALUE, SET_PROPERTY_ARGUMENTS)
-        }
-    ])
+                })),
+            ]),
+        ),
+        Tool::new(
+            "editor.viewport.render_frame",
+            "Capture the LIVE authoring Viewport as a PNG image. Omit both dimensions for the current size, or provide width and height together; each must be in 1..=4096.",
+            render_frame_schema(api::VIEWPORT_RENDER_FRAME),
+        ),
+        Tool::new(
+            "editor.game_view.render_frame",
+            "Capture the LIVE Game View as a PNG image using the runtime camera stack. Omit both dimensions for the current size, or provide width and height together; each must be in 1..=4096.",
+            render_frame_schema(api::GAME_VIEW_RENDER_FRAME),
+        ),
+        Tool::new(
+            "editor.game_view.play",
+            "Drive the visible Game View play mode: enter, stop, pause, resume, step, or query state.",
+            route_schema(api::GAME_VIEW_PLAY, PLAY_ARGUMENTS),
+        ),
+        Tool::new(
+            "editor.select",
+            "Select a world node by node id (sugar over Selection.Set).",
+            route_schema(api::WORLD_SELECTION_SET, SELECT_ARGUMENTS),
+        ),
+        Tool::new(
+            "editor.set_property",
+            "Set one inspector property on a node (sugar over Inspector.SetValue).",
+            route_schema(api::INSPECTION_INSPECTOR_SET_VALUE, SET_PROPERTY_ARGUMENTS),
+        ),
+    ]
 }
 
 /// One registry argument as a single tool exposes it. Name, description and --
@@ -137,21 +138,24 @@ const SET_PROPERTY_ARGUMENTS: &[ToolArgument] = &[
 /// A render-frame schema: the registry arguments plus the two rules the registry
 /// keeps outside `ty` -- the 1..=4096 bounds and the "both or neither" pairing
 /// that `validate_live_arguments` enforces on every call.
-fn render_frame_schema(api: &str) -> Value {
+fn render_frame_schema(api: &str) -> JsonObject {
     let mut schema = route_schema(api, RENDER_FRAME_ARGUMENTS);
     for name in ["width", "height"] {
         let property = &mut schema["properties"][name];
         property["minimum"] = json!(1);
         property["maximum"] = json!(4096);
     }
-    schema["dependentRequired"] = json!({ "width": ["height"], "height": ["width"] });
+    schema.insert(
+        "dependentRequired".into(),
+        json!({ "width": ["height"], "height": ["width"] }),
+    );
     schema
 }
 
 /// Build a tool's `inputSchema` from the registry entry for `api`, exposing the
 /// arguments the tool actually forwards. Properties keep registry order for
 /// `required`; unexposed route arguments are left out entirely.
-fn route_schema(api: &str, exposed: &[ToolArgument]) -> Value {
+fn route_schema(api: &str, exposed: &[ToolArgument]) -> JsonObject {
     let spec = route_spec(api).unwrap_or_else(|| panic!("route '{api}' is not registered"));
     let mut properties = serde_json::Map::new();
     let mut required = Vec::new();
@@ -167,13 +171,13 @@ fn route_schema(api: &str, exposed: &[ToolArgument]) -> Value {
             required.push(Value::from(argument.name));
         }
     }
-    let mut schema = json!({
-        "type": "object",
-        "properties": Value::Object(properties),
-        "additionalProperties": false
-    });
+    let mut schema = JsonObject::from_iter([
+        ("type".into(), json!("object")),
+        ("properties".into(), Value::Object(properties)),
+        ("additionalProperties".into(), json!(false)),
+    ]);
     if !required.is_empty() {
-        schema["required"] = Value::Array(required);
+        schema.insert("required".into(), Value::Array(required));
     }
     schema
 }
@@ -267,7 +271,11 @@ fn has_alternatives(ty: &str) -> bool {
 /// Forward a validated tool call and shape its reply into an MCP `tools/call`
 /// result. Socket failures become `isError` text results so the caller sees the
 /// failure message.
-pub async fn call_tool(proxy: &mut ShellProxy, name: &str, request: &EditorHostRequest) -> Value {
+pub async fn call_tool(
+    proxy: &mut ShellProxy,
+    name: &str,
+    request: &EditorHostRequest,
+) -> CallToolResult {
     let reply = match proxy.request(request).await {
         Ok(reply) => reply,
         Err(err) => return error_result(&format!("editor control socket error: {err}")),
@@ -276,7 +284,7 @@ pub async fn call_tool(proxy: &mut ShellProxy, name: &str, request: &EditorHostR
 
     let mut content = Vec::new();
     if is_render_frame_tool(name) && !is_error {
-        let value = match reply.value.clone() {
+        let value = match reply.value {
             Some(value) => match serde_json::to_value(value) {
                 Ok(value) => value,
                 Err(err) => {
@@ -288,17 +296,23 @@ pub async fn call_tool(proxy: &mut ShellProxy, name: &str, request: &EditorHostR
         // Return the frame as an MCP image block, and a text block with the meta
         // (size/luma) but WITHOUT the large base64 payload duplicated as text.
         if let Some(b64) = value.get("pngBase64").and_then(Value::as_str) {
-            content.push(json!({ "type": "image", "data": b64, "mimeType": "image/png" }));
+            content.push(ContentBlock::image(b64, "image/png"));
         }
         let meta = strip_png_payload(value);
-        content.push(json!({ "type": "text", "text": meta.to_string() }));
+        content.push(ContentBlock::text(meta.to_string()));
     } else {
-        let text = serde_json::to_string_pretty(&reply)
-            .unwrap_or_else(|err| format!("failed to encode editor response: {err}"));
-        content.push(json!({ "type": "text", "text": text }));
+        let text = match serde_json::to_string_pretty(&reply) {
+            Ok(text) => text,
+            Err(err) => return error_result(&format!("failed to encode editor response: {err}")),
+        };
+        content.push(ContentBlock::text(text));
     }
 
-    json!({ "content": content, "isError": is_error })
+    if is_error {
+        CallToolResult::error(content)
+    } else {
+        CallToolResult::success(content)
+    }
 }
 
 /// Build the canonical `{api,arguments}` request for a tool call.
@@ -425,11 +439,8 @@ fn is_render_frame_tool(name: &str) -> bool {
 }
 
 /// An `isError` tool result carrying a readable message.
-fn error_result(message: &str) -> Value {
-    json!({
-        "content": [ { "type": "text", "text": message } ],
-        "isError": true
-    })
+fn error_result(message: &str) -> CallToolResult {
+    CallToolResult::error(vec![ContentBlock::text(message)])
 }
 
 #[cfg(test)]

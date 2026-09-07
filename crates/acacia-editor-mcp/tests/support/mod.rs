@@ -152,7 +152,7 @@ impl StdioClient {
         client
     }
 
-    async fn send(&mut self, message: Value) {
+    pub async fn send(&mut self, message: Value) {
         timeout(
             DEADLINE,
             self.writer
