@@ -47,7 +47,7 @@ impl ArchetypeTable {
                 let registration = registrations.get(type_id).unwrap_or_else(|| {
                     panic!("component type {type_id:?} has no column registration")
                 });
-                let column = registration.create();
+                let column = registration.create(*type_id);
                 assert_eq!(
                     column.get().component_type_id(),
                     *type_id,

@@ -64,12 +64,16 @@ pub(crate) trait ComponentColumn: sealed::Sealed + Send + Sync {
 
 /// Contiguous storage for a statically registered component type.
 pub(crate) struct TypedColumn<T> {
+    type_id: ComponentTypeId,
     values: Vec<T>,
 }
 
 impl<T> TypedColumn<T> {
-    pub(crate) fn new() -> Self {
-        Self { values: Vec::new() }
+    pub(crate) fn new(type_id: ComponentTypeId) -> Self {
+        Self {
+            type_id,
+            values: Vec::new(),
+        }
     }
 
     pub(crate) fn as_slice(&self) -> &[T] {
@@ -85,9 +89,9 @@ impl<T> TypedColumn<T> {
     }
 }
 
-impl<T> Default for TypedColumn<T> {
+impl<T: 'static> Default for TypedColumn<T> {
     fn default() -> Self {
-        Self::new()
+        Self::new(ComponentTypeId::of::<T>())
     }
 }
 
@@ -115,7 +119,7 @@ impl<T: Send + Sync + 'static> sealed::Sealed for TypedColumn<T> {}
 
 impl<T: Send + Sync + 'static> ComponentColumn for TypedColumn<T> {
     fn component_type_id(&self) -> ComponentTypeId {
-        ComponentTypeId::of::<T>()
+        self.type_id
     }
 
     fn len(&self) -> usize {
@@ -324,7 +328,7 @@ enum ColumnKind {
 
 #[derive(Clone)]
 enum ColumnFactory {
-    Typed(fn() -> OwnedColumn),
+    Typed(fn(ComponentTypeId) -> OwnedColumn),
     Raw(Arc<dyn Fn() -> OwnedColumn + Send + Sync>),
 }
 type ColumnCloner = fn(&OwnedColumn) -> OwnedColumn;
@@ -390,9 +394,9 @@ impl ColumnRegistration {
         self.kind == ColumnKind::Typed(value.type_id())
     }
 
-    pub(crate) fn create(&self) -> OwnedColumn {
+    pub(crate) fn create(&self, type_id: ComponentTypeId) -> OwnedColumn {
         match &self.factory {
-            ColumnFactory::Typed(factory) => factory(),
+            ColumnFactory::Typed(factory) => factory(type_id),
             ColumnFactory::Raw(factory) => factory(),
         }
     }
@@ -407,8 +411,8 @@ impl ColumnRegistration {
     }
 }
 
-fn new_typed_column<T: Send + Sync + 'static>() -> OwnedColumn {
-    OwnedColumn::new(Box::new(TypedColumn::<T>::new()))
+fn new_typed_column<T: Send + Sync + 'static>(type_id: ComponentTypeId) -> OwnedColumn {
+    OwnedColumn::new(Box::new(TypedColumn::<T>::new(type_id)))
 }
 
 fn clone_typed_column<T: Clone + Send + Sync + 'static>(column: &OwnedColumn) -> OwnedColumn {
@@ -417,7 +421,7 @@ fn clone_typed_column<T: Clone + Send + Sync + 'static>(column: &OwnedColumn) ->
         .as_any()
         .downcast_ref::<TypedColumn<T>>()
         .expect("typed column clone registration did not match storage");
-    let mut cloned = TypedColumn::new();
+    let mut cloned = TypedColumn::new(column.type_id);
     cloned.values.reserve(column.values.len());
     for value in &column.values {
         cloned.push(value.clone());
