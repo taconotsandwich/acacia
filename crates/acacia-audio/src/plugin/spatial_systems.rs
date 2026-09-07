@@ -6,7 +6,7 @@ use acacia_core::Entity;
 use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::GlobalTransform3D;
-use acacia_ecs::{Active, Added, Phase, Query, Res, ResMut, With};
+use acacia_ecs::{Active, Phase, Query, Res, ResMut, With};
 
 use crate::command::AudioCommand;
 #[cfg(feature = "dimension-2d")]
@@ -19,7 +19,7 @@ use crate::state::{
     velocity_from_delta, AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache, AudioState,
     CachedVoiceUpdate,
 };
-use crate::{Attenuation, AudioClip, Fade, Placement, PlayOptions};
+use crate::Fade;
 
 #[derive(Default)]
 pub(super) struct AudioCleanupScratch {
@@ -51,7 +51,7 @@ pub(super) fn ensure_resources(app: &mut App) {
 
 pub(super) fn install_systems(app: &mut App) {
     app.add_system(Phase::LateUpdate, audio_listener_sync);
-    app.add_system(Phase::LateUpdate, audio_play_on_start);
+    super::source_start::install(app);
     app.add_system(Phase::LateUpdate, audio_source_spatial_update);
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
 }
@@ -291,102 +291,6 @@ fn send_voice_update(
         velocity_cache
             .voice_updates
             .insert(voice_id, desired.clone());
-    }
-}
-
-fn audio_play_on_start(
-    #[cfg(feature = "dimension-3d")] sources_3d: Query<
-        '_,
-        (Entity, &'static AudioSource3D),
-        (Added<AudioSource3D>, Active),
-    >,
-    #[cfg(feature = "dimension-2d")] sources_2d: Query<
-        '_,
-        (Entity, &'static AudioSource2D),
-        (Added<AudioSource2D>, Active),
-    >,
-    state: Option<ResMut<'_, AudioState>>,
-) {
-    let Some(mut state) = state else { return };
-
-    #[cfg(feature = "dimension-3d")]
-    {
-        for (entity, source) in sources_3d.iter() {
-            play_on_start_source(
-                &mut state,
-                AudioSourceKey {
-                    entity,
-                    domain: AudioSourceDomain::Source3D,
-                },
-                source.settings(),
-            );
-        }
-    }
-
-    #[cfg(feature = "dimension-2d")]
-    {
-        for (entity, source) in sources_2d.iter() {
-            play_on_start_source(
-                &mut state,
-                AudioSourceKey {
-                    entity,
-                    domain: AudioSourceDomain::Source2D,
-                },
-                source.settings(),
-            );
-        }
-    }
-}
-
-fn play_on_start_source(state: &mut AudioState, key: AudioSourceKey, source: &AudioSourceSettings) {
-    if !source.play_on_start {
-        return;
-    }
-    let Some(ref clip) = source.play_on_start_clip else {
-        return;
-    };
-
-    let audio_clip = AudioClip::buffered(
-        clip.clip_data.clone(),
-        clip.clip_sample_rate,
-        clip.clip_channels,
-        clip.clip_data.len() as u64 / u64::from(clip.clip_channels.max(1)),
-        0.0,
-    );
-    let placement = placement_for_source(key);
-    let attenuation = clip.spatial.as_ref().map(|spatial| Attenuation {
-        min_distance: spatial.min_distance,
-        max_distance: spatial.max_distance,
-        model: spatial.attenuation_model.clone(),
-    });
-    let options = PlayOptions {
-        bus: clip.bus,
-        volume: clip.volume,
-        pitch: clip.pitch,
-        looping: clip.looping,
-        priority: clip.priority,
-        attenuation,
-        cone: source.cone,
-        occlusion: source.occlusion,
-        placement,
-        ..PlayOptions::default()
-    };
-    let Ok(voice_id) = state.play(&audio_clip, &options) else {
-        return;
-    };
-    let _ = voice_id;
-}
-
-fn placement_for_source(key: AudioSourceKey) -> Option<Placement> {
-    match key.domain {
-        #[cfg(feature = "dimension-3d")]
-        AudioSourceDomain::Source3D => Some(Placement::Attached3D(key.entity)),
-        #[cfg(not(feature = "dimension-3d"))]
-        AudioSourceDomain::Source3D => None,
-        #[cfg(feature = "dimension-2d")]
-        AudioSourceDomain::Source2D => Some(Placement::Attached2D(key.entity)),
-        #[cfg(not(feature = "dimension-2d"))]
-        AudioSourceDomain::Source2D => None,
     }
 }
 

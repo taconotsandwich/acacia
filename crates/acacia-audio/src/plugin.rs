@@ -48,6 +48,8 @@ use crate::Fade;
 use crate::VoiceId;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+mod source_start;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod spatial_systems;
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 use spatial_systems::{

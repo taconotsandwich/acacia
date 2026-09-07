@@ -156,7 +156,6 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             },
             loop_enabled: bool_field(component, table, "LoopEnabled", false)?,
             play_on_start: bool_field(component, table, "PlayOnStart", false)?,
-            play_on_start_clip: None,
         })
     }
 }

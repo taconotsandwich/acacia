@@ -102,7 +102,6 @@ fn assert_full_round_trip<T>(
     }
     assert!(settings.loop_enabled);
     assert!(settings.play_on_start);
-    assert!(settings.play_on_start_clip.is_none());
 
     let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
@@ -138,7 +137,6 @@ where
     ));
     assert!(!settings.loop_enabled);
     assert!(!settings.play_on_start);
-    assert!(settings.play_on_start_clip.is_none());
 
     let expected = Value::Table(default_source_table());
     let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)

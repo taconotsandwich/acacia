@@ -1,0 +1,215 @@
+use super::*;
+use crate::{AudioCommand, AudioConfig, BusId};
+use acacia_core::AssetId;
+use acacia_loader::Handle;
+
+fn setup(capacity: usize) -> (App, crossbeam_channel::Receiver<AudioCommand>) {
+    let mut app = App::new();
+    app.world
+        .register_component::<AudioSource2D>("AudioSource2D");
+    app.world
+        .register_component::<AudioSource3D>("AudioSource3D");
+    let (tx, rx) = crossbeam_channel::bounded(capacity);
+    app.add_resource(AudioState::new(tx, &AudioConfig::default()));
+    install(&mut app);
+    (app, rx)
+}
+
+fn clip() -> AudioClip {
+    AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01)
+}
+
+fn loaded() -> Handle<AudioClip> {
+    let handle = Handle::new(AssetId::new());
+    assert!(handle.set_loading());
+    assert!(handle.set_loaded(clip()));
+    handle
+}
+
+#[test]
+fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
+    let (mut app, rx) = setup(8);
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        AudioSource3D {
+            settings: AudioSourceSettings {
+                sound: Some(handle.clone()),
+                play_on_start: true,
+                volume: 0.3,
+                pitch: 1.5,
+                pan: -0.25,
+                loop_enabled: true,
+                min_distance: 3.0,
+                max_distance: 42.0,
+                ..Default::default()
+            },
+        },
+    );
+    app.run_once();
+    app.run_once();
+    assert!(rx.is_empty());
+    handle.set_loaded(clip());
+    app.run_once();
+    let AudioCommand::PlayVoice {
+        voice_id, start, ..
+    } = rx.try_recv().unwrap()
+    else {
+        panic!("play command")
+    };
+    assert_eq!((start.volume, start.pitch, start.pan), (0.3, 1.5, -0.25));
+    assert!(start.looping);
+    let spatial = start.spatial.unwrap();
+    assert_eq!((spatial.min_distance, spatial.max_distance), (3.0, 42.0));
+    assert_eq!(
+        app.world
+            .get_component::<AudioSource3D>(entity)
+            .unwrap()
+            .instances,
+        [voice_id]
+    );
+    let key = AudioSourceKey {
+        entity,
+        domain: AudioSourceDomain::Source3D,
+    };
+    assert_eq!(
+        app.world.resource::<AudioState>().tracked_audio_sources[&key],
+        [voice_id]
+    );
+    app.run_once();
+    app.run_once();
+    assert!(
+        rx.is_empty(),
+        "completed starts must not replay every frame"
+    );
+}
+
+#[test]
+fn full_queue_retries_2d_start_without_duplicate_instances() {
+    let (mut app, rx) = setup(1);
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        AudioSource2D {
+            settings: AudioSourceSettings {
+                sound: Some(loaded()),
+                play_on_start: true,
+                bus: BusId(0),
+                ..Default::default()
+            },
+        },
+    );
+    app.world
+        .resource::<AudioState>()
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.8 })
+        .unwrap();
+    app.run_once();
+    assert!(app
+        .world
+        .get_component::<AudioSource2D>(entity)
+        .unwrap()
+        .instances
+        .is_empty());
+    rx.try_recv().unwrap();
+    app.run_once();
+    assert!(matches!(
+        rx.try_recv().unwrap(),
+        AudioCommand::PlayVoice { .. }
+    ));
+    app.run_once();
+    assert!(rx.is_empty());
+    assert_eq!(
+        app.world
+            .get_component::<AudioSource2D>(entity)
+            .unwrap()
+            .instances
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn replacing_a_source_component_on_the_same_entity_starts_the_new_source() {
+    let (mut app, rx) = setup(8);
+    let entity = app.world.spawn();
+    let settings = AudioSourceSettings {
+        sound: Some(loaded()),
+        play_on_start: true,
+        ..Default::default()
+    };
+    app.world.add_component(
+        entity,
+        AudioSource3D {
+            settings: settings.clone(),
+        },
+    );
+    app.run_once();
+    let first = rx.try_recv().unwrap();
+    assert!(matches!(first, AudioCommand::PlayVoice { .. }));
+    app.world.remove_component::<AudioSource3D>(entity);
+    app.world.add_component(entity, AudioSource3D { settings });
+    app.run_once();
+    assert!(matches!(
+        rx.try_recv().unwrap(),
+        AudioCommand::PlayVoice { .. }
+    ));
+    app.run_once();
+    assert!(rx.is_empty());
+}
+
+#[test]
+#[cfg(feature = "wav")]
+fn authored_id_only_handle_resolves_through_the_asset_server() {
+    let (mut app, rx) = setup(8);
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    {
+        let mut writer = hound::WavWriter::new(
+            &mut bytes,
+            hound::WavSpec {
+                channels: 1,
+                sample_rate: 48_000,
+                bits_per_sample: 16,
+                sample_format: hound::SampleFormat::Int,
+            },
+        )
+        .unwrap();
+        for _ in 0..480 {
+            writer.write_sample(8192i16).unwrap();
+        }
+        writer.finalize().unwrap();
+    }
+    let id = AssetId::new();
+    let mut server = AssetServer::new();
+    server.register_loader(crate::stream::wav::WavLoader);
+    let registered = server.load_from_bytes::<AudioClip>(id, bytes.get_ref());
+    assert_eq!(registered.state(), HandleState::Loaded);
+    app.add_resource(server);
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        AudioSource2D {
+            settings: AudioSourceSettings {
+                sound_id: Some(id),
+                sound: Some(Handle::new(id)),
+                play_on_start: true,
+                ..Default::default()
+            },
+        },
+    );
+    app.run_once();
+    assert!(matches!(
+        rx.try_recv().unwrap(),
+        AudioCommand::PlayVoice { .. }
+    ));
+    assert!(app
+        .world
+        .get_component::<AudioSource2D>(entity)
+        .unwrap()
+        .sound
+        .as_ref()
+        .unwrap()
+        .get()
+        .is_some());
+}

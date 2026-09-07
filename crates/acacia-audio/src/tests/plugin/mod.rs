@@ -228,7 +228,6 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                 },
                 loop_enabled: true,
                 play_on_start: true,
-                play_on_start_clip: None,
             },
         },
     );
@@ -292,7 +291,6 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     ));
     assert!(component.loop_enabled);
     assert!(component.play_on_start);
-    assert!(component.play_on_start_clip.is_none());
 
     let listener = loaded_app
         .world

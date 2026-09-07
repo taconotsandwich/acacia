@@ -1,25 +1,9 @@
-use std::sync::Arc;
-
 use crate::command::SpatialParams;
 use crate::spatial::attenuation::AttenuationModel;
 use crate::{AudioClip, BusId, VoiceId};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use glam::Vec3;
-
-/// Clip data and playback settings embedded in a component for play-on-start.
-#[derive(Debug, Clone)]
-pub struct PlayOnStartClip {
-    pub clip_data: Arc<[f32]>,
-    pub clip_sample_rate: u32,
-    pub clip_channels: u16,
-    pub volume: f32,
-    pub pitch: f32,
-    pub looping: bool,
-    pub priority: u8,
-    pub bus: BusId,
-    pub spatial: Option<SpatialParams>,
-}
 
 #[derive(Debug, Clone)]
 pub struct AudioSourceSettings {
@@ -36,12 +20,8 @@ pub struct AudioSourceSettings {
     pub cone: Option<crate::spatial::cone::DirectionalCone>,
     pub occlusion: crate::spatial::occlusion::OcclusionParams,
     pub loop_enabled: bool,
-    /// If true, automatically send a PlayVoice command when the component is
-    /// first added to an entity (play-on-start behaviour).
+    /// Start the assigned clip once it is loaded and this source is active.
     pub play_on_start: bool,
-    /// Clip to play when `play_on_start` is true. If `None` and
-    /// `play_on_start` is true, the system is a no-op for this component.
-    pub play_on_start_clip: Option<PlayOnStartClip>,
 }
 
 impl Default for AudioSourceSettings {
@@ -61,7 +41,6 @@ impl Default for AudioSourceSettings {
             occlusion: Default::default(),
             loop_enabled: false,
             play_on_start: false,
-            play_on_start_clip: None,
         }
     }
 }
