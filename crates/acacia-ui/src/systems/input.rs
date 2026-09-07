@@ -30,6 +30,7 @@ mod capture;
 mod clipboard;
 mod dispatch;
 mod drag;
+mod field_input;
 mod focus;
 mod frame;
 mod gesture;

@@ -16,6 +16,9 @@
 //! authored control templates, while pseudo-class rules can customize those
 //! states.
 
+pub(crate) mod field;
+pub(crate) mod field_variant;
+pub(crate) use field::*;
 mod number;
 pub(crate) mod progress;
 pub(crate) use number::{control_range, control_value, set_control_value};
@@ -89,7 +92,7 @@ pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind
         "toggle" => Some(ControlKind::Toggle),
         "radio" => Some(ControlKind::Radio),
         "slider" => Some(ControlKind::Slider),
-        "input" => Some(ControlKind::TextInput),
+        "input" | "textarea" => Some(ControlKind::TextInput),
         _ => None,
     }
 }
@@ -109,7 +112,9 @@ pub(super) fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFiel
     TextFieldPolicy {
         read_only: state.text_slot_of(idx).is_none()
             || matches!(view.value(idx, "readonly"), Some(value) if value != "false"),
-        secret: view.value(idx, "type") == Some("password"),
+        secret: field_variant::is_password(view, idx),
+        multiline: field_variant::is_multiline(view, idx),
+        numeric: field_variant::is_numeric(view, idx),
     }
 }
 
@@ -211,217 +216,6 @@ pub(crate) fn select_radio(state: &mut MountedUiInstance, radio: u32) -> Option<
 // Text editing
 // ---------------------------------------------------------------------------
 
-/// The caret's x offset from the text origin for a UTF-8 byte position.
-pub(super) fn caret_offset_x(shaped: Option<&ShapedText>, text: &str, caret: usize) -> f32 {
-    let Some(line) = shaped.and_then(|shaped| shaped.lines.first()) else {
-        return 0.0;
-    };
-    line.caret_offset_x(text, caret)
-}
-
-/// The caret a pointer at `position` names inside `control`, in that canvas's
-/// coordinates.
-///
-/// The point is moved into the shape's own coordinates first -- past the
-/// control's box and the alignment offset it painted the line at -- so the
-/// caret lands on the cluster edge the click looked like it landed on. A field
-/// with nothing shaped, empty or showing only its placeholder, has exactly one
-/// caret position.
-pub(super) fn text_input_hit(
-    state: &MountedUiInstance,
-    control: u32,
-    position: [f32; 2],
-) -> Option<TextHit> {
-    let layout = state.layout_rect(control)?;
-    let Some((shaped, text)) = text_input_shape(state, control) else {
-        return Some(TextHit {
-            offset: 0,
-            affinity: TextAffinity::Downstream,
-        });
-    };
-    let line_width = shaped.lines.first().map(shaped_line_width).unwrap_or(0.0);
-    let origin_x =
-        layout.x + text_align_offset_x(state.style(control).text_align, layout.width, line_width);
-    Some(shaped.hit_test(text, [position[0] - origin_x, position[1] - layout.y]))
-}
-
-/// The shape a text input's caret addresses and the source text it was shaped
-/// from: the display text derived under the control's own node index, or `None`
-/// while the field holds nothing the caret can address.
-///
-/// A placeholder is displayed rather than held, so a field showing one is shaped
-/// but has no text to place a caret in.
-fn text_input_shape<'a>(
-    state: &'a MountedUiInstance,
-    control: u32,
-) -> Option<(&'a ShapedText, &'a str)> {
-    if placeholder_display_text(state.view(), control).is_some() {
-        return None;
-    }
-    let shaped = state.shaped_text.get(&control)?;
-    let key = state.shaped_text_keys.get(&control)?;
-    Some((shaped, key.text.as_str()))
-}
-
-/// The line box a text input paints its text in, in the coordinates its own box
-/// is laid out in.
-struct TextInputLine {
-    /// Where the shaped line starts: past the control's box and the offset its
-    /// alignment painted the line at.
-    origin_x: f32,
-    /// Top of the line box. The caret and the selection highlight stand in the
-    /// box, not on the baseline the glyphs sit on.
-    top: f32,
-    height: f32,
-}
-
-fn text_input_line(
-    layout: &LayoutResult,
-    align: TextAlign,
-    font_size: f32,
-    shaped: Option<&ShapedText>,
-) -> TextInputLine {
-    let first = shaped.and_then(|shaped| shaped.lines.first());
-    let line_width = first.map(shaped_line_width).unwrap_or(0.0);
-    let origin_x = layout.x + text_align_offset_x(align, layout.width, line_width);
-    match first {
-        Some(line) => TextInputLine {
-            origin_x,
-            top: layout.y + line.top,
-            height: line.line_height.max(1.0),
-        },
-        // Nothing shaped: an empty field still carries a caret, and it stands
-        // centred where one line of its own text would have.
-        None => {
-            let height = font_size.max(1.0);
-            TextInputLine {
-                origin_x,
-                top: layout.y + ((layout.height - height) * 0.5).max(0.0),
-                height,
-            }
-        }
-    }
-}
-
-fn text_input_caret(
-    line: &TextInputLine,
-    shaped: Option<&ShapedText>,
-    text: &str,
-    caret: usize,
-) -> LayoutResult {
-    LayoutResult {
-        x: line.origin_x + caret_offset_x(shaped, text, caret),
-        y: line.top,
-        width: CARET_WIDTH,
-        height: line.height,
-    }
-}
-
-/// The caret `control` paints right now, in that canvas's coordinates, or
-/// `None` when it is not a laid out text input.
-///
-/// This is the same rectangle the field draws, so whatever is placed against it
-/// -- the platform's candidate window among them -- stands where the caret the
-/// user sees does. While an input method is composing, the caret it reports
-/// inside its preedit is the one that counts.
-pub(super) fn text_input_caret_rect(
-    state: &MountedUiInstance,
-    control: u32,
-) -> Option<LayoutResult> {
-    if !is_text_input(state.view(), control) {
-        return None;
-    }
-    let layout = state.layout_rect(control)?;
-    let style = state.style(control);
-    let (shaped, text) = match text_input_shape(state, control) {
-        Some((shaped, text)) => (Some(shaped), text),
-        None => (None, ""),
-    };
-    let line = text_input_line(&layout, style.text_align, style.font_size, shaped);
-    let field = state.text_field(control);
-    let selection = field.map_or_else(TextSelection::default, TextFieldState::selection);
-    let caret = field.and_then(TextFieldState::composition).map_or_else(
-        || selection.caret(),
-        |active| active.display_caret(selection.range().start),
-    );
-    Some(text_input_caret(&line, shaped, text, caret))
-}
-
-// ---------------------------------------------------------------------------
-// Derived control display text
-// ---------------------------------------------------------------------------
-
-/// Whether this node is a text input, the only control with display text that
-/// is derived rather than stored as an ordered text child.
-pub(super) fn is_text_input(view: MountedDom<'_>, idx: u32) -> bool {
-    control_kind(view, idx) == Some(ControlKind::TextInput)
-}
-
-/// The placeholder a text input displays right now, or `None` when it holds a
-/// committed value, carries an IME preedit, or authored no `placeholder`.
-///
-/// This is derived per frame from state that already exists -- the ordered text
-/// children that hold the committed value, and the uncommitted composition --
-/// so the hint never enters the document, the control value, or the text a
-/// script reads back through `direct_text_content`.
-pub(crate) fn placeholder_display_text<'a>(view: MountedDom<'a>, idx: u32) -> Option<&'a str> {
-    if !is_text_input(view, idx) {
-        return None;
-    }
-    let value = view.direct_text_content(idx).unwrap_or_default();
-    acacia_ui_controls::placeholder_display(
-        view.value(idx, "placeholder").unwrap_or_default(),
-        &value,
-        view.preedit(idx),
-    )
-}
-
-/// The display text a text input derives instead of storing in the DOM: the IME
-/// preedit while composing, the committed value once the field holds one, and
-/// the placeholder only while it holds neither.
-///
-/// `<input>` is an empty element, so a field's value is never an authored text
-/// run a parent paints for it -- it is written onto the element itself and has
-/// to be derived here to be shaped at all. `None` means the element paints the
-/// text children it was authored with, which is what every other element does.
-pub(super) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Option<String> {
-    let view = state.view();
-    if !is_text_input(view, idx) {
-        return None;
-    }
-    let committed = view.direct_text_content(idx).unwrap_or_default();
-    if let Some(field) = state.text_field(idx) {
-        if let Some(composition) = field.composition() {
-            // The preedit displays over what the field has selected, which is
-            // the text the composition replaces when it commits.
-            return Some(composition.display_text(&committed, field.selection().range()));
-        }
-    }
-    if !committed.is_empty() {
-        return Some(committed);
-    }
-    placeholder_display_text(view, idx).map(str::to_owned)
-}
-
-/// Drop the derived shape stored under a control's own node index. Called when
-/// the derived text disappears -- a composition commits or cancels, or a value
-/// arrives and takes the field's display back from its placeholder.
-pub(super) fn remove_control_display_shape(state: &mut MountedUiInstance, control: u32) {
-    state.shaped_text.remove(&control);
-    state.shaped_text_keys.remove(&control);
-    state.shaped_text_atlas_keys.remove(&control);
-}
-
-/// The muted colour a derived placeholder paints with: the field's own text
-/// colour at reduced alpha, so the hint follows the authored palette without a
-/// second colour model.
-pub(super) fn placeholder_color(style: &ComputedStyle) -> Color {
-    Color {
-        a: style.color.a * PLACEHOLDER_ALPHA,
-        ..style.color
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
@@ -460,6 +254,25 @@ pub(super) fn append_control_parts(
     opacity: f32,
 ) {
     let style = view.style(idx);
+    if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
+        let color = scale_alpha(
+            [style.color.r, style.color.g, style.color.b, style.color.a],
+            opacity,
+        );
+        let size = clear.width * 0.4;
+        for position in 0..7 {
+            let offset = (position as f32 / 6.0 - 0.5) * size;
+            for direction in [-1.0, 1.0] {
+                geo.control_rects.push(fill_rect(
+                    clear.x + clear.width * 0.5 + offset - 1.0,
+                    clear.y + clear.height * 0.5 + offset * direction - 1.0,
+                    2.0,
+                    2.0,
+                    color,
+                ));
+            }
+        }
+    }
     match control_kind(view, idx) {
         Some(kind) if kind.is_two_state() && view.is_checked(idx) => {
             let inset = (layout.width.min(layout.height) * 0.3).max(0.0);
@@ -515,10 +328,10 @@ pub(super) fn append_control_parts(
             if let Some(shaped) = shaped {
                 for rect in shaped.selection_rects(text_input.text, text_input.selection.clone()) {
                     geo.control_rects.push(fill_rect(
-                        line.origin_x + rect.x,
-                        line.top,
+                        text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
+                        layout.y + rect.top,
                         rect.width,
-                        line.height,
+                        rect.height,
                         scale_alpha(highlight, opacity),
                     ));
                 }
@@ -526,15 +339,17 @@ pub(super) fn append_control_parts(
             // Uncommitted text is underlined for its whole length, which is how
             // a preedit reads as text the input method still holds.
             if let Some(range) = text_input.composition_range {
-                let start = caret_offset_x(shaped, text_input.text, range.start);
-                let end = caret_offset_x(shaped, text_input.text, range.end);
-                geo.control_rects.push(fill_rect(
-                    line.origin_x + start.min(end),
-                    line.top + line.height - 2.0,
-                    (end - start).abs().max(CARET_WIDTH),
-                    1.0,
-                    scale_alpha([color.r, color.g, color.b, alpha * 0.65], opacity),
-                ));
+                if let Some(shaped) = shaped {
+                    for rect in shaped.selection_rects(text_input.text, range) {
+                        geo.control_rects.push(fill_rect(
+                            text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
+                            layout.y + rect.top + rect.height - 2.0,
+                            rect.width.max(CARET_WIDTH),
+                            1.0,
+                            scale_alpha([color.r, color.g, color.b, alpha * 0.65], opacity),
+                        ));
+                    }
+                }
             }
             let caret = text_input_caret(&line, shaped, text_input.text, text_input.caret);
             geo.control_rects.push(fill_rect(

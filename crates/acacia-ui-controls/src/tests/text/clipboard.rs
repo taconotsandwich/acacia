@@ -2,6 +2,8 @@ use super::*;
 
 /// A field that refuses nothing.
 const OPEN: TextFieldPolicy = TextFieldPolicy {
+    multiline: false,
+    numeric: false,
     read_only: false,
     secret: false,
 };
@@ -53,6 +55,7 @@ fn a_read_only_field_gives_its_text_but_takes_nothing() {
     let policy = TextFieldPolicy {
         read_only: true,
         secret: false,
+        ..OPEN
     };
     assert_eq!(
         apply_clipboard_action("abcde", middle(), policy, ClipboardAction::Copy).copied,
@@ -75,6 +78,7 @@ fn a_secret_field_never_hands_its_value_out_but_can_be_replaced() {
     let policy = TextFieldPolicy {
         read_only: false,
         secret: true,
+        ..OPEN
     };
     assert_eq!(
         apply_clipboard_action("hunter2", middle(), policy, ClipboardAction::Copy),

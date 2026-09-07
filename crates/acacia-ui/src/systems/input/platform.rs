@@ -113,7 +113,10 @@ fn apply(
             let Some(control) = nearest_interactive_control(state.view(), node) else {
                 return;
             };
-            if control_kind(state.view(), control) != Some(ControlKind::Slider) {
+            let field = controls::field_variant::is_numeric(state.view(), control);
+            if (control_kind(state.view(), control) != Some(ControlKind::Slider) && !field)
+                || (field && controls::text_field_policy(state, control).read_only)
+            {
                 return;
             }
             if let Some(value) = controls::set_control_value(state, control, value as f32) {

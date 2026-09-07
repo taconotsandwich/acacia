@@ -94,7 +94,19 @@ fn node_for(
             .unwrap_or_default(),
         parent,
         children: Vec::new(),
-        actions: actions_of(role, state),
+        actions: {
+            let mut actions = actions_of(role, state);
+            if !state.disabled && crate::systems::controls::field_variant::is_numeric(view, index) {
+                actions.set_value = true;
+            }
+            if control_kind(view, index) == Some(ControlKind::TextInput)
+                && matches!(view.value(index, "readonly"), Some(value) if value != "false")
+            {
+                actions.set_value = false;
+                actions.set_text = false;
+            }
+            actions
+        },
     }
 }
 
@@ -158,6 +170,9 @@ fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<Str
     if let Some(label) = authored(view, index, LABEL_ATTRIBUTE) {
         return Some(label);
     }
+    if crate::systems::controls::field_variant::is_password(view, index) {
+        return None;
+    }
     if role == UiSemanticRole::Image {
         return authored(view, index, "alt");
     }
@@ -170,6 +185,14 @@ fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<Str
 
 /// The value the element holds.
 fn value_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> UiSemanticValue {
+    if crate::systems::controls::field_variant::is_numeric(view, index) {
+        return number(view, index);
+    }
+    if crate::systems::controls::field_variant::is_password(view, index) {
+        return UiSemanticValue::Text(acacia_ui_controls::mask_text(
+            &view.direct_text_content(index).unwrap_or_default(),
+        ));
+    }
     if let Some(authored) = authored(view, index, VALUE_ATTRIBUTE) {
         return UiSemanticValue::Text(authored);
     }

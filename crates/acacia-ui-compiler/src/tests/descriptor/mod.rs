@@ -487,3 +487,22 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
         "what an element offers is answered in declaration order"
     );
 }
+
+#[test]
+fn field_variants_offer_the_same_value_kinds_the_compiler_records() {
+    for (tag, markup, expected) in [
+        ("input", "<input type=number>", CompiledBindingKind::Number),
+        ("input", "<input type=password>", CompiledBindingKind::Text),
+        ("input", "<input type=search>", CompiledBindingKind::Text),
+        (
+            "textarea",
+            "<textarea></textarea>",
+            CompiledBindingKind::Text,
+        ),
+    ] {
+        let description = describe(&format!("<html><body>{markup}</body></html>"));
+        assert!(element(&description, tag)
+            .bindable()
+            .contains(&(CompiledBindingTarget::Value, expected)));
+    }
+}

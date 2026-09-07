@@ -99,7 +99,10 @@ impl CompiledBindingTarget {
             Self::Text | Self::Class => Some(CompiledBindingKind::Text),
             Self::Visible | Self::Enabled => Some(CompiledBindingKind::Boolean),
             Self::Value => match element.tag {
-                "input" => Some(CompiledBindingKind::Text),
+                "input" if element.input_type == Some("number") => {
+                    Some(CompiledBindingKind::Number)
+                }
+                "input" | "textarea" => Some(CompiledBindingKind::Text),
                 "slider" | "progress" => Some(CompiledBindingKind::Number),
                 _ => None,
             },
@@ -124,6 +127,8 @@ impl CompiledBindingTarget {
 pub struct CompiledBindingSurface<'a> {
     /// The element's authored tag.
     pub tag: &'a str,
+    /// The authored input variant, when this is a field.
+    pub input_type: Option<&'a str>,
     /// The selection the element's authored `selection-mode` declares.
     pub selection_mode: UiSelectionMode,
 }

@@ -105,7 +105,7 @@ impl Scrolling {
         };
         let stepped_control = matches!(
             control_kind(state.view(), focused),
-            Some(ControlKind::Slider | ControlKind::Radio)
+            Some(ControlKind::Slider | ControlKind::Radio | ControlKind::TextInput)
         ) && !state.is_disabled(focused);
         if !stepped_control {
             self.moved.extend(scroll::step(state, focused, op));

@@ -30,6 +30,7 @@ include!("selection_fragment.rs");
 include!("text_input_clipboard.rs");
 include!("text_input_undo.rs");
 include!("text_input_ime.rs");
+include!("text_input_variants.rs");
 include!("scrolling.rs");
 include!("scrollbars.rs");
 include!("scroll_anchoring.rs");

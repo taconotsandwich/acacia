@@ -171,6 +171,9 @@ impl UiElementDescription {
     /// authored `selection-mode` declares.
     pub fn binding_surface(&self) -> CompiledBindingSurface<'_> {
         CompiledBindingSurface {
+            input_type: self
+                .attribute("type")
+                .map(|attribute| attribute.value.as_str()),
             tag: &self.tag,
             selection_mode: UiSelectionMode::from_authored(
                 self.attribute(SELECTION_MODE_ATTRIBUTE)

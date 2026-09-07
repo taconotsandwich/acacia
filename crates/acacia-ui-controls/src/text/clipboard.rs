@@ -15,6 +15,10 @@ pub struct TextFieldPolicy {
     /// The value is a secret and never leaves the field. A secret can still be
     /// replaced by a paste; what is refused is handing the old one out.
     pub secret: bool,
+    /// Preserve line breaks and navigate between lines.
+    pub multiline: bool,
+    /// Accept only finite decimal numbers and incomplete numeric drafts.
+    pub numeric: bool,
 }
 
 /// One clipboard exchange asked of a field.
@@ -65,18 +69,24 @@ pub fn apply_clipboard_action(
             };
             let mut edited = text.to_owned();
             edited.replace_range(range.clone(), "");
+            if policy.numeric && !super::numeric_draft(&edited) {
+                return ClipboardEdit::default();
+            }
             ClipboardEdit {
                 copied: Some(copied),
                 edited: Some((edited, TextSelection::collapsed(range.start))),
             }
         }
         ClipboardAction::Paste(pasted) => {
-            let accepted = accepted_paste(pasted);
+            let accepted = super::accepted_input(pasted, policy.multiline, true);
             if policy.read_only || accepted.is_empty() {
                 return ClipboardEdit::default();
             }
             let mut edited = text.to_owned();
             edited.replace_range(range.clone(), &accepted);
+            if policy.numeric && !super::numeric_draft(&edited) {
+                return ClipboardEdit::default();
+            }
             ClipboardEdit {
                 copied: None,
                 edited: Some((

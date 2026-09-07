@@ -22,8 +22,9 @@ pub use slider::{
     StepOp,
 };
 pub use text::{
-    accepted_paste, apply_clipboard_action, apply_text_edit, clamp_grapheme_boundary,
-    placeholder_display, ClipboardAction, ClipboardEdit, HistoryStep, TextComposition,
-    TextEditHistory, TextEditKeys, TextEditKind, TextEditSnapshot, TextFieldChange, TextFieldOp,
-    TextFieldPolicy, TextFieldState, TextSelection, TEXT_UNDO_DEPTH,
+    accepted_paste, apply_clipboard_action, apply_text_edit, clamp_grapheme_boundary, mask_text,
+    masked_offset, numeric_draft, placeholder_display, unmasked_offset, ClipboardAction,
+    ClipboardEdit, HistoryStep, TextComposition, TextEditHistory, TextEditKeys, TextEditKind,
+    TextEditSnapshot, TextFieldChange, TextFieldOp, TextFieldPolicy, TextFieldState, TextSelection,
+    TEXT_UNDO_DEPTH,
 };

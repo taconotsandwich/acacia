@@ -31,7 +31,13 @@ impl DocumentBuilder<'_> {
             .iter()
             .find(|(name, _)| name == SELECTION_MODE_ATTRIBUTE)
             .map(|(_, value)| self.substitute(value, range));
+        let input_type = element
+            .attributes
+            .iter()
+            .find(|(name, _)| name == "type")
+            .map(|(_, value)| self.substitute(value, range));
         let surface = CompiledBindingSurface {
+            input_type: input_type.as_deref(),
             tag: &element.tag,
             selection_mode: UiSelectionMode::from_authored(declared_mode.as_deref()),
         };

@@ -503,7 +503,14 @@ fn reshape_control_display_text(state: &mut MountedUiInstance, font_system: &mut
             continue;
         };
         let box_width = state.layout_tree.layout(taffy_id).width;
-        let style = state.style(control);
+        let mut field_style = state.style(control).clone();
+        field_style.white_space =
+            if crate::systems::controls::field_variant::is_multiline(state.view(), control) {
+                acacia_ui_style::WhiteSpace::PreWrap
+            } else {
+                acacia_ui_style::WhiteSpace::Pre
+            };
+        let style = &field_style;
         let final_width = shaping_width(style, box_width);
         // A control is the block container of the text it derives, so it states
         // its own `text-overflow` rather than reading a parent's.

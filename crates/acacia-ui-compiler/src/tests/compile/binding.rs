@@ -22,6 +22,18 @@ fn kind(markup: &str) -> CompiledBindingKind {
 }
 
 #[test]
+fn a_numeric_field_value_is_a_number_and_multiline_values_are_text() {
+    assert_eq!(
+        kind(r#"<input type="number" data-bind-value="quantity">"#),
+        CompiledBindingKind::Number
+    );
+    assert_eq!(
+        kind(r#"<textarea data-bind-value="message"></textarea>"#),
+        CompiledBindingKind::Text
+    );
+}
+
+#[test]
 fn a_text_binding_needs_an_unambiguous_slot() {
     let document =
         body(r#"<label data-bind-text="score">0</label>"#).expect("a text slot binding compiles");

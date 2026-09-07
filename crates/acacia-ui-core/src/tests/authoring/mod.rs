@@ -19,6 +19,7 @@ fn the_control_elements_the_control_surface_owns_are_authorable() {
     for control in [
         "button",
         "input",
+        "textarea",
         "toggle",
         "slider",
         "radio",

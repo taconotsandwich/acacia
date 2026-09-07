@@ -196,6 +196,7 @@ entry 7fc617e2-6c3e-5c3a-9d34-e9825d828db7 keyword line-through acacia-ui-style.
 entry 80b2967c-7c74-5c0a-83e9-b4cf3dc2945e property object-fit acacia-ui-style.property.object-fit coverage=ui_style_cascade
 entry 8106261c-8a44-5693-94eb-8a8cb994876d selector child acacia-ui-style.selector.child coverage=ui_style_selectors
 entry 81d64383-a248-5f06-9920-25b1b1e2aa01 property background-image acacia-ui-style.property.background-image coverage=ui_style_cascade
+entry 8225e02b-cd3a-5ad5-87be-6ecfab20e41b element textarea acacia-ui-core.element.textarea coverage=ui_controls
 entry 82cc36a1-70ee-5389-84b6-c8cb995fa061 attribute data-bind-selected-index acacia-ui-core.attribute.data-bind-selected-index coverage=ui_bindings
 entry 83452fb9-7351-56ba-ae26-fe147673f83b keyword wait acacia-ui-style.keyword.wait coverage=ui_style_cascade
 entry 83e245a0-4e4b-5810-9b5a-1cf5ed11a4c3 shorthand overscroll-behavior acacia-ui-style.shorthand.overscroll-behavior coverage=ui_style_cascade

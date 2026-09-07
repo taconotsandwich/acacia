@@ -69,6 +69,7 @@ const TEXT_ELEMENTS: &[&str] = &["label", "p", "h1", "h2", "h3", "strong", "em"]
 const CONTROL_ELEMENTS: &[&str] = &[
     "button",
     "input",
+    "textarea",
     "toggle",
     "slider",
     "radio",

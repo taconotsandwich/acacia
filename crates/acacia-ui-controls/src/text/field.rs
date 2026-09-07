@@ -222,6 +222,7 @@ impl TextFieldState {
             TextFieldOp::Keys(keys) => self.keys(value, policy, keys),
             TextFieldOp::Commit(text) => self.commit_text(value, policy, text),
             TextFieldOp::Clipboard(action) => self.clipboard(value, policy, action),
+            TextFieldOp::History(_) if policy.read_only => TextFieldChange::default(),
             TextFieldOp::History(step) => self.step(value, step),
             TextFieldOp::Place {
                 offset,

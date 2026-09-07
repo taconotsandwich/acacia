@@ -167,6 +167,9 @@ impl<'a> MountedDom<'a> {
             if let Some(text) = self.nodes[idx as usize].text.as_deref() {
                 return Some(text.to_owned());
             }
+            if self.node(idx).tag == "input" {
+                return self.value(idx, "value").map(str::to_owned);
+            }
         }
         let mut content = String::new();
         let mut found = false;
@@ -433,6 +436,7 @@ impl MountedUiInstance {
         if was_empty != value.is_empty() {
             self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
         }
+        crate::systems::controls::field_variant::accept_number(self, element, value);
         Ok(true)
     }
 

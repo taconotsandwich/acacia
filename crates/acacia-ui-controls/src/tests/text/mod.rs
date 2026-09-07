@@ -443,3 +443,4 @@ fn placeholder_returns_the_authored_text_unedited() {
     let authored = "  spaced  hint  ";
     assert_eq!(placeholder_display(authored, "", ""), Some(authored));
 }
+mod variant;

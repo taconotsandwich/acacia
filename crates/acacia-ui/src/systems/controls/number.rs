@@ -12,8 +12,9 @@ fn parse_value_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> 
 /// to match the C# `Slider` control. A `max` below `min` collapses to a
 /// zero-width range.
 pub(crate) fn control_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
-    let min = parse_value_f32(view, idx, "min", 0.0);
-    let max = parse_value_f32(view, idx, "max", 1.0);
+    let field = super::field_variant::is_numeric(view, idx);
+    let min = parse_value_f32(view, idx, "min", if field { -f32::MAX } else { 0.0 });
+    let max = parse_value_f32(view, idx, "max", if field { f32::MAX } else { 1.0 });
     acacia_ui_controls::normalize(min, max)
 }
 
@@ -21,7 +22,17 @@ pub(crate) fn control_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
 /// `value` reads as `min`.
 pub(crate) fn control_value(view: MountedDom<'_>, idx: u32) -> f32 {
     let (min, max) = control_range(view, idx);
-    parse_value_f32(view, idx, "value", min).clamp(min, max)
+    parse_value_f32(
+        view,
+        idx,
+        "value",
+        if super::field_variant::is_numeric(view, idx) {
+            0.0
+        } else {
+            min
+        },
+    )
+    .clamp(min, max)
 }
 
 /// The slider's fill fraction in `0.0..=1.0`.
@@ -39,7 +50,16 @@ pub(crate) fn slider_fraction(view: MountedDom<'_>, idx: u32) -> f32 {
 /// frame the pointer is held still.
 fn write_control_value(state: &mut MountedUiInstance, idx: u32, value: f32) -> Option<f32> {
     let formatted = acacia_ui_controls::format_canonical(value);
-    if !state.set_value_at(idx, "value", &formatted) {
+    let mut changed = state.set_value_at(idx, "value", &formatted);
+    if super::field_variant::is_numeric(state.view(), idx) {
+        let text_changed = state.write_text_at(idx, &formatted).unwrap_or(false);
+        if text_changed {
+            state.text_field_mut(idx).seat_after(&formatted);
+            state.text_field_mut(idx).seal();
+        }
+        changed |= text_changed;
+    }
+    if !changed {
         return None;
     }
     state.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
@@ -70,6 +90,9 @@ pub(crate) fn set_control_value(
     idx: u32,
     value: f32,
 ) -> Option<f32> {
+    if !value.is_finite() {
+        return None;
+    }
     let (min, max) = control_range(state.view(), idx);
     write_control_value(state, idx, value.clamp(min, max))
 }

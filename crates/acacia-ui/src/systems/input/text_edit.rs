@@ -71,6 +71,7 @@ pub(super) fn edit(
 /// stepped back through survives, because a field focused again is the same
 /// field.
 pub(super) fn blur_field(state: &mut MountedUiInstance, control: u32) {
+    controls::field_variant::finish_number(state, control);
     let Some(field) = state.text_fields.get_mut(&control) else {
         return;
     };
@@ -203,7 +204,7 @@ pub(super) fn apply_text_input_frame(
     focused: u32,
     events: &[TextInputEvent],
     composition: &PlatformComposition,
-    keys: TextEditKeys,
+    mut keys: TextEditKeys,
 ) -> Option<String> {
     let before = state.direct_text_content(focused);
     // A frame that opens a composition is not also a frame of editing keys: the
@@ -214,6 +215,21 @@ pub(super) fn apply_text_input_frame(
         .is_some_and(TextFieldState::is_composing)
         || !composition.preedit.is_empty();
     if !composing {
+        if controls::field_variant::is_multiline(state.view(), focused) && (keys.up || keys.down) {
+            if let Some(hit) = controls::vertical_text_hit(state, focused, keys.down) {
+                apply_op(
+                    state,
+                    focused,
+                    TextFieldOp::Place {
+                        offset: hit.offset,
+                        affinity: hit.affinity,
+                        extend: keys.extend,
+                    },
+                );
+                keys.up = false;
+                keys.down = false;
+            }
+        }
         apply_op(state, focused, TextFieldOp::Keys(keys));
     }
 

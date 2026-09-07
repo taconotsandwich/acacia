@@ -349,6 +349,8 @@ pub(super) fn read_keyboard_frame(world: &acacia_ecs::World) -> Option<KeyboardF
             delete: key_down("Keyboard/Delete"),
             left: key_down("Keyboard/ArrowLeft"),
             right: key_down("Keyboard/ArrowRight"),
+            up: key_down("Keyboard/ArrowUp"),
+            down: key_down("Keyboard/ArrowDown"),
             home: key_down("Keyboard/Home"),
             end: key_down("Keyboard/End"),
             // Held shift turns navigation into selection rather than firing an

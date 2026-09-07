@@ -25,6 +25,7 @@ fn numeric_of(
     let node = element_of(state, element)?;
     if control_kind(state.view(), node) != Some(ControlKind::Slider)
         && !progress::is_progress(state.view(), node)
+        && !crate::systems::controls::field_variant::is_numeric(state.view(), node)
     {
         return Err(refusal);
     }
@@ -83,7 +84,7 @@ pub fn set_presentation_number(
     value: f64,
 ) -> Result<bool, UiCommandError> {
     let node = numeric_of(state, element, UiCommandError::PropertyNotWritable)?;
-    if !value.is_finite() {
+    if !value.is_finite() || !(value as f32).is_finite() {
         return Err(UiCommandError::WrongValueKind);
     }
     Ok(set_control_value(state, node, value as f32).is_some())

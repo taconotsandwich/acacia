@@ -148,9 +148,10 @@ pub(super) fn paint_node_cached(
     let node = view.node(idx);
     // The text a preedit stands over is not on screen at all: the field paints
     // the composed display in its place, so its own text child paints nothing.
-    if focused_field.is_some_and(TextFieldState::is_composing)
-        && node.is_text()
-        && node.parent == focused_node
+    if node.is_text()
+        && node
+            .parent
+            .is_some_and(|parent| crate::systems::controls::is_text_input(view, parent))
     {
         return;
     }
@@ -182,20 +183,32 @@ pub(super) fn paint_node_cached(
     // A preedit displays in place of the range the field has selected, so the
     // offsets an input method reports inside it start where that range does.
     let composed_from = selection.range().start;
-    let control_caret = active_composition.map_or_else(
+    let mut control_caret = active_composition.map_or_else(
         || selection.caret(),
         |active| active.display_caret(composed_from),
     );
     // The committed text a preedit stands over is not displayed at all, so a
     // composing field highlights the clause the input method has selected
     // inside its own preedit instead, and paints the composition's caret.
-    let control_selection = match active_composition {
+    let mut control_selection = match active_composition {
         Some(active) => active
             .display_clause(composed_from)
             .unwrap_or(control_caret..control_caret),
         None => selection.range(),
     };
-    let composition_range = active_composition.map(|active| active.display_range(composed_from));
+    let mut composition_range =
+        active_composition.map(|active| active.display_range(composed_from));
+    if crate::systems::controls::field_variant::is_password(view, idx) {
+        let committed = view.direct_text_content(idx).unwrap_or_default();
+        let source = active_composition.map_or_else(
+            || committed.clone(),
+            |active| active.display_text(&committed, selection.range()),
+        );
+        let mapped = |offset| acacia_ui_controls::masked_offset(&source, offset);
+        control_caret = mapped(control_caret);
+        control_selection = mapped(control_selection.start)..mapped(control_selection.end);
+        composition_range = composition_range.map(|range| mapped(range.start)..mapped(range.end));
+    }
     // A `::selection` rule that declared a colour makes the selected run a
     // second run of text with a colour of its own. A rule that declared none
     // leaves one run, because the selected glyphs are already the right

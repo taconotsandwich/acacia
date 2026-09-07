@@ -5,7 +5,11 @@ mod clipboard;
 mod field;
 mod history;
 mod selection;
+mod variant;
 mod words;
+
+use variant::{accepted_input, line_end, line_start, vertical_offset};
+pub use variant::{mask_text, masked_offset, numeric_draft, unmasked_offset};
 
 pub use clipboard::{
     accepted_paste, apply_clipboard_action, ClipboardAction, ClipboardEdit, TextFieldPolicy,
@@ -24,6 +28,8 @@ pub struct TextEditKeys {
     pub delete: bool,
     pub left: bool,
     pub right: bool,
+    pub up: bool,
+    pub down: bool,
     pub home: bool,
     pub end: bool,
     /// Whether the navigation keys extend the selection instead of collapsing
@@ -38,7 +44,14 @@ impl TextEditKeys {
     /// Whether any edit key fired this frame. `extend` and `word` are modifiers
     /// on the others, so holding shift or control alone edits nothing.
     pub fn any(&self) -> bool {
-        self.backspace || self.delete || self.left || self.right || self.home || self.end
+        self.backspace
+            || self.delete
+            || self.left
+            || self.right
+            || self.up
+            || self.down
+            || self.home
+            || self.end
     }
 }
 
@@ -62,14 +75,32 @@ pub fn apply_text_edit(
     keys: TextEditKeys,
     policy: TextFieldPolicy,
 ) -> (String, TextSelection) {
+    let original = (text.to_owned(), selection.clamped(text));
     let mut text = text.to_owned();
     let mut selection = selection.clamped(&text);
 
     if keys.home {
-        selection.place(0, TextAffinity::Downstream, keys.extend);
+        let at = if policy.multiline && !keys.word {
+            line_start(&text, selection.caret())
+        } else {
+            0
+        };
+        selection.place(at, TextAffinity::Downstream, keys.extend);
     }
     if keys.end {
-        selection.place(text.len(), TextAffinity::Downstream, keys.extend);
+        let at = if policy.multiline && !keys.word {
+            line_end(&text, selection.caret())
+        } else {
+            text.len()
+        };
+        selection.place(at, TextAffinity::Downstream, keys.extend);
+    }
+    if policy.multiline && (keys.up || keys.down) {
+        selection.place(
+            vertical_offset(&text, selection.caret(), keys.down),
+            TextAffinity::Downstream,
+            keys.extend,
+        );
     }
     if keys.left {
         // A plain arrow collapses a range to the edge it points at rather than
@@ -117,14 +148,18 @@ pub fn apply_text_edit(
         selection = delete_range(&mut text, range);
     }
 
-    let committed: String = typed.chars().filter(|ch| !ch.is_control()).collect();
+    let committed = accepted_input(typed, policy.multiline, false);
     if !committed.is_empty() && !policy.read_only {
         let range = selection.range();
         text.replace_range(range.clone(), &committed);
         selection = TextSelection::collapsed(range.start + committed.len());
     }
 
-    (text, selection)
+    if policy.numeric && !numeric_draft(&text) {
+        original
+    } else {
+        (text, selection)
+    }
 }
 
 /// Cut `range` out of `text` and leave a caret where it was, or leave both

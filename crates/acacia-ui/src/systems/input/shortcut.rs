@@ -96,9 +96,19 @@ fn answered_by_focus(state: &MountedUiInstance, keyboard: &KeyboardFrame) -> boo
     match control_kind(view, focused) {
         Some(ControlKind::TextInput) => {
             !keyboard.text_events.is_empty()
+                || (keyboard.modifiers.contains(UiActionModifiers::CONTROL)
+                    && keyboard
+                        .chords
+                        .iter()
+                        .any(|key| key.eq_ignore_ascii_case("A")))
                 || keyboard.edit_keys.any()
                 || keyboard.clipboard.is_some()
                 || keyboard.history.is_some()
+                || keyboard.chords.iter().any(|key| {
+                    key.eq_ignore_ascii_case("Enter")
+                        || (key.eq_ignore_ascii_case("Escape")
+                            && controls::field_variant::is_search(view, focused))
+                })
         }
         Some(ControlKind::Slider | ControlKind::Radio) => keyboard.slider_step.is_some(),
         _ => false,

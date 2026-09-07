@@ -1,9 +1,7 @@
 use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerType};
 
 use super::frame::{read_pointer_frames, window_holds_keyboard_focus, KeyboardFrame, RoutedFrame};
-use super::publish::{
-    invoke, pointer_facts, push_focus_change, push_number_changed, push_text_changed,
-};
+use super::publish::{invoke, pointer_facts, push_focus_change, push_number_changed};
 use super::reduce;
 use super::scrolling::Scrolling;
 use super::system::WindowAnswer;
@@ -80,6 +78,7 @@ pub(super) fn route_window(
         // canvas's, so both are read from the window's canvases at once.
         let popups = popup::stack(&store, canvases);
         let mut presses = popup::PressWitness::default();
+        let mut field_escape_consumed = false;
 
         for &entity in canvases {
             let Some(state) = store.get_mut(entity) else {
@@ -306,6 +305,20 @@ pub(super) fn route_window(
                 }
             }
 
+            if pointer.down == Some(UiPointerButton::Primary) {
+                if let (Some(target), Some(position)) = (hovered_node, canvas_position) {
+                    super::field_input::pointer_clear(
+                        state,
+                        target,
+                        position,
+                        stream.as_deref_mut(),
+                        entity,
+                        window,
+                        modifiers,
+                    );
+                }
+            }
+
             // Native slider drag: while the pointer is held after pressing on (or
             // within) a slider, track the pointer across the rail. Because a press
             // frame is also a held frame, this covers click-on-track too.
@@ -432,41 +445,16 @@ pub(super) fn route_window(
                     == Some(ControlKind::TextInput)
                     && !state.is_disabled(focused);
                 if is_editable {
-                    let changed = text_edit::apply_text_input_frame(
+                    field_escape_consumed |= super::field_input::keyboard(
                         state,
                         focused,
-                        &keyboard.text_events,
-                        &keyboard.composition,
-                        keyboard.edit_keys,
-                    );
-                    let source = UiActionSource::new(state, focused);
-                    if let (Some(text), Some(stream)) = (changed, stream.as_deref_mut()) {
-                        push_text_changed(stream, entity, source, window, modifiers, &text);
-                    }
-                    // Copy, cut and paste. The answer to a paste arrives on some
-                    // later frame, so this also delivers the one this field has
-                    // been waiting for.
-                    let pasted = apply_clipboard_frame(
-                        state,
-                        focused,
+                        keyboard,
+                        stream.as_deref_mut(),
+                        entity,
                         window,
-                        keyboard.clipboard,
                         input_frames.as_deref_mut(),
                         window_commands.as_deref_mut(),
                     );
-                    let source = UiActionSource::new(state, focused);
-                    if let (Some(text), Some(stream)) = (pasted, stream.as_deref_mut()) {
-                        push_text_changed(stream, entity, source, window, modifiers, &text);
-                    }
-                    // Undo and redo: one transaction per press, taken from the
-                    // control's own bounded history.
-                    let stepped = keyboard.history.and_then(|step| {
-                        text_edit::edit(state, focused, TextFieldOp::History(step))
-                    });
-                    let source = UiActionSource::new(state, focused);
-                    if let (Some(text), Some(stream)) = (stepped, stream.as_deref_mut()) {
-                        push_text_changed(stream, entity, source, window, modifiers, &text);
-                    }
                 }
             }
 
@@ -590,7 +578,7 @@ pub(super) fn route_window(
             &popups,
             &presses,
             keyboard,
-            takes_keys,
+            takes_keys && !field_escape_consumed,
         );
     }
 

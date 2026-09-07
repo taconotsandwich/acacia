@@ -65,6 +65,9 @@ pub(super) fn invoke(
     modifiers: UiActionModifiers,
     target: u32,
 ) {
+    if control_kind(state.view(), target) == Some(ControlKind::TextInput) {
+        return;
+    }
     // The authored `data-action` name is the semantic command an invocation
     // stands for. It is published as its own action, so a consumer reads the
     // command it subscribed to rather than re-deriving it from the pointer.

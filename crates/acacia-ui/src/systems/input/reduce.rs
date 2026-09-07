@@ -140,9 +140,17 @@ pub(crate) fn replace_text(
         return None;
     }
     text_edit::clear_text_composition(state, control);
-    if state.write_text_at(control, text).is_err() {
-        return None;
+    text_edit::apply_op(state, control, TextFieldOp::SelectAll);
+    if text.is_empty() {
+        text_edit::edit(
+            state,
+            control,
+            TextFieldOp::Keys(TextEditKeys {
+                delete: true,
+                ..TextEditKeys::default()
+            }),
+        )
+    } else {
+        text_edit::edit(state, control, TextFieldOp::Commit(text))
     }
-    state.text_field_mut(control).seat_after(text);
-    Some(text.to_owned())
 }
