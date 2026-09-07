@@ -55,9 +55,10 @@ pub use config::{AudioConfig, BusConfig};
 pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam};
 pub use error::AudioError;
 pub use event::{
-    blend, ActiveSnapshot, AudioEventDefinition, Automation, AutomationTarget, BlendedMix,
-    BuiltinParameter, BusVolumeMix, EffectParamMix, Instrument, Marker, ParameterDefinition,
-    ParameterFlags, ParameterKind, Region, SelectionMode, SnapshotData, StealingMode, Timeline,
+    blend, ActiveSnapshot, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice,
+    Automation, AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, EffectParamMix,
+    EventInstance, EventState, Instrument, Marker, ParameterDefinition, ParameterFlags,
+    ParameterKind, Region, SelectionMode, SnapshotData, StealingMode, Timeline,
 };
 pub use mixer::{
     ActiveVoice, AudioDiagnosticsSnapshot, AudioMixer, Bus, MixerEngine, RenderLimits,

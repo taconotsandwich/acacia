@@ -273,6 +273,14 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     spatial_systems::ensure_resources(app);
 
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
+        if app.world.get_resource::<crate::AudioEvents>().is_none() {
+            app.add_resource(crate::AudioEvents::default());
+        }
+        app.add_event::<crate::AudioNotice>();
+        app.add_system(
+            acacia_ecs::Phase::Update,
+            crate::event::systems::audio_event_update,
+        );
         #[cfg(target_arch = "wasm32")]
         app.add_system(acacia_ecs::Phase::EarlyUpdate, audio_stream_pump);
         app.add_system(
@@ -511,6 +519,9 @@ fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRuntimeHandles {
 /// bookkeeping. Intended for editor play-mode teardown, where the process
 /// mixer outlives the schedule that created the voices.
 pub fn stop_active_audio_voices(world: &mut acacia_ecs::World) -> usize {
+    if let Some(events) = world.get_resource_mut::<crate::AudioEvents>() {
+        let _ = events.stop_all(Fade::NONE);
+    }
     let mut attempted = HashSet::new();
     let mut stopped = HashSet::new();
 

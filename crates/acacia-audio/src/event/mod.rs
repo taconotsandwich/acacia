@@ -3,11 +3,23 @@
 //! enters this crate.
 
 pub mod automation;
+mod automation_runtime;
 pub mod definition;
+pub mod instance;
 pub mod instrument;
+pub mod notices;
 pub mod parameter;
+mod parameter_value;
+mod parameters;
+pub mod runtime;
+mod selection;
 pub mod snapshot;
+pub(crate) mod systems;
 pub mod timeline;
+mod update;
+pub use instance::{AudioEventId, EventInstance, EventState};
+pub use notices::AudioNotice;
+pub use runtime::AudioEvents;
 
 pub use automation::{Automation, AutomationTarget};
 pub use definition::{AudioEventDefinition, AudioEventLoader, StealingMode};

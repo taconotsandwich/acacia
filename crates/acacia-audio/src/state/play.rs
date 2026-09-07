@@ -302,6 +302,41 @@ impl AudioState {
             .map_or(VoiceState::Inactive, |voice| voice.state)
     }
 
+    pub fn set_placement(
+        &mut self,
+        voice_id: VoiceId,
+        placement: Placement,
+    ) -> Result<(), AudioError> {
+        let (position, source) = placement_details(Some(placement));
+        let voice = self.find_voice(voice_id).ok_or(AudioError::NoVoiceSlot)?;
+        let position = position.unwrap_or(Vec3::ZERO);
+        self.send_control(AudioCommand::SetVoiceSpatial {
+            voice_id,
+            spatial: SpatialParams {
+                position,
+                velocity: Vec3::ZERO,
+                min_distance: voice.min_distance,
+                max_distance: voice.max_distance,
+                attenuation_model: voice.attenuation_model.clone(),
+                ..Default::default()
+            },
+        })?;
+        self.tracked_audio_sources.retain(|_, voices| {
+            voices.retain(|id| *id != voice_id);
+            !voices.is_empty()
+        });
+        if let Some(source) = source {
+            self.tracked_audio_sources
+                .entry(source)
+                .or_default()
+                .push(voice_id);
+        }
+        if let Some(voice) = self.find_voice_mut(voice_id) {
+            voice.position = position;
+        }
+        Ok(())
+    }
+
     #[cfg(feature = "ffi")]
     pub(crate) fn has_voice(&self, voice_id: VoiceId) -> bool {
         self.voice_state(voice_id) != VoiceState::Inactive

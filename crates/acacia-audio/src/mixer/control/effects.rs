@@ -82,6 +82,13 @@ impl AudioMixer {
     pub fn sends(&self) -> impl Iterator<Item = &BusSend> {
         self.layout.sends.iter().flatten()
     }
+    pub fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, SendTap)> {
+        let source = self.layout.index(source)? as u16;
+        let target = self.layout.index(target)? as u16;
+        self.sends()
+            .find(|send| send.source == source && send.target == target)
+            .map(|send| (send.level, send.tap))
+    }
     pub fn sidechain(&self, bus: BusId) -> Option<SidechainDuck> {
         self.layout
             .index(bus)
