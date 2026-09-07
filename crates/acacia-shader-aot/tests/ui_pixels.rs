@@ -5,6 +5,80 @@ use acacia_ui_paint::{UiFilterOp, UiLayerEffect};
 use ui_pixels::{assert_pixel, render, scene};
 
 #[test]
+fn production_ui_effects_and_clips_match_on_camera_and_world_canvases() {
+    use acacia_ui_paint::clip::{ClipId, ClipShape};
+    use ui_pixels::{render_in, CanvasMode};
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for mode in [
+        CanvasMode::Overlay,
+        CanvasMode::Camera { screen_rect: None },
+        CanvasMode::World {
+            projection: glam::Mat4::IDENTITY,
+            depth_test: true,
+        },
+    ] {
+        let mut list = scene(&[
+            UiLayerEffect::None,
+            UiLayerEffect::Filter(vec![UiFilterOp::Opacity(0.5)]),
+        ]);
+        list.batches[0].clip = list.clips.push_shape(
+            ClipId::ROOT,
+            ClipShape::Ellipse {
+                center: [28.0; 2],
+                radii: [12.0; 2],
+            },
+        );
+        let pixels = render_in(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm, mode);
+        assert_pixel(&pixels, [17, 17], [0, 0, 0, 255], 1);
+        assert_pixel(&pixels, [28, 28], [128, 0, 0, 255], 2);
+        assert_pixel(&pixels, [4, 4], [0, 0, 0, 255], 1);
+    }
+}
+
+#[test]
+fn production_ui_layers_follow_viewports_and_world_projection_with_scene_depth() {
+    use ui_pixels::{render_in, CanvasMode};
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let format = acacia_gpu::TextureFormat::Rgba8Unorm;
+    let effects = [
+        UiLayerEffect::None,
+        UiLayerEffect::Filter(vec![UiFilterOp::Opacity(0.5)]),
+    ];
+    let camera = render_in(
+        &gpu,
+        scene(&effects),
+        format,
+        CanvasMode::Camera {
+            screen_rect: Some([24, 24, 32, 32]),
+        },
+    );
+    assert_pixel(&camera, [36, 36], [128, 0, 0, 255], 2);
+    assert_pixel(&camera, [24, 24], [0, 0, 0, 255], 1);
+    for (z, depth_test, expected) in [(0.1, true, 128), (0.5, true, 0), (0.5, false, 128)] {
+        let projection = glam::Mat4::from_scale_rotation_translation(
+            glam::Vec3::new(0.5, 0.5, 1.0),
+            glam::Quat::IDENTITY,
+            glam::Vec3::new(0.25, -0.25, z),
+        );
+        let pixels = render_in(
+            &gpu,
+            scene(&effects),
+            format,
+            CanvasMode::World {
+                projection,
+                depth_test,
+            },
+        );
+        assert_pixel(&pixels, [36, 36], [expected, 0, 0, 255], 2);
+        assert_pixel(&pixels, [24, 24], [0, 0, 0, 255], 1);
+    }
+}
+
+#[test]
 fn production_ui_stencil_intersects_shapes_without_polygon_or_depth_caps() {
     use acacia_ui_paint::clip::{ClipId, ClipShape};
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {

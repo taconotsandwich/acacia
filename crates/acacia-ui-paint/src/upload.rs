@@ -139,7 +139,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     // The layer plan is worked out here and again when the render graph is
     // built, from the same draw list, so the slots a layer is given and the
     // buffer they are written into are sized from one calculation.
-    let layer_plans = ui_overlay_layer_plans(world);
+    let layer_plans = ui_frame_layer_plans(world);
     let view_matrix_count = ui_layer_view_end(&layer_plans, ui_canvas_view_matrix_count(world));
     let composite_count = layer_plans.len() * crate::layer::UNIFORMS_PER_LAYER;
 
@@ -328,20 +328,27 @@ pub(crate) fn ui_canvas_view_matrix_count(world: &World) -> usize {
     count as usize
 }
 
-/// Every isolated layer the overlay feature gives a surface to.
+/// Every isolated layer in the frame, across all canvas modes.
 ///
 /// This is the one place the plan is made. The upload system sizes buffers from
 /// it and the render graph builds passes from it, and both call this rather
 /// than deciding for themselves which layers are isolated.
-pub(crate) fn ui_overlay_layer_plans(world: &World) -> Vec<crate::layer::UiLayerPlan> {
+pub(crate) fn ui_frame_layer_plans(world: &World) -> Vec<crate::layer::UiLayerPlan> {
     let first_view_slot = ui_canvas_view_matrix_count(world);
-    let (Some(draw_list), Some(overlay)) = (
-        world.get_resource::<UiDrawList>(),
-        world.get_resource::<UiOverlayDrawList>(),
-    ) else {
+    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
         return Vec::new();
     };
-    crate::layer::ui_layer_plans(&draw_list, &overlay.entries, first_view_slot)
+    let mut entries = Vec::new();
+    if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
+        entries.extend_from_slice(&list.entries);
+    }
+    if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
+        entries.extend_from_slice(&list.entries);
+    }
+    if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
+        entries.extend_from_slice(&list.entries);
+    }
+    crate::layer::ui_layer_plans(&draw_list, &entries, first_view_slot)
 }
 
 /// One past the last view matrix any of `entries` owns.

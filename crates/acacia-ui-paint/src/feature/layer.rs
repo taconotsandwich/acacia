@@ -37,9 +37,13 @@ pub(super) fn add_ui_layer_passes(
     format: acacia_gpu::api::TextureFormat,
     graph: &mut RenderGraph,
     plans: &Arc<Vec<UiLayerPlan>>,
+    entries: &[UiCanvasDrawEntry],
 ) {
     for index in (0..plans.len()).rev() {
         let plan = &plans[index];
+        if !entries.iter().any(|entry| entry.entity == plan.canvas) {
+            continue;
+        }
         let surface = ui_layer_surface_name(target, plan.layer);
         let (width, height) = plan.surface;
         let children: Vec<String> = plans
@@ -198,6 +202,7 @@ fn draw_ui_layer(
                     plans,
                     child,
                     &base,
+                    CompositeTarget::Stencil,
                 );
             }
         }
@@ -249,6 +254,12 @@ fn draw_ui_layer_blur(
 ///
 /// `base` is that parent's own view matrix, so the same call serves a layer
 /// landing on a canvas and a layer landing in another layer's surface.
+#[derive(Clone, Copy)]
+pub(super) enum CompositeTarget {
+    Stencil,
+    Depth { test: bool },
+}
+
 pub(super) fn composite_ui_layer(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     res: &acacia_render::context::RenderResources<'_>,
@@ -258,6 +269,7 @@ pub(super) fn composite_ui_layer(
     plans: &[UiLayerPlan],
     child: UiLayerId,
     base: &[f32; 16],
+    attachment: CompositeTarget,
 ) {
     let Some((slot, plan)) = ui_layer_plan(plans, child) else {
         return;
@@ -284,7 +296,11 @@ pub(super) fn composite_ui_layer(
     else {
         return;
     };
-    pass.set_pipeline(&pipeline_res.stencil.composite);
+    pass.set_pipeline(match attachment {
+        CompositeTarget::Stencil => &pipeline_res.stencil.composite,
+        CompositeTarget::Depth { test: true } => &pipeline_res.composite_depth_pipeline,
+        CompositeTarget::Depth { test: false } => &pipeline_res.composite_depth_always_pipeline,
+    });
     pass.set_bind_group(0, &bind_group, &[]);
     pass.draw(0..6, 0..1);
 }

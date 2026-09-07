@@ -28,7 +28,7 @@ use crate::layer::{
     UNIFORMS_PER_LAYER,
 };
 use crate::pipeline::UiPipelineRes;
-use crate::upload::ui_overlay_layer_plans;
+use crate::upload::ui_frame_layer_plans;
 mod stencil;
 use stencil::{batch_pipeline, UiStencilCut};
 
@@ -105,7 +105,7 @@ impl Resource for UiScreenCameraAuthoringPreview {}
 mod layer;
 mod render;
 
-use layer::{add_ui_layer_passes, composite_ui_layer};
+use layer::{add_ui_layer_passes, composite_ui_layer, CompositeTarget};
 use render::{
     current_render_window, entry_targets_render_window, projected_canvas_is_stable,
     record_transform_views, render_ui_batches, render_ui_entries,
@@ -200,11 +200,18 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
     // Worked out before the passes are added, and shared by all of them, so a
     // surface is written by the pass that owns it and read by the pass that
     // composites it -- never one without the other.
-    let plans = Arc::new(ui_overlay_layer_plans(world));
-    add_ui_layer_passes(target, format, graph, &plans);
+    let plans = Arc::new(ui_frame_layer_plans(world));
+    let entries = world
+        .get_resource::<UiOverlayDrawList>()
+        .map(|list| list.entries.clone())
+        .unwrap_or_default();
+    add_ui_layer_passes(target, format, graph, &plans, &entries);
     let top_level: Vec<String> = plans
         .iter()
-        .filter(|plan| plan.parent == UiLayerId::ROOT)
+        .filter(|plan| {
+            plan.parent == UiLayerId::ROOT
+                && entries.iter().any(|entry| entry.entity == plan.canvas)
+        })
         .map(|plan| layer::ui_layer_result_name(target, plan))
         .collect();
 
@@ -254,7 +261,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                 },
                 |entry| entry_targets_render_window(entry, render_window),
                 |_| false,
-                |pass, layer, base| {
+                |pass, layer, base, _| {
                     composite_ui_layer(
                         pass,
                         res,
@@ -264,6 +271,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                         &plans,
                         layer,
                         base,
+                        CompositeTarget::Stencil,
                     );
                 },
             );
@@ -308,11 +316,23 @@ impl RenderFeature for UiScreenCameraFeature {
             .unwrap_or_default()
             .ldr_format;
 
+        let plans = Arc::new(ui_frame_layer_plans(world));
+        let entries = world
+            .get_resource::<UiScreenCameraDrawList>()
+            .map(|list| list.entries.clone())
+            .unwrap_or_default();
+        add_ui_layer_passes("camera", ldr_format, graph, &plans, &entries);
         graph.add_pass("ui_screen_camera", |b| {
+            for plan in plans.iter().filter(|plan| {
+                plan.parent == UiLayerId::ROOT
+                    && entries.iter().any(|entry| entry.entity == plan.canvas)
+            }) {
+                b.read(&layer::ui_layer_result_name("camera", plan));
+            }
             b.read("ldr");
             b.read_depth("depth");
             b.write_color("ldr", ldr_format);
-            b.set_execute_with_world(move |ctx, world, _res| {
+            b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
                     return;
                 };
@@ -345,9 +365,7 @@ impl RenderFeature for UiScreenCameraFeature {
                         target_size,
                         depth_attachment: true,
                         stencil: false,
-                        // A camera canvas draws its layers in place: the
-                        // surfaces belong to the overlay graph.
-                        plans: &[],
+                        plans: &plans,
                     },
                     |entry| {
                         entry_targets_render_window(entry, render_window)
@@ -359,7 +377,19 @@ impl RenderFeature for UiScreenCameraFeature {
                             )
                     },
                     |entry| entry.depth_test,
-                    |_, _, _| {},
+                    |pass, layer, base, test| {
+                        composite_ui_layer(
+                            pass,
+                            res,
+                            &pipeline_res,
+                            &gpu_buffers,
+                            "camera",
+                            &plans,
+                            layer,
+                            base,
+                            CompositeTarget::Depth { test },
+                        );
+                    },
                 );
             });
         });
@@ -403,11 +433,23 @@ impl RenderFeature for UiWorldSpaceFeature {
             .unwrap_or_default()
             .ldr_format;
 
+        let plans = Arc::new(ui_frame_layer_plans(world));
+        let entries = world
+            .get_resource::<UiWorldSpaceDrawList>()
+            .map(|list| list.entries.clone())
+            .unwrap_or_default();
+        add_ui_layer_passes("world", ldr_format, graph, &plans, &entries);
         graph.add_pass("ui_world_space", |b| {
+            for plan in plans.iter().filter(|plan| {
+                plan.parent == UiLayerId::ROOT
+                    && entries.iter().any(|entry| entry.entity == plan.canvas)
+            }) {
+                b.read(&layer::ui_layer_result_name("world", plan));
+            }
             b.read("ldr");
             b.read_depth("depth");
             b.write_color("ldr", ldr_format);
-            b.set_execute_with_world(move |ctx, world, _res| {
+            b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
                     return;
                 };
@@ -458,28 +500,58 @@ impl RenderFeature for UiWorldSpaceFeature {
                         view_index,
                         &matrix_cols,
                     );
-                    render_ui_batches(
-                        pass,
-                        &draw_list.batches[start..end],
-                        UiBatchRenderInput {
-                            clips: &draw_list.clips,
-                            pipeline_res: &pipeline_res,
-                            gpu_buffers: &gpu_buffers,
-                            view_base: view_index,
-                            depth_test: entry.depth_test,
-                            depth_attachment: true,
-                            stencil: false,
-                            target_rect: Some([
-                                0,
-                                0,
-                                screen.width.max(1) as i32,
-                                screen.height.max(1) as i32,
-                            ]),
-                            render_target: Some([0, 0, screen.width.max(1), screen.height.max(1)]),
-                            layout_size: entry.layout_size,
-                            clip_origin: [0.0, 0.0],
-                        },
-                    );
+                    for step in ui_canvas_steps(&draw_list.layers, &plans, start..end) {
+                        match step {
+                            UiLayerStep::Composite(layer) => {
+                                pass.set_scissor_rect(
+                                    0,
+                                    0,
+                                    screen.width.max(1),
+                                    screen.height.max(1),
+                                );
+                                composite_ui_layer(
+                                    pass,
+                                    res,
+                                    &pipeline_res,
+                                    &gpu_buffers,
+                                    "world",
+                                    &plans,
+                                    layer,
+                                    &matrix_cols,
+                                    CompositeTarget::Depth {
+                                        test: entry.depth_test,
+                                    },
+                                );
+                            }
+                            UiLayerStep::Batches(range) => render_ui_batches(
+                                pass,
+                                &draw_list.batches[range],
+                                UiBatchRenderInput {
+                                    clips: &draw_list.clips,
+                                    pipeline_res: &pipeline_res,
+                                    gpu_buffers: &gpu_buffers,
+                                    view_base: view_index,
+                                    depth_test: entry.depth_test,
+                                    depth_attachment: true,
+                                    stencil: false,
+                                    target_rect: Some([
+                                        0,
+                                        0,
+                                        screen.width.max(1) as i32,
+                                        screen.height.max(1) as i32,
+                                    ]),
+                                    render_target: Some([
+                                        0,
+                                        0,
+                                        screen.width.max(1),
+                                        screen.height.max(1),
+                                    ]),
+                                    layout_size: entry.layout_size,
+                                    clip_origin: [0.0, 0.0],
+                                },
+                            ),
+                        }
+                    }
                 }
             });
         });

@@ -38,6 +38,8 @@ pub struct UiPipelineRes {
     /// Puts an isolated layer's surface back where the layer sat. The one
     /// pipeline that reads a graph resource rather than a UI buffer.
     pub composite_pipeline: acacia_gpu::api::RenderPipeline,
+    pub composite_depth_pipeline: acacia_gpu::api::RenderPipeline,
+    pub composite_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     /// Writes transparent black over a layer surface before the layer draws
     /// into it, which is the clear a graph attachment does not give it.
     pub layer_clear_pipeline: acacia_gpu::api::RenderPipeline,
@@ -459,6 +461,32 @@ impl UiPipelineRes {
             None,
             None,
         )?;
+        let composite_depth_pipeline = create_composite_pipeline(
+            gpu,
+            "ui_composite_depth",
+            &composite_pipeline_layout,
+            &composite_module,
+            ("vs_main", "fs_main"),
+            target_format,
+            Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::LessEqual,
+            )),
+        )?;
+        let composite_depth_always_pipeline = create_composite_pipeline(
+            gpu,
+            "ui_composite_depth_always",
+            &composite_pipeline_layout,
+            &composite_module,
+            ("vs_main", "fs_main"),
+            target_format,
+            Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+            Some(depth_state(
+                depth_format,
+                acacia_gpu::api::CompareFunction::Always,
+            )),
+        )?;
         // A blur step writes every pixel of the surface it is given, so it
         // replaces what is there rather than blending into it.
         let blur_pipeline = create_composite_pipeline(
@@ -532,6 +560,8 @@ impl UiPipelineRes {
             image_depth_always_pipeline,
             gradient_depth_always_pipeline,
             composite_pipeline,
+            composite_depth_pipeline,
+            composite_depth_always_pipeline,
             blur_pipeline,
             layer_clear_pipeline,
             stencil,

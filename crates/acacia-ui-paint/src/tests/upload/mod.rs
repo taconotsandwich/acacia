@@ -233,7 +233,7 @@ fn an_isolated_layer_is_given_slots_above_every_canvas() {
     world.insert_resource(world_space);
     world.insert_resource(draw_list);
 
-    let plans = ui_overlay_layer_plans(&world);
+    let plans = ui_frame_layer_plans(&world);
     assert_eq!(plans.len(), 1);
     assert_eq!(
         plans[0].view_base,

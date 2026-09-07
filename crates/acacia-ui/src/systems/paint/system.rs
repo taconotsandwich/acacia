@@ -48,6 +48,10 @@ pub fn ui_paint_system(world: &mut World) {
     for (entity, state) in store.iter_mut() {
         overlay_builder.begin_canvas();
         let batch_start = overlay_builder.batch_len();
+        let surface = state.render_mode != crate::canvas::RenderMode::ScreenSpaceOverlay;
+        if surface {
+            overlay_builder.push_layer(0.0, acacia_ui_paint::UiLayerEffect::None);
+        }
 
         let root = state.root();
         let focused_node = state.focused_node;
@@ -118,6 +122,9 @@ pub fn ui_paint_system(world: &mut World) {
             overlay_builder.set_transform(None);
             push_selection_highlight(&mut overlay_builder, rect, color, thickness);
             overlay_builder.flush();
+        }
+        if surface {
+            overlay_builder.pop_layer();
         }
         let batch_count = overlay_builder.batch_len() - batch_start;
         let layout_size = state

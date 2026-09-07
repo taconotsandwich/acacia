@@ -54,6 +54,7 @@ fn padded_extent(extent: u32) -> u32 {
 #[derive(Debug, Clone, PartialEq)]
 pub struct UiLayerPlan {
     pub layer: UiLayerId,
+    pub canvas: acacia_core::Entity,
     /// What the layer composites back into. [`UiLayerId::ROOT`] is the canvas
     /// itself.
     pub parent: UiLayerId,
@@ -138,9 +139,12 @@ pub fn ui_layer_plans(
         if batches.start >= batches.end {
             continue;
         }
-        if parent == UiLayerId::ROOT && !canvas_holds(entries, &batches) {
+        let Some(canvas) = entries.iter().find(|entry| {
+            batches.start >= entry.batch_start
+                && batches.end <= entry.batch_start.saturating_add(entry.batch_count)
+        }) else {
             continue;
-        }
+        };
         let surface = padded_surface_size(content.0, content.1);
         if surface.0 > MAX_SURFACE || surface.1 > MAX_SURFACE {
             continue;
@@ -152,6 +156,7 @@ pub fn ui_layer_plans(
             .unwrap_or(0);
         plans.push(UiLayerPlan {
             layer,
+            canvas: canvas.entity,
             parent,
             bounds,
             content,
@@ -241,19 +246,6 @@ fn push_batches(steps: &mut Vec<UiLayerStep>, range: Range<usize>) {
         }
     }
     steps.push(UiLayerStep::Batches(range));
-}
-
-/// Whether one of the canvases in `entries` holds `batches`.
-///
-/// A layer belongs to exactly one canvas, and a canvas that is not in this
-/// feature's list is drawn by another one. Planning a layer that no canvas here
-/// holds would write a surface nothing in this graph reads.
-fn canvas_holds(entries: &[UiCanvasDrawEntry], batches: &Range<usize>) -> bool {
-    entries.iter().any(|entry| {
-        let start = entry.batch_start;
-        let end = start.saturating_add(entry.batch_count);
-        batches.start >= start && batches.end <= end
-    })
 }
 
 #[cfg(test)]

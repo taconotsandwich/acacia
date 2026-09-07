@@ -2,17 +2,17 @@ use std::sync::{Arc, OnceLock};
 
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat};
-use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::{build_shader_library, ShaderBackend};
-use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry, UiOverlayDrawList};
+use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry};
 use acacia_ui_paint::clip::ClipId;
-use acacia_ui_paint::feature::UiOverlayFeature;
 use acacia_ui_paint::{UiDrawList, UiGpuBuffers, UiLayerEffect, UiLayerId, UiRectInstance};
 
 pub const SIZE: u32 = 64;
+mod modes;
+pub use modes::CanvasMode;
 
 fn shaders() -> Arc<ShaderLibrary> {
     static SHADERS: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
@@ -65,6 +65,15 @@ pub fn scene(effects: &[UiLayerEffect]) -> UiDrawList {
 }
 
 pub fn render(gpu: &GpuDevice, list: UiDrawList, format: TextureFormat) -> Vec<u8> {
+    render_in(gpu, list, format, CanvasMode::Overlay)
+}
+
+pub fn render_in(
+    gpu: &GpuDevice,
+    list: UiDrawList,
+    format: TextureFormat,
+    mode: CanvasMode,
+) -> Vec<u8> {
     let mut world = World::new();
     world.insert_resource(gpu.clone());
     world.insert_resource(ShaderVariantCache::new(shaders()));
@@ -78,8 +87,9 @@ pub fn render(gpu: &GpuDevice, list: UiDrawList, format: TextureFormat) -> Vec<u
     });
     world.insert_resource(acacia_ui_text::GlyphAtlas::new());
     world.insert_resource(UiGpuBuffers::new());
-    world.insert_resource(UiOverlayDrawList {
-        entries: vec![UiCanvasDrawEntry {
+    let feature = modes::prepare(
+        &mut world,
+        UiCanvasDrawEntry {
             entity: acacia_core::Entity::new(0, 1),
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 0,
@@ -95,8 +105,9 @@ pub fn render(gpu: &GpuDevice, list: UiDrawList, format: TextureFormat) -> Vec<u
             face_camera: false,
             batch_start: 0,
             batch_count: list.batches.len(),
-        }],
-    });
+        },
+        mode,
+    );
     world.insert_resource(list);
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
     assert!(world
@@ -131,10 +142,12 @@ pub fn render(gpu: &GpuDevice, list: UiDrawList, format: TextureFormat) -> Vec<u
     );
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.import_texture("ldr", output);
+    graph.import_texture("depth", modes::scene_depth(gpu, &mut textures));
     graph.add_pass("scene", |pass| {
         pass.write_color("ldr", format);
+        pass.read_depth("depth");
     });
-    UiOverlayFeature.build(&mut graph, &world);
+    feature.build(&mut graph, &world);
     graph.set_output("ldr");
     graph
         .execute_with_world(

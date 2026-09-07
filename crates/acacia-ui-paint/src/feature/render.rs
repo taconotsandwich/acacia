@@ -335,7 +335,7 @@ pub(super) fn render_ui_entries(
     input: UiEntryRenderInput<'_>,
     include_entry: impl Fn(&UiCanvasDrawEntry) -> bool,
     depth_test: impl Fn(&UiCanvasDrawEntry) -> bool,
-    mut composite: impl FnMut(&mut acacia_gpu::api::RenderPass<'_>, UiLayerId, &[f32; 16]),
+    mut composite: impl FnMut(&mut acacia_gpu::api::RenderPass<'_>, UiLayerId, &[f32; 16], bool),
 ) {
     let UiEntryRenderInput {
         draw_list,
@@ -407,7 +407,7 @@ pub(super) fn render_ui_entries(
                     if let Some([x, y, w, h]) = canvas {
                         pass.set_scissor_rect(x, y, w, h);
                     }
-                    composite(pass, layer, &base);
+                    composite(pass, layer, &base, depth_test(entry));
                 }
             }
         }
