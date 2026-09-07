@@ -5,7 +5,7 @@ fn fixture() -> (tempfile::TempDir, PlayImageBuild) {
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(
         temp.path().join("acacia.toml"),
-        "[project]\nname = \"publication\"\n[engine]\nversion = \"0.1.0\"\n",
+        "[project]\nname = \"publication\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let build = PlayImageBuild::generate(temp.path(), &[], None, false, false).unwrap();
@@ -49,6 +49,7 @@ fn a_descriptor_cannot_select_an_executable_outside_its_project_images() {
         "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
     );
     let mut image = build.publish().unwrap();
+    ProjectPlayImage::load(temp.path()).unwrap();
     let outside = temp.path().join("outside");
     std::fs::write(&outside, "outside executable").unwrap();
     let link = image.executable.with_file_name("redirect");
