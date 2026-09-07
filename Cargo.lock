@@ -2170,6 +2170,7 @@ name = "acacia-shader-aot"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
+ "acacia-ecs",
  "acacia-gpu",
  "acacia-light2d",
  "acacia-light3d",
@@ -2187,7 +2188,9 @@ dependencies = [
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui-paint",
+ "acacia-ui-text",
  "acacia-vfx",
+ "acacia-window",
  "naga",
  "serde",
  "serde_json",

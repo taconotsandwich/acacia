@@ -1,0 +1,169 @@
+use std::sync::{Arc, OnceLock};
+
+use acacia_ecs::World;
+use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_render::feature::RenderFeature;
+use acacia_render::graph::RenderGraph;
+use acacia_render::{RenderTargetSettings, ScreenSize};
+use acacia_shader::{ShaderLibrary, ShaderVariantCache};
+use acacia_shader_aot::{build_shader_library, ShaderBackend};
+use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry, UiOverlayDrawList};
+use acacia_ui_paint::clip::ClipId;
+use acacia_ui_paint::feature::UiOverlayFeature;
+use acacia_ui_paint::{UiDrawList, UiGpuBuffers, UiLayerEffect, UiLayerId, UiRectInstance};
+
+pub const SIZE: u32 = 64;
+
+fn shaders() -> Arc<ShaderLibrary> {
+    static SHADERS: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
+    Arc::clone(SHADERS.get_or_init(|| {
+        Arc::new(
+            build_shader_library(
+                &[(
+                    "acacia-ui-paint",
+                    acacia_ui_paint::shader_registry::VARIANT_SETS,
+                )],
+                &[ShaderBackend::Wgpu],
+            )
+            .expect("compile production UI shader packages"),
+        )
+    }))
+}
+
+pub fn scene(effects: &[UiLayerEffect]) -> UiDrawList {
+    let mut list = UiDrawList::new();
+    list.rect_instances.push(UiRectInstance::solid(
+        [16.0, 16.0],
+        [24.0, 24.0],
+        [1.0, 0.0, 0.0, 1.0],
+    ));
+    list.batches.push(UiBatch {
+        kind: BatchKind::Rect,
+        instance_start: 0,
+        instance_count: 1,
+        clip: ClipId::ROOT,
+        image_source: None,
+        image_sampler: Default::default(),
+        transform: None,
+        view_slot: 0,
+    });
+    let mut parent = UiLayerId::ROOT;
+    let mut layers = Vec::new();
+    for effect in effects {
+        let layer = list.layers.open(parent, 0, 6.0);
+        list.layers.set_effect(layer, effect.clone());
+        layers.push(layer);
+        parent = layer;
+    }
+    if parent != UiLayerId::ROOT {
+        list.layers.grow(parent, [16.0, 16.0, 24.0, 24.0]);
+    }
+    for layer in layers.into_iter().rev() {
+        list.layers.close(layer, 1);
+    }
+    list
+}
+
+pub fn render(gpu: &GpuDevice, list: UiDrawList, format: TextureFormat) -> Vec<u8> {
+    let mut world = World::new();
+    world.insert_resource(gpu.clone());
+    world.insert_resource(ShaderVariantCache::new(shaders()));
+    world.insert_resource(RenderTargetSettings {
+        ldr_format: format,
+        ..Default::default()
+    });
+    world.insert_resource(ScreenSize {
+        width: SIZE,
+        height: SIZE,
+    });
+    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(UiGpuBuffers::new());
+    world.insert_resource(UiOverlayDrawList {
+        entries: vec![UiCanvasDrawEntry {
+            entity: acacia_core::Entity::new(0, 1),
+            target_window: acacia_window::PRIMARY_WINDOW_ID,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            view_index: 0,
+            view_count: 1,
+            layout_size: [SIZE as f32; 2],
+            screen_rect: None,
+            pixels_per_unit: 1.0,
+            world_size: [0.0; 2],
+            depth_test: false,
+            face_camera: false,
+            batch_start: 0,
+            batch_count: list.batches.len(),
+        }],
+    });
+    world.insert_resource(list);
+    acacia_ui_paint::ui_gpu_upload_system(&mut world);
+    assert!(world
+        .get_resource::<acacia_ui_paint::UiPipelineRes>()
+        .is_some());
+    assert!(world.resource::<UiGpuBuffers>().rect_buffer.is_some());
+
+    let mut textures = acacia_gpu::TextureStore::new();
+    let mut buffers = acacia_gpu::BufferStore::new();
+    let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
+    let pipelines = acacia_gpu::PipelineCache::new();
+    let bind_groups = acacia_gpu::BindGroupStore::new();
+    let samplers = acacia_gpu::SamplerCache::new();
+    let output = textures.create(
+        gpu,
+        &acacia_gpu::TextureDescriptor {
+            label: "ui_pixel_output",
+            size: acacia_gpu::Extent3d {
+                width: SIZE,
+                height: SIZE,
+                depth_or_array_layers: 1,
+            },
+            format,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::COPY_SRC
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: acacia_gpu::TextureDimension::D2,
+        },
+    );
+    let mut graph = RenderGraph::new(SIZE, SIZE);
+    graph.import_texture("ldr", output);
+    graph.add_pass("scene", |pass| {
+        pass.write_color("ldr", format);
+    });
+    UiOverlayFeature.build(&mut graph, &world);
+    graph.set_output("ldr");
+    graph
+        .execute_with_world(
+            gpu,
+            &mut pool,
+            &mut buffer_pool,
+            &mut textures,
+            &mut buffers,
+            &pipelines,
+            &bind_groups,
+            &samplers,
+            &world,
+        )
+        .expect("execute production UI passes");
+    acacia_gpu::read_texture_rgba8(gpu, textures.texture(output).unwrap(), SIZE, SIZE)
+}
+
+pub fn pixel(pixels: &[u8], [x, y]: [u32; 2]) -> [u8; 4] {
+    let start = ((y * SIZE + x) * 4) as usize;
+    pixels[start..start + 4].try_into().unwrap()
+}
+
+pub fn assert_pixel(pixels: &[u8], point: [u32; 2], expected: [u8; 4], tolerance: u8) {
+    let actual = pixel(pixels, point);
+    assert!(
+        actual
+            .iter()
+            .zip(expected)
+            .all(|(value, expected)| value.abs_diff(expected) <= tolerance),
+        "pixel {point:?}: expected {expected:?}, got {actual:?}",
+    );
+}
