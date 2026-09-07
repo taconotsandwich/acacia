@@ -20,7 +20,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     ctx.native_plugin_outputs.clear();
     ctx.native_plugin_script_manifests.clear();
     ctx.embedded_native_plugins.clear();
-    ctx.embedded_native_plugin = None;
+    ctx.host_plugins.clear();
     let rust_scripting_product = ctx
         .engine_packages
         .enabled()
@@ -41,16 +41,10 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     }
 
     let release = ctx.profile == BuildProfile::Release;
-    let embedded = release || ctx.host_kind().is_no_std();
+    let embedded = release || ctx.host_kind().is_no_std() || rust_scripting_product;
     let profile_subdir = if release { "release" } else { "debug" };
     let target_triple = ctx.rust_target().to_string();
 
-    if embedded && ctx.manifest.native_plugins.len() > 1 {
-        return Err(CliError::Other(format!(
-            "embedded hosts support exactly one native plugin because plugin ABI entry symbols share one process namespace, but {} were declared",
-            ctx.manifest.native_plugins.len()
-        )));
-    }
     if release
         && !ctx.host_kind().is_no_std()
         && !super::runtime::runtime_uses_host_target(ctx.target, ctx.is_server())
@@ -69,7 +63,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     let mut outputs = std::collections::HashMap::new();
     let mut script_manifests = std::collections::HashMap::new();
     let mut embedded_names = Vec::new();
-    let mut embedded_plugin = None;
+    let mut host_plugins = Vec::new();
     let plugins = resolve_native_plugins(&ctx.project_dir, &ctx.manifest)
         .map_err(|error| CliError::Other(error.to_string()))?;
     let plugins = plugins
@@ -85,6 +79,9 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             Ok((plugin, carries_rust_scripts))
         })
         .collect::<Result<Vec<_>, CliError>>()?;
+    if embedded && plugins.iter().filter(|(_, scripts)| !scripts).count() > 1 {
+        return Err(CliError::Other("embedded native extensions share ABI entry symbols; at most one non-script extension can be linked".to_owned()));
+    }
     let script_host_count = plugins
         .iter()
         .filter(|(_, carries_rust_scripts)| *carries_rust_scripts)
@@ -137,14 +134,12 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             let host_plugin = super::embedded_host::EmbeddedNativePlugin {
                 key: key.clone(),
                 package_name: package_name.to_string(),
-                library_name: library_name.to_string(),
                 crate_dir: plugin_crate_dir,
-                carries_rust_scripts,
                 server_feature: super::embedded_host::plugin_declares_server_feature(parsed),
             };
             embedded_names.push(key.clone());
             eprintln!("  selected native plugin '{key}' for the embedded host cargo graph");
-            embedded_plugin = Some(host_plugin);
+            host_plugins.push(host_plugin);
             continue;
         }
 
@@ -197,7 +192,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     ctx.native_plugin_outputs = outputs;
     ctx.native_plugin_script_manifests = script_manifests;
     ctx.embedded_native_plugins = embedded_names;
-    ctx.embedded_native_plugin = embedded_plugin;
+    ctx.host_plugins = host_plugins;
     Ok(())
 }
 

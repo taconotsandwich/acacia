@@ -5,9 +5,7 @@ fn plugin() -> EmbeddedNativePlugin {
     EmbeddedNativePlugin {
         key: "scripts".to_string(),
         package_name: "game-scripts".to_string(),
-        library_name: "game_scripts".to_string(),
         crate_dir: PathBuf::from("/project/game-scripts"),
-        carries_rust_scripts: true,
         server_feature: false,
     }
 }
@@ -15,7 +13,7 @@ fn plugin() -> EmbeddedNativePlugin {
 fn desktop_spec(plugin: Option<EmbeddedNativePlugin>) -> NoStdHostSpec {
     NoStdHostSpec {
         shape: NoStdHostShape::DesktopShell,
-        plugin,
+        plugins: plugin.into_iter().collect(),
         acacia_boot_dir: PathBuf::from("/engine/crates/acacia-boot"),
         triple: "aarch64-apple-darwin".to_string(),
         release: BuildReleaseSection::default(),
@@ -27,7 +25,7 @@ fn desktop_spec(plugin: Option<EmbeddedNativePlugin>) -> NoStdHostSpec {
 fn bare_spec(plugin: Option<EmbeddedNativePlugin>, heap_bytes: u64) -> NoStdHostSpec {
     NoStdHostSpec {
         shape: NoStdHostShape::BareStaticlib,
-        plugin,
+        plugins: plugin.into_iter().collect(),
         acacia_boot_dir: PathBuf::from("/engine/crates/acacia-boot"),
         triple: "aarch64-unknown-none".to_string(),
         release: BuildReleaseSection::default(),
@@ -125,17 +123,17 @@ fn desktop_shell_cargo_toml_links_boot_and_plugin_without_the_std_runtime() {
         "acacia-boot = { path = \"/engine/crates/acacia-boot\", default-features = false, features = [\"desktop\", \"tracing-max-off\"] }"
     ));
     assert!(manifest
-        .contains("game-scripts = { path = \"/project/game-scripts\", default-features = false }"));
+        .contains("project_plugin_0 = { path = \"/project/game-scripts\", package = \"game-scripts\", default-features = false }"));
     assert!(!manifest.contains("acacia-runtime ="));
     assert!(!manifest.contains("build ="));
 }
 
 #[test]
 fn desktop_shell_main_is_no_std_no_main_and_links_the_plugin() {
-    let main = render::main_rs(Some(&plugin()));
+    let main = render::main_rs(&[plugin()]);
 
     assert!(main.starts_with("#![no_std]\n#![no_main]\n"));
-    assert!(main.contains("extern crate game_scripts;"));
+    assert!(main.contains("extern crate project_plugin_0;"));
     assert!(!main.contains("acacia_host_scripts_manifest"));
     assert!(!main.contains("_acacia_scripts"));
     assert!(main.contains("acacia_boot::shell_libc::run(argc, argv)"));
@@ -143,7 +141,7 @@ fn desktop_shell_main_is_no_std_no_main_and_links_the_plugin() {
 
 #[test]
 fn host_without_scripts_links_no_plugin_crate() {
-    let main = render::main_rs(None);
+    let main = render::main_rs(&[]);
 
     assert!(!main.contains("game_scripts"));
     assert!(!main.contains("acacia_host_scripts_manifest"));
@@ -164,7 +162,7 @@ fn bare_cargo_toml_declares_staticlib_and_linkcheck() {
         "acacia-boot = { path = \"/engine/crates/acacia-boot\", default-features = false, features = [\"bare\", \"tracing-max-off\"] }"
     ));
     assert!(manifest
-        .contains("game-scripts = { path = \"/project/game-scripts\", default-features = false }"));
+        .contains("project_plugin_0 = { path = \"/project/game-scripts\", package = \"game-scripts\", default-features = false }"));
 }
 
 #[test]
@@ -174,9 +172,7 @@ fn bare_lib_sizes_the_arena_from_heap_bytes() {
     assert_eq!(
         lib,
         "#![no_std]\n\
-// The plugin's scripts reach the image through the linkme record slices, so\n\
-// the crate has to be in the link even though no path here names it.\n\
-extern crate game_scripts;\n\
+extern crate project_plugin_0;\n\
 const ACACIA_HOST_HEAP_BYTES: usize = 1234567;\n\
 #[global_allocator]\n\
 static ACACIA_HOST_HEAP: acacia_boot::ArenaAllocator<ACACIA_HOST_HEAP_BYTES> = acacia_boot::ArenaAllocator::new();\n"

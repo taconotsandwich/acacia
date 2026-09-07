@@ -213,9 +213,9 @@ fn validate_native_plugin_product(config: &RuntimeConfig) -> Result<(), String> 
                 "embedded runtime product cannot boot native plugin dylib metadata".to_string(),
             );
         }
-        if config.embedded_native_plugins.len() != 1 {
+        if config.embedded_native_plugins.is_empty() {
             return Err(format!(
-                "embedded runtime product requires exactly one native plugin, found {}",
+                "embedded runtime product requires at least one native plugin, found {}",
                 config.embedded_native_plugins.len()
             ));
         }

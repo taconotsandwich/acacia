@@ -59,10 +59,10 @@ fn dylib_product_rejects_embedded_plugin_metadata() {
 
 #[cfg(feature = "native-plugin-embedded")]
 #[test]
-fn embedded_product_requires_exactly_one_embedded_plugin() {
+fn embedded_product_requires_linked_plugins() {
     assert_eq!(
         validate_native_plugin_product(&RuntimeConfig::default()),
-        Err("embedded runtime product requires exactly one native plugin, found 0".to_string())
+        Err("embedded runtime product requires at least one native plugin, found 0".to_string())
     );
 
     let valid = RuntimeConfig {
@@ -75,10 +75,7 @@ fn embedded_product_requires_exactly_one_embedded_plugin() {
         embedded_native_plugins: vec!["gameplay".to_string(), "tools".to_string()],
         ..RuntimeConfig::default()
     };
-    assert_eq!(
-        validate_native_plugin_product(&multiple),
-        Err("embedded runtime product requires exactly one native plugin, found 2".to_string())
-    );
+    assert_eq!(validate_native_plugin_product(&multiple), Ok(()));
 }
 
 #[cfg(feature = "native-plugin-embedded")]
