@@ -70,8 +70,12 @@ pub fn difference(left: (&str, &Transcript), right: (&str, &Transcript)) -> Opti
         left_steps.len(),
         right_steps.len(),
     );
-    for earlier in index.saturating_sub(2)..index {
-        let step = &left_steps[earlier];
+    for (earlier, step) in left_steps
+        .iter()
+        .enumerate()
+        .take(index)
+        .skip(index.saturating_sub(2))
+    {
         report.push_str(&format!(
             "  step {:>3}  {} -> {}\n",
             earlier + 1,
