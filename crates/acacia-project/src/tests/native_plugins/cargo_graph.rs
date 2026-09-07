@@ -71,6 +71,23 @@ fn optional_script_dependency_follows_the_server_features() {
 }
 
 #[test]
+fn unrelated_workspace_member_does_not_enable_optional_scripts() {
+    let directory = workspace("[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nserver = [\"dep:script-api\"]\n");
+    std::fs::create_dir_all(directory.path().join("consumer/src")).unwrap();
+    std::fs::write(directory.path().join("consumer/src/lib.rs"), "").unwrap();
+    std::fs::write(
+        directory.path().join("consumer/Cargo.toml"),
+        "[package]\nname = \"consumer\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\ngameplay = { path = \"../plugin\", features = [\"server\"] }\n",
+    ).unwrap();
+    std::fs::write(
+        directory.path().join("Cargo.toml"),
+        "[workspace]\nmembers = [\"plugin\", \"scripts\", \"consumer\"]\nresolver = \"2\"\n\n[workspace.dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"scripts\" }\n",
+    ).unwrap();
+    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+    assert!(classify(&directory, "x86_64-unknown-linux-gnu", true).unwrap());
+}
+
+#[test]
 fn broken_dependency_resolution_is_reported_instead_of_classified() {
     let directory = workspace(
         "[dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"../missing\" }\n",
