@@ -41,7 +41,7 @@ fn api_desc_has_no_first_party_dependencies() {
 }
 
 #[test]
-fn ui_api_has_no_first_party_dependencies() {
+fn ui_api_depends_only_on_shared_descriptors() {
     let metadata = metadata();
     let nodes = node_index(metadata);
     let names = name_index(metadata);
@@ -49,30 +49,39 @@ fn ui_api_has_no_first_party_dependencies() {
     let closure = non_dev_closure(&root, &nodes, &names);
     let offenders: BTreeMap<String, Vec<String>> = closure
         .into_iter()
-        .filter(|(name, _)| is_first_party(name))
+        .filter(|(name, _)| is_first_party(name) && name != "acacia-api-desc")
         .collect();
     assert!(
         offenders.is_empty(),
-        "acacia-ui-api describes the language boundary and must stay free of \
-         first-party dependencies, found: {}",
+        "acacia-ui-api may share acacia-api-desc identities but must stay free of \
+         other first-party dependencies, found: {}",
         describe(&offenders)
     );
 }
 
 #[test]
-fn ui_controls_depends_only_on_grapheme_segmentation() {
+fn ui_controls_depends_only_on_text_geometry_and_grapheme_segmentation() {
     let metadata = metadata();
     let nodes = node_index(metadata);
     let root = workspace_member(metadata, "acacia-ui-controls");
     let node = nodes
         .get(&root)
         .expect("acacia-ui-controls should appear in the resolve graph");
-    let deps: BTreeSet<&str> = node.deps.iter().map(|dep| dep.name.as_str()).collect();
+    let deps: BTreeSet<&str> = node
+        .deps
+        .iter()
+        .filter(|dep| {
+            dep.dep_kinds
+                .iter()
+                .any(|kind| kind.kind != DependencyKind::Development)
+        })
+        .map(|dep| dep.name.as_str())
+        .collect();
     assert_eq!(
         deps,
-        BTreeSet::from(["unicode_segmentation"]),
-        "acacia-ui-controls may depend on unicode-segmentation for grapheme-aware text \
-         editing and on nothing else, found: {deps:?}"
+        BTreeSet::from(["acacia_ui_text", "unicode_segmentation"]),
+        "acacia-ui-controls may share text edit geometry and grapheme segmentation \
+         but must not acquire other direct runtime dependencies, found: {deps:?}"
     );
 }
 

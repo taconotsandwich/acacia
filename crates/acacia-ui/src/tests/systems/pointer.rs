@@ -176,4 +176,3 @@ fn screen_camera_runtime_pointer_maps_camera_viewport_to_canvas_layout() {
         "pointer outside runtime camera viewport should not hit the canvas"
     );
 }
-
