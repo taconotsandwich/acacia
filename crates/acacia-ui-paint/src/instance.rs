@@ -387,6 +387,8 @@ pub struct UiCompositeUniform {
     pub dest: [f32; 4],
     /// `[u_min, v_min, u_max, v_max]` of the surface.
     pub uv: [f32; 4],
+    /// The mask region corresponding to the cropped source bounds.
+    pub mask_uv: [f32; 4],
     /// The layer's colour transform, a row per channel: weights then offset.
     pub color: [[f32; 4]; 3],
     /// `[alpha multiplier, mask mode, 0, 0]`.
@@ -426,6 +428,7 @@ impl UiCompositeUniform {
             view,
             dest,
             uv: content_uv(content, surface),
+            mask_uv: [0.0, 0.0, 1.0, 1.0],
             color: effect.color,
             params: [effect.alpha, effect.mask_mode(), 0.0, 0.0],
             blur: [0.0; 4],
@@ -459,6 +462,7 @@ impl UiCompositeUniform {
             view: [0.0; 16],
             dest: [0.0; 4],
             uv: content_uv(content, surface),
+            mask_uv: [0.0, 0.0, 1.0, 1.0],
             color: crate::layer::COLOR_IDENTITY,
             params: [1.0, 0.0, 0.0, 0.0],
             blur: [du, dv, deviation / spacing, taps],

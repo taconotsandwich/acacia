@@ -279,3 +279,41 @@ fn production_ui_blur_samples_before_ancestor_clipping_and_composites_inside_it(
         }
     }
 }
+
+#[test]
+fn production_ui_oversized_bounds_keep_effects_and_shaped_clips() {
+    use acacia_ui_paint::clip::{ClipId, ClipShape};
+    use ui_pixels::{render_in, CanvasMode};
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for mode in [
+        CanvasMode::Overlay,
+        CanvasMode::Camera { screen_rect: None },
+        CanvasMode::World {
+            projection: glam::Mat4::IDENTITY,
+            depth_test: true,
+        },
+    ] {
+        let mut list = scene(&[
+            UiLayerEffect::None,
+            UiLayerEffect::Filter(vec![UiFilterOp::Opacity(0.5)]),
+        ]);
+        let layers: Vec<_> = list.layers.resolve_order().collect();
+        for layer in layers.iter().copied() {
+            list.layers.grow(layer, [0.0, 0.0, 3.0e38, 3.0e38]);
+        }
+        let clip = list.clips.push_shape(
+            ClipId::ROOT,
+            ClipShape::Ellipse {
+                center: [28.0; 2],
+                radii: [12.0; 2],
+            },
+        );
+        list.layers.set_boundary_clip(layers[0], clip);
+        list.batches[0].clip = clip;
+        let pixels = render_in(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm, mode);
+        assert_pixel(&pixels, [28, 28], [128, 0, 0, 255], 2);
+        assert_pixel(&pixels, [17, 17], [0, 0, 0, 255], 1);
+    }
+}

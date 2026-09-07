@@ -44,13 +44,19 @@ fn missing_current_render_window_defaults_to_primary() {
 #[test]
 fn scissor_rects_are_clamped_to_the_render_target() {
     assert_eq!(
-        clamp_scissor_to_render_target([0.0, 2.0, 392.0, 30.0], [0.0, 0.0], Some([0, 0, 390, 844])),
+        clamp_scissor_to_render_target(
+            [0.0, 2.0, 392.0, 30.0],
+            [0.0, 0.0],
+            [1.0; 2],
+            Some([0, 0, 390, 844])
+        ),
         Some([0, 2, 390, 30])
     );
     assert_eq!(
         clamp_scissor_to_render_target(
             [400.0, 0.0, 10.0, 10.0],
             [0.0, 0.0],
+            [1.0; 2],
             Some([0, 0, 320, 180])
         ),
         None
@@ -59,12 +65,13 @@ fn scissor_rects_are_clamped_to_the_render_target() {
         clamp_scissor_to_render_target(
             [0.0, 200.0, 10.0, 10.0],
             [0.0, 0.0],
+            [1.0; 2],
             Some([0, 0, 320, 180])
         ),
         None
     );
     assert_eq!(
-        clamp_scissor_to_render_target([4.0, 8.0, 16.0, 32.0], [0.0, 0.0], None),
+        clamp_scissor_to_render_target([4.0, 8.0, 16.0, 32.0], [0.0, 0.0], [1.0; 2], None),
         Some([4, 8, 16, 32])
     );
 }
@@ -78,6 +85,7 @@ fn a_layers_scissor_is_its_clip_moved_into_the_surface() {
         clamp_scissor_to_render_target(
             [100.0, 60.0, 40.0, 30.0],
             [90.0, 50.0],
+            [1.0; 2],
             Some([0, 0, 64, 64])
         ),
         Some([10, 10, 40, 30])
@@ -86,6 +94,7 @@ fn a_layers_scissor_is_its_clip_moved_into_the_surface() {
         clamp_scissor_to_render_target(
             [100.0, 60.0, 40.0, 30.0],
             [90.0, 50.0],
+            [1.0; 2],
             Some([0, 0, 32, 32])
         ),
         Some([10, 10, 22, 22]),
@@ -95,6 +104,7 @@ fn a_layers_scissor_is_its_clip_moved_into_the_surface() {
         clamp_scissor_to_render_target(
             [10.0, 10.0, 20.0, 20.0],
             [90.0, 50.0],
+            [1.0; 2],
             Some([0, 0, 64, 64])
         ),
         None,

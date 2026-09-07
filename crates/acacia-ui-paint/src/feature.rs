@@ -558,6 +558,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                                     layout_size: entry.layout_size,
                                     clip_origin: [0.0, 0.0],
                                     clip_stop: crate::ClipId::ROOT,
+                                    clip_scale: [1.0; 2],
                                 },
                             ),
                         }

@@ -24,6 +24,7 @@ pub(super) struct UiBatchRenderInput<'a> {
     /// origin rather than the canvas's, so its scissors are moved by that much.
     pub(super) clip_origin: [f32; 2],
     pub(super) clip_stop: crate::ClipId,
+    pub(super) clip_scale: [f32; 2],
 }
 
 pub(super) struct UiEntryRenderInput<'a> {
@@ -59,6 +60,7 @@ pub(super) fn render_ui_batches(
         layout_size,
         clip_origin,
         clip_stop,
+        clip_scale,
     } = input;
     // The clips are stated in canvas pixels, so the masks that cut them are
     // drawn through the canvas's own view rather than any batch's transformed
@@ -100,9 +102,12 @@ pub(super) fn render_ui_batches(
         } else {
             match scissor {
                 Some(scissor) => {
-                    let Some([x, y, w, h]) =
-                        clamp_scissor_to_render_target(scissor, clip_origin, render_target)
-                    else {
+                    let Some([x, y, w, h]) = clamp_scissor_to_render_target(
+                        scissor,
+                        clip_origin,
+                        clip_scale,
+                        render_target,
+                    ) else {
                         continue;
                     };
                     pass.set_scissor_rect(x, y, w, h);
@@ -306,6 +311,7 @@ pub(super) fn render_ui_entries(
                         layout_size: entry.layout_size,
                         clip_origin: [0.0, 0.0],
                         clip_stop: crate::ClipId::ROOT,
+                        clip_scale: [1.0; 2],
                     },
                 ),
                 UiLayerStep::Composite(layer) => {

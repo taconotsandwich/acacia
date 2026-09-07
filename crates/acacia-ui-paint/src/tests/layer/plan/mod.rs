@@ -60,7 +60,7 @@ fn a_layer_is_planned_at_the_size_its_effect_asks_for() {
     list.layers.grow(layer, [100.0, 50.0, 30.0, 20.0]);
     list.layers.close(layer, 4);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 6)], 3);
+    let plans = ui_layer_plans(&list, &[canvas(0, 6)], 3, 8192);
     assert_eq!(plans.len(), 1);
     assert_eq!(plans[0].layer, layer);
     assert_eq!(plans[0].parent, UiLayerId::ROOT);
@@ -88,7 +88,7 @@ fn a_layer_owns_a_slot_for_every_view_its_batches_name() {
     list.layers.grow(layer, [0.0, 0.0, 10.0, 10.0]);
     list.layers.close(layer, 5);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 6)], 4);
+    let plans = ui_layer_plans(&list, &[canvas(0, 6)], 4, 8192);
     assert_eq!(
         (plans[0].view_base, plans[0].view_count),
         (4, 4),
@@ -106,7 +106,7 @@ fn two_layers_are_given_slots_of_their_own() {
     list.layers.grow(second, [0.0, 0.0, 10.0, 10.0]);
     list.layers.close(second, 6);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 2);
+    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 2, 8192);
     assert_eq!(plans.len(), 2);
     assert_eq!(plans[0].view_base, 2);
     assert_eq!(plans[1].view_base, 3);
@@ -121,7 +121,7 @@ fn a_layer_that_drew_nothing_is_not_planned() {
     let unbounded = list.layers.open(UiLayerId::ROOT, 2, 0.0);
     list.layers.close(unbounded, 3);
 
-    assert!(ui_layer_plans(&list, &[canvas(0, 4)], 0).is_empty());
+    assert!(ui_layer_plans(&list, &[canvas(0, 4)], 0, 8192).is_empty());
 }
 
 #[test]
@@ -132,7 +132,7 @@ fn a_layer_no_canvas_in_the_list_holds_is_not_planned() {
     list.layers.close(layer, 7);
 
     assert!(
-        ui_layer_plans(&list, &[canvas(0, 4)], 0).is_empty(),
+        ui_layer_plans(&list, &[canvas(0, 4)], 0, 8192).is_empty(),
         "the canvas that holds it is drawn by some other feature"
     );
 }
@@ -146,7 +146,7 @@ fn a_nested_layer_is_planned_after_the_one_that_composites_it() {
     list.layers.close(inner, 5);
     list.layers.close(outer, 7);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0);
+    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0, 8192);
     assert_eq!(plans.len(), 2);
     assert_eq!(plans[0].layer, outer);
     assert_eq!(plans[1].layer, inner);
@@ -166,7 +166,7 @@ fn a_canvas_composites_what_was_planned_and_draws_what_was_not() {
     let skipped = list.layers.open(UiLayerId::ROOT, 4, 0.0);
     list.layers.close(skipped, 6);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0);
+    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0, 8192);
     assert_eq!(plans.len(), 1);
     assert_eq!(
         ui_canvas_steps(&list.layers, &plans, 0..8),
@@ -188,7 +188,7 @@ fn an_unplanned_layer_inside_a_planned_one_is_drawn_in_place() {
     list.layers.grow(outer, [0.0, 0.0, 10.0, 10.0]);
     list.layers.close(outer, 7);
 
-    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0);
+    let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0, 8192);
     assert_eq!(plans.len(), 1, "the inner layer covered nothing");
     assert_eq!(
         ui_layer_steps(&list.layers, &plans, outer),
@@ -205,7 +205,7 @@ fn a_layers_projection_puts_its_bounds_in_the_corner_of_its_surface() {
     let layer = list.layers.open(UiLayerId::ROOT, 0, 0.0);
     list.layers.grow(layer, [100.0, 50.0, 40.0, 30.0]);
     list.layers.close(layer, 4);
-    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0);
+    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0, 8192);
     let view = plans[0].view_matrix();
 
     let project = |x: f32, y: f32| {
@@ -257,7 +257,7 @@ fn a_masked_layer_carries_its_mask_as_far_as_the_composite() {
     );
     list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
     list.layers.close(layer, 4);
-    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0);
+    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0, 8192);
 
     assert!(
         plans[0].filters.is_empty(),
@@ -283,7 +283,7 @@ fn a_filtered_layer_reserves_ordered_passes_before_its_final_composite() {
     );
     list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
     list.layers.close(layer, 4);
-    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0);
+    let plans = ui_layer_plans(&list, &[canvas(0, 4)], 0, 8192);
 
     assert_eq!(plans[0].effect.alpha, 1.0);
     assert_eq!(plans[0].filters.len(), 3);
@@ -314,4 +314,53 @@ fn a_blur_steps_a_texel_at_a_time_until_that_would_take_too_many_steps() {
     // Gaussian read at a coarser spacing rather than a longer loop.
     let far = UiCompositeUniform::blur((300, 200), (512, 256), UiBlurAxis::Down, 100.0);
     assert_eq!(far.blur, [0.0, 10.0 / 256.0, 10.0, 30.0]);
+}
+
+#[test]
+fn surfaces_follow_the_device_limit_without_dropping_nested_effects() {
+    let mut list = draw_list(1);
+    let outer = list.layers.open(UiLayerId::ROOT, 0, 0.0);
+    let inner = list.layers.open(outer, 0, 3.0);
+    list.layers
+        .set_effect(inner, UiLayerEffect::Filter(vec![UiFilterOp::Blur(1.0)]));
+    list.layers.grow(inner, [0.0, 0.0, 3.0e38, 3.0e38]);
+    list.layers.close(inner, 1);
+    list.layers.close(outer, 1);
+    let plans = ui_layer_plans(&list, &[canvas(0, 1)], 0, 127);
+    assert_eq!(plans.len(), 2);
+    assert_eq!(plans[1].filters.len(), 2);
+    for plan in &plans {
+        assert!(plan.surface.0 <= 127 && plan.surface.1 <= 127);
+        assert!(plan
+            .raster_scale
+            .iter()
+            .all(|scale| *scale > 0.0 && *scale < 1.0));
+        assert!(plan.view_matrix().iter().all(|value| value.is_finite()));
+    }
+    assert_eq!(
+        ui_canvas_steps(&list.layers, &plans, 0..1),
+        vec![UiLayerStep::Composite(outer)]
+    );
+}
+
+#[test]
+fn a_capable_device_can_allocate_a_surface_above_8192() {
+    let mut list = draw_list(1);
+    let layer = list.layers.open(UiLayerId::ROOT, 0, 0.0);
+    list.layers.grow(layer, [0.0, 0.0, 9000.0, 4.0]);
+    list.layers.close(layer, 1);
+    let mut entry = canvas(0, 1);
+    entry.layout_size = [10000.0, 600.0];
+    let plans = ui_layer_plans(&list, &[entry], 0, 16384);
+    assert_eq!(plans[0].surface, (9024, 64));
+    assert_eq!(plans[0].raster_scale, [1.0; 2]);
+}
+
+#[test]
+fn surface_padding_cannot_overflow_before_limit_checks() {
+    assert_eq!(
+        padded_surface_size(u32::MAX, u32::MAX - 10),
+        (u32::MAX, u32::MAX)
+    );
+    assert_eq!(padded_surface_size(0, 1), (64, 64));
 }

@@ -23,6 +23,7 @@ struct UiComposite {
     dest: vec4<f32>,
     // The corner of the surface the layer drew into: min then max.
     uv: vec4<f32>,
+    mask_uv: vec4<f32>,
     // The layer's colour transform, a row per channel: weights then offset.
     color_r: vec4<f32>,
     color_g: vec4<f32>,
@@ -73,7 +74,7 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     var out: VertexOutput;
     out.clip_position = composite.view * vec4<f32>(position, 0.0, 1.0);
     out.uv = composite.uv.xy + corner * (composite.uv.zw - composite.uv.xy);
-    out.mask_uv = corner;
+    out.mask_uv = composite.mask_uv.xy + corner * (composite.mask_uv.zw - composite.mask_uv.xy);
     return out;
 }
 

@@ -35,13 +35,14 @@ pub(super) fn clamp_screen_rect_to_render_target(
 pub(super) fn clamp_scissor_to_render_target(
     [x, y, w, h]: [f32; 4],
     origin: [f32; 2],
+    scale: [f32; 2],
     render_target: Option<[u32; 4]>,
 ) -> Option<[u32; 4]> {
     clamp_float_rect_to_render_target(
-        x - origin[0],
-        y - origin[1],
-        w as f32,
-        h as f32,
+        (x - origin[0]) * scale[0],
+        (y - origin[1]) * scale[1],
+        w * scale[0],
+        h * scale[1],
         render_target,
     )
 }

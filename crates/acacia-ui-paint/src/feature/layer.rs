@@ -163,6 +163,7 @@ fn draw_ui_layer(
                     layout_size: [width as f32, height as f32],
                     clip_origin: [plan.bounds[0], plan.bounds[1]],
                     clip_stop: plan.boundary_clip,
+                    clip_scale: plan.raster_scale,
                 },
             ),
             UiLayerStep::Composite(child) => {
@@ -214,7 +215,16 @@ fn draw_ui_layer_filter(
     let slot = plan.uniform_base + stage + 1;
     let (uniform, pipeline) = match &plan.filters[stage] {
         UiFilterPass::Blur { axis, sigma } => (
-            UiCompositeUniform::blur(plan.content, plan.surface, *axis, *sigma),
+            UiCompositeUniform::blur(
+                plan.content,
+                plan.surface,
+                *axis,
+                *sigma
+                    * plan.raster_scale[match axis {
+                        crate::UiBlurAxis::Across => 0,
+                        crate::UiBlurAxis::Down => 1,
+                    }],
+            ),
             &pipeline_res.blur_pipeline,
         ),
         UiFilterPass::Color(effect) => (
@@ -306,6 +316,11 @@ pub(super) fn composite_ui_layer(
     let slot = plan.uniform_base;
     let mut uniform =
         UiCompositeUniform::new(*base, plan.bounds, plan.content, plan.surface, &plan.effect);
+    for axis in 0..2 {
+        let extent = plan.mask_bounds[axis + 2].max(f32::MIN_POSITIVE);
+        uniform.mask_uv[axis] = (plan.bounds[axis] - plan.mask_bounds[axis]) / extent;
+        uniform.mask_uv[axis + 2] = uniform.mask_uv[axis] + plan.bounds[axis + 2] / extent;
+    }
     // A mask whose pixels have not arrived leaves the layer as it is, rather
     // than hiding what it covers until they do.
     if mask.is_none() {

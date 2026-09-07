@@ -19,6 +19,7 @@ use std::ops::Range;
 
 mod effect;
 mod plan;
+mod surface;
 
 pub use effect::{UiColorTransform, UiFilterPass, UiLayerComposite, COLOR_IDENTITY};
 pub use plan::{
@@ -332,12 +333,16 @@ impl UiLayerTree {
         let node = self.nodes.get(layer.index())?;
         let [x, y, width, height] = node.content?;
         let reach = node.reach;
-        Some([
-            x - reach,
-            y - reach,
-            width + reach * 2.0,
-            height + reach * 2.0,
-        ])
+        let reach = f64::from(reach);
+        Some(
+            [
+                f64::from(x) - reach,
+                f64::from(y) - reach,
+                f64::from(width) + reach * 2.0,
+                f64::from(height) + reach * 2.0,
+            ]
+            .map(|value| value.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32),
+        )
     }
 
     /// The surface `layer` resolves into, in whole pixels.

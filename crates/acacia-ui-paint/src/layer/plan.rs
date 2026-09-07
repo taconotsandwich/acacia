@@ -7,11 +7,8 @@
 //! the frame's view matrices are sized from, the passes the render graph is
 //! given, and the composites those passes record.
 //!
-//! Not every layer gets one. A layer with nothing in it has no surface to size,
-//! and a layer larger than a texture can be is one no device would allocate. A
-//! layer without a plan is not dropped: its batches are drawn where they sit,
-//! which is what would have happened had it never been isolated, so the only
-//! thing lost is the effect.
+//! Surfaces cover the visible sampling region. Oversized regions retain their
+//! effects at a reduced raster scale within the device's texture limit.
 
 use std::ops::Range;
 
@@ -26,21 +23,17 @@ use crate::layer::{UiFilterPass, UiLayerComposite, UiLayerId, UiLayerStep, UiLay
 /// it crosses a block boundary, at the cost of the margin between the two.
 const SURFACE_BLOCK: u32 = 64;
 
-/// The largest surface a layer is given.
-///
-/// This is the dimension every WebGPU device is required to support. A layer
-/// that wants more than it is drawn in place instead, which loses the effect
-/// and keeps the content, rather than asking for a texture that would fail to
-/// allocate.
-const MAX_SURFACE: u32 = 8192;
-
 /// The size a surface is allocated at to hold `width` by `height` pixels.
 pub fn padded_surface_size(width: u32, height: u32) -> (u32, u32) {
     (padded_extent(width), padded_extent(height))
 }
 
 fn padded_extent(extent: u32) -> u32 {
-    extent.max(1).div_ceil(SURFACE_BLOCK) * SURFACE_BLOCK
+    extent
+        .max(1)
+        .checked_add(SURFACE_BLOCK - 1)
+        .map(|extent| extent / SURFACE_BLOCK * SURFACE_BLOCK)
+        .unwrap_or(u32::MAX)
 }
 
 /// One isolated layer, sized and slotted, ready for a pass of its own.
@@ -55,6 +48,9 @@ pub struct UiLayerPlan {
     /// Where the layer drew, in the space of whatever it sits in, already grown
     /// by how far its effect reads.
     pub bounds: [f32; 4],
+    pub mask_bounds: [f32; 4],
+    /// Raster pixels per canvas unit; large surfaces are sampled at this scale.
+    pub raster_scale: [f32; 2],
     /// The corner of the surface the layer occupies, in pixels.
     pub content: (u32, u32),
     /// The surface itself, padded up to a block.
@@ -81,20 +77,20 @@ impl UiLayerPlan {
         let width = self.surface.0.max(1) as f32;
         let height = self.surface.1.max(1) as f32;
         [
-            2.0 / width,
+            2.0 * self.raster_scale[0] / width,
             0.0,
             0.0,
             0.0,
             0.0,
-            -2.0 / height,
+            -2.0 * self.raster_scale[1] / height,
             0.0,
             0.0,
             0.0,
             0.0,
             1.0,
             0.0,
-            -2.0 * self.bounds[0] / width - 1.0,
-            2.0 * self.bounds[1] / height + 1.0,
+            -2.0 * (self.bounds[0] * self.raster_scale[0]) / width - 1.0,
+            2.0 * (self.bounds[1] * self.raster_scale[1]) / height + 1.0,
             0.0,
             1.0,
         ]
@@ -115,6 +111,7 @@ pub fn ui_layer_plans(
     draw_list: &UiDrawList,
     entries: &[UiCanvasDrawEntry],
     first_view_slot: usize,
+    max_texture_dimension_2d: u32,
 ) -> Vec<UiLayerPlan> {
     let layers = &draw_list.layers;
     let mut plans: Vec<UiLayerPlan> = Vec::new();
@@ -128,8 +125,7 @@ pub fn ui_layer_plans(
         if parent != UiLayerId::ROOT && !plans.iter().any(|plan| plan.layer == parent) {
             continue;
         }
-        let (Some(bounds), Some(content)) = (layers.bounds(layer), layers.surface_size(layer))
-        else {
+        let Some(bounds) = layers.bounds(layer) else {
             continue;
         };
         let batches = layers.batches(layer);
@@ -142,10 +138,20 @@ pub fn ui_layer_plans(
         }) else {
             continue;
         };
-        let surface = padded_surface_size(content.0, content.1);
-        if surface.0 > MAX_SURFACE || surface.1 > MAX_SURFACE {
+        let parent_plan = plans.iter().find(|plan| plan.layer == parent);
+        let clip_stop = parent_plan.map_or(crate::ClipId::ROOT, |plan| plan.boundary_clip);
+        let clip = draw_list
+            .clips
+            .rect_since(layers.boundary_clip(layer), clip_stop);
+        let Some(fit) = super::surface::fit(
+            bounds,
+            super::surface::visible_region(parent_plan, canvas),
+            clip,
+            layers.reach(layer),
+            max_texture_dimension_2d,
+        ) else {
             continue;
-        }
+        };
         let view_count = 1 + draw_list.batches[batches.start..batches.end]
             .iter()
             .map(|batch| batch.view_slot as usize)
@@ -158,9 +164,11 @@ pub fn ui_layer_plans(
             canvas: canvas.entity,
             parent,
             boundary_clip: layers.boundary_clip(layer),
-            bounds,
-            content,
-            surface,
+            bounds: fit.bounds,
+            mask_bounds: bounds,
+            raster_scale: fit.scale,
+            content: fit.content,
+            surface: fit.surface,
             view_base: view_slot,
             view_count,
             uniform_base: uniform_slot,

@@ -348,7 +348,10 @@ pub(crate) fn ui_frame_layer_plans(world: &World) -> Vec<crate::layer::UiLayerPl
     if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
         entries.extend_from_slice(&list.entries);
     }
-    crate::layer::ui_layer_plans(&draw_list, &entries, first_view_slot)
+    let limit = world
+        .get_resource::<acacia_gpu::GpuDevice>()
+        .map_or(u32::MAX, |gpu| gpu.limits().max_texture_dimension_2d);
+    crate::layer::ui_layer_plans(&draw_list, &entries, first_view_slot, limit)
 }
 
 /// One past the last view matrix any of `entries` owns.
