@@ -13,7 +13,7 @@ const LINK_FAILURE: &str = "\
 fn command_rejects_arguments() {
     assert_eq!(
         nativeaot_link(vec!["unexpected".to_string()]),
-        Err("usage: just nativeaot-link".to_string())
+        Err("usage: just check nativeaot".to_string())
     );
 }
 

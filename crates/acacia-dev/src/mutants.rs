@@ -1,4 +1,4 @@
-use std::{fs, path::Path};
+use std::{fs, path::Path, process::Command};
 
 use serde::Deserialize;
 
@@ -20,15 +20,116 @@ struct MutationOutcomes {
 }
 
 pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
-    if !args.is_empty() {
-        return Err("usage: cargo run -p acacia-dev -- mutants".to_string());
+    let args = acacia_dev_bundle::prepare_clap_args(&args, &["--base"]);
+    let options: MutationOptions = acacia_dev_bundle::parse_clap("mutants", &args)?;
+    if options.help {
+        println!("Usage: just mutants [diff|render|sweep] [--base <ref>]");
+        println!();
+        println!("Default: mutation-test changes against main, including uncommitted edits.");
+        println!("  diff    Test changes since the merge base; --base defaults to main.");
+        println!("  render  Test render configuration and enforce its mutation-score floor.");
+        println!("  sweep   Run the full workspace sweep; manual/overnight only.");
+        println!("  -h, --help  Show this help.");
+        return Ok(());
     }
-
-    require_tool_in_path("cargo-mutants")
-        .map_err(|_| format!("cargo-mutants is not installed; run `{INSTALL_HINT}`"))?;
+    if options.base.is_some() && !matches!(options.scope, MutationScope::Diff) {
+        return Err("--base is only valid for mutants diff".to_string());
+    }
     let root = workspace_root()?;
-    run_mutants(&root)?;
-    enforce_mutation_score(&root)
+    match options.scope {
+        MutationScope::Diff => run_diff(&root, options.base.as_deref().unwrap_or("main")),
+        MutationScope::Render => {
+            require_mutants()?;
+            run_mutants(&root)?;
+            enforce_mutation_score(&root)
+        }
+        MutationScope::Sweep => run_scope(&root, &[]),
+    }
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum MutationScope {
+    Diff,
+    Render,
+    Sweep,
+}
+
+#[derive(clap::Parser)]
+#[command(disable_help_flag = true, disable_version_flag = true, color = clap::ColorChoice::Never)]
+struct MutationOptions {
+    #[arg(value_enum, default_value = "diff")]
+    scope: MutationScope,
+    #[arg(long)]
+    base: Option<String>,
+    #[arg(long)]
+    help: bool,
+}
+
+fn require_mutants() -> Result<(), String> {
+    require_tool_in_path("cargo-mutants")
+        .map_err(|_| format!("cargo-mutants is not installed; run `{INSTALL_HINT}`"))
+}
+
+fn run_diff(root: &Path, base: &str) -> Result<(), String> {
+    let merge_base = Command::new("git")
+        .current_dir(root)
+        .args(["merge-base", "--", "HEAD", base])
+        .output()
+        .map_err(|err| format!("run git merge-base: {err}"))?;
+    if !merge_base.status.success() {
+        return Err(format!(
+            "git merge-base failed: {}",
+            String::from_utf8_lossy(&merge_base.stderr).trim()
+        ));
+    }
+    let revision =
+        String::from_utf8(merge_base.stdout).map_err(|err| format!("read merge base: {err}"))?;
+    let diff =
+        tempfile::NamedTempFile::new().map_err(|err| format!("create mutation diff: {err}"))?;
+    let output = diff
+        .reopen()
+        .map_err(|err| format!("open mutation diff: {err}"))?;
+    let status = Command::new("git")
+        .current_dir(root)
+        .args(["diff", revision.trim(), "--"])
+        .stdout(output)
+        .status()
+        .map_err(|err| format!("run git diff: {err}"))?;
+    if !status.success() {
+        return Err(format!(
+            "git diff failed with {}",
+            exit_status_label(status)
+        ));
+    }
+    if diff
+        .as_file()
+        .metadata()
+        .map_err(|err| format!("read mutation diff: {err}"))?
+        .len()
+        == 0
+    {
+        println!("No changes to test.");
+        return Ok(());
+    }
+    run_scope(root, &["--in-diff".as_ref(), diff.path().as_os_str()])
+}
+
+fn run_scope(root: &Path, scope: &[&std::ffi::OsStr]) -> Result<(), String> {
+    require_mutants()?;
+    let status = cargo_subcommand_command("mutants")
+        .current_dir(root)
+        .args(scope)
+        .args(["--output", "target/mutants", "--config", "mutants.toml"])
+        .status()
+        .map_err(|err| format!("failed to start cargo: {err}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "cargo mutants failed with {}",
+            exit_status_label(status)
+        ))
+    }
 }
 
 fn run_mutants(root: &Path) -> Result<(), String> {

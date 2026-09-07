@@ -240,7 +240,7 @@ const EDITOR_GATED_TARGET_FEATURES: &[&str] = &[
 
 pub(crate) fn warnings(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
-        return Err("usage: just warnings".to_string());
+        return Err("usage: just check warnings".to_string());
     }
     let root = workspace_root()?;
 

@@ -141,6 +141,6 @@ impl<'ast> syn::visit::Visit<'ast> for RustTargetLiterals {
 fn command_rejects_arguments_before_probing() {
     assert_eq!(
         check(vec!["unexpected".to_string()]),
-        Err("usage: just toolchain-check".to_string())
+        Err("usage: just check toolchain".to_string())
     );
 }

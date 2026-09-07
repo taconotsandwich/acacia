@@ -11,7 +11,7 @@ const INSTALL_HINT: &str = "cargo install --locked cargo-machete@0.9.2";
 
 pub(crate) fn machete(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
-        return Err("usage: just machete".to_string());
+        return Err("usage: just check machete".to_string());
     }
 
     require_cargo_subcommand(CARGO_SUBCOMMAND, INSTALL_HINT)?;

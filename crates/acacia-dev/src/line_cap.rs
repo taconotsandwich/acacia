@@ -48,7 +48,7 @@ enum Verdict {
 
 pub(super) fn line_cap(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
-        return Err("usage: just line-cap".to_string());
+        return Err("usage: just check line-cap".to_string());
     }
     let root = super::workspace_root()?;
     let files = source_files(&root)?;

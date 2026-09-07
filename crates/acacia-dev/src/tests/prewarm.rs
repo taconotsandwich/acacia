@@ -110,7 +110,7 @@ fn prewarm_run_step_becomes_a_package_build() {
     let commands = derive_all(vec![test_step(
         "source line cap check",
         "cargo",
-        vec!["run", "-q", "-p", "acacia-dev", "--", "line-cap"],
+        vec!["run", "-q", "-p", "acacia-dev", "--", "check", "line-cap"],
     )]);
 
     assert_eq!(args_of(&commands[0]), ["build", "-p", "acacia-dev"]);

@@ -12,9 +12,15 @@ use super::workspace_root;
 pub(crate) fn engine_package_report(args: Vec<String>) -> Result<(), String> {
     let clap_args = acacia_dev_bundle::prepare_clap_args(&args, &[]);
     let options: EnginePackageReportOptions =
-        acacia_dev_bundle::parse_clap("engine-package-report", &clap_args)?;
+        acacia_dev_bundle::parse_clap("packages", &clap_args)?;
     if options.help {
-        println!("Usage: just engine-package-report [options]");
+        println!("Usage: just packages [options]");
+        println!("       just packages sync [--write] [--json]");
+        println!("       just packages plan [options]");
+        println!();
+        println!("Default: check engine package compile contracts.");
+        println!("sync checks generated Cargo features; --write updates them.");
+        println!("plan prints the full editor build plan as JSON.");
         println!();
         println!("  --json      output machine-readable report");
         println!("  -h, --help  show this help");
@@ -127,15 +133,12 @@ pub(crate) fn engine_package_sync(args: Vec<String>) -> Result<(), String> {
     } else if options.write {
         Err("engine package feature sync wrote changes but drift remains".to_string())
     } else {
-        Err(
-            "engine package feature drift detected; run just engine-package-sync --write"
-                .to_string(),
-        )
+        Err("engine package feature drift detected; run just packages sync --write".to_string())
     }
 }
 
 fn print_engine_package_sync_help() {
-    println!("just engine-package-sync");
+    println!("just packages sync");
     println!();
     println!("  --check  verify managed Cargo feature arrays; default");
     println!("  --write  rewrite managed Cargo feature arrays from the package catalog");
@@ -164,7 +167,7 @@ pub(crate) struct EnginePackageSyncOptions {
 impl EnginePackageSyncOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
         let clap_args = acacia_dev_bundle::prepare_clap_args(&args, &[]);
-        let mut options = acacia_dev_bundle::parse_clap::<Self>("engine-package-sync", &clap_args)?;
+        let mut options = acacia_dev_bundle::parse_clap::<Self>("packages sync", &clap_args)?;
         options.write &= !options.check;
         Ok(options)
     }
@@ -242,7 +245,7 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
 }
 
 fn print_editor_build_plan_help() {
-    println!("Usage: just editor-build-plan [options]");
+    println!("Usage: just packages plan [options]");
     println!();
     println!("Default: full editor profile, JSON output.");
     println!();
@@ -277,7 +280,7 @@ impl EditorBuildPlanOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
         let clap_args =
             acacia_dev_bundle::prepare_clap_args(&args, EDITOR_BUILD_PLAN_VALUE_OPTIONS);
-        acacia_dev_bundle::parse_clap("editor-build-plan", &clap_args)
+        acacia_dev_bundle::parse_clap("packages plan", &clap_args)
     }
 }
 

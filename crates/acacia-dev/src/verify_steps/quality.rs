@@ -21,7 +21,7 @@ fn quality_toolchain_pin_step() -> Step {
         "quality.toolchain-pins",
         "active Rust and .NET toolchain pins",
         "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "toolchain-check"],
+        vec!["run", "-p", "acacia-dev", "--", "check", "toolchain"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
@@ -91,7 +91,7 @@ fn quality_machete_step() -> Step {
         "quality.cargo-machete",
         "cargo-machete unused-dependency gate",
         "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "machete"],
+        vec!["run", "-p", "acacia-dev", "--", "check", "machete"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
@@ -103,7 +103,7 @@ fn quality_deny_step() -> Step {
         "quality.cargo-deny",
         "cargo-deny supply-chain policy",
         "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "deny"],
+        vec!["run", "-p", "acacia-dev", "--", "check", "deny"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
@@ -132,7 +132,7 @@ fn quality_mutation_score_step() -> Step {
         "quality.mutation-score",
         "ratcheted mutation-score floor for the pinned render scope",
         "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "mutants"],
+        vec!["run", "-p", "acacia-dev", "--", "mutants", "render"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
@@ -144,7 +144,7 @@ fn quality_nativeaot_link_step() -> Step {
         "quality.nativeaot-link",
         "NativeAOT compile-and-link of the managed boundary",
         "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "nativeaot-link"],
+        vec!["run", "-p", "acacia-dev", "--", "check", "nativeaot"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)

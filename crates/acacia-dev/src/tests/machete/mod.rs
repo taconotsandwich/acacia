@@ -15,6 +15,6 @@ fn unavailable_message_pins_the_install_command() {
 fn command_rejects_arguments_before_probing() {
     assert_eq!(
         machete(vec!["unexpected".to_string()]),
-        Err("usage: just machete".to_string())
+        Err("usage: just check machete".to_string())
     );
 }

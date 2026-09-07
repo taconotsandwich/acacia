@@ -10,6 +10,12 @@ const CARGO_SUBCOMMAND: &str = "deny";
 const INSTALL_HINT: &str = "cargo install --locked cargo-deny@0.20.2";
 
 pub(crate) fn deny(args: Vec<String>) -> Result<(), String> {
+    if acacia_dev_bundle::prepare_clap_args(&args, &[]) == ["--help"] {
+        println!("Usage: just check deny [cargo-deny check options]");
+        println!();
+        println!("Check dependency policy. Additional arguments go to cargo deny check.");
+        return Ok(());
+    }
     require_cargo_subcommand(CARGO_SUBCOMMAND, INSTALL_HINT)?;
     let root = workspace_root()?;
     run_deny(&root, &args)

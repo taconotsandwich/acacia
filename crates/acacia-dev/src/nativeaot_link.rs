@@ -11,7 +11,7 @@ const MAX_REPORTED_TAIL_LINES: usize = 40;
 
 pub(crate) fn nativeaot_link(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
-        return Err("usage: just nativeaot-link".to_string());
+        return Err("usage: just check nativeaot".to_string());
     }
 
     let root = workspace_root()?;

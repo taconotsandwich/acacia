@@ -69,7 +69,7 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
 }
 
 pub(super) fn list(args: Vec<String>) -> Result<(), String> {
-    let options = crate::SelectionOptions::parse("bench-list", &args)?;
+    let options = crate::SelectionOptions::parse("bench list", &args)?;
     if options.help {
         print_bench_list_help();
         return Ok(());
@@ -98,6 +98,8 @@ fn print_bench_help() {
     println!("just bench [set] [--allow-unavailable gpu] [--baseline record|compare]");
     println!("           [--repeat 1..10] [--regression-threshold percent]");
     println!("           [--spread-bound percent]");
+    println!("just bench list [set]  List benchmark cases without running them.");
+    println!("just bench check       Validate the benchmark registry.");
     println!();
     println!("Run one extendable benchmark set after inspecting its canonical samples.");
     println!("Record or compare Criterion medians with --baseline.");
@@ -108,7 +110,7 @@ fn print_bench_help() {
 }
 
 fn print_bench_list_help() {
-    println!("just bench-list [set]");
+    println!("just bench list [set]");
     println!();
     println!("List the cases in an extendable benchmark set without running them.");
     println!("Sets: all, core, network, scripting-cs, scripting-rs, tilemap, terrain, build");
@@ -116,7 +118,7 @@ fn print_bench_list_help() {
 
 pub(super) fn check(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
-        return Err("usage: just bench-check".to_string());
+        return Err("usage: just bench check".to_string());
     }
     let root = super::workspace_root()?;
     let registry = BenchmarkRegistry::load(&root)?;

@@ -50,7 +50,7 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
         .expect("line-cap gate");
     assert_eq!(
         line_cap.args,
-        vec!["run", "-p", "acacia-dev", "--", "line-cap"]
+        vec!["run", "-p", "acacia-dev", "--", "check", "line-cap"]
     );
     let complexity = steps
         .iter()
@@ -58,7 +58,7 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
         .expect("complexity gate");
     assert_eq!(
         complexity.args,
-        vec!["run", "-p", "acacia-dev", "--", "complexity"]
+        vec!["run", "-p", "acacia-dev", "--", "check", "complexity"]
     );
 }
 

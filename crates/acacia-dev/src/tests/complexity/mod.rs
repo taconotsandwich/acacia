@@ -247,6 +247,6 @@ fn workspace_measurement_respects_live_ratchet() {
 fn rejects_arguments() {
     assert_eq!(
         complexity(vec!["unexpected".to_string()]),
-        Err("usage: just complexity".to_string())
+        Err("usage: just check complexity".to_string())
     );
 }

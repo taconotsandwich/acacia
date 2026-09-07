@@ -203,7 +203,7 @@ fn parses_editor_build_plan_options() {
     let format = EditorBuildPlanOptions::parse(vec!["--format=yaml".into()]).unwrap_err();
     assert_eq!(
         format,
-        "editor-build-plan: invalid value 'yaml' for '--format <FORMAT>'"
+        "packages plan: invalid value 'yaml' for '--format <FORMAT>'"
     );
 }
 
@@ -358,7 +358,7 @@ fn fast_tier_is_a_baseline_repository_gate() {
     assert_eq!(line_cap.program, "cargo");
     assert_eq!(
         line_cap.args,
-        vec!["run", "-p", "acacia-dev", "--", "line-cap"]
+        vec!["run", "-p", "acacia-dev", "--", "check", "line-cap"]
     );
     assert_eq!(
         line_cap.kind,
@@ -371,7 +371,7 @@ fn fast_tier_is_a_baseline_repository_gate() {
     assert_eq!(complexity.program, "cargo");
     assert_eq!(
         complexity.args,
-        vec!["run", "-p", "acacia-dev", "--", "complexity"]
+        vec!["run", "-p", "acacia-dev", "--", "check", "complexity"]
     );
     assert_eq!(
         complexity.kind,

@@ -19,6 +19,11 @@ fn dev_test_step() -> Step {
                 "acacia-dev",
                 CargoTestTarget::IntegrationTest("command_help")
             ),
+            LibtestSuite::for_hosts(
+                "acacia-dev",
+                CargoTestTarget::IntegrationTest("mutants"),
+                HostExpectations::unix((), ()),
+            ),
         ],
     )
     .requiring_host(HostPlatform::UnixDesktop)
@@ -367,6 +372,10 @@ fn dev_filtered_bin_suites() -> Vec<LibtestSuite> {
         empty_libtest_suite(
             "acacia-dev",
             CargoTestTarget::IntegrationTest("command_help"),
+        ),
+        empty_libtest_suite(
+            "acacia-dev",
+            CargoTestTarget::IntegrationTest("mutants"),
         ),
     ]
 }

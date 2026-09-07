@@ -31,6 +31,7 @@ mod process_helpers;
 #[cfg(test)]
 #[path = "tests/source_text_ratchet/mod.rs"]
 mod source_text_ratchet;
+mod tasks;
 mod test_artifacts;
 mod toolchain;
 mod ui_session;
@@ -80,24 +81,16 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     args.remove(0);
 
     match command.as_str() {
-        "actions" => actions(args),
         "acceptance-test-worker" => acceptance_artifacts::stage_test_worker(args),
         "acceptance-wasm-bindgen" => acceptance_artifacts::stage_wasm_bindgen(args),
         "acceptance-catalog" => acceptance_catalog::qualify(args),
         "build-import-fixture" => import_artifacts::provision_build_import_fixture(args),
         "bundle" => acacia_dev_bundle::cmd_bundle(args),
-        "bench" => bench::bench(args),
-        "bench-check" => bench::check(args),
-        "bench-list" => bench::list(args),
-        "check" => verify::check(args),
-        "check-bindgen" => check_bindgen(),
-        "complexity" => complexity::complexity(args),
+        "bench" => tasks::bench(args),
+        "check" => tasks::check(args),
         "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
         "coverage" => coverage::coverage(args),
-        "deny" => deny::deny(args),
-        "editor-build-plan" => editor_build_plan(args),
-        "engine-package-report" => engine_package_report(args),
-        "engine-package-sync" => engine_package_sync(args),
+        "packages" => tasks::packages(args),
         "formal-materialize" => formal::materialize(args),
         "inspect" => inspect::inspect(
             args,
@@ -105,16 +98,10 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             None,
         ),
         "_inspect-one" => inspect::inspect_one(args),
-        "line-cap" => line_cap::line_cap(args),
-        "machete" => machete::machete(args),
         "managed-native-ffi" => managed_artifacts::stage_managed_native_ffi(args),
         "mutants" => mutants::mutants(args),
-        "nativeaot-link" => nativeaot_link::nativeaot_link(args),
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
         "plan" => verify::plan(args),
-        "tiers" => verify::tiers(args),
-        "toolchain-check" => toolchain::check(args),
-        "warnings" => warnings::warnings(args),
         "help" | "-h" | "--help" => {
             print_help();
             Ok(())
@@ -393,7 +380,7 @@ fn actions(args: Vec<String>) -> Result<(), String> {
 }
 
 fn print_actions_help() {
-    println!("just actions");
+    println!("just check actions");
     println!();
     println!("  --coverage  include runnable/deferred/not-implemented coverage metadata");
     println!("  --json      emit machine-readable action inventory with coverage metadata");
@@ -419,7 +406,7 @@ struct ActionOptions {
 impl ActionOptions {
     fn parse(args: Vec<String>) -> Result<Self, String> {
         let clap_args = acacia_dev_bundle::prepare_clap_args(&args, &[]);
-        acacia_dev_bundle::parse_clap("actions", &clap_args)
+        acacia_dev_bundle::parse_clap("check actions", &clap_args)
     }
 }
 

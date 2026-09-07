@@ -169,7 +169,7 @@ impl ToolchainPins {
 
 pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
-        return Err("usage: just toolchain-check".to_string());
+        return Err("usage: just check toolchain".to_string());
     }
     let root = super::workspace_root()?;
     let pins = ToolchainPins::load(&root)?;

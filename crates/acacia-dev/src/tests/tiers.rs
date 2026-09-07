@@ -537,7 +537,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
     );
     assert_eq!(
         toolchain.args,
-        vec!["run", "-p", "acacia-dev", "--", "toolchain-check"]
+        vec!["run", "-p", "acacia-dev", "--", "check", "toolchain"]
     );
     assert!(toolchain.no_cache);
     assert!(!toolchain.cache_eligible());
@@ -608,13 +608,13 @@ fn quality_tier_gates_architecture_and_supply_chain() {
     for (id, subcommand) in [
         ("quality.cargo-machete", "machete"),
         ("quality.cargo-deny", "deny"),
-        ("quality.nativeaot-link", "nativeaot-link"),
+        ("quality.nativeaot-link", "nativeaot"),
     ] {
         let step = steps
             .iter()
             .find(|step| step.id.as_str() == id)
             .unwrap_or_else(|| panic!("quality tier must contain {id}"));
-        assert_eq!(step.args, vec!["run", "-p", "acacia-dev", "--", subcommand]);
+        assert_eq!(step.args, vec!["run", "-p", "acacia-dev", "--", "check", subcommand]);
         assert!(
             step.no_cache,
             "{id} consumes an independently changing external tool or policy database"

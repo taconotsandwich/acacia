@@ -70,7 +70,7 @@ enum Verdict {
 
 pub(super) fn complexity(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
-        return Err("usage: just complexity".to_string());
+        return Err("usage: just check complexity".to_string());
     }
     let root = super::workspace_root()?;
     let measurements = workspace_measurements(&root)?;

@@ -4,22 +4,37 @@ use std::process::Command;
 fn command_help_works_without_a_workspace_or_external_tools() {
     let directory = tempfile::tempdir().unwrap();
     for arguments in [
-        vec!["actions"],
+        vec!["check", "actions"],
         vec!["check"],
+        vec!["check", "tiers"],
+        vec!["check", "bindgen"],
+        vec!["check", "complexity"],
+        vec!["check", "deny"],
+        vec!["check", "k8s"],
+        vec!["check", "line-cap"],
+        vec!["check", "machete"],
+        vec!["check", "nativeaot"],
+        vec!["check", "toolchain"],
+        vec!["check", "warnings"],
         vec!["plan"],
         vec!["inspect"],
         vec!["inspect", "core"],
         vec!["bench"],
         vec!["bench", "core"],
-        vec!["bench-list"],
-        vec!["bench-list", "core"],
+        vec!["bench", "list"],
+        vec!["bench", "list", "core"],
+        vec!["bench", "check"],
         vec!["coverage"],
         vec!["coverage", "--package=acacia-node"],
         vec!["coverage", "-pacacia-node"],
-        vec!["editor-build-plan"],
-        vec!["editor-build-plan", "--engine-profile", "2d"],
-        vec!["engine-package-report"],
-        vec!["engine-package-sync"],
+        vec!["packages", "plan"],
+        vec!["packages", "plan", "--engine-profile", "2d"],
+        vec!["packages"],
+        vec!["packages", "sync"],
+        vec!["mutants"],
+        vec!["mutants", "diff"],
+        vec!["mutants", "render"],
+        vec!["mutants", "sweep"],
         vec!["bundle"],
         vec!["bundle", "--release"],
         vec!["bundle", "build"],
@@ -53,5 +68,34 @@ fn command_help_works_without_a_workspace_or_external_tools() {
             }
             expected = Some(output.stdout);
         }
+    }
+}
+
+#[test]
+fn individual_checks_reject_extra_arguments_before_starting_tools() {
+    let directory = tempfile::tempdir().unwrap();
+    for arguments in [
+        vec!["check", "bindgen"],
+        vec!["check", "complexity"],
+        vec!["check", "k8s"],
+        vec!["check", "line-cap"],
+        vec!["check", "machete"],
+        vec!["check", "nativeaot"],
+        vec!["check", "toolchain"],
+        vec!["check", "warnings"],
+        vec!["bench", "check"],
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
+            .current_dir(directory.path())
+            .env("PATH", directory.path())
+            .args(&arguments)
+            .arg("unexpected")
+            .output()
+            .unwrap();
+        assert!(
+            !output.status.success(),
+            "{arguments:?} accepted an extra argument"
+        );
+        assert!(String::from_utf8_lossy(&output.stderr).contains("unexpected argument"));
     }
 }

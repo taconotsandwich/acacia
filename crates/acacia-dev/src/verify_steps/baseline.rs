@@ -79,7 +79,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             "fast.line-cap",
             "source line cap check",
             "cargo",
-            vec!["run", "-p", "acacia-dev", "--", "line-cap"],
+            vec!["run", "-p", "acacia-dev", "--", "check", "line-cap"],
         )
         .no_cache()
         .requiring_host(HostPlatform::UnixDesktop)
@@ -90,7 +90,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             "fast.complexity",
             "source cyclomatic complexity check",
             "cargo",
-            vec!["run", "-p", "acacia-dev", "--", "complexity"],
+            vec!["run", "-p", "acacia-dev", "--", "check", "complexity"],
         )
         .no_cache()
         .requiring_host(HostPlatform::UnixDesktop)
@@ -399,7 +399,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             "fast.bindgen-consistency",
             "generated FFI binding consistency",
             "cargo",
-            vec!["run", "-p", "acacia-dev", "--", "check-bindgen"],
+            vec!["run", "-p", "acacia-dev", "--", "check", "bindgen"],
         )
         .requiring_host(HostPlatform::UnixDesktop)
         // Run-shaped steps build the unpinned dev binary and queue on cargo's
@@ -415,7 +415,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "-p",
                 "acacia-dev",
                 "--",
-                "engine-package-sync",
+                "packages",
+                "sync",
                 "--check",
             ],
         )
