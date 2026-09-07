@@ -143,6 +143,7 @@ fn gpu_gate_groups_have_stable_machine_identities() {
             "gpu.acacia-gpu-library",
             "gpu.animation-morph-target",
             "gpu.material-light-upload",
+            "gpu.material-instance-upload",
             "gpu.material-lod-mesh",
             "gpu.material-unlit-vertex-override",
             "gpu.light2d-plugin",
