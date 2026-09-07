@@ -65,6 +65,10 @@ impl FrameCapture {
         })
     }
 
+    pub(crate) fn needs_readback(&self) -> bool {
+        !self.done && self.frame >= self.target_frame
+    }
+
     /// Advances the frame counter and, on the target frame, writes the PNG.
     /// Returns `true` once the capture is complete, signalling the caller to
     /// exit. Call once per presented frame, after the scene has been rendered

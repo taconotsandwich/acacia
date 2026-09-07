@@ -94,7 +94,11 @@ impl AcaciaApp {
                             )))]
                             frame.schedule_present_with_submission();
                             #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
-                            if self.capture.is_none() {
+                            if self
+                                .capture
+                                .as_ref()
+                                .is_none_or(|capture| !capture.needs_readback())
+                            {
                                 frame.schedule_present_with_submission();
                             }
                             Some((texture_handle, frame))
@@ -142,7 +146,11 @@ impl AcaciaApp {
             // swapchain texture back to the CPU before presenting it, then
             // exit once the requested frame has been written.
             #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
-            if self.capture.is_some() {
+            if self
+                .capture
+                .as_ref()
+                .is_some_and(|capture| capture.needs_readback())
+            {
                 frame.schedule_present_with_submission();
             }
 
