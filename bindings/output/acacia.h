@@ -1150,6 +1150,13 @@ acacia_status_code acacia_audio_event_set_parameter_label(uint32_t id, const uin
 acacia_status_code acacia_audio_event_set_position2d(uint32_t id, acacia_vec2 position);
 acacia_status_code acacia_audio_event_set_position3d(uint32_t id, acacia_vec3 position);
 acacia_status_code acacia_audio_event_attach(uint32_t id, acacia_entity entity, uint8_t dimension);
+acacia_status_code acacia_audio_snapshot_register(uint64_t asset);
+acacia_status_code acacia_audio_snapshot_activate(const uint8_t* name, int32_t len, uint32_t fade_ms, uint8_t shape);
+acacia_status_code acacia_audio_snapshot_deactivate(const uint8_t* name, int32_t len, uint32_t fade_ms, uint8_t shape);
+uint8_t acacia_audio_snapshot_is_active(const uint8_t* name, int32_t len);
+int32_t acacia_audio_snapshot_get_name(uint64_t asset, uint8_t* out, int32_t capacity);
+float acacia_audio_snapshot_get_fade_in(uint64_t asset);
+float acacia_audio_snapshot_get_fade_out(uint64_t asset);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);

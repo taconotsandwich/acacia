@@ -3,7 +3,31 @@ use crate::event::{EffectParamMix, SnapshotData};
 use std::collections::BTreeMap;
 
 impl AudioMixer {
-    pub fn activate_snapshot(&mut self, snapshot: &SnapshotData) -> Result<(), AudioError> {
+    pub fn register_snapshot(&mut self, snapshot: &SnapshotData) -> Result<(), AudioError> {
+        self.validate_snapshot(snapshot)?;
+        self.snapshots.register(snapshot);
+        Ok(())
+    }
+
+    pub fn snapshot(&self, name: &str) -> Option<&SnapshotData> {
+        self.snapshots.definition(name)
+    }
+
+    pub fn snapshot_active(&self, name: &str) -> bool {
+        self.snapshots.is_active(name, self.clock.current_samples())
+    }
+
+    pub fn activate_snapshot(&mut self, name: &str, fade: Fade) -> Result<(), AudioError> {
+        fade.validate()?;
+        let snapshot = self
+            .snapshot(name)
+            .ok_or_else(|| AudioError::InvalidEvent(format!("unknown snapshot '{name}'")))?;
+        self.validate_snapshot(snapshot)?;
+        self.snapshots
+            .activate(name, self.clock.current_samples(), self.sample_rate(), fade)
+    }
+
+    fn validate_snapshot(&self, snapshot: &SnapshotData) -> Result<(), AudioError> {
         snapshot.validate()?;
         for (path, _) in &snapshot.bus_volumes {
             self.snapshot_bus(path)?;
@@ -12,14 +36,13 @@ impl AudioMixer {
             let bus = self.snapshot_bus(path)?;
             self.snapshot_base_param(bus, *slot as usize, *index as usize)?;
         }
-        self.snapshots
-            .activate(snapshot, self.clock.current_samples(), self.sample_rate());
         Ok(())
     }
 
-    pub fn deactivate_snapshot(&mut self, name: &str) -> Result<(), AudioError> {
+    pub fn deactivate_snapshot(&mut self, name: &str, fade: Fade) -> Result<(), AudioError> {
+        fade.validate()?;
         self.snapshots
-            .deactivate(name, self.clock.current_samples(), self.sample_rate())
+            .deactivate(name, self.clock.current_samples(), self.sample_rate(), fade)
     }
 
     pub fn update_snapshots(&mut self) -> Result<(), AudioError> {

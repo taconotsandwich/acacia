@@ -255,6 +255,20 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_set_paused();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_speed_of_sound();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_snapshot_activate();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_snapshot_deactivate();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_snapshot_get_fade_in();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_snapshot_get_fade_out();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_snapshot_get_name();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_snapshot_is_active();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_snapshot_register();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_source2d_add();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
@@ -2100,6 +2114,20 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_set_paused as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_speed_of_sound as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_snapshot_activate as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_snapshot_deactivate as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_snapshot_get_fade_in as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_snapshot_get_fade_out as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_snapshot_get_name as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_snapshot_is_active as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_snapshot_register as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_source2d_add as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]

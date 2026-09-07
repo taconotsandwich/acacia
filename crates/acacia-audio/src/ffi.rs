@@ -46,6 +46,8 @@ mod event;
 pub use event::*;
 mod notices;
 pub use notices::*;
+mod snapshots;
+pub use snapshots::*;
 mod discovery;
 mod spatial;
 mod value;
@@ -118,6 +120,13 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_snapshot_register,
+        acacia_audio_snapshot_activate,
+        acacia_audio_snapshot_deactivate,
+        acacia_audio_snapshot_is_active,
+        acacia_audio_snapshot_get_name,
+        acacia_audio_snapshot_get_fade_in,
+        acacia_audio_snapshot_get_fade_out,
         acacia_audio_poll_notices,
         acacia_audio_event_get_marker_name,
         acacia_audio_event_create,

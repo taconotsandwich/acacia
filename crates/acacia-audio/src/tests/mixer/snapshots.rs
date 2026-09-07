@@ -43,6 +43,12 @@ impl Harness {
             .unwrap();
         self.drain();
     }
+    fn activate(&mut self, data: SnapshotData) {
+        self.mixer.register_snapshot(&data).unwrap();
+        self.mixer
+            .activate_snapshot(&data.name, Fade::linear(data.fade_in_seconds))
+            .unwrap();
+    }
     fn render(&mut self, frames: usize) -> Vec<f32> {
         self.drain();
         let mut output = vec![0.0; frames];
@@ -68,16 +74,16 @@ fn snapshot_fade_continues_on_the_audio_clock_and_preserves_base_volume() {
     let mut h = Harness::new(32);
     h.play();
     h.mixer.set_bus_volume(BusId(0), 0.5, Fade::NONE).unwrap();
-    h.mixer
-        .activate_snapshot(&snapshot("underwater", -12.0, 1.0))
-        .unwrap();
+    h.activate(snapshot("underwater", -12.0, 1.0));
     h.mixer.update_snapshots().unwrap();
     let output = h.render(1_001);
     assert!((output[0] - 0.5).abs() < 1e-6);
     assert!((output[500] - 0.5 * 10.0_f32.powf(-6.0 / 20.0)).abs() < 1e-6);
     assert!((output[1_000] - 0.5 * 10.0_f32.powf(-12.0 / 20.0)).abs() < 1e-6);
     assert_eq!(h.mixer.bus(BusId(0)).unwrap().volume, 0.5);
-    h.mixer.deactivate_snapshot("underwater").unwrap();
+    h.mixer
+        .deactivate_snapshot("underwater", Fade::linear(1.0))
+        .unwrap();
     h.mixer.update_snapshots().unwrap();
     let output = h.render(1_001);
     assert!((output[1_000] - 0.5).abs() < 1e-6);
@@ -87,15 +93,13 @@ fn snapshot_fade_continues_on_the_audio_clock_and_preserves_base_volume() {
 fn highest_priority_snapshot_wins_and_removing_it_restores_the_lower_one() {
     let mut h = Harness::new(32);
     h.play();
-    h.mixer
-        .activate_snapshot(&snapshot("low", -6.0, 0.0))
-        .unwrap();
+    h.activate(snapshot("low", -6.0, 0.0));
     let mut high = snapshot("high", -12.0, 0.0);
     high.priority = 2;
-    h.mixer.activate_snapshot(&high).unwrap();
+    h.activate(high);
     h.mixer.update_snapshots().unwrap();
     assert!((h.render(1)[0] - 10.0_f32.powf(-12.0 / 20.0)).abs() < 1e-6);
-    h.mixer.deactivate_snapshot("high").unwrap();
+    h.mixer.deactivate_snapshot("high", Fade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     assert!((h.render(1)[0] - 10.0_f32.powf(-6.0 / 20.0)).abs() < 1e-6);
 }
@@ -109,7 +113,7 @@ fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
     h.drain();
     let mut snapshot = snapshot("filtered", 0.0, 0.0);
     snapshot.effect_params.push(("Master".into(), 0, 0, -12.0));
-    h.mixer.activate_snapshot(&snapshot).unwrap();
+    h.activate(snapshot);
     h.mixer.update_snapshots().unwrap();
     h.drain();
     assert_eq!(effect_value(&h), -12.0);
@@ -132,7 +136,7 @@ fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
             .values[0],
         -3.0
     );
-    h.mixer.deactivate_snapshot("filtered").unwrap();
+    h.mixer.deactivate_snapshot("filtered", Fade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     h.drain();
     assert_eq!(effect_value(&h), -3.0);
@@ -151,9 +155,8 @@ fn snapshot_retries_full_queue_and_callback_has_no_memory_operations() {
     let mut h = Harness::new(1);
     h.play();
     h.mixer.set_bus_volume(BusId(0), 0.5, Fade::NONE).unwrap();
-    h.mixer
-        .activate_snapshot(&snapshot("quiet", -6.0, 0.5))
-        .unwrap();
+    h.activate(snapshot("quiet", -6.0, 0.5));
+
     assert!(matches!(
         h.mixer.update_snapshots(),
         Err(AudioError::CommandQueueFull)
@@ -168,4 +171,82 @@ fn snapshot_retries_full_queue_and_callback_has_no_memory_operations() {
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(h.engine.graph.buses[0].snapshot.to_db, -6.0);
+}
+
+#[test]
+fn named_snapshot_fade_overrides_drive_the_callback_curve_and_active_query() {
+    let mut h = Harness::new(32);
+    h.play();
+    h.mixer
+        .register_snapshot(&snapshot("room", -12.0, 3.0))
+        .unwrap();
+    assert_eq!(h.mixer.snapshot("room").unwrap().fade_in_seconds, 3.0);
+    assert!(!h.mixer.snapshot_active("room"));
+    assert!(h.mixer.activate_snapshot("missing", Fade::NONE).is_err());
+    h.mixer
+        .activate_snapshot("room", Fade::ease_in(1.0))
+        .unwrap();
+    assert!(h.mixer.snapshot_active("room"));
+    h.mixer.update_snapshots().unwrap();
+    let output = h.render(501);
+    assert_eq!(output[0], 1.0);
+    assert!((output[250] - 10.0_f32.powf(-0.75 / 20.0)).abs() < 1e-6);
+    assert!((output[500] - 10.0_f32.powf(-3.0 / 20.0)).abs() < 1e-6);
+    assert!(h
+        .mixer
+        .deactivate_snapshot("room", Fade::linear(f32::NAN))
+        .is_err());
+    assert!(h.mixer.snapshot_active("room"));
+    h.mixer
+        .deactivate_snapshot("room", Fade::ease_out(1.0))
+        .unwrap();
+    h.mixer.update_snapshots().unwrap();
+    let output = h.render(1_001);
+    let from_db = -12.0 * 0.501_f32.powi(2);
+    assert!((output[0] - 10.0_f32.powf(from_db / 20.0)).abs() < 1e-6);
+    assert!((output[500] - 10.0_f32.powf(from_db * 0.25 / 20.0)).abs() < 1e-6);
+    assert_eq!(output[1_000], 1.0);
+    assert!(!h.mixer.snapshot_active("room"));
+    h.mixer.update_snapshots().unwrap();
+    assert_eq!(h.mixer.bus_volume(BusId(0)), Some(1.0));
+    assert_eq!(h.mixer.snapshot("room").unwrap().fade_out_seconds, 3.0);
+}
+
+#[test]
+fn reactivation_uses_the_current_weight_and_registration_revalidates_effect_slots() {
+    let mut h = Harness::new(32);
+    let slot = h
+        .mixer
+        .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
+        .unwrap();
+    h.drain();
+    let mut data = snapshot("filter", 0.0, 2.0);
+    data.bus_volumes.clear();
+    data.effect_params
+        .push(("Master".into(), slot.slot as u8, 0, -12.0));
+    h.mixer.register_snapshot(&data).unwrap();
+    h.mixer
+        .activate_snapshot("filter", Fade::ease_in(1.0))
+        .unwrap();
+    h.render(500);
+    h.mixer.update_snapshots().unwrap();
+    h.drain();
+    assert_eq!(effect_value(&h), -3.0);
+    h.mixer
+        .deactivate_snapshot("filter", Fade::linear(1.0))
+        .unwrap();
+    h.render(500);
+    h.mixer.update_snapshots().unwrap();
+    h.drain();
+    assert_eq!(effect_value(&h), -1.5);
+    h.mixer
+        .activate_snapshot("filter", Fade::linear(1.0))
+        .unwrap();
+    h.mixer.update_snapshots().unwrap();
+    h.drain();
+    assert_eq!(effect_value(&h), -1.5);
+    h.mixer.remove_effect(slot).unwrap();
+    h.drain();
+    assert!(h.mixer.activate_snapshot("filter", Fade::NONE).is_err());
+    assert!(h.mixer.register_snapshot(&data).is_err());
 }

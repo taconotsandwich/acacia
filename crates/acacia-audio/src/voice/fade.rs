@@ -10,6 +10,17 @@ pub enum FadeShape {
     SCurve,
 }
 
+impl FadeShape {
+    pub(crate) fn sample(self, t: f32) -> f32 {
+        match self {
+            Self::Linear => t,
+            Self::EaseIn => t * t,
+            Self::EaseOut => 1.0 - (1.0 - t) * (1.0 - t),
+            Self::SCurve => t * t * (3.0 - 2.0 * t),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Fade {
@@ -125,12 +136,7 @@ impl FadeState {
             return self.current;
         }
         let t = self.elapsed as f32 / self.duration as f32;
-        let weight = match self.shape {
-            FadeShape::Linear => t,
-            FadeShape::EaseIn => t * t,
-            FadeShape::EaseOut => 1.0 - (1.0 - t) * (1.0 - t),
-            FadeShape::SCurve => t * t * (3.0 - 2.0 * t),
-        };
+        let weight = self.shape.sample(t);
         self.current = self.start + (self.target - self.start) * weight;
         self.current
     }

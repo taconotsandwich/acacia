@@ -20,6 +20,7 @@ mod listener;
 mod mixer;
 mod playback;
 mod routing;
+mod snapshots;
 mod source;
 mod spatial;
 mod support;

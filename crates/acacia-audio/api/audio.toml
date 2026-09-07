@@ -896,3 +896,68 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
 ]
+
+[[functions]]
+name = "acacia_audio_snapshot_register"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "asset", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_snapshot_activate"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "fade_ms", type = "u32" },
+    { name = "shape", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_snapshot_deactivate"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "fade_ms", type = "u32" },
+    { name = "shape", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_snapshot_is_active"
+package = "acacia-audio"
+returns = "u8"
+params = [
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_snapshot_get_name"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "asset", type = "u64" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_snapshot_get_fade_in"
+package = "acacia-audio"
+returns = "f32"
+params = [
+    { name = "asset", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_snapshot_get_fade_out"
+package = "acacia-audio"
+returns = "f32"
+params = [
+    { name = "asset", type = "u64" },
+]

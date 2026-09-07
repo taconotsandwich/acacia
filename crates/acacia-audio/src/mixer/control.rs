@@ -191,6 +191,9 @@ impl AudioMixer {
     pub fn bus(&self, id: BusId) -> Option<&BusInfo> {
         self.layout.index(id).map(|i| &self.buses[i])
     }
+    pub fn bus_volume(&self, id: BusId) -> Option<f32> {
+        self.bus(id).map(|bus| bus.volume)
+    }
     pub fn find_bus(&self, path: &str) -> Option<BusId> {
         self.buses.iter().find(|b| b.path == path).map(|b| b.id)
     }
@@ -200,6 +203,9 @@ impl AudioMixer {
 
     pub fn vca(&self, id: VcaId) -> Option<&VcaInfo> {
         self.vcas.get(id.0 as usize)
+    }
+    pub fn vca_volume(&self, id: VcaId) -> Option<f32> {
+        self.vca(id).map(|vca| vca.volume)
     }
 
     pub fn bus_meter(&self, id: BusId) -> Option<BusMeterSnapshot> {

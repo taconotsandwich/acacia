@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
 /// <summary>Typed access to audio mixer buses.</summary>
-public static class AudioMixer
+public static partial class AudioMixer
 {
     /// <summary>The root master bus.</summary>
     public static AudioBus MasterBus => GetBus(AudioBusId.Master);

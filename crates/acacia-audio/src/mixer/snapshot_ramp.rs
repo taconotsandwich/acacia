@@ -4,6 +4,7 @@ pub struct SnapshotRamp {
     pub to_db: f32,
     pub start_sample: u64,
     pub end_sample: u64,
+    pub shape: crate::FadeShape,
 }
 
 impl SnapshotRamp {
@@ -15,7 +16,7 @@ impl SnapshotRamp {
         } else {
             let weight =
                 (sample - self.start_sample) as f64 / (self.end_sample - self.start_sample) as f64;
-            self.from_db + (self.to_db - self.from_db) * weight as f32
+            self.from_db + (self.to_db - self.from_db) * self.shape.sample(weight as f32)
         };
         if db == 0.0 {
             1.0
