@@ -1,3 +1,4 @@
+mod gallery;
 mod keyed;
 mod table;
 include!("layout_and_cache.rs");

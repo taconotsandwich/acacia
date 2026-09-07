@@ -196,7 +196,7 @@ fn tree_rejects_missing_parents_and_cycles_without_mutation() {
 }
 
 #[test]
-fn tree_keyboard_expands_and_navigates_the_hierarchy() {
+pub(super) fn tree_keyboard_expands_and_navigates_the_hierarchy() {
     let (mut world, entity) = input_canvas(MARKUP, 300, 300);
     {
         let state = world

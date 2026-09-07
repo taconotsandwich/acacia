@@ -30,7 +30,7 @@ button {width:40px;height:20px;}
     }
 
     #[test]
-    fn split_allocates_authored_panes_without_adding_a_document_node() {
+    pub(super) fn split_allocates_authored_panes_without_adding_a_document_node() {
         let (mut world, entity) = navigation_world(PAGE);
         let owner = node_index(&world, entity, "#split");
         let count = canvas(&world, entity).node_count();
@@ -58,7 +58,7 @@ button {width:40px;height:20px;}
     }
 
     #[test]
-    fn pointer_grab_preserves_its_offset_clamps_and_does_not_collapse_on_release() {
+    pub(super) fn pointer_grab_preserves_its_offset_clamps_and_does_not_collapse_on_release() {
         let (mut world, entity) = navigation_world(PAGE);
         let point = separator(&world, entity);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, point, &["LeftButton"]);
@@ -95,7 +95,7 @@ button {width:40px;height:20px;}
     }
 
     #[test]
-    fn keyboard_steps_collapse_restore_and_binding_share_the_same_state() {
+    pub(super) fn keyboard_steps_collapse_restore_and_binding_share_the_same_state() {
         let (mut world, entity) = navigation_world(PAGE);
         tab_key(&mut world);
         let owner = node_index(&world, entity, "#split");
@@ -134,7 +134,7 @@ button {width:40px;height:20px;}
     }
 
     #[test]
-    fn vertical_split_orientation_and_actions_are_reported_to_accessibility() {
+    pub(super) fn vertical_split_orientation_and_actions_are_reported_to_accessibility() {
         let markup = PAGE
             .replace("id=\"split\"", "id=\"split\" orientation=\"vertical\"")
             .replace("height:80px", "height:100px")

@@ -46,7 +46,8 @@ header, button { height:20px; }
     }
 
     #[test]
-    fn tabs_seed_one_selection_and_arrows_wrap_while_tab_visits_only_the_chosen_header() {
+    pub(super) fn tabs_seed_one_selection_and_arrows_wrap_while_tab_visits_only_the_chosen_header()
+    {
         let (mut world, entity) = navigation_world(PAGE);
         let tabs = node_index(&world, entity, "#tabs");
         let a = node_index(&world, entity, "#a");
@@ -136,7 +137,7 @@ header, button { height:20px; }
     }
 
     #[test]
-    fn foldout_header_activation_and_boolean_binding_share_expanded_and_focus() {
+    pub(super) fn foldout_header_activation_and_boolean_binding_share_expanded_and_focus() {
         let (mut world, entity) = navigation_world(PAGE);
         let fold = node_index(&world, entity, "#fold");
         let header = node_index(&world, entity, "#heading");
@@ -181,7 +182,7 @@ header, button { height:20px; }
     }
 
     #[test]
-    fn tabs_use_only_the_authored_orientation_and_report_accessibility_selection() {
+    pub(super) fn tabs_use_only_the_authored_orientation_and_report_accessibility_selection() {
         let (mut world, entity) =
             navigation_world(&PAGE.replace("id=\"tabs\"", "id=\"tabs\" orientation=\"vertical\""));
         let a = node_index(&world, entity, "#a");

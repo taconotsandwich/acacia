@@ -1,0 +1,127 @@
+use super::*;
+use acacia_ui_api::UiAuthoringEntryKind::{PseudoClass, PseudoElement, Selector};
+
+pub(super) const SCENARIOS: &[Scenario] = &[
+    Scenario {
+        assert: basic,
+        entries: &[
+            (Selector, "type"),
+            (Selector, "class"),
+            (Selector, "id"),
+            (Selector, "universal"),
+            (Selector, "attribute"),
+            (Selector, "descendant"),
+            (Selector, "child"),
+            (PseudoClass, "first-child"),
+            (PseudoClass, "last-child"),
+        ],
+    },
+    Scenario {
+        assert: states,
+        entries: &[
+            (PseudoClass, "hover"),
+            (PseudoClass, "active"),
+            (PseudoClass, "focus"),
+            (PseudoClass, "focus-visible"),
+            (PseudoClass, "focus-within"),
+            (PseudoClass, "checked"),
+            (PseudoClass, "indeterminate"),
+            (PseudoClass, "disabled"),
+            (PseudoClass, "selected"),
+            (PseudoClass, "placeholder-shown"),
+            (PseudoClass, "state"),
+        ],
+    },
+    Scenario {
+        assert: generated,
+        entries: &[
+            (PseudoElement, "before"),
+            (PseudoElement, "after"),
+            (PseudoElement, "selection"),
+        ],
+    },
+];
+
+fn basic() {
+    for (selector, target) in [
+        ("button", "#target"),
+        (".target", "#target"),
+        ("#target", "#target"),
+        ("*", "#target"),
+        ("[data-action=accept]", "#target"),
+        ("panel button", "#target"),
+        ("panel > button", "#target"),
+        ("button:first-child", "#target"),
+        ("button:last-child", "#other"),
+    ] {
+        let markup = format!(
+            r#"<html><head><style>button {{ width: 40px; height: 20px; }} {selector} {{ width: 73px !important; }}</style></head><body><panel><button id="target" class="target" data-action="accept"></button><button id="other"></button></panel></body></html>"#
+        );
+        let (world, entity) = input_canvas(&markup, 300, 100);
+        let node = node_index(&world, entity, target);
+        assert_eq!(
+            canvas(&world, entity).layout_rect(node).unwrap().width,
+            73.0,
+            "{selector}"
+        );
+    }
+}
+
+fn states() {
+    let markup = r#"<html><head><style>html, body { margin: 0; } button { width: 80px; height: 24px; color: red; } button:hover { color: green; } button:active { color: blue; } button:state(alert) { opacity: 0.25; }</style></head><body><button id="target"></button></body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 200, 100);
+    let target = node_index(&world, entity, "#target");
+    pointer_frame(&mut world, [10.0, 10.0], &[]);
+    assert!(is_green(canvas(&world, entity).style(target)));
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
+    assert!(canvas(&world, entity).style(target).color.b > 0.99);
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .write_custom_state_at(target, acacia_ui_style::intern_custom_state("alert"), true);
+    ui_style_resolution_system(&mut world);
+    assert_eq!(canvas(&world, entity).style(target).opacity, 0.25);
+    focus_from_the_pointer_is_advertised_only_by_a_control_that_takes_typing();
+    focus_within_is_answered_by_every_element_the_focus_is_inside();
+    native_checked_toggle_restyles_with_checked_rule();
+    an_indeterminate_control_is_neither_checked_nor_unchecked();
+    a_selected_rule_follows_the_selection_the_parent_holds();
+    a_placeholder_shown_rule_lasts_exactly_as_long_as_the_hint_does();
+    let state = resolved(
+        r#"<html><head><style>button:disabled { opacity: 0.25; }</style></head><body><button id="off" disabled></button></body></html>"#,
+    );
+    assert_eq!(
+        state
+            .style(state.dom().query_selector("#off").unwrap())
+            .opacity,
+        0.25
+    );
+}
+
+fn generated() {
+    for (name, slot) in [
+        ("before", acacia_ui_style::PseudoElement::Before),
+        ("after", acacia_ui_style::PseudoElement::After),
+    ] {
+        let markup = format!(
+            r#"<html><head><style>#box {{ display: flex; width: 100px; height: 32px; }} #box::{name} {{ content: "AB"; color: red; }}</style></head><body><div id="box"></div></body></html>"#
+        );
+        let (mut world, entity) = input_canvas(&markup, 200, 100);
+        let node = node_index(&world, entity, "#box");
+        let state = canvas(&world, entity);
+        let generated = state.generated.get(node, slot).unwrap();
+        assert!(state.layout_tree.layout(generated.taffy_node).width > 0.0);
+        assert!(generated
+            .shaped
+            .as_ref()
+            .unwrap()
+            .lines
+            .iter()
+            .any(|line| !line.glyphs.is_empty()));
+        drop(state);
+        ui_paint_system(&mut world);
+        assert!(!world.resource::<UiDrawList>().text_instances.is_empty());
+    }
+    a_selection_rule_replaces_the_fill_the_runtime_would_have_drawn();
+}

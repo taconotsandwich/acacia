@@ -50,7 +50,7 @@ fn projected(state: &MountedUiInstance) -> Vec<UiSelectionKey> {
 }
 
 #[test]
-fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
+pub(super) fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
     let (mut world, entity) = input_canvas(MARKUP, 400, 300);
     fill(
         world
@@ -178,7 +178,7 @@ fn table_fractional_columns_resize_with_the_viewport() {
 }
 
 #[test]
-fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records() {
+pub(super) fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records() {
     let (mut world, entity) = input_canvas(MARKUP, 400, 300);
     let source = vec![record(1, "Beta"), record(2, "Alpha"), record(3, "Alpha")];
     fill(

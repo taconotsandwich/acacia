@@ -20,7 +20,8 @@ progress { width: 100px; height: 10px; }
     }
 
     #[test]
-    fn a_radio_group_normalizes_authored_selection_and_arrows_wrap_past_disabled_members() {
+    pub(super) fn a_radio_group_normalizes_authored_selection_and_arrows_wrap_past_disabled_members(
+    ) {
         let (mut world, canvas) = navigation_world(PAGE);
         let first = node_index(&world, canvas, "#a");
         let last = node_index(&world, canvas, "#c");
@@ -105,7 +106,8 @@ progress { width: 100px; height: 10px; }
     }
 
     #[test]
-    fn progress_paint_and_accessibility_share_the_clamped_value_and_indeterminate_state() {
+    pub(super) fn progress_paint_and_accessibility_share_the_clamped_value_and_indeterminate_state()
+    {
         let (mut world, canvas) = navigation_world(PAGE);
         let bar = node_index(&world, canvas, "#bar");
         ui_semantics_system(&mut world);

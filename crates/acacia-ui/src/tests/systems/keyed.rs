@@ -63,7 +63,7 @@ fn focused_key(state: &MountedUiInstance) -> Option<UiSelectionKey> {
 }
 
 #[test]
-fn keyed_focus_restores_the_local_control_after_recycling_and_respects_new_focus() {
+pub(super) fn keyed_focus_restores_the_local_control_after_recycling_and_respects_new_focus() {
     let (mut world, canvas) = input_canvas(&markup("single"), 300, 300);
     fill(
         world
@@ -253,7 +253,7 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
 }
 
 #[test]
-fn keyed_multiple_selection_ranges_follow_logical_rows() {
+pub(super) fn keyed_multiple_selection_ranges_follow_logical_rows() {
     let (mut world, canvas) = input_canvas(&markup("multiple"), 300, 300);
     fill(
         world

@@ -74,7 +74,7 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
     }
 
     #[test]
-    fn moving_between_tooltip_anchors_starts_a_new_delay_and_leaving_closes_it() {
+    pub(super) fn moving_between_tooltip_anchors_starts_a_new_delay_and_leaving_closes_it() {
         let (mut world, canvas) = page();
         let first = node_index(&world, canvas, "#hint-a");
         let second = node_index(&world, canvas, "#hint-b");
@@ -116,7 +116,7 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
     }
 
     #[test]
-    fn context_press_opens_at_the_pointer_without_dismissing_its_own_menu() {
+    pub(super) fn context_press_opens_at_the_pointer_without_dismissing_its_own_menu() {
         let (mut world, canvas) = page();
         let menu = node_index(&world, canvas, "#menu");
         report_pointer(
@@ -146,7 +146,7 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
     }
 
     #[test]
-    fn authored_dialog_submission_closes_and_restores_focus() {
+    pub(super) fn authored_dialog_submission_closes_and_restores_focus() {
         let (mut world, canvas) = page();
         let opener = node_index(&world, canvas, "#a");
         let dialog = node_index(&world, canvas, "#dialog");

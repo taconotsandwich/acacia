@@ -1,0 +1,243 @@
+use super::*;
+use crate::{UiBindingValue, UiSelectionKey};
+use acacia_ui_api::UiBindingId;
+
+pub(super) fn document_structure() {
+    for tag in [
+        "div", "span", "panel", "section", "header", "footer", "nav", "main", "aside", "article",
+    ] {
+        let markup = format!(
+            r#"<html><head><style>.box {{ width: 81px; height: 24px; }}</style></head><body><{tag} id="box" data-acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
+        );
+        let (world, entity) = input_canvas(&markup, 200, 100);
+        let node = node_index(&world, entity, "#box");
+        let state = canvas(&world, entity);
+        let layout = state.layout_rect(node).unwrap();
+        assert_eq!([layout.width, layout.height], [81.0, 32.0], "{tag}");
+        assert_eq!(
+            state.element_handle("identity"),
+            state.element_handle("box")
+        );
+    }
+    external_stylesheets_mount_in_authored_order_when_second_loads_first();
+    changed_linked_document_replacement_reuses_key_and_requests_relative_css();
+}
+
+pub(super) fn document_text() {
+    for tag in ["label", "p", "h1", "h2", "h3", "strong", "em"] {
+        let markup = format!(
+            r#"<html><body><{tag} id="text" style="width: 160px; height: 32px; font-size: 16px">Ab</{tag}></body></html>"#
+        );
+        let (mut world, entity) = input_canvas(&markup, 200, 100);
+        let node = node_index(&world, entity, "#text");
+        assert_eq!(
+            canvas(&world, entity).direct_text_content(node).as_deref(),
+            Some("Ab")
+        );
+        ui_paint_system(&mut world);
+        assert!(
+            !world.resource::<UiDrawList>().text_instances.is_empty(),
+            "{tag} must paint glyphs"
+        );
+    }
+}
+
+pub(super) fn document_images() {
+    an_img_paints_the_image_its_src_names();
+    object_fit_and_position_reach_paint_as_the_replaced_placement();
+    an_attached_surface_is_replaced_content_and_outranks_an_authored_src();
+    let (mut world, entity) = input_canvas(
+        r#"<html><body><img src="photo.png" alt="Mountain"></body></html>"#,
+        100,
+        100,
+    );
+    let tree = semantics(&mut world, entity);
+    assert_eq!(named(&tree, "Mountain").role, crate::UiSemanticRole::Image);
+}
+
+pub(super) fn accessibility() {
+    an_author_states_the_meaning_the_engine_cannot_derive();
+    control_state_and_value_are_the_mounted_state_input_drives();
+    only_what_the_runtime_can_carry_out_is_offered();
+    hidden_elements_are_not_announced_and_a_visible_descendant_returns();
+}
+
+pub(super) fn controls() {
+    native_toggle_click_flips_checked_state();
+    native_disabled_toggle_ignores_click();
+    native_slider_click_on_track_sets_value();
+    native_slider_keys_step_the_value();
+    native_text_input_focus_type_edit_and_blur();
+    numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface();
+    password_concealment_keeps_source_caret_and_semantic_value_separate();
+    search_clears_by_escape_or_its_derived_button_and_undo_restores_text();
+    a_read_only_field_copies_but_neither_cuts_nor_takes_typing();
+    textarea_enter_edits_and_control_enter_submits_the_multiline_value();
+    empty_input_paints_its_placeholder_without_entering_the_document();
+    native_button_click_still_dispatches_click_event();
+    radio_progress::a_radio_group_normalizes_authored_selection_and_arrows_wrap_past_disabled_members();
+    radio_progress::progress_paint_and_accessibility_share_the_clamped_value_and_indeterminate_state();
+    select_options::select_arrows_skip_disabled_options_and_open_navigation_cancels_without_committing();
+    select_options::multiple_select_toggles_independent_keys_and_exposes_option_semantics();
+    select_options::select_label_is_shaped_from_selection_and_trigger_toggles_its_existing_popup();
+}
+
+pub(super) fn actions() {
+    a_chord_stands_for_the_command_the_element_named();
+    a_release_over_a_compatible_target_drops_on_it_and_then_ends();
+}
+
+pub(super) fn focus() {
+    an_element_written_focusable_takes_focus_from_a_press();
+    an_element_naming_a_place_takes_it_ahead_of_the_written_order();
+    a_modal_scope_takes_focus_to_the_element_it_starts_on();
+    for (direction, key) in [
+        ("left", "ArrowLeft"),
+        ("right", "ArrowRight"),
+        ("up", "ArrowUp"),
+        ("down", "ArrowDown"),
+    ] {
+        let markup = format!(
+            r##"<html><head><style>html, body {{ margin: 0; }} button {{ width: 80px; height: 24px; }}</style></head><body><button id="a" navigation-{direction}="#b"></button><button id="b"></button></body></html>"##
+        );
+        let (mut world, entity) = navigation_world(&markup);
+        click_at(&mut world, [10.0, 10.0]);
+        tap_key(&mut world, &[], key);
+        assert_eq!(
+            focused(&world, entity),
+            Some(node_index(&world, entity, "#b")),
+            "{direction}"
+        );
+    }
+}
+
+pub(super) fn popups() {
+    popup_authored::moving_between_tooltip_anchors_starts_a_new_delay_and_leaving_closes_it();
+    popup_authored::context_press_opens_at_the_pointer_without_dismissing_its_own_menu();
+    popup_authored::authored_dialog_submission_closes_and_restores_focus();
+    an_open_popup_is_placed_against_the_anchor_it_was_given();
+    escape_closes_the_topmost_popup_that_asked_for_it();
+}
+
+pub(super) fn collections() {
+    virtual_list::fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices();
+    virtual_list::variable_virtual_list_corrects_estimates_without_moving_the_visible_record();
+    table::table_virtual_rows_use_the_header_origin_and_shared_column_widths();
+    table::table_pointer_and_keyboard_sort_preserve_keys_and_source_records();
+    tree::tree_keyboard_expands_and_navigates_the_hierarchy();
+    keyed::keyed_focus_restores_the_local_control_after_recycling_and_respects_new_focus();
+    keyed::keyed_multiple_selection_ranges_follow_logical_rows();
+}
+
+pub(super) fn components() {
+    let markup = r#"<html><head><ui-component name="card"><ui-param name="title" default="Fallback"></ui-param><label class="title">$title</label></ui-component></head><body><div id="one"><ui-use component="card"></ui-use></div><div id="two"><ui-use component="card" title="Ready"></ui-use></div></body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 200, 100);
+    let state = canvas(&world, entity);
+    let titles = [
+        state.dom().query_selector("#one .title").unwrap(),
+        state.dom().query_selector("#two .title").unwrap(),
+    ];
+    assert_eq!(
+        state.direct_text_content(titles[0]).as_deref(),
+        Some("Fallback")
+    );
+    assert_eq!(
+        state.direct_text_content(titles[1]).as_deref(),
+        Some("Ready")
+    );
+    drop(state);
+    ui_paint_system(&mut world);
+    assert!(!world.resource::<UiDrawList>().text_instances.is_empty());
+}
+
+pub(super) fn slots() {
+    let markup = r#"<html><head><ui-component name="card"><header><ui-slot name="heading"><label>Fallback</label></ui-slot></header><section><ui-slot></ui-slot></section></ui-component></head><body><ui-use component="card"><p id="body">Body</p><ui-fill slot="heading"><h1 id="heading">Heading</h1></ui-fill></ui-use></body></html>"#;
+    let (world, entity) = input_canvas(markup, 200, 100);
+    let state = canvas(&world, entity);
+    let heading = state.dom().query_selector("header > h1").unwrap();
+    let body = state.dom().query_selector("section > p").unwrap();
+    assert_eq!(
+        state.direct_text_content(heading).as_deref(),
+        Some("Heading")
+    );
+    assert_eq!(state.direct_text_content(body).as_deref(), Some("Body"));
+    assert!(state.layout_rect(body).unwrap().y >= state.layout_rect(heading).unwrap().y);
+}
+
+pub(super) fn bindings() {
+    let mut state = resolved(
+        r#"<html><body>
+<label id="text" data-bind-text="text"></label>
+<input id="input" data-bind-value="input">
+<toggle id="toggle" data-bind-checked="checked" data-bind-enabled="enabled"></toggle>
+<div id="panel" data-bind-visible="visible" data-bind-class="class"></div>
+<img id="image" data-bind-image="image">
+<div id="single" selection-mode="single" data-bind-selected-index="index" data-bind-selected-key="key"></div>
+<div id="multiple" selection-mode="multiple" data-bind-selected-keys="keys"></div>
+</body></html>"#,
+    );
+    let image = acacia_core::AssetId::new();
+    for (name, value) in [
+        ("text", UiBindingValue::Text("Bound".into())),
+        ("input", UiBindingValue::Text("Edited".into())),
+        ("checked", UiBindingValue::Boolean(true)),
+        ("enabled", UiBindingValue::Boolean(false)),
+        ("visible", UiBindingValue::Boolean(false)),
+        ("class", UiBindingValue::Text("ready".into())),
+        ("image", UiBindingValue::Asset(image)),
+        ("index", UiBindingValue::Integer(3)),
+        (
+            "key",
+            UiBindingValue::CollectionKey(UiSelectionKey::Integer(42)),
+        ),
+        (
+            "keys",
+            UiBindingValue::CollectionKeys(vec![UiSelectionKey::Integer(5)]),
+        ),
+    ] {
+        crate::set_presentation_binding(&mut state, UiBindingId::from_name(name), value).unwrap();
+        if name == "index" {
+            let node = state.dom().query_selector("#single").unwrap();
+            assert_eq!(state.selection_at(node).index, Some(3));
+        }
+    }
+    let node = |id: &str| state.dom().query_selector(&format!("#{id}")).unwrap();
+    assert_eq!(
+        state.direct_text_content(node("text")).as_deref(),
+        Some("Bound")
+    );
+    assert_eq!(
+        state.direct_text_content(node("input")).as_deref(),
+        Some("Edited")
+    );
+    assert!(state.is_checked(node("toggle")));
+    assert!(state.is_disabled(node("toggle")));
+    assert!(!state.is_visible_at(node("panel")));
+    assert!(state
+        .classes_at(node("panel"))
+        .iter()
+        .any(|name| name == "ready"));
+    assert_eq!(
+        state.value_at(node("image"), "src"),
+        Some(image.to_string().as_str())
+    );
+    assert_eq!(
+        state.selection_at(node("single")).keys,
+        [UiSelectionKey::Integer(42)]
+    );
+    assert_eq!(
+        state.selection_at(node("multiple")).keys,
+        [UiSelectionKey::Integer(5)]
+    );
+    select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
+}
+
+pub(super) fn widgets() {
+    panels::tabs_seed_one_selection_and_arrows_wrap_while_tab_visits_only_the_chosen_header();
+    panels::foldout_header_activation_and_boolean_binding_share_expanded_and_focus();
+    panels::tabs_use_only_the_authored_orientation_and_report_accessibility_selection();
+    split_views::split_allocates_authored_panes_without_adding_a_document_node();
+    split_views::pointer_grab_preserves_its_offset_clamps_and_does_not_collapse_on_release();
+    split_views::keyboard_steps_collapse_restore_and_binding_share_the_same_state();
+    split_views::vertical_split_orientation_and_actions_are_reported_to_accessibility();
+}

@@ -39,7 +39,8 @@ option:active { background-color: red; }
     }
 
     #[test]
-    fn select_arrows_skip_disabled_options_and_open_navigation_cancels_without_committing() {
+    pub(super) fn select_arrows_skip_disabled_options_and_open_navigation_cancels_without_committing(
+    ) {
         let (mut world, canvas) = navigation_world(PAGE);
         assert_eq!(
             selection(&world, canvas).keys,
@@ -131,7 +132,8 @@ option:active { background-color: red; }
     }
 
     #[test]
-    fn select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys() {
+    pub(super) fn select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys(
+    ) {
         let (mut world, canvas) = navigation_world(PAGE);
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
@@ -174,7 +176,7 @@ option:active { background-color: red; }
     }
 
     #[test]
-    fn multiple_select_toggles_independent_keys_and_exposes_option_semantics() {
+    pub(super) fn multiple_select_toggles_independent_keys_and_exposes_option_semantics() {
         let html = PAGE
             .replace("<select id=", "<select multiple id=")
             .replace("data-bind-selected-key=", "data-bind-selected-keys=");
@@ -209,7 +211,7 @@ option:active { background-color: red; }
     }
 
     #[test]
-    fn select_label_is_shaped_from_selection_and_trigger_toggles_its_existing_popup() {
+    pub(super) fn select_label_is_shaped_from_selection_and_trigger_toggles_its_existing_popup() {
         let (mut world, canvas) = navigation_world(PAGE);
         let select = node_index(&world, canvas, "#pick");
         {
