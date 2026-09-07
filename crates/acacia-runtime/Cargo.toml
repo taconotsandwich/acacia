@@ -570,6 +570,7 @@ web-sys = { workspace = true, features = [
 [dev-dependencies]
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
+crossbeam-channel.workspace = true
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-render = { path = "../acacia-render", features = ["authoring"] }

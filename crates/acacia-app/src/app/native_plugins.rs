@@ -3,7 +3,9 @@ use alloc::string::String;
 #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
 use alloc::vec::Vec;
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
+use std::path::PathBuf;
 
 use acacia_ecs::Resource;
 
