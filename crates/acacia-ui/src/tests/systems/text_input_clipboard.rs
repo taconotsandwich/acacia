@@ -90,9 +90,7 @@ fn answer_clipboard(
                 outcome,
             }),
         });
-    world
-        .resource_mut::<acacia_input::InputResource>()
-        .drive_keyboard_held(&[] as &[&str]);
+    window_keys(world, PRIMARY_WINDOW_ID, &[]);
     interaction_frame(world);
 }
 

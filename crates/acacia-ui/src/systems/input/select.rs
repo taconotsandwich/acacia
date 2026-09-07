@@ -169,7 +169,7 @@ pub(super) fn keyboard(
         .text_events
         .iter()
         .filter_map(|event| match event {
-            acacia_input::raw::TextInputEvent::Commit(text) => Some(text.as_str()),
+            acacia_window::WindowTextEvent::Committed(text) => Some(text.as_str()),
             _ => None,
         })
         .collect();

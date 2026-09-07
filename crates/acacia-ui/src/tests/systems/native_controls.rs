@@ -14,19 +14,17 @@ fn pointer_frame(world: &mut World, position: [f32; 2], buttons: &[&str]) {
 
 fn type_frame(world: &mut World, position: [f32; 2], typed: &str) {
     drive_window_pointer(world, position, &[]);
-    {
-        let input = world.resource_mut::<acacia_input::InputResource>();
-        input.raw_state.keyboard.begin_frame();
-        input.raw_state.keyboard.push_text(typed);
-    }
+    window_text(
+        world,
+        PRIMARY_WINDOW_ID,
+        acacia_window::WindowTextEvent::Committed(typed.to_owned()),
+    );
     interaction_frame(world);
 }
 
 fn key_frame(world: &mut World, position: [f32; 2], keys: &[&str]) {
     drive_window_pointer(world, position, &[]);
-    world
-        .resource_mut::<acacia_input::InputResource>()
-        .drive_keyboard_held(keys);
+    window_keys(world, PRIMARY_WINDOW_ID, keys);
     interaction_frame(world);
 }
 

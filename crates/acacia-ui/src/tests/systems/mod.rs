@@ -14,6 +14,7 @@ include!("interaction_policy.rs");
 include!("window_partition.rs");
 include!("window_views.rs");
 include!("window_routing.rs");
+mod window_keyboard;
 include!("pointer_capture.rs");
 include!("focus_scopes.rs");
 include!("focus_navigation.rs");

@@ -197,13 +197,18 @@ pub(crate) fn contains(view: MountedDom<'_>, ancestor: u32, node: u32) -> bool {
 /// A scope that has appeared takes focus and remembers where it took it from; a
 /// scope that has gone away gives focus back there. Both are focus moves like
 /// any other, so both are published as the blur and focus pair they are.
-pub(super) fn settle(world: &mut World, modifiers: UiActionModifiers) {
+pub(super) fn settle(world: &mut World) {
     let resources = world.resources();
     let mut stream = resources.borrow_mut::<UiActionStream>();
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
+    let frames = resources.borrow::<acacia_window::WindowInputFrames>();
     for (&entity, state) in store.iter_mut() {
+        let modifiers = frames
+            .as_deref()
+            .and_then(|frames| frames.get(state.target_window))
+            .map_or(UiActionModifiers::EMPTY, super::keyboard::modifiers);
         settle_state(state, stream.as_deref_mut(), entity, modifiers);
     }
 }
@@ -282,14 +287,18 @@ pub(super) fn settle_owners(
     world: &mut World,
     order: &[(WindowId, Vec<acacia_core::Entity>)],
     took: &[(WindowId, acacia_core::Entity)],
-    modifiers: UiActionModifiers,
 ) {
     let resources = world.resources();
     let mut stream = resources.borrow_mut::<UiActionStream>();
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
+    let frames = resources.borrow::<acacia_window::WindowInputFrames>();
     for (window, canvases) in order {
+        let modifiers = frames
+            .as_deref()
+            .and_then(|frames| frames.get(*window))
+            .map_or(UiActionModifiers::EMPTY, super::keyboard::modifiers);
         let holder = took
             .iter()
             .find(|(other, _)| other == window)

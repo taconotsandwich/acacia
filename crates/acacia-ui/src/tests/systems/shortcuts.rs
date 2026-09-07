@@ -100,9 +100,12 @@ fn key_and_text(world: &mut World, key: &str, text: &str) {
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, AWAY_FROM_EVERYTHING, &[]);
-    let input = world.resource_mut::<acacia_input::InputResource>();
-    input.drive_keyboard_held(&[key]);
-    input.raw_state.keyboard.push_text(text);
+    window_keys(world, PRIMARY_WINDOW_ID, &[key]);
+    window_text(
+        world,
+        PRIMARY_WINDOW_ID,
+        acacia_window::WindowTextEvent::Committed(text.to_owned()),
+    );
     route_frame(world);
 }
 
@@ -340,7 +343,11 @@ fn only_the_window_holding_the_keys_answers_a_chord() {
     let save = node_index(&world, second, "#save");
 
     focus_window(&mut world, SECOND_WINDOW);
-    hold_keys(&mut world, &["LeftCtrl", "S"]);
+    world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .begin_frame();
+    window_keys(&mut world, SECOND_WINDOW, &["LeftCtrl", "S"]);
+    route_frame(&mut world);
     assert_eq!(
         commands(&world),
         vec![(second, save, acacia_ui_api::UiActionId::from_name("save"))],

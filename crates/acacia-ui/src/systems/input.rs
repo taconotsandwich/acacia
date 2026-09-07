@@ -37,6 +37,7 @@ pub(crate) mod focus;
 mod frame;
 mod gesture;
 mod hit_test;
+mod keyboard;
 mod navigate;
 mod panels;
 mod platform;
@@ -69,8 +70,7 @@ pub(crate) use reduce::{focus_target, seat_focus};
 pub use system::ui_input_system;
 
 pub(crate) fn settle_focus_after_layout(world: &mut World) {
-    let modifiers = acacia_ui_api::UiActionModifiers::default();
-    focus::settle(world, modifiers);
+    focus::settle(world);
     let order = frame::routing_order(world);
-    focus::settle_owners(world, &order, &[], modifiers);
+    focus::settle_owners(world, &order, &[]);
 }

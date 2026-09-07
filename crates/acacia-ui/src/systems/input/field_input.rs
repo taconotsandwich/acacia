@@ -99,7 +99,7 @@ pub(super) fn keyboard(
         if key(keyboard, "Enter") {
             let multiline = field_variant::is_multiline(state.view(), focused);
             if multiline && !modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL) {
-                let delivered = keyboard.text_events.iter().any(|event| matches!(event, acacia_input::raw::TextInputEvent::Commit(text) if text.contains(['\r', '\n'])));
+                let delivered = keyboard.text_events.iter().any(|event| matches!(event, acacia_window::WindowTextEvent::Committed(text) if text.contains(['\r', '\n'])));
                 if !delivered {
                     let changed = text_edit::edit(state, focused, TextFieldOp::Commit("\n"));
                     report_text(

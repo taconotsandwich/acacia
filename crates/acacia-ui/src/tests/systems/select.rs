@@ -117,11 +117,11 @@ option:active { background-color: red; }
     fn select_typed_prefix_searches_option_labels_and_tab_dismisses() {
         let (mut world, canvas) = navigation_world(PAGE);
         tab_key(&mut world);
-        type_text(&mut world, "c");
+        type_text(&mut world, PRIMARY_WINDOW_ID, "c");
         assert_eq!(selection(&world, canvas).index, Some(2));
         tap_key(&mut world, &[], "Enter");
         layout_popups(&mut world);
-        type_text(&mut world, "a");
+        type_text(&mut world, PRIMARY_WINDOW_ID, "a");
         assert_eq!(selection(&world, canvas).index, Some(2));
         tap_key(&mut world, &[], "Tab");
         assert!(!opened(&world, canvas));

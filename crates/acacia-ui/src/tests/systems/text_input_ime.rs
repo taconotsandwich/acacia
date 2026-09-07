@@ -3,7 +3,7 @@
 // consumer reads, and it is nothing the history can step through. Only the
 // commit is an edit, and it is one edit however many characters it carries.
 
-use acacia_input::raw::TextInputEvent;
+use acacia_window::WindowTextEvent;
 use acacia_window::{WindowCandidateArea, WindowCommand, WindowCommands};
 
 /// Open or refine the composition on the focused field.
@@ -11,7 +11,7 @@ fn preedit(world: &mut World, text: &str, selection: Option<(usize, usize)>) {
     text_event_frame(
         world,
         IN_FIELD,
-        [TextInputEvent::Preedit {
+        [WindowTextEvent::CompositionUpdated {
             text: text.to_owned(),
             selection,
         }],
@@ -20,7 +20,11 @@ fn preedit(world: &mut World, text: &str, selection: Option<(usize, usize)>) {
 
 /// The input method hands its word over.
 fn commit_composition(world: &mut World, text: &str) {
-    text_event_frame(world, IN_FIELD, [TextInputEvent::Commit(text.to_owned())]);
+    text_event_frame(
+        world,
+        IN_FIELD,
+        [WindowTextEvent::Committed(text.to_owned())],
+    );
 }
 
 /// The text the field is displaying: its preedit while composing, its value
@@ -173,7 +177,7 @@ fn a_cancelled_composition_puts_the_display_back() {
     placeholder_frame(&mut world);
     assert_eq!(displayed_text(&world, entity, input), "abにほ");
 
-    text_event_frame(&mut world, IN_FIELD, [TextInputEvent::CompositionDisabled]);
+    text_event_frame(&mut world, IN_FIELD, [WindowTextEvent::CompositionEnded]);
     placeholder_frame(&mut world);
     assert!(canvas(&world, entity).composition().is_none());
     assert_eq!(

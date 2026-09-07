@@ -1,14 +1,12 @@
 fn text_event_frame(
     world: &mut World,
     position: [f32; 2],
-    events: impl IntoIterator<Item = acacia_input::raw::TextInputEvent>,
+    events: impl IntoIterator<Item = acacia_window::WindowTextEvent>,
 ) {
     drive_window_pointer(world, position, &[]);
     {
-        let input = world.resource_mut::<acacia_input::InputResource>();
-        input.raw_state.keyboard.begin_frame();
         for event in events {
-            input.raw_state.keyboard.push_text_event(event);
+            window_text(world, PRIMARY_WINDOW_ID, event);
         }
     }
     ui_input_system(world);
@@ -38,7 +36,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn ime_preedit_renders_without_becoming_the_input_value() {
-    use acacia_input::raw::TextInputEvent;
+    use acacia_window::WindowTextEvent;
 
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
@@ -52,8 +50,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         &mut world,
         [20.0, 14.0],
         [
-            TextInputEvent::CompositionEnabled,
-            TextInputEvent::Preedit {
+            WindowTextEvent::CompositionStarted,
+            WindowTextEvent::CompositionUpdated {
                 text: "ni".to_owned(),
                 selection: Some((1, 2)),
             },
@@ -98,7 +96,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     text_event_frame(
         &mut world,
         [20.0, 14.0],
-        [TextInputEvent::Commit("你".to_owned())],
+        [WindowTextEvent::Committed("你".to_owned())],
     );
     {
         let state = canvas(&world, entity);
@@ -117,7 +115,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn disabling_ime_discards_preedit_without_committing_it() {
-    use acacia_input::raw::TextInputEvent;
+    use acacia_window::WindowTextEvent;
 
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
@@ -130,7 +128,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     text_event_frame(
         &mut world,
         [20.0, 14.0],
-        [TextInputEvent::Preedit {
+        [WindowTextEvent::CompositionUpdated {
             text: "ni".to_owned(),
             selection: None,
         }],
@@ -140,7 +138,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     text_event_frame(
         &mut world,
         [20.0, 14.0],
-        [TextInputEvent::CompositionDisabled],
+        [WindowTextEvent::CompositionEnded],
     );
     let state = canvas(&world, entity);
     assert_eq!(state.direct_text_content(input).as_deref(), Some("seed"));

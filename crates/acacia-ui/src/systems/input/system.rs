@@ -1,7 +1,6 @@
 use acacia_ui_api::UiPointerId;
 
 use super::dispatch::route_window;
-use super::frame::read_keyboard_frame;
 use super::*;
 
 /// Route this frame's input into the canvases it belongs to.
@@ -21,13 +20,10 @@ pub fn ui_input_system(world: &mut World) {
         world.insert_resource(UiPointerCapture::new());
     }
     capture::release_stale(world);
-    let Some(keyboard) = read_keyboard_frame(world) else {
-        return;
-    };
     // A modal scope that has appeared takes focus, and one that has gone away
     // gives it back. That happens whether or not a window reported anything, so
     // it is settled before the frame's input is routed rather than inside it.
-    focus::settle(world, keyboard.modifiers);
+    focus::settle(world);
     let frame_context = ui_frame_context(world);
     let now = world
         .get_resource::<acacia_app::Time>()
@@ -36,8 +32,7 @@ pub fn ui_input_system(world: &mut World) {
     let order = frame::routing_order(world);
     let mut answers: Vec<WindowAnswer> = Vec::new();
     for (window, canvases) in &order {
-        if let Some(answer) = route_window(world, &frame_context, &keyboard, *window, canvases, now)
-        {
+        if let Some(answer) = route_window(world, &frame_context, *window, canvases, now) {
             answers.push(answer);
         }
     }
@@ -52,7 +47,7 @@ pub fn ui_input_system(world: &mut World) {
         .iter()
         .filter_map(|answer| Some((answer.window, answer.focus_took?)))
         .collect();
-    focus::settle_owners(world, &order, &took, keyboard.modifiers);
+    focus::settle_owners(world, &order, &took);
 
     let still_held: Vec<(WindowId, &[UiPointerId])> = answers
         .iter()

@@ -4,9 +4,9 @@
 //! one snapshot per window, and routing reads the pointer identities, kinds,
 //! positions, buttons and pressures it holds. Coordinates are logical window
 //! units -- the physical position divided by that window's display scale.
-//! Keyboard facts come from the gameplay input state, whose modifiers and edit
-//! keys are resolved through the control-path interner, so the semantic action
-//! a UI publishes never carries a device-specific control number.
+//! Keyboard and text facts come from the same per-window frame. Gameplay may
+//! adapt its own window into logical actions without becoming a second source
+//! of UI keyboard or composition state.
 //!
 //! Which canvases a window holds, and the order the pointer meets them in, is
 //! read here too: it is a fact about this frame's world rather than a decision
@@ -14,13 +14,13 @@
 
 use std::collections::BTreeMap;
 
-use acacia_input::raw::{TextComposition, TextInputEvent};
 use acacia_ui_api::{
     UiActionModifiers, UiFocusDirection, UiPointerButton, UiPointerButtons, UiPointerId,
     UiPointerType, UiUnitScalar,
 };
 use acacia_window::{
-    WindowInputFrames, WindowMouseButton, WindowPointer, WindowPointerId, WindowPointerKind,
+    WindowComposition, WindowInputFrames, WindowMouseButton, WindowPointer, WindowPointerId,
+    WindowPointerKind, WindowTextEvent,
 };
 
 use super::*;
@@ -74,9 +74,9 @@ pub(super) struct KeyboardFrame {
     /// Modifier keys held this frame.
     pub(super) modifiers: UiActionModifiers,
     /// Text committed this frame.
-    pub(super) text_events: Vec<TextInputEvent>,
+    pub(super) text_events: Vec<WindowTextEvent>,
     /// Uncommitted composition state.
-    pub(super) composition: TextComposition,
+    pub(super) composition: WindowComposition,
     /// Editing keys held this frame.
     pub(super) edit_keys: TextEditKeys,
     /// Clipboard exchange asked for this frame.
@@ -267,12 +267,8 @@ fn semantic_button(button: WindowMouseButton) -> UiPointerButton {
 
 /// Whether `window` is the one the platform is delivering keystrokes to.
 ///
-/// Keyboard facts are application-wide: [`read_keyboard_frame`] reads one
-/// gameplay input state, not one per window. What says which UI those keys
-/// belong to is the window each retained input frame was reported for, so
-/// routing asks the frame rather than the keyboard. A window that has reported
-/// no frame at all has never been told it lost focus either, which is every
-/// headless world with one window and nothing to arbitrate.
+/// Retained keys and text belong to this window, and losing focus gates their
+/// delivery until the backend reports focus again.
 pub(super) fn window_holds_keyboard_focus(
     world: &acacia_ecs::World,
     window: acacia_window::WindowId,
@@ -281,168 +277,6 @@ pub(super) fn window_holds_keyboard_focus(
         .get_resource::<WindowInputFrames>()
         .and_then(|frames| frames.get(window).map(|frame| frame.focused()))
         .unwrap_or(true)
-}
-
-/// Read this frame's keyboard facts, or `None` when the world routes no
-/// gameplay input.
-/// The keys a chord names as modifiers rather than as the key itself.
-const CHORD_MODIFIERS: [&str; 6] = [
-    "LeftShift",
-    "RightShift",
-    "LeftCtrl",
-    "RightCtrl",
-    "LeftAlt",
-    "RightAlt",
-];
-
-pub(super) fn read_keyboard_frame(world: &acacia_ecs::World) -> Option<KeyboardFrame> {
-    let input = world.get_resource::<acacia_input::InputResource>()?;
-    let key_down = |path: &str| {
-        input
-            .interner
-            .lookup(path)
-            .map(|id| {
-                input
-                    .raw_state
-                    .keyboard
-                    .is_down(acacia_input::ControlId(id))
-            })
-            .unwrap_or(false)
-    };
-    // A modifier is a state, not an edge: shift is still shift on the frame the
-    // key it modifies fires, which is never the frame shift itself went down.
-    let key_held = |path: &str| {
-        input
-            .interner
-            .lookup(path)
-            .map(|id| {
-                input
-                    .raw_state
-                    .keyboard
-                    .is_held(acacia_input::ControlId(id))
-            })
-            .unwrap_or(false)
-    };
-    let either = |left: &str, right: &str| key_held(left) || key_held(right);
-    // Control is the one accelerator this build has: it carries copy, cut and
-    // paste, and it is also what turns navigation into word navigation.
-    let accelerator = either("Keyboard/LeftCtrl", "Keyboard/RightCtrl");
-    let mut modifiers = UiActionModifiers::EMPTY;
-    if either("Keyboard/LeftShift", "Keyboard/RightShift") {
-        modifiers = modifiers.with(UiActionModifiers::SHIFT);
-    }
-    if either("Keyboard/LeftCtrl", "Keyboard/RightCtrl") {
-        modifiers = modifiers.with(UiActionModifiers::CONTROL);
-    }
-    if either("Keyboard/LeftAlt", "Keyboard/RightAlt") {
-        modifiers = modifiers.with(UiActionModifiers::ALT);
-    }
-    let keyboard = KeyboardFrame {
-        modifiers,
-        // Native text-editing facts, reused from the shared keyboard
-        // routing: committed printable text plus the edit keys that fired
-        // this frame.
-        text_events: input.raw_state.keyboard.text_events_this_frame().to_vec(),
-        composition: input.raw_state.keyboard.composition().clone(),
-        edit_keys: TextEditKeys {
-            backspace: key_down("Keyboard/Backspace"),
-            delete: key_down("Keyboard/Delete"),
-            left: key_down("Keyboard/ArrowLeft"),
-            right: key_down("Keyboard/ArrowRight"),
-            up: key_down("Keyboard/ArrowUp"),
-            down: key_down("Keyboard/ArrowDown"),
-            home: key_down("Keyboard/Home"),
-            end: key_down("Keyboard/End"),
-            // Held shift turns navigation into selection rather than firing an
-            // edit of its own.
-            extend: key_held("Keyboard/LeftShift") || key_held("Keyboard/RightShift"),
-            word: accelerator,
-        },
-        clipboard: match () {
-            _ if !accelerator => None,
-            _ if key_down("Keyboard/C") => Some(ClipboardIntent::Copy),
-            _ if key_down("Keyboard/X") => Some(ClipboardIntent::Cut),
-            _ if key_down("Keyboard/V") => Some(ClipboardIntent::Paste),
-            _ => None,
-        },
-        // Shifted Z and Y both step forward, because both are what people who
-        // learned this on different platforms reach for.
-        history: match () {
-            _ if !accelerator => None,
-            _ if key_down("Keyboard/Y") => Some(HistoryStep::Forward),
-            _ if !key_down("Keyboard/Z") => None,
-            _ if key_held("Keyboard/LeftShift") || key_held("Keyboard/RightShift") => {
-                Some(HistoryStep::Forward)
-            }
-            _ => Some(HistoryStep::Back),
-        },
-        // Slider stepping shares the arrow/home/end keys with text editing;
-        // they route by focused control kind, so at most one consumer acts per
-        // frame.
-        slider_step: if key_down("Keyboard/ArrowUp") || key_down("Keyboard/ArrowRight") {
-            Some(StepOp::Increment)
-        } else if key_down("Keyboard/ArrowDown") || key_down("Keyboard/ArrowLeft") {
-            Some(StepOp::Decrement)
-        } else if key_down("Keyboard/PageUp") {
-            Some(StepOp::PageIncrement)
-        } else if key_down("Keyboard/PageDown") {
-            Some(StepOp::PageDecrement)
-        } else if key_down("Keyboard/Home") {
-            Some(StepOp::Home)
-        } else if key_down("Keyboard/End") {
-            Some(StepOp::End)
-        } else {
-            None
-        },
-        // Tab is nobody else's key, so it always asks focus to move. The
-        // arrows are shared with text editing and slider stepping, so they ask
-        // here and the router decides -- at most one consumer acts per frame.
-        navigation: if key_down("Keyboard/Tab") {
-            Some(
-                if key_held("Keyboard/LeftShift") || key_held("Keyboard/RightShift") {
-                    UiFocusDirection::Previous
-                } else {
-                    UiFocusDirection::Next
-                },
-            )
-        } else if key_down("Keyboard/ArrowLeft") {
-            Some(UiFocusDirection::Left)
-        } else if key_down("Keyboard/ArrowRight") {
-            Some(UiFocusDirection::Right)
-        } else if key_down("Keyboard/ArrowUp") {
-            Some(UiFocusDirection::Up)
-        } else if key_down("Keyboard/ArrowDown") {
-            Some(UiFocusDirection::Down)
-        } else {
-            None
-        },
-        chords: chord_keys(&input),
-    };
-    Some(keyboard)
-}
-
-/// The name of every key that went down this frame, apart from the modifiers a
-/// chord names separately.
-///
-/// A key nothing has interned is a key nothing can be bound to, so the frame
-/// reports what the device actually named rather than a fixed vocabulary: an
-/// authored chord is matched against this, and a chord naming something no
-/// device reports simply never matches.
-fn chord_keys(input: &acacia_input::InputResource) -> Vec<String> {
-    let mut keys: Vec<String> = input
-        .raw_state
-        .keyboard
-        .down_this_frame
-        .iter()
-        .filter_map(|id| input.interner.resolve(id.0))
-        .filter_map(|path| path.strip_prefix("Keyboard/"))
-        .filter(|name| !CHORD_MODIFIERS.contains(name))
-        .map(str::to_owned)
-        .collect();
-    // A set has no order of its own, and what a frame reports must not depend
-    // on one.
-    keys.sort_unstable();
-    keys
 }
 
 /// The held-buttons bit one semantic button occupies. `None` has no bit.

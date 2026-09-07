@@ -1,6 +1,6 @@
 use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerType};
 
-use super::frame::{read_pointer_frames, window_holds_keyboard_focus, KeyboardFrame, RoutedFrame};
+use super::frame::{read_pointer_frames, window_holds_keyboard_focus, RoutedFrame};
 use super::publish::{invoke, pointer_facts, push_focus_change, push_number_changed};
 use super::reduce;
 use super::scrolling::Scrolling;
@@ -14,17 +14,16 @@ use super::{drag, focus, gesture, navigate, popup, shortcut, window};
 pub(super) fn route_window(
     world: &World,
     frame_context: &UiFrameContext,
-    keyboard: &KeyboardFrame,
     window: WindowId,
     canvases: &[acacia_core::Entity],
     now: f64,
 ) -> Option<WindowAnswer> {
+    let keyboard = &super::keyboard::read_keyboard_frame(world, window)?;
     let scale = frame_context.window_scale(window);
     let pointers = read_pointer_frames(world, window, scale)?;
     let pointer = pointers.primary();
-    // Keys are one application-wide fact, so the UI they are meant for is the
-    // one on the window holding focus. A field left focused on any other window
-    // is not being typed into.
+    // Only this window's keys and text reach its focused field. A field left
+    // focused after its window loses focus receives no further editing input.
     let takes_keys = window_holds_keyboard_focus(world, window);
 
     // A world-space canvas is placed in the scene, so every pointer's canvas
@@ -456,6 +455,14 @@ pub(super) fn route_window(
             // preedit outside the DOM value, and edit by grapheme boundaries.
             // Only the window the keys are going to edits: a field left focused
             // on another window keeps what it holds, caret and all.
+            if !takes_keys {
+                if let Some(focused) = state.focused_node.filter(|&node| {
+                    control_kind(state.view(), node) == Some(ControlKind::TextInput)
+                }) {
+                    text_edit::clear_text_composition(state, focused);
+                }
+                state.pending_paste = None;
+            }
             if let Some(focused) = state.focused_node.filter(|_| takes_keys) {
                 let is_editable = control_kind(state.view(), focused)
                     == Some(ControlKind::TextInput)

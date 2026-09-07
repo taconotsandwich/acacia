@@ -99,14 +99,10 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
         wait(&mut world, 0.0, [20.0, 10.0]);
         wait(&mut world, 0.51, [20.0, 10.0]);
         assert!(up(&world, canvas, hint));
-        world
-            .resource_mut::<acacia_input::InputResource>()
-            .drive_keyboard_held(&["Escape"]);
-        wait(&mut world, 0.0, [20.0, 10.0]);
+        key_frame(&mut world, [20.0, 10.0], &["Escape"]);
+        settle(&mut world);
         assert!(!up(&world, canvas, hint));
-        world
-            .resource_mut::<acacia_input::InputResource>()
-            .drive_keyboard_held::<&str>(&[]);
+        window_keys(&mut world, PRIMARY_WINDOW_ID, &[]);
         wait(&mut world, 1.0, [20.0, 10.0]);
         assert!(!up(&world, canvas, hint));
         wait(&mut world, 0.0, [180.0, 90.0]);

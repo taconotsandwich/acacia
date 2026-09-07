@@ -44,7 +44,6 @@ fn two_window_input_world(
     world.insert_resource(UiFrameContext::default());
     world.insert_resource(UiDocumentStore::new());
     world.insert_resource(UiActionStream::new());
-    world.insert_resource(acacia_input::InputResource::new());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UiDrawList::new());
@@ -134,16 +133,58 @@ fn focus_window(world: &mut World, window: acacia_window::WindowId) {
     }
 }
 
-/// Commit `text` from the keyboard and route it. Keys are one application-wide
-/// fact -- nothing about them names a window -- and no pointer moves.
-fn type_text(world: &mut World, text: &str) {
+/// Commit text to the window that reported it, with no pointer movement.
+fn type_text(world: &mut World, window: acacia_window::WindowId, text: &str) {
     world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    let input = world.resource_mut::<acacia_input::InputResource>();
-    input.raw_state.keyboard.begin_frame();
-    input.raw_state.keyboard.push_text(text);
+    window_text(
+        world,
+        window,
+        acacia_window::WindowTextEvent::Committed(text.to_owned()),
+    );
     ui_input_system(world);
+}
+
+/// Report exactly these held keys to one window, preserving the current frame.
+fn window_keys(world: &mut World, window: acacia_window::WindowId, keys: &[&str]) {
+    let Some(frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() else {
+        return;
+    };
+    let desired: Vec<String> = keys.iter().map(|key| format!("Keyboard/{key}")).collect();
+    let released: Vec<String> = frames
+        .get(window)
+        .into_iter()
+        .flat_map(|frame| frame.keys_held())
+        .filter(|path| !desired.iter().any(|key| key == path))
+        .map(str::to_owned)
+        .collect();
+    for (control_path, pressed) in released
+        .into_iter()
+        .map(|path| (path, false))
+        .chain(desired.into_iter().map(|path| (path, true)))
+    {
+        frames.ingest(&acacia_window::WindowEvent {
+            id: window,
+            kind: acacia_window::WindowEventKind::KeyboardInput {
+                control_path,
+                pressed,
+            },
+        });
+    }
+}
+
+fn window_text(
+    world: &mut World,
+    window: acacia_window::WindowId,
+    event: acacia_window::WindowTextEvent,
+) {
+    world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .ingest(&acacia_window::WindowEvent {
+            id: window,
+            kind: acacia_window::WindowEventKind::Text(event),
+        });
 }
 
 /// The pointer shapes asked of each window so far, in order.
@@ -265,7 +306,7 @@ fn typing_reaches_only_the_window_the_platform_is_typing_into() {
     click_on(&mut world, SECOND_WINDOW, ON_FIELD);
 
     focus_window(&mut world, SECOND_WINDOW);
-    type_text(&mut world, "b");
+    type_text(&mut world, SECOND_WINDOW, "b");
     assert_eq!(field_text(&world, on_second, second), "b");
     assert_eq!(
         field_text(&world, on_primary, first),
@@ -274,7 +315,7 @@ fn typing_reaches_only_the_window_the_platform_is_typing_into() {
     );
 
     focus_window(&mut world, PRIMARY_WINDOW_ID);
-    type_text(&mut world, "a");
+    type_text(&mut world, PRIMARY_WINDOW_ID, "a");
     assert_eq!(
         field_text(&world, on_primary, first),
         "a",

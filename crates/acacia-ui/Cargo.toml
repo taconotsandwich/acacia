@@ -11,7 +11,6 @@ default = []
 authoring = [
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
-    "acacia-input/authoring",
     "acacia-node/authoring",
     "acacia-ui-paint/authoring",
 ]
@@ -43,10 +42,6 @@ acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
-# default-features = false keeps the gilrs choice at the game-compile
-# boundary (acacia-runtime's `gamepad` forward); acacia-ui itself only needs
-# the core input types.
-acacia-input = { path = "../acacia-input", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-window = { path = "../acacia-window" }
 glam = { workspace = true }
@@ -55,6 +50,7 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-input = { path = "../acacia-input", default-features = false, features = ["action-maps"] }
 serde.workspace = true
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 # Tests author documents the way a project does — as HTML and CSS the compiler

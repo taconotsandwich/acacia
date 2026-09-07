@@ -74,9 +74,7 @@ fn hold_keys(world: &mut World, keys: &[&str]) {
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, AWAY_FROM_EVERYTHING, &[]);
-    world
-        .resource_mut::<acacia_input::InputResource>()
-        .drive_keyboard_held(keys);
+    window_keys(world, PRIMARY_WINDOW_ID, keys);
     route_frame(world);
 }
 

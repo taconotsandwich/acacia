@@ -232,7 +232,7 @@ fn clearing_a_value_brings_the_placeholder_back() {
 
 #[test]
 fn an_ime_preedit_takes_the_display_and_cancelling_it_restores_the_hint() {
-    use acacia_input::raw::TextInputEvent;
+    use acacia_window::WindowTextEvent;
 
     let (mut world, entity) = input_canvas(PLACEHOLDER_DOC, 300, 100);
     let input = node_index(&world, entity, "#f");
@@ -241,8 +241,8 @@ fn an_ime_preedit_takes_the_display_and_cancelling_it_restores_the_hint() {
         &mut world,
         [20.0, 14.0],
         [
-            TextInputEvent::CompositionEnabled,
-            TextInputEvent::Preedit {
+            WindowTextEvent::CompositionStarted,
+            WindowTextEvent::CompositionUpdated {
                 text: "ni".to_owned(),
                 selection: None,
             },
@@ -262,7 +262,7 @@ fn an_ime_preedit_takes_the_display_and_cancelling_it_restores_the_hint() {
     text_event_frame(
         &mut world,
         [20.0, 14.0],
-        [TextInputEvent::CompositionDisabled],
+        [WindowTextEvent::CompositionEnded],
     );
     placeholder_frame(&mut world);
 
