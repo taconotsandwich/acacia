@@ -101,6 +101,7 @@ fn headless_gate_executes_the_promoted_script_rs_and_ecs_suites() {
         vec![
             CargoTestTarget::Lib,
             CargoTestTarget::IntegrationTest("plugin"),
+            CargoTestTarget::IntegrationTest("data_only"),
             CargoTestTarget::DocTests("acacia_script_rs"),
         ]
     );

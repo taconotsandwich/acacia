@@ -1,6 +1,6 @@
 use std::{sync::OnceLock, time::Duration};
 
-use crate::verify::{CargoInventory, EvidencePolicy, Step, StepResource};
+use crate::verify::{CargoInventory, EvidencePolicy, HostPlatform, Step, StepResource};
 
 static GENERATED_STEPS: OnceLock<Result<Vec<Step>, String>> = OnceLock::new();
 
@@ -68,11 +68,18 @@ fn feature_step(package_name: &str, feature: Option<&str>) -> Step {
     if let Some(feature) = feature {
         args.extend(["--features", feature]);
     }
-    Step::command(id, name, "cargo", args)
+    let step = Step::command(id, name, "cargo", args)
         .with_evidence(EvidencePolicy::CompileOnly)
         .with_env("CARGO_BUILD_JOBS", "4")
         .using_exclusive_resource(StepResource::FeatureCoverage)
-        .with_timeout(Duration::from_secs(1_200))
+        .with_timeout(Duration::from_secs(1_200));
+    if crate::warnings::EDITOR_PACKAGES.contains(&package_name)
+        || (package_name == "acacia-cli" && matches!(feature, Some("editor" | "full")))
+    {
+        step.requiring_host(HostPlatform::UnixDesktop)
+    } else {
+        step
+    }
 }
 
 fn step_fragment(value: &str) -> String {

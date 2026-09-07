@@ -60,10 +60,12 @@ fn the_locate_command_pins_the_libtest_host_target() {
             "test",
             "-p",
             "acacia-editor-runtime",
+            "-p",
+            "acacia-play-child",
             "--test",
             "input_injection",
             "--test",
-            "mixed_scripted_play",
+            "project_play",
             "--test",
             "runtime_api_probe",
             "--test",
@@ -162,9 +164,9 @@ fn build_fixture_command_requires_its_exact_source() {
 fn every_staged_host_is_a_libtest_host_of_the_coreclr_tiers() {
     let mut hosts = BTreeSet::new();
     for step in coreclr_steps().into_iter().chain(dogfood_runtime_steps()) {
-        if !step
-            .args
-            .starts_with(&["test", "-p", "acacia-editor-runtime"])
+        if !["acacia-editor-runtime", "acacia-play-child"]
+            .iter()
+            .any(|package| step.args.starts_with(&["test", "-p", package]))
         {
             continue;
         }

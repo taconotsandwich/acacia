@@ -57,6 +57,10 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         target: CargoTestTarget::Lib,
     },
     GpuGateExpectation {
+        id: "gpu.material-instance-upload",
+        target: CargoTestTarget::Lib,
+    },
+    GpuGateExpectation {
         id: "gpu.material-light-upload",
         target: CargoTestTarget::Lib,
     },
@@ -158,8 +162,7 @@ fn every_gpu_step_is_required_parallel_uncached_and_target_bound() {
             step.id.as_str()
         );
         assert!(
-            step.env
-                .contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware")),
+            step.env.contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware")),
             "{} does not require a hardware adapter",
             step.id.as_str()
         );
@@ -239,11 +242,7 @@ fn linux_tier_runs_the_gpu_catalog_on_a_software_adapter() {
         linux
             .iter()
             .filter(|step| step.id.as_str().starts_with("gpu."))
-            .all(|step| {
-                !step
-                    .env
-                    .contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware"))
-            }),
+            .all(|step| { !step.env.contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware")) }),
         "linux GPU steps must not require a hardware adapter"
     );
 }
@@ -263,11 +262,7 @@ fn mac_and_all_tiers_run_the_gpu_catalog_on_a_hardware_adapter() {
             steps
                 .iter()
                 .filter(|step| step.id.as_str().starts_with("gpu."))
-                .all(|step| {
-                    !step
-                        .env
-                        .contains(&("ACACIA_GPU_TEST_ADAPTER", "software"))
-                }),
+                .all(|step| { !step.env.contains(&("ACACIA_GPU_TEST_ADAPTER", "software")) }),
             "{tier} GPU steps must not require a software adapter"
         );
     }
@@ -285,9 +280,7 @@ fn no_step_outside_the_gpu_catalog_requests_a_software_adapter() {
             .filter(|step| !step.id.as_str().starts_with("gpu."))
         {
             assert!(
-                !step
-                    .env
-                    .contains(&("ACACIA_GPU_TEST_ADAPTER", "software")),
+                !step.env.contains(&("ACACIA_GPU_TEST_ADAPTER", "software")),
                 "{tier} step {} requests a software adapter outside the GPU catalog",
                 step.id.as_str()
             );

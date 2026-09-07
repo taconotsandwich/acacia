@@ -404,7 +404,7 @@ fn play_child_package_test_step() -> Step {
 
 fn linked_project_play_step() -> Step {
     libtest_step(
-        "linked.project-play",
+        "editor.project-play",
         "Project Rust script build, rebuild, and selection",
         vec![
             "test",
