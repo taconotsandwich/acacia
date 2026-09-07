@@ -48,6 +48,7 @@ fn play(stream: &mut AudioDecodeStream, voice_id: VoiceId) -> MixerEngine {
         .apply_command(AudioCommand::PlayStream {
             voice_id,
             stream: consumer,
+            release: None,
             start: VoiceStart {
                 monitor: None,
                 bus: BusId(0),
@@ -55,6 +56,7 @@ fn play(stream: &mut AudioDecodeStream, voice_id: VoiceId) -> MixerEngine {
                 start_at: None,
                 start_frame: 0,
                 looping: false,
+                loop_region: None,
                 fade_in: Fade::NONE,
                 volume: 1.0,
                 pitch: 1.0,

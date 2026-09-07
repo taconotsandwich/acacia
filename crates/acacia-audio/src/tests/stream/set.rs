@@ -1,4 +1,7 @@
 use super::*;
+
+#[path = "set/loops.rs"]
+mod loops;
 use crate::test_allocation::measure_memory_operations;
 use crate::voice::stream::{
     streaming_voice_with_latency, StreamingReadStatus, StreamingVoiceConsumer,
@@ -37,6 +40,8 @@ fn enqueue(
         source_rate: rate,
         start_frame,
         looping,
+        loop_region: None,
+        release: None,
         producer,
         permit,
     });

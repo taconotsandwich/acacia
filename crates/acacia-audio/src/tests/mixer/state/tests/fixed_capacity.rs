@@ -368,11 +368,13 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
     mixer.apply_command(AudioCommand::PlayStream {
         voice_id: VoiceId(31),
         stream: consumer,
+        release: None,
         start: VoiceStart::default(),
     }).unwrap();
     let rejected = AudioCommand::PlayStream {
         voice_id: VoiceId(32),
         stream: duplicate,
+        release: None,
         start: VoiceStart {
             spatial: Some(SpatialParams {
                 attenuation_model: AttenuationModel::Custom {

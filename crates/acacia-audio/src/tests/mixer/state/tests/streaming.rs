@@ -12,6 +12,7 @@ fn apply_streaming_test_voice(
     mixer.apply_command(AudioCommand::PlayStream {
         voice_id,
         stream,
+        release: None,
         start: VoiceStart::default(),
     }).unwrap();
     producer
@@ -51,6 +52,7 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
     let mut play = Some(AudioCommand::PlayStream {
         voice_id,
         stream,
+        release: None,
         start: VoiceStart::default(),
     });
 

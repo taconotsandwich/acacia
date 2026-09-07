@@ -43,6 +43,7 @@ pub struct VoiceStart {
     pub start_at: Option<u64>,
     pub start_frame: u64,
     pub looping: bool,
+    pub loop_region: Option<std::ops::Range<u64>>,
     pub fade_in: Fade,
     pub volume: f32,
     pub pitch: f32,
@@ -59,6 +60,7 @@ impl Default for VoiceStart {
             start_at: None,
             start_frame: 0,
             looping: false,
+            loop_region: None,
             fade_in: Fade::NONE,
             volume: 1.0,
             pitch: 1.0,
@@ -95,7 +97,11 @@ pub enum AudioCommand {
     PlayStream {
         voice_id: VoiceId,
         stream: StreamingVoiceConsumer,
+        release: Option<StreamingVoiceConsumer>,
         start: VoiceStart,
+    },
+    KeyOffVoice {
+        voice_id: VoiceId,
     },
     StopVoice {
         voice_id: VoiceId,

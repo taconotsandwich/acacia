@@ -52,6 +52,7 @@ impl MixerEngine {
             AudioCommand::PlayStream {
                 voice_id,
                 stream,
+                release,
                 start,
             } => {
                 let stream = match stream.try_claim() {
@@ -65,6 +66,7 @@ impl MixerEngine {
                             .defer(Reclaim::Command(AudioCommand::PlayStream {
                                 voice_id,
                                 stream,
+                                release,
                                 start,
                             }));
                         return Ok(());
@@ -73,14 +75,31 @@ impl MixerEngine {
                 let sample_rate = stream.sample_rate();
                 let channels = stream.channels();
                 let start_at = start.start_at;
-                let voice = self.new_active_voice(
+                let mut voice = self.new_active_voice(
                     voice_id,
                     VoiceSampleSource::Stream(stream),
                     sample_rate,
                     channels,
                     start,
                 );
+                if let Some(release) = release {
+                    match release.try_claim() {
+                        Ok(release) => voice.release_source = Some(release),
+                        Err(release) => {
+                            self.diagnostics.reject_voice();
+                            voice.report(PlaybackState::Rejected, self.clock.current_samples());
+                            self.reclaimer.defer(Reclaim::StreamConsumer(release));
+                            self.reclaimer.defer(Reclaim::Voice(voice));
+                            return Ok(());
+                        }
+                    }
+                }
                 self.start_voice_at(voice, start_at);
+            }
+            AudioCommand::KeyOffVoice { voice_id } => {
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    voice.looping = false;
+                }
             }
             AudioCommand::StopVoice { voice_id, fade } => {
                 let sample = self.clock.current_samples();
@@ -322,6 +341,43 @@ impl MixerEngine {
     }
 
     fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        if let AudioCommand::PlayVoice {
+            start,
+            clip_data,
+            clip_channels,
+            ..
+        } = command
+        {
+            if let Some(region) = &start.loop_region {
+                if *clip_channels == 0
+                    || region.start >= region.end
+                    || region.end > (clip_data.len() / usize::from(*clip_channels)) as u64
+                {
+                    return true;
+                }
+            }
+        }
+        if let AudioCommand::PlayStream {
+            stream,
+            release,
+            start,
+            ..
+        } = command
+        {
+            if release.as_ref().is_some_and(|release| {
+                release.sample_rate() != stream.sample_rate()
+                    || release.channels() != stream.channels()
+                    || start.loop_region.is_none()
+            }) {
+                return true;
+            }
+            if start.loop_region.as_ref().is_some_and(|region| {
+                region.start >= region.end
+                    || region.end > (usize::MAX / usize::from(stream.channels().max(1))) as u64
+            }) {
+                return true;
+            }
+        }
         let (sample_rate, channels) = match command {
             AudioCommand::PlayVoice {
                 clip_data,
@@ -358,6 +414,7 @@ impl MixerEngine {
             monitor: start.monitor,
             id,
             sample_source,
+            release_source: None,
             clip_sample_rate,
             clip_channels,
             playback_position: usize::try_from(start.start_frame)
@@ -371,6 +428,7 @@ impl MixerEngine {
             pitch,
             pan: sanitize_pan(start.pan),
             looping: start.looping,
+            loop_region: start.loop_region,
             state: VoiceState::Playing,
             fade: FadeState::new_fade_in(
                 start.fade_in.duration_samples(self.output_sample_rate),

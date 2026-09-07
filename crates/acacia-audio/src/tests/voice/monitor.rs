@@ -196,6 +196,7 @@ fn stopping_an_empty_stream_finishes_without_callback_memory_operations() {
     let command = AudioCommand::PlayStream {
         voice_id: VoiceId(1),
         stream,
+        release: None,
         start: VoiceStart {
             monitor: Some(monitor.clone()),
             ..Default::default()

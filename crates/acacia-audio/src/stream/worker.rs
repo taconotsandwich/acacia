@@ -66,15 +66,33 @@ impl StreamDriver {
         latency_ms: u32,
         start_frame: u64,
         looping: bool,
-    ) -> Result<StreamingVoiceConsumer, AudioError> {
+        loop_region: Option<std::ops::Range<u64>>,
+        total_frames: u64,
+    ) -> Result<(StreamingVoiceConsumer, Option<StreamingVoiceConsumer>), AudioError> {
         if !codec_enabled(codec) {
             return Err(AudioError::UnsupportedFormat(format!(
                 "{codec:?} decoder is disabled"
             )));
         }
         let permit = StreamPermit::acquire(&self.count, self.capacity)?;
+        let output_rate = if loop_region.is_some() {
+            source_rate
+        } else {
+            output_rate
+        };
         let (producer, consumer) = streaming_voice_with_latency(output_rate, channels, latency_ms)
             .ok_or(AudioError::InvalidClipMetadata)?;
+        let (release, release_consumer) = if loop_region
+            .as_ref()
+            .is_some_and(|region| region.end < total_frames)
+        {
+            let (producer, consumer) =
+                streaming_voice_with_latency(output_rate, channels, latency_ms)
+                    .ok_or(AudioError::InvalidClipMetadata)?;
+            (Some(producer), Some(consumer))
+        } else {
+            (None, None)
+        };
         self.sender
             .try_send(StreamRequest {
                 source,
@@ -82,11 +100,13 @@ impl StreamDriver {
                 source_rate,
                 start_frame,
                 looping,
+                loop_region,
+                release,
                 producer,
                 permit,
             })
             .map_err(|_| AudioError::CommandQueueFull)?;
-        Ok(consumer)
+        Ok((consumer, release_consumer))
     }
 
     #[cfg(target_arch = "wasm32")]

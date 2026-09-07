@@ -85,6 +85,7 @@ PlayVoice {
         start_at: None,
         start_frame: 0,
         looping: false,
+        loop_region: None,
         fade_in: Fade {
             seconds: 0.0,
             shape: Linear,

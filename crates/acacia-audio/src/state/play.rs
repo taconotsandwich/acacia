@@ -41,6 +41,7 @@ pub struct PlayOptions {
     pub pan: f32,
     pub start_seconds: f32,
     pub looping: bool,
+    pub loop_region: Option<std::ops::Range<u64>>,
     pub priority: u8,
     pub fade_in: Fade,
     pub attenuation: Option<Attenuation>,
@@ -59,6 +60,7 @@ impl Default for PlayOptions {
             pan: 0.0,
             start_seconds: 0.0,
             looping: false,
+            loop_region: None,
             priority: 128,
             fade_in: Fade::NONE,
             attenuation: None,
@@ -104,8 +106,31 @@ impl AudioState {
                 crate::spatial::attenuation::AttenuationModel::Linear,
             ));
         let pitch = options.pitch.clamp(MIN_PITCH, MAX_PITCH);
-        let start_frame = (f64::from(options.start_seconds) * f64::from(clip.sample_rate))
+        let mut start_frame = (f64::from(options.start_seconds) * f64::from(clip.sample_rate))
             .min(u64::MAX as f64) as u64;
+        let total_frames = match &clip.data {
+            AudioClipData::Buffer(data) => (data.len() / usize::from(clip.channels)) as u64,
+            AudioClipData::Streaming { .. } => clip.frames,
+        };
+        let loop_region = options
+            .loop_region
+            .clone()
+            .or_else(|| options.looping.then_some(0..total_frames));
+        if let Some(region) = &loop_region {
+            if region.start >= region.end
+                || region.end > total_frames
+                || region.end > (usize::MAX / usize::from(clip.channels)) as u64
+            {
+                return Err(AudioError::InvalidParameter {
+                    name: "loop region",
+                    reason: "must be a non-empty source-frame range within the clip",
+                });
+            }
+            if start_frame >= region.end {
+                start_frame =
+                    region.start + (start_frame - region.start) % (region.end - region.start);
+            }
+        }
         let voice = VirtualVoice {
             id: VoiceId(0),
             position: voice_position,
@@ -133,7 +158,8 @@ impl AudioState {
             priority: options.priority,
             start_at: options.start_at,
             start_frame,
-            looping: options.looping,
+            looping: loop_region.is_some(),
+            loop_region,
             fade_in: options.fade_in,
             volume: options.volume,
             pitch,
@@ -204,29 +230,38 @@ impl AudioState {
                     Some(bytes) => StreamSource::Bytes(Arc::clone(bytes)),
                     None => StreamSource::Path(path.clone()),
                 };
-                let stream = self
+                let (stream, release) = self
                     .streams
                     .as_ref()
                     .expect("stream driver initialized")
                     .open(
-                        source,
-                        *codec,
-                        clip.sample_rate,
-                        self.clock.sample_rate(),
-                        clip.channels,
-                        self.runtime_config.stream_ring_ms,
-                        start.start_frame,
-                        start.looping,
-                    )?;
-                start.start_frame = 0;
-                start.looping = false;
+                    source,
+                    *codec,
+                    clip.sample_rate,
+                    self.clock.sample_rate(),
+                    clip.channels,
+                    self.runtime_config.stream_ring_ms,
+                    start.start_frame,
+                    start.looping,
+                    start.loop_region.clone(),
+                    clip.frames,
+                )?;
+                if start.loop_region.is_none() {
+                    start.start_frame = 0;
+                    start.looping = false;
+                }
                 Ok(AudioCommand::PlayStream {
                     voice_id,
                     stream,
+                    release,
                     start,
                 })
             }
         }
+    }
+
+    pub fn key_off(&self, voice_id: VoiceId) -> Result<(), AudioError> {
+        self.send_control(AudioCommand::KeyOffVoice { voice_id })
     }
 
     pub fn stop(&mut self, voice_id: VoiceId, fade: Fade) -> Result<(), AudioError> {

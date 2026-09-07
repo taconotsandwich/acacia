@@ -167,6 +167,7 @@ fn start_stream_voice(
     let command = AudioCommand::PlayStream {
         voice_id: VoiceId(voice_id),
         stream: consumer,
+        release: None,
         start: VoiceStart {
             monitor: None,
             bus: BusId(settings.bus()),
@@ -174,6 +175,7 @@ fn start_stream_voice(
             start_at: None,
             start_frame: 0,
             looping: session.looping(),
+            loop_region: None,
             fade_in: Fade::NONE,
             volume,
             pitch: speed,

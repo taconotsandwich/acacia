@@ -535,6 +535,7 @@ fn play_voice_command_snapshot() {
             start_at: None,
             start_frame: 0,
             looping: false,
+            loop_region: None,
             fade_in: Fade::NONE,
             volume: 1.0,
             pitch: 1.0,

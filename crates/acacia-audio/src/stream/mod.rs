@@ -7,6 +7,7 @@ pub mod opus;
 pub mod probe;
 #[cfg(feature = "qoa")]
 pub mod qoa;
+mod refill;
 pub(crate) mod set;
 pub mod source;
 #[cfg(feature = "vorbis")]

@@ -1,0 +1,187 @@
+use super::*;
+use crate::mixer::{limits::RenderLimits, state::MixerEngine};
+use crate::{AudioCommand, AudioConfig, VoiceId, VoiceSource, VoiceStart};
+
+fn paired_voice(
+    set: &mut StreamSet,
+    count: &Arc<AtomicUsize>,
+    rate: u32,
+    region: std::ops::Range<u64>,
+    start: u64,
+) -> AudioCommand {
+    let (producer, stream) = streaming_voice_with_latency(rate, 1, 100).unwrap();
+    let (release, consumer) = if region.end < 32 {
+        let (producer, consumer) = streaming_voice_with_latency(rate, 1, 100).unwrap();
+        (Some(producer), Some(consumer))
+    } else {
+        (None, None)
+    };
+    set.open(StreamRequest {
+        source: source(32, rate),
+        codec: AudioCodec::Wav,
+        source_rate: rate,
+        start_frame: start,
+        looping: true,
+        loop_region: Some(region.clone()),
+        release,
+        producer,
+        permit: StreamPermit::acquire(count, 1).unwrap(),
+    });
+    AudioCommand::PlayStream {
+        voice_id: VoiceId(1),
+        stream,
+        release: consumer,
+        start: VoiceStart {
+            start_frame: start,
+            looping: true,
+            loop_region: Some(region),
+            ..Default::default()
+        },
+    }
+}
+
+#[test]
+fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_voice_slot() {
+    let mut set = StreamSet::new(1, AudioDiagnostics::default());
+    let count = Arc::new(AtomicUsize::new(0));
+    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    engine.prepare_render(RenderLimits::new(64, 1), 1_000);
+    engine
+        .apply_command(paired_voice(&mut set, &count, 1_000, 8..16, 0))
+        .unwrap();
+    for _ in 0..8 {
+        set.pump(1_024);
+    }
+    assert_eq!(count.load(Ordering::Acquire), 1);
+    assert!(StreamPermit::acquire(&count, 1).is_err());
+    let mut before = [0.0; 35];
+    let mut after = [0.0; 30];
+    let operations = measure_memory_operations(|| {
+        engine.render(&mut before, 35, 1, 1_000);
+        engine
+            .apply_command(AudioCommand::KeyOffVoice {
+                voice_id: VoiceId(1),
+            })
+            .unwrap();
+        engine.render(&mut after, 30, 1, 1_000);
+    });
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
+    for (frame, sample) in before.iter().enumerate() {
+        let source = if frame < 16 {
+            frame
+        } else {
+            8 + (frame - 8) % 8
+        };
+        assert_eq!(*sample, source as f32 / 32.0);
+    }
+    for (frame, sample) in after.iter().enumerate() {
+        assert_eq!(
+            *sample,
+            if frame < 21 {
+                (11 + frame) as f32 / 32.0
+            } else {
+                0.0
+            }
+        );
+    }
+    assert!(engine.active_voices.is_empty());
+    engine.drain_reclaims();
+    set.pump(0);
+    assert!(set.is_empty());
+    assert_eq!(count.load(Ordering::Acquire), 0);
+}
+
+#[test]
+fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_rate() {
+    for (source_rate, output_rate, pitch) in [
+        (44_100, 48_000, 0.7),
+        (48_000, 44_100, 1.3),
+        (8_000, 48_000, 1.1),
+    ] {
+        for region in [8..16, 0..32] {
+            for start in [0, 9] {
+                let mut set = StreamSet::new(1, AudioDiagnostics::default());
+                let count = Arc::new(AtomicUsize::new(0));
+                let mut stream = MixerEngine::new_from_config(&AudioConfig::default());
+                let mut buffer = MixerEngine::new_from_config(&AudioConfig::default());
+                stream.prepare_render(RenderLimits::new(7, 1), output_rate);
+                buffer.prepare_render(RenderLimits::new(7, 1), output_rate);
+                let mut command =
+                    paired_voice(&mut set, &count, source_rate, region.clone(), start);
+                let AudioCommand::PlayStream { start: options, .. } = &mut command else {
+                    unreachable!()
+                };
+                options.pitch = pitch;
+                buffer
+                    .apply_command(AudioCommand::PlayVoice {
+                        voice_id: VoiceId(1),
+                        source: VoiceSource::Buffer,
+                        clip_data: (0..32).map(|i| i as f32 / 32.0).collect::<Vec<_>>().into(),
+                        clip_sample_rate: source_rate,
+                        clip_channels: 1,
+                        start: options.clone(),
+                    })
+                    .unwrap();
+                stream.apply_command(command).unwrap();
+                for _ in 0..8 {
+                    set.pump(1_024);
+                }
+                for callback in 0..50 {
+                    if callback == 11 {
+                        for engine in [&mut stream, &mut buffer] {
+                            engine
+                                .apply_command(AudioCommand::KeyOffVoice {
+                                    voice_id: VoiceId(1),
+                                })
+                                .unwrap();
+                        }
+                    }
+                    let mut actual = [0.0; 7];
+                    let mut expected = [0.0; 7];
+                    let operations = measure_memory_operations(|| {
+                        stream.render(&mut actual, 7, 1, output_rate);
+                        buffer.render(&mut expected, 7, 1, output_rate);
+                    });
+                    assert_eq!(operations.allocations, 0);
+                    assert_eq!(operations.deallocations, 0);
+                    assert_eq!(actual, expected, "rate={source_rate}/{output_rate} pitch={pitch} region={region:?} start={start} callback={callback}");
+                    set.pump(1_024);
+                    stream.drain_reclaims();
+                    buffer.drain_reclaims();
+                }
+                assert!(stream.active_voices.is_empty());
+                assert!(buffer.active_voices.is_empty());
+                set.pump(0);
+                assert_eq!(count.load(Ordering::Acquire), 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn claimed_outro_rejection_reclaims_both_consumers_off_the_callback() {
+    let mut set = StreamSet::new(1, AudioDiagnostics::default());
+    let count = Arc::new(AtomicUsize::new(0));
+    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let command = paired_voice(&mut set, &count, 48_000, 8..16, 0);
+    let AudioCommand::PlayStream {
+        release: Some(release),
+        ..
+    } = &command
+    else {
+        unreachable!()
+    };
+    let claimed = release.clone().claim().unwrap();
+    let operations = measure_memory_operations(|| {
+        engine.apply_command(command).unwrap();
+    });
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
+    assert_eq!(engine.diagnostics().voices_rejected, 1);
+    assert!(engine.active_voices.is_empty());
+    drop(claimed);
+    engine.drain_reclaims();
+    set.pump(0);
+    assert_eq!(count.load(Ordering::Acquire), 0);
+}

@@ -4,6 +4,7 @@ use crate::spatial::doppler::doppler_pitch;
 use crate::spatial::panning::constant_power_pan;
 use crate::spatial::voice::SpatialVoiceState;
 mod gains;
+mod stream;
 use crate::voice::stream::StreamingReadStatus;
 use gains::apply_voice_gains;
 
@@ -261,8 +262,18 @@ fn render_voice_to_scratch(
         VoiceSampleSource::Buffer(clip_data) => {
             let total_frames = clip_data.len() / clip_channels;
             let mut start_frame = voice.playback_position / clip_channels;
+            let loop_start = voice
+                .loop_region
+                .as_ref()
+                .map_or(0, |region| region.start as usize);
+            let loop_end = voice
+                .loop_region
+                .as_ref()
+                .map_or(total_frames, |region| region.end as usize);
             if voice.looping {
-                start_frame %= total_frames;
+                if start_frame >= loop_end {
+                    start_frame = loop_start + (start_frame - loop_start) % (loop_end - loop_start);
+                }
             } else if start_frame >= total_frames {
                 return VoiceRenderResult::Finished;
             }
@@ -277,7 +288,7 @@ fn render_voice_to_scratch(
                 clip_channels,
                 start_frame,
                 input_frames,
-                voice.looping,
+                voice.looping.then_some(loop_start..loop_end),
                 &mut scratch.decoded,
             );
             if scratch.decoded.is_empty() {
@@ -303,80 +314,26 @@ fn render_voice_to_scratch(
             voice.resample_phase = next_source_position - consumed_frames as f64;
             let next_frame = start_frame.saturating_add(consumed_frames);
             voice.playback_position = if voice.looping {
-                next_frame % total_frames * clip_channels
+                if next_frame >= loop_end {
+                    (loop_start + (next_frame - loop_start) % (loop_end - loop_start))
+                        * clip_channels
+                } else {
+                    next_frame * clip_channels
+                }
             } else {
                 next_frame.min(total_frames) * clip_channels
             };
             (!voice.looping && next_frame >= total_frames, 0)
         }
-        VoiceSampleSource::Stream(stream) => {
-            let underruns_before = stream.underrun_frames();
-            match stream.synchronize_resample_generation() {
-                Some(true) => voice.resample_phase = 0.0,
-                Some(false) => {}
-                None => {
-                    voice.resample_phase = 0.0;
-                    return VoiceRenderResult::Skipped;
-                }
-            }
-            let input_frames = streaming_input_frames(
-                shape.frames,
-                voice.resample_phase,
-                effective_src_rate,
-                shape.sample_rate,
-            );
-            let read = stream.pull_resample_input(input_frames);
-            if read.status == StreamingReadStatus::Flushed || read.generation_changed {
-                voice.resample_phase = 0.0;
-                return VoiceRenderResult::Skipped;
-            }
-            let decoded = stream.resample_input();
-            if decoded.is_empty() {
-                if read.status == StreamingReadStatus::Ended {
-                    return VoiceRenderResult::Finished;
-                }
-                stream.record_resample_underrun(
-                    shape.frames,
-                    effective_src_rate,
-                    shape.sample_rate,
-                );
-                scratch.processed.resize(shape.sample_count, 0.0);
-                let underrun_frames = stream.underrun_frames() - underruns_before;
-                apply_voice_gains(voice, shape, listener, scratch, spatial_state);
-                return VoiceRenderResult::Rendered {
-                    bus: voice.bus,
-                    finished: stop_frame.filter(|frame| *frame <= shape.frames),
+        VoiceSampleSource::Stream(_) => {
+            match stream::render_stream(voice, shape, effective_src_rate, scratch) {
+                stream::StreamRenderResult::Finished => return VoiceRenderResult::Finished,
+                stream::StreamRenderResult::Skipped => return VoiceRenderResult::Skipped,
+                stream::StreamRenderResult::Rendered {
+                    finished,
                     underrun_frames,
-                };
+                } => (finished, underrun_frames),
             }
-            let decoded_frames = decoded.len() / clip_channels;
-            convert_source_format_into(
-                decoded,
-                ResampleSpec {
-                    input_channels: clip_channels,
-                    source_rate: effective_src_rate,
-                    output_rate: shape.sample_rate,
-                    source_phase: voice.resample_phase,
-                    output_channels: shape.channels,
-                    max_output_frames: shape.frames,
-                },
-                &mut scratch.channel_matched,
-            );
-            let rendered_frames = scratch.channel_matched.len() / shape.channels;
-            stream.record_resample_underrun(
-                shape.frames.saturating_sub(rendered_frames),
-                effective_src_rate,
-                shape.sample_rate,
-            );
-            let next_source_position = voice.resample_phase
-                + rendered_frames as f64 * effective_src_rate as f64 / shape.sample_rate as f64;
-            let consumed_frames = (next_source_position.floor() as usize).min(decoded_frames);
-            voice.resample_phase = next_source_position - consumed_frames as f64;
-            stream.discard_resample_input(consumed_frames);
-            (
-                stream.resample_input_drained(),
-                stream.underrun_frames() - underruns_before,
-            )
         }
     };
 
@@ -418,17 +375,20 @@ fn copy_buffer_frames(
     channels: usize,
     start_frame: usize,
     requested_frames: usize,
-    looping: bool,
+    loop_region: Option<std::ops::Range<usize>>,
     output: &mut Vec<f32>,
 ) {
     let total_frames = clip_data.len() / channels;
     let mut frame = start_frame;
     let mut copied = 0;
     while copied < requested_frames {
-        let available = total_frames.saturating_sub(frame);
+        let available = loop_region
+            .as_ref()
+            .map_or(total_frames, |region| region.end)
+            .saturating_sub(frame);
         if available == 0 {
-            if looping {
-                frame = 0;
+            if let Some(region) = &loop_region {
+                frame = region.start;
                 continue;
             }
             break;
