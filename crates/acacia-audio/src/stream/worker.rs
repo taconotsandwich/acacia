@@ -134,12 +134,23 @@ fn run(
     reclaim_rx: ReclaimReceiver,
     capacity: usize,
 ) {
-    use crossbeam_channel::RecvTimeoutError;
+    use crossbeam_channel::{RecvTimeoutError, TryRecvError};
     use std::time::Duration;
     let mut closing = false;
+    let mut refilled = false;
     loop {
         if !closing {
-            match receiver.recv_timeout(Duration::from_millis(2)) {
+            // Keep filling while decoders make progress. A fixed wait after
+            // every 1024-frame refill cannot sustain many high-pitch streams.
+            let request = if refilled {
+                receiver.try_recv().map_err(|error| match error {
+                    TryRecvError::Empty => RecvTimeoutError::Timeout,
+                    TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
+                })
+            } else {
+                receiver.recv_timeout(Duration::from_millis(2))
+            };
+            match request {
                 Ok(request) => set.open(request),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => {
@@ -152,7 +163,7 @@ fn run(
             }
         }
         drain_reclaims(&reclaim_rx);
-        set.pump(capacity * DECODE_FRAMES);
+        refilled = set.pump(capacity * DECODE_FRAMES) > 0;
         if closing {
             if set.is_empty() {
                 break;

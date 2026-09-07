@@ -140,7 +140,8 @@ impl StreamSet {
         *slot = Some(OpenStream::open(request, &self.diagnostics));
     }
 
-    pub(crate) fn pump(&mut self, mut budget_frames: usize) {
+    pub(crate) fn pump(&mut self, mut budget_frames: usize) -> usize {
+        let initial_budget = budget_frames;
         for offset in 0..self.slots.len() {
             let index = (self.next + offset) % self.slots.len();
             let Some(stream) = &mut self.slots[index] else {
@@ -161,6 +162,7 @@ impl StreamSet {
             }
         }
         self.next = (self.next + 1) % self.slots.len();
+        initial_budget - budget_frames
     }
 
     #[cfg(not(target_arch = "wasm32"))]

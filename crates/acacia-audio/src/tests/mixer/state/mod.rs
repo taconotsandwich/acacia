@@ -36,3 +36,7 @@ include!("tests/lifecycle.rs");
 include!("tests/streaming.rs");
 include!("tests/fixed_capacity.rs");
 include!("tests/allocation.rs");
+
+#[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
+#[path = "tests/realtime.rs"]
+mod realtime;
