@@ -1072,8 +1072,12 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-ui",
+ "acacia-ui-api",
+ "acacia-ui-compiler",
+ "acacia-ui-core",
  "acacia-ui-style",
  "acacia-window",
+ "tracing",
  "uuid",
 ]
 

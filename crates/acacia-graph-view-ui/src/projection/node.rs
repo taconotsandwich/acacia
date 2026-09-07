@@ -1,123 +1,69 @@
-//! One graph node: its header, its optional summary, and one row per port.
-
+use super::{screen_position_size, style, ProjectedRecord, NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT};
 use acacia_graph_view::{
     GraphViewElementId, GraphViewNode, GraphViewPortDirection, GraphViewState, GraphViewTelemetry,
 };
-use acacia_ui::DomTree;
-use acacia_ui_style::CssProperty;
 
-use crate::projection::telemetry::{presentation, push_telemetry};
-use crate::projection::{
-    author_attribute, screen_position_size, style, NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT,
-};
-
-pub(crate) fn push_node(
-    dom: &mut DomTree,
-    board: u32,
-    state: &GraphViewState,
-    graph_node: &GraphViewNode,
-) {
-    let id = GraphViewElementId::Node(graph_node.id());
-    let node_presentation = presentation(state, id);
-    let index = dom.add_node(board, "article");
-    {
-        let node = dom.node_mut(index);
-        node.id = Some(format!("graph-node-{}", graph_node.id()));
-        node.classes.push("graph-node".to_owned());
-        node.classes.extend(node_presentation.classes);
-        author_attribute(node, "data-graph-element-kind", "node");
-        author_attribute(node, "data-graph-element-id", &graph_node.id().to_string());
-        author_attribute(node, "data-node-kind", graph_node.descriptor().key());
-        author_attribute(
-            node,
-            "aria-label",
-            &format!("Node: {}", graph_node.descriptor().label()),
+pub(crate) fn records(state: &GraphViewState, node: &GraphViewNode) -> Vec<ProjectedRecord> {
+    let bounds = screen_position_size(node.position(), node.size(), state);
+    let mut record = ProjectedRecord::new(state, GraphViewElementId::Node(node.id()));
+    record.boolean("node_visible", true);
+    record.boolean("port_visible", false);
+    record.text("label", node.descriptor().label());
+    record.text("category", node.category());
+    record.text("body", node.summary().unwrap_or_default());
+    record.text("preview", "");
+    record.text("port_classes", "");
+    record.styles.extend(style::rect("item", bounds));
+    record.styles.extend(style::border(
+        "node",
+        state
+            .telemetry(GraphViewElementId::Node(node.id()))
+            .and_then(|value| value.accent_color()),
+    ));
+    record.styles.push(style::length(
+        "header",
+        "height",
+        NODE_HEADER_HEIGHT * state.zoom(),
+    ));
+    let mut records = vec![record];
+    for (row, port) in node.ports().iter().enumerate() {
+        let id = GraphViewElementId::Port(port.id());
+        let mut record = ProjectedRecord::new(state, id);
+        record.boolean("node_visible", false);
+        record.boolean("port_visible", true);
+        record.text("label", port.descriptor().label());
+        record.text("category", "");
+        record.text("body", "");
+        let direction = if port.direction() == GraphViewPortDirection::Output {
+            "graph-port-output"
+        } else {
+            "graph-port-input"
+        };
+        record.text("port_classes", direction);
+        record.text(
+            "preview",
+            state
+                .telemetry(id)
+                .and_then(GraphViewTelemetry::value_preview)
+                .or_else(|| port.value_preview())
+                .unwrap_or_default(),
         );
-        node.inline_style = style::box_rect(screen_position_size(
-            graph_node.position(),
-            graph_node.size(),
-            state,
+        record.styles.extend(style::rect("item", bounds));
+        record.styles.push(style::length(
+            "port",
+            "top",
+            (NODE_HEADER_HEIGHT + row as f32 * PORT_ROW_HEIGHT) * state.zoom(),
         ));
-        node.inline_style.extend(node_presentation.accent);
+        record.styles.push(style::length(
+            "port",
+            "height",
+            PORT_ROW_HEIGHT * state.zoom(),
+        ));
+        record.styles.extend(style::border(
+            "port",
+            state.telemetry(id).and_then(|value| value.accent_color()),
+        ));
+        records.push(record);
     }
-
-    let header = dom.add_node(index, "header");
-    {
-        let node = dom.node_mut(header);
-        node.classes.push("graph-node-header".to_owned());
-        node.inline_style = vec![style::declaration(CssProperty::Height(style::px(
-            NODE_HEADER_HEIGHT * state.zoom(),
-        )))];
-    }
-    let label = dom.add_node(header, "strong");
-    dom.add_text(label, graph_node.descriptor().label());
-    let category = dom.add_node(header, "small");
-    dom.add_text(category, graph_node.category());
-
-    if let Some(summary) = graph_node.summary() {
-        let paragraph = dom.add_node(index, "p");
-        dom.node_mut(paragraph)
-            .classes
-            .push("graph-node-summary".to_owned());
-        dom.add_text(paragraph, summary);
-    }
-
-    for (row, port) in graph_node.ports().iter().enumerate() {
-        push_port(dom, index, state, port, row);
-    }
-    push_telemetry(dom, index, state.telemetry(id));
-}
-
-fn push_port(
-    dom: &mut DomTree,
-    parent: u32,
-    state: &GraphViewState,
-    port: &acacia_graph_view::GraphViewPort,
-    row: usize,
-) {
-    let zoom = state.zoom();
-    let id = GraphViewElementId::Port(port.id());
-    let port_presentation = presentation(state, id);
-    let direction = match port.direction() {
-        GraphViewPortDirection::Input => "input",
-        GraphViewPortDirection::Output => "output",
-    };
-    let preview = state
-        .telemetry(id)
-        .and_then(GraphViewTelemetry::value_preview)
-        .or_else(|| port.value_preview());
-
-    let index = dom.add_node(parent, "button");
-    {
-        let node = dom.node_mut(index);
-        node.id = Some(format!("graph-port-{}", port.id()));
-        node.classes.push("graph-port".to_owned());
-        node.classes.push(format!("graph-port-{direction}"));
-        node.classes.extend(port_presentation.classes);
-        author_attribute(node, "type", "button");
-        author_attribute(node, "data-graph-element-kind", "port");
-        author_attribute(node, "data-graph-element-id", &port.id().to_string());
-        author_attribute(node, "data-port-direction", direction);
-        author_attribute(
-            node,
-            "aria-label",
-            &format!("{direction} port: {}", port.descriptor().label()),
-        );
-        node.inline_style = vec![
-            style::declaration(CssProperty::Top(style::px(
-                (NODE_HEADER_HEIGHT + row as f32 * PORT_ROW_HEIGHT) * zoom,
-            ))),
-            style::declaration(CssProperty::Height(style::px(PORT_ROW_HEIGHT * zoom))),
-        ];
-        node.inline_style.extend(port_presentation.accent);
-    }
-
-    let dot = dom.add_node(index, "i");
-    dom.node_mut(dot).classes.push("graph-port-dot".to_owned());
-    let label = dom.add_node(index, "span");
-    dom.add_text(label, port.descriptor().label());
-    if let Some(preview) = preview {
-        let value = dom.add_node(index, "small");
-        dom.add_text(value, preview);
-    }
+    records
 }

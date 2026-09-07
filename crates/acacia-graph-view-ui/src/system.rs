@@ -4,15 +4,10 @@ use acacia_app::{App, Plugin};
 use acacia_core::Entity;
 use acacia_ecs::{Phase, World};
 use acacia_graph_view::{
-    GraphView, GraphViewEdgeId, GraphViewElementId, GraphViewGroupId, GraphViewNodeId,
-    GraphViewNoteId, GraphViewPlugin, GraphViewPortId, GraphViewSelectionMode, GraphViewVariableId,
-    GraphViewer,
+    GraphView, GraphViewElementId, GraphViewPlugin, GraphViewSelectionMode, GraphViewer,
 };
 use acacia_loader::AssetServer;
-use acacia_ui::{
-    systems::replace_canvas_state_document, UICanvas, UiActionKind, UiActionPayloadData,
-    UiActionStream, UiDocumentStore,
-};
+use acacia_ui::{UICanvas, UiActionKind, UiActionPayloadData, UiActionStream, UiDocumentStore};
 
 use crate::{project_graph_view, register_graph_view_descriptor, GraphViewUi};
 
@@ -50,7 +45,7 @@ impl Plugin for GraphViewUiPlugin {
 /// Refresh gameplay graph surfaces and apply presentation-only interaction.
 pub fn graph_view_ui_system(world: &mut World) {
     let interactions = collect_interactions(world);
-    let mut updated_documents = Vec::new();
+    let mut projections = Vec::new();
 
     world.query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUi, &mut UICanvas), ()>(
         |(entity, graph, surface, canvas)| {
@@ -68,21 +63,26 @@ pub fn graph_view_ui_system(world: &mut World) {
                 surface.bind_canvas(canvas);
             }
             let projection = project_graph_view(&asset, graph.state());
-            if surface.replace_projected_document(projection.into_document()) {
-                updated_documents.push((entity, surface.document().clone()));
-            }
+            projections.push((entity, projection));
         },
     );
 
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
-        return;
-    };
-    for (entity, document_handle) in updated_documents {
-        let Some(document) = document_handle.get() else {
-            continue;
+    for (entity, projection) in projections {
+        let identities = {
+            let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+                return;
+            };
+            let Some(state) = store.get_mut(entity) else {
+                continue;
+            };
+            if let Err(error) = projection.apply(state) {
+                tracing::error!("GraphView presentation failed: {error:?}");
+                continue;
+            }
+            projection.identities(state)
         };
-        if let Some(canvas_state) = store.get_mut(entity) {
-            replace_canvas_state_document(canvas_state, &document);
+        if let Some(surface) = world.get_component_mut::<GraphViewUi>(entity) {
+            surface.identities = identities;
         }
     }
 }
@@ -124,7 +124,13 @@ fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
         let Some(canvas) = store.get(record.canvas) else {
             continue;
         };
-        let Some(target) = interaction_target(canvas.dom(), record.node) else {
+        if canvas.resolve(record.event.source).ok() != Some(record.node) {
+            continue;
+        }
+        let Some(surface) = world.get_component::<GraphViewUi>(record.canvas) else {
+            continue;
+        };
+        let Some(target) = interaction_target(canvas, &surface, record.node) else {
             continue;
         };
         let delta = match record.event.payload.data() {
@@ -143,51 +149,25 @@ fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
     interactions
 }
 
-fn interaction_target(dom: &acacia_ui::DomTree, mut index: u32) -> Option<InteractionTarget> {
+fn interaction_target(
+    state: &acacia_ui::MountedUiInstance,
+    surface: &GraphViewUi,
+    mut index: u32,
+) -> Option<InteractionTarget> {
     loop {
-        let node = dom.nodes.get(index as usize)?;
-        if let (Some(kind), Some(id)) = (
-            node.attribute("data-graph-element-kind"),
-            node.attribute("data-graph-element-id"),
-        ) {
-            if let Some(element) = parse_element_id(kind, id) {
-                return Some(InteractionTarget::Element(element));
-            }
+        let node = state.dom().nodes.get(index as usize)?;
+        let handle = state.identify(index);
+        if let Some((_, id)) = surface
+            .identities
+            .iter()
+            .find(|(known, _)| *known == handle)
+        {
+            return Some(InteractionTarget::Element(*id));
         }
         if node.attribute("data-graph-surface") == Some("true") {
             return Some(InteractionTarget::Surface);
         }
         index = node.parent?;
-    }
-}
-
-fn parse_element_id(kind: &str, id: &str) -> Option<GraphViewElementId> {
-    match kind {
-        "node" => id
-            .parse::<GraphViewNodeId>()
-            .ok()
-            .map(GraphViewElementId::Node),
-        "port" => id
-            .parse::<GraphViewPortId>()
-            .ok()
-            .map(GraphViewElementId::Port),
-        "edge" => id
-            .parse::<GraphViewEdgeId>()
-            .ok()
-            .map(GraphViewElementId::Edge),
-        "variable" => id
-            .parse::<GraphViewVariableId>()
-            .ok()
-            .map(GraphViewElementId::Variable),
-        "group" => id
-            .parse::<GraphViewGroupId>()
-            .ok()
-            .map(GraphViewElementId::Group),
-        "note" => id
-            .parse::<GraphViewNoteId>()
-            .ok()
-            .map(GraphViewElementId::Note),
-        _ => None,
     }
 }
 
