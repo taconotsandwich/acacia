@@ -50,6 +50,8 @@ impl fmt::Display for UiCompileError {
 pub enum UiCompileErrorKind {
     #[error("no selected package declares the element <{tag}>")]
     UnknownElement { tag: String },
+    #[error("invalid select options: {reason}")]
+    InvalidSelectOptions { reason: String },
     #[error("data-acacia-id is empty")]
     EmptyLocalId,
     #[error(

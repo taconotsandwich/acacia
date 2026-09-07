@@ -64,6 +64,12 @@ pub enum UiSemanticRole {
     TextInput,
     /// A report of how far along work is, which nothing but the work changes.
     Progress,
+    /// A popup-backed selection control.
+    ComboBox,
+    /// A list of selectable options.
+    ListBox,
+    /// One selectable option.
+    Option,
 }
 
 impl UiSemanticRole {
@@ -79,6 +85,9 @@ impl UiSemanticRole {
         Self::Slider,
         Self::TextInput,
         Self::Progress,
+        Self::ComboBox,
+        Self::ListBox,
+        Self::Option,
     ];
 
     /// The name `accessibility-role` uses for this role.
@@ -94,6 +103,9 @@ impl UiSemanticRole {
             Self::Slider => "slider",
             Self::TextInput => "text-input",
             Self::Progress => "progress",
+            Self::ComboBox => "combobox",
+            Self::ListBox => "listbox",
+            Self::Option => "option",
         }
     }
 
@@ -122,6 +134,10 @@ pub struct UiSemanticState {
     /// several others that disagree, or work that cannot say how far along it
     /// is.
     pub indeterminate: bool,
+    /// This option is part of its control's selection.
+    pub selected: bool,
+    /// Whether a disclosure or popup control is expanded.
+    pub expanded: Option<bool>,
 }
 
 /// What a platform client may ask of an element.

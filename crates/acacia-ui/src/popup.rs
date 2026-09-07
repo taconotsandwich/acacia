@@ -288,6 +288,16 @@ impl MountedUiInstance {
             }
             return changed;
         }
+        if let Some(select) = crate::systems::controls::select::popup_owner(self.view(), node) {
+            let options = crate::systems::controls::select::eligible(self.view(), select);
+            let active = options
+                .iter()
+                .copied()
+                .find(|&option| self.view().is_selected(option))
+                .or_else(|| options.first().copied());
+            crate::systems::controls::select::set_active(self, select, active);
+            self.nodes[select as usize].select.prefix.clear();
+        }
         self.popups.open.push(OpenPopup {
             node,
             anchor,

@@ -54,7 +54,12 @@ pub(super) fn answers_directions(view: MountedDom<'_>, focused: Option<u32>) -> 
     focused.is_some_and(|node| {
         matches!(
             control_kind(view, node),
-            Some(ControlKind::TextInput | ControlKind::Slider)
+            Some(
+                ControlKind::TextInput
+                    | ControlKind::Slider
+                    | ControlKind::Select
+                    | ControlKind::Option
+            )
         )
     })
 }

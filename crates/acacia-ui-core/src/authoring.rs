@@ -75,6 +75,8 @@ const CONTROL_ELEMENTS: &[&str] = &[
     "radio",
     "radio-group",
     "progress",
+    "select",
+    "option",
 ];
 
 /// Elements that mount as popups: a subgraph shown somewhere other than where
@@ -135,6 +137,9 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "type",
     "value",
     "checked",
+    "selected",
+    "multiple",
+    "label",
     "disabled",
     "readonly",
     "placeholder",

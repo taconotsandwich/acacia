@@ -1,6 +1,9 @@
 //! Compiling authored elements: identity, attributes, slots, and bindings.
 
 use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation};
+
+#[path = "select.rs"]
+mod select;
 use acacia_ui_core::compiled::{
     writable_text_slot, CompiledAttribute, CompiledBindingTarget, CompiledElement, CompiledLocalId,
     CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement,
@@ -131,8 +134,13 @@ impl DocumentBuilder<'_> {
             self.record_package_element(&entry, id);
         }
 
-        let compiled = self.compile_attributes(element, index, id, range);
-        let children = self.compile_children(source, index, id);
+        let mut compiled = self.compile_attributes(element, index, id, range);
+        let options = (element.tag == "select")
+            .then(|| self.compile_select(source, index, id, range, &mut compiled));
+        let children = options.map_or_else(
+            || self.compile_children(source, index, id),
+            |popup| vec![popup],
+        );
         let slot = text_slot(&children, &self.nodes);
         if let CompiledNodeKind::Element(node) = &mut self.nodes[id.index() as usize].kind {
             node.dom_id = compiled.dom_id;
@@ -146,7 +154,7 @@ impl DocumentBuilder<'_> {
             self.text_slots.push(CompiledTextSlot { element: id, text });
         }
         self.record_bindings(element, id, slot.is_some(), range);
-        self.record_collection_view(element, id, range);
+        self.record_collection_view(element, options.unwrap_or(id), range);
         id
     }
 

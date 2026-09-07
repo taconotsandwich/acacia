@@ -180,7 +180,7 @@ impl MountedUiInstance {
             if entry.is_some() {
                 continue;
             }
-            *entry = Some(match projection.free.pop() {
+            let item = match projection.free.pop() {
                 Some(item) => {
                     let copy = &projection.items[item];
                     for node in copy.root..copy.root + copy.length {
@@ -192,7 +192,14 @@ impl MountedUiInstance {
                     projection.items.push(self.materialize(template));
                     projection.items.len() - 1
                 }
-            });
+            };
+            let copy = &projection.items[item];
+            for node in copy.root..copy.root + copy.length {
+                if crate::systems::controls::select::is_select(self.view(), node) {
+                    crate::systems::controls::select::initialize_one(self, node);
+                }
+            }
+            *entry = Some(item);
         }
         projection.mounted = records
             .iter()

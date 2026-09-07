@@ -50,6 +50,18 @@ crate::abi_enum! {
 pub const SELECTION_MODE_ATTRIBUTE: &str = "selection-mode";
 
 impl UiSelectionMode {
+    /// The selection facet of an authored control or collection view.
+    pub fn for_element(tag: &str, mode: Option<&str>, multiple: Option<&str>) -> Self {
+        if tag == "select" && multiple.is_some_and(|value| value != "false") {
+            return Self::Multiple;
+        }
+        match mode {
+            Some(mode) => Self::from_authored(Some(mode)),
+            None if tag == "select" => Self::Single,
+            None => Self::None,
+        }
+    }
+
     /// The word an author writes to declare this mode, or `None` for the mode
     /// an element that declares nothing has.
     pub const fn authored(self) -> Option<&'static str> {

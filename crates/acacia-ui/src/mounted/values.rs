@@ -104,6 +104,12 @@ impl<'a> MountedDom<'a> {
     /// element whose parent selects nothing is not selected, and neither is a
     /// root, which has no parent to be selected by.
     pub fn is_selected(self, idx: u32) -> bool {
+        if let Some(owner) = crate::systems::controls::select::option_owner(self, idx) {
+            return self
+                .selection(owner)
+                .keys
+                .contains(&crate::systems::controls::select::key(self, idx));
+        }
         let Some(parent) = self.dom.nodes[idx as usize].parent else {
             return false;
         };
@@ -318,34 +324,6 @@ impl MountedUiInstance {
         }
         self.nodes[idx as usize].dynamic_image = source;
         self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
-        true
-    }
-
-    /// What the element at `idx` has selected.
-    pub fn selection_at(&self, idx: u32) -> &MountedSelection {
-        self.view().selection(idx)
-    }
-
-    /// Replace what the element at `idx` has selected, reporting whether it
-    /// changed.
-    ///
-    /// What is selected is what the element draws as selected and what a reader
-    /// is told is selected, so a selection that changed repaints and says
-    /// something else; it moves no box, so it costs no layout.
-    pub fn set_selection_at(&mut self, idx: u32, selection: MountedSelection) -> bool {
-        if self.nodes[idx as usize].selection == selection {
-            return false;
-        }
-        self.nodes[idx as usize].selection = selection;
-        self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
-        // `:selected` is a question a child answers about its parent, so a new
-        // selection restyles the children and nothing else. The element that
-        // selects is not one of them: what it has selected changed, not what it
-        // is.
-        let children: Vec<u32> = self.dom().element_children(idx).collect();
-        for child in children {
-            self.mark_dirty(child, DirtyFlags::STYLE_DIRTY);
-        }
         true
     }
 

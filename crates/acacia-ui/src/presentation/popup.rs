@@ -32,6 +32,7 @@ pub fn try_presentation_open_popup(
     anchor: Option<UiElementId>,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
+    let node = crate::systems::controls::select::popup(state.view(), node).unwrap_or(node);
     let mut opening =
         PopupOpening::authored(state, node, acacia_ui_api::UiPopupOpenReason::Programmatic);
     if let Some(anchor) = anchor {
@@ -61,6 +62,7 @@ pub fn try_presentation_close_popup(
     element: UiElementId,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
+    let node = crate::systems::controls::select::popup(state.view(), node).unwrap_or(node);
     Ok(close(
         state,
         stream,

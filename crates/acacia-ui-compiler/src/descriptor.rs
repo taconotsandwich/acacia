@@ -175,8 +175,11 @@ impl UiElementDescription {
                 .attribute("type")
                 .map(|attribute| attribute.value.as_str()),
             tag: &self.tag,
-            selection_mode: UiSelectionMode::from_authored(
+            selection_mode: UiSelectionMode::for_element(
+                &self.tag,
                 self.attribute(SELECTION_MODE_ATTRIBUTE)
+                    .map(|attribute| attribute.value.as_str()),
+                self.attribute("multiple")
                     .map(|attribute| attribute.value.as_str()),
             ),
         }

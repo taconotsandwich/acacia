@@ -2,6 +2,7 @@ mod binding;
 mod collection;
 mod component;
 mod identity;
+mod select;
 mod slot;
 
 use acacia_api_desc::DescriptorKey;

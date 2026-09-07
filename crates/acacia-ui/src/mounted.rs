@@ -20,6 +20,7 @@ mod node;
 mod project;
 mod recycle;
 mod select;
+mod selection;
 mod values;
 
 use std::collections::{BTreeMap, HashMap};
@@ -350,6 +351,7 @@ impl MountedUiInstance {
             semantics: UiSemanticTree::default(),
         };
         crate::systems::controls::radio::initialize(&mut instance);
+        crate::systems::controls::select::initialize(&mut instance);
         instance
     }
 

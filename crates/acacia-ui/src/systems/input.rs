@@ -41,6 +41,7 @@ mod popup;
 mod publish;
 mod reduce;
 mod scrolling;
+mod select;
 mod shortcut;
 mod system;
 mod text_edit;

@@ -81,7 +81,10 @@ pub(crate) fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
     }
     match boolean(view, node, FOCUSABLE) {
         Some(stated) => stated,
-        None => tab_index(view, node).is_some() || control_kind(view, node).is_some(),
+        None => {
+            tab_index(view, node).is_some()
+                || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
+        }
     }
 }
 

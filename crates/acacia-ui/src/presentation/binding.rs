@@ -176,6 +176,14 @@ fn validate(
     }
     for bound in state.document.bindings_of(slot) {
         writable(state, bound.element, bound.target)?;
+        if crate::systems::controls::select::is_select(state.view(), bound.element) {
+            crate::systems::controls::select::validate_binding(
+                state.view(),
+                bound.element,
+                bound.target,
+                value,
+            )?;
+        }
     }
     Ok(slot)
 }

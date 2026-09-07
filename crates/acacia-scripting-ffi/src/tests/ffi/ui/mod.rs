@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 
 mod collection;
 mod presentation;
+mod select;
 
 fn setup() -> World {
     clear_world_ptr();

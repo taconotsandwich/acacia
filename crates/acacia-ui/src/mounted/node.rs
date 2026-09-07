@@ -54,6 +54,7 @@ pub struct MountedNode {
     pub(crate) visible: bool,
     /// What this node has selected, for an element that selects.
     pub(crate) selection: MountedSelection,
+    pub(crate) select: crate::systems::controls::select::SelectInteraction,
     /// What a `::selection` rule says the selected run of this node's text is
     /// drawn in, or `None` while no rule says anything about it. It is a style
     /// of a fragment rather than of a node: it has no box and no place in the
@@ -109,6 +110,7 @@ impl MountedNode {
             dynamic_image: None,
             visible: true,
             selection: MountedSelection::default(),
+            select: crate::systems::controls::select::SelectInteraction::default(),
             selection_style: None,
         }
     }

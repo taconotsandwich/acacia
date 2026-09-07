@@ -150,7 +150,20 @@ fn validate(
         return Err(UiCommandError::UnknownElement);
     }
     let required = required_fields(state, collection);
+    let static_keys: Vec<_> = state
+        .document
+        .collection_views_of(collection)
+        .filter(|view| {
+            crate::systems::controls::select::popup_owner(state.view(), view.element).is_some()
+        })
+        .flat_map(|view| &state.document.dom.nodes[view.element as usize].children)
+        .filter(|&&option| state.view().node(option).tag == "option")
+        .map(|&option| crate::systems::controls::select::key(state.view(), option))
+        .collect();
     for (position, record) in records.iter().enumerate() {
+        if static_keys.contains(&record.key) {
+            return Err(UiCommandError::TransactionRejected);
+        }
         if position_of(&records[position + 1..], &record.key).is_some() {
             return Err(UiCommandError::TransactionRejected);
         }
@@ -217,12 +230,29 @@ fn commit(
     let views: Vec<_> = state
         .document
         .collection_views_of(collection)
-        .map(|view| view.element)
+        .map(|view| {
+            crate::systems::controls::select::popup_owner(state.view(), view.element)
+                .unwrap_or(view.element)
+        })
         .collect();
     let selections: Vec<_> = views
         .into_iter()
         .map(|element| {
             let mut selection = state.selection_at(element).clone();
+            if let Some(popup) = crate::systems::controls::select::popup(state.view(), element) {
+                let static_keys: Vec<_> = state.document.dom.nodes[popup as usize]
+                    .children
+                    .iter()
+                    .copied()
+                    .filter(|&option| state.view().node(option).tag == "option")
+                    .map(|option| crate::systems::controls::select::key(state.view(), option))
+                    .collect();
+                selection.keys.retain(|key| {
+                    static_keys.contains(key) || records.iter().any(|record| &record.key == key)
+                });
+                selection.index = None;
+                return (element, selection);
+            }
             selection
                 .keys
                 .retain(|key| records.iter().any(|record| &record.key == key));
@@ -237,9 +267,12 @@ fn commit(
     if !state.write_collection_records(collection, records) {
         return false;
     }
+    state.project_collection(collection);
     for (element, selection) in selections {
         state.set_selection_at(element, selection);
+        if crate::systems::controls::select::is_select(state.view(), element) {
+            state.mark_dirty(element, acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY);
+        }
     }
-    state.project_collection(collection);
     true
 }

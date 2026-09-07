@@ -247,6 +247,9 @@ pub(crate) fn placeholder_display_text<'a>(view: MountedDom<'a>, idx: u32) -> Op
 /// text children it was authored with, which is what every other element does.
 pub(crate) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Option<String> {
     let view = state.view();
+    if super::select::is_select(view, idx) {
+        return Some(super::select::display(view, idx));
+    }
     if !is_text_input(view, idx) {
         return None;
     }

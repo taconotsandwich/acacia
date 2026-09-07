@@ -164,6 +164,9 @@ fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
         UiSemanticRole::Slider => WindowAccessibilityRole::Slider,
         UiSemanticRole::TextInput => WindowAccessibilityRole::TextInput,
         UiSemanticRole::Progress => WindowAccessibilityRole::Progress,
+        UiSemanticRole::ComboBox => WindowAccessibilityRole::ComboBox,
+        UiSemanticRole::ListBox => WindowAccessibilityRole::ListBox,
+        UiSemanticRole::Option => WindowAccessibilityRole::Option,
     }
 }
 

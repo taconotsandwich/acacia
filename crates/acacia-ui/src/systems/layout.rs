@@ -492,7 +492,9 @@ fn reshape_text_at_final_widths(state: &mut MountedUiInstance, font_system: &mut
 fn reshape_control_display_text(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
     for i in 0..state.node_count() {
         let control = i as u32;
-        if !crate::systems::controls::is_text_input(state.view(), control) {
+        if !crate::systems::controls::is_text_input(state.view(), control)
+            && !crate::systems::controls::select::is_select(state.view(), control)
+        {
             continue;
         }
         let Some(display) = crate::systems::controls::control_display_text(state, control) else {
@@ -533,6 +535,7 @@ fn reshape_control_display_text(state: &mut MountedUiInstance, font_system: &mut
         state.shaped_text_keys.insert(control, key);
         state.shaped_text_atlas_keys.remove(&control);
         state.shaped_text.insert(control, shaped);
+        state.mark_dirty(control, DirtyFlags::PAINT_DIRTY);
     }
 }
 

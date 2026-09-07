@@ -36,10 +36,17 @@ impl DocumentBuilder<'_> {
             .iter()
             .find(|(name, _)| name == "type")
             .map(|(_, value)| self.substitute(value, range));
+        let multiple = element
+            .attribute("multiple")
+            .map(|value| self.substitute(value, range));
         let surface = CompiledBindingSurface {
             input_type: input_type.as_deref(),
             tag: &element.tag,
-            selection_mode: UiSelectionMode::from_authored(declared_mode.as_deref()),
+            selection_mode: UiSelectionMode::for_element(
+                &element.tag,
+                declared_mode.as_deref(),
+                multiple.as_deref(),
+            ),
         };
         let mut declared: Vec<CompiledBindingTarget> = Vec::new();
         for (name, value) in &element.attributes {

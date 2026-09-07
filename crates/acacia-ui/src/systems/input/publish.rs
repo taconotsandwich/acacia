@@ -94,6 +94,9 @@ pub(super) fn invoke(
     let Some(control) = nearest_interactive_control(state.view(), target) else {
         return;
     };
+    if super::select::invoke(state, stream.as_deref_mut(), canvas, modifiers, control) {
+        return;
+    }
     match control_kind(state.view(), control) {
         // Native toggle: invoking a two-state control flips it.
         Some(ControlKind::Toggle) => {

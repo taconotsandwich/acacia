@@ -155,6 +155,9 @@ pub(crate) fn placement(view: MountedDom<'_>, node: u32) -> UiPopupPlacement {
 /// placed against whatever opened it.
 pub(crate) fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnchor> {
     let view = state.view();
+    if let Some(select) = crate::systems::controls::select::popup_owner(view, node) {
+        return Some(UiPopupAnchor::Element(select));
+    }
     let named = view
         .value(node, ANCHOR)
         .or_else(|| view.value(node, CONTEXT_MENU_FOR))?;

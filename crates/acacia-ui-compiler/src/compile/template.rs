@@ -9,7 +9,7 @@
 
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 use acacia_ui_core::compiled::{
-    CompiledCollectionView, CompiledItemTemplate, CompiledNodeId, KEY_REFERENCE,
+    CompiledCollectionView, CompiledItemTemplate, CompiledNodeId, CompiledNodeKind, KEY_REFERENCE,
 };
 
 use crate::compile::component::{identity, NAME_ATTRIBUTE};
@@ -229,6 +229,24 @@ impl DocumentBuilder<'_> {
             return;
         };
         let collection = UiCollectionId::from_name(items);
+        if element.tag == "select" {
+            let is_option = self
+                .item_templates
+                .get(position as usize)
+                .is_some_and(|template| {
+                    matches!(&self.nodes[template.root.index() as usize].kind,
+                CompiledNodeKind::Element(node) if self.strings.get(node.tag) == Some("option"))
+                });
+            if !is_option {
+                self.error(
+                    range,
+                    UiCompileErrorKind::InvalidSelectOptions {
+                        reason: "collection template root must be an option".to_owned(),
+                    },
+                );
+                return;
+            }
+        }
         let name = self.strings.intern(items);
         if let Some(known) = self
             .collection_views

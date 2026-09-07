@@ -173,6 +173,8 @@ impl MountedUiInstance {
         authored_id: &str,
     ) -> Option<UiElementId> {
         let element = self.resolve(view).ok()?;
+        let element =
+            crate::systems::controls::select::popup(self.view(), element).unwrap_or(element);
         let index = self
             .document
             .collection_views

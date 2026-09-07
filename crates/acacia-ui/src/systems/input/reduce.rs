@@ -105,7 +105,7 @@ pub(crate) fn refresh_pseudo_states(
         if hovered == Some(idx) {
             new_state |= PseudoState::HOVER;
         }
-        if pressed == Some(idx) {
+        if pressed == Some(idx) || controls::select::is_active(state.view(), idx) {
             new_state |= PseudoState::ACTIVE;
         }
         if state.focused_node == Some(idx) {

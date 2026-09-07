@@ -52,6 +52,9 @@ pub enum WindowAccessibilityRole {
     TextInput,
     /// A report of how far along work is.
     Progress,
+    ComboBox,
+    ListBox,
+    Option,
 }
 
 /// The value a node holds.

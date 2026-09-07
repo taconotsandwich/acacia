@@ -21,6 +21,7 @@ pub(crate) mod field_variant;
 pub(crate) use field::*;
 mod number;
 pub(crate) mod progress;
+pub(crate) mod select;
 pub(crate) use number::{control_range, control_value, set_control_value};
 pub(super) use number::{set_slider_value_from_pointer, slider_fraction, step_slider_value};
 pub(crate) mod radio;
@@ -74,6 +75,8 @@ pub(crate) enum ControlKind {
     Radio,
     Slider,
     TextInput,
+    Select,
+    Option,
 }
 
 impl ControlKind {
@@ -93,6 +96,8 @@ pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind
         "radio" => Some(ControlKind::Radio),
         "slider" => Some(ControlKind::Slider),
         "input" | "textarea" => Some(ControlKind::TextInput),
+        "select" => Some(ControlKind::Select),
+        "option" => Some(ControlKind::Option),
         _ => None,
     }
 }
@@ -274,6 +279,7 @@ pub(super) fn append_control_parts(
         }
     }
     match control_kind(view, idx) {
+        Some(ControlKind::Select) => select::append_parts(geo, view, idx, layout, opacity),
         Some(kind) if kind.is_two_state() && view.is_checked(idx) => {
             let inset = (layout.width.min(layout.height) * 0.3).max(0.0);
             let width = (layout.width - 2.0 * inset).max(0.0);

@@ -126,9 +126,12 @@ impl PopupStack {
             }
             witness.pressed = true;
             witness.on_popup |= target.is_some_and(|node| {
-                self.frames
-                    .iter()
-                    .any(|frame| frame.canvas == canvas && focus::contains(view, frame.node, node))
+                self.frames.iter().any(|frame| {
+                    frame.canvas == canvas
+                        && (focus::contains(view, frame.node, node)
+                            || controls::select::popup_owner(view, frame.node)
+                                .is_some_and(|select| focus::contains(view, select, node)))
+                })
             });
         }
     }

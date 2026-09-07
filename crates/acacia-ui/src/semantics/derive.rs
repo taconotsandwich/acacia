@@ -135,10 +135,15 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
         Some(ControlKind::Radio) => return UiSemanticRole::Radio,
         Some(ControlKind::Slider) => return UiSemanticRole::Slider,
         Some(ControlKind::TextInput) => return UiSemanticRole::TextInput,
+        Some(ControlKind::Select) => return UiSemanticRole::ComboBox,
+        Some(ControlKind::Option) => return UiSemanticRole::Option,
         None => {}
     }
     // A progress bar is not a control kind -- nothing presses one -- but it is
     // still what it is to a reader.
+    if crate::systems::controls::select::popup_owner(view, index).is_some() {
+        return UiSemanticRole::ListBox;
+    }
     if progress::is_progress(view, index) {
         return UiSemanticRole::Progress;
     }
@@ -201,6 +206,9 @@ fn value_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> UiSemanti
             UiSemanticValue::Toggle(view.is_checked(index))
         }
         UiSemanticRole::Slider => number(view, index),
+        UiSemanticRole::ComboBox => {
+            UiSemanticValue::Text(crate::systems::controls::select::display(view, index))
+        }
         UiSemanticRole::TextInput => {
             UiSemanticValue::Text(view.direct_text_content(index).unwrap_or_default())
         }
@@ -232,6 +240,11 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
         disabled: is_within_disabled_control(view, index) || view.is_disabled(index),
         focused: instance.focused_node == Some(index),
         checked: two_state && view.is_checked(index),
+        selected: role == UiSemanticRole::Option && view.is_selected(index),
+        expanded: (role == UiSemanticRole::ComboBox).then(|| {
+            crate::systems::controls::select::popup(view, index)
+                .is_some_and(|popup| view.is_open_popup(popup))
+        }),
         indeterminate: (two_state || role == UiSemanticRole::Progress)
             && view.is_indeterminate(index),
     }
@@ -247,12 +260,18 @@ fn actions_of(role: UiSemanticRole, state: UiSemanticState) -> UiSemanticActions
         return UiSemanticActions::default();
     }
     match role {
-        UiSemanticRole::Button | UiSemanticRole::CheckBox | UiSemanticRole::Radio => {
-            UiSemanticActions {
-                invoke: true,
-                ..UiSemanticActions::default()
-            }
-        }
+        UiSemanticRole::Button
+        | UiSemanticRole::CheckBox
+        | UiSemanticRole::Radio
+        | UiSemanticRole::Option => UiSemanticActions {
+            invoke: true,
+            ..UiSemanticActions::default()
+        },
+        UiSemanticRole::ComboBox => UiSemanticActions {
+            focus: true,
+            invoke: true,
+            ..UiSemanticActions::default()
+        },
         UiSemanticRole::Slider => UiSemanticActions {
             focus: true,
             set_value: true,

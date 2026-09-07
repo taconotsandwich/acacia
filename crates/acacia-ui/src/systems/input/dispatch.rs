@@ -482,6 +482,10 @@ pub(super) fn route_window(
                 }
             }
 
+            if takes_keys {
+                super::select::keyboard(state, stream.as_deref_mut(), entity, keyboard, now);
+            }
+
             // Native scrolling by key: the stepping keys a slider did not take
             // reach the box the focused element sits in.
             scrolling.keys(state, keyboard.slider_step.filter(|_| takes_keys));

@@ -20,7 +20,11 @@ use crate::MountedUiInstance;
 
 /// How many records the element at `node` may have selected.
 fn selection_mode(state: &MountedUiInstance, node: u32) -> UiSelectionMode {
-    UiSelectionMode::from_authored(state.value_at(node, SELECTION_MODE_ATTRIBUTE))
+    UiSelectionMode::for_element(
+        &state.view().node(node).tag,
+        state.value_at(node, SELECTION_MODE_ATTRIBUTE),
+        state.value_at(node, "multiple"),
+    )
 }
 
 /// The node `element` names, when it selects in `mode`.
@@ -72,6 +76,11 @@ pub fn set_presentation_selected_index(
         index,
         keys: Vec::new(),
     };
+    let selection = if crate::systems::controls::select::is_select(state.view(), node) {
+        crate::systems::controls::select::normalize(state.view(), node, selection)?
+    } else {
+        selection
+    };
     Ok(state.set_selection_at(node, selection))
 }
 
@@ -104,6 +113,11 @@ pub fn set_presentation_selected_key(
     let selection = MountedSelection {
         index: None,
         keys: key.into_iter().collect(),
+    };
+    let selection = if crate::systems::controls::select::is_select(state.view(), node) {
+        crate::systems::controls::select::normalize(state.view(), node, selection)?
+    } else {
+        selection
     };
     Ok(state.set_selection_at(node, selection))
 }
@@ -147,6 +161,11 @@ pub fn set_presentation_selected_keys(
     let selection = MountedSelection {
         index: None,
         keys: keys.to_vec(),
+    };
+    let selection = if crate::systems::controls::select::is_select(state.view(), node) {
+        crate::systems::controls::select::normalize(state.view(), node, selection)?
+    } else {
+        selection
     };
     Ok(state.set_selection_at(node, selection))
 }

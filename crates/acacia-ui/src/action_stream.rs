@@ -163,6 +163,31 @@ impl UiActionStream {
         })
     }
 
+    pub(crate) fn push_slice<T: AbiType>(
+        &mut self,
+        values: &[T],
+    ) -> Option<acacia_ui_api::UiSliceRef<T>> {
+        if values.is_empty() {
+            return Some(acacia_ui_api::UiSliceRef::EMPTY);
+        }
+        let arena = &mut self.frames.back_mut()?.arena;
+        let align = T::ABI_ALIGN as usize;
+        let start = arena.len().div_ceil(align) * align;
+        let size = T::ABI_SIZE as usize;
+        let end = start.checked_add(values.len().checked_mul(size)?)?;
+        if end > UI_ACTION_FRAME_ARENA_BYTES {
+            return None;
+        }
+        arena.resize(end, 0);
+        for (value, bytes) in values.iter().zip(arena[start..].chunks_exact_mut(size)) {
+            value.abi_write(bytes);
+        }
+        Some(acacia_ui_api::UiSliceRef::new(
+            start as u32,
+            values.len() as u32,
+        ))
+    }
+
     /// Publish one action.
     ///
     /// `source` is the identity the mounted instance gave the element the
