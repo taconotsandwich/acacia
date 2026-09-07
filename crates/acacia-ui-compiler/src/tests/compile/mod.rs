@@ -5,6 +5,7 @@ mod identity;
 mod select;
 mod panels;
 mod slot;
+mod table;
 
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest};

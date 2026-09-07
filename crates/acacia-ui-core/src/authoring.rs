@@ -221,6 +221,9 @@ const COLLECTION_ATTRIBUTES: &[&str] = &[
     "item-height",
     "estimated-item-height",
     "overscan",
+    "field",
+    "column-width",
+    "sortable",
 ];
 
 /// What the engine does with an authored element.
@@ -289,7 +292,18 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (COMPONENT_ELEMENTS, COMPONENT_SCENARIO),
         (SLOT_ELEMENTS, SLOT_SCENARIO),
         (TEMPLATE_ELEMENTS, COLLECTION_SCENARIO),
-        (&["list-view", "tree-view"][..], COLLECTION_SCENARIO),
+        (
+            &[
+                "list-view",
+                "tree-view",
+                "table-view",
+                "table-header",
+                "table-column",
+                "table-row",
+                "table-cell",
+            ][..],
+            COLLECTION_SCENARIO,
+        ),
     ];
     for (names, scenario) in elements {
         fragment = entries(fragment, UiAuthoringEntryKind::Element, names, scenario);

@@ -71,6 +71,7 @@ fn window_tree(window: WindowId, frame_context: &UiFrameContext) -> WindowAccess
         root: Some(WINDOW_ROOT),
         focus: None,
         nodes: vec![WindowAccessibilityNode {
+            table: None,
             level: None,
             id: WINDOW_ROOT,
             role: WindowAccessibilityRole::Window,
@@ -137,6 +138,7 @@ fn append_canvas(
 
 fn published_node(node: &UiSemanticNode, bounds: [f32; 4]) -> WindowAccessibilityNode {
     WindowAccessibilityNode {
+        table: node.table,
         level: node.level,
         id: node_id(node.id),
         role: published_role(node.role),
@@ -182,6 +184,10 @@ fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
         UiSemanticRole::Splitter => WindowAccessibilityRole::Splitter,
         UiSemanticRole::Tree => WindowAccessibilityRole::Tree,
         UiSemanticRole::TreeItem => WindowAccessibilityRole::TreeItem,
+        UiSemanticRole::Table => WindowAccessibilityRole::Table,
+        UiSemanticRole::Row => WindowAccessibilityRole::Row,
+        UiSemanticRole::Cell => WindowAccessibilityRole::Cell,
+        UiSemanticRole::ColumnHeader => WindowAccessibilityRole::ColumnHeader,
     }
 }
 

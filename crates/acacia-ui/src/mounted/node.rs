@@ -17,6 +17,7 @@ pub struct MountedNode {
     /// The logical level of a projected tree row, rooted at zero.
     pub(crate) item_depth: Option<u32>,
     pub(crate) item_expanded: Option<bool>,
+    pub(crate) table_sort: Option<bool>,
     /// What must be recomputed for this node before the next frame.
     pub dirty: DirtyFlags,
     /// Interaction state the selector engine reads for `:hover`/`:active`/
@@ -103,6 +104,7 @@ impl MountedNode {
             item_key: None,
             item_depth: None,
             item_expanded: None,
+            table_sort: None,
             dirty: DirtyFlags::all(),
             pseudo_state: PseudoState::empty(),
             computed_style: ComputedStyle::default(),

@@ -57,6 +57,10 @@ pub enum WindowAccessibilityRole {
     Option,
     Tree,
     TreeItem,
+    Table,
+    Row,
+    Cell,
+    ColumnHeader,
     Tab,
     TabList,
     TabPanel,
@@ -105,8 +109,19 @@ impl WindowAccessibilityActions {
 }
 
 /// One node of a window's accessibility tree.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WindowAccessibilityTableInfo {
+    pub row_index: Option<u32>,
+    pub column_index: Option<u32>,
+    pub row_count: Option<u32>,
+    pub column_count: Option<u32>,
+    pub sort_ascending: Option<bool>,
+}
+
+/// One node of a window's accessibility tree.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowAccessibilityNode {
+    pub table: Option<WindowAccessibilityTableInfo>,
     pub level: Option<u32>,
     pub id: WindowAccessibilityNodeId,
     pub role: WindowAccessibilityRole,

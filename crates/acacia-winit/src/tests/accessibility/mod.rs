@@ -4,6 +4,7 @@ use acacia_window::WindowAccessibilityActions;
 
 fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
     WindowAccessibilityNode {
+        table: None,
         level: None,
         id: WindowAccessibilityNodeId(id),
         role,
@@ -108,6 +109,38 @@ fn tree_depth_and_expansion_reach_the_platform_reader() {
     assert_eq!(sent.nodes[1].1.role(), Role::TreeItem);
     assert_eq!(sent.nodes[1].1.level(), Some(3));
     assert_eq!(sent.nodes[1].1.is_expanded(), Some(false));
+}
+
+#[test]
+fn table_indices_and_sort_direction_reach_the_platform_reader() {
+    let mut table = node(1, WindowAccessibilityRole::Table);
+    table.table = Some(acacia_window::WindowAccessibilityTableInfo {
+        row_count: Some(1001),
+        column_count: Some(2),
+        ..Default::default()
+    });
+    let mut cell = node(2, WindowAccessibilityRole::Cell);
+    cell.table = Some(acacia_window::WindowAccessibilityTableInfo {
+        row_index: Some(101),
+        column_index: Some(1),
+        ..Default::default()
+    });
+    let mut header = node(3, WindowAccessibilityRole::ColumnHeader);
+    header.table = Some(acacia_window::WindowAccessibilityTableInfo {
+        sort_ascending: Some(false),
+        ..Default::default()
+    });
+    let sent = tree_update(&update(vec![table, cell, header])).unwrap();
+    assert_eq!(sent.nodes[0].1.role(), Role::Table);
+    assert_eq!(sent.nodes[0].1.row_count(), Some(1001));
+    assert_eq!(sent.nodes[0].1.column_count(), Some(2));
+    assert_eq!(sent.nodes[1].1.row_index(), Some(101));
+    assert_eq!(sent.nodes[1].1.column_index(), Some(1));
+    assert_eq!(sent.nodes[2].1.role(), Role::ColumnHeader);
+    assert_eq!(
+        sent.nodes[2].1.sort_direction(),
+        Some(accesskit::SortDirection::Descending)
+    );
 }
 
 #[test]

@@ -31,7 +31,11 @@ html, body, div, section, article, nav, aside, header, footer, main { display: b
 head, style, script, link, meta, title { display: none; }
 body { margin: 8px; }
 slider, input { touch-action: none; }
-list-view, tree-view { display: block; overflow-y: auto; }
+list-view, tree-view, table-view { display: block; overflow-y: auto; }
+table-header, table-row { display: flex; flex-direction: row; }
+table-header { min-height: 24px; flex-shrink: 0; }
+table-column, table-cell { display: block; overflow: hidden; }
+table-column[sortable] { cursor: pointer; }
 "#;
 
 /// The longhand `em` measures against, by the name its registry row states.

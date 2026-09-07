@@ -29,6 +29,7 @@ pub(crate) fn validate(parts: &CompiledUiDocumentParts) -> Checked {
     checker.text_slots()?;
     checker.bindings()?;
     checker.collections()?;
+    checker.tables()?;
     checker.packages()?;
     checker.styles()?;
     checker.source()
@@ -39,6 +40,53 @@ struct Checker<'a> {
 }
 
 impl Checker<'_> {
+    fn tables(&self) -> Checked {
+        for (index, table) in self.parts.tables.iter().enumerate() {
+            let invalid = || CompiledUiDocumentError::InvalidTable {
+                node: table.view.index(),
+            };
+            self.element(table.view)?;
+            self.element(table.header)?;
+            let view = self
+                .parts
+                .collection_views
+                .iter()
+                .find(|view| view.element == table.view)
+                .ok_or_else(invalid)?;
+            let root = self.parts.item_templates[view.template as usize].root;
+            if table.columns.is_empty()
+                || view.layout.is_none()
+                || self.parts.nodes[table.header.index() as usize].parent != Some(table.view)
+                || self.parts.tables[..index]
+                    .iter()
+                    .any(|earlier| earlier.view == table.view)
+            {
+                return Err(invalid());
+            }
+            for (position, column) in table.columns.iter().enumerate() {
+                self.string(column.name)?;
+                self.element(column.header)?;
+                self.element(column.cell)?;
+                if !column.width.is_valid()
+                    || self.parts.nodes[column.header.index() as usize].parent != Some(table.header)
+                    || self.parts.nodes[column.cell.index() as usize].parent != Some(root)
+                    || !self
+                        .parts
+                        .collection_fields
+                        .iter()
+                        .any(|field| field.id == column.field)
+                    || table.columns[..position].iter().any(|earlier| {
+                        earlier.name == column.name
+                            || earlier.header == column.header
+                            || earlier.cell == column.cell
+                    })
+                {
+                    return Err(invalid());
+                }
+            }
+        }
+        Ok(())
+    }
     fn strings(&self) -> &CompiledStrings {
         &self.parts.strings
     }

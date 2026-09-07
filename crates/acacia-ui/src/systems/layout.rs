@@ -20,6 +20,7 @@ use super::style::{media_for_canvas, UiMediaPreferences};
 use super::{mark_canvas_layout_dirty, ui_frame_context};
 
 mod collections;
+mod tables;
 mod viewport;
 mod visual_order;
 

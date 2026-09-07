@@ -123,6 +123,8 @@ impl ProjectedItem {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct UiProjection {
     pub(crate) expanded: Vec<UiSelectionKey>,
+    pub(crate) sort: Option<(acacia_ui_api::UiCollectionFieldId, bool)>,
+    pub(crate) table_width: f32,
     pub(crate) rows: super::virtual_list::VirtualRows,
     /// Every copy ever materialized for this view, in the order taken.
     pub(crate) items: Vec<ProjectedItem>,

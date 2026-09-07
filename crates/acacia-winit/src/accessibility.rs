@@ -99,8 +99,29 @@ fn platform_node(node: &WindowAccessibilityNode) -> Node {
                 .collect::<Vec<_>>(),
         );
     }
-    if matches!(node.role, WindowAccessibilityRole::Tab | WindowAccessibilityRole::Option | WindowAccessibilityRole::TreeItem) {
+    if matches!(node.role, WindowAccessibilityRole::Tab | WindowAccessibilityRole::Option | WindowAccessibilityRole::TreeItem | WindowAccessibilityRole::Row) {
         out.set_selected(node.selected);
+    }
+    if let Some(table) = node.table {
+        if let Some(value) = table.row_index {
+            out.set_row_index(value as usize);
+        }
+        if let Some(value) = table.column_index {
+            out.set_column_index(value as usize);
+        }
+        if let Some(value) = table.row_count {
+            out.set_row_count(value as usize);
+        }
+        if let Some(value) = table.column_count {
+            out.set_column_count(value as usize);
+        }
+        if let Some(ascending) = table.sort_ascending {
+            out.set_sort_direction(if ascending {
+                accesskit::SortDirection::Ascending
+            } else {
+                accesskit::SortDirection::Descending
+            });
+        }
     }
     if let Some(level) = node.level {
         out.set_level(level as usize);
@@ -157,6 +178,10 @@ fn platform_role(role: WindowAccessibilityRole) -> Role {
         WindowAccessibilityRole::Splitter => Role::Splitter,
         WindowAccessibilityRole::Tree => Role::Tree,
         WindowAccessibilityRole::TreeItem => Role::TreeItem,
+        WindowAccessibilityRole::Table => Role::Table,
+        WindowAccessibilityRole::Row => Role::Row,
+        WindowAccessibilityRole::Cell => Role::Cell,
+        WindowAccessibilityRole::ColumnHeader => Role::ColumnHeader,
     }
 }
 

@@ -20,6 +20,7 @@ pub mod package;
 pub mod source;
 pub mod strings;
 pub mod style;
+pub mod table;
 pub mod text;
 mod validate;
 
@@ -52,7 +53,7 @@ pub use text::{writable_text_slot, CompiledTextSlot};
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 10;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 11;
 
 /// The tables a compiled document is made of.
 ///
@@ -90,6 +91,7 @@ pub struct CompiledUiDocumentParts {
     pub item_bindings: Vec<CompiledItemBinding>,
     /// Every element that projects a collection, in document order.
     pub collection_views: Vec<CompiledCollectionView>,
+    pub tables: Vec<table::CompiledTable>,
     /// Every record field the document's templates read, in the order first
     /// read.
     pub collection_fields: Vec<CompiledCollectionField>,
@@ -356,6 +358,10 @@ impl CompiledUiDocument {
     }
 
     /// Every element that projects a collection.
+    pub fn tables(&self) -> &[table::CompiledTable] {
+        &self.parts.tables
+    }
+
     pub fn collection_views(&self) -> &[CompiledCollectionView] {
         &self.parts.collection_views
     }

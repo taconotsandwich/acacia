@@ -50,6 +50,8 @@ impl fmt::Display for UiCompileError {
 pub enum UiCompileErrorKind {
     #[error("virtual collection requires one positive finite row height or estimate, and nonnegative integer overscan")]
     InvalidListLayout,
+    #[error("invalid table: {reason}")]
+    InvalidTable { reason: String },
     #[error("no selected package declares the element <{tag}>")]
     UnknownElement { tag: String },
     #[error("invalid select options: {reason}")]

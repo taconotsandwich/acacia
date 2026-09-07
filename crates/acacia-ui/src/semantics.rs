@@ -22,6 +22,7 @@
 //! without a second path.
 
 mod derive;
+mod table;
 mod tree;
 
 use acacia_ui_api::UiElementId;
@@ -78,6 +79,10 @@ pub enum UiSemanticRole {
     Splitter,
     Tree,
     TreeItem,
+    Table,
+    Row,
+    Cell,
+    ColumnHeader,
 }
 
 impl UiSemanticRole {
@@ -103,6 +108,10 @@ impl UiSemanticRole {
         Self::Splitter,
         Self::Tree,
         Self::TreeItem,
+        Self::Table,
+        Self::Row,
+        Self::Cell,
+        Self::ColumnHeader,
     ];
 
     /// The name `accessibility-role` uses for this role.
@@ -128,6 +137,10 @@ impl UiSemanticRole {
             Self::Splitter => "splitter",
             Self::Tree => "tree",
             Self::TreeItem => "tree-item",
+            Self::Table => "table",
+            Self::Row => "row",
+            Self::Cell => "cell",
+            Self::ColumnHeader => "column-header",
         }
     }
 
@@ -211,6 +224,7 @@ impl Default for UiSemanticValue {
 pub struct UiSemanticNode {
     /// One-based logical level of a row in a virtualized tree.
     pub level: Option<u32>,
+    pub table: Option<acacia_window::WindowAccessibilityTableInfo>,
     /// The identity every public surface addresses this element by.
     pub id: UiElementId,
     /// The mounted node this was derived from, for an in-process consumer.

@@ -1,3 +1,4 @@
+mod table;
 include!("layout_and_cache.rs");
 include!("frame_scope_and_scratch.rs");
 include!("pointer.rs");

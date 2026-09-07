@@ -4,6 +4,8 @@ use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligatio
 
 #[path = "select.rs"]
 mod select;
+#[path = "table.rs"]
+mod table;
 use acacia_ui_core::compiled::{
     writable_text_slot, CompiledAttribute, CompiledBindingTarget, CompiledElement, CompiledLocalId,
     CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement,
@@ -135,9 +137,11 @@ impl DocumentBuilder<'_> {
         }
 
         let mut compiled = self.compile_attributes(element, index, id, range);
+        let header = (element.tag == "table-view")
+            .then(|| self.compile_table_header(source, index, id, range));
         let options = (element.tag == "select")
             .then(|| self.compile_select(source, index, id, range, &mut compiled));
-        let children = options.map_or_else(
+        let children = options.or(header).map_or_else(
             || self.compile_children(source, index, id),
             |popup| vec![popup],
         );
@@ -156,6 +160,9 @@ impl DocumentBuilder<'_> {
         self.validate_panel(id, range);
         self.record_bindings(element, id, slot.is_some(), range);
         self.record_collection_view(element, options.unwrap_or(id), range);
+        if let Some(header) = header {
+            self.record_table(id, header, range);
+        }
         id
     }
 

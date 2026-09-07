@@ -83,6 +83,7 @@ fn node_for(
     let role = role_of(instance, index);
     let state = state_of(instance, index, role);
     UiSemanticNode {
+        table: super::table::info(instance, index),
         level: instance.nodes[index as usize]
             .item_depth
             .map(|depth| depth + 1),
@@ -101,6 +102,13 @@ fn node_for(
         children: Vec::new(),
         actions: {
             let mut actions = actions_of(role, state);
+            if role == UiSemanticRole::ColumnHeader && !state.disabled {
+                let sortable = instance.table_column(index).is_some_and(|(table, column)| {
+                    instance.document.tables[table].columns[column].sortable
+                });
+                actions.focus = sortable;
+                actions.invoke = sortable;
+            }
             if !state.disabled && crate::systems::controls::field_variant::is_numeric(view, index) {
                 actions.set_value = true;
             }
@@ -139,6 +147,9 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
     }
     if view.node(index).tag == "tree-view" {
         return UiSemanticRole::Tree;
+    }
+    if let Some(role) = super::table::role(instance, index) {
+        return role;
     }
     match control_kind(view, index) {
         Some(ControlKind::Button) => return UiSemanticRole::Button,

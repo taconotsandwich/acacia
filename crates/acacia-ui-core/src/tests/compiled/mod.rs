@@ -85,6 +85,7 @@ fn document_parts(components: &[&str]) -> (CompiledUiDocumentParts, Vec<Compiled
         item_bindings: Vec::new(),
         collection_fields: Vec::new(),
         collection_views: Vec::new(),
+        tables: Vec::new(),
         packages: Vec::new(),
         package_elements: Vec::new(),
         manifest_digest: digest(),

@@ -20,6 +20,8 @@ use crate::compiled::{
 use crate::dom::{DomNode, DomTree};
 
 mod collection;
+mod table;
+pub use table::{UiTable, UiTableColumn};
 
 pub use collection::{UiCollectionField, UiCollectionView, UiItemBinding, UiItemTemplate};
 
@@ -46,6 +48,7 @@ pub struct UIDocument {
     pub item_templates: Vec<UiItemTemplate>,
     /// Every element that projects a collection, in document order.
     pub collection_views: Vec<UiCollectionView>,
+    pub tables: Vec<UiTable>,
     /// Every record field the templates read, in the order first read.
     pub collection_fields: Vec<UiCollectionField>,
 }
@@ -124,6 +127,7 @@ impl UIDocument {
             bindings: Vec::new(),
             item_templates: Vec::new(),
             collection_views: Vec::new(),
+            tables: Vec::new(),
             collection_fields: Vec::new(),
         }
     }
@@ -167,6 +171,7 @@ impl UIDocument {
                 })
                 .collect(),
             item_templates: collection::item_templates(compiled),
+            tables: table::tables(compiled, &mounted),
             collection_views: compiled
                 .collection_views()
                 .iter()

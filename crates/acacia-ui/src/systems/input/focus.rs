@@ -88,6 +88,8 @@ pub(crate) fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
         None => {
             tab_index(view, node).is_some()
                 || view.nodes[node as usize].item_depth.is_some()
+                || (view.node(node).tag == "table-column"
+                    && matches!(view.value(node, "sortable"), Some("" | "true")))
                 || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
         }
     }

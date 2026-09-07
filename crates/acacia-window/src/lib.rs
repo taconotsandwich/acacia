@@ -13,6 +13,7 @@ pub use accessibility::{
     WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityActions,
     WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityOrientation,
     WindowAccessibilityRequest, WindowAccessibilityRole, WindowAccessibilityTree,
+    WindowAccessibilityTableInfo,
     WindowAccessibilityUpdate, WindowAccessibilityValue,
 };
 pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};

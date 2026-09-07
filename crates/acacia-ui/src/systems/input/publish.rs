@@ -49,6 +49,7 @@ pub(super) fn keyboard_target(
     }
     let target = state.focused_node?;
     ((state.nodes[target as usize].item_depth.is_some()
+        || state.table_column(target).is_some()
         || matches!(
             control_kind(state.view(), target),
             Some(ControlKind::Button | ControlKind::Toggle | ControlKind::Radio | ControlKind::Tab | ControlKind::FoldoutHeader | ControlKind::SplitView)
@@ -104,6 +105,18 @@ pub(super) fn invoke(
     // A popup submitted or cancelled by what was invoked inside it says so and
     // then goes, which is the whole of what invoking a dialog's buttons does.
     if super::popup::submit_or_cancel(state, stream.as_deref_mut(), canvas, modifiers, target) {
+        return;
+    }
+    if let Some((header, ascending)) = state.sort_table_column(target) {
+        push_ui_action(
+            stream,
+            canvas,
+            UiActionSource::new(state, header),
+            window,
+            UiActionKind::ValueChanged,
+            modifiers,
+            UiActionPayloadData::Value(UiValue::boolean(ascending)),
+        );
         return;
     }
     if super::tree::invoke(state, target) {

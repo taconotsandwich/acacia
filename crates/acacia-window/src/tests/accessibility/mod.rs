@@ -3,6 +3,7 @@ use crate::PRIMARY_WINDOW_ID;
 
 fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
     WindowAccessibilityNode {
+        table: None,
         level: None,
         id: WindowAccessibilityNodeId(id),
         role,

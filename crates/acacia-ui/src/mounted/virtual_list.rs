@@ -10,6 +10,7 @@ pub(crate) struct VirtualRows {
     pub(crate) indices: Vec<usize>,
     pub(crate) spacer: Option<taffy::NodeId>,
     pub(crate) gap: f32,
+    pub(crate) origin: f32,
     width: f32,
 }
 
@@ -26,7 +27,7 @@ impl VirtualRows {
     }
 
     fn anchor(&self, offset: f32) -> Option<(UiSelectionKey, f32)> {
-        if offset <= 0.0 {
+        if offset <= self.origin {
             return None;
         }
         let index = self.row_at(offset);
@@ -49,7 +50,7 @@ impl VirtualRows {
 
     fn prefixes(&mut self) {
         self.offsets.clear();
-        self.offsets.push(0.0);
+        self.offsets.push(self.origin);
         let count = self.heights.len();
         for (index, (_, height)) in self.heights.iter().enumerate() {
             let gap = if index + 1 < count { self.gap } else { 0.0 };
@@ -62,6 +63,7 @@ impl VirtualRows {
         records: &[UiCollectionRecord],
         layout: CompiledListLayout,
         gap: f32,
+        origin: f32,
         offset: f32,
         viewport: [f32; 2],
     ) -> f32 {
@@ -83,6 +85,7 @@ impl VirtualRows {
             })
             .collect();
         self.gap = gap;
+        self.origin = origin;
         self.prefixes();
         let offset = self
             .restore(anchor, offset)

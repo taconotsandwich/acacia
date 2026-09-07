@@ -271,6 +271,29 @@ pub(super) fn append_control_parts(
     opacity: f32,
 ) {
     let style = view.style(idx);
+    if let Some(ascending) = view.nodes[idx as usize].table_sort {
+        let color = scale_alpha(
+            [style.color.r, style.color.g, style.color.b, style.color.a],
+            opacity,
+        );
+        for step in 0..4 {
+            let width = 1.0 + step as f32 * 2.0;
+            let y = layout.y
+                + layout.height * 0.5
+                + if ascending {
+                    step as f32 - 2.0
+                } else {
+                    2.0 - step as f32
+                };
+            geo.control_rects.push(fill_rect(
+                layout.x + layout.width - 9.0 - width * 0.5,
+                y,
+                width,
+                1.0,
+                color,
+            ));
+        }
+    }
     if let Some(expanded) = view.nodes[idx as usize].item_expanded {
         let color = scale_alpha(
             [style.color.r, style.color.g, style.color.b, style.color.a],

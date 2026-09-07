@@ -148,7 +148,7 @@ impl MountedUiInstance {
         let logical = if tree {
             super::tree::order(records, &projection.expanded)
         } else {
-            (0..records.len()).map(|index| (index, 0)).collect()
+            super::table::order(records, projection.sort)
         };
         let records: Vec<_> = logical
             .iter()
@@ -170,10 +170,22 @@ impl MountedUiInstance {
                     (value * viewport[1] / 100.0).max(0.0)
                 }
             };
-            let offset =
-                projection
-                    .rows
-                    .sync(&records, layout, gap, node.scroll_offset[1], viewport);
+            let origin = self
+                .document
+                .tables
+                .iter()
+                .find(|table| table.view == element)
+                .and_then(|table| self.nodes[table.header as usize].taffy_node)
+                .map(|header| self.layout_tree.layout(header).height + gap)
+                .unwrap_or(0.0);
+            let offset = projection.rows.sync(
+                &records,
+                layout,
+                gap,
+                origin,
+                node.scroll_offset[1],
+                viewport,
+            );
             self.nodes[element as usize].scroll_offset[1] = offset;
             self.nodes[element as usize].virtual_extent = Some(projection.rows.total());
             projection.rows.indices.clone()
