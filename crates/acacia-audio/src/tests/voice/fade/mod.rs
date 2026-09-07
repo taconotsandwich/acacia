@@ -83,10 +83,35 @@ fn zero_duration_fade_out_is_instant() {
 }
 
 #[test]
-fn fade_state_keeps_shape_while_a1_progression_remains_linear() {
-    let mut fade = FadeState::new_fade_in(4, FadeShape::SCurve);
+fn shaped_fades_follow_the_curve_and_finish_on_the_requested_sample() {
+    for (shape, quarter) in [
+        (FadeShape::Linear, 0.25),
+        (FadeShape::EaseIn, 0.0625),
+        (FadeShape::EaseOut, 0.4375),
+        (FadeShape::SCurve, 0.15625),
+    ] {
+        let mut fade = FadeState::new_fade_in(4, shape);
+        assert_eq!(fade.advance(), quarter);
+        fade.advance();
+        fade.advance();
+        assert!(fade.active);
+        assert_eq!(fade.advance(), 1.0);
+        assert!(fade.is_complete());
+        assert_eq!(fade.advance(), 1.0);
+        let mut falling = FadeState::new_transition(0.8, 0.2, 4, shape);
+        assert!((falling.advance() - (0.8 - 0.6 * quarter)).abs() < 1e-6);
+    }
+}
 
-    assert_eq!(fade.shape, FadeShape::SCurve);
-    assert_eq!(fade.advance(), 0.25);
-    assert_eq!(fade.advance(), 0.5);
+#[test]
+fn interrupting_a_fade_continues_from_its_current_gain() {
+    let mut fade = FadeState::new_fade_in(100, FadeShape::EaseIn);
+    for _ in 0..50 {
+        fade.advance();
+    }
+    assert_eq!(fade.current, 0.25);
+    fade = FadeState::new_transition(fade.current, 0.0, 2, FadeShape::Linear);
+    assert_eq!(fade.advance(), 0.125);
+    assert_eq!(fade.advance(), 0.0);
+    assert!(fade.is_complete());
 }

@@ -56,16 +56,15 @@ impl Fade {
     }
 }
 
-/// State for a gain fade. A1 records the requested shape while applying every
-/// shape linearly; the shaped curves are evaluated by the A4 implementation.
 #[derive(Debug, Clone)]
 pub struct FadeState {
     pub current: f32,
     pub target: f32,
-    /// Change per sample (positive for a rising fade, negative for a falling fade).
-    pub rate: f32,
     pub active: bool,
     pub shape: FadeShape,
+    start: f32,
+    elapsed: u32,
+    duration: u32,
 }
 
 impl FadeState {
@@ -83,48 +82,43 @@ impl FadeState {
         duration_samples: u32,
         shape: FadeShape,
     ) -> Self {
-        if duration_samples == 0 {
-            return Self {
-                current: target,
-                target,
-                rate: 0.0,
-                active: false,
-                shape,
-            };
-        }
         Self {
-            current,
+            current: if duration_samples == 0 {
+                target
+            } else {
+                current
+            },
             target,
-            rate: (target - current) / duration_samples as f32,
-            active: current != target,
+            active: duration_samples != 0 && current != target,
             shape,
+            start: current,
+            elapsed: 0,
+            duration: duration_samples,
         }
     }
 
     pub fn new_instant(value: f32) -> Self {
-        Self {
-            current: value,
-            target: value,
-            rate: 0.0,
-            active: false,
-            shape: FadeShape::Linear,
-        }
+        Self::new_transition(value, value, 0, FadeShape::Linear)
     }
 
     pub fn advance(&mut self) -> f32 {
         if !self.active {
             return self.current;
         }
-        self.current += self.rate;
-        let reached = if self.rate > 0.0 {
-            self.current >= self.target
-        } else {
-            self.current <= self.target
-        };
-        if reached {
+        self.elapsed += 1;
+        if self.elapsed >= self.duration {
             self.current = self.target;
             self.active = false;
+            return self.current;
         }
+        let t = self.elapsed as f32 / self.duration as f32;
+        let weight = match self.shape {
+            FadeShape::Linear => t,
+            FadeShape::EaseIn => t * t,
+            FadeShape::EaseOut => 1.0 - (1.0 - t) * (1.0 - t),
+            FadeShape::SCurve => t * t * (3.0 - 2.0 * t),
+        };
+        self.current = self.start + (self.target - self.start) * weight;
         self.current
     }
 

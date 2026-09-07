@@ -17,7 +17,6 @@ fn stop_voice_applies_fade() {
         (fade.target - 0.0).abs() < f32::EPSILON,
         "fade target should be 0.0"
     );
-    assert!(fade.rate < 0.0, "fade rate should be negative for fade-out");
 
     for _ in 0..(duration_samples / 2) {
         fade.advance();
