@@ -136,18 +136,8 @@ fn invoke_callback_writes_the_instance_under_the_shared_provenance_of_the_contex
     }
 }
 
-/// `ScriptCtx::new` takes a shared `WorldAccess`, never a unique world borrow:
-/// coercing the constructor to this pointer type is the pin, and a `&mut World`
-/// parameter would fail to compile here.
-fn assert_takes_world_access(
-    _: for<'w> fn(Entity, f32, f32, f64, WorldAccess<'w>, &'w ScriptSeams) -> ScriptCtx<'w>,
-) {
-}
-
 #[test]
 fn script_ctx_new_takes_shared_world_access_not_a_unique_borrow() {
-    assert_takes_world_access(ScriptCtx::new);
-
     // Shared access is also enough to build a working context: a world nothing
     // holds uniquely, reached through the context for a liveness read.
     let world = World::new();

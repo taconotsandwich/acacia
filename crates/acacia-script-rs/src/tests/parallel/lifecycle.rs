@@ -66,6 +66,7 @@ fn start_once_stage_order_and_enabled_gating_hold_for_declared_nodes() {
         vec![EV_START, EV_UPDATE, EV_LATE, EV_FIXED, EV_UPDATE, EV_LATE]
     );
     assert_eq!(a_state.starts, 1, "Start fires exactly once");
+    drop(a_state);
     assert_eq!(
         { script::<DeclTicks>(&world, late_join, cid) }.trace,
         vec![EV_START, EV_UPDATE, EV_LATE]

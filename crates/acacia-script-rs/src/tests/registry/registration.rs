@@ -333,5 +333,3 @@ fn bad_second_record_registers_nothing() {
 }
 
 // ---- Drop thunk actually runs the destructor -------------------------------
-
-static DROP_SPY_COUNT: AtomicUsize = AtomicUsize::new(0);

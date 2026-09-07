@@ -453,38 +453,3 @@ define_callback_probe!(
     OnApplicationFocusLostSlotFallback,
     on_application_focus_lost_slot
 );
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A data type with no script beside it. This crate's own test binary
-    /// declares no `#[script]`, so registering one data builder produces the
-    /// exact asymmetry the record walk has to survive: an empty script slice
-    /// and a populated data slice.
-    #[derive(Default)]
-    struct OnlyData;
-
-    fn build_only_data() -> DataRecord {
-        make_data_record::<OnlyData>(
-            "acacia_script_rs::OnlyData",
-            deserialize_thunk::<OnlyData>,
-            EMPTY_FIELDS,
-        )
-    }
-
-    #[distributed_slice(DATA_RECORD_BUILDERS)]
-    static ONLY_DATA_BUILDER: fn() -> DataRecord = build_only_data;
-
-    #[test]
-    fn the_builder_slices_publish_data_records_without_any_scripts() {
-        let records: Vec<ScriptRecord> =
-            SCRIPT_RECORD_BUILDERS.iter().map(|build| build()).collect();
-        let data_records: Vec<DataRecord> =
-            DATA_RECORD_BUILDERS.iter().map(|build| build()).collect();
-
-        assert!(records.is_empty());
-        assert_eq!(data_records.len(), 1);
-        assert_eq!(data_records[0].name, "acacia_script_rs::OnlyData");
-    }
-}

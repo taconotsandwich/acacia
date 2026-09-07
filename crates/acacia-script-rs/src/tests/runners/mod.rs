@@ -305,6 +305,7 @@ fn first_fixed_update_lands_next_frame_first_late_update_same_frame() {
         after1.late, 1,
         "LateUpdate runs after Update, so same frame"
     );
+    drop(after1);
 
     frame(&mut world, &registry);
     // SAFETY: `e` carries Ticks' column `cid`.

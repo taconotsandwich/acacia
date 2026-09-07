@@ -18,7 +18,7 @@ use crate::abi::{
 
 /// [`record_ev`] plus a layout-claim list (the derive emits claims the same
 /// way: names that also appear on the matching declared-access axis).
-fn record_claims<T: Default + Clone>(
+fn record_claims<T: Default + Clone + Send + Sync + 'static>(
     name: &'static str,
     cw: &[AccessName],
     rr: &[AccessName],
