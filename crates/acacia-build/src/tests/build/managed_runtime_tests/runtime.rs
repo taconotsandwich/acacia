@@ -349,6 +349,31 @@ fn audio_wav_knob_strips_the_feature_from_release_builds_only() {
 }
 
 #[test]
+fn audio_codecs_and_convolution_can_be_removed_from_release_builds() {
+    let features = BuildFeaturesSection {
+        audio_flac: false, audio_opus: false, audio_qoa: false, audio_convolution: false,
+        ..Default::default()
+    };
+    let release = build_features_cargo_features(&features, BuildProfile::Release);
+    let dev = build_features_cargo_features(&features, BuildProfile::Dev);
+    let defaults = build_features_cargo_features(&BuildFeaturesSection::default(), BuildProfile::Release);
+    for feature in ["audio-flac", "audio-opus", "audio-qoa", "audio-convolution"] {
+        assert!(!release.iter().any(|f| f == feature));
+        assert!(dev.iter().any(|f| f == feature));
+        assert!(defaults.iter().any(|f| f == feature));
+    }
+}
+
+#[test]
+fn audio_hrtf_is_an_explicit_opt_in_for_all_profiles() {
+    let enabled = BuildFeaturesSection { audio_hrtf: true, ..Default::default() };
+    for profile in [BuildProfile::Dev, BuildProfile::Release] {
+        assert!(build_features_cargo_features(&enabled, profile).iter().any(|feature| feature == "audio-hrtf"));
+        assert!(!build_features_cargo_features(&BuildFeaturesSection::default(), profile).iter().any(|feature| feature == "audio-hrtf"));
+    }
+}
+
+#[test]
 fn audio_web_worklet_knob_adds_the_feature_for_web_only() {
     let enabled = BuildFeaturesSection {
         audio_web_worklet: true,

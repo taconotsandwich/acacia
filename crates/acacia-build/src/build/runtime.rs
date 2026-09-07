@@ -465,6 +465,19 @@ pub(super) fn build_features_cargo_features(
         // `hound` leaves the binary.
         list.push("audio-wav".to_string());
     }
+    for (enabled, feature) in [
+        (features.audio_flac, "audio-flac"),
+        (features.audio_opus, "audio-opus"),
+        (features.audio_qoa, "audio-qoa"),
+        (features.audio_convolution, "audio-convolution"),
+    ] {
+        if !release || enabled {
+            list.push(feature.to_string());
+        }
+    }
+    if features.audio_hrtf {
+        list.push("audio-hrtf".to_string());
+    }
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
         // [build.features] knob: a shipped game has no dev shell to set
