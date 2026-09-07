@@ -123,11 +123,14 @@ public readonly struct UiTrack
         return new(bytes);
     }
 
-    public static UiTrack Length(UiLengthPercentage length)
+    public static UiTrack Length(UiLengthPercentage length) => Size(3, length);
+    public static UiTrack FitContent(UiLengthPercentage limit) => Size(6, limit);
+
+    private static UiTrack Size(uint kind, UiLengthPercentage length)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(length.Value);
         byte[] bytes = new byte[32];
-        UiStyleWire.UInt(bytes, 3);
+        UiStyleWire.UInt(bytes, kind);
         length.WriteTo(bytes.AsSpan(4));
         return new(bytes);
     }
@@ -138,6 +141,34 @@ public readonly struct UiTrack
         byte[] bytes = new byte[32];
         UiStyleWire.UInt(bytes, 4);
         UiStyleWire.Float(bytes.AsSpan(12), value);
+        return new(bytes);
+    }
+
+    public static UiTrack MinMax(uint firstChild) => Composite(5, firstChild, 2, 0, 0);
+
+    public static UiTrack Repeat(uint firstChild, uint childCount, uint count)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, 10000u);
+        if ((ulong)count * childCount > 10000u)
+            throw new ArgumentOutOfRangeException(nameof(count));
+        return Composite(7, firstChild, childCount, 0, count);
+    }
+
+    public static UiTrack AutoFill(uint firstChild, uint childCount) => Composite(7, firstChild, childCount, 1, 0);
+    public static UiTrack AutoFit(uint firstChild, uint childCount) => Composite(7, firstChild, childCount, 2, 0);
+
+    private static UiTrack Composite(uint kind, uint firstChild, uint childCount, uint repeatKind, uint count)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(childCount);
+        if ((ulong)firstChild + childCount > ushort.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(childCount));
+        byte[] bytes = new byte[32];
+        UiStyleWire.UInt(bytes, kind);
+        UiStyleWire.UInt(bytes.AsSpan(16), firstChild);
+        UiStyleWire.UInt(bytes.AsSpan(20), childCount);
+        UiStyleWire.UInt(bytes.AsSpan(24), repeatKind);
+        UiStyleWire.UInt(bytes.AsSpan(28), count);
         return new(bytes);
     }
 

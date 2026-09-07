@@ -49,7 +49,7 @@ pub(crate) enum TypedValue<'a> {
     Text(&'a str),
     Angle(crate::dimension::Angle),
     Duration(f32),
-    Tracks(Vec<TrackSize>),
+    Tracks(Vec<TrackComponent>),
     Transforms(TransformList),
     Filters(FilterList),
     Timings(Vec<TimingFunction>),
@@ -410,6 +410,21 @@ impl FromStyleValue for BackgroundPosition {
 }
 
 impl FromStyleValue for Vec<TrackSize> {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            TypedValue::Tracks(tracks) if !tracks.is_empty() => tracks
+                .iter()
+                .map(|track| match track {
+                    TrackComponent::Single(size) => Some(*size),
+                    TrackComponent::Repeat { .. } => None,
+                })
+                .collect(),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for Vec<TrackComponent> {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         match value {
             TypedValue::Tracks(tracks) => Some(tracks.clone()),

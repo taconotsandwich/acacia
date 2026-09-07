@@ -1,7 +1,7 @@
 use acacia_ui_style::{
     AlignContent, AlignItems, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap,
     GridAutoFlow, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow,
-    OverflowAxes, Position, Sides, TrackSize,
+    OverflowAxes, Position, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
 };
 use taffy::prelude::TaffyGridLine;
 
@@ -152,41 +152,52 @@ fn convert_overflow_axis(overflow: Overflow) -> taffy::Overflow {
 /// implicit tracks share it: `grid-template-*` wraps it in a template
 /// component, `grid-auto-*` hands it to taffy as-is.
 fn convert_track_sizing(track: &TrackSize) -> taffy::TrackSizingFunction {
-    match track {
-        TrackSize::Fr(v) => taffy::TrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::auto(),
-            max: taffy::MaxTrackSizingFunction::fr(*v),
-        },
-        TrackSize::Px(v) => taffy::TrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::length(*v),
-            max: taffy::MaxTrackSizingFunction::length(*v),
-        },
-        TrackSize::Percent(v) => taffy::TrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::percent(*v / 100.0),
-            max: taffy::MaxTrackSizingFunction::percent(*v / 100.0),
-        },
-        TrackSize::MinContent => taffy::TrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::min_content(),
-            max: taffy::MaxTrackSizingFunction::min_content(),
-        },
-        TrackSize::MaxContent => taffy::TrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::min_content(),
-            max: taffy::MaxTrackSizingFunction::max_content(),
-        },
-        TrackSize::Auto => taffy::TrackSizingFunction {
-            min: taffy::MinTrackSizingFunction::auto(),
-            max: taffy::MaxTrackSizingFunction::auto(),
-        },
-    }
+    let min = match track.min {
+        TrackBreadth::Px(value) => taffy::MinTrackSizingFunction::length(value),
+        TrackBreadth::Percent(value) => taffy::MinTrackSizingFunction::percent(value / 100.0),
+        TrackBreadth::MinContent => taffy::MinTrackSizingFunction::min_content(),
+        TrackBreadth::MaxContent => taffy::MinTrackSizingFunction::max_content(),
+        TrackBreadth::Auto | TrackBreadth::Fr(_) | TrackBreadth::FitContent(_) => {
+            taffy::MinTrackSizingFunction::auto()
+        }
+    };
+    let max = match track.max {
+        TrackBreadth::Px(value) => taffy::MaxTrackSizingFunction::length(value),
+        TrackBreadth::Percent(value) => taffy::MaxTrackSizingFunction::percent(value / 100.0),
+        TrackBreadth::Fr(value) => taffy::MaxTrackSizingFunction::fr(value),
+        TrackBreadth::MinContent => taffy::MaxTrackSizingFunction::min_content(),
+        TrackBreadth::MaxContent => taffy::MaxTrackSizingFunction::max_content(),
+        TrackBreadth::Auto => taffy::MaxTrackSizingFunction::auto(),
+        TrackBreadth::FitContent(LengthPercentage::Px(value)) => {
+            taffy::MaxTrackSizingFunction::fit_content_px(value)
+        }
+        TrackBreadth::FitContent(LengthPercentage::Percent(value)) => {
+            taffy::MaxTrackSizingFunction::fit_content_percent(value / 100.0)
+        }
+    };
+    taffy::TrackSizingFunction { min, max }
 }
 
-/// A track is always a single non-repeated sizing function here, so the custom
-/// identifier type `S` (which only names `repeat()` line names and grid areas)
-/// is left to be inferred from the [`taffy::Style`] the tracks land in.
+/// Template repetition wraps the same sizing pair used by implicit tracks.
 fn convert_track_size<S: taffy::CheapCloneStr>(
-    track: &TrackSize,
+    track: &TrackComponent,
 ) -> taffy::GridTemplateComponent<S> {
-    taffy::GridTemplateComponent::Single(convert_track_sizing(track))
+    match track {
+        TrackComponent::Single(track) => {
+            taffy::GridTemplateComponent::Single(convert_track_sizing(track))
+        }
+        TrackComponent::Repeat { count, tracks } => {
+            taffy::GridTemplateComponent::Repeat(taffy::GridTemplateRepetition {
+                count: match count {
+                    TrackRepeat::Count(count) => taffy::RepetitionCount::Count(*count),
+                    TrackRepeat::AutoFill => taffy::RepetitionCount::AutoFill,
+                    TrackRepeat::AutoFit => taffy::RepetitionCount::AutoFit,
+                },
+                tracks: tracks.iter().map(convert_track_sizing).collect(),
+                line_names: Vec::new(),
+            })
+        }
+    }
 }
 
 /// One axis of a grid item's placement. An `auto` edge is what hands the item

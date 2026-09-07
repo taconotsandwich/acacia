@@ -123,4 +123,32 @@ public sealed class UiStyleValueTests
         Assert.Throws<ArgumentOutOfRangeException>(() => UiStyleValue.ClipPolygon([default, default]));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiStyleValue.Angle(float.NaN));
     }
+
+    [Fact]
+    public void CompositeTracksAddressChildrenInTheSameFlatList()
+    {
+        (_, byte[] arena) = Encode(UiStyleValue.Tracks([
+            UiTrack.Repeat(1, 2, 3), UiTrack.MinMax(3), UiTrack.FitContent(UiLengthPercentage.Percent(50)),
+            UiTrack.Length(UiLengthPercentage.Pixels(20)), UiTrack.Fraction(1),
+        ]));
+        Assert.Equal(7u, UInt(arena, 0));
+        Assert.Equal(1u, UInt(arena, 16));
+        Assert.Equal(2u, UInt(arena, 20));
+        Assert.Equal(3u, UInt(arena, 28));
+        Assert.Equal(5u, UInt(arena, 32));
+        Assert.Equal(3u, UInt(arena, 48));
+        Assert.Equal(2u, UInt(arena, 52));
+        Assert.Equal(6u, UInt(arena, 64));
+        Assert.Equal(50f, Float(arena, 68));
+        Assert.Equal(1u, UInt(arena, 72));
+        Assert.Equal(1u, UInt(Encode(UiStyleValue.Tracks([UiTrack.AutoFill(1, 1), UiTrack.Auto])).Arena, 24));
+        Assert.Equal(2u, UInt(Encode(UiStyleValue.Tracks([UiTrack.AutoFit(1, 1), UiTrack.Auto])).Arena, 24));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.Repeat(1, 1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.Repeat(1, 1, 65536));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.Repeat(1, 1, 10001));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.Repeat(1, 2, 65535));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.AutoFit(1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.MinMax(uint.MaxValue));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.FitContent(UiLengthPercentage.Pixels(-1)));
+    }
 }

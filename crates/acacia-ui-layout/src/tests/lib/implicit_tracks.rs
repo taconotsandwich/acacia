@@ -64,9 +64,15 @@ fn an_implicit_track_takes_the_size_its_auto_longhand_states() {
     let container = ComputedStyle {
         display: Display::Grid,
         width: LengthPercentageAuto::Px(200.0),
-        grid_template_columns: vec![TrackSize::Px(200.0)],
-        grid_template_rows: vec![TrackSize::Px(50.0)],
-        grid_auto_rows: vec![TrackSize::Px(30.0)],
+        grid_template_columns: vec![TrackSize::single(TrackBreadth::Px(200.0))]
+            .into_iter()
+            .map(TrackComponent::Single)
+            .collect(),
+        grid_template_rows: vec![TrackSize::single(TrackBreadth::Px(50.0))]
+            .into_iter()
+            .map(TrackComponent::Single)
+            .collect(),
+        grid_auto_rows: vec![TrackSize::single(TrackBreadth::Px(30.0))],
         ..Default::default()
     };
     let (mut tree, nodes) = grid_tree(&container, &[at(1, 1), at(1, 2)]);
@@ -99,9 +105,18 @@ fn the_implicit_track_list_cycles_over_the_tracks_a_grid_creates() {
     let container = ComputedStyle {
         display: Display::Grid,
         width: LengthPercentageAuto::Px(200.0),
-        grid_template_columns: vec![TrackSize::Px(200.0)],
-        grid_template_rows: vec![TrackSize::Px(50.0)],
-        grid_auto_rows: vec![TrackSize::Px(10.0), TrackSize::Px(30.0)],
+        grid_template_columns: vec![TrackSize::single(TrackBreadth::Px(200.0))]
+            .into_iter()
+            .map(TrackComponent::Single)
+            .collect(),
+        grid_template_rows: vec![TrackSize::single(TrackBreadth::Px(50.0))]
+            .into_iter()
+            .map(TrackComponent::Single)
+            .collect(),
+        grid_auto_rows: vec![
+            TrackSize::single(TrackBreadth::Px(10.0)),
+            TrackSize::single(TrackBreadth::Px(30.0)),
+        ],
         ..Default::default()
     };
     let (mut tree, nodes) = grid_tree(&container, &[at(1, 1), at(1, 2), at(1, 3), at(1, 4)]);
@@ -134,13 +149,16 @@ fn an_implicit_column_sizes_to_the_text_it_measures() {
     // the longest word, and the column still begins after the 60px the
     // template named.
     for (track, width, height) in [
-        (TrackSize::MaxContent, 120.0, 10.0),
-        (TrackSize::MinContent, 40.0, 30.0),
+        (TrackSize::single(TrackBreadth::MaxContent), 120.0, 10.0),
+        (TrackSize::single(TrackBreadth::MinContent), 40.0, 30.0),
     ] {
         let container = ComputedStyle {
             display: Display::Grid,
             width: LengthPercentageAuto::Px(400.0),
-            grid_template_columns: vec![TrackSize::Px(60.0)],
+            grid_template_columns: vec![TrackSize::single(TrackBreadth::Px(60.0))]
+                .into_iter()
+                .map(TrackComponent::Single)
+                .collect(),
             grid_auto_columns: vec![track],
             ..Default::default()
         };
@@ -178,15 +196,21 @@ fn an_implicit_row_sizes_to_the_image_it_holds() {
     // image's 96px, and a stated length overrides it, so the container is the
     // 50px template row plus whichever the auto longhand chose.
     for (track, container_height) in [
-        (TrackSize::MaxContent, 146.0),
-        (TrackSize::Auto, 146.0),
-        (TrackSize::Px(20.0), 70.0),
+        (TrackSize::single(TrackBreadth::MaxContent), 146.0),
+        (TrackSize::single(TrackBreadth::Auto), 146.0),
+        (TrackSize::single(TrackBreadth::Px(20.0)), 70.0),
     ] {
         let container = ComputedStyle {
             display: Display::Grid,
             width: LengthPercentageAuto::Px(200.0),
-            grid_template_columns: vec![TrackSize::Px(200.0)],
-            grid_template_rows: vec![TrackSize::Px(50.0)],
+            grid_template_columns: vec![TrackSize::single(TrackBreadth::Px(200.0))]
+                .into_iter()
+                .map(TrackComponent::Single)
+                .collect(),
+            grid_template_rows: vec![TrackSize::single(TrackBreadth::Px(50.0))]
+                .into_iter()
+                .map(TrackComponent::Single)
+                .collect(),
             grid_auto_rows: vec![track],
             ..Default::default()
         };
@@ -218,8 +242,17 @@ fn the_two_longhands_are_the_only_source_of_an_implicit_track_size() {
     };
     let busy = ComputedStyle {
         display: Display::Grid,
-        grid_template_columns: vec![TrackSize::Px(10.0), TrackSize::Fr(1.0)],
-        grid_template_rows: vec![TrackSize::MinContent],
+        grid_template_columns: vec![
+            TrackSize::single(TrackBreadth::Px(10.0)),
+            TrackSize::single(TrackBreadth::Fr(1.0)),
+        ]
+        .into_iter()
+        .map(TrackComponent::Single)
+        .collect(),
+        grid_template_rows: vec![TrackSize::single(TrackBreadth::MinContent)]
+            .into_iter()
+            .map(TrackComponent::Single)
+            .collect(),
         box_sizing: BoxSizing::BorderBox,
         aspect_ratio: Some(2.0),
         ..Default::default()
@@ -231,8 +264,11 @@ fn the_two_longhands_are_the_only_source_of_an_implicit_track_size() {
     }
 
     let stated = ComputedStyle {
-        grid_auto_columns: vec![TrackSize::Px(40.0), TrackSize::MaxContent],
-        grid_auto_rows: vec![TrackSize::Fr(2.0)],
+        grid_auto_columns: vec![
+            TrackSize::single(TrackBreadth::Px(40.0)),
+            TrackSize::single(TrackBreadth::MaxContent),
+        ],
+        grid_auto_rows: vec![TrackSize::single(TrackBreadth::Fr(2.0))],
         ..Default::default()
     };
     let mapped = computed_to_taffy(&stated);
@@ -244,7 +280,7 @@ fn the_two_longhands_are_the_only_source_of_an_implicit_track_size() {
                 max: taffy::MaxTrackSizingFunction::length(40.0),
             },
             taffy::TrackSizingFunction {
-                min: taffy::MinTrackSizingFunction::min_content(),
+                min: taffy::MinTrackSizingFunction::max_content(),
                 max: taffy::MaxTrackSizingFunction::max_content(),
             },
         ]

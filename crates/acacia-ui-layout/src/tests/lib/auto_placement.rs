@@ -40,11 +40,14 @@ fn row_flow_grid(flow: GridAutoFlow) -> ComputedStyle {
         display: Display::Grid,
         width: LengthPercentageAuto::Px(300.0),
         grid_template_columns: vec![
-            TrackSize::Px(100.0),
-            TrackSize::Px(100.0),
-            TrackSize::Px(100.0),
-        ],
-        grid_auto_rows: vec![TrackSize::Px(50.0)],
+            TrackSize::single(TrackBreadth::Px(100.0)),
+            TrackSize::single(TrackBreadth::Px(100.0)),
+            TrackSize::single(TrackBreadth::Px(100.0)),
+        ]
+        .into_iter()
+        .map(TrackComponent::Single)
+        .collect(),
+        grid_auto_rows: vec![TrackSize::single(TrackBreadth::Px(50.0))],
         grid_auto_flow: flow,
         ..Default::default()
     }
@@ -57,8 +60,14 @@ fn column_flow_grid(flow: GridAutoFlow) -> ComputedStyle {
         display: Display::Grid,
         width: LengthPercentageAuto::Px(200.0),
         height: LengthPercentageAuto::Px(100.0),
-        grid_template_rows: vec![TrackSize::Px(50.0), TrackSize::Px(50.0)],
-        grid_auto_columns: vec![TrackSize::Px(100.0)],
+        grid_template_rows: vec![
+            TrackSize::single(TrackBreadth::Px(50.0)),
+            TrackSize::single(TrackBreadth::Px(50.0)),
+        ]
+        .into_iter()
+        .map(TrackComponent::Single)
+        .collect(),
+        grid_auto_columns: vec![TrackSize::single(TrackBreadth::Px(100.0))],
         grid_auto_flow: flow,
         ..Default::default()
     }

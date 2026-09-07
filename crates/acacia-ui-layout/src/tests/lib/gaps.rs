@@ -157,8 +157,20 @@ fn grid_cells(align_content: AlignContent) -> Vec<LayoutResult> {
         row_gap: LengthPercentage::Px(30.0),
         width: LengthPercentageAuto::Px(300.0),
         height: LengthPercentageAuto::Px(200.0),
-        grid_template_columns: vec![TrackSize::Px(100.0), TrackSize::Px(100.0)],
-        grid_template_rows: vec![TrackSize::Px(50.0), TrackSize::Px(50.0)],
+        grid_template_columns: vec![
+            TrackSize::single(TrackBreadth::Px(100.0)),
+            TrackSize::single(TrackBreadth::Px(100.0)),
+        ]
+        .into_iter()
+        .map(TrackComponent::Single)
+        .collect(),
+        grid_template_rows: vec![
+            TrackSize::single(TrackBreadth::Px(50.0)),
+            TrackSize::single(TrackBreadth::Px(50.0)),
+        ]
+        .into_iter()
+        .map(TrackComponent::Single)
+        .collect(),
         ..Default::default()
     };
     let container = tree.add_node(computed_to_taffy(&container_style), 0);
@@ -271,7 +283,10 @@ fn the_two_axis_longhands_are_the_only_source_of_a_layout_gap() {
         border_width: Sides::all(LengthPercentage::Px(3.0)),
         margin: Sides::all(LengthPercentageAuto::Px(9.0)),
         width: LengthPercentageAuto::Px(64.0),
-        grid_template_columns: vec![TrackSize::Fr(1.0)],
+        grid_template_columns: vec![TrackSize::single(TrackBreadth::Fr(1.0))]
+            .into_iter()
+            .map(TrackComponent::Single)
+            .collect(),
         ..Default::default()
     });
     assert_eq!(

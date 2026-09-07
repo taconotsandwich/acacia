@@ -300,15 +300,11 @@ pub enum Visibility {
     Hidden,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum TrackSize {
-    Px(f32),
-    Percent(f32),
-    Fr(f32),
-    MinContent,
-    MaxContent,
-    Auto,
-}
+mod track;
+pub use track::{
+    valid_track_template, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, MAX_GRID_TRACKS,
+    MAX_GRID_TRACK_NODES,
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Sides<T> {

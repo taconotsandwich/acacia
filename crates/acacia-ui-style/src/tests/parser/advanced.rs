@@ -179,19 +179,22 @@ fn auto_tracks(css: &str) -> Vec<TrackSize> {
 fn parses_the_track_list_a_grid_sizes_its_implicit_tracks_with() {
     assert_eq!(
         auto_tracks(".x { grid-auto-columns: auto; }"),
-        vec![TrackSize::Auto]
+        vec![TrackSize::single(TrackBreadth::Auto)]
     );
     assert_eq!(
         auto_tracks(".x { grid-auto-rows: 40px min-content 2fr; }"),
         vec![
-            TrackSize::Px(40.0),
-            TrackSize::MinContent,
-            TrackSize::Fr(2.0),
+            TrackSize::single(TrackBreadth::Px(40.0)),
+            TrackSize::single(TrackBreadth::MinContent),
+            TrackSize::single(TrackBreadth::Fr(2.0)),
         ]
     );
     assert_eq!(
         auto_tracks(".x { grid-auto-columns: 25% max-content; }"),
-        vec![TrackSize::Percent(25.0), TrackSize::MaxContent]
+        vec![
+            TrackSize::single(TrackBreadth::Percent(25.0)),
+            TrackSize::single(TrackBreadth::MaxContent)
+        ]
     );
 }
 

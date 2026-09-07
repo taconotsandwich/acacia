@@ -118,8 +118,8 @@ pub enum CssProperty {
     Cursor(Cursor),
     TouchAction(TouchAction),
 
-    GridTemplateColumns(Vec<TrackSize>),
-    GridTemplateRows(Vec<TrackSize>),
+    GridTemplateColumns(Vec<TrackComponent>),
+    GridTemplateRows(Vec<TrackComponent>),
     GridColumn(GridLine),
     GridRow(GridLine),
     /// `grid-auto-columns` / `grid-auto-rows`: the sizing functions the tracks

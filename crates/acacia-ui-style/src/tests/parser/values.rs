@@ -214,9 +214,18 @@ fn parse_grid_template() {
     match sheet.rules[0].declarations[0].parsed().unwrap() {
         CssProperty::GridTemplateColumns(tracks) => {
             assert_eq!(tracks.len(), 3);
-            assert_eq!(tracks[0], TrackSize::Px(100.0));
-            assert_eq!(tracks[1], TrackSize::Fr(1.0));
-            assert_eq!(tracks[2], TrackSize::Auto);
+            assert_eq!(
+                tracks[0],
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Px(100.0)))
+            );
+            assert_eq!(
+                tracks[1],
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Fr(1.0)))
+            );
+            assert_eq!(
+                tracks[2],
+                TrackComponent::Single(TrackSize::single(TrackBreadth::Auto))
+            );
         }
         other => panic!("expected GridTemplateColumns, got {:?}", other),
     }

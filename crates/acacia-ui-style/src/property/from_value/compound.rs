@@ -5,17 +5,15 @@ use crate::transform::{TransformList, TransformOp};
 use acacia_ui_api::*;
 
 mod paint;
+mod tracks;
 
 pub(super) fn resolve<'a>(data: UiStyleValueData, arena: &'a [u8]) -> Option<TypedValue<'a>> {
     Some(match data {
         UiStyleValueData::Angle(angle) => TypedValue::Angle(Angle::from_radians(angle.radians)?),
         UiStyleValueData::Duration(duration) => TypedValue::Duration(finite(duration.seconds)?),
-        UiStyleValueData::TrackList(reference) => TypedValue::Tracks(
-            list(arena, reference)?
-                .into_iter()
-                .map(track)
-                .collect::<Option<_>>()?,
-        ),
+        UiStyleValueData::TrackList(reference) => {
+            TypedValue::Tracks(tracks::resolve(reference, arena)?)
+        }
         UiStyleValueData::TransformList(reference) => TypedValue::Transforms(TransformList::new(
             list(arena, reference.operations)?
                 .into_iter()
@@ -132,20 +130,6 @@ fn list<T: AbiType>(arena: &[u8], reference: UiSliceRef<T>) -> Option<Vec<T>> {
         .chunks_exact(T::ABI_SIZE as usize)
         .map(|bytes| T::abi_read(bytes).ok())
         .collect()
-}
-
-fn track(value: UiTrack) -> Option<TrackSize> {
-    Some(match value.kind {
-        UiTrackKind::Auto => TrackSize::Auto,
-        UiTrackKind::MinContent => TrackSize::MinContent,
-        UiTrackKind::MaxContent => TrackSize::MaxContent,
-        UiTrackKind::Length => match axis(value.value)? {
-            LengthPercentage::Px(value) => TrackSize::Px(nonnegative(value)?),
-            LengthPercentage::Percent(value) => TrackSize::Percent(nonnegative(value)?),
-        },
-        UiTrackKind::Fraction => TrackSize::Fr(nonnegative(value.scalar)?),
-        _ => return None,
-    })
 }
 
 fn timing(value: UiTimingFunction) -> Option<TimingFunction> {

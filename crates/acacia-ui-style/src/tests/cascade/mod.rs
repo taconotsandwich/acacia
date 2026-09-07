@@ -181,22 +181,42 @@ fn box_sizing_and_aspect_ratio_reach_computed_style() {
 #[test]
 fn implicit_track_sizes_reach_computed_style() {
     let initial = ComputedStyle::default();
-    assert_eq!(initial.grid_auto_columns, vec![TrackSize::Auto]);
-    assert_eq!(initial.grid_auto_rows, vec![TrackSize::Auto]);
+    assert_eq!(
+        initial.grid_auto_columns,
+        vec![TrackSize::single(TrackBreadth::Auto)]
+    );
+    assert_eq!(
+        initial.grid_auto_rows,
+        vec![TrackSize::single(TrackBreadth::Auto)]
+    );
 
     let style = cascade_rule(".x { grid-auto-columns: 40px 80px; grid-auto-rows: min-content; }");
     assert_eq!(
         style.grid_auto_columns,
-        vec![TrackSize::Px(40.0), TrackSize::Px(80.0)]
+        vec![
+            TrackSize::single(TrackBreadth::Px(40.0)),
+            TrackSize::single(TrackBreadth::Px(80.0))
+        ]
     );
-    assert_eq!(style.grid_auto_rows, vec![TrackSize::MinContent]);
+    assert_eq!(
+        style.grid_auto_rows,
+        vec![TrackSize::single(TrackBreadth::MinContent)]
+    );
 
     // The lists replace rather than accumulate, and the explicit template is
     // left alone by a declaration about the implicit tracks.
     let style =
         cascade_rule(".x { grid-template-rows: 10px; grid-auto-rows: 1fr; grid-auto-rows: 2fr; }");
-    assert_eq!(style.grid_template_rows, vec![TrackSize::Px(10.0)]);
-    assert_eq!(style.grid_auto_rows, vec![TrackSize::Fr(2.0)]);
+    assert_eq!(
+        style.grid_template_rows,
+        vec![TrackComponent::Single(TrackSize::single(TrackBreadth::Px(
+            10.0
+        )))]
+    );
+    assert_eq!(
+        style.grid_auto_rows,
+        vec![TrackSize::single(TrackBreadth::Fr(2.0))]
+    );
 }
 
 /// A box states nothing about its grid placement until an author does, so the

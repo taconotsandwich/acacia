@@ -11,7 +11,8 @@ use crate::property::{
     OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection,
     PointerEvents, Position, ScrollbarVisibility, Sides, TextAlign, TextDecorationLine,
     TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
-    TimingFunction, TouchAction, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TimingFunction, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -126,8 +127,8 @@ pub struct ComputedStyle {
     /// intersects that chain when a gesture starts.
     pub touch_action: TouchAction,
 
-    pub grid_template_columns: Vec<TrackSize>,
-    pub grid_template_rows: Vec<TrackSize>,
+    pub grid_template_columns: Vec<TrackComponent>,
+    pub grid_template_rows: Vec<TrackComponent>,
     /// CSS `grid-column` and `grid-row`: where an item sits on each axis. Both
     /// edges are `auto` initially, which is what leaves an item to automatic
     /// placement instead of pinning every box into the grid's first cell.
@@ -355,8 +356,8 @@ impl Default for ComputedStyle {
                 start: None,
                 end: None,
             },
-            grid_auto_columns: vec![TrackSize::Auto],
-            grid_auto_rows: vec![TrackSize::Auto],
+            grid_auto_columns: vec![TrackSize::single(TrackBreadth::Auto)],
+            grid_auto_rows: vec![TrackSize::single(TrackBreadth::Auto)],
             grid_auto_flow: GridAutoFlow::Row,
 
             position: Position::Static,
