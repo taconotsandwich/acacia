@@ -110,7 +110,9 @@ fn answered_by_focus(state: &MountedUiInstance, keyboard: &KeyboardFrame) -> boo
                             && controls::field_variant::is_search(view, focused))
                 })
         }
-        Some(ControlKind::Slider | ControlKind::Radio) => keyboard.slider_step.is_some(),
+        Some(
+            ControlKind::Slider | ControlKind::Radio | ControlKind::SplitView | ControlKind::Tab,
+        ) => keyboard.slider_step.is_some(),
         _ => false,
     }
 }

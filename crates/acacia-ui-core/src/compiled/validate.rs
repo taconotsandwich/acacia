@@ -2,6 +2,9 @@
 
 use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
 
+use crate::compiled::binding::{
+    CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget,
+};
 use crate::compiled::collection::CompiledItemSource;
 use crate::compiled::component::CompiledInstanceId;
 use crate::compiled::error::CompiledUiDocumentError;
@@ -224,11 +227,21 @@ impl Checker<'_> {
         for binding in &self.parts.item_bindings {
             self.template(binding.template)?;
             self.element(binding.element)?;
-            let CompiledItemSource::Field(id) = binding.source else {
-                continue;
+            let kind = self.binding_kind(binding.element, binding.target)?;
+            let supplied = match binding.source {
+                CompiledItemSource::Field(id) => {
+                    self.parts
+                        .collection_fields
+                        .iter()
+                        .find(|field| field.id == id)
+                        .ok_or(CompiledUiDocumentError::CollectionFieldOutOfRange { id: id.get() })?
+                        .kind
+                        == kind
+                }
+                source => source.supplies(kind),
             };
-            if !self.parts.collection_fields.iter().any(|f| f.id == id) {
-                return Err(CompiledUiDocumentError::CollectionFieldOutOfRange { id: id.get() });
+            if !supplied {
+                return Err(Self::invalid_binding(binding.element, binding.target));
             }
         }
         for view in &self.parts.collection_views {
@@ -333,8 +346,64 @@ impl Checker<'_> {
                     index: binding.slot,
                 });
             }
+            if self.binding_kind(binding.element, binding.target)?
+                != self.parts.binding_slots[binding.slot as usize].kind
+            {
+                return Err(Self::invalid_binding(binding.element, binding.target));
+            }
         }
         Ok(())
+    }
+
+    fn invalid_binding(
+        node: CompiledNodeId,
+        target: CompiledBindingTarget,
+    ) -> CompiledUiDocumentError {
+        CompiledUiDocumentError::InvalidBindingTarget {
+            node: node.index(),
+            target: target.attribute().to_owned(),
+        }
+    }
+
+    fn binding_kind(
+        &self,
+        node: CompiledNodeId,
+        target: CompiledBindingTarget,
+    ) -> Result<CompiledBindingKind, CompiledUiDocumentError> {
+        let CompiledNodeKind::Element(element) = &self.parts.nodes[node.index() as usize].kind
+        else {
+            return Err(CompiledUiDocumentError::NotAnElement { node: node.index() });
+        };
+        let tag = self.strings().get(element.tag).unwrap_or_default();
+        let attribute = |name| {
+            element
+                .attributes
+                .iter()
+                .find(|attribute| self.strings().get(attribute.name) == Some(name))
+                .and_then(|attribute| self.strings().get(attribute.value))
+        };
+        let surface = CompiledBindingSurface {
+            tag,
+            input_type: attribute("type"),
+            selection_mode: acacia_ui_api::UiSelectionMode::for_element(
+                tag,
+                attribute("selection-mode"),
+                attribute("multiple"),
+            ),
+        };
+        let kind = target
+            .kind_on(&surface)
+            .ok_or_else(|| Self::invalid_binding(node, target))?;
+        if target == CompiledBindingTarget::Text
+            && !self
+                .parts
+                .text_slots
+                .iter()
+                .any(|slot| slot.element == node)
+        {
+            return Err(Self::invalid_binding(node, target));
+        }
+        Ok(kind)
     }
 
     fn packages(&self) -> Checked {

@@ -14,6 +14,7 @@ fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
         disabled: false,
         selected: false,
         expanded: None,
+        orientation: None,
         actions: WindowAccessibilityActions::default(),
     }
 }

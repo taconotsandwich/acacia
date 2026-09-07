@@ -81,6 +81,7 @@ fn window_tree(window: WindowId, frame_context: &UiFrameContext) -> WindowAccess
             disabled: false,
             selected: false,
             expanded: None,
+            orientation: None,
             actions: WindowAccessibilityActions::default(),
         }],
     }
@@ -145,6 +146,7 @@ fn published_node(node: &UiSemanticNode, bounds: [f32; 4]) -> WindowAccessibilit
         disabled: node.state.disabled,
         selected: node.state.selected,
         expanded: node.state.expanded,
+        orientation: node.state.orientation,
         actions: published_actions(node.actions),
     }
 }
@@ -175,6 +177,7 @@ fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
         UiSemanticRole::TabList => WindowAccessibilityRole::TabList,
         UiSemanticRole::TabPanel => WindowAccessibilityRole::TabPanel,
         UiSemanticRole::Disclosure => WindowAccessibilityRole::Disclosure,
+        UiSemanticRole::Splitter => WindowAccessibilityRole::Splitter,
     }
 }
 

@@ -285,6 +285,8 @@ pub(crate) fn resolve_styles_for_canvas(
             computed
         };
 
+        crate::systems::controls::split::style(state.view(), idx, &mut computed);
+
         // A closed runtime gate is not a style anyone wrote: it is the
         // instance's own answer to whether the element is showing, and it wins
         // over what the cascade resolved. Saying it as `display: none` is what

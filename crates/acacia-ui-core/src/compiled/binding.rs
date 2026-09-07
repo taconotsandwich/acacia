@@ -23,6 +23,8 @@ pub enum CompiledBindingTarget {
     Visible,
     /// The element's enabled state.
     Enabled,
+    /// Whether a disclosure or split pane is expanded.
+    Expanded,
     /// A single indexed selection.
     SelectedIndex,
     /// A single keyed selection.
@@ -37,12 +39,13 @@ pub enum CompiledBindingTarget {
 
 impl CompiledBindingTarget {
     /// Every target, in declaration order.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Text,
         Self::Value,
         Self::Checked,
         Self::Visible,
         Self::Enabled,
+        Self::Expanded,
         Self::SelectedIndex,
         Self::SelectedKey,
         Self::SelectedKeys,
@@ -58,6 +61,7 @@ impl CompiledBindingTarget {
             Self::Checked => "data-bind-checked",
             Self::Visible => "data-bind-visible",
             Self::Enabled => "data-bind-enabled",
+            Self::Expanded => "data-bind-expanded",
             Self::SelectedIndex => "data-bind-selected-index",
             Self::SelectedKey => "data-bind-selected-key",
             Self::SelectedKeys => "data-bind-selected-keys",
@@ -103,13 +107,14 @@ impl CompiledBindingTarget {
                     Some(CompiledBindingKind::Number)
                 }
                 "input" | "textarea" => Some(CompiledBindingKind::Text),
-                "slider" | "progress" => Some(CompiledBindingKind::Number),
-                "foldout" => Some(CompiledBindingKind::Boolean),
+                "slider" | "progress" | "split-view" => Some(CompiledBindingKind::Number),
                 _ => None,
             },
             Self::Checked => {
                 matches!(element.tag, "toggle" | "radio").then_some(CompiledBindingKind::Boolean)
             }
+            Self::Expanded => matches!(element.tag, "foldout" | "split-view")
+                .then_some(CompiledBindingKind::Boolean),
             Self::Image => (element.tag == "img").then_some(CompiledBindingKind::Asset),
             Self::SelectedIndex => Some(CompiledBindingKind::Integer),
             Self::SelectedKey => Some(CompiledBindingKind::CollectionKey),

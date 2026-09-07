@@ -10,6 +10,26 @@ impl DocumentBuilder<'_> {
         let tag = self.strings.get(element.tag).unwrap_or_default();
         let reason = match tag {
             "tabs" => self.validate_tabs(element),
+            "split-view" => {
+                let mut panes = 0;
+                let mut stray_text = false;
+                for child in &element.children {
+                    match &self.nodes[child.index() as usize].kind {
+                        CompiledNodeKind::Element(_) => panes += 1,
+                        CompiledNodeKind::Text(text) => {
+                            stray_text |= !self
+                                .strings
+                                .get(*text)
+                                .unwrap_or_default()
+                                .trim()
+                                .is_empty()
+                        }
+                    }
+                }
+                (panes != 2 || stray_text).then_some(
+                    "write exactly two direct content panes and put text inside them".to_owned(),
+                )
+            }
             "foldout" => {
                 let headers = element.children.iter().filter(|id| matches!(&self.nodes[id.index() as usize].kind,
                     CompiledNodeKind::Element(child) if self.strings.get(child.tag) == Some("header"))).count();

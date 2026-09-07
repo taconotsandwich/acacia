@@ -8,6 +8,10 @@ use thiserror::Error;
 /// consumer has to defend itself against an index that does not resolve.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum CompiledUiDocumentError {
+    #[error(
+        "compiled ui document: binding target '{target}' on node {node} cannot carry this value"
+    )]
+    InvalidBindingTarget { node: u32, target: String },
     #[error("compiled ui document: {0}")]
     Decode(String),
     #[error("compiled ui document: schema version {found}, expected {expected}")]

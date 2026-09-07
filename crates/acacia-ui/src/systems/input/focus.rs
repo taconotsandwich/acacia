@@ -78,6 +78,7 @@ pub(crate) fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
     if (node as usize) >= view.len()
         || !shown(view, node)
         || !controls::panels::shown(view, node)
+        || !controls::split::shown(view, node)
         || is_within_disabled_control(view, node)
     {
         return false;

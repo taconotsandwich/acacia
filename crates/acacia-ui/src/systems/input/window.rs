@@ -21,6 +21,16 @@ use super::*;
 /// own pointer -- the same thing `default` names deliberately.
 pub(super) fn cursor_icon(state: &MountedUiInstance, node: u32) -> WindowCursorIcon {
     match state.style(node).cursor {
+        Cursor::Auto
+            if controls::split::is_split(state.view(), node)
+                && !is_within_disabled_control(state.view(), node) =>
+        {
+            if controls::split::axis(state.view(), node) == 0 {
+                WindowCursorIcon::ColResize
+            } else {
+                WindowCursorIcon::RowResize
+            }
+        }
         Cursor::Auto | Cursor::Default => WindowCursorIcon::Default,
         Cursor::Pointer => WindowCursorIcon::Pointer,
         Cursor::Text => WindowCursorIcon::Text,

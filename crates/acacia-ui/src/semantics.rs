@@ -74,6 +74,7 @@ pub enum UiSemanticRole {
     TabList,
     TabPanel,
     Disclosure,
+    Splitter,
 }
 
 impl UiSemanticRole {
@@ -96,6 +97,7 @@ impl UiSemanticRole {
         Self::TabList,
         Self::TabPanel,
         Self::Disclosure,
+        Self::Splitter,
     ];
 
     /// The name `accessibility-role` uses for this role.
@@ -118,6 +120,7 @@ impl UiSemanticRole {
             Self::TabList => "tab-list",
             Self::TabPanel => "tab-panel",
             Self::Disclosure => "disclosure",
+            Self::Splitter => "splitter",
         }
     }
 
@@ -138,6 +141,7 @@ impl UiSemanticRole {
 pub struct UiSemanticState {
     /// The control refuses input, itself or through the control containing it.
     pub disabled: bool,
+    pub orientation: Option<acacia_window::WindowAccessibilityOrientation>,
     /// The element holds its canvas's keyboard focus.
     pub focused: bool,
     /// The two-state control is on.

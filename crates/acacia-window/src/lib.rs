@@ -11,9 +11,9 @@ mod text;
 
 pub use accessibility::{
     WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityActions,
-    WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityRequest,
-    WindowAccessibilityRole, WindowAccessibilityTree, WindowAccessibilityUpdate,
-    WindowAccessibilityValue,
+    WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityOrientation,
+    WindowAccessibilityRequest, WindowAccessibilityRole, WindowAccessibilityTree,
+    WindowAccessibilityUpdate, WindowAccessibilityValue,
 };
 pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
 pub use cursor::WindowCursorIcon;

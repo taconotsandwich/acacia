@@ -14,8 +14,36 @@ foldout, header { width:180px; }
 header, button { height:20px; }
 </style></head><body>
 <tabs id="tabs" value="b" data-bind-selected-key="chosen"><tab id="a" value="a">A</tab><tab id="disabled" value="disabled" disabled>D</tab><tab id="b" value="b">B</tab><panel id="pa" value="a"><button id="inside-a">A content</button></panel><panel id="pb" value="b"><button id="inside-b">B content</button></panel></tabs>
-<foldout id="fold" expanded data-bind-value="expanded"><header id="heading">Details</header><panel id="content"><button id="inside">Details content</button></panel></foldout>
+<foldout id="fold" expanded data-bind-expanded="expanded"><header id="heading">Details</header><panel id="content"><button id="inside">Details content</button></panel></foldout>
 </body></html>"#;
+
+    #[test]
+    fn tab_home_end_and_disclosure_directions_use_the_canonical_selection() {
+        let (mut world, entity) = navigation_world(PAGE);
+        tab_key(&mut world);
+        tap_key(&mut world, &[], "Home");
+        assert_eq!(
+            focused(&world, entity),
+            Some(node_index(&world, entity, "#a"))
+        );
+        tap_key(&mut world, &[], "End");
+        assert_eq!(
+            focused(&world, entity),
+            Some(node_index(&world, entity, "#b"))
+        );
+        click(&mut world, entity, "#heading");
+        tap_key(&mut world, &[], "ArrowRight");
+        let fold = node_index(&world, entity, "#fold");
+        assert!(controls::panels::expanded(
+            canvas(&world, entity).view(),
+            fold
+        ));
+        tap_key(&mut world, &[], "ArrowLeft");
+        assert!(!controls::panels::expanded(
+            canvas(&world, entity).view(),
+            fold
+        ));
+    }
 
     #[test]
     fn tabs_seed_one_selection_and_arrows_wrap_while_tab_visits_only_the_chosen_header() {

@@ -16,6 +16,7 @@ pub(crate) mod controls;
 pub(crate) mod coordinates;
 pub(crate) mod inline_layout;
 mod input;
+pub(crate) use input::SplitGrab;
 mod layout;
 mod paint;
 pub(crate) mod popup;

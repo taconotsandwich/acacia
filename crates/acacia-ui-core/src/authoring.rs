@@ -80,6 +80,7 @@ const CONTROL_ELEMENTS: &[&str] = &[
     "tabs",
     "tab",
     "foldout",
+    "split-view",
 ];
 
 /// Elements that mount as popups: a subgraph shown somewhere other than where

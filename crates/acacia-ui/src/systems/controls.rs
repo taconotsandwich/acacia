@@ -26,6 +26,7 @@ pub(crate) use number::{control_range, control_value, set_control_value};
 pub(super) use number::{set_slider_value_from_pointer, slider_fraction, step_slider_value};
 pub(crate) mod panels;
 pub(crate) mod radio;
+pub(crate) mod split;
 
 use acacia_ui_controls::{TextFieldPolicy, TextFieldState, TextSelection};
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
@@ -80,6 +81,7 @@ pub(crate) enum ControlKind {
     Option,
     Tab,
     FoldoutHeader,
+    SplitView,
 }
 
 impl ControlKind {
@@ -103,6 +105,7 @@ pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind
         "input" | "textarea" => Some(ControlKind::TextInput),
         "select" => Some(ControlKind::Select),
         "option" => Some(ControlKind::Option),
+        "split-view" => Some(ControlKind::SplitView),
         _ => None,
     }
 }

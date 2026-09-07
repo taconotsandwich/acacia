@@ -75,3 +75,4 @@ include!("filters.rs");
 include!("gradient_background.rs");
 
 include!("panels.rs");
+include!("split.rs");

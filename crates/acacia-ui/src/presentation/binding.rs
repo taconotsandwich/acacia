@@ -239,11 +239,14 @@ pub(crate) fn writable(
     let offered = match target {
         CompiledBindingTarget::Text => true,
         CompiledBindingTarget::Value => {
-            state.view().node(element).tag == "foldout"
-                || control == Some(ControlKind::Slider)
+            matches!(control, Some(ControlKind::Slider | ControlKind::SplitView))
                 || crate::systems::controls::progress::is_progress(state.view(), element)
         }
         CompiledBindingTarget::Checked => control.is_some_and(ControlKind::is_two_state),
+        CompiledBindingTarget::Expanded => matches!(
+            state.view().node(element).tag.as_str(),
+            "foldout" | "split-view"
+        ),
         CompiledBindingTarget::Image => state.view().node(element).tag == "img",
         CompiledBindingTarget::Visible
         | CompiledBindingTarget::Enabled
@@ -306,11 +309,12 @@ pub(crate) fn drive(
             // cannot be refused here.
             state.write_text_at(element, text).unwrap_or(false)
         }
-        (CompiledBindingTarget::Value, UiBindingValue::Boolean(expanded)) => {
+        (CompiledBindingTarget::Expanded, UiBindingValue::Boolean(expanded)) => {
             crate::systems::controls::panels::set_expanded(state, element, *expanded)
         }
         (CompiledBindingTarget::Value, UiBindingValue::Number(number)) => {
-            set_control_value(state, element, *number as f32).is_some()
+            let value = number.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
+            set_control_value(state, element, value).is_some()
         }
         (CompiledBindingTarget::Checked, UiBindingValue::Boolean(checked)) => {
             set_checked(state, element, *checked)

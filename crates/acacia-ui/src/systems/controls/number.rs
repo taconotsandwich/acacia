@@ -15,24 +15,29 @@ pub(crate) fn control_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
     let field = super::field_variant::is_numeric(view, idx);
     let min = parse_value_f32(view, idx, "min", if field { -f32::MAX } else { 0.0 });
     let max = parse_value_f32(view, idx, "max", if field { f32::MAX } else { 1.0 });
-    acacia_ui_controls::normalize(min, max)
+    let (min, max) = acacia_ui_controls::normalize(min, max);
+    if super::split::is_split(view, idx) {
+        (min.clamp(0.0, 1.0), max.clamp(0.0, 1.0))
+    } else {
+        (min, max)
+    }
 }
 
 /// An attribute-driven control's current value, clamped into its range. Absent
 /// `value` reads as `min`.
 pub(crate) fn control_value(view: MountedDom<'_>, idx: u32) -> f32 {
     let (min, max) = control_range(view, idx);
-    parse_value_f32(
-        view,
-        idx,
-        "value",
-        if super::field_variant::is_numeric(view, idx) {
-            0.0
-        } else {
-            min
-        },
-    )
-    .clamp(min, max)
+    if super::split::is_split(view, idx) && !super::split::expanded(view, idx) {
+        return 0.0;
+    }
+    let default = if super::split::is_split(view, idx) {
+        0.5
+    } else if super::field_variant::is_numeric(view, idx) {
+        0.0
+    } else {
+        min
+    };
+    parse_value_f32(view, idx, "value", default).clamp(min, max)
 }
 
 /// The slider's fill fraction in `0.0..=1.0`.
@@ -92,6 +97,9 @@ pub(crate) fn set_control_value(
 ) -> Option<f32> {
     if !value.is_finite() {
         return None;
+    }
+    if super::split::is_split(state.view(), idx) {
+        return super::split::set_value(state, idx, value);
     }
     let (min, max) = control_range(state.view(), idx);
     write_control_value(state, idx, value.clamp(min, max))

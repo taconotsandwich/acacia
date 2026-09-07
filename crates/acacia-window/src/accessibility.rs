@@ -59,6 +59,13 @@ pub enum WindowAccessibilityRole {
     TabList,
     TabPanel,
     Disclosure,
+    Splitter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowAccessibilityOrientation {
+    Horizontal,
+    Vertical,
 }
 
 /// The value a node holds.
@@ -110,6 +117,7 @@ pub struct WindowAccessibilityNode {
     pub disabled: bool,
     pub selected: bool,
     pub expanded: Option<bool>,
+    pub orientation: Option<WindowAccessibilityOrientation>,
     pub actions: WindowAccessibilityActions,
 }
 

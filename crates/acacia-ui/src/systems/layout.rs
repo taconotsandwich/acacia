@@ -96,6 +96,10 @@ pub fn ui_layout_system(world: &mut World) {
                     compute_canvas_layout(state, Some(font_system), canvas_w, canvas_h);
                 }
             }
+            if super::controls::split::settle(state) {
+                super::style::resolve_styles_for_canvas(state, media, time_secs);
+                continue;
+            }
             if !containers::settle(state, media, time_secs, &mut history) {
                 break;
             }

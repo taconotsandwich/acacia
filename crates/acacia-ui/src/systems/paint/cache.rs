@@ -281,6 +281,14 @@ pub(super) fn paint_node_cached(
                 text_input_paint,
                 emitted_at,
             );
+            crate::systems::controls::split::append(
+                view,
+                layout_tree,
+                idx,
+                absolute_layout,
+                emitted_at,
+                &mut geometry,
+            );
             geometry
         };
         cache.insert(idx, geometry);

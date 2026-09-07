@@ -50,7 +50,7 @@ fn visit(
         return;
     }
     let style = view.style(index);
-    if style.display == Display::None {
+    if style.display == Display::None || !crate::systems::controls::split::shown(view, index) {
         // Out of layout, paint and hit testing, and out of semantics with them.
         return;
     }
@@ -86,7 +86,7 @@ fn node_for(
         role,
         name: name_of(view, index, role),
         description: authored(view, index, DESCRIPTION_ATTRIBUTE),
-        value: value_of(view, index, role),
+        value: value_of(instance, index, role),
         state,
         bounds: instance
             .layout_rect(index)
@@ -139,6 +139,7 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
         Some(ControlKind::Option) => return UiSemanticRole::Option,
         Some(ControlKind::Tab) => return UiSemanticRole::Tab,
         Some(ControlKind::FoldoutHeader) => return UiSemanticRole::Disclosure,
+        Some(ControlKind::SplitView) => return UiSemanticRole::Splitter,
         None => {}
     }
     // A progress bar is not a control kind -- nothing presses one -- but it is
@@ -197,7 +198,8 @@ fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<Str
 }
 
 /// The value the element holds.
-fn value_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> UiSemanticValue {
+fn value_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> UiSemanticValue {
+    let view = instance.view();
     if crate::systems::controls::field_variant::is_numeric(view, index) {
         return number(view, index);
     }
@@ -216,6 +218,14 @@ fn value_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> UiSemanti
         UiSemanticRole::Slider => number(view, index),
         UiSemanticRole::ComboBox => {
             UiSemanticValue::Text(crate::systems::controls::select::display(view, index))
+        }
+        UiSemanticRole::Splitter => {
+            let (min, max) = crate::systems::controls::split::range(instance, index);
+            UiSemanticValue::Number {
+                value: control_value(view, index),
+                min,
+                max,
+            }
         }
         UiSemanticRole::TextInput => {
             UiSemanticValue::Text(view.direct_text_content(index).unwrap_or_default())
@@ -247,13 +257,26 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
     UiSemanticState {
         disabled: is_within_disabled_control(view, index) || view.is_disabled(index),
         selected: view.is_selected(index),
+        orientation: matches!(role, UiSemanticRole::Splitter | UiSemanticRole::TabList).then(
+            || {
+                if view.value(index, "orientation") == Some("vertical") {
+                    acacia_window::WindowAccessibilityOrientation::Vertical
+                } else {
+                    acacia_window::WindowAccessibilityOrientation::Horizontal
+                }
+            },
+        ),
         expanded: crate::systems::controls::panels::foldout_owner(view, index)
             .filter(|_| view.node(index).tag == "header")
             .map(|owner| crate::systems::controls::panels::expanded(view, owner))
             .or_else(|| (role == UiSemanticRole::ComboBox).then(|| {
                 crate::systems::controls::select::popup(view, index)
                     .is_some_and(|popup| view.is_open_popup(popup))
-            })),
+            }))
+            .or_else(|| {
+                (role == UiSemanticRole::Splitter)
+                    .then(|| crate::systems::controls::split::expanded(view, index))
+            }),
         focused: instance.focused_node == Some(index),
         checked: two_state && view.is_checked(index),
         indeterminate: (two_state || role == UiSemanticRole::Progress)
@@ -282,6 +305,12 @@ fn actions_of(role: UiSemanticRole, state: UiSemanticState) -> UiSemanticActions
         },
         UiSemanticRole::ComboBox => UiSemanticActions {
             focus: true,
+            invoke: true,
+            ..UiSemanticActions::default()
+        },
+        UiSemanticRole::Splitter => UiSemanticActions {
+            focus: true,
+            set_value: true,
             invoke: true,
             ..UiSemanticActions::default()
         },

@@ -367,6 +367,7 @@ impl MountedUiInstance {
             None => values.push((name.to_owned(), value.to_owned())),
         }
         crate::systems::controls::panels::value_changed(self, idx, name);
+        crate::systems::controls::split::value_changed(self, idx, name);
         self.nodes[idx as usize]
             .dirty
             .insert(DirtyFlags::SEMANTICS_DIRTY);

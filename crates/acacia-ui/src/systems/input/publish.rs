@@ -56,10 +56,25 @@ pub(super) fn keyboard_target(
                 | ControlKind::Radio
                 | ControlKind::Tab
                 | ControlKind::FoldoutHeader
+                | ControlKind::SplitView
         )
     ) && !is_within_disabled_control(state.view(), target)
         && state.view().is_displayed(target))
     .then_some(target)
+}
+
+pub(super) fn invoke_pointer(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    target: u32,
+) {
+    if controls::split::is_split(state.view(), target) {
+        return;
+    }
+    invoke(state, stream, canvas, window, modifiers, target);
 }
 
 /// Apply the shared control and popup behavior for pointer, keyboard, and accessibility invocation.
@@ -121,11 +136,14 @@ pub(super) fn invoke(
         // it. What changed is the group's one value, so that is what is
         // published -- once, however many members the reduction turned off.
         Some(ControlKind::Radio) => select_radio(state, stream, canvas, window, modifiers, control),
-        Some(ControlKind::Tab | ControlKind::FoldoutHeader) => {
+        Some(ControlKind::Tab | ControlKind::FoldoutHeader | ControlKind::SplitView) => {
             if let Some((owner, value)) = controls::panels::invoke(state, control) {
                 if let Some(stream) = stream {
                     let value = match value {
                         crate::UiBindingValue::Boolean(value) => UiValue::boolean(value),
+                        crate::UiBindingValue::Number(value) => {
+                            UiValue::new(UiValueData::Number(value))
+                        }
                         crate::UiBindingValue::Text(value) => {
                             let Some(text) = stream.push_text(&value) else {
                                 return;

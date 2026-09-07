@@ -12,6 +12,7 @@ use super::{
 };
 use crate::authoring::core_authoring_fragment;
 
+mod binding_targets;
 mod conditions;
 mod selectors;
 

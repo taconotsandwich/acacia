@@ -105,6 +105,16 @@ fn platform_node(node: &WindowAccessibilityNode) -> Node {
     if let Some(expanded) = node.expanded {
         out.set_expanded(expanded);
     }
+    if let Some(orientation) = node.orientation {
+        out.set_orientation(match orientation {
+            acacia_window::WindowAccessibilityOrientation::Horizontal => {
+                accesskit::Orientation::Horizontal
+            }
+            acacia_window::WindowAccessibilityOrientation::Vertical => {
+                accesskit::Orientation::Vertical
+            }
+        });
+    }
     if node.disabled {
         out.set_disabled();
     }
@@ -141,6 +151,7 @@ fn platform_role(role: WindowAccessibilityRole) -> Role {
         WindowAccessibilityRole::TabList => Role::TabList,
         WindowAccessibilityRole::TabPanel => Role::TabPanel,
         WindowAccessibilityRole::Disclosure => Role::DisclosureTriangle,
+        WindowAccessibilityRole::Splitter => Role::Splitter,
     }
 }
 

@@ -57,6 +57,7 @@ pub(super) fn answers_directions(view: MountedDom<'_>, focused: Option<u32>) -> 
             Some(
                 ControlKind::TextInput
                     | ControlKind::Slider
+                    | ControlKind::SplitView
                     | ControlKind::Select
                     | ControlKind::Option
             )
@@ -96,6 +97,13 @@ pub(super) fn apply(
     modifiers: UiActionModifiers,
     step: UiFocusDirection,
 ) -> bool {
+    if matches!(step, UiFocusDirection::Left | UiFocusDirection::Right)
+        && state.focused_node.is_some_and(|node| {
+            control_kind(state.view(), node) == Some(ControlKind::FoldoutHeader)
+        })
+    {
+        return false;
+    }
     if !is_sequential(step) && answers_directions(state.view(), state.focused_node) {
         return false;
     }

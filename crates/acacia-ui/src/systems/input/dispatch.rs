@@ -318,6 +318,22 @@ pub(super) fn route_window(
                     );
                 }
             }
+            for ((frame, target), position) in
+                pointers.all().iter().zip(&targets).zip(&canvas_positions)
+            {
+                if let Some((owner, value)) =
+                    super::split::pointer(state, frame, *target, *position)
+                {
+                    push_number_changed(
+                        stream.as_deref_mut(),
+                        entity,
+                        UiActionSource::new(state, owner),
+                        window,
+                        modifiers,
+                        value,
+                    );
+                }
+            }
 
             // Native slider drag: while the pointer is held after pressing on (or
             // within) a slider, track the pointer across the rail. Because a press
@@ -418,7 +434,7 @@ pub(super) fn route_window(
                                     [0.0, 0.0],
                                 )),
                             );
-                            invoke(
+                            super::publish::invoke_pointer(
                                 state,
                                 stream.as_deref_mut(),
                                 entity,
@@ -454,6 +470,20 @@ pub(super) fn route_window(
                         window,
                         input_frames.as_deref_mut(),
                         window_commands.as_deref_mut(),
+                    );
+                }
+            }
+
+            if takes_keys {
+                super::panels::keyboard(state, stream.as_deref_mut(), entity, keyboard);
+                if let Some((owner, value)) = super::split::keyboard(state, keyboard) {
+                    push_number_changed(
+                        stream.as_deref_mut(),
+                        entity,
+                        UiActionSource::new(state, owner),
+                        window,
+                        modifiers,
+                        value,
                     );
                 }
             }

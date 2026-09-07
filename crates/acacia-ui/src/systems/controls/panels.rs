@@ -198,6 +198,14 @@ fn restore_hidden_focus(state: &mut MountedUiInstance, owner: u32, fallback: Opt
 }
 
 pub(crate) fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBindingValue)> {
+    if super::split::is_split(state.view(), control) {
+        let expanded = !super::split::expanded(state.view(), control);
+        state.set_value_at(control, "expanded", if expanded { "true" } else { "false" });
+        return Some((
+            control,
+            UiBindingValue::Number(f64::from(super::control_value(state.view(), control))),
+        ));
+    }
     if state.view().node(control).tag == "tab" {
         let owner = tabs_owner(state.view(), control)?;
         let value = key(state.view(), control);

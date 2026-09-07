@@ -21,7 +21,7 @@ use acacia_ui_api::{
 use acacia_ui_style::TouchActionPermissions;
 
 use super::frame::RoutedFrame;
-use super::publish::{invoke, pointer_facts};
+use super::publish::{invoke_pointer as invoke, pointer_facts};
 use super::*;
 
 /// How far a contact may travel and still be a tap, in logical window units.

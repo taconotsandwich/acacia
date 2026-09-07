@@ -114,12 +114,13 @@ fn apply(
                 return;
             };
             let field = controls::field_variant::is_numeric(state.view(), control);
-            if (control_kind(state.view(), control) != Some(ControlKind::Slider) && !field)
+            if (!matches!(control_kind(state.view(), control), Some(ControlKind::Slider | ControlKind::SplitView)) && !field)
                 || (field && controls::text_field_policy(state, control).read_only)
             {
                 return;
             }
-            if let Some(value) = controls::set_control_value(state, control, value as f32) {
+            let value = value.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
+            if let Some(value) = controls::set_control_value(state, control, value) {
                 push_number_changed(
                     stream,
                     entity,

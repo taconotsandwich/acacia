@@ -23,8 +23,10 @@ fn numeric_of(
     refusal: UiCommandError,
 ) -> Result<u32, UiCommandError> {
     let node = element_of(state, element)?;
-    if control_kind(state.view(), node) != Some(ControlKind::Slider)
-        && !progress::is_progress(state.view(), node)
+    if !matches!(
+        control_kind(state.view(), node),
+        Some(ControlKind::Slider | ControlKind::SplitView)
+    ) && !progress::is_progress(state.view(), node)
         && !crate::systems::controls::field_variant::is_numeric(state.view(), node)
     {
         return Err(refusal);
@@ -87,7 +89,8 @@ pub fn set_presentation_number(
     if !value.is_finite() || !(value as f32).is_finite() {
         return Err(UiCommandError::WrongValueKind);
     }
-    Ok(set_control_value(state, node, value as f32).is_some())
+    let value = value as f32;
+    Ok(set_control_value(state, node, value).is_some())
 }
 
 /// Whether a two-state control is checked.
