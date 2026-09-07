@@ -20,6 +20,7 @@ const PACKAGE_AUDIO: &str = "acacia-audio";
 const PACKAGE_RENDER: &str = "acacia-rendering";
 #[cfg(feature = "acacia-graph")]
 const PACKAGE_GRAPH: &str = "acacia-graph";
+#[cfg(feature = "acacia-rendering2d")]
 const PACKAGE_RENDER2D: &str = "acacia-rendering2d";
 #[cfg(feature = "acacia-tilemap")]
 const PACKAGE_TILEMAP: &str = "acacia-tilemap";
@@ -165,6 +166,9 @@ fn register_audio_importers(
 ) {
     if package_enabled(PACKAGE_AUDIO) {
         registry.register_builtin(crate::audio_importer::AudioImporter);
+        registry.register_builtin(crate::audio_definition_importer::AudioDefinitionImporter::Event);
+        registry
+            .register_builtin(crate::audio_definition_importer::AudioDefinitionImporter::Snapshot);
     }
 }
 

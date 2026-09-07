@@ -13,6 +13,8 @@ pub(crate) mod action_cache;
 ))]
 mod atex_texture_encoder;
 #[cfg(all(feature = "acacia-audio", any(test, feature = "import-worker")))]
+mod audio_definition_importer;
+#[cfg(all(feature = "acacia-audio", any(test, feature = "import-worker")))]
 mod audio_importer;
 #[cfg(any(test, feature = "import-worker"))]
 mod copy_importer;

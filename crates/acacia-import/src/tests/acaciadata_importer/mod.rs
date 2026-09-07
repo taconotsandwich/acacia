@@ -419,8 +419,7 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
 
     let error = AcaciaDataImporter::default()
         .execute(&context, &mut ())
-        .err()
-        .expect("Graph source must never copy through")
+        .expect_err("Graph source must never copy through")
         .to_string();
     assert!(
         error.contains("requires engine package acacia-graph"),

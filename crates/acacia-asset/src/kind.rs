@@ -38,7 +38,9 @@ pub fn asset_type_for_path(path: &str) -> &'static str {
         "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "tif" | "tiff" => {
             "acacia.image.texture"
         }
-        "wav" | "ogg" | "mp3" | "flac" => "acacia.audio.audioclip",
+        "wav" | "ogg" | "mp3" | "flac" | "opus" | "qoa" => "acacia.audio.audioclip",
+        "audioevent" => "acacia.audio.audioevent",
+        "audiosnapshot" => "acacia.audio.audiosnapshot",
         "gif" | "mp4" | "webm" | "mov" | "mkv" | "avi" => "acacia.video.videoclip",
         "wgsl" => "acacia.shader.shader",
         "acacia" => "acacia.node.nodeasset",
