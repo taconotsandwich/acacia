@@ -83,7 +83,7 @@ fn has(backend: &PlayChild, name: &str) -> bool {
         .unwrap()
         .nodes
         .iter()
-        .any(|node| node.name == name)
+        .any(|node| node.name.as_ref() == name)
 }
 
 /// Compiles real project crates. Run explicitly on the remote build host.
@@ -205,7 +205,7 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
     let first = snapshot
         .nodes
         .iter()
-        .find(|node| node.name == "First")
+        .find(|node| node.name.as_ref() == "First")
         .unwrap();
     assert!((first.transform_3d.as_ref().unwrap().position[0] - 0.5).abs() < 1e-5);
     backend.step(1).unwrap();
