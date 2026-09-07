@@ -1,8 +1,5 @@
 use std::sync::Arc;
 
-#[cfg(any(feature = "wav", feature = "vorbis"))]
-use std::borrow::Cow;
-
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::Entity;
 #[cfg(feature = "dimension-2d")]
@@ -17,9 +14,7 @@ use crate::spatial::attenuation::Attenuation;
 use crate::voice::fade::Fade;
 use crate::voice::scoring::VirtualVoice;
 use crate::voice::source::{VoiceSource, VoiceState};
-#[cfg(any(feature = "wav", feature = "vorbis"))]
-use crate::AudioDecoder;
-use crate::{AudioClip, AudioClipData, AudioCodec, AudioError, BusId, VoiceId};
+use crate::{AudioClip, AudioClipData, AudioError, BusId, VoiceId};
 
 const MAX_SOURCE_CHANNELS: u16 = 8;
 const MAX_RATE_RATIO: f32 = 4.0;
@@ -76,18 +71,6 @@ impl AudioState {
         let output_sample_rate = self.clock.sample_rate();
         validate_clip(clip, output_sample_rate).inspect_err(|_| self.diagnostics.reject_voice())?;
         validate_options(options)?;
-        let resolved = resolve_clip_data(clip, output_sample_rate).inspect_err(|error| {
-            if matches!(
-                error,
-                AudioError::InvalidClipMetadata
-                    | AudioError::TooManyChannels { .. }
-                    | AudioError::SampleRateRatioExceeded { .. }
-            ) {
-                self.diagnostics.reject_voice();
-            }
-        })?;
-        validate_render_format(resolved.sample_rate, resolved.channels, output_sample_rate)
-            .inspect_err(|_| self.diagnostics.reject_voice())?;
         let (position, tracked_source) = placement_details(options.placement);
         let attenuation = position.map(|_| options.attenuation.clone().unwrap_or_default());
         let spatial = position
@@ -114,7 +97,7 @@ impl AudioState {
                 crate::spatial::attenuation::AttenuationModel::Linear,
             ));
         let pitch = options.pitch.clamp(MIN_PITCH, MAX_PITCH);
-        let start_frame = (f64::from(options.start_seconds) * f64::from(resolved.sample_rate))
+        let start_frame = (f64::from(options.start_seconds) * f64::from(clip.sample_rate))
             .min(u64::MAX as f64) as u64;
         let voice = VirtualVoice {
             id: VoiceId(0),
@@ -136,24 +119,24 @@ impl AudioState {
             return Err(AudioError::NoVoiceSlot);
         };
         let voice_id = allocation.id;
-        let command = AudioCommand::PlayVoice {
-            voice_id,
-            source: resolved.source,
-            clip_data: resolved.data,
-            clip_sample_rate: resolved.sample_rate,
-            clip_channels: resolved.channels,
-            start: VoiceStart {
-                bus: options.bus,
-                priority: options.priority,
-                start_at: options.start_at,
-                start_frame,
-                looping: options.looping,
-                fade_in: options.fade_in,
-                volume: options.volume,
-                pitch,
-                pan: options.pan,
-                spatial,
-            },
+        let start = VoiceStart {
+            bus: options.bus,
+            priority: options.priority,
+            start_at: options.start_at,
+            start_frame,
+            looping: options.looping,
+            fade_in: options.fade_in,
+            volume: options.volume,
+            pitch,
+            pan: options.pan,
+            spatial,
+        };
+        let command = match self.play_command(clip, voice_id, start) {
+            Ok(command) => command,
+            Err(error) => {
+                self.voice_pool.rollback(allocation);
+                return Err(error);
+            }
         };
         if self.try_send(command).is_err() {
             self.voice_pool.rollback(allocation);
@@ -166,6 +149,63 @@ impl AudioState {
                 .push(voice_id);
         }
         Ok(voice_id)
+    }
+
+    fn play_command(
+        &mut self,
+        clip: &AudioClip,
+        voice_id: VoiceId,
+        mut start: VoiceStart,
+    ) -> Result<AudioCommand, AudioError> {
+        match &clip.data {
+            AudioClipData::Buffer(data) => Ok(AudioCommand::PlayVoice {
+                voice_id,
+                source: VoiceSource::Buffer,
+                clip_data: Arc::clone(data),
+                clip_sample_rate: clip.sample_rate,
+                clip_channels: clip.channels,
+                start,
+            }),
+            AudioClipData::Streaming {
+                path,
+                codec,
+                encoded,
+            } => {
+                use crate::stream::{source::StreamSource, worker::StreamDriver};
+                if self.streams.is_none() {
+                    self.streams = Some(StreamDriver::new(
+                        self.runtime_config.max_stream_voices as usize,
+                        self.diagnostics.clone(),
+                        self.reclaim_rx.clone(),
+                    )?);
+                }
+                let source = match encoded {
+                    Some(bytes) => StreamSource::Bytes(Arc::clone(bytes)),
+                    None => StreamSource::Path(path.clone()),
+                };
+                let stream = self
+                    .streams
+                    .as_ref()
+                    .expect("stream driver initialized")
+                    .open(
+                        source,
+                        *codec,
+                        clip.sample_rate,
+                        self.clock.sample_rate(),
+                        clip.channels,
+                        self.runtime_config.stream_ring_ms,
+                        start.start_frame,
+                        start.looping,
+                    )?;
+                start.start_frame = 0;
+                start.looping = false;
+                Ok(AudioCommand::PlayStream {
+                    voice_id,
+                    stream,
+                    start,
+                })
+            }
+        }
     }
 
     pub fn stop(&mut self, voice_id: VoiceId, fade: Fade) -> Result<(), AudioError> {
@@ -245,6 +285,7 @@ impl AudioState {
             .map_or(VoiceState::Inactive, |voice| voice.state)
     }
 
+    #[cfg(feature = "ffi")]
     pub(crate) fn has_voice(&self, voice_id: VoiceId) -> bool {
         self.find_voice(voice_id).is_some()
     }
@@ -316,13 +357,6 @@ impl AudioState {
             .iter_mut()
             .find(|voice| voice.id == voice_id)
     }
-}
-
-struct ResolvedClipData {
-    data: Arc<[f32]>,
-    sample_rate: u32,
-    channels: u16,
-    source: VoiceSource,
 }
 
 fn validate_clip(clip: &AudioClip, output_sample_rate: u32) -> Result<(), AudioError> {
@@ -431,169 +465,6 @@ fn placement_details(placement: Option<Placement>) -> (Option<Vec3>, Option<Audi
     }
 }
 
-fn resolve_clip_data(
-    clip: &AudioClip,
-    output_sample_rate: u32,
-) -> Result<ResolvedClipData, AudioError> {
-    match &clip.data {
-        AudioClipData::Buffer(data) => Ok(ResolvedClipData {
-            data: Arc::clone(data),
-            sample_rate: clip.sample_rate,
-            channels: clip.channels,
-            source: VoiceSource::Buffer,
-        }),
-        AudioClipData::Streaming {
-            path,
-            codec,
-            encoded,
-        } => decode_streaming_clip(path, *codec, encoded.as_deref(), output_sample_rate),
-    }
-}
-
-fn decode_streaming_clip(
-    path: &std::path::Path,
-    codec: AudioCodec,
-    encoded: Option<&[u8]>,
-    output_sample_rate: u32,
-) -> Result<ResolvedClipData, AudioError> {
-    #[cfg(not(any(feature = "wav", feature = "vorbis")))]
-    let _ = (encoded, output_sample_rate);
-
-    match codec {
-        #[cfg(feature = "wav")]
-        AudioCodec::Wav => {
-            let bytes = streaming_clip_bytes(path, encoded)?;
-            decode_all(
-                crate::stream::wav::WavDecoder::new(&bytes)?,
-                output_sample_rate,
-            )
-        }
-        #[cfg(not(feature = "wav"))]
-        AudioCodec::Wav => Err(AudioError::UnsupportedFormat(format!(
-            "WAV streaming clip '{}' requires the `wav` feature",
-            path.display()
-        ))),
-        #[cfg(feature = "vorbis")]
-        AudioCodec::Vorbis => {
-            let bytes = streaming_clip_bytes(path, encoded)?;
-            decode_all(
-                crate::stream::vorbis::VorbisDecoder::new(&bytes)?,
-                output_sample_rate,
-            )
-        }
-        #[cfg(not(feature = "vorbis"))]
-        AudioCodec::Vorbis => Err(AudioError::UnsupportedFormat(format!(
-            "Vorbis streaming clip '{}' requires the `vorbis` feature",
-            path.display()
-        ))),
-        AudioCodec::Opus | AudioCodec::Flac | AudioCodec::Qoa => Err(
-            AudioError::UnsupportedFormat("this codec requires the stream worker".into()),
-        ),
-    }
-}
-
-#[cfg(any(feature = "wav", feature = "vorbis"))]
-fn streaming_clip_bytes<'a>(
-    path: &std::path::Path,
-    encoded: Option<&'a [u8]>,
-) -> Result<Cow<'a, [u8]>, AudioError> {
-    match encoded {
-        Some(encoded) => Ok(Cow::Borrowed(encoded)),
-        None => std::fs::read(path)
-            .map(Cow::Owned)
-            .map_err(AudioError::from),
-    }
-}
-
-#[cfg(any(feature = "wav", feature = "vorbis"))]
-fn decode_all<D: AudioDecoder>(
-    mut decoder: D,
-    output_sample_rate: u32,
-) -> Result<ResolvedClipData, AudioError> {
-    let sample_rate = decoder.sample_rate();
-    let channels = decoder.channels();
-    validate_render_format(sample_rate, channels, output_sample_rate)?;
-    let channels_usize = usize::from(channels);
-    let mut samples = if let Some(total_frames) = decoder.total_frames() {
-        let total_samples = total_frames
-            .checked_mul(u64::from(channels))
-            .and_then(|samples| usize::try_from(samples).ok())
-            .ok_or_else(|| AudioError::Decode("streaming clip is too large".to_string()))?;
-        let max_frames = usize::try_from(total_frames)
-            .map_err(|_| AudioError::Decode("streaming clip is too large".to_string()))?;
-        let mut output = vec![0.0; total_samples];
-        let decoded_frames = decoder.decode(&mut output, max_frames);
-        output.truncate(decoded_frames * channels_usize);
-        output
-    } else {
-        let mut output = Vec::new();
-        let mut chunk = vec![0.0; 4096 * channels_usize];
-        loop {
-            let decoded_frames = decoder.decode(&mut chunk, 4096);
-            if decoded_frames == 0 {
-                break;
-            }
-            output.extend_from_slice(&chunk[..decoded_frames * channels_usize]);
-        }
-        output
-    };
-    samples.shrink_to_fit();
-    Ok(ResolvedClipData {
-        data: Arc::from(samples.into_boxed_slice()),
-        sample_rate,
-        channels,
-        source: VoiceSource::Streaming,
-    })
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fade_factories_keep_the_requested_shape() {
-        assert_eq!(Fade::ease_in(0.5).shape, crate::FadeShape::EaseIn);
-        assert_eq!(Fade::ease_out(0.5).shape, crate::FadeShape::EaseOut);
-        assert_eq!(Fade::s_curve(0.5).shape, crate::FadeShape::SCurve);
-    }
-
-    #[test]
-    fn play_rejects_nine_channel_clips_before_enqueueing() {
-        let config = crate::AudioConfig::default();
-        let (sender, receiver) = crossbeam_channel::bounded(1);
-        let mut state = AudioState::new(sender, &config);
-        let clip = AudioClip::buffered(vec![0.0; 9].into(), 48_000, 9, 1, 0.0);
-
-        let error = state.play(&clip, &PlayOptions::default()).unwrap_err();
-
-        assert!(matches!(
-            error,
-            AudioError::TooManyChannels {
-                channels: 9,
-                max_channels: 8
-            }
-        ));
-        assert!(receiver.is_empty());
-        assert_eq!(state.diagnostics().voices_rejected, 1);
-    }
-
-    #[test]
-    fn play_rejects_five_times_source_rate_before_enqueueing() {
-        let config = crate::AudioConfig::default();
-        let (sender, receiver) = crossbeam_channel::bounded(1);
-        let mut state = AudioState::new(sender, &config);
-        let clip = AudioClip::buffered(vec![0.0].into(), 240_000, 1, 1, 0.0);
-
-        let error = state.play(&clip, &PlayOptions::default()).unwrap_err();
-
-        assert!(matches!(
-            error,
-            AudioError::SampleRateRatioExceeded {
-                ratio,
-                max_ratio: 4.0
-            } if ratio == 5.0
-        ));
-        assert!(receiver.is_empty());
-        assert_eq!(state.diagnostics().voices_rejected, 1);
-    }
-}
+#[path = "../tests/state_play.rs"]
+mod tests;

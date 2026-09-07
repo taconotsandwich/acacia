@@ -1,6 +1,7 @@
 use super::*;
 use crate::stream::decoder::AudioDecoder;
 use crate::stream::imported::write_imported_audio_header;
+use crate::AudioClipLoadType;
 
 fn generate_wav_bytes(sample_rate: u32, channels: u16, frames: usize) -> Vec<u8> {
     let spec = hound::WavSpec {
@@ -98,4 +99,28 @@ fn invalid_bytes_error() {
 fn wav_loader_extensions() {
     let loader = WavLoader;
     assert_eq!(loader.extensions(), &["wav"]);
+}
+
+#[test]
+fn incremental_decode_and_seek_preserve_frame_boundaries() {
+    let bytes = generate_wav_bytes(44_100, 2, 4096);
+    let mut decoder = WavDecoder::new(&bytes).unwrap();
+    let mut expected = vec![0.0; 8192];
+    assert_eq!(decoder.decode(&mut expected, 4096).unwrap(), 4096);
+    assert_eq!(decoder.seek(1234).unwrap(), 1234);
+    let mut actual = [0.0; 195];
+    assert_eq!(decoder.decode(&mut actual, 500).unwrap(), 97);
+    assert_eq!(&actual[..194], &expected[2468..2662]);
+    assert_eq!(decoder.seek(u64::MAX).unwrap(), 4096);
+    assert_eq!(decoder.decode(&mut actual, 97).unwrap(), 0);
+}
+
+#[test]
+fn truncated_pcm_is_a_decode_error_instead_of_successful_eof() {
+    let mut bytes = generate_wav_bytes(48_000, 1, 4096);
+    bytes.truncate(bytes.len() - 128);
+    let mut decoder = WavDecoder::new(&bytes).unwrap();
+    assert!(decoder.decode(&mut [0.0; 4096], 4096).is_err());
+    let mut context = LoadContext::new(acacia_core::AssetId::new());
+    assert!(WavLoader.load(&bytes, &mut context).is_err());
 }

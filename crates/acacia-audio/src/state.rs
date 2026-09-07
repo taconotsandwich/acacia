@@ -48,6 +48,7 @@ pub struct AudioState {
     runtime_generation: u64,
     runtime_config: AudioConfig,
     runtime_config_frozen: bool,
+    streams: Option<crate::stream::worker::StreamDriver>,
 }
 
 #[derive(Debug)]
@@ -171,6 +172,7 @@ impl AudioState {
             runtime_generation,
             runtime_config: config.clone(),
             runtime_config_frozen,
+            streams: None,
         }
     }
 
@@ -186,6 +188,7 @@ impl AudioState {
         runtime_config_frozen: bool,
         config: &AudioConfig,
     ) {
+        self.streams = None;
         self.command_tx = AudioCommandSender::Runtime(command_tx);
         self.clock = clock;
         self.diagnostics = diagnostics;
@@ -245,6 +248,13 @@ impl AudioState {
 
     pub fn diagnostics(&self) -> AudioDiagnosticsSnapshot {
         self.diagnostics.snapshot()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn pump_streams(&mut self) {
+        if let Some(streams) = &mut self.streams {
+            streams.pump();
+        }
     }
 
     pub(crate) fn drain_reclaims(&self) -> usize {

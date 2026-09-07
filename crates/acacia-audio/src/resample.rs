@@ -1,4 +1,4 @@
-pub(super) fn streaming_input_frames(
+pub(crate) fn streaming_input_frames(
     output_frames: usize,
     source_phase: f64,
     src_rate: u32,
@@ -19,16 +19,16 @@ pub(super) fn streaming_input_frames(
     interpolation_frames.max(retained_frames)
 }
 
-pub(super) struct ResampleSpec {
-    pub(super) input_channels: usize,
-    pub(super) source_rate: u32,
-    pub(super) output_rate: u32,
-    pub(super) source_phase: f64,
-    pub(super) output_channels: usize,
-    pub(super) max_output_frames: usize,
+pub(crate) struct ResampleSpec {
+    pub(crate) input_channels: usize,
+    pub(crate) source_rate: u32,
+    pub(crate) output_rate: u32,
+    pub(crate) source_phase: f64,
+    pub(crate) output_channels: usize,
+    pub(crate) max_output_frames: usize,
 }
 
-pub(super) fn convert_source_format_into(input: &[f32], spec: ResampleSpec, output: &mut Vec<f32>) {
+pub(crate) fn convert_source_format_into(input: &[f32], spec: ResampleSpec, output: &mut Vec<f32>) {
     let ResampleSpec {
         input_channels,
         source_rate: src_rate,

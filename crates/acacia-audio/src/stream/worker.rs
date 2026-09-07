@@ -1,0 +1,139 @@
+use std::sync::atomic::AtomicUsize;
+use std::sync::Arc;
+
+use crossbeam_channel::{Receiver, Sender};
+
+use crate::mixer::diagnostics::AudioDiagnostics;
+use crate::mixer::reclaim::{drain_reclaims, Reclaim};
+use crate::voice::stream::{streaming_voice_with_latency, StreamingVoiceConsumer};
+use crate::{AudioCodec, AudioError};
+
+use super::decoder::codec_enabled;
+use super::set::{StreamPermit, StreamRequest, StreamSet, DECODE_FRAMES};
+use super::source::StreamSource;
+
+pub(crate) struct StreamDriver {
+    sender: Sender<StreamRequest>,
+    count: Arc<AtomicUsize>,
+    capacity: usize,
+    #[cfg(target_arch = "wasm32")]
+    web: std::sync::Mutex<WebDriver>,
+}
+
+#[cfg(target_arch = "wasm32")]
+struct WebDriver {
+    receiver: Receiver<StreamRequest>,
+    set: StreamSet,
+    reclaim_rx: Receiver<Reclaim>,
+}
+
+impl StreamDriver {
+    pub(crate) fn new(
+        capacity: usize,
+        diagnostics: AudioDiagnostics,
+        reclaim_rx: Receiver<Reclaim>,
+    ) -> Result<Self, AudioError> {
+        let capacity = capacity.clamp(1, 256);
+        let (sender, receiver) = crossbeam_channel::bounded(capacity);
+        let set = StreamSet::new(capacity, diagnostics);
+        #[cfg(not(target_arch = "wasm32"))]
+        std::thread::Builder::new()
+            .name("acacia-audio-stream".into())
+            .spawn(move || {
+                run(set, receiver, reclaim_rx, capacity);
+            })?;
+        Ok(Self {
+            sender,
+            count: Arc::new(AtomicUsize::new(0)),
+            capacity,
+            #[cfg(target_arch = "wasm32")]
+            web: std::sync::Mutex::new(WebDriver {
+                receiver,
+                set,
+                reclaim_rx,
+            }),
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn open(
+        &self,
+        source: StreamSource,
+        codec: AudioCodec,
+        source_rate: u32,
+        output_rate: u32,
+        channels: u16,
+        latency_ms: u32,
+        start_frame: u64,
+        looping: bool,
+    ) -> Result<StreamingVoiceConsumer, AudioError> {
+        if !codec_enabled(codec) {
+            return Err(AudioError::UnsupportedFormat(format!(
+                "{codec:?} decoder is disabled"
+            )));
+        }
+        let permit = StreamPermit::acquire(&self.count, self.capacity)?;
+        let (producer, consumer) = streaming_voice_with_latency(output_rate, channels, latency_ms)
+            .ok_or(AudioError::InvalidClipMetadata)?;
+        self.sender
+            .try_send(StreamRequest {
+                source,
+                codec,
+                source_rate,
+                start_frame,
+                looping,
+                producer,
+                permit,
+            })
+            .map_err(|_| AudioError::CommandQueueFull)?;
+        Ok(consumer)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn pump(&mut self) {
+        let web = self
+            .web
+            .get_mut()
+            .expect("web stream pump is game-thread owned");
+        while let Ok(request) = web.receiver.try_recv() {
+            web.set.open(request);
+        }
+        drain_reclaims(&web.reclaim_rx);
+        web.set.pump(self.capacity * DECODE_FRAMES);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn run(
+    mut set: StreamSet,
+    receiver: Receiver<StreamRequest>,
+    reclaim_rx: Receiver<Reclaim>,
+    capacity: usize,
+) {
+    use crossbeam_channel::RecvTimeoutError;
+    use std::time::Duration;
+    let mut closing = false;
+    loop {
+        if !closing {
+            match receiver.recv_timeout(Duration::from_millis(2)) {
+                Ok(request) => set.open(request),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => {
+                    closing = true;
+                    set.finish_all();
+                }
+            }
+            while let Ok(request) = receiver.try_recv() {
+                set.open(request);
+            }
+        }
+        drain_reclaims(&reclaim_rx);
+        set.pump(capacity * DECODE_FRAMES);
+        if closing {
+            if set.is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+}

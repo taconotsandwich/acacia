@@ -14,13 +14,13 @@ use crate::components::{AudioListener2D, AudioSource2D};
 #[cfg(feature = "dimension-3d")]
 use crate::components::{AudioListener3D, AudioSource3D};
 use crate::config::AudioConfig;
+use crate::event::{AudioEventLoader, AudioSnapshotLoader};
 use crate::mixer::diagnostics::AudioDiagnostics;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 use crate::mixer::reclaim::drain_reclaims;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::mixer::reclaim::drain_reclaims_until_disconnected;
 use crate::mixer::reclaim::{reclaim_channel, Reclaim};
-use crate::event::{AudioEventLoader, AudioSnapshotLoader};
 use crate::mixer::AudioMixerState;
 #[cfg(feature = "dimension-2d")]
 use crate::node_descriptors::{
@@ -266,6 +266,8 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     spatial_systems::ensure_resources(app);
 
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
+        #[cfg(target_arch = "wasm32")]
+        app.add_system(acacia_ecs::Phase::EarlyUpdate, audio_stream_pump);
         app.add_system(
             acacia_ecs::Phase::LateUpdate,
             drain_no_output_audio_commands,
@@ -273,6 +275,13 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         app.add_system(acacia_ecs::Phase::LateUpdate, drain_audio_reclaims);
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         spatial_systems::install_systems(app);
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn audio_stream_pump(state: Option<acacia_ecs::ResMut<'_, AudioState>>) {
+    if let Some(mut state) = state {
+        state.pump_streams();
     }
 }
 

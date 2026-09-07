@@ -45,7 +45,6 @@ mod clip;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) use clip::resolve_audio_clip_asset;
 pub(crate) use clip::resolve_audio_clip_handle;
-pub use clip::{StreamingDecodeMode, STREAMING_DECODE_MODE};
 
 mod playback;
 pub use playback::acacia_audio_play;

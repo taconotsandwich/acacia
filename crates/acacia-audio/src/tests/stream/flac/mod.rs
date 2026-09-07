@@ -11,8 +11,8 @@ fn decode_all(mut decoder: FlacDecoder) -> Vec<f32> {
     let frames = decoder.total_frames().unwrap() as usize;
     let channels = usize::from(decoder.channels());
     let mut samples = vec![0.0; frames * channels];
-    assert_eq!(decoder.decode(&mut samples, frames), frames);
-    assert_eq!(decoder.decode(&mut [0.0; CHANNELS], 1), 0);
+    assert_eq!(decoder.decode(&mut samples, frames).unwrap(), frames);
+    assert_eq!(decoder.decode(&mut [0.0; CHANNELS], 1).unwrap(), 0);
     samples
 }
 
@@ -40,7 +40,7 @@ fn chunked_decode_matches_one_shot() {
     let mut chunk = [0.0; 97 * CHANNELS];
     let mut actual = Vec::new();
     loop {
-        let frames = decoder.decode(&mut chunk, 97);
+        let frames = decoder.decode(&mut chunk, 97).unwrap();
         if frames == 0 {
             break;
         }
@@ -55,10 +55,13 @@ fn seek_matches_full_decode_tail() {
     let expected = decode_all(FlacDecoder::new(TONE_FLAC).unwrap());
     let mut decoder = FlacDecoder::new(TONE_FLAC).unwrap();
     let mut prefix = vec![0.0; 15_000 * CHANNELS];
-    assert_eq!(decoder.decode(&mut prefix, 15_000), 15_000);
+    assert_eq!(decoder.decode(&mut prefix, 15_000).unwrap(), 15_000);
     assert_eq!(decoder.seek(TARGET as u64).unwrap(), TARGET as u64);
 
     let mut actual = vec![0.0; (FRAMES - TARGET) * CHANNELS];
-    assert_eq!(decoder.decode(&mut actual, FRAMES), FRAMES - TARGET);
+    assert_eq!(
+        decoder.decode(&mut actual, FRAMES).unwrap(),
+        FRAMES - TARGET
+    );
     assert_eq!(actual, expected[TARGET * CHANNELS..]);
 }

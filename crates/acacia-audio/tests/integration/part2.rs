@@ -143,7 +143,7 @@ fn streaming_vorbis_decode() {
 
     // Decode 64 frames and verify they are valid audio samples in [-1, 1]
     let mut output = vec![0.0f32; 64 * channels as usize];
-    let decoded_frames = decoder.decode(&mut output, 64);
+    let decoded_frames = decoder.decode(&mut output, 64).unwrap();
     assert_eq!(decoded_frames, 64, "should decode exactly 64 frames");
 
     for (i, &sample) in output.iter().enumerate() {
@@ -156,7 +156,7 @@ fn streaming_vorbis_decode() {
     // Verify seek works: seek to frame 0 and re-decode, should match original
     decoder.seek(0).expect("seek to 0 should succeed");
     let mut output2 = vec![0.0f32; 64 * channels as usize];
-    let decoded_frames2 = decoder.decode(&mut output2, 64);
+    let decoded_frames2 = decoder.decode(&mut output2, 64).unwrap();
     assert_eq!(decoded_frames2, 64);
 
     for (i, (&a, &b)) in output.iter().zip(output2.iter()).enumerate() {

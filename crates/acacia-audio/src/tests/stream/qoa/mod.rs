@@ -125,8 +125,8 @@ fn quantize(sample: i32, predicted: i32, scalefactor: usize) -> (usize, i32, i32
 fn decode_all(bytes: &[u8]) -> Vec<f32> {
     let mut decoder = QoaDecoder::new(bytes).unwrap();
     let mut samples = vec![0.0; FRAMES * CHANNELS];
-    assert_eq!(decoder.decode(&mut samples, FRAMES), FRAMES);
-    assert_eq!(decoder.decode(&mut [0.0; CHANNELS], 1), 0);
+    assert_eq!(decoder.decode(&mut samples, FRAMES).unwrap(), FRAMES);
+    assert_eq!(decoder.decode(&mut [0.0; CHANNELS], 1).unwrap(), 0);
     samples
 }
 
@@ -148,7 +148,7 @@ fn decodes_independent_constant_golden_vector() {
     let bytes = golden_constant_qoa();
     let mut decoder = QoaDecoder::new(&bytes).unwrap();
     let mut samples = [0.0; 20];
-    assert_eq!(decoder.decode(&mut samples, 20), 20);
+    assert_eq!(decoder.decode(&mut samples, 20).unwrap(), 20);
     assert_eq!(samples, [1.0 / 32_768.0; 20]);
 }
 
@@ -193,7 +193,7 @@ fn chunked_decode_matches_one_shot() {
     let mut chunk = [0.0; 100 * CHANNELS];
     let mut actual = Vec::new();
     loop {
-        let frames = decoder.decode(&mut chunk, 100);
+        let frames = decoder.decode(&mut chunk, 100).unwrap();
         if frames == 0 {
             break;
         }
@@ -210,6 +210,9 @@ fn seek_matches_full_decode_tail() {
     let mut decoder = QoaDecoder::new(&encoded).unwrap();
     assert_eq!(decoder.seek(TARGET as u64).unwrap(), TARGET as u64);
     let mut actual = vec![0.0; (FRAMES - TARGET) * CHANNELS];
-    assert_eq!(decoder.decode(&mut actual, FRAMES), FRAMES - TARGET);
+    assert_eq!(
+        decoder.decode(&mut actual, FRAMES).unwrap(),
+        FRAMES - TARGET
+    );
     assert_eq!(actual, expected[TARGET * CHANNELS..]);
 }

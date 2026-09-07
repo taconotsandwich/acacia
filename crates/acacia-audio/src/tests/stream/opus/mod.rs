@@ -8,9 +8,9 @@ fn decode_all(mut decoder: OpusDecoder) -> Vec<f32> {
     let channels = usize::from(decoder.channels());
     let capacity = expected + MAX_FRAME_SAMPLES;
     let mut samples = vec![0.0; capacity * channels];
-    let frames = decoder.decode(&mut samples, capacity);
+    let frames = decoder.decode(&mut samples, capacity).unwrap();
     samples.truncate(frames * channels);
-    assert_eq!(decoder.decode(&mut [0.0; 2], 1), 0);
+    assert_eq!(decoder.decode(&mut [0.0; 2], 1).unwrap(), 0);
     samples
 }
 
@@ -61,7 +61,7 @@ fn seek_then_decode_matches_full_tail() {
     assert_eq!(decoder.seek(TARGET as u64).unwrap(), TARGET as u64);
 
     let mut actual = vec![0.0; TAIL_FRAMES];
-    let frames = decoder.decode(&mut actual, TAIL_FRAMES);
+    let frames = decoder.decode(&mut actual, TAIL_FRAMES).unwrap();
     assert_eq!(frames, TAIL_FRAMES);
     actual.truncate(frames);
     assert_eq!(actual, expected[TARGET..TARGET + frames]);

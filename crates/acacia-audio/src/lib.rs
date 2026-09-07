@@ -13,6 +13,7 @@ pub mod mixer;
 pub mod node_descriptors;
 pub mod output;
 pub mod plugin;
+mod resample;
 pub mod spatial;
 pub mod state;
 pub mod stream;
@@ -53,14 +54,14 @@ pub use components::{
 pub use config::{AudioConfig, BusConfig};
 pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam};
 pub use error::AudioError;
-pub use mixer::{
-    ActiveVoice, AudioDiagnosticsSnapshot, AudioMixerState, Bus, RenderLimits, VoiceSampleSource,
-};
 pub use event::{
     blend, ActiveSnapshot, AudioEventDefinition, Automation, AutomationTarget, BlendedMix,
     BuiltinParameter, BusVolumeMix, EffectParamMix, FadeShapeSpec, FadeSpec, Instrument, Marker,
     ParameterDefinition, ParameterFlags, ParameterKind, Region, SelectionMode, SnapshotData,
     StealingMode, Timeline,
+};
+pub use mixer::{
+    ActiveVoice, AudioDiagnosticsSnapshot, AudioMixerState, Bus, RenderLimits, VoiceSampleSource,
 };
 #[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{
@@ -91,8 +92,8 @@ pub use voice::{
     scoring::{compute_voice_score, VirtualVoice},
     source::{VoiceSource, VoiceState},
     stream::{
-        streaming_voice, StreamingVoiceConsumer, StreamingVoiceCursor, StreamingVoiceProducer,
-        STREAMING_VOICE_LATENCY_MS,
+        streaming_voice, streaming_voice_with_latency, StreamingVoiceConsumer,
+        StreamingVoiceCursor, StreamingVoiceProducer, STREAMING_VOICE_LATENCY_MS,
     },
 };
 

@@ -3,7 +3,6 @@
 //! soundtrack decoder does. Output is always 48 kHz; the encoder's pre-skip
 //! is dropped and the stream's end granule trims the final packet's padding.
 
-use std::io::Cursor;
 use std::sync::Arc;
 
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
@@ -11,7 +10,8 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use crate::clip::AudioClip;
 use crate::error::AudioError;
 use crate::stream::decoder::AudioDecoder;
-use crate::stream::probe::{ogg_stream_end, parse_opus_head, OpusHead, OPUS_SAMPLE_RATE};
+use crate::stream::probe::{parse_opus_head, OpusHead, OPUS_SAMPLE_RATE};
+use crate::stream::source::{StreamReader, StreamSource};
 use crate::stream::{decode_error, load_clip};
 use crate::AudioCodec;
 
@@ -24,10 +24,10 @@ pub const MAX_FRAME_SAMPLES: usize = 5_760;
 /// RFC 7845 requires at least 80 ms of decoder preroll after a random seek.
 const SEEK_PREROLL_SAMPLES: u64 = 3_840;
 
-type Reader = ogg::PacketReader<Cursor<Arc<[u8]>>>;
+type Reader = ogg::PacketReader<StreamReader>;
 
 pub struct OpusDecoder {
-    bytes: Arc<[u8]>,
+    source: StreamSource,
     reader: Reader,
     decoder: ropus::Decoder,
     serial: u32,
@@ -90,8 +90,11 @@ fn read_stream_packet(reader: &mut Reader, serial: u32) -> Result<Option<ogg::Pa
 
 impl OpusDecoder {
     pub fn new(bytes: &[u8]) -> Result<Self, AudioError> {
-        let bytes: Arc<[u8]> = Arc::from(bytes);
-        let mut reader = Reader::new(Cursor::new(Arc::clone(&bytes)));
+        Self::from_source(StreamSource::Bytes(Arc::from(bytes)))
+    }
+
+    pub fn from_source(source: StreamSource) -> Result<Self, AudioError> {
+        let mut reader = Reader::new(source.open()?);
         let head_packet = reader
             .read_packet()
             .map_err(ogg_error)?
@@ -105,9 +108,9 @@ impl OpusDecoder {
             return Err(decode_error("Ogg Opus stream has no OpusTags packet"));
         }
         let decoder = new_decoder(layout, head.output_gain)?;
-        let end_granule = ogg_stream_end(&bytes, serial);
+        let end_granule = source.ogg_end(serial);
         Ok(Self {
-            bytes,
+            source,
             reader,
             decoder,
             serial,
@@ -126,16 +129,16 @@ impl OpusDecoder {
 
     /// Decode one packet into `frame`, dropping the skip prefix and anything
     /// past the end granule. Returns the frame count left pending for output,
-    /// or None when the packet does not decode.
-    fn decode_packet(&mut self, data: &[u8]) -> Option<usize> {
+    /// or an error when the packet does not decode.
+    fn decode_packet(&mut self, data: &[u8]) -> Result<usize, AudioError> {
         let decoded = self
             .decoder
             .decode_float(data, &mut self.frame, ropus::DecodeMode::Normal)
-            .ok()?;
+            .map_err(|error| AudioError::Decode(format!("decode Opus packet: {error:?}")))?;
         if decoded > MAX_FRAME_SAMPLES {
-            return None;
+            return Err(decode_error("Opus packet exceeds the maximum frame size"));
         }
-        let drop = usize::try_from(self.skip.min(decoded as u64)).ok()?;
+        let drop = self.skip.min(decoded as u64) as usize;
         self.skip -= drop as u64;
         self.granule += drop as u64;
         let mut available = decoded - drop;
@@ -145,36 +148,38 @@ impl OpusDecoder {
         }
         self.pending_start = drop;
         self.pending_frames = available;
-        Some(available)
+        Ok(available)
     }
 
-    /// Pull packets until one leaves frames pending; false at end of stream
-    /// or on a packet that does not decode.
-    fn next_packet(&mut self) -> bool {
+    /// Pull packets until one leaves frames pending; false at end of stream.
+    fn next_packet(&mut self) -> Result<bool, AudioError> {
         loop {
             if self.end_granule.is_some_and(|end| self.granule >= end) {
-                return false;
+                return Ok(false);
             }
             let packet = match read_stream_packet(&mut self.reader, self.serial) {
                 Ok(Some(packet)) => packet,
-                Ok(None) | Err(_) => return false,
+                Ok(None) => return Ok(false),
+                Err(error) => return Err(error),
             };
-            match self.decode_packet(&packet.data) {
-                Some(0) => continue,
-                Some(_) => return true,
-                None => return false,
+            if packet.last_in_stream() {
+                self.end_granule = Some(packet.absgp_page());
+            }
+            match self.decode_packet(&packet.data)? {
+                0 => continue,
+                _ => return Ok(true),
             }
         }
     }
 }
 
 impl AudioDecoder for OpusDecoder {
-    fn decode(&mut self, output: &mut [f32], max_frames: usize) -> usize {
+    fn decode(&mut self, output: &mut [f32], max_frames: usize) -> Result<usize, AudioError> {
         let channels = usize::from(self.channels);
         let wanted = max_frames.min(output.len() / channels);
         let mut written = 0;
         while written < wanted {
-            if self.pending_frames == 0 && !self.next_packet() {
+            if self.pending_frames == 0 && !self.next_packet()? {
                 break;
             }
             let frames = self.pending_frames.min(wanted - written);
@@ -187,7 +192,7 @@ impl AudioDecoder for OpusDecoder {
             self.granule += frames as u64;
             written += frames;
         }
-        written
+        Ok(written)
     }
 
     /// Reset the decoder and rescan the pages. Pages before the required Opus
@@ -200,7 +205,7 @@ impl AudioDecoder for OpusDecoder {
         };
         let target_granule = target.saturating_add(self.pre_skip);
         let preroll_granule = target_granule.saturating_sub(SEEK_PREROLL_SAMPLES);
-        self.reader = Reader::new(Cursor::new(Arc::clone(&self.bytes)));
+        self.reader = Reader::new(self.source.open()?);
         self.decoder = new_decoder(self.layout, self.output_gain)?;
         self.pending_start = 0;
         self.pending_frames = 0;
@@ -223,11 +228,7 @@ impl AudioDecoder for OpusDecoder {
             }
             self.granule = page_start;
             self.skip = target_granule - page_start;
-            if self.decode_packet(&packet.data).is_none() {
-                return Err(decode_error(
-                    "Opus packet could not be decoded while seeking",
-                ));
-            }
+            self.decode_packet(&packet.data)?;
             return Ok(target);
         }
     }

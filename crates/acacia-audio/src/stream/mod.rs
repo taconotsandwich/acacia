@@ -7,16 +7,25 @@ pub mod opus;
 pub mod probe;
 #[cfg(feature = "qoa")]
 pub mod qoa;
+pub(crate) mod set;
+pub mod source;
 #[cfg(feature = "vorbis")]
 pub mod vorbis;
 #[cfg(feature = "wav")]
 pub mod wav;
+pub(crate) mod worker;
 
 pub(crate) fn decode_error(message: &str) -> crate::error::AudioError {
     crate::error::AudioError::Decode(message.to_string())
 }
 
-#[cfg(any(feature = "flac", feature = "opus", feature = "qoa"))]
+#[cfg(any(
+    feature = "wav",
+    feature = "vorbis",
+    feature = "flac",
+    feature = "opus",
+    feature = "qoa"
+))]
 mod clip_loader {
     use std::path::PathBuf;
     use std::sync::Arc;
@@ -101,7 +110,9 @@ mod clip_loader {
         let mut samples = Vec::new();
         let mut chunk = vec![0.0; DECODE_CHUNK_FRAMES * channel_count];
         loop {
-            let frames = decoder.decode(&mut chunk, DECODE_CHUNK_FRAMES);
+            let frames = decoder
+                .decode(&mut chunk, DECODE_CHUNK_FRAMES)
+                .map_err(|error| AssetError::Deserialize(error.to_string()))?;
             if frames == 0 {
                 break;
             }
@@ -124,5 +135,11 @@ mod clip_loader {
     }
 }
 
-#[cfg(any(feature = "flac", feature = "opus", feature = "qoa"))]
+#[cfg(any(
+    feature = "wav",
+    feature = "vorbis",
+    feature = "flac",
+    feature = "opus",
+    feature = "qoa"
+))]
 pub(crate) use clip_loader::load_clip;

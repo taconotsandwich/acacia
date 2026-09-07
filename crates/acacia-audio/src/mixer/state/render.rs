@@ -4,7 +4,7 @@ use crate::spatial::doppler::doppler_pitch;
 use crate::spatial::panning::{compute_pan_angle, constant_power_pan};
 use crate::voice::stream::StreamingReadStatus;
 
-mod resample;
+use crate::resample;
 use resample::{convert_source_format_into, streaming_input_frames, ResampleSpec};
 
 enum VoiceRenderResult {

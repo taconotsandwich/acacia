@@ -4,6 +4,7 @@
 //! drive a four-tap sign-sign LMS predictor whose state each frame restates,
 //! which is what makes a frame decodable on its own and a seek a frame index.
 
+use std::io::{Read, Seek, SeekFrom};
 use std::sync::Arc;
 
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
@@ -11,6 +12,7 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use crate::clip::AudioClip;
 use crate::error::AudioError;
 use crate::stream::decoder::AudioDecoder;
+use crate::stream::source::{StreamReader, StreamSource};
 use crate::stream::{decode_error, load_clip};
 use crate::AudioCodec;
 
@@ -91,15 +93,21 @@ pub(crate) fn frame_size(channels: usize, samples: usize) -> usize {
     FRAME_HEADER_LEN + channels * (LMS_STATE_LEN + SLICE_BYTES * samples.div_ceil(SLICE_LEN))
 }
 
-fn read_frame_header(bytes: &[u8], offset: usize) -> Result<FrameHeader, AudioError> {
-    let header = bytes
-        .get(offset..offset + FRAME_HEADER_LEN)
-        .ok_or_else(|| decode_error("QOA frame header is truncated"))?;
+fn read_frame_header(
+    reader: &mut StreamReader,
+    offset: usize,
+    length: u64,
+) -> Result<FrameHeader, AudioError> {
+    let mut header = [0u8; FRAME_HEADER_LEN];
+    reader
+        .seek(SeekFrom::Start(offset as u64))
+        .and_then(|_| reader.read_exact(&mut header))
+        .map_err(|error| AudioError::Decode(format!("read QOA frame header: {error}")))?;
     let channels = u16::from(header[0]);
     let sample_rate = u32::from_be_bytes([0, header[1], header[2], header[3]]);
     let samples = usize::from(u16::from_be_bytes([header[4], header[5]]));
     let size = usize::from(u16::from_be_bytes([header[6], header[7]]));
-    if channels == 0 || sample_rate == 0 {
+    if channels == 0 || channels > 8 || sample_rate == 0 {
         return Err(decode_error(
             "QOA frame header has no channels or sample rate",
         ));
@@ -112,7 +120,7 @@ fn read_frame_header(bytes: &[u8], offset: usize) -> Result<FrameHeader, AudioEr
             "QOA frame size does not match its sample count",
         ));
     }
-    if bytes.len() < offset + size {
+    if length < (offset + size) as u64 {
         return Err(decode_error("QOA frame is truncated"));
     }
     Ok(FrameHeader {
@@ -123,10 +131,10 @@ fn read_frame_header(bytes: &[u8], offset: usize) -> Result<FrameHeader, AudioEr
     })
 }
 
-/// Every frame header is checked up front, so `decode` can treat a parse
-/// failure as end of stream without ever panicking on the data.
+/// Validate frame offsets and format metadata without retaining the file data.
 fn validate_frames(
-    bytes: &[u8],
+    reader: &mut StreamReader,
+    length: u64,
     first: &FrameHeader,
     total_frames: usize,
     frame_bytes: usize,
@@ -134,7 +142,7 @@ fn validate_frames(
     let mut remaining = total_frames;
     let mut offset = FILE_HEADER_LEN;
     while remaining > 0 {
-        let header = read_frame_header(bytes, offset)?;
+        let header = read_frame_header(reader, offset, length)?;
         if header.channels != first.channels || header.sample_rate != first.sample_rate {
             return Err(decode_error(
                 "QOA frames change channel count or sample rate",
@@ -186,7 +194,9 @@ fn decode_slices(slices: &[u8], samples: usize, lms: &mut [Lms], pcm: &mut [f32]
 }
 
 pub struct QoaDecoder {
-    bytes: Arc<[u8]>,
+    reader: StreamReader,
+    length: u64,
+    encoded: Vec<u8>,
     sample_rate: u32,
     channels: u16,
     total_frames: u64,
@@ -201,7 +211,22 @@ pub struct QoaDecoder {
 
 impl QoaDecoder {
     pub fn new(bytes: &[u8]) -> Result<Self, AudioError> {
-        if bytes.len() < FILE_HEADER_LEN || &bytes[..4] != QOA_MAGIC {
+        Self::from_source(StreamSource::Bytes(Arc::from(bytes)))
+    }
+
+    pub fn from_source(source: StreamSource) -> Result<Self, AudioError> {
+        let mut reader = source.open()?;
+        let length = reader
+            .seek(SeekFrom::End(0))
+            .map_err(|error| AudioError::Decode(error.to_string()))?;
+        reader
+            .seek(SeekFrom::Start(0))
+            .map_err(|error| AudioError::Decode(error.to_string()))?;
+        let mut bytes = [0u8; FILE_HEADER_LEN];
+        reader
+            .read_exact(&mut bytes)
+            .map_err(|error| AudioError::Decode(error.to_string()))?;
+        if &bytes[..4] != QOA_MAGIC {
             return Err(decode_error("not a QOA file"));
         }
         let total = u32::from_be_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
@@ -211,12 +236,14 @@ impl QoaDecoder {
             ));
         }
         let total_frames = total as usize;
-        let first = read_frame_header(bytes, FILE_HEADER_LEN)?;
+        let first = read_frame_header(&mut reader, FILE_HEADER_LEN, length)?;
         let channels = usize::from(first.channels);
         let frame_bytes = frame_size(channels, FRAME_LEN);
-        validate_frames(bytes, &first, total_frames, frame_bytes)?;
+        validate_frames(&mut reader, length, &first, total_frames, frame_bytes)?;
         Ok(Self {
-            bytes: Arc::from(bytes),
+            reader,
+            length,
+            encoded: vec![0; frame_bytes],
             sample_rate: first.sample_rate,
             channels: first.channels,
             total_frames: u64::from(total),
@@ -230,45 +257,44 @@ impl QoaDecoder {
         })
     }
 
-    /// Decode file frame `index` into `pcm`; false past the last frame or on
-    /// data the constructor's validation did not cover.
-    fn decode_frame(&mut self, index: usize) -> bool {
+    /// Decode file frame `index` into `pcm`; false past the last frame.
+    fn decode_frame(&mut self, index: usize) -> Result<bool, AudioError> {
         if index >= self.frame_count {
-            return false;
+            return Ok(false);
         }
-        let bytes = Arc::clone(&self.bytes);
         let offset = FILE_HEADER_LEN + index * self.frame_bytes;
-        let Ok(header) = read_frame_header(&bytes, offset) else {
-            return false;
-        };
-        if header.channels != self.channels {
-            return false;
+        let header = read_frame_header(&mut self.reader, offset, self.length)?;
+        if header.channels != self.channels || header.sample_rate != self.sample_rate {
+            return Err(decode_error("QOA frame changes format"));
         }
-        let mut cursor = offset + FRAME_HEADER_LEN;
+        self.reader
+            .read_exact(&mut self.encoded[FRAME_HEADER_LEN..header.size])?;
+        let bytes = &self.encoded;
+        let mut cursor = FRAME_HEADER_LEN;
         for lms in &mut self.lms {
             read_lms(&bytes[cursor..cursor + LMS_STATE_LEN], lms);
             cursor += LMS_STATE_LEN;
         }
         decode_slices(
-            &bytes[cursor..offset + header.size],
+            &bytes[cursor..header.size],
             header.samples,
             &mut self.lms,
             &mut self.pcm,
         );
         self.pcm_start = 0;
         self.pcm_frames = header.samples;
-        true
+        Ok(true)
     }
 }
 
 impl AudioDecoder for QoaDecoder {
-    fn decode(&mut self, output: &mut [f32], max_frames: usize) -> usize {
+    fn decode(&mut self, output: &mut [f32], max_frames: usize) -> Result<usize, AudioError> {
         let channels = usize::from(self.channels);
         let wanted = max_frames.min(output.len() / channels);
         let mut written = 0;
         while written < wanted {
             if self.pcm_start == self.pcm_frames {
-                if !self.decode_frame(self.next_frame) {
+                if !self.decode_frame(self.next_frame)? {
                     break;
                 }
                 self.next_frame += 1;
@@ -281,7 +307,7 @@ impl AudioDecoder for QoaDecoder {
             self.pcm_start += frames;
             written += frames;
         }
-        written
+        Ok(written)
     }
 
     /// Frames are a fixed `FRAME_LEN` samples, so the target's frame index and
@@ -293,7 +319,7 @@ impl AudioDecoder for QoaDecoder {
         self.pcm_start = 0;
         self.pcm_frames = 0;
         if index < self.frame_count {
-            if !self.decode_frame(index) {
+            if !self.decode_frame(index)? {
                 return Err(decode_error("QOA frame could not be decoded"));
             }
             self.pcm_start = within;

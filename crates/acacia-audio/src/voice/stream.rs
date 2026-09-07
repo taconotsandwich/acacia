@@ -33,12 +33,23 @@ pub fn streaming_voice(
     sample_rate: u32,
     channels: u16,
 ) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
-    if sample_rate == 0 || channels == 0 {
+    let (producer, consumer) =
+        streaming_voice_with_latency(sample_rate, channels, STREAMING_VOICE_LATENCY_MS)?;
+    producer.prime();
+    Some((producer, consumer))
+}
+
+pub fn streaming_voice_with_latency(
+    sample_rate: u32,
+    channels: u16,
+    latency_ms: u32,
+) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
+    if sample_rate == 0 || channels == 0 || latency_ms == 0 {
         return None;
     }
 
     let capacity_frames_u64 = u64::from(sample_rate)
-        .checked_mul(u64::from(STREAMING_VOICE_LATENCY_MS))?
+        .checked_mul(u64::from(latency_ms))?
         .checked_add(999)?
         / 1_000;
     let capacity_frames = usize::try_from(capacity_frames_u64.max(1)).ok()?;
@@ -63,6 +74,7 @@ pub fn streaming_voice(
         underrun_frames: AtomicU64::new(0),
         consumer_claimed: AtomicBool::new(false),
         consumer_active: AtomicBool::new(false),
+        primed: AtomicBool::new(false),
     });
 
     Some((
@@ -92,6 +104,7 @@ struct StreamingVoiceRing {
     underrun_frames: AtomicU64,
     consumer_claimed: AtomicBool,
     consumer_active: AtomicBool,
+    primed: AtomicBool,
 }
 
 // SAFETY: The unique producer writes only frames that the released read cursor
@@ -138,6 +151,14 @@ pub struct StreamingVoiceProducer {
 }
 
 impl StreamingVoiceProducer {
+    pub(crate) fn prime(&self) {
+        self.ring.primed.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn consumer_released(&self) -> bool {
+        !self.ring.consumer_active.load(Ordering::Acquire) && Arc::strong_count(&self.ring) == 1
+    }
+
     /// Writes as many complete interleaved frames as the fixed ring can hold.
     /// The return value is a frame count; an incomplete trailing frame is not
     /// written.
@@ -174,6 +195,9 @@ impl StreamingVoiceProducer {
         self.ring
             .write_position
             .store(self.write_position, Ordering::Release);
+        if self.buffered_frames() >= self.ring.capacity_frames.div_ceil(4) {
+            self.prime();
+        }
         frames_to_write
     }
 
@@ -232,6 +256,7 @@ impl StreamingVoiceProducer {
         self.ring
             .ended_generation
             .store(self.generation, Ordering::Release);
+        self.prime();
     }
 
     /// Returns cumulative missing source frames that the consumer replaced

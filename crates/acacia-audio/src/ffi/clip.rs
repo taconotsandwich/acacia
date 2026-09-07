@@ -6,13 +6,6 @@ use acacia_scripting_core::StatusCode;
 
 use crate::AudioClip;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StreamingDecodeMode {
-    DecodeOnPlay,
-}
-
-pub const STREAMING_DECODE_MODE: StreamingDecodeMode = StreamingDecodeMode::DecodeOnPlay;
-
 pub(crate) fn resolve_audio_clip_handle(handle: u64) -> Result<Arc<AudioClip>, StatusCode> {
     if handle == 0 {
         set_last_error("audio asset handle is empty");

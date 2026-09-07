@@ -10,6 +10,9 @@ impl StreamingVoiceSource {
     }
 
     pub(crate) fn synchronize_resample_generation(&mut self) -> Option<bool> {
+        if !self.ring.primed.load(Ordering::Acquire) {
+            return None;
+        }
         let control_before = self.ring.control.load(Ordering::Acquire);
         if control_before & CONTROL_FLAGS != 0 {
             return None;
@@ -106,7 +109,12 @@ impl StreamingVoiceSource {
         src_rate: u32,
         dst_rate: u32,
     ) {
-        if self.input_ended || missing_output_frames == 0 || src_rate == 0 || dst_rate == 0 {
+        if !self.ring.primed.load(Ordering::Acquire)
+            || self.input_ended
+            || missing_output_frames == 0
+            || src_rate == 0
+            || dst_rate == 0
+        {
             return;
         }
         let missing_source_frames =
@@ -146,6 +154,10 @@ impl StreamingVoiceSource {
         after_first_frame: impl FnOnce(),
     ) -> StreamingRead {
         output.fill(0.0);
+
+        if !self.ring.primed.load(Ordering::Acquire) {
+            return StreamingRead::flushed(false);
+        }
 
         let channels = usize::from(self.ring.channels);
         let stored_frames = (output.len() / channels).min(requested_frames);

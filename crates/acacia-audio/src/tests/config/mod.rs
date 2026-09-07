@@ -47,6 +47,8 @@ fn serde_round_trip() {
         physical_voices: 32,
         virtual_voices: 256,
         command_queue_capacity: 128,
+        stream_ring_ms: 750,
+        max_stream_voices: 8,
         speed_of_sound: 340.0,
         buses: vec![BusConfig {
             name: "Master".into(),

@@ -36,6 +36,8 @@ pub struct AudioConfig {
     pub physical_voices: u32,
     pub virtual_voices: u32,
     pub command_queue_capacity: usize,
+    pub stream_ring_ms: u32,
+    pub max_stream_voices: u32,
     pub speed_of_sound: f32,
     pub buses: Vec<BusConfig>,
 }
@@ -48,6 +50,8 @@ impl Default for AudioConfig {
             physical_voices: 64,
             virtual_voices: 512,
             command_queue_capacity: 4096,
+            stream_ring_ms: 1500,
+            max_stream_voices: 16,
             speed_of_sound: 343.0,
             buses: vec![
                 BusConfig {
@@ -80,6 +84,8 @@ struct AudioConfigTable {
     physical_voices: u32,
     virtual_voices: u32,
     command_queue_capacity: usize,
+    stream_ring_ms: u32,
+    max_stream_voices: u32,
     #[serde(deserialize_with = "deserialize_finite_float")]
     speed_of_sound: f32,
     buses: Vec<BusConfig>,
@@ -94,6 +100,8 @@ impl Default for AudioConfigTable {
             physical_voices: config.physical_voices,
             virtual_voices: config.virtual_voices,
             command_queue_capacity: config.command_queue_capacity,
+            stream_ring_ms: config.stream_ring_ms,
+            max_stream_voices: config.max_stream_voices,
             speed_of_sound: config.speed_of_sound,
             buses: config.buses,
         }
@@ -108,6 +116,8 @@ impl From<AudioConfigTable> for AudioConfig {
             physical_voices: table.physical_voices,
             virtual_voices: table.virtual_voices,
             command_queue_capacity: table.command_queue_capacity,
+            stream_ring_ms: table.stream_ring_ms,
+            max_stream_voices: table.max_stream_voices,
             speed_of_sound: table.speed_of_sound,
             buses: table.buses,
         }
@@ -122,6 +132,8 @@ impl From<&AudioConfig> for AudioConfigTable {
             physical_voices: config.physical_voices,
             virtual_voices: config.virtual_voices,
             command_queue_capacity: config.command_queue_capacity,
+            stream_ring_ms: config.stream_ring_ms,
+            max_stream_voices: config.max_stream_voices,
             speed_of_sound: config.speed_of_sound,
             buses: config.buses.clone(),
         }
@@ -177,6 +189,17 @@ impl AudioConfig {
                 field: "virtual_voices".to_string(),
                 message: "must be greater than or equal to physical_voices".to_string(),
             });
+        }
+        for (field, value, maximum) in [
+            ("stream_ring_ms", self.stream_ring_ms, 10_000),
+            ("max_stream_voices", self.max_stream_voices, 256),
+        ] {
+            if value == 0 || value > maximum {
+                return Err(SettingsError::InvalidValue {
+                    field: field.into(),
+                    message: format!("must be in the range 1..={maximum}"),
+                });
+            }
         }
         if self.command_queue_capacity == 0 {
             return Err(SettingsError::InvalidValue {
@@ -302,6 +325,22 @@ impl AuthoringSettingsProvider for AudioConfig {
                 SettingsSection {
                     title: "Voices".to_string(),
                     fields: vec![
+                        SettingsFieldDef {
+                            key: "stream_ring_ms".into(),
+                            label: "Stream Buffer (ms)".into(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some("Per-stream PCM buffering budget in milliseconds".into()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "max_stream_voices".into(),
+                            label: "Streaming Voices".into(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some("Maximum simultaneous clip streams".into()),
+                            range: None,
+                            variants: None,
+                        },
                         SettingsFieldDef {
                             key: "physical_voices".to_string(),
                             label: "Physical Voices".to_string(),
