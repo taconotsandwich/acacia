@@ -1,6 +1,17 @@
 namespace Acacia.Engine.UI;
 public sealed partial class UiPresentation
 {
+    public bool TryFocusCollectionItem(UiElementId view, UiCollectionKey key, string localId, out UiElementId element)
+    {
+        ArgumentNullException.ThrowIfNull(localId);
+        var answer = Call(UiAbi.UiPresentationCommand.TryFocusCollectionItem, UiAbi.UiCommandCollectionFocus.Size, (b, a) => {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandCollectionFocus.element, view);
+            b.Key(a, UiAbi.UiCommandCollectionFocus.key, key);
+            b.Text(a, UiAbi.UiCommandCollectionFocus.local_id, localId);
+        });
+        element = answer.Element.GetValueOrDefault();
+        return answer.Success;
+    }
     public bool TryGetCollectionCount(UiCollectionId collection, out long count)
     {
         var document = Document;

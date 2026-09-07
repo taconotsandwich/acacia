@@ -35,6 +35,10 @@ impl UiMessage<'_> {
         match command {
             C::TryGetTreeExpanded(a) => self.key(a.key)?,
             C::TrySetTreeExpanded(a) => self.key(a.key)?,
+            C::TryFocusCollectionItem(a) => {
+                self.key(a.key)?;
+                self.string(a.local_id)?;
+            }
             C::TrySetText(a) => {
                 self.string(a.text)?;
             }

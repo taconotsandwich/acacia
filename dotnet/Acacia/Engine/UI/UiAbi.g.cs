@@ -1175,6 +1175,15 @@ internal static class UiAbi
         internal const int @window_x = 16;
         internal const int @window_y = 20;
     }
+    internal static class UiCommandCollectionFocus
+    {
+        internal const int Size = 56;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @key = 24;
+        internal const int @local_id = 48;
+    }
     internal static class UiCommandTreeKey
     {
         internal const int Size = 48;
@@ -1237,6 +1246,7 @@ internal static class UiAbi
         internal const uint ResolveState = 38;
         internal const uint TryGetTreeExpanded = 39;
         internal const uint TrySetTreeExpanded = 40;
+        internal const uint TryFocusCollectionItem = 41;
     }
     internal static class UiPresentationCommand
     {
@@ -1284,6 +1294,7 @@ internal static class UiAbi
         internal const uint ResolveState = 38;
         internal const uint TryGetTreeExpanded = 39;
         internal const uint TrySetTreeExpanded = 40;
+        internal const uint TryFocusCollectionItem = 41;
     }
     internal static class UiCommandError
     {

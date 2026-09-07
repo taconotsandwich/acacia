@@ -25,6 +25,8 @@ public sealed partial class UiPresentation
     private readonly EntityRef _canvas;
     internal UiPresentation(EntityRef canvas) { _canvas = canvas; }
 
+    public UiCommandError? LastCommandError { get; private set; }
+
     private unsafe UiWire.Result Call(uint kind, int argumentBytes, Action<UiMessageBuilder, byte[]> write)
     {
         EntityGuards.EnsureAlive(_canvas.Inner);
@@ -40,7 +42,12 @@ public sealed partial class UiPresentation
             StatusCode status = NativeMethods.acacia_ui_presentation_execute((nint)bytes, input.Length, (nint)(&result), (nint)(&length));
             if (status != StatusCode.Ok) throw new InvalidOperationException(NativeErrors.Describe("Failed to execute UI presentation command", status));
         }
-        try { return UiWire.DecodeResult(new ReadOnlySpan<byte>((void*)result, length)); }
+        try
+        {
+            var answer = UiWire.DecodeResult(new ReadOnlySpan<byte>((void*)result, length));
+            LastCommandError = answer.Error;
+            return answer;
+        }
         finally { NativeMethods.acacia_ui_presentation_result_release(result, length); }
     }
 
