@@ -174,6 +174,13 @@ impl MixerEngine {
                     voice.pan = sanitize_pan(pan);
                 }
             }
+            AudioCommand::SetVoicePosition { voice_id, position } => {
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    let spatial = voice.spatial.get_or_insert_with(SpatialParams::default);
+                    spatial.position = position;
+                    spatial.velocity = glam::Vec3::ZERO;
+                }
+            }
             AudioCommand::SetVoiceSpatial { voice_id, spatial } => {
                 let replaced = if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.spatial.replace(spatial)

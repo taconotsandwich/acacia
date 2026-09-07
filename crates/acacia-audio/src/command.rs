@@ -130,6 +130,10 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         spatial: SpatialParams,
     },
+    SetVoicePosition {
+        voice_id: VoiceId,
+        position: Vec3,
+    },
     UpdateVoice {
         voice_id: VoiceId,
         volume: f32,

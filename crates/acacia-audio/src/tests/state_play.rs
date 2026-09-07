@@ -1,5 +1,73 @@
 use super::*;
 
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callback_allocations() {
+    for start_at in [None, Some(1)] {
+        let config = crate::AudioConfig::default();
+        let (sender, receiver) = crossbeam_channel::bounded(8);
+        let mut audio = AudioState::new(sender, &config);
+        let mut mixer = crate::MixerEngine::new_from_config(&config);
+        let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
+        let cone = crate::DirectionalCone {
+            inner_angle: 30.0,
+            outer_angle: 90.0,
+            outer_gain: 0.2,
+            ..Default::default()
+        };
+        let occlusion = crate::OcclusionParams {
+            occlusion: 0.7,
+            obstruction: 0.3,
+        };
+        let attenuation = crate::Attenuation {
+            min_distance: 2.0,
+            max_distance: 20.0,
+            model: crate::AttenuationModel::Custom {
+                curve: vec![(0.0, 1.0), (1.0, 0.0)],
+            },
+        };
+        let voice = audio
+            .play(
+                &clip,
+                &PlayOptions {
+                    placement: Some(Placement::At3D(Vec3::Z)),
+                    cone: Some(cone),
+                    occlusion,
+                    attenuation: Some(attenuation.clone()),
+                    start_at,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        mixer.apply_command(receiver.recv().unwrap()).unwrap();
+        audio
+            .set_placement(voice, Placement::At3D(Vec3::X))
+            .unwrap();
+        let command = receiver.recv().unwrap();
+        let operations = crate::test_allocation::measure_memory_operations(|| {
+            mixer.apply_command(command).unwrap();
+            mixer.advance_clock(1);
+            mixer.dispatch_scheduled();
+        });
+        assert_eq!(operations.allocations, 0);
+        assert_eq!(operations.deallocations, 0);
+        let spatial = mixer
+            .active_voices
+            .iter()
+            .next()
+            .unwrap()
+            .spatial
+            .as_ref()
+            .unwrap();
+        assert_eq!(spatial.position, Vec3::X);
+        assert_eq!(spatial.cone, Some(cone));
+        assert_eq!(spatial.occlusion, occlusion);
+        assert_eq!(spatial.min_distance, attenuation.min_distance);
+        assert_eq!(spatial.max_distance, attenuation.max_distance);
+        assert_eq!(spatial.attenuation_model, attenuation.model);
+    }
+}
+
 #[test]
 fn fade_factories_keep_the_requested_shape() {
     assert_eq!(Fade::ease_in(0.5).shape, crate::FadeShape::EaseIn);
