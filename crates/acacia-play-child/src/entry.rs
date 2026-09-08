@@ -49,6 +49,9 @@ where
 {
     match Command::parse(args).map_err(|error| error.to_string())? {
         Command::Serve => serve_stdio(backend),
+        Command::EmitEditorDeclarations(path) => {
+            emit::emit_editor_declarations(&path).map_err(|error| error.to_string())
+        }
         Command::EmitScriptManifests(path) => {
             emit::emit_script_manifests(&path).map_err(|error| error.to_string())
         }

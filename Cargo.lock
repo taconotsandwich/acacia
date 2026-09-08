@@ -695,6 +695,7 @@ dependencies = [
  "acacia-navigation3d",
  "acacia-node",
  "acacia-physics2d-rapier",
+ "acacia-play-child",
  "acacia-post",
  "acacia-profiler",
  "acacia-project",
@@ -704,6 +705,7 @@ dependencies = [
  "acacia-rhi-wgpu",
  "acacia-runtime",
  "acacia-script-cs",
+ "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-scripting-build",
  "acacia-shader",
@@ -2038,6 +2040,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror 2.0.20",
 ]
 
 [[package]]

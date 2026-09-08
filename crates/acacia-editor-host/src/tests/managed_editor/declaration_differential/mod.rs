@@ -49,9 +49,7 @@ fn declaration_differential_the_two_producers_emit_equivalent_declarations() {
     assert_one_declaration_of_each_kind(&added);
 
     let managed_json = serde_json::to_string(&added).expect("encode the managed fixture subset");
-    let rust_json = LinkedRustDeclarationProducer
-        .startup_declarations_json()
-        .expect("encode the linked Rust plugin document");
+    let rust_json = rust_fixture::document_json();
 
     println!("csharp: {managed_json}");
     println!("rust:   {rust_json}");

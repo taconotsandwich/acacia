@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::{ArgError, Command, EMIT_SCRIPT_MANIFESTS};
+use crate::{ArgError, Command, EMIT_EDITOR_DECLARATIONS, EMIT_SCRIPT_MANIFESTS};
 
 /// The contract the editor's IPC backend spawns the child under: no arguments,
 /// every capability reached through the protocol.
@@ -19,6 +19,28 @@ fn the_emit_option_carries_the_document_path() {
         Ok(Command::EmitScriptManifests(PathBuf::from(
             "manifests/scripts.json"
         )))
+    );
+}
+
+#[test]
+fn editor_declaration_emission_requires_exactly_one_path() {
+    assert_eq!(
+        Command::parse([EMIT_EDITOR_DECLARATIONS, "editor-declarations.json"]),
+        Ok(Command::EmitEditorDeclarations(PathBuf::from(
+            "editor-declarations.json"
+        )))
+    );
+    assert_eq!(
+        Command::parse([EMIT_EDITOR_DECLARATIONS]),
+        Err(ArgError::MissingPath)
+    );
+    assert_eq!(
+        Command::parse([
+            EMIT_EDITOR_DECLARATIONS,
+            "editor-declarations.json",
+            "extra"
+        ]),
+        Err(ArgError::Unexpected(OsString::from("extra")))
     );
 }
 

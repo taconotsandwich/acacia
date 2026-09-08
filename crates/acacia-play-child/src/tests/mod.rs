@@ -6,6 +6,7 @@
 //! play backend, exactly as the code they cover does.
 
 mod cli;
+mod editor_declarations;
 mod emit;
 
 #[cfg(feature = "play-backend")]

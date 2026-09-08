@@ -12,6 +12,7 @@ const IMAGE_NAME: &str = "acacia-project-play";
 pub struct ProjectPlayImage {
     pub executable: PathBuf,
     pub manifest: PathBuf,
+    pub editor_declarations: PathBuf,
     pub project_root: PathBuf,
     pub script_crates: Vec<PathBuf>,
 }
@@ -45,13 +46,20 @@ impl ProjectPlayImage {
             .manifest
             .canonicalize()
             .map_err(|error| error.to_string())?;
+        image.editor_declarations = image
+            .editor_declarations
+            .canonicalize()
+            .map_err(|error| error.to_string())?;
         if image.project_root != project_root
             || image.script_crates != expected
             || !image.executable.starts_with(&owned)
             || !image.manifest.starts_with(&owned)
+            || !image.editor_declarations.starts_with(&owned)
             || image.executable.parent() != image.manifest.parent()
+            || image.executable.parent() != image.editor_declarations.parent()
             || !image.executable.is_file()
             || !image.manifest.is_file()
+            || !image.editor_declarations.is_file()
         {
             return Err("project Play image is missing or belongs to a different project; rebuild native scripts".to_owned());
         }
@@ -160,8 +168,63 @@ impl PlayImageBuild {
             return Err("published project Play executable does not match its build".to_owned());
         }
         let manifest = directory.join("scripts.json");
-        let mut command = Command::new(&executable);
-        command.arg("--emit-script-manifests").arg(&manifest);
+        let pending_manifest = directory.join("scripts.pending");
+        Self::emit_metadata(&executable, "--emit-script-manifests", &pending_manifest)?;
+        let bytes = std::fs::read(&pending_manifest)
+            .map_err(|error| format!("read project Play metadata: {error}"))?;
+        serde_json::from_slice::<acacia_script_manifest::ScriptManifestJson>(&bytes)
+            .map_err(|error| format!("invalid project Play metadata: {error}"))?;
+        let editor_declarations = directory.join("editor-declarations.json");
+        let pending_declarations = directory.join("editor-declarations.pending");
+        Self::emit_metadata(
+            &executable,
+            "--emit-editor-declarations",
+            &pending_declarations,
+        )?;
+        let json = std::fs::read_to_string(&pending_declarations)
+            .map_err(|error| format!("read project editor declarations: {error}"))?;
+        acacia_script_manifest::editor::parse_declarations(&json)
+            .map_err(|error| format!("invalid project editor declarations: {error}"))?;
+        for (pending, published) in [
+            (&pending_manifest, &manifest),
+            (&pending_declarations, &editor_declarations),
+        ] {
+            if published.exists()
+                && std::fs::read(pending).map_err(|error| error.to_string())?
+                    != std::fs::read(published).map_err(|error| error.to_string())?
+            {
+                return Err("project Play metadata changed without a new executable".to_owned());
+            }
+        }
+        std::fs::rename(pending_manifest, &manifest).map_err(|error| error.to_string())?;
+        std::fs::rename(pending_declarations, &editor_declarations)
+            .map_err(|error| error.to_string())?;
+        let image = ProjectPlayImage {
+            executable,
+            manifest,
+            editor_declarations,
+            project_root: self.project_root.clone(),
+            script_crates: self.script_crates.clone(),
+        };
+        if self.server {
+            return Ok(image);
+        }
+        let bytes = serde_json::to_vec(&image).map_err(|error| error.to_string())?;
+        let pending = self.root.join("current.pending");
+        std::fs::write(&pending, bytes).map_err(|error| error.to_string())?;
+        std::fs::rename(pending, self.root.join("current.json"))
+            .map_err(|error| error.to_string())?;
+        Ok(image)
+    }
+
+    fn emit_metadata(executable: &Path, option: &str, destination: &Path) -> Result<(), String> {
+        match std::fs::remove_file(destination) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
+        }
+        let mut command = Command::new(executable);
+        command.arg(option).arg(destination);
         let started = std::time::Instant::now();
         let output = super::runtime_build::run_cancellable_cargo_build(
             "project Play metadata",
@@ -175,25 +238,7 @@ impl PlayImageBuild {
                 String::from_utf8_lossy(&output.stderr)
             ));
         }
-        let bytes = std::fs::read(&manifest)
-            .map_err(|error| format!("read project Play metadata: {error}"))?;
-        serde_json::from_slice::<acacia_script_manifest::ScriptManifestJson>(&bytes)
-            .map_err(|error| format!("invalid project Play metadata: {error}"))?;
-        let image = ProjectPlayImage {
-            executable,
-            manifest,
-            project_root: self.project_root.clone(),
-            script_crates: self.script_crates.clone(),
-        };
-        if self.server {
-            return Ok(image);
-        }
-        let bytes = serde_json::to_vec(&image).map_err(|error| error.to_string())?;
-        let pending = self.root.join("current.pending");
-        std::fs::write(&pending, bytes).map_err(|error| error.to_string())?;
-        std::fs::rename(pending, self.root.join("current.json"))
-            .map_err(|error| error.to_string())?;
-        Ok(image)
+        Ok(())
     }
 }
 

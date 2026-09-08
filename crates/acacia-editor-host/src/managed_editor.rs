@@ -22,7 +22,7 @@ pub use declarations::{
 };
 
 pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
-pub use rust_producer::LinkedRustDeclarationProducer;
+pub use rust_producer::RustDeclarationProducer;
 
 use bootstrap::{resolve_callback, StartupShutdownFn, StartupStringFn};
 use paths::resolve_dotnet_dir;
@@ -81,12 +81,10 @@ pub enum ManagedEditorLoadError {
     InvalidBuffer,
     #[error("managed editor bootstrap returned non-UTF8 JSON: {0}")]
     Utf8(#[from] std::str::Utf8Error),
-    #[error("managed editor declaration JSON was invalid: {0}")]
-    Json(#[from] serde_json::Error),
-    #[error("managed editor declaration '{id}' has unsupported node dimension '{dimension}'")]
-    UnsupportedDimension { id: String, dimension: String },
-    #[error("managed editor window '{id}' has unsupported dock area '{area}'")]
-    UnsupportedDockArea { id: String, area: String },
+    #[error(transparent)]
+    Declaration(#[from] acacia_script_manifest::editor::DeclarationError),
+    #[error("project editor declarations could not be loaded: {0}")]
+    Project(String),
     #[error(transparent)]
     Scripting(#[from] acacia_script_cs::hosting::runtime::ScriptingError),
 }

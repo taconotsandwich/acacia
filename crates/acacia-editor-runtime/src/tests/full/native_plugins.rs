@@ -149,8 +149,11 @@ fn published_document(project: &Path, crate_dir: &Path) -> std::path::PathBuf {
     let executable = image_dir.join("play-fixture");
     std::fs::write(&executable, "metadata-only fixture").unwrap();
     let manifest = image_dir.join("scripts.json");
+    let editor_declarations = image_dir.join("editor-declarations.json");
+    std::fs::write(&editor_declarations, "{}").unwrap();
     let image = ProjectPlayImage {
         executable,
+        editor_declarations,
         manifest: manifest.clone(),
         project_root: project,
         script_crates: vec![crate_dir.canonicalize().unwrap()],

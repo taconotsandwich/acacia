@@ -34,6 +34,24 @@ fn the_emit_option_emits_and_does_not_serve() {
 }
 
 #[test]
+fn editor_declarations_are_exported_without_starting_play() {
+    let dir = tempfile::tempdir().unwrap();
+    let artifact = dir.path().join("editor-declarations.json");
+    let mut backend = RecordingBackend::default();
+    execute(
+        [
+            OsString::from(crate::EMIT_EDITOR_DECLARATIONS),
+            artifact.clone().into_os_string(),
+        ],
+        &mut backend,
+    )
+    .unwrap();
+    let json = std::fs::read_to_string(artifact).unwrap();
+    acacia_script_manifest::editor::parse_declarations(&json).unwrap();
+    assert!(backend.calls.is_empty());
+}
+
+#[test]
 fn a_rejected_command_line_fails_without_touching_the_backend() {
     let mut backend = RecordingBackend::default();
 

@@ -82,7 +82,7 @@ pub(super) fn coreclr_startup_declarations(
     };
     unsafe { free() };
 
-    parse_declarations(&json)
+    Ok(parse_declarations(&json)?)
 }
 
 pub(super) fn resolve_callback<T>(

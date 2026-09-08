@@ -14,7 +14,7 @@ fn fixture() -> (tempfile::TempDir, PlayImageBuild) {
 }
 
 fn emitter(build: &PlayImageBuild, body: &str) {
-    std::fs::write(&build.binary, format!("#!/bin/sh\n{body}\n")).unwrap();
+    std::fs::write(&build.binary, format!("#!/bin/sh\nif [ \"$1\" = --emit-editor-declarations ]; then printf '%s' '{{}}' > \"$2\"; exit 0; fi\n{body}\n")).unwrap();
     std::fs::set_permissions(&build.binary, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
@@ -79,4 +79,50 @@ fn server_metadata_does_not_replace_the_client_play_image() {
         ProjectPlayImage::load(temp.path()).unwrap().executable,
         client.executable
     );
+}
+
+#[test]
+fn failed_reexport_of_the_same_executable_preserves_both_current_documents() {
+    let (temp, build) = fixture();
+    let state = temp.path().join("export-state");
+    std::fs::write(&state, "valid").unwrap();
+    let source = format!(
+        r##"#!/bin/sh
+if [ "$1" = --emit-script-manifests ]; then
+    printf '%s' '{{"schema":1,"abi_revision":1,"scripts":[],"data":[]}}' > "$2"
+    exit 0
+fi
+case "$(cat {state:?})" in
+    valid) printf '%s' '{{}}' > "$2" ;;
+    invalid) printf '%s' 'invalid json' > "$2" ;;
+    bad-dimension) printf '%s' '{{"nodeCreations":[{{"id":"bad","menuPath":"Create/Bad","displayName":"Bad","dimension":"4d","iconId":"","order":0,"placement":"none"}}]}}' > "$2" ;;
+    failure) exit 2 ;;
+    skip) exit 0 ;;
+esac
+"##,
+        state = state.to_str().unwrap(),
+    );
+    std::fs::write(&build.binary, source).unwrap();
+    std::fs::set_permissions(&build.binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let first = build.publish().unwrap();
+    let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
+    let scripts = std::fs::read(&first.manifest).unwrap();
+    let declarations = std::fs::read(&first.editor_declarations).unwrap();
+    for state_value in ["invalid", "skip", "failure", "bad-dimension"] {
+        std::fs::write(&state, state_value).unwrap();
+        assert!(build.publish().is_err(), "{state_value}");
+        assert_eq!(
+            std::fs::read(build.root.join("current.json")).unwrap(),
+            descriptor
+        );
+        assert_eq!(std::fs::read(&first.manifest).unwrap(), scripts);
+        assert_eq!(
+            std::fs::read(&first.editor_declarations).unwrap(),
+            declarations
+        );
+        assert_eq!(
+            ProjectPlayImage::load(temp.path()).unwrap().executable,
+            first.executable
+        );
+    }
 }

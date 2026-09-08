@@ -127,16 +127,17 @@ fn node_create_entry_supported(
     entry: &managed_editor::NodeCreationDeclaration,
     manifest: &acacia_api_manifest::DescriptorManifest,
 ) -> bool {
-    let supports_dimension = match entry.dimension_kind() {
-        Some(acacia_editor::state::NodeDimension::General) => true,
-        Some(acacia_editor::state::NodeDimension::D2) => {
-            manifest_has_component(manifest, "LocalTransform2D")
-        }
-        Some(acacia_editor::state::NodeDimension::D3) => {
-            manifest_has_component(manifest, "LocalTransform3D")
-        }
-        None => false,
-    };
+    let supports_dimension =
+        match acacia_editor::state::NodeDimension::from_serialized_key(&entry.dimension) {
+            Some(acacia_editor::state::NodeDimension::General) => true,
+            Some(acacia_editor::state::NodeDimension::D2) => {
+                manifest_has_component(manifest, "LocalTransform2D")
+            }
+            Some(acacia_editor::state::NodeDimension::D3) => {
+                manifest_has_component(manifest, "LocalTransform3D")
+            }
+            None => false,
+        };
     supports_dimension
         && entry
             .component_names()

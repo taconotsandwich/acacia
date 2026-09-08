@@ -85,8 +85,7 @@ fn sorted_document(document: &ManagedEditorDeclarations) -> ManagedEditorDeclara
 /// how a declaration is projected has to re-accept this file to land.
 #[test]
 fn the_rust_plugin_declaration_surface_is_pinned() {
-    let producer: &dyn DeclarationProducer = &LinkedRustDeclarationProducer;
-    let document = sorted_document(&producer.startup_declarations(None).unwrap());
+    let document = sorted_document(&rust_fixture::declarations());
 
     assert_declaration_snapshot("rust_plugin_declaration_contract", &document);
 }

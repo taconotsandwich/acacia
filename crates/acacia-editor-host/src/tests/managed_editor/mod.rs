@@ -3,6 +3,8 @@ use declarations::{parse_declarations, validate_declarations};
 
 mod contract_snapshot;
 mod declaration_differential;
+mod rust_fixture;
+mod rust_producer;
 
 #[test]
 fn parses_managed_node_declarations() {
@@ -33,7 +35,7 @@ fn parses_managed_node_declarations() {
     validate_declarations(&declarations).unwrap();
     let creation = declarations.node_creations.first().unwrap();
     assert_eq!(
-        creation.dimension_kind(),
+        acacia_editor::state::NodeDimension::from_serialized_key(&creation.dimension),
         Some(acacia_editor::state::NodeDimension::D2)
     );
     assert_eq!(creation.menu_title(), "Camera2D");
@@ -68,14 +70,14 @@ fn rejects_unknown_node_dimension() {
 
     assert!(matches!(
         validate_declarations(&declarations),
-        Err(ManagedEditorLoadError::UnsupportedDimension { .. })
+        Err(acacia_script_manifest::editor::DeclarationError::UnsupportedDimension { .. })
     ));
 }
 
 #[test]
 fn declarations_and_bootstrap_are_split_from_managed_editor_root() {
     let root_src = include_str!("../../managed_editor.rs");
-    let declarations_src = include_str!("../../managed_editor/declarations.rs");
+    let declarations_src = include_str!("../../../../acacia-script-manifest/src/editor.rs");
     let bootstrap_src = include_str!("../../managed_editor/bootstrap.rs");
 
     assert!(
@@ -173,7 +175,7 @@ impl DeclarationProducer for FixedJsonProducer {
         &self,
         _extra_plugin_assembly: Option<&Path>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-        parse_declarations(self.0)
+        Ok(parse_declarations(self.0)?)
     }
 }
 
@@ -188,7 +190,9 @@ fn a_producer_yields_the_same_declarations_as_the_direct_parse() {
     assert_eq!(produced.windows.len(), 1);
     assert_eq!(produced.commands.len(), 1);
     assert_eq!(
-        produced.node_creations.first().unwrap().dimension_kind(),
+        acacia_editor::state::NodeDimension::from_serialized_key(
+            &produced.node_creations.first().unwrap().dimension
+        ),
         Some(acacia_editor::state::NodeDimension::D2)
     );
     assert_eq!(produced.loaded_plugin_assemblies, vec!["Acacia.Editor"]);

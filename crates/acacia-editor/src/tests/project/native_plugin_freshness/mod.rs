@@ -112,11 +112,14 @@ fn rust_script_freshness_uses_the_published_project_image() {
     let root = image_root(&project);
     let executable = root.join("images/fixture/project-play");
     let metadata = root.join("images/fixture/scripts.json");
+    let editor_declarations = root.join("images/fixture/editor-declarations.json");
     write_at(&executable, "fixture", epoch(20));
     write_at(&metadata, "{}", epoch(20));
+    write_at(&editor_declarations, "{}", epoch(20));
     let image = ProjectPlayImage {
         executable,
         manifest: metadata,
+        editor_declarations,
         project_root: project.clone(),
         script_crates: vec![plugin_dir(&project).canonicalize().unwrap()],
     };
