@@ -140,6 +140,7 @@ impl ImportPipeline {
         reporter: &mut ImportBatchProgressReporter<'_>,
     ) -> Result<ImportBatchPlan, ImportFailure> {
         let files = self.discover_importable_files()?;
+        self.prune_deleted_sources()?;
         let source_keys = files
             .iter()
             .map(|path| {

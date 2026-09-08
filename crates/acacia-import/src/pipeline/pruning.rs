@@ -1,0 +1,45 @@
+use std::path::Path;
+
+use acacia_asset::AssetRegistryError;
+use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
+
+use super::failure::{source_failure, FailingSource};
+use super::ImportPipeline;
+
+impl ImportPipeline {
+    // Only a full successful discovery authorizes reconciliation. A disabled
+    // importer, a hidden source, or an unselected file is not a deletion.
+    pub(super) fn prune_deleted_sources(&mut self) -> Result<(), ImportFailure> {
+        let mut deleted = Vec::new();
+        for entry in self.registry.all_entries() {
+            let key = entry.key();
+            if key.scheme() != "project"
+                || key.fragment().is_some()
+                || !Path::new(key.path_without_scheme()).starts_with("assets")
+            {
+                continue;
+            }
+            let path = self.project_root.join(key.path_without_scheme());
+            match path.symlink_metadata() {
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    deleted.push((entry.id(), key.clone()));
+                }
+                Err(error) => {
+                    return Err(source_failure(
+                        FailingSource::at(&path),
+                        &self.target,
+                        ImportFailurePhase::Preparation,
+                        ImportFailureKind::Io,
+                        AssetRegistryError::Io(error),
+                    ));
+                }
+            }
+        }
+        for (id, key) in deleted {
+            self.registry.remove_source_or_subasset(id);
+            self.manifest.remove_source(&key);
+        }
+        Ok(())
+    }
+}

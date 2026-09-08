@@ -28,6 +28,8 @@ mod paths;
 mod planning;
 #[path = "pipeline/progress.rs"]
 mod progress;
+#[path = "pipeline/pruning.rs"]
+mod pruning;
 #[path = "pipeline/publication.rs"]
 mod publication;
 #[path = "pipeline/published_graph.rs"]

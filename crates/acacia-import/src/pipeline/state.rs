@@ -39,6 +39,17 @@ impl ImportPipeline {
             .write
             .take()
             .expect("ensure_write installs a project import transaction");
+        let deleted_sources = write
+            .registry()
+            .all_entries()
+            .iter()
+            .filter(|entry| entry.key().fragment().is_none())
+            .filter(|entry| self.registry.lookup(entry.id()).is_none())
+            .map(|entry| entry.key().clone())
+            .collect::<Vec<_>>();
+        for source in deleted_sources {
+            write.remove_source_records(&source);
+        }
         *write.registry_mut() = self.registry.clone();
         *write.manifest_mut(&self.target) = self.manifest.clone();
         let snapshot = write.commit().map_err(|error| {

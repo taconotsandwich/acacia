@@ -380,3 +380,69 @@ fn abandoned_transaction_does_not_change_prior_head() {
         .lookup_by_path("assets/abandoned.bin")
         .is_none());
 }
+
+#[test]
+fn removing_source_records_preserves_unmaterialized_outputs_of_other_targets() {
+    let project = tempfile::tempdir().unwrap();
+    let linux = target("linux");
+    let web = target("web");
+    let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+    let deleted_path = "assets/deleted.bin";
+    let survivor_path = "assets/survivor.bin";
+    let deleted = write
+        .registry_mut()
+        .register_authored_source(deleted_path, "TestAsset")
+        .unwrap();
+    let survivor = write
+        .registry_mut()
+        .register_authored_source(survivor_path, "TestAsset")
+        .unwrap();
+    add_output(&mut write, &linux, deleted_path, deleted, b"linux deleted");
+    add_output(&mut write, &web, deleted_path, deleted, b"web deleted");
+    add_output(
+        &mut write,
+        &linux,
+        survivor_path,
+        survivor,
+        b"linux survivor",
+    );
+    let absent = add_output(&mut write, &web, survivor_path, survivor, b"web survivor");
+    let baseline = write.commit().unwrap();
+    std::fs::remove_file(baseline.object_path(&absent)).unwrap();
+
+    let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+    write.remove_source_records(&AssetKey::project(deleted_path).unwrap());
+    write
+        .registry_mut()
+        .remove_source_or_subasset(deleted)
+        .unwrap();
+    add_output(
+        &mut write,
+        &linux,
+        survivor_path,
+        survivor,
+        b"linux survivor updated",
+    );
+    let after = write
+        .commit()
+        .expect("removing records does not materialize an unrelated target");
+    assert!(after.registry().lookup(deleted).is_none());
+    for active in [&linux, &web] {
+        assert!(after.manifest(active).unwrap().output(deleted).is_none());
+        assert!(after.manifest(active).unwrap().output(survivor).is_some());
+    }
+    assert_eq!(
+        after.read_output(&linux, survivor).unwrap(),
+        Some(b"linux survivor updated".to_vec())
+    );
+    assert_eq!(
+        after
+            .manifest(&web)
+            .unwrap()
+            .output(survivor)
+            .unwrap()
+            .object_sha256,
+        absent
+    );
+    assert!(!after.object_path(&absent).exists());
+}
