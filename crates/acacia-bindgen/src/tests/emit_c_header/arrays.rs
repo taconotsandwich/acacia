@@ -2,7 +2,7 @@ use super::*;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-fn compile_c(source: &str) {
+pub(super) fn compile_c(source: &str) {
     let compiler = std::env::var_os("CC").unwrap_or_else(|| "cc".into());
     let mut child = Command::new(compiler)
         .args([
@@ -36,19 +36,12 @@ fn compile_c(source: &str) {
 }
 
 #[test]
-fn ui_array_structs_compile_with_their_native_layouts() {
+fn workspace_header_compiles_with_native_ui_layouts() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut model = ApiModel::load_workspace(&root).unwrap();
-    model.types.retain(|ty| {
-        matches!(
-            ty.name.as_str(),
-            "FfiColor" | "FfiUiCanvas" | "FfiTextRenderer"
-        )
-    });
-    model.functions.clear();
+    let model = ApiModel::load_workspace(&root).unwrap();
     let header = emit_c_header(&model);
     compile_c(&format!(
-        "#include <stddef.h>\n{header}\n{}",
+        "{header}\n{}",
         r#"
 _Static_assert(sizeof(acacia_ffi_ui_canvas) == 88, "UI canvas ABI size");
 _Static_assert(sizeof(((acacia_ffi_ui_canvas *)0)->document_id) == 16, "document UUID width");
@@ -59,6 +52,9 @@ _Static_assert(sizeof(((acacia_ffi_text_renderer *)0)->font_id) == 16, "font UUI
 _Static_assert(offsetof(acacia_ffi_text_renderer, font_size) == 16, "font size offset");
 _Static_assert(offsetof(acacia_ffi_text_renderer, color) == 20, "color offset");
 _Static_assert(offsetof(acacia_ffi_text_renderer, pixels_per_unit) == 44, "text scale offset");
+acacia_handle_state_t read_handle_state(uint64_t handle) {
+    return acacia_handle_state(handle);
+}
 "#
     ));
 }

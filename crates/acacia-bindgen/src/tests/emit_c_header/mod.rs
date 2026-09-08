@@ -3,6 +3,8 @@ use crate::loader::ApiModel;
 
 #[cfg(unix)]
 mod arrays;
+#[cfg(unix)]
+mod dependencies;
 
 fn test_model() -> ApiModel {
     ApiModel::load_str(
@@ -102,5 +104,8 @@ fn void_params_in_c() {
 
 #[test]
 fn const_pointer_to_const_pointer_has_valid_c_type() {
-    assert_eq!(rust_type_to_c("*const *const u8"), "const uint8_t* const*");
+    assert_eq!(
+        rust_type_to_c("*const *const u8", &ApiModel::default()),
+        "const uint8_t* const*"
+    );
 }
