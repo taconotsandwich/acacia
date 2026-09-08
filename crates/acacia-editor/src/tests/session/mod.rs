@@ -5,6 +5,12 @@ use acacia_api_desc::{
     DescriptorKey, FieldType,
 };
 
+#[test]
+fn editor_session_is_send() {
+    fn assert_send<T: Send>() {}
+    assert_send::<EditorSession>();
+}
+
 fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
     let manifest_path = project_dir.join("acacia.toml");
     let mut manifest = std::fs::read_to_string(&manifest_path)

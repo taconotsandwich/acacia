@@ -21,7 +21,7 @@ pub struct PlayStatus {
 #[derive(Debug, Default)]
 pub(super) struct PlayDomain {
     session_state: PlaySessionState,
-    backend: Option<Box<dyn PlayModeBackend>>,
+    backend: Option<Box<dyn PlayModeBackend + Send>>,
     console_error_pause_enabled: bool,
     console_collapse_enabled: bool,
     console_clear_on_play: bool,

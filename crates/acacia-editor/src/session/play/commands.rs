@@ -14,7 +14,7 @@ use super::{PlayFrame, PlayStatus};
 impl EditorSession {
     pub fn install_play_backend<B>(&mut self, backend: B) -> Result<(), String>
     where
-        B: PlayModeBackend + 'static,
+        B: PlayModeBackend + Send + 'static,
     {
         self.play.install_backend(backend)
     }

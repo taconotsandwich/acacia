@@ -178,7 +178,7 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
     assert!(scripts.contains("pub(super) struct ScriptDomain"));
     assert!(scripts.contains("self.reload_lock_count = 0;"));
     assert!(play.contains("pub(super) struct PlayDomain"));
-    assert!(play.contains("backend: Option<Box<dyn PlayModeBackend>>"));
+    assert!(play.contains("backend: Option<Box<dyn PlayModeBackend + Send>>"));
 
     for (path, source) in &sources {
         for forbidden in [
