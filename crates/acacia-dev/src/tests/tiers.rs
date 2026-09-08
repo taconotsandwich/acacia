@@ -168,14 +168,7 @@ fn platform_tiers_map_acceptance_target_device_scopes() {
         [WINDOWS]
     );
     assert!(VerifyTier::Windows.is_aggregate());
-    assert_eq!(
-        VerifyTier::Windows.host_requirement_error().is_none(),
-        cfg!(all(
-            target_os = "windows",
-            target_arch = "x86_64",
-            target_env = "msvc"
-        ))
-    );
+    assert!(VerifyTier::Windows.host_requirement_error().is_none());
 
     let mac = VerifyTier::Mac.steps();
     assert!(mac.iter().any(|step| step.id.as_str() == IOS));
@@ -201,9 +194,9 @@ fn platform_tiers_map_acceptance_target_device_scopes() {
 #[test]
 fn mac_steps_keep_check_mac_reachable_without_linux_host_requirements() {
     assert!(
-        mac_steps().iter().all(|step| {
-            step.kind != StepKind::HostRequired(HostPlatform::LinuxX86_64)
-        }),
+        mac_steps()
+            .iter()
+            .all(|step| { step.kind != StepKind::HostRequired(HostPlatform::LinuxX86_64) }),
         "check mac cannot tolerate an unavailable Linux host requirement"
     );
 }
@@ -529,7 +522,10 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             .iter()
             .find(|step| step.id.as_str() == id)
             .unwrap_or_else(|| panic!("quality tier must contain {id}"));
-        assert_eq!(step.args, vec!["run", "-p", "acacia-dev", "--", "check", subcommand]);
+        assert_eq!(
+            step.args,
+            vec!["run", "-p", "acacia-dev", "--", "check", subcommand]
+        );
         assert!(
             step.no_cache,
             "{id} consumes an independently changing external tool or policy database"

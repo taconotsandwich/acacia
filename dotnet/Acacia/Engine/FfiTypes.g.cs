@@ -987,18 +987,48 @@ internal unsafe struct FfiUiCanvas
 }
 
 #endif
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiUiActionEvent
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+public enum UiActionKind : uint
 {
-    public ulong ActionId;
-    public byte EventType;
-    public float X;
-    public float Y;
-    public float Dx;
-    public float Dy;
-    public byte Button;
+    Mounted = 0,
+    Unmounted = 1,
+    PointerEnter = 2,
+    PointerExit = 3,
+    PointerMove = 4,
+    PointerDown = 5,
+    PointerUp = 6,
+    PointerCancel = 7,
+    Click = 8,
+    Tap = 9,
+    Scroll = 10,
+    PanStart = 11,
+    Pan = 12,
+    PanEnd = 13,
+    PanCancel = 14,
+    PinchStart = 15,
+    Pinch = 16,
+    PinchEnd = 17,
+    PinchCancel = 18,
+    Focus = 19,
+    Blur = 20,
+    ValueChanged = 21,
+    TextChanged = 22,
+    SelectionChanged = 23,
+    Submit = 24,
+    Cancel = 25,
+    Command = 26,
+    DragStart = 27,
+    Drag = 28,
+    DragEnter = 29,
+    DragLeave = 30,
+    DragEnd = 31,
+    DragCancel = 32,
+    Drop = 33,
+    PopupOpened = 34,
+    PopupClosed = 35,
 }
 
+#endif
 public enum VideoErrorCategory : byte
 {
     None = 0,

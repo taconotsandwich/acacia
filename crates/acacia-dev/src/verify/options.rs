@@ -181,7 +181,9 @@ impl VerifyTier {
             Self::Quality => "Dependency-boundary, warnings, and supply-chain gates",
             Self::Mac => "macOS aggregate requiring its native host evidence",
             Self::Linux => "Linux aggregate requiring its native host evidence",
-            Self::Windows => "Windows aggregate requiring its native host evidence",
+            Self::Windows => {
+                "Windows platform aggregate driven through a configured target-device runner"
+            }
             Self::AllAvailable => "All checks, allowing unavailable host requirements",
         }
     }
@@ -237,18 +239,6 @@ impl VerifyTier {
             {
                 Some(
                     "the linux tier requires an x86_64 GNU/Linux host so its native evidence cannot be skipped"
-                        .to_string(),
-                )
-            }
-            Self::Windows
-                if !cfg!(all(
-                    target_os = "windows",
-                    target_arch = "x86_64",
-                    target_env = "msvc"
-                )) =>
-            {
-                Some(
-                    "the windows tier requires an x86_64 MSVC Windows host so its native evidence cannot be skipped"
                         .to_string(),
                 )
             }

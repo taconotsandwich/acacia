@@ -852,15 +852,44 @@ typedef struct acacia_ffi_ui_canvas {
     uint8_t face_camera;
 } acacia_ffi_ui_canvas;
 
-typedef struct acacia_ffi_ui_action_event {
-    uint64_t action_id;
-    uint8_t event_type;
-    float x;
-    float y;
-    float dx;
-    float dy;
-    uint8_t button;
-} acacia_ffi_ui_action_event;
+typedef enum acacia_ui_action_kind {
+    ACACIA_UI_ACTION_KIND_MOUNTED = 0,
+    ACACIA_UI_ACTION_KIND_UNMOUNTED = 1,
+    ACACIA_UI_ACTION_KIND_POINTER_ENTER = 2,
+    ACACIA_UI_ACTION_KIND_POINTER_EXIT = 3,
+    ACACIA_UI_ACTION_KIND_POINTER_MOVE = 4,
+    ACACIA_UI_ACTION_KIND_POINTER_DOWN = 5,
+    ACACIA_UI_ACTION_KIND_POINTER_UP = 6,
+    ACACIA_UI_ACTION_KIND_POINTER_CANCEL = 7,
+    ACACIA_UI_ACTION_KIND_CLICK = 8,
+    ACACIA_UI_ACTION_KIND_TAP = 9,
+    ACACIA_UI_ACTION_KIND_SCROLL = 10,
+    ACACIA_UI_ACTION_KIND_PAN_START = 11,
+    ACACIA_UI_ACTION_KIND_PAN = 12,
+    ACACIA_UI_ACTION_KIND_PAN_END = 13,
+    ACACIA_UI_ACTION_KIND_PAN_CANCEL = 14,
+    ACACIA_UI_ACTION_KIND_PINCH_START = 15,
+    ACACIA_UI_ACTION_KIND_PINCH = 16,
+    ACACIA_UI_ACTION_KIND_PINCH_END = 17,
+    ACACIA_UI_ACTION_KIND_PINCH_CANCEL = 18,
+    ACACIA_UI_ACTION_KIND_FOCUS = 19,
+    ACACIA_UI_ACTION_KIND_BLUR = 20,
+    ACACIA_UI_ACTION_KIND_VALUE_CHANGED = 21,
+    ACACIA_UI_ACTION_KIND_TEXT_CHANGED = 22,
+    ACACIA_UI_ACTION_KIND_SELECTION_CHANGED = 23,
+    ACACIA_UI_ACTION_KIND_SUBMIT = 24,
+    ACACIA_UI_ACTION_KIND_CANCEL = 25,
+    ACACIA_UI_ACTION_KIND_COMMAND = 26,
+    ACACIA_UI_ACTION_KIND_DRAG_START = 27,
+    ACACIA_UI_ACTION_KIND_DRAG = 28,
+    ACACIA_UI_ACTION_KIND_DRAG_ENTER = 29,
+    ACACIA_UI_ACTION_KIND_DRAG_LEAVE = 30,
+    ACACIA_UI_ACTION_KIND_DRAG_END = 31,
+    ACACIA_UI_ACTION_KIND_DRAG_CANCEL = 32,
+    ACACIA_UI_ACTION_KIND_DROP = 33,
+    ACACIA_UI_ACTION_KIND_POPUP_OPENED = 34,
+    ACACIA_UI_ACTION_KIND_POPUP_CLOSED = 35,
+} acacia_ui_action_kind;
 
 typedef uint8_t acacia_video_error_category;
 #define ACACIA_VIDEO_ERROR_CATEGORY_NONE 0
@@ -1921,12 +1950,9 @@ acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canv
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
-uint8_t acacia_ui_presentation_is_mounted(acacia_entity canvas_entity);
-acacia_status_code acacia_ui_presentation_set_text(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* value_ptr, int32_t value_len);
-acacia_status_code acacia_ui_presentation_set_style(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint8_t property, const uint8_t* value_ptr, int32_t value_len);
-acacia_status_code acacia_ui_presentation_set_class(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* class_ptr, int32_t class_len, uint8_t enabled);
-int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, acacia_ffi_ui_action_event* out_events, int32_t out_capacity);
-acacia_status_code acacia_ui_presentation_hit_test_window(acacia_entity canvas_entity, float x, float y, uint8_t* out_hit, uint64_t* out_action_id);
+int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, uint64_t cursor, uint8_t** out_message, int32_t out_capacity);
+acacia_status_code acacia_ui_presentation_execute(const uint8_t* input, int32_t input_len, uint8_t* out_message, int32_t* out_len);
+void acacia_ui_presentation_result_release(uint8_t* message, int32_t len);
 int32_t acacia_video_events_read(uint32_t abi_version, acacia_video_event* out_events, int32_t out_capacity);
 int32_t acacia_video_event_message(int32_t index, uint8_t* buf, int32_t buf_len);
 uint64_t acacia_video_surface_token(uint64_t entity, const uint8_t* id, int32_t id_len);
