@@ -12,7 +12,9 @@ mod native {
     use acacia_ecs::{Phase, Resource, World};
     use acacia_gpu::GpuPlugin;
     use acacia_render::FrameTarget;
-    use acacia_window::{WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY_WINDOW_ID};
+    use acacia_window::{
+        WindowCommands, WindowDescriptor, WindowId, WindowInputFrames, Windows, PRIMARY_WINDOW_ID,
+    };
     use acacia_winit::{run_winit, WinitPlugin};
 
     #[derive(Clone, Copy, Default, Debug)]
@@ -20,6 +22,7 @@ mod native {
         updates: usize,
         renders: usize,
         shutdowns: usize,
+        input_frames: usize,
     }
 
     enum Action {
@@ -86,6 +89,19 @@ mod native {
         );
         let probe = world.resource::<Probe>().clone();
         let mut state = probe.0.state.lock().unwrap();
+        if world
+            .resource::<WindowInputFrames>()
+            .iter()
+            .any(|(_, frame)| {
+                !frame.key_transitions().is_empty()
+                    || frame.focus_lost()
+                    || frame
+                        .pointers()
+                        .any(|pointer| pointer.moved() || !pointer.transitions().is_empty())
+            })
+        {
+            state.counts.input_frames += 1;
+        }
         for action in std::mem::take(&mut state.actions) {
             match action {
                 Action::Resize => world.resource_mut::<WindowCommands>().set_size(720, 400),
@@ -94,6 +110,7 @@ mod native {
                         title: "Acacia lifecycle secondary".into(),
                         width: 320,
                         height: 240,
+                        click_through: true,
                         ..WindowDescriptor::default()
                     };
                     let id = world.resource_mut::<Windows>().create(&descriptor);
@@ -195,6 +212,9 @@ mod native {
             default_width: 640,
             default_height: 360,
             target_frame_rate: 60,
+            // Native pointer events legitimately request both update and render.
+            // Keep the scheduling probe independent of desktop pointer traffic.
+            click_through: true,
             frame_update_mode: FrameUpdateMode::OnDemand,
             frame_render_mode: FrameRenderMode::OnDemand,
             ..PlayerConfig::default()
@@ -229,7 +249,7 @@ mod native {
         let driver = thread::spawn(move || {
             let result = exercise(&driver_probe, &demand);
             if let Err(error) = &result {
-                eprintln!("FAIL {error}");
+                eprintln!("FAIL {error}; observed {:?}", driver_probe.counts());
             }
             let before_exit = driver_probe.counts();
             exit.request_with_code(if result.is_ok() { 0 } else { 1 });
