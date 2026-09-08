@@ -1,0 +1,24 @@
+[package]
+name = "acacia-engine-identity"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = []
+capture = ["dep:serde_json", "dep:toml"]
+
+[dependencies]
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+serde_json = { workspace = true, optional = true }
+toml = { workspace = true, features = ["parse"], optional = true }
+
+[build-dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+toml = { workspace = true, features = ["parse"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+

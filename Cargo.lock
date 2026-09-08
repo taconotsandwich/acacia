@@ -913,6 +913,16 @@ name = "acacia-editor-theme"
 version = "0.1.0"
 
 [[package]]
+name = "acacia-engine-identity"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "acacia-engine-packages"
 version = "0.1.0"
 dependencies = [
