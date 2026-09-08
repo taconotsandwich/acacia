@@ -15,6 +15,7 @@ use acacia_app::ServerPlugins;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_app::{AppExit, ShutdownFailure};
 use acacia_ecs::Resource;
+pub use acacia_engine_identity::{compiled as engine_identity, EngineBuildIdentity};
 
 #[cfg(all(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 compile_error!(

@@ -33,6 +33,7 @@ impl Host {
         let _boot_guard = BOOT_LOCK.lock();
         acacia_core::set_fresh_id_seed(seed);
         let content = decode_boot_content(image)?;
+        acacia_engine_identity::report_runtime(&content.manifest.engine_identity);
 
         let mut app = App::new();
         app.add_plugins(DefaultPlugins);

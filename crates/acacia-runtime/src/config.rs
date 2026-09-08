@@ -52,6 +52,7 @@ impl RuntimeGraphicsConfig {
 
 #[derive(Debug)]
 pub(crate) struct RuntimeConfig {
+    pub(crate) engine_identity: acacia_engine_identity::EngineBuildIdentity,
     pub(crate) project_name: String,
     #[cfg_attr(
         any(not(feature = "acacia-rendering"), feature = "server"),
@@ -113,6 +114,7 @@ impl RuntimeGraphicsConfig {
 impl Default for RuntimeConfig {
     fn default() -> Self {
         Self {
+            engine_identity: acacia_engine_identity::compiled(),
             project_name: String::new(),
             graphics: RuntimeGraphicsConfig::default(),
             startup_world: None,
@@ -210,6 +212,7 @@ impl RuntimeConfig {
     /// path for the manifest on both native and web; there is no text parse.
     pub(crate) fn from_manifest(manifest: acacia_loader::RuntimeManifest) -> Self {
         Self {
+            engine_identity: manifest.engine_identity,
             project_name: manifest.project_name,
             startup_world: manifest.startup_world,
             startup_node_bin: manifest.startup_node_bin,

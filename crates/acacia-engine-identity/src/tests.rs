@@ -66,3 +66,6 @@ fn installed_identity_child() {
 #[cfg(feature = "capture")]
 #[path = "tests/capture.rs"]
 mod capture;
+
+#[path = "tests/diagnostics.rs"]
+mod diagnostics;

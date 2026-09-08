@@ -26,5 +26,17 @@ pub fn compiled() -> EngineBuildIdentity {
     .expect("the engine build script validated the embedded identity")
 }
 
+/// Report the running binary's identity through the host's tracing subscriber.
+/// Content from a different engine build is diagnosed without relabeling the binary.
+pub fn report_runtime(content_identity: &EngineBuildIdentity) {
+    let runtime_identity = compiled();
+    tracing::info!("Acacia engine: {runtime_identity}");
+    if content_identity != &runtime_identity {
+        tracing::warn!(
+            "game content engine {content_identity} differs from runtime engine {runtime_identity}"
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests;
