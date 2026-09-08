@@ -53,25 +53,6 @@ impl EditorSession {
         Ok(())
     }
 
-    /// Run interrupted-package-refresh recovery before the session publishes a
-    /// snapshot for a package query.
-    ///
-    /// The query itself is a pure read of the published snapshot, so the
-    /// recovery attempt that `Acacia.EnginePackages.GetPackages` used to make
-    /// on its way through the session happens here instead, on the session side
-    /// of publishing. A query that follows a recovering command therefore still
-    /// observes the recovered state, and a failed recovery still surfaces
-    /// through the snapshot's package-refresh recovery fields.
-    pub(in crate::host) fn recover_package_refresh_before_query(&mut self) {
-        let project_root = PathBuf::from(self.project_path());
-        if project_root.as_os_str().is_empty() {
-            return;
-        }
-        if let Err(error) = self.recover_package_refresh_route_state(&project_root) {
-            self.record_package_refresh_recovery_error(error);
-        }
-    }
-
     fn get_engine_packages_route(&mut self) -> EditorHostResponse {
         let project_root = PathBuf::from(self.project_path());
         if project_root.as_os_str().is_empty() {
@@ -319,11 +300,7 @@ impl EditorSession {
     }
 }
 
-/// Build the `Acacia.EnginePackages.GetPackages` payload from resolved packages.
-///
-/// The snapshot path and the session path share this so the two answers cannot
-/// drift; it reads nothing but its argument and the static package catalog.
-pub(in crate::host) fn engine_packages_value(
+fn engine_packages_value(
     packages: &acacia_engine_packages::ResolvedEnginePackages,
 ) -> EditorHostValue {
     let requested = packages

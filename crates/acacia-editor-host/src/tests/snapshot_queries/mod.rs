@@ -8,9 +8,9 @@ use super::*;
 /// Host-bound `Query` routes in the registry. The literal is pinned by
 /// `acacia-editor-protocol/tests/route_kinds.rs`; it is repeated here so a
 /// route that changes kind fails with a routing message, not just a count.
-const HOST_QUERY_ROUTES: usize = 50;
+const HOST_QUERY_ROUTES: usize = 49;
 /// Host-bound routes that mutate: every `Command` plus every `CommandValue`.
-const HOST_MUTATING_ROUTES: usize = 103;
+const HOST_MUTATING_ROUTES: usize = 104;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     EditorSession::default().with_launcher(LauncherService::with_recents_path(

@@ -16,8 +16,8 @@ use super::*;
 /// repeated in the snapshot-query tests; repeating them again here means a route
 /// that changes kind fails with a routing message rather than a silent gap in
 /// the round trip below.
-const HOST_QUERY_ROUTES: usize = 50;
-const HOST_MUTATING_ROUTES: usize = 103;
+const HOST_QUERY_ROUTES: usize = 49;
+const HOST_MUTATING_ROUTES: usize = 104;
 
 /// How long a test waits for the session thread before calling it hung. Every
 /// wait here is on work that takes microseconds; the margin is for a loaded box.
@@ -52,6 +52,7 @@ fn temp_token(temp: &tempfile::TempDir) -> String {
 
 fn assert_send_sync_clone<T: Send + Sync + Clone>() {}
 
+mod package_recovery;
 mod publication;
 mod slow_command;
 

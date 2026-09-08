@@ -178,7 +178,6 @@ impl EditorState {
             play_state_snapshot: Err(String::new()),
             recent_projects: Vec::new(),
             asset_importers: Err(String::new()),
-            engine_packages: Err(String::new()),
             #[cfg(feature = "editor-package-acacia-graph")]
             graph_editor: None,
             #[cfg(feature = "editor-package-acacia-graph")]

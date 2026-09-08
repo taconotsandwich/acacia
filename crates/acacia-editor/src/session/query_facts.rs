@@ -1,7 +1,5 @@
 use std::path::PathBuf;
 
-use acacia_project::manifest::ProjectManifest;
-
 use crate::state::EditorPanelSnapshot;
 
 use super::EditorSession;
@@ -11,8 +9,8 @@ impl EditorSession {
     ///
     /// Every `Query` route is answered from a published snapshot, so each live
     /// service a query used to reach through the session -- the play session,
-    /// the launcher recents, the project import catalog, the project manifest
-    /// and the Graph authoring session -- has to travel with the snapshot
+    /// the launcher recents, the project import catalog and the Graph authoring
+    /// session -- has to travel with the snapshot
     /// instead. Failures travel too: the message a
     /// query would have reported is carried in place of the value, so the
     /// snapshot answer and the session answer stay identical.
@@ -22,10 +20,8 @@ impl EditorSession {
         let project_root = PathBuf::from(self.project_path());
         if project_root.as_os_str().is_empty() {
             snapshot.asset_importers = Err(String::new());
-            snapshot.engine_packages = Err(String::new());
         } else {
             snapshot.asset_importers = self.importer_metadata();
-            snapshot.engine_packages = resolve_engine_packages(&project_root);
         }
         #[cfg(feature = "editor-package-acacia-graph")]
         {
@@ -46,14 +42,4 @@ impl EditorSession {
             })
             .map_err(|error| error.to_string())
     }
-}
-
-fn resolve_engine_packages(
-    project_root: &std::path::Path,
-) -> Result<acacia_engine_packages::ResolvedEnginePackages, String> {
-    let manifest = ProjectManifest::load(project_root)
-        .map_err(|err| format!("Failed to load project manifest: {err}"))?;
-    manifest
-        .resolve_engine_packages()
-        .map_err(|err| format!("Failed to resolve engine packages: {err}"))
 }

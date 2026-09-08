@@ -38,13 +38,6 @@ impl EditorHost {
             Err(response) => return response,
         };
         if spec.kind == RouteKind::Query {
-            // The package query reads the snapshot, so the interrupted-refresh
-            // recovery that used to run inside the route runs on the session
-            // side of publishing instead. Its outcome, success or failure,
-            // travels in the snapshot the query then reads.
-            if matches!(route, HostRoute::Packages(_)) {
-                session.recover_package_refresh_before_query();
-            }
             return self.answer_query(&session.publish_snapshot(), route, request);
         }
         let response = routes::dispatch(session, route, request);
