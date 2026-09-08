@@ -17,7 +17,7 @@ fn round_trip_lz4() {
     assert_eq!(decompressed, data);
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
+#[cfg(feature = "zstd")]
 #[test]
 fn round_trip_zstd() {
     let data: Vec<u8> = b"zstd pattern "
@@ -46,7 +46,7 @@ fn compress_empty_lz4() {
     assert!(decompressed.is_empty());
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
+#[cfg(feature = "zstd")]
 #[test]
 fn zstd_level_threading_round_trip() {
     // Both the default level and the max `dist` level must decode to the
@@ -80,7 +80,7 @@ fn zstd_level_threading_round_trip() {
     assert_eq!(from_high, data);
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
+#[cfg(feature = "zstd")]
 #[test]
 fn compress_empty_zstd() {
     let compressed = compress(&[], Compression::Zstd).expect("compress failed");
@@ -98,19 +98,13 @@ fn large_data_round_trip() {
         .take(1024 * 1024)
         .collect();
 
-    #[cfg(all(feature = "lz4", not(target_arch = "wasm32"), feature = "zstd"))]
+    #[cfg(all(feature = "lz4", feature = "zstd"))]
     let methods = [Compression::None, Compression::Lz4, Compression::Zstd];
-    #[cfg(all(
-        feature = "lz4",
-        not(all(not(target_arch = "wasm32"), feature = "zstd"))
-    ))]
+    #[cfg(all(feature = "lz4", not(feature = "zstd")))]
     let methods = [Compression::None, Compression::Lz4];
-    #[cfg(all(not(feature = "lz4"), not(target_arch = "wasm32"), feature = "zstd"))]
+    #[cfg(all(not(feature = "lz4"), feature = "zstd"))]
     let methods = [Compression::None, Compression::Zstd];
-    #[cfg(all(
-        not(feature = "lz4"),
-        not(all(not(target_arch = "wasm32"), feature = "zstd"))
-    ))]
+    #[cfg(all(not(feature = "lz4"), not(feature = "zstd")))]
     let methods = [Compression::None];
 
     for method in methods {

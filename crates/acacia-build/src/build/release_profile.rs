@@ -153,6 +153,7 @@ pub(super) fn apply_release_rustflags(
     let web_worklet_target = audio_web_worklet && target.platform == TargetPlatform::Web;
 
     if web_worklet_target {
+        apply_worklet_cflags(&target.triple, command);
         command.env_remove("CARGO_ENCODED_RUSTFLAGS");
         command.env_remove("RUSTFLAGS");
     } else if let Some(encoded) = encoded.as_deref() {
@@ -185,6 +186,20 @@ pub(super) fn apply_release_rustflags(
             format!("{target_value} {appended_flags}")
         });
         command.env(&target_key, value);
+    }
+}
+
+fn apply_worklet_cflags(target_triple: &str, command: &mut Command) {
+    // C dependencies share the worklet's linear memory too. cc merges global
+    // and target flags, so append only to its highest-priority target key.
+    for variable in ["CFLAGS", "CXXFLAGS"] {
+        let key = format!("{variable}_{target_triple}");
+        let mut flags = resolved_command_env(command, &key).unwrap_or_default();
+        if !flags.is_empty() {
+            flags.push(' ');
+        }
+        flags.push_str("-matomics -mbulk-memory");
+        command.env(key, flags);
     }
 }
 

@@ -269,6 +269,61 @@ fn web_worklet_appends_wasm_atomics_rustflags() {
 }
 
 #[test]
+fn worklet_c_dependencies_keep_inherited_flags_and_enable_shared_memory() {
+    for (platform, enabled, expected) in [
+        (TargetPlatform::Web, true, "-O2 -matomics -mbulk-memory"),
+        (TargetPlatform::Web, false, "-O2"),
+        (TargetPlatform::Linux, true, "-O2"),
+    ] {
+        let triple = if platform == TargetPlatform::Web {
+            "wasm32-unknown-unknown"
+        } else {
+            "x86_64-unknown-linux-gnu"
+        };
+        let target = ResolvedBuildTarget {
+            platform,
+            triple: triple.to_string(),
+            architecture: triple.split('-').next().unwrap().to_string(),
+        };
+        let mut command = Command::new("cargo");
+        for variable in ["CFLAGS", "CXXFLAGS"] {
+            command.env(variable, "-g0");
+            command.env(format!("HOST_{variable}"), "-O1");
+            command.env(
+                format!("{variable}_{}", triple.replace('-', "_")),
+                "-fno-strict-aliasing",
+            );
+            command.env(format!("{variable}_{triple}"), "-O2");
+        }
+        apply_release_rustflags(
+            &BuildReleaseSection::default(),
+            &target,
+            enabled,
+            &mut command,
+        );
+        for variable in ["CFLAGS", "CXXFLAGS"] {
+            assert_eq!(command_env(&command, variable).as_deref(), Some("-g0"));
+            assert_eq!(
+                command_env(&command, &format!("HOST_{variable}")).as_deref(),
+                Some("-O1")
+            );
+            assert_eq!(
+                command_env(
+                    &command,
+                    &format!("{variable}_{}", triple.replace('-', "_"))
+                )
+                .as_deref(),
+                Some("-fno-strict-aliasing")
+            );
+            assert_eq!(
+                command_env(&command, &format!("{variable}_{triple}")).as_deref(),
+                Some(expected)
+            );
+        }
+    }
+}
+
+#[test]
 fn web_worklet_target_rustflags_keep_immediate_abort() {
     let release = BuildReleaseSection {
         build_std: true,
