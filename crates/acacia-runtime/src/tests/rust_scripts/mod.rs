@@ -20,6 +20,7 @@
 mod data;
 #[cfg(feature = "acacia-physics3d")]
 mod events;
+mod exit;
 mod faults;
 mod fixtures;
 mod registry;
