@@ -5,6 +5,8 @@ use crate::verify::evidence::{LibtestSelection, LibtestSuite};
 mod explicit_selection;
 #[path = "live_source_cfg.rs"]
 mod live_source_cfg;
+#[path = "native_window.rs"]
+mod native_window;
 
 fn fixture_inventory(targets: Vec<InventoryTarget>) -> CargoInventory {
     CargoInventory {

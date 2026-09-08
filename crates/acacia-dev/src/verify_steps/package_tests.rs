@@ -382,3 +382,24 @@ fn dev_filtered_bin_suites() -> Vec<LibtestSuite> {
         ),
     ]
 }
+
+pub(crate) fn window_steps() -> Vec<Step> {
+    vec![
+        libtest_step(
+            "fast.window-library",
+            "window backend library tests",
+            vec!["test", "-p", "acacia-winit", "--lib"],
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new("acacia-winit", CargoTestTarget::Lib)],
+        )
+        .with_timeout(Duration::from_secs(600)),
+        libtest_step(
+            "fast.window-docs",
+            "window backend documentation tests",
+            vec!["test", "-p", "acacia-winit", "--doc"],
+            LibtestSelection::new(None, false, false),
+            vec![doc_tests_suite("acacia-winit", "acacia_winit")],
+        )
+        .with_timeout(Duration::from_secs(600)),
+    ]
+}

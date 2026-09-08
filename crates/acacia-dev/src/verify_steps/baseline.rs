@@ -76,7 +76,7 @@ pub(crate) fn windows_steps() -> Vec<Step> {
 }
 
 pub(crate) fn fast_steps() -> Vec<Step> {
-    vec![
+    let mut steps = vec![
         Step::command("fast.rustfmt", "rustfmt check", "cargo", vec!["fmt", "--check"])
             .no_cache()
             .with_timeout(Duration::from_secs(120)),
@@ -439,7 +439,9 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         // Same artifact-lock queueing as the bindgen step above.
         .with_timeout(Duration::from_secs(1_200)),
-    ]
+    ];
+    steps.extend(window_steps());
+    steps
 }
 
 pub(crate) fn tilemap_steps() -> Vec<Step> {
