@@ -116,3 +116,51 @@ fn cam_uniform_matches_cam_position() {
     assert!((cx - 10.0).abs() < 1e-4, "cam_x should be 10, got {cx}");
     assert!((cy - 20.0).abs() < 1e-4, "cam_y should be 20, got {cy}");
 }
+
+#[test]
+fn lighting_reconstructs_world_positions_from_offset_target_uvs() {
+    use glam::Vec2;
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.insert_resource(LightViewport2D::default());
+    world.insert_resource(LightActive2D);
+    let screen = ScreenSize {
+        width: 800,
+        height: 640,
+    };
+    world.insert_resource(screen);
+    world.insert_resource(PixelsPerUnit(100.0));
+    let camera = Camera2D {
+        viewport: [0.125, 0.25, 0.5, 0.5],
+        ..Default::default()
+    };
+    let position = Vec2::new(10.0, 20.0);
+    let entity = world.spawn();
+    world.add_component(entity, camera);
+    world.add_component(
+        entity,
+        GlobalTransform2D {
+            position,
+            ..Default::default()
+        },
+    );
+    run_system(&mut world);
+    let vp = world.resource::<LightViewport2D>();
+    let [cx, cy, hw, hh] = vp.cam_uniform;
+    for point in [
+        Vec2::new(100.0, 160.0),
+        Vec2::new(300.0, 320.0),
+        Vec2::new(500.0, 480.0),
+    ] {
+        let lighting_world = Vec2::new(
+            cx + (point.x / 800.0 * 2.0 - 1.0) * hw,
+            cy + (1.0 - point.y / 640.0 * 2.0) * hh,
+        );
+        let projected_world =
+            crate::screen_to_world(&camera, position, point, &screen, &PixelsPerUnit(100.0));
+        assert!((lighting_world - projected_world).length() < 0.001);
+    }
+    assert!((vp.world_rect[2] - vp.world_rect[0] - 4.0).abs() < 0.001);
+    assert!((vp.world_rect[3] - vp.world_rect[1] - 3.2).abs() < 0.001);
+}

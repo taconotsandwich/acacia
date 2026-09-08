@@ -94,13 +94,7 @@ pub fn build_view_projection(
     // handedness stays consistent across the engine — the sprite shader
     // doesn't depth-test anyway, but consistency means a future depth-aware
     // 2D feature wouldn't have to invert anything.
-    let zoom = cam2d.zoom.abs().max(f32::EPSILON);
-    let ppu_v = ppu.0.abs().max(f32::EPSILON);
-    let h_pixels = screen.height.max(1) as f32;
-    let w_pixels = screen.width.max(1) as f32;
-    let half_h = h_pixels / (2.0 * ppu_v * zoom);
-    let aspect = w_pixels / h_pixels;
-    let half_w = half_h * aspect;
+    let (half_w, half_h) = crate::camera2d::ortho_half_extents(cam2d, screen, ppu);
 
     let proj = orthographic(-half_w, half_w, -half_h, half_h, DEFAULT_NEAR, DEFAULT_FAR);
     let view = Mat4::from_translation(Vec3::new(-cam_pos.x, -cam_pos.y, 0.0));
