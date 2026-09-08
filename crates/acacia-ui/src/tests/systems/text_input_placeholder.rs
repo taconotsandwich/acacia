@@ -378,6 +378,9 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
             HandleState::Loaded => handle.set_loaded(Font {
                 bytes: Vec::new(),
                 family: String::new(),
+                weight: 400,
+                style: acacia_ui_text::FontStyle::Normal,
+                stretch: Default::default(),
             }),
             HandleState::Failed => handle.set_failed(std::sync::Arc::new(AssetError::Deserialize(
                 "invalid font".into(),

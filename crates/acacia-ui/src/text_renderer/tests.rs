@@ -118,6 +118,60 @@ fn assigned_font_is_registered_through_the_same_ui_font_store() {
 }
 
 #[test]
+fn changing_typed_font_between_real_faces_changes_the_world_glyphs() {
+    let mut app = App::new();
+    crate::UiPlugin.build(&mut app);
+    let server = app.world.resource::<acacia_loader::AssetServer>();
+    let regular = server.load_from_bytes::<acacia_ui_text::Font>(
+        AssetId::new(),
+        include_bytes!(
+            "../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf"
+        ),
+    );
+    let bold_italic = server.load_from_bytes::<acacia_ui_text::Font>(
+        AssetId::new(),
+        include_bytes!(
+            "../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-BoldItalic.ttf"
+        ),
+    );
+    drop(server);
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        TextRenderer {
+            text: "Ag".into(),
+            font: regular.id(),
+            ..Default::default()
+        },
+    );
+    let mut draws = Vec::new();
+    for font in [regular.id(), bold_italic.id(), regular.id()] {
+        app.world
+            .get_component_mut::<TextRenderer>(entity)
+            .unwrap()
+            .font = font;
+        frame(&mut app.world);
+        let glyphs: Vec<_> = app
+            .world
+            .resource::<UiDrawList>()
+            .text_instances
+            .iter()
+            .map(|glyph| (glyph.uv_min, glyph.uv_max, glyph.size))
+            .collect();
+        assert_eq!(glyphs.len(), 2);
+        draws.push(glyphs);
+    }
+    assert_ne!(
+        draws[0], draws[1],
+        "the selected face must change the glyph bitmaps"
+    );
+    assert_eq!(
+        draws[0], draws[2],
+        "switching back must reuse the regular face"
+    );
+}
+
+#[test]
 fn authoring_round_trip_and_invalid_settings_share_component_validation() {
     let original = TextRenderer {
         text: "42\nReady".into(),

@@ -2,7 +2,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_ui_paint::{UiCanvasDrawEntry, UiTextInstance, UiWorldSpaceDrawList};
-use acacia_ui_text::{Font, FontSystem, GlyphAtlas, PreparedText, TextAttributes, TextShaper};
+use acacia_ui_text::{Font, FontSystem, GlyphAtlas, PreparedText, TextShaper};
 
 use super::builder::DrawListBuilder;
 use crate::TextRenderer;
@@ -25,7 +25,7 @@ pub(super) fn append_world_text(
         if !renderer.visible || renderer.text.is_empty() || renderer.validate().is_err() {
             return;
         }
-        let family = if renderer.font == AssetId::NIL {
+        let font = if renderer.font == AssetId::NIL {
             None
         } else {
             let Some(asset) = server
@@ -34,7 +34,7 @@ pub(super) fn append_world_text(
             else {
                 return;
             };
-            Some(asset.family.clone())
+            Some(asset)
         };
         let mut shaper = TextShaper::new(&mut fonts, renderer.font_size, renderer.font_size * 1.2);
         let width = if renderer.max_width == 0.0 {
@@ -45,10 +45,9 @@ pub(super) fn append_world_text(
         let mut shaped = shaper.shape(
             &mut fonts,
             &PreparedText::verbatim(&renderer.text),
-            TextAttributes {
-                family: family.as_deref(),
-                ..Default::default()
-            },
+            font.as_ref()
+                .map(|font| font.text_attributes())
+                .unwrap_or_default(),
             width,
         );
         let layout_size = [shaped.width.max(1.0), shaped.height.max(1.0)];

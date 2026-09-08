@@ -438,6 +438,7 @@ fn shape_node_text(
         breaks: break_policy(style),
         direction: text_direction(style),
         overflow,
+        ..Default::default()
     };
     shaper.shape(font_system, &prepared, attributes, max_width)
 }

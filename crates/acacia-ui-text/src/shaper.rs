@@ -41,6 +41,8 @@ pub struct TextAttributes<'a> {
     pub family: Option<&'a str>,
     /// Requested weight, or `None` for the font's own.
     pub weight: Option<u16>,
+    /// Width class of the selected face, independent of its weight and slant.
+    pub stretch: cosmic_text::Stretch,
     /// Requested slant. It selects a face rather than transforming one, so the
     /// advances it shapes are the selected face's own; only a family that ships
     /// no slanted face has the slant synthesized from its upright design.
@@ -124,7 +126,7 @@ impl TextShaper {
             return empty_shape();
         }
 
-        let mut attrs = Attrs::new();
+        let mut attrs = Attrs::new().stretch(attributes.stretch);
         let resolved_family = attributes
             .family
             .and_then(|name| font_system.resolve_family_name(name));

@@ -34,7 +34,7 @@ impl FontStyle {
     }
 
     /// The slant a registered face is drawn in.
-    fn of_face(style: cosmic_text::Style) -> Self {
+    pub(crate) fn of_face(style: cosmic_text::Style) -> Self {
         match style {
             cosmic_text::Style::Normal => FontStyle::Normal,
             cosmic_text::Style::Italic => FontStyle::Italic,
