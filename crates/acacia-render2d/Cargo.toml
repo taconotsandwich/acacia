@@ -71,6 +71,7 @@ uuid = { workspace = true, optional = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "development"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 proptest.workspace = true

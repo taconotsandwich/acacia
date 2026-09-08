@@ -48,14 +48,24 @@ pub fn resolve_sprite_ui_image(context: &mut UiImageResolveContext<'_>) -> Optio
         .load_key::<Sprite>(context.key())
         .ok()?;
     let sprite = handle.get()?;
-    let atlas_handle = &sprite.atlas;
-    let atlas = atlas_handle.get()?;
-    let texture = atlas.texture.as_ref()?;
-    let image = texture.get()?;
+    let (atlas, image) = resolve_sprite_dependencies(context.asset_server, &sprite)?;
     if !context.is_uploaded() && !context.upload_texture(&image) {
         return None;
     }
     Some(sprite_ui_image_uv(&sprite, &atlas))
+}
+
+fn resolve_sprite_dependencies(
+    server: &acacia_loader::AssetServer,
+    sprite: &Sprite,
+) -> Option<(
+    std::sync::Arc<TextureAtlas>,
+    std::sync::Arc<acacia_image::Texture>,
+)> {
+    let atlas = server.load::<TextureAtlas>(sprite.atlas.id()).get()?;
+    let texture = atlas.texture.as_ref()?;
+    let image = server.load::<acacia_image::Texture>(texture.id()).get()?;
+    Some((atlas, image))
 }
 
 fn sprite_ui_image_uv(sprite: &Sprite, atlas: &TextureAtlas) -> ResolvedUiImage {
