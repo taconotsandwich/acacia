@@ -14,6 +14,13 @@ use crate::viewport_contract::ViewportRenderer;
 use crate::FloatingPanelWindow;
 
 const PLUGIN: &str = include_str!("declaration_plugin.rs");
+static RELOAD_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+mod managed;
 
 struct SoftwarePlatform;
 
@@ -48,27 +55,34 @@ fn project() -> tempfile::TempDir {
     )
     .unwrap();
     std::fs::write(plugin.join("src/lib.rs"), PLUGIN).unwrap();
-    if let Some(target) = std::env::var_os("CARGO_TARGET_DIR") {
-        let root = image_root(project.path());
-        std::fs::create_dir_all(&root).unwrap();
-        std::os::unix::fs::symlink(
-            PathBuf::from(target).canonicalize().unwrap(),
-            root.join("target"),
-        )
-        .unwrap();
-    }
+    let target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target"));
+    let root = image_root(project.path());
+    std::fs::create_dir_all(&root).unwrap();
+    std::os::unix::fs::symlink(target.canonicalize().unwrap(), root.join("target")).unwrap();
     project
 }
 
-fn run_build(work: &mut BuildWork, tick: BuildTick<'_>) -> EditorJobStatus {
-    let start = work.start_native_plugin_build(
-        tick.window,
-        tick.session,
-        tick.floating_windows,
-        tick.thumbnails,
-        false,
-        false,
-    );
+fn run_build(work: &mut BuildWork, tick: BuildTick<'_>, kind: BuildKind) -> EditorJobStatus {
+    let start = match kind {
+        BuildKind::NativePlugins => work.start_native_plugin_build(
+            tick.window,
+            tick.session,
+            tick.floating_windows,
+            tick.thumbnails,
+            false,
+            false,
+        ),
+        BuildKind::Scripts => work.start_script_build(
+            tick.window,
+            tick.session,
+            tick.floating_windows,
+            tick.thumbnails,
+            false,
+        ),
+        BuildKind::Platform => unreachable!("the declaration fixture builds script plugins"),
+    };
     assert!(start.worker_started, "{:?}", start.result);
     let job_id = start.job_id.unwrap();
     work.active
@@ -78,7 +92,7 @@ fn run_build(work: &mut BuildWork, tick: BuildTick<'_>) -> EditorJobStatus {
         .take()
         .unwrap()
         .join()
-        .expect("production native build worker must settle");
+        .expect("production script build worker must settle");
     let session = Rc::clone(tick.session);
     work.tick(tick);
     assert!(
@@ -149,79 +163,133 @@ fn assert_surfaces(
         .any(|entry| entry.id == "independent"));
 }
 
+struct Shell {
+    work: BuildWork,
+    window: MainWindow,
+    floating: FloatingPanelWindow,
+    session: Rc<RefCell<EditorSession>>,
+    declarations: Rc<RefCell<ManagedEditorDeclarations>>,
+    floating_windows: FloatingWindows,
+    play: PlayPresentation,
+    thumbnails: ThumbnailCache,
+    toasts: ToastQueue,
+}
+
+impl Shell {
+    fn new(project: &Path) -> Self {
+        let (session, _) = EditorSession::open_project(project).unwrap();
+        let session = Rc::new(RefCell::new(session));
+        session
+            .borrow_mut()
+            .register_inspector_editor(InspectorEditorDescriptor {
+                id: "independent".into(),
+                component_type: "ReloadComponent".into(),
+                display_name: "Independent registration".into(),
+                priority: 20,
+            });
+        let declarations = Rc::new(RefCell::new(
+            load_project_editor_declarations(project, None).unwrap(),
+        ));
+        let render = RenderCoordinator::new(
+            VisibleRenderers {
+                viewport: ViewportRenderer::new(1, 1),
+                asset_preview: ViewportRenderer::new(1, 1),
+                game_view: ViewportRenderer::new(1, 1),
+            },
+            0,
+        );
+        slint::platform::set_platform(Box::new(SoftwarePlatform)).unwrap();
+        let window = MainWindow::new().unwrap();
+        let floating = FloatingPanelWindow::new().unwrap();
+        let floating_windows = FloatingWindows::new();
+        floating_windows.retain_window(floating.clone_strong());
+        let dock = Rc::new(RefCell::new(DockState::new()));
+        let play = PlayPresentation::new(&session, &render, &dock);
+        let thumbnails = ThumbnailCache::new();
+        let toasts = ToastQueue::new();
+        Self {
+            work: BuildWork::new(),
+            window,
+            floating,
+            session,
+            declarations,
+            floating_windows,
+            play,
+            thumbnails,
+            toasts,
+        }
+    }
+
+    fn rebuild(&mut self, kind: BuildKind) -> EditorJobStatus {
+        run_build(
+            &mut self.work,
+            BuildTick {
+                window: &self.window,
+                session: &self.session,
+                play_presentation: &self.play,
+                managed_editor: &self.declarations,
+                floating_windows: &self.floating_windows,
+                thumbnails: &self.thumbnails,
+                toasts: &self.toasts,
+            },
+            kind,
+        )
+    }
+
+    fn assert_generation(&self, generation: Option<(&str, &str)>) {
+        assert_surfaces(&self.window, &self.floating, &self.session, generation);
+    }
+}
+
+impl Drop for Shell {
+    fn drop(&mut self) {
+        self.work.shutdown();
+        self.floating_windows.release_all_windows();
+        let _ = self.window.hide();
+    }
+}
+
 #[test]
 #[ignore = "builds real project Play images and drives headless shell build completions"]
 fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
+    let _lock = RELOAD_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let project = project();
-    let (session, _) = EditorSession::open_project(project.path()).unwrap();
-    let session = Rc::new(RefCell::new(session));
-    session
-        .borrow_mut()
-        .register_inspector_editor(InspectorEditorDescriptor {
-            id: "independent".into(),
-            component_type: "ReloadComponent".into(),
-            display_name: "Independent registration".into(),
-            priority: 20,
-        });
-    let declarations = Rc::new(RefCell::new(
-        load_project_editor_declarations(project.path(), None).unwrap(),
-    ));
-    let render = RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: ViewportRenderer::new(1, 1),
-            asset_preview: ViewportRenderer::new(1, 1),
-            game_view: ViewportRenderer::new(1, 1),
-        },
-        0,
-    );
-    slint::platform::set_platform(Box::new(SoftwarePlatform)).unwrap();
-    let window = MainWindow::new().unwrap();
-    let floating = FloatingPanelWindow::new().unwrap();
-    let floating_windows = FloatingWindows::new();
-    floating_windows.retain_window(floating.clone_strong());
-    let dock = Rc::new(RefCell::new(DockState::new()));
-    let play = PlayPresentation::new(&session, &render, &dock);
-    let thumbnails = ThumbnailCache::new();
-    let toasts = ToastQueue::new();
-    let mut work = BuildWork::new();
-    let mut rebuild = || {
-        run_build(
-            &mut work,
-            BuildTick {
-                window: &window,
-                session: &session,
-                play_presentation: &play,
-                managed_editor: &declarations,
-                floating_windows: &floating_windows,
-                thumbnails: &thumbnails,
-                toasts: &toasts,
-            },
-        )
-    };
+    let mut shell = Shell::new(project.path());
 
-    assert_eq!(rebuild(), EditorJobStatus::Succeeded);
-    assert_surfaces(&window, &floating, &session, Some(("first", "First")));
-    let before = session.borrow().snapshot();
+    assert_eq!(
+        shell.rebuild(BuildKind::NativePlugins),
+        EditorJobStatus::Succeeded
+    );
+    shell.assert_generation(Some(("first", "First")));
+    let before = shell.session.borrow().snapshot();
     let source = project.path().join("plugin/src/lib.rs");
     std::fs::write(
         &source,
         PLUGIN.replace("first", "second").replace("First", "Second"),
     )
     .unwrap();
-    assert_eq!(rebuild(), EditorJobStatus::Succeeded);
-    assert_surfaces(&window, &floating, &session, Some(("second", "Second")));
+    assert_eq!(
+        shell.rebuild(BuildKind::NativePlugins),
+        EditorJobStatus::Succeeded
+    );
+    shell.assert_generation(Some(("second", "Second")));
     assert!(before
         .inspector_editors
         .iter()
         .any(|entry| entry.id == "shell.reload.first.inspector"));
-    let active = declarations.borrow().clone();
+    let active = shell.declarations.borrow().clone();
     let image = ProjectPlayImage::load(project.path()).unwrap();
     let published = std::fs::read(&image.editor_declarations).unwrap();
     let current = std::fs::read(image_root(project.path()).join("current.json")).unwrap();
 
     std::fs::write(&source, "this is not valid Rust").unwrap();
-    assert_eq!(rebuild(), EditorJobStatus::Failed);
-    assert_eq!(*declarations.borrow(), active);
+    assert_eq!(
+        shell.rebuild(BuildKind::NativePlugins),
+        EditorJobStatus::Failed
+    );
+    assert_eq!(*shell.declarations.borrow(), active);
     assert_eq!(
         std::fs::read(&image.editor_declarations).unwrap(),
         published
@@ -230,17 +298,18 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
         std::fs::read(image_root(project.path()).join("current.json")).unwrap(),
         current
     );
-    assert_surfaces(&window, &floating, &session, Some(("second", "Second")));
+    shell.assert_generation(Some(("second", "Second")));
 
     std::fs::write(&source, "").unwrap();
-    assert_eq!(rebuild(), EditorJobStatus::Succeeded);
-    assert_surfaces(&window, &floating, &session, None);
-    assert!(!declarations
+    assert_eq!(
+        shell.rebuild(BuildKind::NativePlugins),
+        EditorJobStatus::Succeeded
+    );
+    shell.assert_generation(None);
+    assert!(!shell
+        .declarations
         .borrow()
         .plugins
         .iter()
         .any(|plugin| plugin == "shell.reload"));
-    work.shutdown();
-    floating_windows.release_all_windows();
-    window.hide().unwrap();
 }
