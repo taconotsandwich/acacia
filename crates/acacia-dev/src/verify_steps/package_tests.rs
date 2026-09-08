@@ -209,6 +209,12 @@ fn editor_host_package_test_step() -> Step {
     .requiring_host(HostPlatform::UnixDesktop)
     .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
     .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+    .with_workspace_env("ACACIA_EDITOR_DOTNET_DIR", EDITOR_DECLARATIONS_DOTNET_DIR)
+    .requiring_workspace_artifact(EDITOR_DECLARATIONS_ASSEMBLY)
+    .requiring_workspace_artifact(EDITOR_DECLARATIONS_ENGINE)
+    .requiring_workspace_artifact(EDITOR_DECLARATIONS_RUNTIME_CONFIG)
+    .using_exclusive_resource(StepResource::DotnetOutput)
+    .without_env("ACACIA_ENGINE_DIR")
     .with_env("RUST_TEST_THREADS", "1")
     .with_timeout(Duration::from_secs(600))
 }

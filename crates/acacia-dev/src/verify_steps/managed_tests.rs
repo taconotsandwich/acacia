@@ -1,4 +1,35 @@
 const MANAGED_NATIVE_FFI_DIR: &str = "target/acacia-dev/managed-native-ffi";
+const EDITOR_DECLARATIONS_DOTNET_DIR: &str =
+    "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug";
+const EDITOR_DECLARATIONS_ASSEMBLY: &str =
+    "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.dll";
+const EDITOR_DECLARATIONS_ENGINE: &str =
+    "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Engine.dll";
+const EDITOR_DECLARATIONS_RUNTIME_CONFIG: &str =
+    "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.runtimeconfig.json";
+
+fn editor_managed_declarations_step() -> Step {
+    Step::command(
+        "editor.managed-declarations",
+        "managed editor declaration fixture",
+        "dotnet",
+        vec![
+            "build",
+            "dotnet/Acacia/Editor/Acacia.Editor.csproj",
+            "--nologo",
+            "--artifacts-path",
+            "target/acacia-dev/editor-declarations",
+            "-p:AcaciaEditor=true",
+        ],
+    )
+    .with_artifact_evidence()
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
+    .producing_workspace_artifact(EDITOR_DECLARATIONS_ASSEMBLY)
+    .producing_workspace_artifact(EDITOR_DECLARATIONS_ENGINE)
+    .producing_workspace_artifact(EDITOR_DECLARATIONS_RUNTIME_CONFIG)
+    .with_timeout(Duration::from_secs(600))
+}
 
 fn managed_native_ffi_step() -> Step {
     Step::command(

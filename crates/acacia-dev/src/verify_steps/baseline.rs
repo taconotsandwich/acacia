@@ -197,6 +197,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         editor_runtime_package_test_step(),
         play_child_package_test_step(),
         linked_project_play_step(),
+        editor_managed_declarations_step(),
         editor_host_package_test_step(),
         libtest_step(
             "fast.managed-engine-sniff",
@@ -299,6 +300,12 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
         .with_workspace_env("ACACIA_PLAY_CHILD_PATH", PLAY_CHILD_FIXTURE)
         .requiring_workspace_executable(PLAY_CHILD_FIXTURE)
+        .with_workspace_env("ACACIA_EDITOR_DOTNET_DIR", EDITOR_DECLARATIONS_DOTNET_DIR)
+        .requiring_workspace_artifact(EDITOR_DECLARATIONS_ASSEMBLY)
+        .requiring_workspace_artifact(EDITOR_DECLARATIONS_ENGINE)
+        .requiring_workspace_artifact(EDITOR_DECLARATIONS_RUNTIME_CONFIG)
+        .using_exclusive_resource(StepResource::DotnetOutput)
+        .without_env("ACACIA_ENGINE_DIR")
         .with_env("RUST_TEST_THREADS", "1")
         // Viewport tests build their graphics from the adapter env, so the
         // step names the class the fleet provides; these tests measure real
