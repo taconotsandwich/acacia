@@ -1,13 +1,10 @@
 //! Running the editor session on a thread of its own, reached through a `Send`
 //! handle.
 //!
-//! [`EditorSession`] is not `Send`: the play backend it can hold is a plain
-//! trait object, so the session may never cross a thread boundary. That is the
-//! reason this module exists rather than an argument against it.
-//! [`SessionThread`] spawns one thread, builds the session *on* it from a `Send`
-//! constructor, and keeps it there for its whole life -- construction, every
-//! mutation, and the final drop all happen on that thread, so no part of the
-//! session is ever moved.
+//! [`SessionThread`] spawns one thread, obtains the session from a `Send`
+//! constructor, and owns every mutation and the final drop. [`EditorSession`]
+//! is `Send`, so the constructor can either build a fresh session there or move
+//! an existing session with its installed IPC play backend across the boundary.
 //!
 //! What callers hold instead is [`SessionHandle`]: `Send + Sync + Clone`, made
 //! of a [`SnapshotQueryRouter`] and one channel. A `Query` route is answered
@@ -15,7 +12,7 @@
 //! message at all; every mutating route is one message with a private reply
 //! channel, and the reply is a [`SessionReply`] carrying the response together
 //! with the typed refresh hints the host repaints from. One message type covers
-//! all 103 mutating routes, because the route table already knows how to
+//! all mutating routes, because the route table already knows how to
 //! dispatch itself once it has the session. A driver that needs the session for
 //! a whole compound operation rather than a single route -- replaying a session
 //! log is the one this crate has -- sends that operation as one such message
@@ -82,12 +79,11 @@ impl SessionReply {
     }
 }
 
-/// Work to run against the session on its own thread. Boxing the job rather
-/// than enumerating routes is what keeps one message type sufficient.
-type SessionJob = Box<dyn FnOnce(&mut EditorSession) -> EditorHostResponse + Send>;
-
 enum SessionMessage {
-    Run(SessionJob, Sender<SessionReply>),
+    Run(
+        Box<dyn FnOnce(&mut EditorSession) -> EditorHostResponse + Send>,
+        Sender<SessionReply>,
+    ),
     Stop,
 }
 
@@ -135,7 +131,9 @@ impl SessionHandle {
     {
         let (produced, values) = mpsc::channel();
         self.run(move |session| {
-            let _ = produced.send(job(session));
+            let value = job(session);
+            session.publish_snapshot();
+            let _ = produced.send(value);
             EditorHostResponse::success(None)
         });
         // `run` returns only after the job has sent, so nothing waiting here
@@ -211,8 +209,8 @@ impl SessionThread {
     /// Spawn the session thread and wait until `constructor` has built the
     /// session on it.
     ///
-    /// `constructor` is `Send`, the session it returns need not be: it is built
-    /// on the far side of the thread boundary and stays there.
+    /// `constructor` can build a fresh session or move an existing one onto
+    /// the session thread.
     pub fn spawn<F>(constructor: F) -> Result<Self, SessionThreadError>
     where
         F: FnOnce() -> EditorSession + Send + 'static,

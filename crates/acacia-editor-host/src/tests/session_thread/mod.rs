@@ -52,10 +52,11 @@ fn temp_token(temp: &tempfile::TempDir) -> String {
 
 fn assert_send_sync_clone<T: Send + Sync + Clone>() {}
 
+mod publication;
 mod slow_command;
 
 /// The handle's whole reason to exist: it can be moved to, and shared with,
-/// other threads, which the session it speaks for never can.
+/// other threads while mutations remain serialized on the session thread.
 #[test]
 fn the_handle_is_send_sync_and_clone() {
     assert_send_sync_clone::<SessionHandle>();
