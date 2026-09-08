@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_engine_identity::{capture, EngineBuildIdentity, ENGINE_IDENTITY_FILE};
 use acacia_engine_packages::BundleArtifact;
 
 use super::{
@@ -39,6 +40,7 @@ fn stage_sample_templates(root: &Path, resources_dir: &Path) -> Result<(), Strin
 
 #[derive(Clone, Copy)]
 pub(super) struct AcaciaBundleStage<'a> {
+    pub(super) identity: &'a EngineBuildIdentity,
     pub(super) root: &'a Path,
     pub(super) launcher_bin: &'a Path,
     pub(super) editor_bin: &'a Path,
@@ -54,6 +56,7 @@ pub(super) fn stage_macos_acacia_bundle(
     stage: AcaciaBundleStage<'_>,
 ) -> Result<(), String> {
     let AcaciaBundleStage {
+        identity,
         root,
         launcher_bin,
         editor_bin,
@@ -122,6 +125,7 @@ pub(super) fn stage_macos_acacia_bundle(
         artifacts,
     )?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
+    capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
     stage_sample_templates(root, &resources_dir)?;
     write_text_file(
         &editor_helper_app.join("Contents/Info.plist"),
@@ -137,6 +141,7 @@ pub(super) fn stage_linux_acacia_bundle(
     stage: AcaciaBundleStage<'_>,
 ) -> Result<(), String> {
     let AcaciaBundleStage {
+        identity,
         root,
         launcher_bin,
         editor_bin,
@@ -189,6 +194,7 @@ pub(super) fn stage_linux_acacia_bundle(
     )?;
     stage_editor_package_manifest(&bin_dir, manifest_path)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
+    capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
     stage_sample_templates(root, &resources_dir)
 }
 
@@ -199,6 +205,7 @@ pub(super) fn stage_cli_bundle(
     import_worker_bin: &Path,
     dotnet_config: &str,
     artifacts: &[BundleArtifact],
+    identity: &EngineBuildIdentity,
 ) -> Result<(), String> {
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
@@ -227,7 +234,8 @@ pub(super) fn stage_cli_bundle(
         dotnet_config,
         artifacts,
     )?;
-    stage_sample_templates(root, &resources_dir)
+    stage_sample_templates(root, &resources_dir)?;
+    capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)
 }
 
 /// The product marketing version, the single source of truth shared by the

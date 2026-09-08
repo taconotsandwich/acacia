@@ -34,6 +34,7 @@ fn main() {
         identity.version()
     );
     println!("cargo:rustc-env=ACACIA_ENGINE_COMMIT={}", identity.commit());
+    println!("cargo:rustc-env=ACACIA_ENGINE_DESCRIPTION={identity}");
     println!(
         "cargo:rustc-env=ACACIA_ENGINE_DIRTY={}",
         identity.is_dirty()

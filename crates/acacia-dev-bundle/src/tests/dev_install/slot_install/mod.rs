@@ -11,6 +11,32 @@ fn stage(root: &Path, contents: &[u8]) -> PathBuf {
 }
 
 #[test]
+fn installation_preserves_the_producers_engine_identity_without_git() {
+    use acacia_engine_identity::{capture, EngineBuildIdentity, ENGINE_IDENTITY_FILE};
+
+    let temp = tempfile::tempdir().unwrap();
+    let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
+    let slot = layout.slot(&BundleId::parse("stamped").unwrap());
+    let source = stage(temp.path(), b"cli");
+    let resources = source.join("resources");
+    fs::create_dir(&resources).unwrap();
+    let identity = EngineBuildIdentity::new("0.9.0".into(), "d".repeat(40), true).unwrap();
+    capture::write(&resources.join(ENGINE_IDENTITY_FILE), &identity).unwrap();
+    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot).unwrap();
+    fs::remove_dir_all(&source).unwrap();
+    assert_eq!(
+        capture::read(
+            &slot
+                .payload_dir
+                .join("resources")
+                .join(ENGINE_IDENTITY_FILE)
+        )
+        .unwrap(),
+        identity
+    );
+}
+
+#[test]
 fn installs_and_upgrades_multiple_inactive_slots() {
     let temp = tempfile::tempdir().unwrap();
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();

@@ -412,6 +412,7 @@ dependencies = [
  "acacia-asset",
  "acacia-build",
  "acacia-editor-cli",
+ "acacia-engine-identity",
  "acacia-import-cli",
  "acacia-node",
  "acacia-pkg",
@@ -537,6 +538,7 @@ dependencies = [
 name = "acacia-dev-bundle"
 version = "0.1.0"
 dependencies = [
+ "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-scripting-build",

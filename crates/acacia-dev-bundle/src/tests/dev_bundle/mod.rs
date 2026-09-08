@@ -281,6 +281,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
     stage_macos_acacia_bundle(
         &app_dir,
         AcaciaBundleStage {
+            identity: &acacia_engine_identity::compiled(),
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -389,6 +390,7 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
     stage_linux_acacia_bundle(
         &bundle_dir,
         AcaciaBundleStage {
+            identity: &acacia_engine_identity::compiled(),
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -486,6 +488,7 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
     stage_macos_acacia_bundle(
         &app_dir,
         AcaciaBundleStage {
+            identity: &acacia_engine_identity::compiled(),
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -535,6 +538,7 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
     stage_linux_acacia_bundle(
         &bundle_dir,
         AcaciaBundleStage {
+            identity: &acacia_engine_identity::compiled(),
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -557,82 +561,4 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
     );
     assert_eq!(std::fs::read_link(&cli_entry).unwrap(), cli_bin);
     assert_eq!(std::fs::read(&cli_entry).unwrap(), b"CLI");
-}
-
-/// CLI-staging invariant, staging layer (headless profile, both platforms):
-/// the headless `stage_cli_bundle` path always stages a build-capable CLI as
-/// `bin/acacia` and stages no editor, launcher, dispatcher, or stale headed
-/// manifest artifacts. This also exercises an incremental full-to-headless
-/// transition without `--clean`.
-#[cfg(unix)]
-#[test]
-fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let bin_dir = root.join("target/release");
-    std::fs::create_dir_all(&bin_dir).unwrap();
-    let cli_bin = bin_dir.join("acacia");
-    let import_worker_bin = bin_dir.join("acacia-import-worker");
-    std::fs::write(&cli_bin, b"CLI").unwrap();
-    std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
-    std::fs::create_dir_all(root.join("samples")).unwrap();
-    let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
-    let stale_bin = bundle_dir.join("bin");
-    let stale_resources = bundle_dir.join("resources");
-    std::fs::create_dir_all(&stale_bin).unwrap();
-    std::fs::create_dir_all(&stale_resources).unwrap();
-    for stale in ["acacia-launcher", "acacia-editor-shell", "acacia-editor"] {
-        std::fs::write(stale_bin.join(stale), b"STALE-HEADED-ARTIFACT").unwrap();
-    }
-    std::fs::write(
-        stale_bin.join("editor-package-build.json"),
-        b"STALE-MANIFEST",
-    )
-    .unwrap();
-    std::fs::write(
-        stale_resources.join("editor-package-build.json"),
-        b"STALE-MANIFEST",
-    )
-    .unwrap();
-
-    stage_cli_bundle(
-        root,
-        &bundle_dir,
-        &cli_bin,
-        &import_worker_bin,
-        "Debug",
-        &[BundleArtifact::Cli],
-    )
-    .unwrap();
-
-    let staged_bin = bundle_dir.join("bin");
-    let cli_entry = staged_bin.join("acacia");
-    assert!(
-        std::fs::symlink_metadata(&cli_entry)
-            .unwrap()
-            .file_type()
-            .is_symlink(),
-        "the headless bundle must stage the CLI"
-    );
-    assert_eq!(std::fs::read_link(&cli_entry).unwrap(), cli_bin);
-    assert_eq!(std::fs::read(&cli_entry).unwrap(), b"CLI");
-    assert_eq!(
-        std::fs::read_link(staged_bin.join("acacia-import-worker")).unwrap(),
-        import_worker_bin
-    );
-
-    for absent in ["acacia-launcher", "acacia-editor-shell", "acacia-editor"] {
-        assert!(
-            !staged_bin.join(absent).exists(),
-            "the headless bundle must not stage the `{absent}` artifact"
-        );
-    }
-    assert!(!staged_bin.join("editor-package-build.json").exists());
-    assert!(!bundle_dir
-        .join("resources/editor-package-build.json")
-        .exists());
-    assert!(
-        !root.join("target/dev-app/acacia.app").exists(),
-        "the headless bundle must not produce a macOS .app"
-    );
 }

@@ -72,6 +72,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     stage_macos_acacia_bundle(
         &app_dir,
         AcaciaBundleStage {
+            identity: &acacia_engine_identity::compiled(),
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -195,6 +196,7 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
         &import_worker_bin,
         "Debug",
         &[BundleArtifact::Cli],
+        &acacia_engine_identity::compiled(),
     )
     .unwrap();
     // The staged CLI is a symlink, the invariant the packaging step resolves.
@@ -257,6 +259,13 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
         .status()
         .expect("run tar -xz");
     assert!(extract.success());
+    assert_eq!(
+        acacia_engine_identity::capture::read(
+            &extract_dir.join("acacia-0.1.0/resources/engine-build.json")
+        )
+        .unwrap(),
+        acacia_engine_identity::compiled()
+    );
     let extracted_cli = extract_dir.join("acacia-0.1.0/bin/acacia");
     let extracted_worker = extract_dir.join("acacia-0.1.0/bin/acacia-import-worker");
     let meta = std::fs::symlink_metadata(&extracted_cli).unwrap();

@@ -13,6 +13,7 @@ pub mod capture;
 pub const ENGINE_IDENTITY_FILE: &str = "engine-build.json";
 pub const ENGINE_IDENTITY_ENV: &str = "ACACIA_ENGINE_IDENTITY";
 pub const ENGINE_VERSION: &str = env!("ACACIA_ENGINE_VERSION");
+pub const ENGINE_DESCRIPTION: &str = env!("ACACIA_ENGINE_DESCRIPTION");
 
 /// Identity embedded when this engine artifact was compiled. Reading it never
 /// consults the installation directory, the current project, or Git.

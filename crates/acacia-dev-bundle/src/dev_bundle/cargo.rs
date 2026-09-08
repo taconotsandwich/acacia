@@ -3,9 +3,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_engine_identity::{capture, EngineBuildIdentity};
 use acacia_engine_packages::BundleArtifact;
 
-use super::process::run_status;
+use super::process::run_prepared_status;
 
 pub(super) fn bundle_cargo_args(
     release: bool,
@@ -56,14 +57,26 @@ pub(super) fn build_bundle_bins(
     cargo_features: &[String],
     import_features: &[String],
     artifacts: &[BundleArtifact],
+    identity: &EngineBuildIdentity,
 ) -> Result<(), String> {
     let args = bundle_cargo_args(release, cargo_features, artifacts);
-    run_status(root, "cargo", &args)?;
+    run_engine_cargo(root, &args, identity)?;
     if requires_import_worker(artifacts) {
         let worker_args = import_worker_cargo_args(release, import_features);
-        run_status(root, "cargo", &worker_args)?;
+        run_engine_cargo(root, &worker_args, identity)?;
     }
     Ok(())
+}
+
+fn run_engine_cargo(
+    root: &Path,
+    args: &[String],
+    identity: &EngineBuildIdentity,
+) -> Result<(), String> {
+    let mut command = std::process::Command::new("cargo");
+    command.current_dir(root);
+    capture::configure(&mut command, identity)?;
+    run_prepared_status("cargo", command, args)
 }
 
 pub(super) fn import_worker_cargo_args(release: bool, import_features: &[String]) -> Vec<String> {
