@@ -10,7 +10,7 @@ use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
-    CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace, ScreenSize,
+    CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace,
 };
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
 use glam::{Mat4, Vec4};
@@ -110,9 +110,9 @@ mod scissor;
 use layer::{add_ui_layer_passes, composite_ui_layer, CompositeTarget};
 use render::{
     current_render_window, entry_targets_render_window, projected_canvas_is_stable,
-    record_transform_views, render_ui_batches, render_ui_entries,
-    screen_camera_entry_targets_current_camera, screen_target_size, world_canvas_matrix,
-    UiBatchRenderInput, UiEntryRenderInput,
+    record_transform_views, render_target_size, render_ui_batches, render_ui_entries,
+    screen_camera_entry_targets_current_camera, world_canvas_matrix, UiBatchRenderInput,
+    UiEntryRenderInput,
 };
 
 pub struct UiOverlayFeature;
@@ -259,7 +259,9 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                     return;
                 }
                 let render_window = current_render_window(world);
-                let target_size = screen_target_size(world);
+                let Some(target_size) = render_target_size(res, target) else {
+                    return;
+                };
                 render_ui_entries(
                     ctx.pass(),
                     &overlay_list.entries,
@@ -267,7 +269,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                         draw_list: &draw_list,
                         pipeline_res: &pipeline_res,
                         gpu_buffers: &gpu_buffers,
-                        target_size,
+                        target_size: Some(target_size),
                         depth_attachment: false,
                         stencil: true,
                         plans: &plans,
@@ -290,7 +292,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                             CompositeTarget::Stencil {
                                 stop: crate::ClipId::ROOT,
                                 view_base,
-                                size: target_size.unwrap_or((viewport[2], viewport[3])),
+                                size: target_size,
                                 viewport,
                             },
                         );
@@ -386,7 +388,9 @@ impl RenderFeature for UiScreenCameraFeature {
                     }
                     let current_camera = world.get_resource::<acacia_render::CurrentRenderCamera>();
                     let render_window = current_render_window(world);
-                    let target_size = screen_target_size(world);
+                    let Some(target_size) = render_target_size(res, "ldr") else {
+                        return;
+                    };
                     let current_view = world.get_resource::<CurrentRenderView>();
                     let authoring_preview = world
                         .get_resource::<UiScreenCameraAuthoringPreview>()
@@ -398,7 +402,7 @@ impl RenderFeature for UiScreenCameraFeature {
                             draw_list: &draw_list,
                             pipeline_res: &pipeline_res,
                             gpu_buffers: &gpu_buffers,
-                            target_size,
+                            target_size: Some(target_size),
                             depth_attachment: true,
                             stencil: false,
                             plans: &plans,

@@ -76,6 +76,7 @@ pub fn prepare(
 pub fn scene_depth(
     gpu: &acacia_gpu::GpuDevice,
     textures: &mut acacia_gpu::TextureStore,
+    [width, height]: [u32; 2],
 ) -> acacia_gpu::TextureHandle {
     use acacia_gpu::api::{
         CommandEncoderDescriptor, RenderPassDepthStencilAttachment, RenderPassDescriptor,
@@ -88,8 +89,8 @@ pub fn scene_depth(
         &TextureDescriptor {
             label: "ui_pixel_scene_depth",
             size: Extent3d {
-                width: super::SIZE,
-                height: super::SIZE,
+                width,
+                height,
                 depth_or_array_layers: 1,
             },
             format: acacia_render::RenderTargetSettings::default().depth_format,

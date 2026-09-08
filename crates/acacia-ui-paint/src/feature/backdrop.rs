@@ -28,7 +28,6 @@ pub(super) fn source_steps(
 pub(super) fn capture_root(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     res: &acacia_render::context::RenderResources<'_>,
-    world: &World,
     pipeline: &UiPipelineRes,
     buffers: &UiGpuBuffers,
     target: &str,
@@ -38,7 +37,10 @@ pub(super) fn capture_root(
     let Some(source) = super::layer::graph_texture_view(res, target) else {
         return;
     };
-    let base = super::render::entry_base_view_matrix(entry, screen_target_size(world));
+    let Some(target_size) = render_target_size(res, target) else {
+        return;
+    };
+    let base = super::render::entry_base_view_matrix(entry, Some(target_size));
     let mut uniform = UiCompositeUniform::new(
         base,
         [

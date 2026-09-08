@@ -199,7 +199,6 @@ fn draw_ui_layer(
         super::backdrop::capture_root(
             pass,
             res,
-            world,
             &pipeline_res,
             &gpu_buffers,
             root_target,

@@ -117,13 +117,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                     let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
                         return;
                     };
-                    let Some(target_id) = res.resource_names.get(target) else {
-                        return;
-                    };
-                    let Some(target_handle) = res.allocations.attachment_handle(*target_id) else {
-                        return;
-                    };
-                    let Ok(texture) = res.textures.texture(target_handle) else {
+                    let Some((width, height)) = render_target_size(res, target) else {
                         return;
                     };
                     let mut viewports = HashMap::new();
@@ -132,7 +126,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                         .entity
                         .and_then(|entity| viewports.get(&entity).copied())
                         .unwrap_or_default()
-                        .pixel_rect(texture.width(), texture.height());
+                        .pixel_rect(width, height);
                     let rect = [viewport.x, viewport.y, viewport.width, viewport.height];
 
                     let pass = ctx.pass();

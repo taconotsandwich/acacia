@@ -1,6 +1,7 @@
 use super::render::full_render_target_scissor;
 use super::scissor::{clamp_scissor_to_render_target, scale_scissor_to_target_rect};
 use super::*;
+use acacia_render::ScreenSize;
 
 fn entry(target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
     UiCanvasDrawEntry {

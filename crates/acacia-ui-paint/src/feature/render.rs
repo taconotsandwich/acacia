@@ -416,10 +416,16 @@ pub(super) fn full_render_target_scissor(render_target: Option<[u32; 4]>) -> Opt
     })
 }
 
-pub(super) fn screen_target_size(world: &World) -> Option<(u32, u32)> {
-    world
-        .get_resource::<ScreenSize>()
-        .map(|screen| (screen.width.max(1), screen.height.max(1)))
+/// The pixels the pass will actually draw into. Window metrics may still name
+/// the previous frame while a resized attachment is already in use.
+pub(super) fn render_target_size(
+    res: &acacia_render::context::RenderResources<'_>,
+    target: &str,
+) -> Option<(u32, u32)> {
+    let resource = *res.resource_names.get(target)?;
+    let handle = res.allocations.attachment_handle(resource)?;
+    let texture = res.textures.texture(handle).ok()?;
+    Some((texture.width(), texture.height()))
 }
 
 pub(super) fn current_render_window(world: &World) -> acacia_window::WindowId {

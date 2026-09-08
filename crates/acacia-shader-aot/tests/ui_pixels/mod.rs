@@ -18,6 +18,7 @@ mod colors;
 mod gallery;
 mod glyph_alpha;
 mod modes;
+mod resize;
 mod world_entries;
 mod world_text;
 pub use modes::CanvasMode;
@@ -100,6 +101,17 @@ fn render_configured(
     mode: CanvasMode,
     configure: impl FnOnce(&mut World),
 ) -> Vec<u8> {
+    let (world, feature) = configured_world(gpu, list, format, mode, configure);
+    render_prepared(gpu, &world, feature.as_ref(), format, mode, [SIZE; 2])
+}
+
+fn configured_world(
+    gpu: &GpuDevice,
+    list: UiDrawList,
+    format: TextureFormat,
+    mode: CanvasMode,
+    configure: impl FnOnce(&mut World),
+) -> (World, Box<dyn acacia_render::feature::RenderFeature>) {
     let mut world = World::new();
     world.insert_resource(gpu.clone());
     world.insert_resource(ShaderVariantCache::new(shaders(gpu)));
@@ -143,7 +155,17 @@ fn render_configured(
     if !world.resource::<UiDrawList>().batches.is_empty() {
         assert!(world.resource::<UiGpuBuffers>().view_buffer.is_some());
     }
+    (world, feature)
+}
 
+fn render_prepared(
+    gpu: &GpuDevice,
+    world: &World,
+    feature: &dyn acacia_render::feature::RenderFeature,
+    format: TextureFormat,
+    mode: CanvasMode,
+    [width, height]: [u32; 2],
+) -> Vec<u8> {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
@@ -156,8 +178,8 @@ fn render_configured(
         &acacia_gpu::TextureDescriptor {
             label: "ui_pixel_output",
             size: acacia_gpu::Extent3d {
-                width: SIZE,
-                height: SIZE,
+                width,
+                height,
                 depth_or_array_layers: 1,
             },
             format,
@@ -169,7 +191,7 @@ fn render_configured(
             dimension: acacia_gpu::TextureDimension::D2,
         },
     );
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RenderGraph::new(width, height);
     graph.import_texture("ldr", output);
     let depth_attachment = !matches!(
         mode,
@@ -179,7 +201,10 @@ fn render_configured(
         }
     );
     if depth_attachment {
-        graph.import_texture("depth", modes::scene_depth(gpu, &mut textures));
+        graph.import_texture(
+            "depth",
+            modes::scene_depth(gpu, &mut textures, [width, height]),
+        );
     }
     graph.add_pass("scene", |pass| {
         pass.write_color("ldr", format);
@@ -187,7 +212,7 @@ fn render_configured(
             pass.read_depth("depth");
         }
     });
-    feature.build(&mut graph, &world);
+    feature.build(&mut graph, world);
     graph.set_output("ldr");
     graph
         .execute_with_world(
@@ -199,10 +224,10 @@ fn render_configured(
             &pipelines,
             &bind_groups,
             &samplers,
-            &world,
+            world,
         )
         .expect("execute production UI passes");
-    acacia_gpu::read_texture_rgba8(gpu, textures.texture(output).unwrap(), SIZE, SIZE)
+    acacia_gpu::read_texture_rgba8(gpu, textures.texture(output).unwrap(), width, height)
 }
 
 pub fn pixel(pixels: &[u8], [x, y]: [u32; 2]) -> [u8; 4] {
