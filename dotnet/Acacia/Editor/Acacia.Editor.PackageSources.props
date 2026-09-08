@@ -4,79 +4,36 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <_AcaciaPackageSource Include="Build.cs" />
-    <_AcaciaPackageSource Include="Diagnostics.cs" />
-    <_AcaciaPackageSource Include="EditorApi.cs" />
-    <_AcaciaPackageSource Include="EditorHostBridge.cs" />
-    <_AcaciaPackageSource Include="EditorRoutes.g.cs" />
-    <_AcaciaPackageSource Include="Inspection.cs" />
-    <_AcaciaPackageSource Include="Launcher.cs" />
-    <_AcaciaPackageSource Include="ManagedBuildProcessors.cs" />
-    <_AcaciaPackageSource Include="ManagedEditorDeclarations.Validation.cs" />
-    <_AcaciaPackageSource Include="NativeEditorHost.Conversion.cs" />
-    <_AcaciaPackageSource Include="NativeEditorHost.Decoding.cs" />
-    <_AcaciaPackageSource Include="NativeEditorHost.Serialization.cs" />
-    <_AcaciaPackageSource Include="Packages.cs" />
-    <_AcaciaPackageSource Include="Properties/AssemblyInfo.cs" />
-    <_AcaciaPackageSource Include="Reflection.cs" />
-    <_AcaciaPackageSource Include="World.cs" />
+    <Compile Include="Build.cs" />
+    <Compile Include="Diagnostics.cs" />
+    <Compile Include="EditorApi.cs" />
+    <Compile Include="EditorHostBridge.cs" />
+    <Compile Include="EditorRoutes.g.cs" />
+    <Compile Include="Inspection.cs" />
+    <Compile Include="Launcher.cs" />
+    <Compile Include="ManagedBuildProcessors.cs" />
+    <Compile Include="ManagedEditorDeclarations.Validation.cs" />
+    <Compile Include="NativeEditorHost.Conversion.cs" />
+    <Compile Include="NativeEditorHost.Decoding.cs" />
+    <Compile Include="NativeEditorHost.Serialization.cs" />
+    <Compile Include="Packages.cs" />
+    <Compile Include="Properties/AssemblyInfo.cs" />
+    <Compile Include="Reflection.cs" />
+    <Compile Include="World.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE'))))">
-    <_AcaciaPackageSource Include="Persistence.cs" />
+    <Compile Include="Persistence.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
-    <_AcaciaPackageSource Include="Authoring.cs" />
-    <_AcaciaPackageSource Include="EditorAssets.cs" />
-    <_AcaciaPackageSource Include="EditorPlugin.cs" />
-    <_AcaciaPackageSource Include="EditorPluginBootstrap.cs" />
-    <_AcaciaPackageSource Include="ManagedEditorDeclarations.cs" />
-    <_AcaciaPackageSource Include="ManagedEditorWindowHost.cs" />
-    <_AcaciaPackageSource Include="NativeEditorHost.cs" />
-    <_AcaciaPackageSource Include="Undo.cs" />
-    <_AcaciaPackageSource Include="Viewports.cs" />
-    <_AcaciaPackageSource Include="Windows.cs" />
+    <Compile Include="Authoring.cs" />
+    <Compile Include="EditorAssets.cs" />
+    <Compile Include="EditorPlugin.cs" />
+    <Compile Include="EditorPluginBootstrap.cs" />
+    <Compile Include="ManagedEditorDeclarations.cs" />
+    <Compile Include="ManagedEditorWindowHost.cs" />
+    <Compile Include="NativeEditorHost.cs" />
+    <Compile Include="Undo.cs" />
+    <Compile Include="Viewports.cs" />
+    <Compile Include="Windows.cs" />
   </ItemGroup>
-  <PropertyGroup>
-    <_AcaciaCatalogPath>$(MSBuildThisFileDirectory)../../../crates/acacia-engine-packages/catalog/managed-sources.toml</_AcaciaCatalogPath>
-    <_AcaciaVerifierProject>$(MSBuildThisFileDirectory)../../../dotnet/Acacia/Engine/PackageSurfaceVerifier/PackageSurfaceVerifier.csproj</_AcaciaVerifierProject>
-  </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="@(_AcaciaPackageSource)" />
-    <_AcaciaKnownSource Include="Authoring.cs;Build.cs;Diagnostics.cs;EditorApi.cs;EditorAssets.cs;EditorHostBridge.cs;EditorPlugin.cs;EditorPluginBootstrap.cs;EditorRoutes.g.cs;Inspection.cs;Launcher.cs;ManagedBuildProcessors.cs;ManagedEditorDeclarations.Validation.cs;ManagedEditorDeclarations.cs;ManagedEditorWindowHost.cs;NativeEditorHost.Conversion.cs;NativeEditorHost.Decoding.cs;NativeEditorHost.Serialization.cs;NativeEditorHost.cs;Packages.cs;Persistence.cs;Properties/AssemblyInfo.cs;Reflection.cs;Undo.cs;Viewports.cs;Windows.cs;World.cs" />
-    <ProjectReference Include="$(_AcaciaVerifierProject)" ReferenceOutputAssembly="false" OutputItemType="AcaciaPackageVerifier" Private="false" />
-  </ItemGroup>
-  <Target Name="AcaciaValidatePackageSources" BeforeTargets="CoreCompile">
-    <GetFileHash Files="$(_AcaciaCatalogPath)" Algorithm="SHA256">
-      <Output TaskParameter="Items" ItemName="_AcaciaCatalogHash" />
-    </GetFileHash>
-    <Error Condition="'%(_AcaciaCatalogHash.FileHash)' != '064AC85BF36FCC56752EF39397D9187F6D16D537E41D1B2070D613F5AB11F5CF'" Text="Managed source catalog changed; run just packages sync --write before compiling." />
-    <ItemGroup>
-      <_AcaciaUnclassified Include="**/*.cs" Exclude="@(_AcaciaKnownSource);**/Tests/**;**/bin/**;**/obj/**;$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
-      <_AcaciaMissingOwned Include="@(_AcaciaKnownSource)" Condition="!Exists('%(Identity)')" />
-      <_AcaciaUnexpectedCompile Include="@(Compile)" Exclude="@(_AcaciaPackageSource);$(IntermediateOutputPath)**/*.cs" />
-      <_AcaciaMissingCompile Include="@(_AcaciaPackageSource)" Exclude="@(Compile)" />
-    </ItemGroup>
-    <Error Condition="'@(_AcaciaUnclassified)' != ''" Text="Unclassified managed sources: @(_AcaciaUnclassified). Add their package ownership to the managed source catalog." />
-    <Error Condition="'@(_AcaciaMissingOwned)' != ''" Text="Missing owned managed sources: @(_AcaciaMissingOwned)." />
-    <Error Condition="'@(_AcaciaUnexpectedCompile)' != ''" Text="Sources excluded by the selected packages cannot compile: @(_AcaciaUnexpectedCompile)." />
-    <Error Condition="'@(_AcaciaMissingCompile)' != ''" Text="Missing required package compile inputs: @(_AcaciaMissingCompile)." />
-    <RemoveDuplicates Inputs="@(Compile)">
-      <Output TaskParameter="Filtered" ItemName="_AcaciaDistinctCompile" />
-    </RemoveDuplicates>
-    <Error Condition="'@(Compile->Count())' != '@(_AcaciaDistinctCompile->Count())'" Text="Repeated managed compile inputs are not allowed." />
-  </Target>
-  <Target Name="AcaciaValidatePackageSurface" AfterTargets="Build">
-    <PropertyGroup>
-      <_AcaciaSurfaceInput>$(IntermediateOutputPath)acacia-package-surface</_AcaciaSurfaceInput>
-      <_AcaciaDotnet>$(NetCoreRoot)dotnet</_AcaciaDotnet>
-      <_AcaciaDotnet Condition="'$(OS)' == 'Windows_NT'">$(NetCoreRoot)dotnet.exe</_AcaciaDotnet>
-      <_AcaciaDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</_AcaciaDotnet>
-    </PropertyGroup>
-    <Error Condition="'@(AcaciaPackageVerifier)' == ''" Text="Managed package surface verifier was not built." />
-    <WriteLinesToFile File="$(_AcaciaSurfaceInput).all" Lines="@(_AcaciaKnownSource->'%(FullPath)')" Overwrite="true" />
-    <WriteLinesToFile File="$(_AcaciaSurfaceInput).selected" Lines="@(_AcaciaPackageSource->'%(FullPath)')" Overwrite="true" />
-    <WriteLinesToFile File="$(_AcaciaSurfaceInput).defines" Lines="$(DefineConstants)" Overwrite="true" />
-    <WriteLinesToFile File="$(_AcaciaSurfaceInput).all-defines" Lines="ACACIA_ENGINE_PACKAGE_ACACIA_CORE;ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS;ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_RS;ACACIA_ENGINE_PACKAGE_ACACIA_EDITOR;ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP;ACACIA_ENGINE_PACKAGE_ACACIA_IMPORT_ASEPRITE;ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D;ACACIA_ENGINE_PACKAGE_ACACIA_POST;ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;ACACIA_ENGINE_PACKAGE_ACACIA_IMPORT_GLTF;ACACIA_ENGINE_PACKAGE_ACACIA_IMPORT_FBX;ACACIA_ENGINE_PACKAGE_ACACIA_IMPORT_OBJ;ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;ACACIA_ENGINE_PACKAGE_ACACIA_UI;ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH;ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO;ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH;ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D;ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D;ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;ACACIA_ENGINE_PACKAGE_ACACIA_HTTP;ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS;ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D;ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_BUILD;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_MACOS;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_BARE;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_STEAMOS;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_FEDORA;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_UBUNTU;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_WINDOWS;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_LINUX;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_ANDROID;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_IOS;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_IOS_SIM;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_WEB" Overwrite="true" />
-    <Exec Command="&quot;$(_AcaciaDotnet)&quot; &quot;@(AcaciaPackageVerifier)&quot; &quot;$(TargetPath)&quot; &quot;$(_AcaciaSurfaceInput).all&quot; &quot;$(_AcaciaSurfaceInput).selected&quot; &quot;$(_AcaciaSurfaceInput).defines&quot; &quot;$(_AcaciaSurfaceInput).all-defines&quot;" />
-  </Target>
 </Project>

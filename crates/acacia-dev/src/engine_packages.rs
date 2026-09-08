@@ -17,16 +17,12 @@ pub(crate) fn engine_package_report(args: Vec<String>) -> Result<(), String> {
         println!("Usage: just packages [options]");
         println!("       just packages sync [--write] [--json]");
         println!("       just packages plan [options]");
-        println!("       just packages managed [--list] [--build] [--case <selection>]");
-        println!("       just packages builds [--selection <profile-or-packages>]");
+        println!("       just packages managed");
         println!();
         println!("Default: check engine package compile contracts.");
         println!("sync checks generated Cargo features; --write updates them.");
         println!("plan prints the full editor build plan as JSON.");
-        println!(
-            "managed checks profile source boundaries; --build also compiles and checks APIs."
-        );
-        println!("builds checks managed boundaries and normal bundle builds, including custom selections.");
+        println!("managed checks source reference availability for every valid package selection.");
         println!();
         println!("  --json      output machine-readable report");
         println!("  -h, --help  show this help");

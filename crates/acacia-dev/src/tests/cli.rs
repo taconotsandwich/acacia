@@ -434,7 +434,7 @@ fn fast_tier_is_a_baseline_repository_gate() {
         .contains(&"FullyQualifiedName~ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated|FullyQualifiedName~Browser_"));
     assert!(steps
         .iter()
-        .any(|step| step.name == "profile builds and managed package boundaries"));
+        .any(|step| step.name == "managed package composition contract"));
     let managed_editor = steps
         .iter()
         .find(|step| step.name == "C# Editor tests")

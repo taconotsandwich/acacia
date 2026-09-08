@@ -88,13 +88,9 @@ pub(crate) fn bench(mut args: Vec<String>) -> Result<(), String> {
 pub(crate) fn packages(mut args: Vec<String>) -> Result<(), String> {
     trim_separator(&mut args);
     match args.first().map(String::as_str) {
-        Some("builds") => {
-            args.remove(0);
-            crate::profile_builds::run(args)
-        }
         Some("managed") => {
             args.remove(0);
-            crate::managed_profiles::run(args)
+            crate::managed_contract::run(args)
         }
         Some("sync") => {
             args.remove(0);

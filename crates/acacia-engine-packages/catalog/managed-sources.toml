@@ -1,6 +1,22 @@
+[[generated_types]]
+name = "Acacia.Engine.GeneratedReferenceFactoryRegistration"
+requirements = []
+
+[[generated_types]]
+name = "Acacia.Engine.ScriptRegistration"
+requirements = []
+
+[[generated_types]]
+name = "Acacia.Engine.DataRegistration"
+requirements = []
+
+[[generated_types]]
+name = "Acacia.Engine.GeneratedScriptSerializer"
+requirements = []
+
 [[projects]]
 project = "dotnet/Acacia/Engine/Acacia.Engine.csproj"
-excluded_directories = ["Tests", "Benchmarks", "PackageSurfaceVerifier", "bin", "obj"]
+excluded_directories = ["Tests", "Benchmarks", "bin", "obj"]
 
 [[projects.groups]]
 requirements = []

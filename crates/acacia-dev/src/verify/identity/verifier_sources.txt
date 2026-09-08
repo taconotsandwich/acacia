@@ -332,11 +332,9 @@ crates/acacia-dev/src/git_source_files.rs
 crates/acacia-dev/src/import_artifacts.rs
 crates/acacia-dev/src/main.rs
 crates/acacia-dev/src/managed_artifacts.rs
-crates/acacia-dev/src/managed_profiles.rs
-crates/acacia-dev/src/managed_profiles/msbuild.rs
+crates/acacia-dev/src/managed_contract.rs
 crates/acacia-dev/src/nostd_host_probe.rs
 crates/acacia-dev/src/process_helpers.rs
-crates/acacia-dev/src/profile_builds.rs
 crates/acacia-dev/src/tasks.rs
 crates/acacia-dev/src/test_artifacts.rs
 crates/acacia-dev/src/tests/complexity/mod.rs
@@ -441,8 +439,6 @@ crates/acacia-engine-packages/src/features.rs
 crates/acacia-engine-packages/src/lib.rs
 crates/acacia-engine-packages/src/managed.rs
 crates/acacia-engine-packages/src/managed_sources.rs
-crates/acacia-engine-packages/src/managed_sources/matrix.rs
-crates/acacia-engine-packages/src/managed_sources/msbuild.rs
 crates/acacia-engine-packages/src/manifest.rs
 crates/acacia-engine-packages/src/platform.rs
 crates/acacia-engine-packages/src/profiles.rs
@@ -476,8 +472,10 @@ crates/acacia-validation/src/seed.rs
 crates/acacia-validation/src/specification.rs
 crates/acacia-validation/src/specification/markdown.rs
 crates/acacia-validation/src/specification/triage.rs
-dotnet/Acacia/Engine/PackageSurfaceVerifier/AssemblySurface.cs
-dotnet/Acacia/Engine/PackageSurfaceVerifier/PackageSurfaceVerifier.csproj
-dotnet/Acacia/Engine/PackageSurfaceVerifier/Program.cs
-dotnet/Acacia/Engine/PackageSurfaceVerifier/SourceSurface.cs
-dotnet/Acacia/Engine/PackageSurfaceVerifier/SurfaceTests.cs
+dotnet/Acacia/PackageContract/Acacia.PackageContract.csproj
+dotnet/Acacia/PackageContract/CompilerContext.cs
+dotnet/Acacia/PackageContract/Conditions.cs
+dotnet/Acacia/PackageContract/ContractCheck.cs
+dotnet/Acacia/PackageContract/ContractTests.cs
+dotnet/Acacia/PackageContract/Program.cs
+dotnet/Acacia/PackageContract/SourceConditions.cs

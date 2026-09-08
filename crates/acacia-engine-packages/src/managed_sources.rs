@@ -1,13 +1,8 @@
 use std::{collections::BTreeSet, path::Path};
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::{feature_sync::EnginePackageSyncReport, managed_engine_package_define, package_spec};
-
-mod matrix;
-mod msbuild;
-pub use matrix::{profile_matrix, ManagedProfileCase};
 
 pub const CATALOG_PATH: &str = "crates/acacia-engine-packages/catalog/managed-sources.toml";
 pub(crate) const CATALOG_TEXT: &str = include_str!("../catalog/managed-sources.toml");
@@ -19,7 +14,16 @@ pub const PROJECTS: [&str; 2] = [
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ManagedSourceCatalog {
+    #[serde(default)]
+    pub generated_types: Vec<ManagedGeneratedType>,
     pub projects: Vec<ManagedProjectSources>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManagedGeneratedType {
+    pub name: String,
+    pub requirements: Vec<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -58,6 +62,21 @@ impl ManagedSourceCatalog {
         let catalog: Self = toml::from_str(text)
             .map_err(|error| format!("parse managed source catalog: {error}"))?;
         let mut projects = BTreeSet::new();
+        let mut generated = BTreeSet::new();
+        for item in &catalog.generated_types {
+            if item.name.is_empty() || !generated.insert(&item.name) {
+                return Err(format!("invalid generated type ownership {}", item.name));
+            }
+            for clause in &item.requirements {
+                if clause.is_empty() || clause.iter().any(|package| package_spec(package).is_none())
+                {
+                    return Err(format!(
+                        "invalid generated type requirements for {}",
+                        item.name
+                    ));
+                }
+            }
+        }
         for project in &catalog.projects {
             if !PROJECTS.contains(&project.project.as_str())
                 || !projects.insert(project.project.as_str())
@@ -148,7 +167,7 @@ impl ManagedProjectSources {
         self.project.replace(".csproj", ".PackageSources.props")
     }
 
-    pub fn generated_props(&self, catalog_hash: &str) -> String {
+    pub fn generated_props(&self) -> String {
         let mut text = String::from("<Project>\n  <!-- Generated from catalog/managed-sources.toml by the package sync command. -->\n  <PropertyGroup>\n    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>\n  </PropertyGroup>\n");
         for group in &self.groups {
             text.push_str("  <ItemGroup");
@@ -177,13 +196,10 @@ impl ManagedProjectSources {
             }
             text.push_str(">\n");
             for file in &group.files {
-                text.push_str(&format!(
-                    "    <_AcaciaPackageSource Include=\"{file}\" />\n"
-                ));
+                text.push_str(&format!("    <Compile Include=\"{file}\" />\n"));
             }
             text.push_str("  </ItemGroup>\n");
         }
-        text.push_str(&msbuild::build_targets(self, catalog_hash));
         text.push_str("</Project>\n");
         text
     }
@@ -239,16 +255,11 @@ fn inventory(
 
 pub fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, String> {
     let catalog = ManagedSourceCatalog::load(root)?;
-    let bytes = std::fs::read(root.join(CATALOG_PATH)).map_err(|error| error.to_string())?;
-    let catalog_hash = Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02X}"))
-        .collect::<String>();
     let inventory = catalog.inventory_mismatches(root)?;
     let mut reports = Vec::new();
     for project in &catalog.projects {
         let path = root.join(project.props_path());
-        let expected = project.generated_props(&catalog_hash);
+        let expected = project.generated_props();
         let actual = match std::fs::read_to_string(&path) {
             Ok(text) => text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),

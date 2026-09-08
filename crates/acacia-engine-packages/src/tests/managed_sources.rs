@@ -2,6 +2,7 @@ use super::*;
 
 fn fixture() -> ManagedSourceCatalog {
     ManagedSourceCatalog {
+        generated_types: Vec::new(),
         projects: PROJECTS
             .iter()
             .map(|project| ManagedProjectSources {
@@ -117,92 +118,5 @@ fn workspace_managed_rules_match_catalog_and_sources() {
             report.name,
             report.mismatches
         );
-    }
-}
-
-#[test]
-fn matrix_covers_profiles_and_every_package_with_resolved_defines() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap();
-    let matrix = profile_matrix(root, &[]).unwrap();
-    let selections = matrix
-        .iter()
-        .flat_map(|case| &case.selections)
-        .collect::<BTreeSet<_>>();
-    for package in crate::catalog() {
-        assert!(selections.contains(&format!("package-{}", package.id)));
-    }
-    for profile in
-        crate::list_editor_build_profiles(&crate::editor_build_profile_root(root)).unwrap()
-    {
-        assert!(selections.contains(&format!("profile-{}", profile.id)));
-    }
-    for case in &matrix {
-        if case.editor {
-            let runtime = matrix
-                .iter()
-                .find(|other| other.packages == case.packages && !other.editor);
-            assert!(
-                runtime.is_some(),
-                "editor selections must also cover runtime Engine compilation"
-            );
-        }
-        let resolved =
-            crate::resolve_custom_editor_build_packages(case.packages.iter().filter(|package| {
-                crate::package_spec(package).unwrap().kind != crate::EnginePackageKind::Required
-            }))
-            .unwrap();
-        assert_eq!(
-            case.defines,
-            crate::managed_engine_package_defines(&resolved)
-        );
-    }
-}
-
-#[test]
-fn matrix_discovers_custom_profiles_and_accepts_external_files_and_package_lists() {
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap();
-    let root = std::env::temp_dir().join(format!(
-        "acacia-custom-profile-matrix-{}",
-        std::process::id()
-    ));
-    let directory = crate::editor_build_profile_root(&root);
-    std::fs::create_dir_all(&directory).unwrap();
-    std::fs::create_dir_all(root.join(CATALOG_PATH).parent().unwrap()).unwrap();
-    std::fs::copy(workspace.join(CATALOG_PATH), root.join(CATALOG_PATH)).unwrap();
-    let profile = |id| {
-        format!("schema = 1\nid = \"{id}\"\nname = \"Custom\"\npackages = [\"acacia-rendering2d\", \"acacia-input\"]\n")
-    };
-    std::fs::write(directory.join("custom.toml"), profile("custom")).unwrap();
-    let external = root.join("external.toml");
-    std::fs::write(&external, profile("external")).unwrap();
-    let matrix = profile_matrix(
-        &root,
-        &[
-            external.display().to_string(),
-            "acacia-input,acacia-rendering2d".into(),
-        ],
-    )
-    .unwrap();
-    std::fs::remove_dir_all(root).unwrap();
-    for selection in [
-        "profile-custom",
-        "selection-0-external",
-        "selection-1-custom",
-    ] {
-        let case = matrix
-            .iter()
-            .find(|case| case.selections.contains(&selection.to_string()))
-            .unwrap();
-        assert!(case.packages.contains(&"acacia-rendering2d".into()));
-        assert!(!case.packages.contains(&"acacia-navigation2d".into()));
-        assert!(!case.packages.contains(&"acacia-navigation3d".into()));
     }
 }

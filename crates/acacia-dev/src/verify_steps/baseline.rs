@@ -180,7 +180,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         editor_host_package_test_step(),
         libtest_step(
             "fast.managed-source-tests",
-            "managed source ownership and profile matrix regression tests",
+            "managed source ownership regression tests",
             vec!["test", "-p", "acacia-engine-packages", "--lib", "managed_sources::tests::"],
             LibtestSelection::new(Some("managed_sources::tests::"), false, false),
             vec![LibtestSuite::new("acacia-engine-packages", CargoTestTarget::Lib)],
@@ -315,17 +315,17 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         dotnet_engine_test_step(),
         dotnet_browser_network_test_step(),
         Step::command(
-            "fast.profile-builds",
-            "profile builds and managed package boundaries",
+            "fast.managed-package-contract",
+            "managed package composition contract",
             "cargo",
-            vec!["run", "-p", "acacia-dev", "--", "packages", "builds"],
+            vec!["run", "-p", "acacia-dev", "--", "packages", "managed"],
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .using_exclusive_resource(StepResource::DotnetOutput)
         .no_cache()
         .with_artifact_evidence()
-        .producing_workspace_artifact("target/acacia-dev/profile-builds/report.json")
-        .with_timeout(Duration::from_secs(7_200)),
+        .producing_workspace_artifact("target/acacia-dev/managed-contract/report.json")
+        .with_timeout(Duration::from_secs(900)),
         dotnet_editor_test_step(),
         Step::command(
             "fast.dotnet-tool-restore",

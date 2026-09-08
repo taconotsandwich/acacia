@@ -24,12 +24,11 @@ mod inspect;
 mod line_cap;
 mod machete;
 mod managed_artifacts;
-mod managed_profiles;
+mod managed_contract;
 mod mutants;
 mod nativeaot_link;
 mod nostd_host_probe;
 mod process_helpers;
-mod profile_builds;
 #[cfg(test)]
 #[path = "tests/source_text_ratchet/mod.rs"]
 mod source_text_ratchet;
