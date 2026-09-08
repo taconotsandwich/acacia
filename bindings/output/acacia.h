@@ -1042,6 +1042,7 @@ acacia_status_code acacia_application_request_render(void);
 acacia_status_code acacia_application_request_frame(void);
 acacia_status_code acacia_asset_load(const uint8_t* key_ptr, int32_t key_len, uint64_t* out_handle);
 acacia_status_code acacia_asset_load_ref(const uint8_t* asset_id_ptr, uint64_t* out_handle);
+acacia_status_code acacia_asset_resolve_key(const uint8_t* key_ptr, int32_t key_len, uint8_t* out_asset_id_ptr);
 int32_t acacia_asset_type_name_ref(const uint8_t* asset_id_ptr, uint8_t* out_ptr, int32_t out_len);
 int32_t acacia_asset_type_compatible_ref(const uint8_t* asset_id_ptr, const uint8_t* type_name_ptr, int32_t type_name_len);
 int32_t acacia_asset_resident_count(const uint8_t* type_name_ptr, int32_t type_name_len);

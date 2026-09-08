@@ -99,3 +99,32 @@ fn asset_resident_count_rises_on_load_and_falls_on_release() {
     // A type with no resident assets reports zero, not an error.
     assert_eq!(resident_count(&world, "acacia.mesh.mesh").unwrap(), 0);
 }
+
+#[test]
+fn catalog_keys_resolve_without_loading_and_follow_catalog_replacements() {
+    let mut world = World::new();
+    let mut server = AssetServer::new();
+    let first = AssetId::new();
+    let replacement = AssetId::new();
+    let subasset = AssetId::new();
+    let key = "project://assets/story.txt";
+    let subkey = "project://assets/hero.png#sprite/idle.acaciadata";
+    server.add_catalog(
+        TestCatalog::new()
+            .with_entry(first, key, Vec::new())
+            .with_entry(subasset, subkey, Vec::new()),
+    );
+    world.insert_resource(server);
+    assert_eq!(crate::assets::id_for_key(&world, key).unwrap(), first);
+    assert_eq!(crate::assets::id_for_key(&world, subkey).unwrap(), subasset);
+    assert_eq!(resident_count(&world, Text::TYPE_NAME).unwrap(), 0);
+    assert!(
+        matches!(crate::assets::id_for_key(&world, "project://assets/missing.txt"),
+        Err(AssetOpError::AssetKeyNotFound(missing)) if missing == "project://assets/missing.txt")
+    );
+    world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .add_catalog(TestCatalog::new().with_entry(replacement, key, Vec::new()));
+    assert_eq!(crate::assets::id_for_key(&world, key).unwrap(), replacement);
+}

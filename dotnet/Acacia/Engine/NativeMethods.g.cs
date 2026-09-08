@@ -1111,6 +1111,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Resolve a catalog key to a 16-byte asset ID without loading its payload.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_resolve_key")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_asset_resolve_key_native(IntPtr key_ptr, int key_len, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_asset_resolve_key(IntPtr key_ptr, int key_len, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_resolve_key_native(key_ptr, key_len, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_resolve_key_native(key_ptr, key_len, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_resolve_key", __ffiStart);
+        }
+    }
+
     /// <summary>Get the catalog type name for an asset ID.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_type_name_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

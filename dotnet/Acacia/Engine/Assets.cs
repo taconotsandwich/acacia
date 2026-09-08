@@ -12,12 +12,13 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine;
 
 /// <summary>Provides static methods for loading and managing assets.</summary>
-public static class Assets
+public static partial class Assets
 {
     static Assets()
     {
         RegisterDataAssetType<AcaciaData>("AcaciaData");
         RegisterLoader(new NodeAssetLoader());
+        AssetSlot<NodeAsset>.CatalogTypeName = "acacia.node.nodeasset";
         RegisterAssetServerAsset<BytesAsset>("acacia.loader.bytes", static (id, handle) => new BytesAsset(id, handle));
         RegisterAssetServerAsset<TextAsset>("acacia.loader.text", static (id, handle) => new TextAsset(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE

@@ -10,6 +10,7 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
     for name in [
         "acacia.loader.bytes",
         "acacia.loader.text",
+        "acacia.node.nodeasset",
         "acacia.mesh.mesh",
         "acacia.image.texture",
         "Material",
@@ -117,6 +118,7 @@ fn material_request_matches_concrete_material_catalog_types() {
 fn every_request_id_is_the_id_its_rust_type_declares() {
     assert_requestable::<acacia_loader::Bytes>();
     assert_requestable::<acacia_loader::Text>();
+    assert_requestable::<acacia_node::NodeAsset>();
 
     #[cfg(feature = "acacia-rendering")]
     {
