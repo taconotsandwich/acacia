@@ -281,6 +281,7 @@ pub fn resolve_bindings(
         pending_action_events,
         interaction_states,
         dt,
+        false,
     );
 }
 
@@ -298,6 +299,7 @@ pub(crate) fn resolve_bindings_for_map_names(
     pending_action_events: &mut Vec<ActionEvent>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     dt: f64,
+    transitions_only: bool,
 ) {
     resolve_bindings_impl(
         action_maps,
@@ -312,6 +314,7 @@ pub(crate) fn resolve_bindings_for_map_names(
         pending_action_events,
         interaction_states,
         dt,
+        transitions_only,
     );
 }
 
@@ -329,6 +332,7 @@ fn resolve_bindings_impl<'a>(
     pending_action_events: &mut Vec<ActionEvent>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     dt: f64,
+    transitions_only: bool,
 ) {
     let active_scheme = action_maps.active_scheme.as_deref().unwrap_or("");
 
@@ -339,6 +343,9 @@ fn resolve_bindings_impl<'a>(
 
         for action_def in map.actions.values() {
             let action_id = action_def.action_id;
+            if transitions_only && action_def.action_type != ActionType::Button {
+                continue;
+            }
 
             let Some(binding_list) = map.bindings.get(&action_id) else {
                 continue;
@@ -385,6 +392,19 @@ fn resolve_bindings_impl<'a>(
                 processed = ActionValue::None;
             }
 
+            let previous = prev_values.get(&action_id).cloned().unwrap_or_default();
+            if processed == previous
+                && (transitions_only
+                    || (action_def.action_type == ActionType::Button
+                        && pending_action_events.iter().any(|event| {
+                            event.action_id == action_id && event.frame == current_frame
+                        })))
+            {
+                // Event samples only advance changed buttons. The final frame
+                // sample must not turn a press already emitted this tick into
+                // an extra held/interaction event.
+                continue;
+            }
             let now_active = is_active(&processed);
 
             // If the winning binding has an interaction, delegate phase logic to it.

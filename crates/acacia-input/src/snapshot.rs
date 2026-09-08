@@ -15,6 +15,7 @@ pub struct FrameActionState {
 pub struct FrameInput {
     pub frame: u64,
     pub timestamp: f64,
+    /// States in event order within each action, including both edges of short clicks.
     pub actions: Vec<FrameActionState>,
 }
 
@@ -27,6 +28,15 @@ pub fn capture(
     let mut actions = Vec::with_capacity(action_ids.len());
 
     for &action_id in action_ids {
+        let events = intent_log.frame_intents(action_id, frame);
+        if !events.is_empty() {
+            actions.extend(events.into_iter().map(|intent| FrameActionState {
+                action_id,
+                phase: intent.phase,
+                value: intent.value.clone(),
+            }));
+            continue;
+        }
         let value = intent_log.current_value(action_id, None);
         let pressed = intent_log.is_pressed(action_id, None);
         let started = intent_log.was_pressed_this_frame(action_id, frame, None);

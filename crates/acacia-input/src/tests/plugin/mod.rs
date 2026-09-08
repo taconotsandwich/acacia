@@ -3,6 +3,7 @@ use crate::provider::DeviceInfo;
 include!("raw.rs");
 include!("schemes.rs");
 include!("actions.rs");
+include!("button_edges.rs");
 
 pub(super) fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
     let detected_scheme = detect_scheme(events, &input.action_maps);

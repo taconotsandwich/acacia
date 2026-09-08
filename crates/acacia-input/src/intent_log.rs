@@ -294,6 +294,18 @@ impl IntentLog {
         entries
     }
 
+    pub(crate) fn frame_intents(&self, action_id: ActionId, frame: u64) -> Vec<&ActionIntent> {
+        let mut entries: Vec<_> = self
+            .rings
+            .get(&action_id)
+            .into_iter()
+            .flat_map(|ring| ring.iter())
+            .filter(|intent| intent.frame == frame && !is_consumed(intent, None))
+            .collect();
+        entries.reverse();
+        entries
+    }
+
     pub fn consume(&mut self, action_id: ActionId, frame: u64, consumer_bit: u8) {
         let Some(ring) = self.rings.get_mut(&action_id) else {
             return;
