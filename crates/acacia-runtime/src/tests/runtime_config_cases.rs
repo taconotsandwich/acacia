@@ -51,6 +51,7 @@ fn persistence_protection_rejects_noncanonical_tokens() {
 #[cfg(not(target_arch = "wasm32"))]
 fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
     acacia_loader::RuntimeManifest {
+        engine_identity: acacia_engine_identity::compiled(),
         project_name: String::new(),
         startup_world: None,
         startup_node_bin: None,

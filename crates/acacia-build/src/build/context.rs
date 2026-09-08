@@ -20,6 +20,7 @@ fn has_configured_platform_package(packages: &ResolvedEnginePackages) -> bool {
 }
 
 pub struct BuildContext {
+    pub engine_identity: acacia_engine_identity::EngineBuildIdentity,
     pub project_dir: PathBuf,
     pub manifest: ProjectManifest,
     pub engine_packages: ResolvedEnginePackages,
@@ -179,6 +180,8 @@ impl BuildContext {
         let asset_dir = project_dir.join("assets");
 
         Ok(Self {
+            engine_identity: acacia_engine_identity::capture::from_source(&super::workspace_root())
+                .map_err(CliError::Other)?,
             project_dir: project_dir.to_path_buf(),
             manifest,
             engine_packages,

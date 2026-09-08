@@ -54,6 +54,7 @@ lz4 = ["std", "dep:lz4_flex"]
 zstd = ["std", "dep:zstd"]
 
 [dependencies]
+acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app", default-features = false }

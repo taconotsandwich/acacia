@@ -249,6 +249,7 @@ pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
         GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
     };
     acacia_loader::binary_manifest::encode(&RuntimeManifest {
+        engine_identity: acacia_engine_identity::compiled(),
         project_name: String::new(),
         startup_world: None,
         startup_node_bin: None,

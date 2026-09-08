@@ -42,6 +42,7 @@ test-fixtures = [
 ]
 
 [dependencies]
+acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-app = { path = "../acacia-app", default-features = false }
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }

@@ -9,6 +9,7 @@ use crate::error::AssetError;
 use acacia_binary::binary_io::{read_opt_str, read_str, read_str_vec, read_u16, read_u32};
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::binary_io::{write_opt_str, write_str, write_str_vec, write_u16, write_u32};
+use acacia_engine_identity::EngineBuildIdentity;
 use alloc::borrow::ToOwned;
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -19,8 +20,8 @@ use alloc::vec::Vec;
 // ---------------------------------------------------------------------------
 
 const MAGIC: [u8; 4] = *b"ARUN";
-// v3 removes the legacy project-level 2D sorting fields.
-const RUNTIME_MANIFEST_VERSION: u32 = 3;
+// The engine identity is required in every manifest.
+const RUNTIME_MANIFEST_VERSION: u32 = 4;
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -97,6 +98,7 @@ pub struct GraphicsManifest {
 /// Baked runtime manifest stored at `data/runtime.bin`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeManifest {
+    pub engine_identity: EngineBuildIdentity,
     pub project_name: String,
     pub startup_world: Option<String>,
     pub startup_node_bin: Option<String>,
@@ -149,6 +151,9 @@ pub fn encode(manifest: &RuntimeManifest) -> Vec<u8> {
         write_str(&mut buf, value);
     }
 
+    write_str(&mut buf, manifest.engine_identity.version());
+    write_str(&mut buf, manifest.engine_identity.commit());
+    buf.push(u8::from(manifest.engine_identity.is_dirty()));
     write_opt_bytes(&mut buf, manifest.renderer_pipeline.as_deref());
 
     buf
@@ -244,6 +249,19 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
         native_plugins.push((key, value));
     }
 
+    let engine_version = read_str(bytes, &mut pos)?.to_owned();
+    let engine_commit = read_str(bytes, &mut pos)?.to_owned();
+    let engine_dirty = match read_tag(bytes, &mut pos)? {
+        0 => false,
+        1 => true,
+        tag => {
+            return Err(AssetError::Deserialize(format!(
+                "binary manifest: invalid engine dirty tag {tag}"
+            )))
+        }
+    };
+    let engine_identity = EngineBuildIdentity::new(engine_version, engine_commit, engine_dirty)
+        .map_err(|error| AssetError::Deserialize(format!("binary manifest: {error}")))?;
     let renderer_pipeline = read_opt_bytes(bytes, &mut pos)?;
 
     if pos != bytes.len() {
@@ -254,6 +272,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
     }
 
     Ok(RuntimeManifest {
+        engine_identity,
         project_name,
         startup_world,
         startup_node_bin,
