@@ -35,6 +35,8 @@ const DRIVER: &str = "script_ui_plugin::Driver";
 
 #[path = "ui_plugin/mounted.rs"]
 mod mounted;
+#[path = "ui_plugin/quit.rs"]
+mod quit;
 
 /// A window number no default path produces, so reading it back proves the
 /// action crossed intact rather than arriving zeroed.

@@ -30,6 +30,8 @@ use acacia_ui::UiElementId;
 
 mod mounted;
 use mounted::{script_ui_plugin_mounted_instance, script_ui_plugin_mounted_stage};
+mod quit;
+use quit::script_ui_plugin_quit_count;
 
 /// "No such observation": distinct from every real code, since a refusal code
 /// and an action kind are both small.
@@ -215,6 +217,7 @@ pub extern "C" fn script_ui_plugin_first_command() -> u64 {
 #[no_mangle]
 pub extern "C" fn script_ui_plugin_reset() {
     mounted::reset();
+    quit::reset();
     READER_UPDATES.store(0, Ordering::SeqCst);
     SNAPSHOT_FRAME.store(0, Ordering::SeqCst);
     SNAPSHOT_RESULTS.store(0, Ordering::SeqCst);
@@ -236,6 +239,7 @@ export_lib! {
     exports: [
         script_ui_plugin_mounted_stage,
         script_ui_plugin_mounted_instance,
+        script_ui_plugin_quit_count,
         script_ui_plugin_reader_updates,
         script_ui_plugin_snapshot_frame,
         script_ui_plugin_snapshot_results,

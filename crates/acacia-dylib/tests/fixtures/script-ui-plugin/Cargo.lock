@@ -1449,6 +1449,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 name = "script-ui-plugin"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-dylib",
  "acacia-script-rs",
  "acacia-ui",
