@@ -1,6 +1,6 @@
 use crate::loader::ApiModel;
 use crate::schema::TypeKind;
-use crate::type_size::{to_screaming_snake_case, to_snake_case};
+use crate::type_size::{parse_fixed_array, to_screaming_snake_case, to_snake_case};
 
 pub fn emit_c_header(model: &ApiModel) -> String {
     let mut out = String::new();
@@ -20,8 +20,17 @@ pub fn emit_c_header(model: &ApiModel) -> String {
                     to_snake_case(&ty.name)
                 ));
                 for field in &ty.fields {
-                    let c_type = rust_type_to_c(&field.ty);
-                    out.push_str(&format!("    {} {};\n", c_type, field.name));
+                    if let Some((element, len)) = parse_fixed_array(&field.ty) {
+                        out.push_str(&format!(
+                            "    {} {}[{}];\n",
+                            rust_type_to_c(element),
+                            field.name,
+                            len,
+                        ));
+                    } else {
+                        let c_type = rust_type_to_c(&field.ty);
+                        out.push_str(&format!("    {} {};\n", c_type, field.name));
+                    }
                 }
                 out.push_str(&format!("}} acacia_{};\n\n", to_snake_case(&ty.name)));
             }

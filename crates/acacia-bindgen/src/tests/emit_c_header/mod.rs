@@ -1,6 +1,9 @@
 use super::*;
 use crate::loader::ApiModel;
 
+#[cfg(unix)]
+mod arrays;
+
 fn test_model() -> ApiModel {
     ApiModel::load_str(
         r#"

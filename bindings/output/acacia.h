@@ -768,7 +768,7 @@ typedef uint8_t acacia_ffi_canvas_screen_match_mode;
 #define ACACIA_FFI_CANVAS_SCREEN_MATCH_MODE_SHRINK 2
 
 typedef struct acacia_ffi_ui_canvas {
-    acacia_[u8; 16] document_id;
+    uint8_t document_id[16];
     uint8_t render_mode;
     uint8_t scale_mode;
     uint64_t target_window;
@@ -826,7 +826,7 @@ typedef enum acacia_ui_action_kind {
 } acacia_ui_action_kind;
 
 typedef struct acacia_ffi_text_renderer {
-    acacia_[u8; 16] font_id;
+    uint8_t font_id[16];
     float font_size;
     acacia_ffi_color color;
     int32_t sorting_order;
