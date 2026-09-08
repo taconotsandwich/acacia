@@ -1824,6 +1824,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_mode_by_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_presentation_wait_seconds_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_scale_factor_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_title_by_id();
@@ -3686,6 +3688,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_get_height_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_mode_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_presentation_wait_seconds_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_scale_factor_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]

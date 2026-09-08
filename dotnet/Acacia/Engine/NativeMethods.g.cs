@@ -21477,6 +21477,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Seconds the oldest render request has waited for presentation submission; zero when idle. NaN for an invalid window.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_presentation_wait_seconds_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial double acacia_window_get_presentation_wait_seconds_by_id_native(ulong window_id);
+
+    internal static double acacia_window_get_presentation_wait_seconds_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_presentation_wait_seconds_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_presentation_wait_seconds_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_presentation_wait_seconds_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 after a runtime window has requested close.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_close_requested_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

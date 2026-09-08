@@ -248,6 +248,19 @@ public sealed class Window
     /// <summary>Whether the window is minimized.</summary>
     public bool Minimized => ReadBoolByte(NativeMethods.acacia_window_is_minimized_by_id(Id.Value), nameof(Minimized));
 
+    /// <summary>Seconds an outstanding frame request has waited for presentation submission.
+    /// Zero when idle. This is not a display scan-out timestamp.</summary>
+    public double PresentationWaitSeconds
+    {
+        get
+        {
+            double seconds = NativeMethods.acacia_window_get_presentation_wait_seconds_by_id(Id.Value);
+            if (!double.IsFinite(seconds) || seconds < 0)
+                throw new InvalidOperationException("Window presentation timing is unavailable.");
+            return seconds;
+        }
+    }
+
     /// <summary>Whether a close request has been received or issued.</summary>
     public bool CloseRequested => ReadBoolByte(NativeMethods.acacia_window_is_close_requested_by_id(Id.Value), nameof(CloseRequested));
 

@@ -1989,6 +1989,7 @@ acacia_status_code acacia_window_set_title_by_id(uint64_t window_id, const uint8
 double acacia_window_get_scale_factor_by_id(uint64_t window_id);
 uint8_t acacia_window_is_focused_by_id(uint64_t window_id);
 uint8_t acacia_window_is_minimized_by_id(uint64_t window_id);
+double acacia_window_get_presentation_wait_seconds_by_id(uint64_t window_id);
 uint8_t acacia_window_is_close_requested_by_id(uint64_t window_id);
 uint8_t acacia_window_is_resized_this_frame_by_id(uint64_t window_id);
 uint8_t acacia_window_get_mode_by_id(uint64_t window_id);

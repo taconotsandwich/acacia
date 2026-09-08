@@ -130,6 +130,12 @@ params = [
 doc = "Return 1 when a runtime window is minimized."
 
 [[functions]]
+name = "acacia_window_get_presentation_wait_seconds_by_id"
+returns = "f64"
+params = [{ name = "window_id", type = "u64" }]
+doc = "Seconds the oldest render request has waited for presentation submission; zero when idle. NaN for an invalid window."
+
+[[functions]]
 name = "acacia_window_is_close_requested_by_id"
 returns = "u8"
 params = [
