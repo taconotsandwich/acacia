@@ -523,6 +523,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-rendering2d");
     }
     if name.starts_with("acacia_material")
+        || name.starts_with("acacia_project_material")
         || name.starts_with("acacia_mesh")
         || name.starts_with("acacia_render_pipeline")
     {
