@@ -62,12 +62,14 @@ pub(super) fn install_web_script_metadata(
     let mut reference_fields = app
         .world
         .get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>()
+        .as_deref()
         .cloned()
         .unwrap_or_default();
     acacia_scripting_core::field_map::replace_script_reference_fields(
         &mut reference_fields,
         app.world
-            .get_resource::<acacia_scripting_core::field_map::FieldMapResource>(),
+            .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+            .as_deref(),
         &resource,
     )
     .map_err(|error| {

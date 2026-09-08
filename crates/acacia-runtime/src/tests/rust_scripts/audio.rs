@@ -1,7 +1,7 @@
-use acacia_audio::testing::MixerEngine;
 use super::{build_fixture, read_counter, reset_counters};
 use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 use acacia_app::App;
+use acacia_audio::testing::MixerEngine;
 use acacia_audio::{
     AudioClock, AudioConfig, AudioEvents, AudioMixer, AudioNotice, AudioState, BeatClock, BusId,
     DspClock,
