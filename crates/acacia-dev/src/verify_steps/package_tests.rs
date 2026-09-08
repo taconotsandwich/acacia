@@ -213,6 +213,41 @@ fn editor_host_package_test_step() -> Step {
     .with_timeout(Duration::from_secs(600))
 }
 
+/// Qualify the handler suites and the executable's stdio/HTTP process tests.
+fn editor_mcp_package_test_step() -> Step {
+    libtest_step(
+        "fast.editor-mcp-tests",
+        "MCP protocol tests",
+        vec!["test", "-p", "acacia-editor-mcp"],
+        LibtestSelection::new(None, false, false).with_package_wide(true),
+        vec![
+            LibtestSuite::new(
+                "acacia-editor-mcp",
+                CargoTestTarget::Bin("acacia-editor-mcp"),
+            ),
+            LibtestSuite::new(
+                "acacia-editor-mcp",
+                CargoTestTarget::IntegrationTest("transports"),
+            ),
+        ],
+    )
+    // Both transports need a host rather than a toolchain: the stdio suites
+    // speak to a stub editor over a Unix domain socket, and the HTTP suite binds
+    // a loopback listener on 127.0.0.1:0 and drives it with a real client.
+    // UnixDesktop is already the class that states both -- an Apple Silicon
+    // macOS or an x86_64 GNU/Linux desktop, each with a Unix socket namespace
+    // and a loopback interface -- so the HTTP surface is gated by the
+    // requirement the step already carries instead of by a new one.
+    .requiring_host(HostPlatform::UnixDesktop)
+    // The editor dev-dependency is taken with `import-worker-fixtures`, so the
+    // suites that stand a project up need the staged worker on disk.
+    .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+    .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+    // Covers queueing on cargo's artifact-directory lock while
+    // concurrent steps hold it; the protocol tests finish in seconds.
+    .with_timeout(Duration::from_secs(900))
+}
+
 fn ecs_package_test_step() -> Step {
     libtest_step(
         "fast.ecs-tests",

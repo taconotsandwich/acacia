@@ -26,11 +26,14 @@ fn packages(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
+/// A package-wide `cargo test` step for `package`, claiming the bin target the
+/// fixtures below name: `acacia-editor-mcp` is bin-only, so a lib suite here
+/// would claim a target its named step could never execute.
 fn libtest_step(id: &'static str, package: &'static str) -> Step {
     Step::command(id, "fixture", "cargo", vec!["test", "-p", package]).with_evidence(
         EvidencePolicy::libtest(
             LibtestSelection::new(None, false, false).with_package_wide(true),
-            vec![LibtestSuite::new(package, CargoTestTarget::Lib)],
+            vec![LibtestSuite::new(package, CargoTestTarget::Bin(package))],
         ),
     )
 }

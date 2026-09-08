@@ -1,144 +1,155 @@
 //! `acacia-editor-mcp` -- a Model Context Protocol (MCP) server that lets an agent
 //! drive the RUNNING Acacia editor.
 //!
-//! It speaks newline-delimited JSON-RPC 2.0 over stdio to the MCP client and
-//! forwards each tool call to the live editor's control socket (opened by the
-//! shell with `ACACIA_EDITOR_SHELL_SERVE=<path>`). So tool calls land on the same
+//! It serves MCP through the Rust SDK (`rmcp`) and forwards each tool call to
+//! the live editor's control socket (opened by the shell with
+//! `ACACIA_EDITOR_SHELL_SERVE=<path>`). So tool calls land on the same
 //! `EditorSession` the window renders -- edits repaint the window, `render_frame`
 //! returns the on-screen pixels, and `play` drives the visible simulation.
 //!
-//! Usage: `acacia-editor-mcp --socket <path>` (or `ACACIA_EDITOR_MCP_SOCKET=<path>`).
-//! The default protocol surface is hand-rolled (no MCP SDK dependency).
+//! Two transports serve the same handler. Stdio is the default and is what a
+//! locally launched agent gets; `--http` serves the streamable HTTP transport of
+//! [`http`] instead, which is the one an agent on another machine can reach at
+//! all.
+//!
+//! Usage: `acacia-editor-mcp [--socket <path>] [--http[=<addr>]]`, or the
+//! environment equivalents `ACACIA_EDITOR_MCP_SOCKET=<path>` and
+//! `ACACIA_EDITOR_MCP_HTTP=<addr>`.
 
+mod http;
 mod proxy;
+mod server;
 mod tools;
 
-use std::io::{BufRead, Write};
+use std::ffi::OsString;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
+use std::process::ExitCode;
 
-use serde_json::{json, Value};
+use rmcp::ServiceExt;
 
 use proxy::ShellProxy;
+use server::EditorMcpServer;
 
-/// MCP protocol version this server defaults to when the client does not request
-/// one. The handshake echoes the client's requested version when present.
-const DEFAULT_PROTOCOL_VERSION: &str = "2025-06-18";
 const DEFAULT_SOCKET: &str = "/tmp/acacia-editor.sock";
+const SOCKET_ENV: &str = "ACACIA_EDITOR_MCP_SOCKET";
+const HTTP_ENV: &str = "ACACIA_EDITOR_MCP_HTTP";
 
-fn main() {
-    let socket_path = resolve_socket_path();
-    let mut proxy = ShellProxy::new(socket_path);
+/// Where a bare `--http` binds: loopback, port 8422. This transport hands
+/// whoever reaches it full control of a live editor, so it stays on the
+/// loopback interface until an address is asked for explicitly.
+const DEFAULT_HTTP_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8422);
 
-    let stdin = std::io::stdin();
-    let mut stdout = std::io::stdout();
-    for line in stdin.lock().lines() {
-        let Ok(line) = line else { break };
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        if let Some(response) = handle_message(&mut proxy, line) {
-            // One JSON-RPC message per line; serde_json compact output has no
-            // embedded newlines, satisfying the stdio framing.
-            if writeln!(stdout, "{response}").is_err() || stdout.flush().is_err() {
-                break;
-            }
-        }
-    }
-}
-
-/// Resolve the editor control socket from `--socket <path>`, else the
-/// `ACACIA_EDITOR_MCP_SOCKET` env var, else a default.
-fn resolve_socket_path() -> PathBuf {
-    let mut args = std::env::args().skip(1);
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--socket" => {
-                if let Some(path) = args.next() {
-                    return PathBuf::from(path);
-                }
-            }
-            other => {
-                if let Some(path) = other.strip_prefix("--socket=") {
-                    return PathBuf::from(path);
-                }
-            }
-        }
-    }
-    if let Some(path) = std::env::var_os("ACACIA_EDITOR_MCP_SOCKET") {
-        return PathBuf::from(path);
-    }
-    PathBuf::from(DEFAULT_SOCKET)
-}
-
-/// Handle one JSON-RPC message. Returns the response line for a request, or `None`
-/// for a notification (no id) which gets no reply.
-fn handle_message(proxy: &mut ShellProxy, line: &str) -> Option<String> {
-    let message: Value = match serde_json::from_str(line) {
-        Ok(value) => value,
+/// Serve until the client hangs up (stdio) or the listener fails (HTTP). A
+/// current-thread runtime is enough for either: every tool call is asynchronous
+/// down to the editor socket, so a call in flight parks its task rather than a
+/// thread, and both the SDK's service loop and the HTTP accept loop are tasks
+/// on this one thread (see [`EditorMcpServer`]).
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> ExitCode {
+    let options = match parse_options(
+        std::env::args().skip(1),
+        std::env::var_os(SOCKET_ENV),
+        std::env::var(HTTP_ENV).ok(),
+    ) {
+        Ok(options) => options,
         Err(err) => {
-            return Some(rpc_error(
-                Value::Null,
-                -32700,
-                &format!("parse error: {err}"),
-            ))
+            eprintln!("acacia-editor-mcp: {err}");
+            return ExitCode::FAILURE;
         }
     };
-
-    let id = message.get("id").cloned();
-    let method = message.get("method").and_then(Value::as_str).unwrap_or("");
-
-    // Notifications carry no id and never get a response.
-    let id = id?;
-
-    let result = match method {
-        "initialize" => Ok(initialize_result(&message)),
-        "tools/list" => Ok(json!({ "tools": tools::tool_list() })),
-        "tools/call" => {
-            let params = message.get("params");
-            let name = params
-                .and_then(|params| params.get("name"))
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let arguments = params
-                .and_then(|params| params.get("arguments"))
-                .cloned()
-                .unwrap_or_else(|| json!({}));
-            Ok(tools::call_tool(proxy, name, &arguments))
-        }
-        "ping" => Ok(json!({})),
-        other => Err(format!("method not found: {other}")),
+    let served = match options.http {
+        Some(address) => http::serve(address, options.socket).await,
+        None => serve_stdio(options.socket).await,
     };
+    match served {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("acacia-editor-mcp: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
 
-    Some(match result {
-        Ok(value) => json!({ "jsonrpc": "2.0", "id": id, "result": value }).to_string(),
-        Err(message) => rpc_error(id, -32601, &message),
+/// Serve one stdio client -- the agent that launched this process -- until it
+/// closes the pipe.
+async fn serve_stdio(socket: PathBuf) -> Result<(), String> {
+    let server = EditorMcpServer::new(ShellProxy::new(socket));
+    let running = server
+        .serve(rmcp::transport::io::stdio())
+        .await
+        .map_err(|err| format!("MCP initialize failed: {err}"))?;
+    running
+        .waiting()
+        .await
+        .map(|_| ())
+        .map_err(|err| format!("MCP service task failed: {err}"))
+}
+
+/// What the command line and the environment asked this process to serve.
+struct Options {
+    /// The editor control socket every tool call is forwarded to.
+    socket: PathBuf,
+    /// `Some(address)` selects the streamable HTTP transport bound there;
+    /// `None` keeps stdio.
+    http: Option<SocketAddr>,
+}
+
+/// Parse `--socket <path>` / `--socket=<path>` and `--http` / `--http=<addr>`,
+/// each falling back to its environment variable (an empty `ACACIA_EDITOR_MCP_HTTP`
+/// means the default address, so the transport can be selected without naming a
+/// port). The environment is passed in rather than read here, which keeps this a
+/// function of its inputs.
+fn parse_options(
+    arguments: impl IntoIterator<Item = String>,
+    socket_env: Option<OsString>,
+    http_env: Option<String>,
+) -> Result<Options, String> {
+    let mut socket = None;
+    let mut http = None;
+    let mut arguments = arguments.into_iter();
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--socket" => {
+                let path = arguments
+                    .next()
+                    .ok_or_else(|| "--socket needs a path".to_string())?;
+                socket = Some(PathBuf::from(path));
+            }
+            "--http" => http = Some(DEFAULT_HTTP_ADDR),
+            _ => {
+                if let Some(path) = argument.strip_prefix("--socket=") {
+                    socket = Some(PathBuf::from(path));
+                } else if let Some(address) = argument.strip_prefix("--http=") {
+                    http = Some(parse_http_address(address)?);
+                } else {
+                    return Err(format!("unknown argument '{argument}'"));
+                }
+            }
+        }
+    }
+    if http.is_none() {
+        http = match http_env.as_deref().map(str::trim) {
+            Some("") => Some(DEFAULT_HTTP_ADDR),
+            Some(address) => Some(parse_http_address(address)?),
+            None => None,
+        };
+    }
+    Ok(Options {
+        socket: socket
+            .or_else(|| socket_env.map(PathBuf::from))
+            .unwrap_or_else(|| PathBuf::from(DEFAULT_SOCKET)),
+        http,
     })
 }
 
-fn initialize_result(message: &Value) -> Value {
-    let version = message
-        .get("params")
-        .and_then(|params| params.get("protocolVersion"))
-        .and_then(Value::as_str)
-        .unwrap_or(DEFAULT_PROTOCOL_VERSION);
-    json!({
-        "protocolVersion": version,
-        "capabilities": { "tools": {} },
-        "serverInfo": {
-            "name": "acacia-editor-mcp",
-            "version": env!("CARGO_PKG_VERSION")
-        }
+/// An explicit address is honored as given, non-loopback ones included: reaching
+/// the editor from another machine is the whole point of the HTTP transport, and
+/// a bad address must fail loudly rather than fall back to a different one.
+fn parse_http_address(address: &str) -> Result<SocketAddr, String> {
+    address.parse().map_err(|err| {
+        format!("'{address}' is not an <address>:<port> for the HTTP transport: {err}")
     })
-}
-
-fn rpc_error(id: Value, code: i64, message: &str) -> String {
-    json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "error": { "code": code, "message": message }
-    })
-    .to_string()
 }
 
 #[cfg(test)]

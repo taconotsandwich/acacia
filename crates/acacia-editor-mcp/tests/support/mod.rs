@@ -1,0 +1,200 @@
+use std::path::Path;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use acacia_editor_protocol::routes::api;
+use serde_json::{json, Value};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::UnixListener;
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use tokio::task::JoinHandle;
+use tokio::time::timeout;
+
+pub const DEADLINE: Duration = Duration::from_secs(30);
+pub const PNG: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+
+pub struct EditorSocket {
+    task: JoinHandle<()>,
+    connections: Arc<AtomicUsize>,
+}
+
+impl EditorSocket {
+    pub fn start(path: &Path) -> Self {
+        let listener = UnixListener::bind(path).unwrap();
+        let connections = Arc::new(AtomicUsize::new(0));
+        let observed = connections.clone();
+        let task = tokio::spawn(async move {
+            loop {
+                let (stream, _) = listener.accept().await.unwrap();
+                let connection = observed.fetch_add(1, Ordering::SeqCst) + 1;
+                let mut stream = BufReader::new(stream);
+                let mut line = String::new();
+                loop {
+                    line.clear();
+                    if stream.read_line(&mut line).await.unwrap() == 0 {
+                        break;
+                    }
+                    let request: Value = serde_json::from_str(&line).unwrap();
+                    let value = if request["api"] == api::VIEWPORT_RENDER_FRAME {
+                        json!({ "width": 1, "height": 1, "pngBase64": PNG })
+                    } else {
+                        json!({ "request": request, "connection": connection })
+                    };
+                    let reply = json!({
+                        "value": value, "error": null, "message": "", "refreshHints": []
+                    });
+                    stream
+                        .get_mut()
+                        .write_all(format!("{reply}\n").as_bytes())
+                        .await
+                        .unwrap();
+                }
+            }
+        });
+        Self { task, connections }
+    }
+
+    pub fn connection_count(&self) -> usize {
+        self.connections.load(Ordering::SeqCst)
+    }
+}
+
+impl Drop for EditorSocket {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+pub struct McpProcess {
+    pub child: Child,
+}
+
+impl McpProcess {
+    pub fn start(socket: &Path, options: &[&str]) -> Self {
+        let child = Command::new(env!("CARGO_BIN_EXE_acacia-editor-mcp"))
+            .arg("--socket")
+            .arg(socket)
+            .args(options)
+            .env_remove("ACACIA_EDITOR_MCP_SOCKET")
+            .env_remove("ACACIA_EDITOR_MCP_HTTP")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        Self { child }
+    }
+
+    pub async fn http(socket: &Path) -> (Self, String) {
+        let mut process = Self::start(socket, &["--http=127.0.0.1:0"]);
+        let mut stderr = BufReader::new(process.child.stderr.take().unwrap());
+        let mut line = String::new();
+        timeout(DEADLINE, stderr.read_line(&mut line))
+            .await
+            .expect("HTTP process did not announce its bound address")
+            .unwrap();
+        let uri = line
+            .trim()
+            .strip_prefix("acacia-editor-mcp: serving MCP on ")
+            .unwrap_or_else(|| panic!("unexpected HTTP startup output: {line}"))
+            .to_owned();
+        (process, uri)
+    }
+
+    pub async fn stop(mut self) {
+        timeout(DEADLINE, self.child.kill())
+            .await
+            .expect("MCP process did not stop")
+            .unwrap();
+    }
+}
+
+pub struct StdioClient {
+    process: McpProcess,
+    reader: BufReader<ChildStdout>,
+    writer: Option<ChildStdin>,
+    next_id: u64,
+}
+
+impl StdioClient {
+    pub async fn connect(socket: &Path) -> Self {
+        let mut process = McpProcess::start(socket, &[]);
+        let reader = BufReader::new(process.child.stdout.take().unwrap());
+        let writer = process.child.stdin.take();
+        let mut client = Self {
+            process,
+            reader,
+            writer,
+            next_id: 0,
+        };
+        let initialized = client
+            .request(
+                "initialize",
+                json!({
+                    "protocolVersion": "2025-06-18", "capabilities": {},
+                    "clientInfo": { "name": "process-test", "version": "0" }
+                }),
+            )
+            .await;
+        assert_eq!(
+            initialized["result"]["serverInfo"]["name"],
+            "acacia-editor-mcp"
+        );
+        client
+            .send(json!({
+                "jsonrpc": "2.0", "method": "notifications/initialized"
+            }))
+            .await;
+        client
+    }
+
+    pub async fn send(&mut self, message: Value) {
+        timeout(
+            DEADLINE,
+            self.writer
+                .as_mut()
+                .unwrap()
+                .write_all(format!("{message}\n").as_bytes()),
+        )
+        .await
+        .expect("MCP process stopped reading stdin")
+        .unwrap();
+    }
+
+    pub async fn request(&mut self, method: &str, params: Value) -> Value {
+        self.next_id += 1;
+        self.send(json!({
+            "jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params
+        }))
+        .await;
+        let mut line = String::new();
+        let read = timeout(DEADLINE, self.reader.read_line(&mut line))
+            .await
+            .expect("MCP process did not reply on stdout")
+            .unwrap();
+        assert!(read > 0, "MCP process closed stdout");
+        let response: Value = serde_json::from_str(&line)
+            .unwrap_or_else(|err| panic!("stdout must contain only JSON-RPC: {err}: {line}"));
+        assert_eq!(response["id"], self.next_id);
+        response
+    }
+
+    pub async fn shutdown(mut self) {
+        drop(self.writer.take());
+        let status = timeout(DEADLINE, self.process.child.wait())
+            .await
+            .expect("stdio process did not exit after stdin EOF")
+            .unwrap();
+        assert!(status.success(), "{status}");
+    }
+}
+
+pub fn tool_value(result: &Value) -> Value {
+    assert_eq!(result["isError"], false, "{result}");
+    serde_json::from_str::<Value>(result["content"][0]["text"].as_str().unwrap()).unwrap()["value"]
+        .clone()
+}
