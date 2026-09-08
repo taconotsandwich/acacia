@@ -309,7 +309,7 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
     assert!(!shell
         .declarations
         .borrow()
-        .plugins
+        .loaded_plugin_assemblies
         .iter()
         .any(|plugin| plugin == "shell.reload"));
 }
