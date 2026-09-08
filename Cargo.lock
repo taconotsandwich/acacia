@@ -2202,6 +2202,7 @@ dependencies = [
 name = "acacia-shader-aot"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
