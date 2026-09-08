@@ -72,7 +72,7 @@ pub(super) fn cargo_uses_host_default_layout(
 /// `core` refuse to compile. It still needs `build_std` because `core` has to
 /// be rebuilt for the strategy to take effect.
 const IMMEDIATE_ABORT_RUSTFLAGS: [&str; 2] = ["-Zunstable-options", "-Cpanic=immediate-abort"];
-const WEB_WORKLET_RUSTFLAG: &str = "-C target-feature=+atomics,+bulk-memory,+mutable-globals";
+const WEB_WORKLET_RUSTFLAG: &str = "-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base";
 
 /// Cargo build-std flags and Rust toolchain override requested by
 /// `[build.release]`. Immediate-abort panics are not among them: they travel

@@ -1,0 +1,97 @@
+#![cfg(target_arch = "wasm32")]
+
+use std::cell::RefCell;
+use std::sync::Arc;
+
+use acacia_app::App;
+use acacia_audio::{
+    AudioClip, AudioClock, AudioMixer, AudioPlugin, AudioState, BusId, PlayOptions,
+};
+use acacia_loader::plugin::AssetLoaderPlugin;
+use wasm_bindgen::prelude::*;
+
+mod deadline;
+
+thread_local! {
+    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+}
+
+#[wasm_bindgen]
+pub fn boot() -> Result<(), JsValue> {
+    std::panic::set_hook(Box::new(|panic| {
+        web_sys::console::error_1(&JsValue::from_str(&panic.to_string()));
+    }));
+    APP.with_borrow_mut(|slot| {
+        if slot.is_some() {
+            return Err(JsValue::from_str("audio fixture already booted"));
+        }
+        let mut app = App::new();
+        app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
+        let data: Arc<[f32]> = (0..44_100)
+            .map(|frame| (std::f32::consts::TAU * 440.0 * frame as f32 / 44_100.0).sin() * 0.05)
+            .collect();
+        let clip = AudioClip::buffered(data, 44_100, 1, 44_100, 1.0);
+        app.world
+            .resource_mut::<AudioState>()
+            .play(
+                &clip,
+                &PlayOptions {
+                    looping: true,
+                    ..Default::default()
+                },
+            )
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        *slot = Some(app);
+        Ok(())
+    })
+}
+
+#[wasm_bindgen]
+pub fn tick() {
+    APP.with_borrow_mut(|slot| {
+        if let Some(app) = slot {
+            app.run_once();
+        }
+    });
+}
+
+#[wasm_bindgen]
+pub fn status() -> String {
+    APP.with_borrow(|slot| {
+        let Some(app) = slot else { return "{\"alive\":false}".to_string(); };
+        let state = app.world.resource::<AudioState>();
+        let clock = &app.world.resource::<AudioClock>().0;
+        let diagnostics = state.diagnostics();
+        let meter = app.world.resource::<AudioMixer>().bus_meter(BusId(0)).expect("master meter");
+        format!(
+            "{{\"alive\":true,\"resumed\":{},\"samples\":{},\"rate\":{},\"peak\":{},\"overruns\":{},\"starvations\":{}}}",
+            state.web_autoplay_resumed(), clock.current_samples(), clock.sample_rate(),
+            meter.peak_level(), diagnostics.callback_overruns, diagnostics.stream_starvations,
+        )
+    })
+}
+
+#[wasm_bindgen]
+pub fn end_session() {
+    APP.with_borrow_mut(|slot| {
+        *slot = None;
+    });
+}
+
+#[wasm_bindgen]
+pub fn overrun_callback() -> Result<(), JsValue> {
+    APP.with_borrow(|slot| {
+        let app = slot
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("no play session"))?;
+        app.world
+            .resource::<AudioState>()
+            .try_send(acacia_audio::AudioCommand::SetBusEffect {
+                bus: BusId(0),
+                slot: 0,
+                bypass: false,
+                effect: Some(Box::new(deadline::DeadlineProbe(true))),
+            })
+            .map_err(|_| JsValue::from_str("audio command rejected"))
+    })
+}

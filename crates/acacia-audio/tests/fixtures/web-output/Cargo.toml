@@ -1,0 +1,25 @@
+[package]
+name = "acacia-audio-web-output"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+worklet = ["acacia-audio/web-worklet"]
+
+[dependencies]
+acacia-app = { path = "../../../../acacia-app" }
+acacia-audio = { path = "../../.." }
+acacia-loader = { path = "../../../../acacia-loader", default-features = false, features = ["std"] }
+wasm-bindgen = "=0.2.127"
+web-sys = { version = "=0.3.104", features = ["console"] }
+
+[profile.dev]
+opt-level = 3
+debug = 0
+incremental = false

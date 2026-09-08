@@ -78,9 +78,9 @@ pub use event::{
 pub use mixer::control::Sidechain;
 pub use mixer::control::{BusInfo, EffectSlot, VcaInfo};
 pub use mixer::meter::BusMeterSnapshot;
-pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, RenderLimits};
 #[cfg(test)]
 use mixer::MixerEngine;
+pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, RenderLimits};
 #[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{
     register_audio_listener2d_descriptor, register_audio_source2d_descriptor,

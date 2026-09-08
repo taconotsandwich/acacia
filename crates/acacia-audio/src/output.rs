@@ -189,9 +189,8 @@ fn build_output_attempt(
             mixer.advance_clock(frames as u64);
             let buffer_duration = Duration::from_secs_f64(frames as f64 / f64::from(sample_rate));
             #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-            let callback_overran = callback_start
-                .zip(web_callback_time_millis())
-                .is_some_and(|(start, end)| end - start > buffer_duration.as_secs_f64() * 1_000.0);
+            let callback_overran = web_callback_time_millis() - callback_start
+                > buffer_duration.as_secs_f64() * 1_000.0;
             #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
             let callback_overran = callback_start.elapsed() > buffer_duration;
             if callback_overran {
@@ -265,8 +264,18 @@ fn drain_runtime_commands(
 }
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-fn web_callback_time_millis() -> Option<f64> {
-    web_sys::window()?.performance().map(|timer| timer.now())
+fn web_callback_time_millis() -> f64 {
+    // Worklets have no Window. Older worklet hosts expose only the coarser
+    // Date clock, so their overrun diagnostic has millisecond resolution.
+    audio_callback_now()
+}
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+#[wasm_bindgen::prelude::wasm_bindgen(
+    inline_js = "export function audio_callback_now() { return globalThis.performance?.now() ?? Date.now(); }"
+)]
+extern "C" {
+    fn audio_callback_now() -> f64;
 }
 
 impl AudioOutputStream {

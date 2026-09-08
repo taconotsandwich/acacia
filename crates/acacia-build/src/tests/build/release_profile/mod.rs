@@ -245,7 +245,7 @@ fn web_worklet_appends_wasm_atomics_rustflags() {
     );
     assert_eq!(
         command_env(&enabled_command, &target_key).as_deref(),
-        Some("-C target-cpu=generic -C target-feature=+atomics,+bulk-memory,+mutable-globals")
+        Some("-C target-cpu=generic -C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base")
     );
 
     let native_target = ResolvedBuildTarget {
@@ -291,7 +291,7 @@ fn web_worklet_target_rustflags_keep_immediate_abort() {
     assert_eq!(
         command_env(&command, &target_key).as_deref(),
         Some(
-            "-C target-feature=+atomics,+bulk-memory,+mutable-globals -Zunstable-options -Cpanic=immediate-abort"
+            "-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base -Zunstable-options -Cpanic=immediate-abort"
         )
     );
 }
@@ -318,7 +318,7 @@ fn web_worklet_moves_global_rustflags_to_the_wasm_target() {
     assert_eq!(
         command_env(&encoded_command, &target_key).as_deref(),
         Some(
-            "-C debuginfo=0 -C target-cpu=generic -C target-feature=+atomics,+bulk-memory,+mutable-globals"
+            "-C debuginfo=0 -C target-cpu=generic -C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base"
         )
     );
     assert_eq!(
@@ -339,7 +339,7 @@ fn web_worklet_moves_global_rustflags_to_the_wasm_target() {
     );
     assert_eq!(
         command_env(&plain_command, &target_key).as_deref(),
-        Some("-C target-cpu=mvp -C target-feature=+atomics,+bulk-memory,+mutable-globals")
+        Some("-C target-cpu=mvp -C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base")
     );
     assert_eq!(command_env(&plain_command, "RUSTFLAGS"), None);
 }

@@ -2,7 +2,7 @@ use acacia_audio::testing::MixerEngine;
 use std::{env, ffi::OsString, fs, path::Path, time::Duration};
 
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioCommand, AudioConfig, AudioState,  VoiceState};
+use acacia_audio::{AudioClock, AudioCommand, AudioConfig, AudioState, VoiceState};
 use acacia_core::Asset;
 use acacia_loader::{
     AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, Compression, LocalProvider,
