@@ -1,4 +1,3 @@
-
 #[test]
 fn browser_targets_use_absolute_generated_paths() {
     let dir = tempfile::tempdir().unwrap();
@@ -208,10 +207,7 @@ fn coreclr_injection_rejects_user_targets_even_when_they_copy_the_generated_comm
 }
 
 #[test]
-fn coreclr_injection_refuses_to_guess_that_a_crash_leftover_is_safe_to_overwrite() {
-    // A build that dies before cleanup leaves its own generated targets behind.
-    // No durable owner token survives the process, so the next build must report
-    // the conflict rather than infer ownership from copyable file content.
+fn coreclr_injection_recovers_owned_targets_after_interruption() {
     let dir = tempfile::tempdir().unwrap();
     let scripts_dir = dir.path().join("assets/scripts");
     std::fs::create_dir_all(&scripts_dir).unwrap();
@@ -220,22 +216,42 @@ fn coreclr_injection_refuses_to_guess_that_a_crash_leftover_is_safe_to_overwrite
 
     let crashed = inject_source_generator_targets(&csproj).unwrap();
     let leftover = crashed.path.clone().unwrap();
-    let original_contents = std::fs::read_to_string(&leftover).unwrap();
     drop(crashed);
     assert!(leftover.exists());
 
-    let error = inject_source_generator_targets(&csproj)
+    let recovered = inject_source_generator_targets(&csproj).unwrap();
+    assert_eq!(recovered.path.as_ref(), Some(&leftover));
+    recovered.cleanup().unwrap();
+    assert!(!leftover.exists());
+}
+
+#[test]
+fn coreclr_injection_preserves_live_build_and_edited_leftover() {
+    let dir = tempfile::tempdir().unwrap();
+    let csproj = dir.path().join("Game.csproj");
+    let live = inject_source_generator_targets(&csproj).unwrap();
+    let targets = live.path.clone().unwrap();
+    assert!(inject_source_generator_targets(&csproj)
         .err()
-        .expect("an existing generated-looking targets file must be rejected");
-    assert!(
-        error.to_string().contains(&leftover.display().to_string()),
-        "error must name the crash-leftover path: {error}"
-    );
-    assert_eq!(
-        std::fs::read_to_string(&leftover).unwrap(),
-        original_contents,
-        "a crash-leftover targets file must not be overwritten"
-    );
+        .unwrap()
+        .to_string()
+        .contains("another Acacia script build"));
+    drop(live);
+    std::fs::write(&targets, "<Project><Target Name=\"UserEdit\" /></Project>").unwrap();
+    let before = std::fs::read(&targets).unwrap();
+    assert!(inject_source_generator_targets(&csproj).is_err());
+    assert_eq!(std::fs::read(&targets).unwrap(), before);
+}
+
+#[test]
+fn coreclr_cleanup_preserves_targets_modified_during_build() {
+    let dir = tempfile::tempdir().unwrap();
+    let csproj = dir.path().join("Game.csproj");
+    let live = inject_source_generator_targets(&csproj).unwrap();
+    let targets = live.path.clone().unwrap();
+    std::fs::write(&targets, "<Project />").unwrap();
+    assert!(live.cleanup().is_err());
+    assert_eq!(std::fs::read_to_string(targets).unwrap(), "<Project />");
 }
 
 #[test]
@@ -406,12 +422,8 @@ fn browser_release_stages_only_runtime_files_and_managed_assemblies() {
     std::fs::create_dir_all(&nested_artifacts).unwrap();
     std::fs::write(nested_artifacts.join("pinvoke-table.h"), "header").unwrap();
 
-    stage_browser_wasm_release_runtime(
-        publish_dir.path(),
-        output_dir.path(),
-        "GameAssembly",
-    )
-    .unwrap();
+    stage_browser_wasm_release_runtime(publish_dir.path(), output_dir.path(), "GameAssembly")
+        .unwrap();
 
     let mut staged = std::fs::read_dir(output_dir.path())
         .unwrap()
@@ -425,8 +437,7 @@ fn browser_release_stages_only_runtime_files_and_managed_assemblies() {
     expected.sort();
     assert_eq!(staged, expected);
 
-    web_boot::write_dotnet_boot_config(output_dir.path(), "GameAssembly", Some("release"))
-        .unwrap();
+    web_boot::write_dotnet_boot_config(output_dir.path(), "GameAssembly", Some("release")).unwrap();
     let boot = std::fs::read_to_string(output_dir.path().join("dotnet.boot.js")).unwrap();
     assert!(boot.contains("GameAssembly.dll"));
     assert!(boot.contains("Acacia.Engine.dll"));
@@ -463,12 +474,9 @@ fn browser_release_staging_fails_when_a_required_runtime_file_is_missing() {
         std::fs::write(publish_dir.path().join(name), name).unwrap();
     }
 
-    let error = stage_browser_wasm_release_runtime(
-        publish_dir.path(),
-        output_dir.path(),
-        "GameAssembly",
-    )
-    .unwrap_err();
+    let error =
+        stage_browser_wasm_release_runtime(publish_dir.path(), output_dir.path(), "GameAssembly")
+            .unwrap_err();
 
     assert!(error.to_string().contains("dotnet.native.js"));
 }
