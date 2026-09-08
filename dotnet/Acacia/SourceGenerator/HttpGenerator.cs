@@ -118,6 +118,12 @@ namespace Acacia.SourceGenerator
             builder.AppendLine("    internal static class AcaciaHttpJsonContextRegistration");
             builder.AppendLine("    {");
             builder.AppendLine("        [global::System.Runtime.CompilerServices.ModuleInitializer]");
+            builder.AppendLine("        internal static void Initialize()");
+            builder.AppendLine("        {");
+            builder.AppendLine("            if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)");
+            builder.AppendLine("                Register();");
+            builder.AppendLine("        }");
+            builder.AppendLine();
             builder.AppendLine("        internal static void Register()");
             builder.AppendLine("        {");
             builder.AppendLine("#if ACACIA_SERVER && !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP)");
