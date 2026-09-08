@@ -1,0 +1,37 @@
+using System.Numerics;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public class AudioEventApiTests
+{
+    [Fact]
+    public void EventPlayValidationRunsBeforeAllocatingANativeInstance()
+    {
+        var asset = new AudioEventAsset(AssetId.New(), 1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Volume = float.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Pitch = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = (Quantization)255 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = Quantization.NextBeatMultiple, QuantizeBeatMultiple = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEventAt3D(asset, new Vector3(float.NaN, 0, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEventAt2D(asset, new Vector2(0, float.PositiveInfinity)));
+        Assert.Throws<ArgumentNullException>(() => Audio.CreateEvent(null!));
+        Assert.Throws<ArgumentException>(() => Audio.CreateEvent(new AudioEventAsset(AssetId.Empty, 1)));
+    }
+
+    [Fact]
+    public void EventControlsRejectInvalidInputAndReportMissingRuntime()
+    {
+        var instance = new AudioEventInstance(1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetParameter("mood", float.NaN));
+        Assert.Throws<ArgumentException>(() => instance.GetParameter(" "));
+        Assert.Throws<ArgumentException>(() => instance.SetParameterLabel("mood", ""));
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.Start(Quantization.NextBeatMultiple, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.Stop(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetPosition3D(new Vector3(float.PositiveInfinity, 0, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SetGlobalParameter("intensity", float.NaN));
+        Assert.Throws<InvalidOperationException>(() => Audio.GetGlobalParameter("intensity"));
+        Assert.Throws<InvalidOperationException>(() => instance.State);
+        Assert.Throws<InvalidOperationException>(() => instance.Dispose());
+    }
+}

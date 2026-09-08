@@ -1,0 +1,368 @@
+use std::sync::Condvar;
+
+use crate::decode::VideoAudioMetadata;
+use crate::format::{VideoCodec, VideoContainer};
+
+#[derive(Default)]
+pub(crate) struct Gate {
+    state: Mutex<GateState>,
+    changed: Condvar,
+}
+
+#[derive(Default)]
+struct GateState {
+    entered: bool,
+    released: bool,
+}
+
+impl Gate {
+    fn block(&self) {
+        let mut state = self.state.lock().expect("gate mutex is not poisoned");
+        state.entered = true;
+        self.changed.notify_all();
+        while !state.released {
+            state = self
+                .changed
+                .wait(state)
+                .expect("gate mutex is not poisoned");
+        }
+    }
+
+    pub(crate) fn wait_until_entered(&self) {
+        let state = self.state.lock().expect("gate mutex is not poisoned");
+        let (state, _) = self
+            .changed
+            .wait_timeout_while(state, Duration::from_secs(5), |state| !state.entered)
+            .expect("gate mutex is not poisoned");
+        assert!(state.entered, "decoder did not enter next_frame");
+    }
+
+    fn release(&self) {
+        let mut state = self.state.lock().expect("gate mutex is not poisoned");
+        state.released = true;
+        self.changed.notify_all();
+    }
+}
+
+impl DecodeInterrupt for Gate {
+    fn interrupt(&self) {
+        self.release();
+    }
+
+    fn is_interrupted(&self) -> bool {
+        self.state
+            .lock()
+            .expect("gate mutex is not poisoned")
+            .released
+    }
+}
+
+struct BlockingDecoder {
+    gate: Arc<Gate>,
+    dropped: Arc<AtomicBool>,
+    interruptible: bool,
+    failure_count: Option<Arc<AtomicUsize>>,
+    frame_after_release: Option<VideoFrame>,
+    returned_frame: Arc<AtomicBool>,
+}
+
+impl Drop for BlockingDecoder {
+    fn drop(&mut self) {
+        self.dropped.store(true, Ordering::Release);
+    }
+}
+
+impl VideoDecoder for BlockingDecoder {
+    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+        self.gate.block();
+        if let Some(failure_count) = &self.failure_count {
+            failure_count.fetch_add(1, Ordering::SeqCst);
+            return Err(VideoError::Decode("shutdown race failure".into()));
+        }
+        let frame = self.frame_after_release.take();
+        if frame.is_some() {
+            self.returned_frame.store(true, Ordering::Release);
+        }
+        Ok(frame)
+    }
+
+    fn seek(&mut self, _time: f64) -> Result<(), VideoError> {
+        Ok(())
+    }
+
+    fn dimensions(&self) -> (u32, u32) {
+        (1, 1)
+    }
+
+    fn frame_rate(&self) -> f32 {
+        25.0
+    }
+
+    fn duration(&self) -> f64 {
+        0.04
+    }
+
+    fn frame_count(&self) -> Option<usize> {
+        Some(1)
+    }
+
+    fn audio_metadata(&self) -> Option<VideoAudioMetadata> {
+        None
+    }
+
+    fn codec(&self) -> VideoCodec {
+        VideoCodec::Av1
+    }
+
+    fn container(&self) -> VideoContainer {
+        VideoContainer::WebM
+    }
+
+    fn interrupt_handle(&self) -> Option<Arc<dyn DecodeInterrupt + Send + Sync>> {
+        self.interruptible
+            .then(|| Arc::clone(&self.gate) as Arc<dyn DecodeInterrupt + Send + Sync>)
+    }
+}
+
+fn blocking_stream_over(
+    clip: Arc<VideoClip>,
+    budget: &Arc<DecodeBudget>,
+    interruptible: bool,
+    frame_after_release: Option<VideoFrame>,
+) -> (StreamState, Arc<Gate>, Arc<AtomicBool>, Arc<AtomicBool>) {
+    let gate = Arc::new(Gate::default());
+    let dropped = Arc::new(AtomicBool::new(false));
+    let returned_frame = Arc::new(AtomicBool::new(false));
+    let lease = budget.reserve().expect("budget room for the decoder");
+    let decoder = BlockingDecoder {
+        gate: Arc::clone(&gate),
+        dropped: Arc::clone(&dropped),
+        interruptible,
+        failure_count: None,
+        frame_after_release,
+        returned_frame: Arc::clone(&returned_frame),
+    };
+    let stream = StreamState::over_decoder(
+        clip,
+        lease,
+        Box::new(decoder),
+        Selection {
+            chosen: BackendId::Av1Software,
+            declined: Vec::new(),
+        },
+    )
+    .expect("decoder worker starts");
+    (stream, gate, dropped, returned_frame)
+}
+
+pub(crate) fn gated_stream_for_clip(
+    clip: Arc<VideoClip>,
+    budget: &Arc<DecodeBudget>,
+    stale_frame: VideoFrame,
+) -> (StreamState, Arc<Gate>, Arc<AtomicBool>, Arc<AtomicBool>) {
+    let decoder_frame = stale_frame.clone();
+    let (mut stream, gate, dropped, returned_frame) =
+        blocking_stream_over(clip, budget, true, Some(decoder_frame));
+    stream.current = Some(stale_frame);
+    stream.revision = 1;
+    (stream, gate, dropped, returned_frame)
+}
+
+fn blocking_stream(
+    interruptible: bool,
+) -> (StreamState, Arc<Gate>, Arc<AtomicBool>, Arc<DecodeBudget>) {
+    let budget = budget();
+    let (stream, gate, dropped, _returned_frame) =
+        blocking_stream_over(clip(), &budget, interruptible, None);
+    (stream, gate, dropped, budget)
+}
+
+fn enter_blocked_decode(stream: &mut StreamState, gate: &Gate) {
+    stream.poll_frame(0.0).expect("request blocking decode");
+    gate.wait_until_entered();
+}
+
+fn wait_until_dropped(dropped: &AtomicBool) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !dropped.load(Ordering::Acquire) {
+        assert!(Instant::now() < deadline, "decoder did not drop");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// An interruptible worker blocked inside decode is interrupted and joined,
+/// so its decoder has already gone away when stream teardown returns.
+#[test]
+fn dropping_an_interruptible_stream_joins_its_blocked_worker() {
+    let (mut stream, gate, dropped, _budget) = blocking_stream(true);
+    enter_blocked_decode(&mut stream, &gate);
+
+    let started = Instant::now();
+    drop(stream);
+    let elapsed = started.elapsed();
+
+    assert!(dropped.load(Ordering::Acquire), "worker was detached");
+    assert!(
+        elapsed < SHUTDOWN_BUDGET / 2,
+        "interruptible teardown took {elapsed:?}"
+    );
+}
+
+/// A worker with no interrupt handle is detached after the shutdown budget,
+/// then finishes normally once the decode it was blocked in is released.
+#[test]
+fn dropping_a_deaf_stream_walks_away_after_the_shutdown_budget() {
+    let (mut stream, gate, dropped, _budget) = blocking_stream(false);
+    enter_blocked_decode(&mut stream, &gate);
+
+    let started = Instant::now();
+    drop(stream);
+    let elapsed = started.elapsed();
+    let dropped_before_release = dropped.load(Ordering::Acquire);
+
+    gate.release();
+    wait_until_dropped(&dropped);
+
+    assert!(
+        elapsed >= SHUTDOWN_BUDGET,
+        "deaf worker was abandoned after only {elapsed:?}"
+    );
+    assert!(
+        elapsed <= SHUTDOWN_BUDGET + Duration::from_secs(1),
+        "bounded teardown took {elapsed:?}"
+    );
+    assert!(!dropped_before_release, "deaf worker was joined");
+}
+
+/// A detached worker owns the lease for the decoder it still runs, and returns
+/// that room only after the blocked decode is released and the worker exits.
+#[test]
+fn a_detached_worker_keeps_its_decode_budget_lease() {
+    let (mut stream, gate, dropped, budget) = blocking_stream(false);
+    enter_blocked_decode(&mut stream, &gate);
+
+    drop(stream);
+    let live_while_blocked = budget.live_decoders();
+
+    gate.release();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !dropped.load(Ordering::Acquire) || budget.live_decoders() != 0 {
+        assert!(Instant::now() < deadline, "detached worker did not finish");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    assert_eq!(live_while_blocked, 1, "lease returned before worker exit");
+    assert_eq!(budget.live_decoders(), 0, "worker did not return its lease");
+}
+
+/// One hundred drops alternate a failure produced by the shutdown interrupt
+/// with a failure already returning as shutdown begins.
+#[test]
+fn decoder_failure_during_shutdown_is_bounded_across_100_races() {
+    const RACES: usize = 100;
+    const DROP_LIMIT: Duration = Duration::from_secs(1);
+
+    let failures = Arc::new(AtomicUsize::new(0));
+    let mut longest_drop = Duration::ZERO;
+    let mut longest_drop_race = 0;
+    for race in 0..RACES {
+        let gate = Arc::new(Gate::default());
+        let dropped = Arc::new(AtomicBool::new(false));
+        let decode_budget = budget();
+        let lease = decode_budget
+            .reserve()
+            .expect("budget room for failing decoder");
+        let decoder = BlockingDecoder {
+            gate: Arc::clone(&gate),
+            dropped: Arc::clone(&dropped),
+            interruptible: true,
+            failure_count: Some(Arc::clone(&failures)),
+            frame_after_release: None,
+            returned_frame: Arc::new(AtomicBool::new(false)),
+        };
+        let mut stream = StreamState::over_decoder(
+            clip(),
+            lease,
+            Box::new(decoder),
+            Selection {
+                chosen: BackendId::Av1Software,
+                declined: Vec::new(),
+            },
+        )
+        .expect("failing decoder worker starts");
+        enter_blocked_decode(&mut stream, &gate);
+
+        if race % 2 == 1 {
+            gate.release();
+            let deadline = Instant::now() + DROP_LIMIT;
+            while failures.load(Ordering::SeqCst) <= race {
+                assert!(
+                    Instant::now() < deadline,
+                    "shutdown race {race} decoder did not report failure within {} ms",
+                    DROP_LIMIT.as_millis()
+                );
+                std::thread::yield_now();
+            }
+        }
+
+        let (completed_tx, completed_rx) = std::sync::mpsc::sync_channel(1);
+        let started = Instant::now();
+        let dropper = std::thread::spawn(move || {
+            drop(stream);
+            let _ = completed_tx.send(());
+        });
+        match completed_rx.recv_timeout(DROP_LIMIT) {
+            Ok(()) => dropper
+                .join()
+                .unwrap_or_else(|_| panic!("shutdown race {race} dropper panicked")),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => panic!(
+                "shutdown race {race} drop exceeded {} ms",
+                DROP_LIMIT.as_millis()
+            ),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                dropper
+                    .join()
+                    .unwrap_or_else(|_| panic!("shutdown race {race} dropper panicked"));
+                panic!("shutdown race {race} dropper disconnected before reporting completion");
+            }
+        }
+        let elapsed = started.elapsed();
+        if elapsed > longest_drop {
+            longest_drop = elapsed;
+            longest_drop_race = race;
+        }
+        let deadline = Instant::now() + DROP_LIMIT;
+        while !dropped.load(Ordering::Acquire) {
+            assert!(
+                Instant::now() < deadline,
+                "shutdown race {race} decoder did not drop within the {} ms threshold",
+                DROP_LIMIT.as_millis()
+            );
+            std::thread::yield_now();
+        }
+        let deadline = Instant::now() + DROP_LIMIT;
+        while decode_budget.live_decoders() != 0 {
+            assert!(
+                Instant::now() < deadline,
+                "shutdown race {race} kept {} decoder lease(s) past the {} ms threshold",
+                decode_budget.live_decoders(),
+                DROP_LIMIT.as_millis()
+            );
+            std::thread::yield_now();
+        }
+    }
+
+    println!(
+        "shutdown_failure races={RACES} failures={} longest_drop_race={longest_drop_race} longest_drop_ms={} threshold_ms={}",
+        failures.load(Ordering::SeqCst),
+        longest_drop.as_millis(),
+        DROP_LIMIT.as_millis()
+    );
+    assert_eq!(failures.load(Ordering::SeqCst), RACES);
+    assert!(
+        longest_drop <= DROP_LIMIT,
+        "shutdown race {longest_drop_race} took {} ms; threshold is {} ms",
+        longest_drop.as_millis(),
+        DROP_LIMIT.as_millis()
+    );
+}

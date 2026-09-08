@@ -156,14 +156,10 @@ impl<'a> MountedDom<'a> {
         matches!(self.value(idx, "disabled"), Some(value) if value != "false")
     }
 
-    /// The text one text node displays: what was written at runtime, or the
-    /// authored run it started from. An element is not a text node and answers
-    /// `None`.
+    /// The run stored at this index: an authored text node, or the writable
+    /// slot of an element authored empty. Neither form changes DOM topology.
     pub fn text(self, idx: u32) -> Option<&'a str> {
         let node = &self.dom.nodes[idx as usize];
-        if !node.is_text() {
-            return None;
-        }
         self.nodes[idx as usize]
             .text
             .as_deref()
@@ -228,7 +224,19 @@ impl<'a> MountedDom<'a> {
     /// The dynamic image source attached to this element, when a package
     /// attached one.
     pub fn dynamic_image(self, idx: u32) -> Option<UiDynamicSourceId> {
-        self.nodes[idx as usize].dynamic_image
+        match self.image_source(idx) {
+            Some(acacia_ui_paint::UiImageSource::Dynamic(id)) => Some(*id),
+            _ => None,
+        }
+    }
+
+    /// The package-owned image replacing this element's authored content.
+    pub fn image_source(self, idx: u32) -> Option<&'a acacia_ui_paint::UiImageSource> {
+        self.nodes[idx as usize].image_source.as_ref()
+    }
+
+    pub fn image_placement(self, idx: u32) -> Option<acacia_ui_paint::UiImagePlacement> {
+        self.nodes[idx as usize].image_placement
     }
 
     /// What the element at `idx` has selected. An element that selects nothing
@@ -325,10 +333,18 @@ impl MountedUiInstance {
     /// from what it drew, and its box is unchanged, so this costs a repaint and
     /// no relayout.
     pub fn set_dynamic_image_at(&mut self, idx: u32, source: Option<UiDynamicSourceId>) -> bool {
-        if self.nodes[idx as usize].dynamic_image == source {
+        self.set_image_source_at(idx, source.map(acacia_ui_paint::UiImageSource::Dynamic))
+    }
+
+    pub(crate) fn set_image_source_at(
+        &mut self,
+        idx: u32,
+        source: Option<acacia_ui_paint::UiImageSource>,
+    ) -> bool {
+        if self.nodes[idx as usize].image_source == source {
             return false;
         }
-        self.nodes[idx as usize].dynamic_image = source;
+        self.nodes[idx as usize].image_source = source;
         self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
         true
     }
@@ -423,6 +439,16 @@ impl MountedUiInstance {
             self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
         }
         crate::systems::controls::field_variant::accept_number(self, element, value);
+        if slot.text.is_none()
+            && !self.inline_layout.manages(element)
+            && !self.inline_layout.contexts.contains_key(&element)
+            && !crate::systems::controls::is_text_input(self.view(), element)
+            && !crate::systems::controls::select::is_select(self.view(), element)
+        {
+            // Only the first write needs an anonymous formatting context.
+            // Rebuild derived layout, never the immutable document topology.
+            self.rebuild_layout_scaffold();
+        }
         Ok(true)
     }
 

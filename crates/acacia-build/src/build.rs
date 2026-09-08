@@ -69,6 +69,8 @@ mod progress;
 mod release_profile;
 #[path = "build/runtime.rs"]
 mod runtime;
+#[path = "build/runtime_cache.rs"]
+mod runtime_cache;
 #[path = "build/runtime_manifest.rs"]
 mod runtime_manifest;
 #[path = "build/runtime_stage.rs"]
@@ -211,6 +213,7 @@ pub fn cmd_build_with_options(
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
         validate_release_build_config(
             &ctx.manifest.build.release,
+            ctx.target == TargetPlatform::Web && ctx.manifest.build.features.audio_web_worklet,
             ctx.host_kind(),
             host_profile_name,
         )?;

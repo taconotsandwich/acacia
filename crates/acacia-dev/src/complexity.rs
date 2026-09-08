@@ -34,6 +34,7 @@ const GENERATED_ROOTS: [&str; 2] = [
     "bindings/output",
     "crates/acacia-scripting-core/src/generated",
 ];
+const VENDORED_ROOT: &str = "third_party";
 
 // Functions that predate the complexity gate and still exceed its ceiling.
 // Each entry freezes the function at its exact current complexity: growth and
@@ -217,7 +218,7 @@ fn source_files(root: &Path) -> Result<Vec<PathBuf>, String> {
 }
 
 fn is_exempt(path: &Path) -> bool {
-    GENERATED_ROOTS.iter().any(|root| path.starts_with(root))
+    path.starts_with(VENDORED_ROOT) || GENERATED_ROOTS.iter().any(|root| path.starts_with(root))
 }
 
 #[derive(Default)]

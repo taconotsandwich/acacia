@@ -259,3 +259,56 @@ fn the_rows_a_package_is_given_are_its_own_elements() {
     assert_eq!(elements.get(1).map(|row| row.node), Some(4));
     assert_eq!(elements.get(2), None);
 }
+
+#[test]
+fn a_catalog_poster_retires_the_dynamic_source_without_changing_css() {
+    use acacia_ui_paint::{UiImagePlacement, UiImageSource};
+    let mut lent = lent(&[FIXTURE_TAG]);
+    let element = lent.rows[0];
+    let background = lent
+        .store
+        .get(lent.canvas)
+        .unwrap()
+        .style(element.node)
+        .background_image
+        .clone();
+    let mut elements = lent.elements();
+    let source = elements
+        .attach_dynamic_image(element, UiDynamicSourceFormat::Yuv420Planar)
+        .unwrap();
+    elements
+        .set_image_placement(element, Some(UiImagePlacement::Authored))
+        .unwrap();
+    assert_eq!(
+        elements.set_catalog_image(element, Some("posters/it's (ready).png")),
+        Ok(true)
+    );
+    assert_eq!(elements.dynamic_image(element), Ok(None));
+    assert!(!lent.sources.contains(source));
+    let instance = lent.store.get(lent.canvas).unwrap();
+    assert_eq!(
+        instance.view().image_source(element.node),
+        Some(&UiImageSource::Asset("posters/it's (ready).png".into()))
+    );
+    assert_eq!(instance.view().image_placement(element.node), None);
+    assert_eq!(instance.style(element.node).background_image, background);
+    assert_eq!(lent.elements().set_catalog_image(element, None), Ok(true));
+    assert!(lent
+        .store
+        .get(lent.canvas)
+        .unwrap()
+        .view()
+        .image_source(element.node)
+        .is_none());
+    lent.remount();
+    assert_eq!(
+        lent.elements()
+            .set_catalog_image(element, Some("stale.png")),
+        Err(UiExtensionRefusal::Handle(UiHandleRefusal::Stale))
+    );
+    assert_eq!(
+        lent.elements()
+            .set_image_placement(element, Some(UiImagePlacement::Authored)),
+        Err(UiExtensionRefusal::Handle(UiHandleRefusal::Stale))
+    );
+}

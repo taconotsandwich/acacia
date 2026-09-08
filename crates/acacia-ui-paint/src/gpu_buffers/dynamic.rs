@@ -1,7 +1,8 @@
 use super::*;
 
 use crate::dynamic_source::{
-    UiDynamicFrame, UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceRefusal,
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicSourceFormat,
+    UiDynamicSourceRefusal,
 };
 
 impl UiGpuBuffers {
@@ -27,18 +28,29 @@ impl UiGpuBuffers {
         frame: UiDynamicFrame<'_>,
     ) -> Result<(), UiDynamicSourceRefusal> {
         let format = sources.admit(id, &frame)?;
+        if let UiDynamicFramePayload::Yuv420Planar(planes) = frame.payload {
+            return self
+                .submit_planar_frame(gpu, pipeline_res, id, &frame, planes)
+                .map_err(UiDynamicSourceRefusal::Gpu);
+        }
+        let UiDynamicFramePayload::Rgba8(pixels) = frame.payload else {
+            unreachable!()
+        };
         let key = UiImageSource::Dynamic(id);
 
         let resident = self.sources.get(&key);
         if resident.is_some_and(|entry| {
-            entry.revision == frame.revision
+            entry.revision == Some(frame.revision)
+                && entry.planar.is_none()
                 && entry.texture.width() == frame.width
                 && entry.texture.height() == frame.height
         }) {
             return Ok(());
         }
         let needs_texture = resident.is_none_or(|entry| {
-            entry.texture.width() != frame.width || entry.texture.height() != frame.height
+            entry.texture.width() != frame.width
+                || entry.texture.height() != frame.height
+                || entry.planar.is_some()
         });
         if needs_texture {
             let entry = self
@@ -58,7 +70,7 @@ impl UiGpuBuffers {
                 origin: acacia_gpu::api::Origin3d::default(),
                 aspect: acacia_gpu::api::TextureAspect::All,
             },
-            frame.pixels,
+            pixels,
             acacia_gpu::api::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(frame.width * 4),
@@ -71,7 +83,7 @@ impl UiGpuBuffers {
             },
         )
         .map_err(UiDynamicSourceRefusal::Gpu)?;
-        entry.revision = frame.revision;
+        entry.revision = Some(frame.revision);
         Ok(())
     }
 
@@ -85,6 +97,9 @@ impl UiGpuBuffers {
     ) -> Result<ImageTextureEntry, acacia_gpu::GpuError> {
         let texture_format = match format {
             UiDynamicSourceFormat::Rgba8 => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+            UiDynamicSourceFormat::Yuv420Planar => {
+                unreachable!("planar frames use their plane allocation")
+            }
         };
         let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
             label: Some("ui_dynamic_source"),
@@ -115,7 +130,8 @@ impl UiGpuBuffers {
             texture,
             view,
             bind_groups,
-            revision: 0,
+            revision: None,
+            planar: None,
         })
     }
 
@@ -123,7 +139,7 @@ impl UiGpuBuffers {
     pub fn dynamic_revision(&self, id: UiDynamicSourceId) -> Option<u64> {
         self.sources
             .get(&UiImageSource::Dynamic(id))
-            .map(|entry| entry.revision)
+            .and_then(|entry| entry.revision)
     }
 
     /// Whether `id`'s frames are resident on the device.

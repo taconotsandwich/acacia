@@ -1,13 +1,13 @@
-use std::{future::Future, ops::Range, pin::Pin, sync::Arc};
+use std::{any::Any, future::Future, ops::Range, pin::Pin, sync::Arc};
 
 use crate::{
     AdapterInfo, BackendId, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, ComputePipelineDescriptor,
-    ComputePipelineHandle, GraphicsRequirements, ObjectHandle, OrderedSubmission,
+    ComputePipelineHandle, Fact, GraphicsRequirements, ObjectHandle, OrderedSubmission,
     QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiResult,
     SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle, SharedSurfaceTarget,
     SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle,
-    TextureDescriptor, TextureHandle, TextureViewDescriptor, TextureViewHandle,
+    TextureDescriptor, TextureHandle, TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
 };
 
 pub type RhiFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
@@ -82,7 +82,16 @@ pub trait RhiBackendFactory: Send + Sync {
 }
 
 pub trait RhiDevice: Send + Sync {
+    /// Returns this backend device for narrowly scoped native interop.
+    ///
+    /// Native integrations downcast only to the backend they explicitly
+    /// support. Keeping the hook here avoids publishing backend-owned handles
+    /// through the renderer-independent RHI contract.
+    fn as_any(&self) -> &(dyn Any + Send + Sync);
+
     fn adapter_info(&self) -> &AdapterInfo;
+
+    fn video_decode_profile_support(&self, profile: VideoDecodeProfile) -> RhiResult<Fact<bool>>;
 
     fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle>;
     fn create_texture(&self, descriptor: &TextureDescriptor) -> RhiResult<TextureHandle>;
@@ -133,7 +142,16 @@ pub trait RhiDevice: Send + Sync {
         surface: SurfaceHandle,
         configuration: &SurfaceConfiguration,
     ) -> RhiResult<()>;
-    fn acquire_surface_frame(&self, surface: SurfaceHandle) -> RhiResult<SurfaceFrame>;
+    /// Acquire the next frame. Deferred backends return Pending and wake the
+    /// latest supplied waker when polling can produce a frame or an error.
+    /// Repeated polls must not enqueue additional acquisitions. Reconfiguration
+    /// cancels the pending generation; callers must poll again after configuring.
+    /// Backends with synchronous native acquisition may return Ready directly.
+    fn acquire_surface_frame(
+        &self,
+        surface: SurfaceHandle,
+        waker: &std::task::Waker,
+    ) -> RhiResult<std::task::Poll<SurfaceFrame>>;
     /// Consumes the frame and invalidates its transient texture handle.
     fn present_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()>;
     /// Consumes the frame without presentation and invalidates its texture.

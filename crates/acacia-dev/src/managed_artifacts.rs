@@ -39,7 +39,8 @@ pub(crate) const MANAGED_RUNTIME_LIBRARY: &str =
 
 const RUNTIME_FEATURES: &str = "acacia-runtime/acacia-ui,acacia-runtime/acacia-rendering2d,\
     acacia-runtime/acacia-animation2d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-physics3d,\
-    acacia-runtime/acacia-terrain3d,acacia-runtime/acacia-collections,acacia-runtime/internal-navigation";
+    acacia-runtime/acacia-terrain3d,acacia-runtime/acacia-collections,acacia-runtime/internal-navigation,\
+    acacia-runtime/acacia-video";
 
 struct ManagedNativeLibrary {
     package: &'static str,

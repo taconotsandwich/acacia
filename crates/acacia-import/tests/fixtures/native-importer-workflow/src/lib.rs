@@ -66,6 +66,7 @@ impl Importer for WorkflowImporter {
     fn execute(
         &self,
         request: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !ANALYZED.load(Ordering::Acquire) {
             return Err(AssetRegistryError::Import(

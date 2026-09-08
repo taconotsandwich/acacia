@@ -36,6 +36,10 @@ fn paths_map_to_canonical_asset_types() {
         "acacia.image.texture"
     );
     assert_eq!(
+        asset_type_for_path("assets/animation.gif"),
+        "acacia.video.videoclip"
+    );
+    assert_eq!(
         asset_type_for_path("assets/config.acaciadata"),
         "acacia.asset.data"
     );

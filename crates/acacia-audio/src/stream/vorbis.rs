@@ -1,162 +1,141 @@
-use crate::clip::AudioClip;
+use super::decoder::AudioDecoder;
+use super::source::{StreamReader, StreamSource};
+use super::{decode_error, load_clip};
 use crate::error::AudioError;
-use crate::stream::decoder::AudioDecoder;
-use crate::stream::imported::parse_imported_audio;
-use crate::{AudioClipLoadType, AudioCodec};
+use crate::{AudioClip, AudioCodec};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
-use std::io::Cursor;
 use std::sync::Arc;
 
+type Reader = lewton::inside_ogg::OggStreamReader<StreamReader>;
 pub struct VorbisDecoder {
-    pub(crate) samples: Vec<f32>,
-    position: usize,
+    source: StreamSource,
+    reader: Reader,
+    packet: Vec<i16>,
+    packet_start: usize,
+    position: u64,
+    total_frames: Option<u64>,
     sample_rate: u32,
     channels: u16,
-    total_frames: u64,
 }
-
 impl VorbisDecoder {
     pub fn new(bytes: &[u8]) -> Result<Self, AudioError> {
-        let cursor = Cursor::new(bytes.to_vec());
-        let mut reader = lewton::inside_ogg::OggStreamReader::new(cursor)
-            .map_err(|e| AudioError::Decode(e.to_string()))?;
-
-        let sample_rate = reader.ident_hdr.audio_sample_rate;
-        let channels = reader.ident_hdr.audio_channels;
-
-        let mut all_samples = Vec::new();
-        while let Some(packet) = reader
-            .read_dec_packet_itl()
-            .map_err(|e| AudioError::Decode(e.to_string()))?
+        Self::from_source(StreamSource::Bytes(Arc::from(bytes)))
+    }
+    pub fn from_source(source: StreamSource) -> Result<Self, AudioError> {
+        let reader =
+            Reader::new(source.open()?).map_err(|error| AudioError::Decode(error.to_string()))?;
+        if reader.ident_hdr.audio_channels == 0
+            || reader.ident_hdr.audio_channels > 8
+            || reader.ident_hdr.audio_sample_rate == 0
         {
-            for sample in &packet {
-                all_samples.push(*sample as f32 / 32768.0);
-            }
+            return Err(decode_error(
+                "Vorbis channel count or sample rate is out of range",
+            ));
         }
-
-        let total_frames = if channels > 0 {
-            all_samples.len() as u64 / channels as u64
-        } else {
-            0
-        };
-
+        let total_frames = source.ogg_end(reader.stream_serial());
+        let sample_rate = reader.ident_hdr.audio_sample_rate;
+        let channels = u16::from(reader.ident_hdr.audio_channels);
         Ok(Self {
-            samples: all_samples,
-            position: 0,
+            source,
             sample_rate,
-            channels: channels as u16,
+            channels,
+            reader,
+            packet: Vec::new(),
+            packet_start: 0,
+            position: 0,
             total_frames,
         })
     }
 }
-
 impl AudioDecoder for VorbisDecoder {
-    fn decode(&mut self, output: &mut [f32], max_frames: usize) -> usize {
-        let channels = self.channels as usize;
-        if channels == 0 {
-            return 0;
+    fn decode(&mut self, output: &mut [f32], max_frames: usize) -> Result<usize, AudioError> {
+        let channels = usize::from(self.channels());
+        let remaining = self.total_frames.map_or(usize::MAX, |total| {
+            total.saturating_sub(self.position).min(usize::MAX as u64) as usize
+        });
+        let samples = max_frames.min(remaining).min(output.len() / channels) * channels;
+        let mut written = 0;
+        while written < samples {
+            if self.packet_start == self.packet.len() {
+                match self.reader.read_dec_packet_itl() {
+                    Ok(Some(packet)) => {
+                        self.packet = packet;
+                        self.packet_start = 0;
+                    }
+                    Ok(None) => break,
+                    Err(error) => return Err(AudioError::Decode(error.to_string())),
+                }
+                if self.reader.ident_hdr.audio_sample_rate != self.sample_rate
+                    || u16::from(self.reader.ident_hdr.audio_channels) != self.channels
+                {
+                    return Err(decode_error("Vorbis stream changes format"));
+                }
+                if self.packet.is_empty() {
+                    continue;
+                }
+            }
+            let count = (samples - written).min(self.packet.len() - self.packet_start);
+            for (target, sample) in output[written..written + count]
+                .iter_mut()
+                .zip(&self.packet[self.packet_start..self.packet_start + count])
+            {
+                *target = f32::from(*sample) / 32768.0;
+            }
+            written += count;
+            self.packet_start += count;
         }
-        let remaining_samples = self.samples.len() - self.position;
-        let remaining_frames = remaining_samples / channels;
-        let frames_to_decode = max_frames.min(remaining_frames);
-        let samples_to_copy = frames_to_decode * channels;
-        let out_len = output.len().min(samples_to_copy);
-        output[..out_len].copy_from_slice(&self.samples[self.position..self.position + out_len]);
-        self.position += out_len;
-        out_len / channels
+        self.position += (written / channels) as u64;
+        Ok(written / channels)
     }
-
     fn seek(&mut self, sample_position: u64) -> Result<u64, AudioError> {
-        let frame_pos = sample_position.min(self.total_frames);
-        self.position = (frame_pos as usize) * self.channels as usize;
-        Ok(frame_pos)
+        let target = self
+            .total_frames
+            .map_or(sample_position, |total| total.min(sample_position));
+        if target < self.position {
+            self.reader = Reader::new(self.source.open()?)
+                .map_err(|error| AudioError::Decode(error.to_string()))?;
+            self.packet.clear();
+            self.packet_start = 0;
+            self.position = 0;
+        }
+        let channels = usize::from(self.channels());
+        let mut scratch = [0.0; 1024 * 8];
+        while self.position < target {
+            let frames = (target - self.position).min(1024) as usize;
+            if self.decode(&mut scratch[..frames * channels], frames)? == 0 {
+                break;
+            }
+        }
+        Ok(self.position)
     }
-
     fn total_frames(&self) -> Option<u64> {
-        Some(self.total_frames)
+        self.total_frames
     }
-
     fn sample_rate(&self) -> u32 {
         self.sample_rate
     }
-
     fn channels(&self) -> u16 {
         self.channels
     }
 }
 
 pub struct VorbisLoader;
-
 impl AssetLoader for VorbisLoader {
     type Asset = AudioClip;
-
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AudioClip, AssetError> {
-        if let Some(imported) = parse_imported_audio(bytes) {
-            let imported = imported.map_err(|e| AssetError::Deserialize(e.to_string()))?;
-            if imported.codec != AudioCodec::Vorbis {
-                return Err(AssetError::Deserialize(
-                    "imported audio codec does not match Vorbis loader".to_string(),
-                ));
-            }
-            let duration = imported.frames as f64 / imported.sample_rate as f64;
-            return match imported.load_type {
-                AudioClipLoadType::Buffer => {
-                    decode_vorbis_clip(&imported.encoded, imported.sample_rate, imported.channels)
-                }
-                AudioClipLoadType::Streaming => Ok(AudioClip::streaming_encoded(
-                    imported_audio_path(ctx, "ogg"),
-                    AudioCodec::Vorbis,
-                    imported.encoded,
-                    imported.sample_rate,
-                    imported.channels,
-                    imported.frames,
-                    duration,
-                )),
-            };
-        }
-
-        decode_vorbis_clip(bytes, 0, 0)
+        load_clip(
+            bytes,
+            ctx,
+            AudioCodec::Vorbis,
+            "Vorbis",
+            "ogg",
+            VorbisDecoder::new,
+        )
     }
-
     fn extensions(&self) -> &[&str] {
         &["ogg"]
     }
 }
-
-fn decode_vorbis_clip(
-    bytes: &[u8],
-    expected_sample_rate: u32,
-    expected_channels: u16,
-) -> Result<AudioClip, AssetError> {
-    let decoder = VorbisDecoder::new(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-    let sample_rate = decoder.sample_rate;
-    let channels = decoder.channels;
-    if expected_sample_rate != 0 && expected_sample_rate != sample_rate {
-        return Err(AssetError::Deserialize(
-            "imported Vorbis sample rate metadata does not match payload".to_string(),
-        ));
-    }
-    if expected_channels != 0 && expected_channels != channels {
-        return Err(AssetError::Deserialize(
-            "imported Vorbis channel metadata does not match payload".to_string(),
-        ));
-    }
-    let total_frames = decoder.total_frames;
-    let duration = total_frames as f64 / sample_rate as f64;
-    Ok(AudioClip::buffered(
-        Arc::from(decoder.samples.as_slice()),
-        sample_rate,
-        channels,
-        total_frames,
-        duration,
-    ))
-}
-
-fn imported_audio_path(ctx: &LoadContext, extension: &str) -> std::path::PathBuf {
-    let extension = ctx.extension.as_deref().unwrap_or(extension);
-    std::path::PathBuf::from(format!("{}.{}", ctx.asset_id, extension))
-}
-
 #[cfg(test)]
 #[path = "../tests/stream/vorbis/mod.rs"]
 mod tests;

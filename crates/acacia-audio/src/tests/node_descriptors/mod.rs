@@ -5,31 +5,6 @@ use acacia_node::NodeComponent;
 
 use crate::components::AudioSourceComponent;
 
-const SOURCE_KEYS: [&str; 10] = [
-    "Sound",
-    "Bus",
-    "Volume",
-    "Pitch",
-    "Pan",
-    "MinDistance",
-    "MaxDistance",
-    "AttenuationModel",
-    "LoopEnabled",
-    "PlayOnStart",
-];
-
-const DEFAULT_SOURCE_KEYS: [&str; 9] = [
-    "Bus",
-    "Volume",
-    "Pitch",
-    "Pan",
-    "MinDistance",
-    "MaxDistance",
-    "AttenuationModel",
-    "LoopEnabled",
-    "PlayOnStart",
-];
-
 fn source_registry() -> NodeComponentRegistry {
     let mut registry = NodeComponentRegistry::new();
     register_audio_source3d_descriptor(&mut registry);
@@ -52,6 +27,16 @@ fn full_source_table(sound_id: AssetId) -> Table {
     );
     table.insert("LoopEnabled".to_string(), Value::Boolean(true));
     table.insert("PlayOnStart".to_string(), Value::Boolean(true));
+    table.insert("ConeEnabled".into(), Value::Boolean(true));
+    for (key, value) in [
+        ("ConeInnerAngle", 60.0),
+        ("ConeOuterAngle", 120.0),
+        ("ConeOuterGain", 0.25),
+        ("Occlusion", 0.5),
+        ("Obstruction", 0.25),
+    ] {
+        table.insert(key.into(), Value::Float(value));
+    }
     table
 }
 
@@ -69,14 +54,17 @@ fn default_source_table() -> Table {
     );
     table.insert("LoopEnabled".to_string(), Value::Boolean(false));
     table.insert("PlayOnStart".to_string(), Value::Boolean(false));
-    table
-}
-
-fn assert_exact_keys(table: &Table, expected: &[&str]) {
-    assert_eq!(table.len(), expected.len());
-    for key in expected {
-        assert!(table.contains_key(*key), "missing key {key}");
+    table.insert("ConeEnabled".into(), Value::Boolean(false));
+    for (key, value) in [
+        ("ConeInnerAngle", 360.0),
+        ("ConeOuterAngle", 360.0),
+        ("ConeOuterGain", 1.0),
+        ("Occlusion", 0.0),
+        ("Obstruction", 0.0),
+    ] {
+        table.insert(key.into(), Value::Float(value));
     }
+    table
 }
 
 fn assert_full_round_trip<T>(
@@ -114,12 +102,10 @@ fn assert_full_round_trip<T>(
     }
     assert!(settings.loop_enabled);
     assert!(settings.play_on_start);
-    assert!(settings.play_on_start_clip.is_none());
 
     let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
         .unwrap();
-    assert_exact_keys(encoded.as_table().unwrap(), &SOURCE_KEYS);
     assert_eq!(encoded, Value::Table(authored.clone()));
 }
 
@@ -151,20 +137,17 @@ where
     ));
     assert!(!settings.loop_enabled);
     assert!(!settings.play_on_start);
-    assert!(settings.play_on_start_clip.is_none());
 
     let expected = Value::Table(default_source_table());
     let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
         .unwrap();
     let encoded_table = encoded.as_table().unwrap();
-    assert_exact_keys(encoded_table, &DEFAULT_SOURCE_KEYS);
     assert!(!encoded_table.contains_key("Sound"));
     assert_eq!(encoded, expected);
 
     let default_value = T::default_component_value();
     let default_table = default_value.as_table().unwrap();
-    assert_exact_keys(default_table, &DEFAULT_SOURCE_KEYS);
     assert!(!default_table.contains_key("Sound"));
     assert_eq!(default_value, expected);
 }
@@ -175,7 +158,6 @@ fn source_descriptors_round_trip_the_complete_on_disk_table() {
     let sound_id = AssetId::new();
     let authored = full_source_table(sound_id);
 
-    assert_exact_keys(&authored, &SOURCE_KEYS);
     assert_full_round_trip::<AudioSource3D>(&registry, "AudioSource3D", sound_id, &authored);
     assert_full_round_trip::<AudioSource2D>(&registry, "AudioSource2D", sound_id, &authored);
 }

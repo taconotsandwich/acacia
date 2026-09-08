@@ -1,7 +1,8 @@
-use acacia_audio::{
+use crate::{
     compute_pan_angle, constant_power_pan, doppler_pitch, AttenuationModel, AudioClip,
-    AudioClipData, AudioCommand, AudioConfig, AudioError, AudioMixerState, BusId, DspClock,
-    FadeState, ListenerState, VirtualVoice, VoiceId, VoicePool, VoiceSource, VoiceState,
+    AudioClipData, AudioCommand, AudioConfig, AudioError, BusId, DspClock, Fade, FadeState,
+    ListenerState, MixerEngine, VirtualVoice, VoiceId, VoicePool, VoiceSource, VoiceStart,
+    VoiceState,
 };
 use glam::Vec3;
 use std::sync::Arc;
@@ -31,17 +32,20 @@ fn make_voice_at(position: Vec3, priority: u8, volume: f32) -> VirtualVoice {
 #[test]
 fn mixer_builds_from_default_config() {
     let config = default_config();
-    let mixer = AudioMixerState::new_from_config(&config);
+    let mixer = MixerEngine::new_from_config(&config);
 
-    assert_eq!(mixer.buses.len(), 5, "master + 4 sub-buses");
-    assert_eq!(mixer.buses[0].name, "Master");
-    assert!(mixer.buses[0].parent.is_none());
-    assert_eq!(mixer.buses[0].children.len(), 4);
+    assert_eq!(mixer.graph.buses.len(), 5, "master + 4 sub-buses");
+    assert_eq!(mixer.graph.buses[0].name, "Master");
+    assert!(mixer.graph.buses[0].parent.is_none());
+    assert_eq!(mixer.graph.buses[0].children.len(), 4);
 
-    let names: Vec<&str> = mixer.buses[1..].iter().map(|b| b.name.as_str()).collect();
+    let names: Vec<&str> = mixer.graph.buses[1..]
+        .iter()
+        .map(|b| b.name.as_str())
+        .collect();
     assert_eq!(names, vec!["Music", "SFX", "Voice", "UI"]);
 
-    for bus in &mixer.buses[1..] {
+    for bus in &mixer.graph.buses[1..] {
         assert_eq!(bus.parent, Some(BusId(0)));
     }
 }
@@ -49,35 +53,59 @@ fn mixer_builds_from_default_config() {
 #[test]
 fn command_pipeline_mute_unmute_bus() {
     let config = default_config();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
     let sfx_id = BusId(2);
 
-    mixer.apply_command(AudioCommand::SetBusMute {
-        bus_id: sfx_id,
-        muted: true,
-    });
-    assert!(mixer.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
+    mixer
+        .apply_command(AudioCommand::SetBusMute {
+            bus_id: sfx_id,
+            muted: true,
+        })
+        .unwrap();
+    assert!(
+        mixer
+            .graph
+            .buses
+            .iter()
+            .find(|b| b.id == sfx_id)
+            .unwrap()
+            .muted
+    );
 
-    mixer.apply_command(AudioCommand::SetBusMute {
-        bus_id: sfx_id,
-        muted: false,
-    });
-    assert!(!mixer.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
+    mixer
+        .apply_command(AudioCommand::SetBusMute {
+            bus_id: sfx_id,
+            muted: false,
+        })
+        .unwrap();
+    assert!(
+        !mixer
+            .graph
+            .buses
+            .iter()
+            .find(|b| b.id == sfx_id)
+            .unwrap()
+            .muted
+    );
 }
 
 #[test]
 fn command_pipeline_pause_resume_dsp_clock() {
     let config = default_config();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
 
     assert!(!mixer.clock.is_paused());
 
-    mixer.apply_command(AudioCommand::SetDspClockPause { paused: true });
+    mixer
+        .apply_command(AudioCommand::SetDspClockPause { paused: true })
+        .unwrap();
     assert!(mixer.clock.is_paused());
     mixer.advance_clock(480);
     assert_eq!(mixer.clock.current_samples(), 0);
 
-    mixer.apply_command(AudioCommand::SetDspClockPause { paused: false });
+    mixer
+        .apply_command(AudioCommand::SetDspClockPause { paused: false })
+        .unwrap();
     mixer.advance_clock(480);
     assert_eq!(mixer.clock.current_samples(), 480);
 }
@@ -166,7 +194,7 @@ fn spatial_attenuation_and_pan_end_to_end() {
 #[cfg(feature = "wav")]
 #[test]
 fn wav_clip_loading_from_test_bytes() {
-    use acacia_audio::stream::wav::WavLoader;
+    use crate::stream::wav::WavLoader;
     use acacia_core::AssetId;
     use acacia_loader::{AssetLoader, LoadContext};
 
@@ -285,7 +313,7 @@ fn command_queue_bounded_drain() {
 // verify the command encodes the new position correctly.
 #[test]
 fn spatial_commands_emitted_on_transform_change() {
-    use acacia_audio::command::SpatialParams;
+    use crate::command::SpatialParams;
 
     let voice_id = VoiceId(42);
     let new_position = Vec3::new(3.0, 0.0, -5.0);
@@ -297,6 +325,7 @@ fn spatial_commands_emitted_on_transform_change() {
         min_distance: 1.0,
         max_distance: 50.0,
         attenuation_model: AttenuationModel::Inverse,
+        ..Default::default()
     };
 
     let cmd = AudioCommand::SetVoiceSpatial {
@@ -496,18 +525,23 @@ fn play_voice_command_snapshot() {
     let cmd = AudioCommand::PlayVoice {
         voice_id: VoiceId(7),
         source: VoiceSource::OneShot,
-        bus: BusId(2),
-        priority: 128,
         clip_data: std::sync::Arc::from(vec![0.0f32; 64].as_slice()),
         clip_sample_rate: 44100,
         clip_channels: 2,
-        start_frame: 0,
-        fade_in_samples: 0,
-        volume: 1.0,
-        pitch: 1.0,
-        pan: 0.0,
-        looping: false,
-        spatial: None,
+        start: VoiceStart {
+            monitor: None,
+            bus: BusId(2),
+            priority: 128,
+            start_at: None,
+            start_frame: 0,
+            looping: false,
+            loop_region: None,
+            fade_in: Fade::NONE,
+            volume: 1.0,
+            pitch: 1.0,
+            pan: 0.0,
+            spatial: None,
+        },
     };
 
     insta::assert_debug_snapshot!("play_voice_command", cmd);

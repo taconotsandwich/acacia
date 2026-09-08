@@ -136,7 +136,7 @@ pub fn ui_layout_system(world: &mut World) {
         let font_missing = font_system.is_none();
         for i in 0..state.node_count() {
             let keep_dirty = font_missing
-                && (state.dom().nodes[i].is_text()
+                && (state.text_at(i as u32).is_some()
                     || crate::systems::controls::control_display_text(state, i as u32).is_some());
             let node = &mut state.nodes[i];
             if node.dirty.intersects(DirtyFlags::LAYOUT_DIRTY) && !keep_dirty {
@@ -449,7 +449,7 @@ fn shape_node_text(
 fn reshape_text_at_final_widths(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
     for i in 0..state.node_count() {
         let idx = i as u32;
-        if state.inline_layout.manages(idx) {
+        if state.inline_layout.manages(idx) || state.inline_layout.contexts.contains_key(&idx) {
             continue;
         }
         let Some(taffy_id) = state.nodes[i].taffy_node else {

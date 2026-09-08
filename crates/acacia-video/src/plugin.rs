@@ -5,14 +5,19 @@ use acacia_app::{App, Plugin};
 use acacia_loader::AssetServer;
 
 use crate::clip::VideoClipLoader;
+use crate::filesystem::VideoFilesystemSettings;
 use crate::instance::VideoState;
 #[cfg(feature = "ui")]
-use crate::ui::{UiVideoStreams, VideoUiExtension};
+use crate::ui::VideoUiExtension;
 
 /// Marker resource: the `VideoClipLoader` has been registered with the asset
 /// server (guards against double-registration across plugin reinstalls).
 struct VideoLoaderRegistered;
 impl acacia_ecs::Resource for VideoLoaderRegistered {}
+
+/// Marker resource: the playback shutdown hook has been registered.
+struct VideoShutdownRegistered;
+impl acacia_ecs::Resource for VideoShutdownRegistered {}
 
 /// Schedule marker so UI systems are registered exactly once.
 #[cfg(feature = "ui")]
@@ -24,6 +29,27 @@ impl Plugin for VideoPlugin {
     fn build(&self, app: &mut App) {
         if app.world.get_resource::<VideoState>().is_none() {
             app.add_resource(VideoState::new());
+        }
+
+        if app
+            .world
+            .get_resource::<VideoShutdownRegistered>()
+            .is_none()
+        {
+            app.add_resource(VideoShutdownRegistered);
+            app.add_shutdown_hook("video-playback", shutdown_video_playback);
+        }
+
+        // After the state, because applying the setting writes its roots into
+        // it -- registering a provider applies its own default, and a default
+        // that reached no state would leave the two disagreeing on the first
+        // read rather than on the first authored file.
+        if app
+            .world
+            .get_resource::<VideoFilesystemSettings>()
+            .is_none()
+        {
+            app.register_settings::<VideoFilesystemSettings>();
         }
 
         if app.world.get_resource::<VideoLoaderRegistered>().is_none()
@@ -75,11 +101,6 @@ impl Plugin for VideoPlugin {
                 .register(Box::new(VideoUiExtension));
         }
 
-        #[cfg(feature = "ui")]
-        if app.world.get_resource::<UiVideoStreams>().is_none() {
-            app.add_resource(UiVideoStreams::new());
-        }
-
         // Frames reach paint through its pump registry rather than through a
         // system of our own: paint runs them inside its upload, where the
         // device and the pipeline it uploads with already exist.
@@ -98,6 +119,33 @@ impl Plugin for VideoPlugin {
                 .register(crate::ui::video_ui_bind_pump);
         }
     }
+}
+
+fn shutdown_video_playback(world: &mut acacia_ecs::World) -> Result<(), String> {
+    let Some(mut video) = world.remove_resource::<VideoState>() else {
+        return Ok(());
+    };
+
+    #[cfg(feature = "audio")]
+    {
+        let audio = world.get_resource::<acacia_audio::AudioState>();
+        let mut stop_failed = false;
+        for session in video.sessions.values_mut() {
+            stop_failed |= !crate::audio_route::stop_audio(session, audio.as_deref());
+        }
+        let runtime_retired = audio
+            .as_deref()
+            .is_some_and(acacia_audio::AudioState::request_stop_all);
+        drop(audio);
+        if stop_failed && !runtime_retired {
+            world.insert_resource(video);
+            return Err("audio command queue full while stopping video playback".to_string());
+        }
+    }
+
+    video.sessions.clear();
+    world.insert_resource(video);
+    Ok(())
 }
 
 #[cfg(test)]

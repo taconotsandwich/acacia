@@ -111,7 +111,11 @@ impl Importer for FbxImporter {
         Ok(())
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 

@@ -57,9 +57,41 @@ pub fn overlay_get_camera_2d(entity: Entity) -> Option<PendingCamera2D> {
 }
 
 #[cfg(feature = "dimension-2d")]
+pub fn overlay_record_sprite_renderer_add(entity: Entity, sprite: AssetId) {
+    SPRITE_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, PendingSpriteRenderer {
+            present: Some(true),
+            sprite: Some(sprite),
+            color: Some([1.0; 4]),
+            flip_x: Some(false),
+            flip_y: Some(false),
+            visible: Some(true),
+            order_in_layer: Some(0),
+        });
+    });
+}
+
+#[cfg(feature = "dimension-2d")]
+pub fn overlay_record_sprite_renderer_remove(entity: Entity) {
+    SPRITE_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().insert(entity, PendingSpriteRenderer {
+            present: Some(false),
+            ..Default::default()
+        });
+    });
+}
+
+#[cfg(feature = "dimension-2d")]
 pub fn overlay_record_sprite_renderer_sprite(entity: Entity, sprite: AssetId) {
     SPRITE_RENDERER_OVERLAY.with(|o| {
         o.borrow_mut().entry(entity).or_default().sprite = Some(sprite);
+    });
+}
+
+#[cfg(feature = "dimension-2d")]
+pub fn overlay_record_sprite_renderer_color(entity: Entity, color: [f32; 4]) {
+    SPRITE_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().entry(entity).or_default().color = Some(color);
     });
 }
 

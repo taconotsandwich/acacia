@@ -1,6 +1,6 @@
 use acacia_ui_api::UiStateId;
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::UiDynamicSourceId;
+use acacia_ui_paint::UiImageSource;
 use acacia_ui_style::{Color, ComputedStyle, Declaration, PseudoState};
 
 use super::MountedSelection;
@@ -49,9 +49,10 @@ pub struct MountedNode {
     /// Style overrides written at runtime, in write order.
     pub(crate) presentation: Vec<Declaration>,
     /// The dynamic image source a package attached to this element, when one
-    /// is attached. Paint draws it where a catalog `background-image` would go,
+    /// is attached. Paint draws it as replaced content over the background,
     /// so an element a package feeds frames to needs no CSS at all.
-    pub(crate) dynamic_image: Option<UiDynamicSourceId>,
+    pub(crate) image_source: Option<UiImageSource>,
+    pub(crate) image_placement: Option<acacia_ui_paint::UiImagePlacement>,
     /// Whether the runtime shows this node. The presentation surface's own
     /// gate: closing it forces `display: none` when styles resolve, so layout,
     /// paint, hit-testing and semantics all honour it without a second model of
@@ -117,7 +118,8 @@ impl MountedNode {
             classes: None,
             custom_states: Vec::new(),
             presentation: Vec::new(),
-            dynamic_image: None,
+            image_source: None,
+            image_placement: None,
             visible: true,
             selection: MountedSelection::default(),
             select: crate::systems::controls::select::SelectInteraction::default(),

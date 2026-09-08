@@ -1,7 +1,18 @@
-use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::collections::BTreeMap;
 
 pub use acacia_binary::Value as ImporterSettingValue;
 use acacia_binary::{Table, Value};
+
+use self::validation::{
+    canonicalize_value, collect_schema_fields, field_path, materialize_value,
+    validate_initial_version, validate_key, validate_type_schema, validate_value,
+    validate_version_field, value_type_name,
+};
+
+mod validation;
+
+const SETTINGS_VERSION_FIELD: &str = "settings_version";
+const INITIAL_SETTINGS_VERSION: i64 = 1;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImporterSettings {
@@ -174,27 +185,49 @@ impl ImporterSettingsSchema {
         I: IntoIterator<Item = (K, ImporterSettingField)>,
         K: Into<String>,
     {
-        let mut ordered = BTreeMap::new();
-        for (key, field) in fields {
-            let key = key.into();
-            if ordered.contains_key(&key) {
-                return Err(ImporterSettingsError::DuplicateKey {
-                    path: "$".to_owned(),
-                    key,
-                });
-            }
-            validate_schema_key("$", &key)?;
-            let path = field_path("$", &key);
-            validate_type_schema(&field.setting_type, &path)?;
-            validate_value(&field.default, &field.setting_type, &path)?;
-            ordered.insert(key, field);
+        let ordered = collect_schema_fields(fields)?;
+        validate_version_field(&ordered)?;
+        Ok(Self { fields: ordered })
+    }
+
+    /// Create the first version of a persisted importer-settings contract.
+    ///
+    /// The reserved version is stored in every settings value but omitted from
+    /// editor controls. No unversioned or v0 settings contract is implied.
+    pub fn new_versioned_v1<I, K>(fields: I) -> Result<Self, ImporterSettingsError>
+    where
+        I: IntoIterator<Item = (K, ImporterSettingField)>,
+        K: Into<String>,
+    {
+        let mut ordered = collect_schema_fields(fields)?;
+        if ordered.contains_key(SETTINGS_VERSION_FIELD) {
+            return Err(ImporterSettingsError::DuplicateKey {
+                path: "$".to_owned(),
+                key: SETTINGS_VERSION_FIELD.to_owned(),
+            });
         }
+        ordered.insert(
+            SETTINGS_VERSION_FIELD.to_owned(),
+            ImporterSettingField::new(
+                ImporterSettingType::Integer {
+                    minimum: None,
+                    maximum: None,
+                },
+                Value::Integer(INITIAL_SETTINGS_VERSION),
+            )?,
+        );
         Ok(Self { fields: ordered })
     }
 
     #[must_use]
     pub fn fields(&self) -> &BTreeMap<String, ImporterSettingField> {
         &self.fields
+    }
+
+    pub fn editable_fields(&self) -> impl Iterator<Item = (&String, &ImporterSettingField)> {
+        self.fields
+            .iter()
+            .filter(|(key, _)| key.as_str() != SETTINGS_VERSION_FIELD)
     }
 
     #[must_use]
@@ -208,6 +241,9 @@ impl ImporterSettingsSchema {
     }
 
     pub fn validate(&self, settings: &ImporterSettings) -> Result<(), ImporterSettingsError> {
+        if self.fields.contains_key(SETTINGS_VERSION_FIELD) {
+            validate_initial_version(settings)?;
+        }
         for key in settings.values().keys() {
             if !self.fields.contains_key(key) {
                 return Err(ImporterSettingsError::UnknownField {
@@ -282,6 +318,16 @@ pub enum ImporterSettingsError {
     InvalidSchema { path: String, reason: String },
     #[error("missing importer setting {path}")]
     MissingField { path: String },
+    #[error(
+        "importer settings are unversioned; expected version 1; v1 is the first version and has no predecessor to migrate"
+    )]
+    MissingInitialVersion,
+    #[error("importer settings version {actual} is newer than supported version {expected}")]
+    NewerVersion { actual: i64, expected: i64 },
+    #[error(
+        "importer settings version {actual} is unsupported; expected version {expected}; v1 is the first version and has no predecessor to migrate"
+    )]
+    UnsupportedInitialVersion { actual: i64, expected: i64 },
     #[error("unknown importer setting {path}")]
     UnknownField { path: String },
     #[error("importer setting {path} must be {expected}, got {actual}")]
@@ -294,339 +340,6 @@ pub enum ImporterSettingsError {
     OutOfRange { path: String },
     #[error("importer setting {path} has unsupported choice '{value}'")]
     InvalidChoice { path: String, value: String },
-}
-
-fn canonicalize_value(
-    value: ImporterSettingValue,
-    path: &str,
-) -> Result<ImporterSettingValue, ImporterSettingsError> {
-    match value {
-        Value::Float(value) if !value.is_finite() => Err(ImporterSettingsError::NonFiniteFloat {
-            path: path.to_owned(),
-        }),
-        Value::Float(value) => {
-            // Canonicalize -0.0 to 0.0; every other finite value passes through.
-            let canonical = if value == 0.0 { 0.0 } else { value };
-            Ok(Value::Float(canonical))
-        }
-        Value::Datetime(_) => Err(ImporterSettingsError::DatetimeValue {
-            path: path.to_owned(),
-        }),
-        Value::Array(values) => values
-            .into_iter()
-            .enumerate()
-            .map(|(index, value)| canonicalize_value(value, &index_path(path, index)))
-            .collect::<Result<Vec<_>, _>>()
-            .map(Value::Array),
-        Value::Table(values) => {
-            let mut canonical = Table::new();
-            for (key, value) in values {
-                validate_key(path, &key)?;
-                canonical.insert(
-                    key.clone(),
-                    canonicalize_value(value, &field_path(path, &key))?,
-                );
-            }
-            Ok(Value::Table(canonical))
-        }
-        value => Ok(value),
-    }
-}
-
-fn validate_type_schema(
-    setting_type: &ImporterSettingType,
-    path: &str,
-) -> Result<(), ImporterSettingsError> {
-    match setting_type {
-        ImporterSettingType::Integer { minimum, maximum } => {
-            if matches!((minimum, maximum), (Some(minimum), Some(maximum)) if minimum > maximum) {
-                return Err(ImporterSettingsError::InvalidSchema {
-                    path: path.to_owned(),
-                    reason: "integer minimum exceeds maximum".to_owned(),
-                });
-            }
-        }
-        ImporterSettingType::Float { minimum, maximum } => {
-            if minimum.is_some_and(|value| !value.is_finite())
-                || maximum.is_some_and(|value| !value.is_finite())
-            {
-                return Err(ImporterSettingsError::InvalidSchema {
-                    path: path.to_owned(),
-                    reason: "float bounds must be finite".to_owned(),
-                });
-            }
-            if matches!((minimum, maximum), (Some(minimum), Some(maximum)) if minimum > maximum) {
-                return Err(ImporterSettingsError::InvalidSchema {
-                    path: path.to_owned(),
-                    reason: "float minimum exceeds maximum".to_owned(),
-                });
-            }
-        }
-        ImporterSettingType::Choice { values } => {
-            if values.is_empty() {
-                return Err(ImporterSettingsError::InvalidSchema {
-                    path: path.to_owned(),
-                    reason: "choice must declare at least one value".to_owned(),
-                });
-            }
-            let unique = values.iter().collect::<BTreeSet<_>>();
-            if unique.len() != values.len() {
-                return Err(ImporterSettingsError::InvalidSchema {
-                    path: path.to_owned(),
-                    reason: "choice values must be unique".to_owned(),
-                });
-            }
-        }
-        ImporterSettingType::Array { element } => {
-            validate_type_schema(element, &index_path(path, 0))?;
-        }
-        ImporterSettingType::Object { fields } => {
-            for (key, setting_type) in fields {
-                validate_schema_key(path, key)?;
-                validate_type_schema(setting_type, &field_path(path, key))?;
-            }
-        }
-        ImporterSettingType::Map { value } => {
-            validate_type_schema(value, &field_path(path, "<key>"))?;
-        }
-        ImporterSettingType::Optional { value, default } => {
-            if matches!(value.as_ref(), ImporterSettingType::Optional { .. }) {
-                return Err(ImporterSettingsError::InvalidSchema {
-                    path: path.to_owned(),
-                    reason: "optional setting types cannot be nested".to_owned(),
-                });
-            }
-            validate_type_schema(value, path)?;
-            validate_value(default, value, path)?;
-        }
-        ImporterSettingType::Boolean | ImporterSettingType::String => {}
-    }
-    Ok(())
-}
-
-fn validate_value(
-    value: &ImporterSettingValue,
-    setting_type: &ImporterSettingType,
-    path: &str,
-) -> Result<(), ImporterSettingsError> {
-    match (value, setting_type) {
-        (Value::Boolean(_), ImporterSettingType::Boolean)
-        | (Value::String(_), ImporterSettingType::String) => Ok(()),
-        (Value::Integer(value), ImporterSettingType::Integer { minimum, maximum }) => {
-            if minimum.is_some_and(|minimum| *value < minimum)
-                || maximum.is_some_and(|maximum| *value > maximum)
-            {
-                Err(ImporterSettingsError::OutOfRange {
-                    path: path.to_owned(),
-                })
-            } else {
-                Ok(())
-            }
-        }
-        (Value::Float(value), ImporterSettingType::Float { minimum, maximum }) => {
-            if minimum.is_some_and(|minimum| *value < minimum)
-                || maximum.is_some_and(|maximum| *value > maximum)
-            {
-                Err(ImporterSettingsError::OutOfRange {
-                    path: path.to_owned(),
-                })
-            } else {
-                Ok(())
-            }
-        }
-        (Value::String(value), ImporterSettingType::Choice { values }) => {
-            if values.contains(value) {
-                Ok(())
-            } else {
-                Err(ImporterSettingsError::InvalidChoice {
-                    path: path.to_owned(),
-                    value: value.clone(),
-                })
-            }
-        }
-        (Value::Array(values), ImporterSettingType::Array { element }) => {
-            values.iter().enumerate().try_for_each(|(index, value)| {
-                validate_value(value, element, &index_path(path, index))
-            })
-        }
-        (Value::Table(values), ImporterSettingType::Object { fields }) => {
-            validate_object(values, fields, path)
-        }
-        (Value::Table(values), ImporterSettingType::Map { value }) => {
-            for (key, item) in values {
-                validate_value(item, value, &field_path(path, key))?;
-            }
-            Ok(())
-        }
-        (
-            value,
-            ImporterSettingType::Optional {
-                value: setting_type,
-                ..
-            },
-        ) => validate_value(value, setting_type, path),
-        (value, setting_type) => Err(ImporterSettingsError::TypeMismatch {
-            path: path.to_owned(),
-            expected: setting_type_name(setting_type),
-            actual: value_type_name(value),
-        }),
-    }
-}
-
-fn materialize_value(
-    value: &ImporterSettingValue,
-    setting_type: &ImporterSettingType,
-    path: &str,
-) -> Result<ImporterSettingValue, ImporterSettingsError> {
-    match (value, setting_type) {
-        (Value::Array(values), ImporterSettingType::Array { element }) => values
-            .iter()
-            .enumerate()
-            .map(|(index, value)| materialize_value(value, element, &index_path(path, index)))
-            .collect::<Result<Vec<_>, _>>()
-            .map(Value::Array),
-        (Value::Table(values), ImporterSettingType::Object { fields }) => {
-            materialize_object(values, fields, path).map(Value::Table)
-        }
-        (Value::Table(values), ImporterSettingType::Map { value: item_type }) => values
-            .iter()
-            .map(|(key, value)| {
-                Ok((
-                    key.clone(),
-                    materialize_value(value, item_type, &field_path(path, key))?,
-                ))
-            })
-            .collect::<Result<Table, _>>()
-            .map(Value::Table),
-        (
-            value,
-            ImporterSettingType::Optional {
-                value: setting_type,
-                ..
-            },
-        ) => materialize_value(value, setting_type, path),
-        (value, setting_type) => {
-            validate_value(value, setting_type, path)?;
-            Ok(value.clone())
-        }
-    }
-}
-
-fn materialize_object(
-    values: &BTreeMap<String, ImporterSettingValue>,
-    fields: &BTreeMap<String, ImporterSettingType>,
-    path: &str,
-) -> Result<Table, ImporterSettingsError> {
-    for key in values.keys() {
-        if !fields.contains_key(key) {
-            return Err(ImporterSettingsError::UnknownField {
-                path: field_path(path, key),
-            });
-        }
-    }
-
-    let mut materialized = Table::new();
-    for (key, setting_type) in fields {
-        let field_path = field_path(path, key);
-        let value = match values.get(key) {
-            Some(value) => materialize_value(value, setting_type, &field_path)?,
-            None => {
-                let default = setting_type.optional_default().ok_or_else(|| {
-                    ImporterSettingsError::MissingField {
-                        path: field_path.clone(),
-                    }
-                })?;
-                materialize_value(default, setting_type, &field_path)?
-            }
-        };
-        materialized.insert(key.clone(), value);
-    }
-    Ok(materialized)
-}
-
-fn validate_object(
-    values: &BTreeMap<String, ImporterSettingValue>,
-    fields: &BTreeMap<String, ImporterSettingType>,
-    path: &str,
-) -> Result<(), ImporterSettingsError> {
-    for key in values.keys() {
-        if !fields.contains_key(key) {
-            return Err(ImporterSettingsError::UnknownField {
-                path: field_path(path, key),
-            });
-        }
-    }
-    for (key, setting_type) in fields {
-        let field_path = field_path(path, key);
-        let Some(value) = values.get(key) else {
-            if setting_type.optional_default().is_some() {
-                continue;
-            }
-            return Err(ImporterSettingsError::MissingField { path: field_path });
-        };
-        validate_value(value, setting_type, &field_path)?;
-    }
-    Ok(())
-}
-
-fn validate_key(path: &str, key: &str) -> Result<(), ImporterSettingsError> {
-    let valid = !key.is_empty() && key.trim() == key && !key.chars().any(char::is_control);
-    if valid {
-        Ok(())
-    } else {
-        Err(ImporterSettingsError::InvalidKey {
-            path: path.to_owned(),
-            key: key.to_owned(),
-        })
-    }
-}
-
-fn validate_schema_key(path: &str, key: &str) -> Result<(), ImporterSettingsError> {
-    let mut bytes = key.bytes();
-    let valid = bytes.next().is_some_and(|byte| byte.is_ascii_lowercase())
-        && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_');
-    if valid {
-        Ok(())
-    } else {
-        Err(ImporterSettingsError::InvalidKey {
-            path: path.to_owned(),
-            key: key.to_owned(),
-        })
-    }
-}
-
-fn setting_type_name(setting_type: &ImporterSettingType) -> &'static str {
-    match setting_type {
-        ImporterSettingType::Boolean => "a boolean",
-        ImporterSettingType::Integer { .. } => "an integer",
-        ImporterSettingType::Float { .. } => "a float",
-        ImporterSettingType::String => "a string",
-        ImporterSettingType::Choice { .. } => "a declared choice",
-        ImporterSettingType::Array { .. } => "an array",
-        ImporterSettingType::Object { .. } => "an object",
-        ImporterSettingType::Map { .. } => "a string-keyed map",
-        ImporterSettingType::Optional { value, .. } => setting_type_name(value),
-    }
-}
-
-fn value_type_name(value: &ImporterSettingValue) -> &'static str {
-    match value {
-        Value::String(_) => "a string",
-        Value::Integer(_) => "an integer",
-        Value::Float(_) => "a float",
-        Value::Boolean(_) => "a boolean",
-        Value::Datetime(_) => "a datetime",
-        Value::Array(_) => "an array",
-        Value::Table(_) => "an object",
-    }
-}
-
-fn field_path(parent: &str, key: &str) -> String {
-    format!("{parent}.{key}")
-}
-
-fn index_path(parent: &str, index: usize) -> String {
-    format!("{parent}[{index}]")
 }
 
 mod serde_impl;

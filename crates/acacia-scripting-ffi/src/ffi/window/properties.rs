@@ -106,6 +106,11 @@ pub extern "C" fn acacia_window_is_minimized_by_id(window_id: u64) -> u8 {
 }
 
 #[no_mangle]
+pub extern "C" fn acacia_window_get_presentation_wait_seconds_by_id(window_id: u64) -> f64 {
+    with_window_state_by_id(window_id, |state| state.presentation_wait_seconds).unwrap_or(f64::NAN)
+}
+
+#[no_mangle]
 pub extern "C" fn acacia_window_is_close_requested_by_id(window_id: u64) -> u8 {
     with_window_state_by_id(window_id, |state| u8::from(state.close_requested))
         .unwrap_or(FFI_ERROR_BOOL)

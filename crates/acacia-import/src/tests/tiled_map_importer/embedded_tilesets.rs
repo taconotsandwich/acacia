@@ -17,7 +17,7 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
 
     let ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("import should succeed");
 
     let node_count = result

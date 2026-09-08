@@ -12,9 +12,20 @@ fields = [
     { name = "loop_enabled", type = "u8" },
     { name = "priority", type = "u8" },
     { name = "attenuation_mode", type = "u8" },
+    { name = "fade_in_shape", type = "u8" },
     { name = "fade_in_seconds", type = "f32" },
     { name = "attenuation_min_distance", type = "f32" },
     { name = "attenuation_max_distance", type = "f32" },
+    { name = "cone_inner_angle", type = "f32" },
+    { name = "cone_outer_angle", type = "f32" },
+    { name = "cone_outer_gain", type = "f32" },
+    { name = "cone_forward_x", type = "f32" },
+    { name = "cone_forward_y", type = "f32" },
+    { name = "cone_forward_z", type = "f32" },
+    { name = "occlusion", type = "f32" },
+    { name = "obstruction", type = "f32" },
+    { name = "start_sample", type = "u64" },
+
 ]
 
 [[types]]

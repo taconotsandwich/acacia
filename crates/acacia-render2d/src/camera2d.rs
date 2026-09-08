@@ -111,6 +111,29 @@ impl Camera2D {
         }
     }
 
+    /// Zoom that fits the complete requested world extent in this viewport.
+    /// Call again after the viewport, window size or pixel density changes.
+    pub fn fit_zoom(
+        &self,
+        world_size: Vec2,
+        screen: &ScreenSize,
+        ppu: &PixelsPerUnit,
+    ) -> Option<f32> {
+        if !world_size.is_finite()
+            || world_size.min_element() <= 0.0
+            || !ppu.0.is_finite()
+            || ppu.0 <= 0.0
+            || screen.width == 0
+            || screen.height == 0
+        {
+            return None;
+        }
+        let viewport = self.viewport().pixel_rect(screen.width, screen.height);
+        let zoom = (viewport.width as f32 / ppu.0 / world_size.x)
+            .min(viewport.height as f32 / ppu.0 / world_size.y);
+        (zoom.is_finite() && zoom > 0.0).then_some(zoom)
+    }
+
     pub fn clear_mode(&self) -> CameraClearMode {
         clear_mode_from_raw(self.clear_mode)
     }
@@ -171,11 +194,16 @@ pub fn camera2d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource
 /// Defended against `zoom = 0.0` (clamped to `EPSILON`) and against
 /// `pixels_per_unit = 0.0` (also clamped) so foundation never produces a
 /// divide-by-zero.
-fn ortho_half_extents(cam2d: &Camera2D, screen: &ScreenSize, ppu: &PixelsPerUnit) -> (f32, f32) {
+pub(crate) fn ortho_half_extents(
+    cam2d: &Camera2D,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+) -> (f32, f32) {
     let zoom = cam2d.zoom.abs().max(f32::EPSILON);
     let ppu = ppu.0.abs().max(f32::EPSILON);
-    let h_pixels = screen.height.max(1) as f32;
-    let w_pixels = screen.width.max(1) as f32;
+    let viewport = cam2d.viewport().pixel_rect(screen.width, screen.height);
+    let h_pixels = viewport.height as f32;
+    let w_pixels = viewport.width as f32;
     let half_h = h_pixels / (2.0 * ppu * zoom);
     let aspect = w_pixels / h_pixels;
     let half_w = half_h * aspect;
@@ -208,11 +236,12 @@ pub fn screen_to_world(
     ppu: &PixelsPerUnit,
 ) -> Vec2 {
     let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
-    let w = screen.width.max(1) as f32;
-    let h = screen.height.max(1) as f32;
+    let viewport = cam2d.viewport().pixel_rect(screen.width, screen.height);
+    let w = viewport.width as f32;
+    let h = viewport.height as f32;
     // Map [0, w] x [0, h] to [-half_w, half_w] x [half_h, -half_h] (+Y up).
-    let nx = screen_point.x / w * 2.0 - 1.0;
-    let ny = 1.0 - screen_point.y / h * 2.0;
+    let nx = (screen_point.x - viewport.x as f32) / w * 2.0 - 1.0;
+    let ny = 1.0 - (screen_point.y - viewport.y as f32) / h * 2.0;
     Vec2::new(cam_position.x + nx * half_w, cam_position.y + ny * half_h)
 }
 
@@ -226,12 +255,16 @@ pub fn world_to_screen(
     ppu: &PixelsPerUnit,
 ) -> Vec2 {
     let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
-    let w = screen.width.max(1) as f32;
-    let h = screen.height.max(1) as f32;
+    let viewport = cam2d.viewport().pixel_rect(screen.width, screen.height);
+    let w = viewport.width as f32;
+    let h = viewport.height as f32;
     let rel = world_point - cam_position;
     let nx = rel.x / half_w;
     let ny = rel.y / half_h;
-    Vec2::new((nx + 1.0) * 0.5 * w, (1.0 - ny) * 0.5 * h)
+    Vec2::new(
+        viewport.x as f32 + (nx + 1.0) * 0.5 * w,
+        viewport.y as f32 + (1.0 - ny) * 0.5 * h,
+    )
 }
 
 /// Compute viewport rect using an entity's `GlobalTransform2D` as the camera

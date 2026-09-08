@@ -1,11 +1,13 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use acacia_asset::{
-    ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, ImportValidateSettingsRequest,
-    Importer, ImporterCatalog, ImporterCatalogEntry, ImporterCatalogError, ImporterImplementation,
-    ImporterRequest, ImporterResponse,
+    ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate,
+    ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog, ImporterCatalogEntry,
+    ImporterCatalogError, ImporterImplementation, ImporterRequest, ImporterResponse,
 };
 use acacia_dylib::{DylibError, FunctionRegistry};
 use acacia_import_protocol::{
@@ -21,8 +23,10 @@ use super::capabilities::{
 };
 use super::executable::WORKER_SESSION_TOKEN_ENV;
 
+mod coordinator_input;
 mod failure_context;
 
+use coordinator_input::{CoordinatorInput, CoordinatorInputEvent};
 use failure_context::{
     action_failure, exact_artifact_path, failure_scope, source_failure, target_label,
 };
@@ -36,10 +40,9 @@ pub fn run_stdio() -> Result<(), WorkerProcessError> {
             source,
         }
     })?;
-    let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     serve(
-        &mut stdin.lock(),
+        StdinReader,
         &mut stdout.lock(),
         session_token,
         std::process::id(),
@@ -48,14 +51,14 @@ pub fn run_stdio() -> Result<(), WorkerProcessError> {
 }
 
 fn serve(
-    reader: &mut impl Read,
+    mut reader: impl Read + Send + 'static,
     writer: &mut impl Write,
     session_token: SessionToken,
     pid: u32,
     worker_build_identity: String,
 ) -> Result<(), WorkerProcessError> {
     write_worker_hello(writer, &WorkerHello::new(session_token, pid))?;
-    let initialization = match read_coordinator_frame(reader) {
+    let initialization = match read_coordinator_frame(&mut reader) {
         Ok(CoordinatorFrame::Initialize(initialization)) => initialization,
         Ok(_) => return reject(writer, "worker expected exactly one initialization frame"),
         Err(error) => {
@@ -91,28 +94,52 @@ fn serve(
     }
     write_worker_frame(writer, &WorkerFrame::Ready(ready))?;
 
-    let mut last_request_id = None;
+    let input = CoordinatorInput::start(reader).map_err(|error| WorkerProcessError::Fatal {
+        message: format!("worker could not start its coordinator input thread: {error}"),
+    })?;
     loop {
-        let frame = match read_coordinator_frame(reader) {
-            Ok(frame) => frame,
+        let event = match input.recv() {
+            Ok(event) => event,
             Err(error) => {
+                return reject(
+                    writer,
+                    format!("worker coordinator input thread stopped: {error}"),
+                )
+            }
+        };
+        match event {
+            CoordinatorInputEvent::Initialize => {
+                return reject(writer, "worker received more than one initialization frame")
+            }
+            CoordinatorInputEvent::Shutdown => return Ok(()),
+            CoordinatorInputEvent::ProtocolViolation(message) => {
+                let error = WorkerProcessError::InvocationProtocol { message };
+                return reject(writer, error.to_string());
+            }
+            CoordinatorInputEvent::ReadFailed(error) => {
                 return reject(
                     writer,
                     format!("worker could not read coordinator frame: {error}"),
                 )
             }
-        };
-        match frame {
-            CoordinatorFrame::Initialize(_) => {
-                return reject(writer, "worker received more than one initialization frame")
-            }
-            CoordinatorFrame::Shutdown => return Ok(()),
-            CoordinatorFrame::Invoke(invocation) => {
-                validate_invocation(&invocation, last_request_id)
-                    .map_err(|message| WorkerProcessError::InvocationProtocol { message })
-                    .or_else(|error| reject(writer, error.to_string()))?;
+            CoordinatorInputEvent::Invoke {
+                invocation,
+                cancellation,
+            } => {
                 let request_id = invocation.request_id();
-                let outcome = runtime.invoke(*invocation);
+                let mut progress = WorkerProgressWriter {
+                    writer: &mut *writer,
+                    request_id,
+                    cancellation,
+                    error: None,
+                };
+                let outcome = runtime.invoke(*invocation, &mut progress);
+                let completed = input.complete(request_id);
+                progress.finish()?;
+                if let Err(message) = completed {
+                    let error = WorkerProcessError::InvocationProtocol { message };
+                    return reject(writer, error.to_string());
+                }
                 write_worker_frame(
                     writer,
                     &WorkerFrame::Completed(ImporterCompletion {
@@ -120,25 +147,54 @@ fn serve(
                         outcome,
                     }),
                 )?;
-                last_request_id = Some(request_id);
             }
         }
     }
 }
 
-fn validate_invocation(
-    invocation: &ImporterInvocation,
-    last_request_id: Option<u64>,
-) -> Result<(), String> {
-    if let Some(last_request_id) = last_request_id {
-        if invocation.request_id() <= last_request_id {
-            return Err(format!(
-                "request id {} is not greater than previous request id {last_request_id}",
-                invocation.request_id()
-            ));
+struct WorkerProgressWriter<'a, W: Write> {
+    writer: &'a mut W,
+    request_id: u64,
+    cancellation: Arc<AtomicBool>,
+    error: Option<FrameError>,
+}
+
+impl<W: Write> WorkerProgressWriter<'_, W> {
+    fn finish(self) -> Result<(), FrameError> {
+        match self.error {
+            Some(error) => Err(error),
+            None => Ok(()),
         }
     }
-    Ok(())
+}
+
+impl<W: Write> ImportProgressSink for WorkerProgressWriter<'_, W> {
+    fn report(&mut self, update: ImportProgressUpdate) {
+        if self.error.is_some() {
+            return;
+        }
+        if let Err(error) = write_worker_frame(
+            self.writer,
+            &WorkerFrame::Progress {
+                request_id: self.request_id,
+                update,
+            },
+        ) {
+            self.error = Some(error);
+        }
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.cancellation.load(Ordering::Acquire)
+    }
+}
+
+struct StdinReader;
+
+impl Read for StdinReader {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        std::io::stdin().lock().read(buffer)
+    }
 }
 
 fn take_session_token() -> Result<SessionToken, WorkerProcessError> {
@@ -221,7 +277,11 @@ impl WorkerRuntime {
         &self.catalog
     }
 
-    pub(super) fn invoke(&self, invocation: ImporterInvocation) -> ImporterInvocationOutcome {
+    pub(super) fn invoke(
+        &self,
+        invocation: ImporterInvocation,
+        progress: &mut dyn ImportProgressSink,
+    ) -> ImporterInvocationOutcome {
         let (_, importer_id, request) = invocation.into_parts();
         let Some(index) = self.importer_indices.get(&importer_id).copied() else {
             return ImporterInvocationOutcome::Failed(self.failure(
@@ -247,7 +307,7 @@ impl WorkerRuntime {
         }
 
         let importer = self.importers[index].as_ref();
-        match self.dispatch(importer, request) {
+        match self.dispatch(importer, request, progress) {
             Ok(response) => ImporterInvocationOutcome::Completed(response),
             Err(failure) => ImporterInvocationOutcome::Failed(failure),
         }
@@ -371,11 +431,12 @@ impl WorkerRuntime {
         &self,
         importer: &dyn Importer,
         request: ImporterRequest,
+        progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, ImportFailure> {
         match request {
             ImporterRequest::ValidateSettings(request) => self.validate_settings(importer, request),
             ImporterRequest::Analyze(request) => self.analyze(importer, request),
-            ImporterRequest::Execute(request) => self.execute(importer, request),
+            ImporterRequest::Execute(request) => self.execute(importer, request, progress),
         }
     }
 
@@ -434,8 +495,9 @@ impl WorkerRuntime {
         &self,
         importer: &dyn Importer,
         request: ImportExecuteRequest,
+        progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, ImportFailure> {
-        let result = importer.execute(&request).map_err(|error| {
+        let result = importer.execute(&request, progress).map_err(|error| {
             action_failure(
                 &self.target,
                 ImportFailureKind::ImporterRejected,

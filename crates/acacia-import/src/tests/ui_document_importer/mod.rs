@@ -30,7 +30,7 @@ fn import(markup: &str) -> Result<(CompiledUiDocument, String), String> {
 
     let ctx = make_ctx(&cache_dir, &source);
     let result = UIDocumentImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .map_err(|err| err.to_string());
     let imported = result.map(|result| {
         let output = &result.outputs[0];

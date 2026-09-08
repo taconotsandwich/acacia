@@ -1,0 +1,23 @@
+[package]
+name = "acacia-video-fixtures"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = ["generator"]
+generator = ["dep:acacia-video-ffmpeg", "dep:ffmpeg-next"]
+
+[dependencies]
+acacia-video = { path = "../acacia-video", default-features = false }
+acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
+ffmpeg-next = { version = "9", default-features = false, features = [
+    "codec",
+    "format",
+], optional = true }
+serde_json.workspace = true
+
+[[bin]]
+name = "acacia-video-fixtures"
+path = "src/main.rs"
+required-features = ["generator"]

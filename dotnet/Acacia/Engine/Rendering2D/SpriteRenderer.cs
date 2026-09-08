@@ -1,5 +1,6 @@
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Rendering2D;
 
@@ -7,6 +8,26 @@ namespace Acacia.Engine.Rendering2D;
 public sealed class SpriteRenderer : Renderer2D
 {
     internal SpriteRenderer(EntityRef entity) : base(entity) { }
+
+    /// <summary>Add a sprite renderer with white tint, visible, and sorting order zero.</summary>
+    public static unsafe SpriteRenderer Add(EntityRef entity, AssetRef<Sprite> sprite)
+    {
+        RuntimeReferenceGuards.RequireAssetId(sprite.Id, nameof(sprite));
+        EntityGuards.EnsureAlive(entity.Inner);
+        byte* idBytes = stackalloc byte[16];
+        UuidConvert.ToBigEndian(sprite.Id.Value, idBytes);
+        ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_add(entity.Inner, (nint)idBytes));
+        return (SpriteRenderer)NativeComponentCache.GetOrCreate(
+            entity.Inner, ManagedComponentKind.SpriteRenderer, () => new SpriteRenderer(entity))!;
+    }
+
+    /// <summary>Remove the renderer while preserving the entity and its other components.</summary>
+    public static void Remove(EntityRef entity)
+    {
+        EntityGuards.EnsureAlive(entity.Inner);
+        ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_remove(entity.Inner));
+        NativeComponentCache.Remove(entity.Inner, ManagedComponentKind.SpriteRenderer);
+    }
 
     /// <summary>Return the entity's native SpriteRenderer wrapper, throwing if absent.</summary>
     public static SpriteRenderer Of(EntityRef entity) =>
@@ -19,6 +40,22 @@ public sealed class SpriteRenderer : Renderer2D
     {
         get => Visible;
         set => Visible = value;
+    }
+
+    /// <summary>sRGB tint and alpha multiplier. White preserves the sprite's original appearance.</summary>
+    public unsafe Color Color
+    {
+        get
+        {
+            FfiColor color;
+            ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_get_color(Entity.Inner, (nint)(&color)));
+            return new Color(color.R, color.G, color.B, color.A);
+        }
+        set
+        {
+            FfiColor color = new() { R = value.R, G = value.G, B = value.B, A = value.A };
+            ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_set_color(Entity.Inner, (nint)(&color)));
+        }
     }
 
     /// <summary>Horizontal flip.</summary>

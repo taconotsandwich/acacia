@@ -1,48 +1,28 @@
-use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::{mpsc, Mutex};
+use std::time::{Duration, Instant};
 
-use acacia_asset::{ImportTarget, ImporterCatalog};
+use acacia_asset::{
+    hash_file, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportProgressUpdate,
+    ImportTarget, ImportValidateSettingsRequest, ImporterActionIdentity, ImporterCatalog,
+    ImporterImplementation, ImporterRequest, ImporterSettings,
+};
 use acacia_import_protocol::{
-    read_worker_frame, read_worker_hello, write_coordinator_frame, CoordinatorFrame, SessionToken,
-    WorkerFrame, WorkerInitialization,
+    read_worker_frame, read_worker_hello, write_coordinator_frame, write_worker_frame,
+    CoordinatorFrame, ImporterInvocation, SessionToken, WorkerFrame, WorkerInitialization,
 };
 
-use super::{ProcessRetirement, WorkerProcess, WorkerStartupError, WORKER_SESSION_TOKEN_ENV};
+use super::{
+    invoke_protocol, InvocationError, InvocationEvent, ProcessRetirement, WorkerProcess,
+    WorkerStartupError, WorkerTransportError, WORKER_SESSION_TOKEN_ENV,
+};
 use crate::test_support::fixture_worker_path;
 
 #[test]
 fn worker_authenticates_as_a_distinct_process_and_shuts_down() {
-    let token = SessionToken::new([11; 32]);
-    let mut child = Command::new(fixture_worker_path())
-        .env(WORKER_SESSION_TOKEN_ENV, token.to_hex())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()
-        .unwrap();
-    let child_id = child.id();
-    let mut stdin = child.stdin.take().unwrap();
-    let mut stdout = child.stdout.take().unwrap();
-
-    let hello = read_worker_hello(&mut stdout).unwrap();
-    hello.validate(&token, child_id).unwrap();
-    assert_ne!(hello.pid, std::process::id());
-
     let initialization = initialization();
-    write_coordinator_frame(
-        &mut stdin,
-        &CoordinatorFrame::Initialize(initialization.clone()),
-    )
-    .unwrap();
-    let ready = match read_worker_frame(&mut stdout).unwrap() {
-        WorkerFrame::Ready(ready) => ready,
-        other => panic!("worker did not become ready: {other:?}"),
-    };
-    ready.validate_catalog_provenance(&initialization).unwrap();
-    assert_eq!(
-        ready.catalog(),
-        &ImporterCatalog::new(ready.catalog().importers().to_vec()).unwrap()
-    );
+    let (mut child, mut stdin, _stdout) = ready_worker(&initialization);
+    assert_ne!(child.id(), std::process::id());
 
     write_coordinator_frame(&mut stdin, &CoordinatorFrame::Shutdown).unwrap();
     drop(stdin);
@@ -69,6 +49,196 @@ fn invalid_explicit_worker_path_is_a_hard_startup_failure() {
         failure,
         WorkerStartupError::InvalidExecutable { ref path, .. } if path == &missing
     ));
+}
+
+#[test]
+fn progress_for_another_request_is_a_protocol_violation_and_names_both_ids() {
+    let mut worker_output = Vec::new();
+    write_worker_frame(
+        &mut worker_output,
+        &WorkerFrame::Progress {
+            request_id: 9,
+            update: ImportProgressUpdate::new("working", 1, Some(2)).unwrap(),
+        },
+    )
+    .unwrap();
+    let coordinator_output = Mutex::new(Vec::new());
+    let mut next_request_id = 4;
+    let request = ImporterRequest::ValidateSettings(ImportValidateSettingsRequest {
+        settings: ImporterSettings::empty(),
+    });
+    let (events_tx, _events_rx) = mpsc::sync_channel::<InvocationEvent>(1);
+
+    let error = invoke_protocol(
+        &coordinator_output,
+        &mut worker_output.as_slice(),
+        &mut next_request_id,
+        "image",
+        &request,
+        &ImportTarget::default(),
+        &events_tx,
+    )
+    .unwrap_err();
+
+    let InvocationError::Transport(WorkerTransportError::Protocol(message)) = error else {
+        panic!("mismatched progress request id must be a protocol violation");
+    };
+    assert_eq!(
+        message,
+        "import worker reported progress for request 9 while request 4 was active"
+    );
+}
+
+#[test]
+fn a_cancel_for_an_inactive_request_is_a_protocol_violation_naming_both_ids() {
+    let project = tempfile::tempdir().unwrap();
+    let source = project.path().join("cancel.supervisor");
+    std::fs::write(&source, b"cancel").unwrap();
+    let request = cancellation_request(project.path(), &source);
+    let initialization = supervisor_initialization();
+    let (mut child, mut stdin, mut stdout) = ready_worker(&initialization);
+    let invocation = ImporterInvocation::new(
+        4,
+        "test-supervisor-probe",
+        ImporterRequest::Execute(request),
+    )
+    .unwrap();
+
+    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Invoke(Box::new(invocation))).unwrap();
+    wait_for_path(&source.with_extension("entered"));
+    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Cancel { request_id: 9 }).unwrap();
+
+    let WorkerFrame::Fatal(fatal) = read_worker_frame(&mut stdout).unwrap() else {
+        panic!("inactive cancellation must terminate the protocol session");
+    };
+    assert!(fatal.message.contains("request 9"), "{}", fatal.message);
+    assert!(fatal.message.contains("request 4"), "{}", fatal.message);
+    drop(stdin);
+    assert!(!child.wait().unwrap().success());
+}
+
+#[test]
+fn a_cancel_after_completion_is_ignored_and_the_completion_is_unchanged() {
+    let initialization = initialization();
+    let (mut child, mut stdin, mut stdout) = ready_worker(&initialization);
+    let request = ImporterRequest::ValidateSettings(ImportValidateSettingsRequest {
+        settings: ImporterSettings::empty(),
+    });
+    let first = ImporterInvocation::new(4, "copy", request.clone()).unwrap();
+
+    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Invoke(Box::new(first))).unwrap();
+    let WorkerFrame::Completed(first_completion) = read_worker_frame(&mut stdout).unwrap() else {
+        panic!("first invocation did not complete");
+    };
+
+    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Cancel { request_id: 4 }).unwrap();
+    let second = ImporterInvocation::new(5, "copy", request).unwrap();
+    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Invoke(Box::new(second))).unwrap();
+    let WorkerFrame::Completed(second_completion) = read_worker_frame(&mut stdout).unwrap() else {
+        panic!("late cancellation changed the next response");
+    };
+
+    assert_eq!(first_completion.request_id, 4);
+    assert_eq!(second_completion.request_id, 5);
+    assert_eq!(second_completion.outcome, first_completion.outcome);
+    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Shutdown).unwrap();
+    drop(stdin);
+    assert!(child.wait().unwrap().success());
+}
+
+fn ready_worker(initialization: &WorkerInitialization) -> (Child, ChildStdin, ChildStdout) {
+    let token = SessionToken::new([11; 32]);
+    let mut child = Command::new(fixture_worker_path())
+        .env(WORKER_SESSION_TOKEN_ENV, token.to_hex())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .unwrap();
+    let child_id = child.id();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = child.stdout.take().unwrap();
+
+    let hello = read_worker_hello(&mut stdout).unwrap();
+    hello.validate(&token, child_id).unwrap();
+    write_coordinator_frame(
+        &mut stdin,
+        &CoordinatorFrame::Initialize(initialization.clone()),
+    )
+    .unwrap();
+    let ready = match read_worker_frame(&mut stdout).unwrap() {
+        WorkerFrame::Ready(ready) => ready,
+        other => panic!("worker did not become ready: {other:?}"),
+    };
+    ready.validate_catalog_provenance(initialization).unwrap();
+    assert_eq!(
+        ready.catalog(),
+        &ImporterCatalog::new(ready.catalog().importers().to_vec()).unwrap()
+    );
+    (child, stdin, stdout)
+}
+
+fn supervisor_initialization() -> WorkerInitialization {
+    WorkerInitialization::new(
+        "test-engine",
+        ImportTarget::default(),
+        vec![
+            "acacia-core".to_string(),
+            crate::worker::test_importers::PACKAGE_SUPERVISOR_PROBE.to_string(),
+        ],
+        Vec::new(),
+    )
+    .unwrap()
+}
+
+fn cancellation_request(
+    project: &std::path::Path,
+    source: &std::path::Path,
+) -> acacia_asset::ImportExecuteRequest {
+    let asset_id = acacia_core::AssetId::new();
+    let primary = ImportPrimaryInput::new(
+        asset_id,
+        AssetKey::project("cancel.supervisor").unwrap(),
+        hash_file(source).unwrap(),
+    )
+    .unwrap();
+    let importer = ImporterActionIdentity::new(
+        "test-supervisor-probe",
+        "v1",
+        "cancel-when-requested",
+        crate::worker::test_importers::PACKAGE_SUPERVISOR_PROBE,
+        "test-engine",
+        ImporterImplementation::BuiltIn,
+    )
+    .unwrap();
+    let identity = ImportActionIdentity::new(
+        primary,
+        Vec::new(),
+        Vec::new(),
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+        importer,
+    )
+    .unwrap();
+    acacia_asset::ImportExecuteRequest::new(
+        identity,
+        source.to_string_lossy(),
+        project.join("cache").to_string_lossy(),
+        project.to_string_lossy(),
+    )
+    .unwrap()
+}
+
+fn wait_for_path(path: &std::path::Path) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !path.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "path did not appear: {}",
+            path.display()
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 fn initialization() -> WorkerInitialization {

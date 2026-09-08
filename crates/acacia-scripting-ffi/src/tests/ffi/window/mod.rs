@@ -18,6 +18,7 @@ fn setup_world() -> World {
         scale_factor: 2.0,
         focused: false,
         minimized: true,
+        presentation_wait_seconds: 0.75,
         close_requested: false,
         resized: true,
         fullscreen: FullscreenMode::Windowed,
@@ -52,6 +53,11 @@ fn window_reads_runtime_state() {
     );
     assert_eq!(acacia_window_is_focused_by_id(PRIMARY_WINDOW_ID.0), 0);
     assert_eq!(acacia_window_is_minimized_by_id(PRIMARY_WINDOW_ID.0), 1);
+    assert_eq!(
+        acacia_window_get_presentation_wait_seconds_by_id(PRIMARY_WINDOW_ID.0),
+        0.75
+    );
+    assert!(acacia_window_get_presentation_wait_seconds_by_id(999).is_nan());
     assert_eq!(
         acacia_window_is_resized_this_frame_by_id(PRIMARY_WINDOW_ID.0),
         1

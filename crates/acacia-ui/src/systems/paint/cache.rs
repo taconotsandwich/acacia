@@ -8,8 +8,8 @@ use crate::systems::coordinates::NodeCoordinates;
 /// given that surface at runtime precisely to stand in for whatever it was
 /// authored with.
 fn replaced_image<'a>(view: MountedDom<'a>, idx: u32) -> ReplacedImage<'a> {
-    if let Some(id) = view.dynamic_image(idx) {
-        return ReplacedImage::Dynamic(id);
+    if let Some(source) = view.image_source(idx) {
+        return ReplacedImage::Package(source, view.image_placement(idx));
     }
     if view.node(idx).tag != "img" {
         return ReplacedImage::None;
@@ -125,7 +125,7 @@ fn emit_cached_node_geometry(
 ) -> NodeGeometry {
     let node = view.node(idx);
     let replaced = replaced_image(view, idx);
-    let positioned = if inline_layout.manages(idx) && node.is_text() {
+    let positioned = if inline_layout.manages(idx) || inline_layout.contexts.contains_key(&idx) {
         TextPositioning::Positioned
     } else {
         TextPositioning::Flow
@@ -150,6 +150,18 @@ fn emit_cached_node_geometry(
                 replaced,
                 None,
             ));
+        }
+        if let Some(shaped) = shaped_text.get(&idx) {
+            super::geometry::append_shaped_text(
+                &mut geometry,
+                view.style(idx),
+                absolute_layout,
+                shaped,
+                opacity,
+                positioned,
+                text_color.unwrap_or(view.style(idx).color),
+                selected,
+            );
         }
         geometry
     } else {

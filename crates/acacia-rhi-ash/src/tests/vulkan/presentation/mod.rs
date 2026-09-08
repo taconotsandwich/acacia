@@ -19,6 +19,16 @@ use acacia_rhi::{
 use super::{device::VulkanDevice, live_device::live_adapter};
 use window::XWindow;
 
+fn acquire(device: &VulkanDevice, surface: SurfaceHandle) -> SurfaceFrame {
+    match device
+        .acquire_surface_frame(surface, Waker::noop())
+        .unwrap()
+    {
+        Poll::Ready(frame) => frame,
+        Poll::Pending => panic!("Vulkan acquisition is synchronous"),
+    }
+}
+
 fn configured_surface(
     device: &VulkanDevice,
     window: XWindow,
@@ -168,7 +178,7 @@ fn live_surface_renders_captures_presents_and_reuses_acquired_images() {
         })
         .unwrap();
     for index in 0..18 {
-        let frame = device.acquire_surface_frame(surface).unwrap();
+        let frame = acquire(&device, surface);
         let texture = frame.texture;
         let red = index % 2 == 0;
         let render = clear(
@@ -212,15 +222,17 @@ fn live_surface_renders_captures_presents_and_reuses_acquired_images() {
     // Empty presentation and discard must also consume acquisition without leaving a semaphore
     // wait or a retired image behind. Discard requires swapchain recreation in core Vulkan.
     device
-        .present_surface_frame(device.acquire_surface_frame(surface).unwrap())
+        .present_surface_frame(acquire(&device, surface))
         .unwrap();
     device
-        .discard_surface_frame(device.acquire_surface_frame(surface).unwrap())
+        .discard_surface_frame(acquire(&device, surface))
         .unwrap();
-    assert!(device.acquire_surface_frame(surface).is_err());
+    assert!(device
+        .acquire_surface_frame(surface, Waker::noop())
+        .is_err());
     device.configure_surface(surface, &configuration).unwrap();
     device
-        .present_surface_frame(device.acquire_surface_frame(surface).unwrap())
+        .present_surface_frame(acquire(&device, surface))
         .unwrap();
     device.destroy(ObjectHandle::Buffer(readback)).unwrap();
     device.destroy(ObjectHandle::Surface(surface)).unwrap();
@@ -238,8 +250,8 @@ fn live_two_surfaces_share_a_final_submission_and_retire_independently() {
     let (first, _) = configured_surface(&device, first_window);
     let (second, _) = configured_surface(&device, second_window);
     for _ in 0..4 {
-        let left = device.acquire_surface_frame(first).unwrap();
-        let right = device.acquire_surface_frame(second).unwrap();
+        let left = acquire(&device, first);
+        let right = acquire(&device, second);
         let operations = vec![
             clear(&device, &left, Color::BLACK),
             clear(&device, &right, Color::BLACK),

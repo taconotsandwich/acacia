@@ -31,7 +31,9 @@ fn import_copies_wgsl_to_cache() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let result = ShaderImporter.execute(&ctx).expect("import should succeed");
+    let result = ShaderImporter
+        .execute(&ctx, &mut ())
+        .expect("import should succeed");
 
     assert!(result.outputs[0].output_path.ends_with(".acaciadata"));
     let cached = fs::read_to_string(&result.outputs[0].output_path).expect("read cached file");
@@ -57,7 +59,7 @@ fn import_rejects_empty_shader() {
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let result = ShaderImporter.execute(&ctx);
+    let result = ShaderImporter.execute(&ctx, &mut ());
     assert!(result.is_err(), "empty shader should fail");
 
     fs::remove_dir_all(&source_dir).ok();

@@ -2,15 +2,17 @@ use super::*;
 use crate::components::{AudioSource3D, AudioSourceSettings};
 use crate::spatial::ListenerState;
 use crate::state::{AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache};
-use crate::{VoiceId, VoicePool};
+use crate::VoiceId;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Phase;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_node::{
     load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
 };
-use std::collections::HashMap;
 use uuid::Uuid;
+
+mod lifecycle;
+mod spatial;
 
 fn source3d_key(entity: Entity) -> AudioSourceKey {
     AudioSourceKey {
@@ -19,18 +21,20 @@ fn source3d_key(entity: Entity) -> AudioSourceKey {
     }
 }
 
+fn test_audio_state() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>) {
+    let config = AudioConfig::default();
+    let (command_tx, command_rx) = crossbeam_channel::bounded(config.command_queue_capacity);
+    (AudioState::new(command_tx, &config), command_rx)
+}
+
 fn setup_app() -> (App, crossbeam_channel::Receiver<AudioCommand>) {
     let mut app = App::new();
     app.world
         .register_component::<AudioSource3D>("AudioSource3D");
     app.world
         .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
-    let (tx, rx) = crossbeam_channel::unbounded();
-    app.add_resource(AudioState {
-        command_tx: tx,
-        voice_pool: VoicePool::new(64),
-        tracked_audio_sources: HashMap::new(),
-    });
+    let (state, rx) = test_audio_state();
+    app.add_resource(state);
     app.add_resource(AudioSourceVelocityCache::default());
     app.add_resource(AudioCleanupScratch::default());
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
@@ -59,11 +63,82 @@ fn plugin_without_output_keeps_command_sink_open() {
     app.add_plugin(AudioPlugin::without_output());
 
     let state = app.world.resource::<AudioState>();
-    let result = state
-        .command_tx
-        .send(AudioCommand::SetMasterVolume { volume: 0.0 });
+    let result = state.try_send(AudioCommand::SetMasterVolume { volume: 0.0 });
 
     assert!(result.is_ok());
+}
+
+#[test]
+fn plugin_without_output_drains_its_bounded_command_queue() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_resource(AudioConfig {
+        command_queue_capacity: 1,
+        ..AudioConfig::default()
+    });
+    app.add_plugin(AudioPlugin::without_output());
+
+    app.world
+        .resource::<AudioState>()
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
+        .expect("first command fits");
+    assert!(app
+        .world
+        .resource::<AudioState>()
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
+        .is_err());
+
+    app.update();
+
+    assert_eq!(
+        app.world
+            .resource::<AudioNoOutputSink>()
+            .engine
+            .lock()
+            .unwrap()
+            .master_volume,
+        0.25
+    );
+    assert!(app
+        .world
+        .resource::<AudioState>()
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
+        .is_ok());
+}
+
+#[test]
+fn plugin_without_output_shares_mixer_diagnostics_with_audio_state() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_resource(AudioConfig {
+        physical_voices: 1,
+        ..AudioConfig::default()
+    });
+    app.add_plugin(AudioPlugin::without_output());
+
+    for voice_id in [VoiceId(1), VoiceId(2)] {
+        app.world
+            .resource::<AudioState>()
+            .try_send(AudioCommand::PlayVoice {
+                voice_id,
+                source: crate::VoiceSource::Buffer,
+                clip_data: Arc::from([0.25]),
+                clip_sample_rate: 48_000,
+                clip_channels: 1,
+                start: crate::VoiceStart::default(),
+            })
+            .expect("both commands fit before the no-output drain");
+    }
+
+    app.update();
+
+    assert_eq!(
+        app.world
+            .resource::<AudioState>()
+            .diagnostics()
+            .voices_rejected,
+        1
+    );
 }
 
 #[test]
@@ -141,9 +216,18 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                 min_distance: 2.0,
                 max_distance: 30.0,
                 attenuation_model: crate::AttenuationModel::Logarithmic,
+                cone: Some(crate::DirectionalCone {
+                    inner_angle: 60.0,
+                    outer_angle: 120.0,
+                    outer_gain: 0.2,
+                    ..Default::default()
+                }),
+                occlusion: crate::OcclusionParams {
+                    occlusion: 0.5,
+                    obstruction: 0.25,
+                },
                 loop_enabled: true,
                 play_on_start: true,
-                play_on_start_clip: None,
             },
         },
     );
@@ -190,6 +274,15 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(component.volume, 0.7);
     assert_eq!(component.pitch, 1.25);
     assert_eq!(component.pan, -0.2);
+    assert_eq!(component.cone.unwrap().inner_angle, 60.0);
+    assert_eq!(component.cone.unwrap().outer_gain, 0.2);
+    assert_eq!(
+        component.occlusion,
+        crate::OcclusionParams {
+            occlusion: 0.5,
+            obstruction: 0.25
+        }
+    );
     assert_eq!(component.min_distance, 2.0);
     assert_eq!(component.max_distance, 30.0);
     assert!(matches!(
@@ -198,7 +291,6 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     ));
     assert!(component.loop_enabled);
     assert!(component.play_on_start);
-    assert!(component.play_on_start_clip.is_none());
 
     let listener = loaded_app
         .world
@@ -312,9 +404,9 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
 
     let mut stopped_ids = Vec::new();
     while let Ok(cmd) = rx.try_recv() {
-        if let AudioCommand::StopVoice { voice_id, fade_ms } = cmd {
+        if let AudioCommand::StopVoice { voice_id, fade } = cmd {
             stopped_ids.push(voice_id);
-            assert_eq!(fade_ms, 0);
+            assert_eq!(fade, Fade::NONE);
         }
     }
     assert_eq!(stopped_ids.len(), 2);
@@ -357,7 +449,14 @@ fn cleanup_noop_for_live_entities() {
 
 #[test]
 fn spatial_update_sends_component_runtime_properties() {
-    let (mut app, rx) = setup_app();
+    let mut app = App::new();
+    app.world
+        .register_component::<AudioSource3D>("AudioSource3D");
+    app.world
+        .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+    let (state, rx) = test_audio_state();
+    app.add_resource(state);
+    app.add_resource(AudioSourceVelocityCache::default());
     app.add_system(Phase::LateUpdate, audio_source_spatial_update);
     let entity = app.world.spawn();
     app.world.add_component(
@@ -385,52 +484,57 @@ fn spatial_update_sends_component_runtime_properties() {
 
     app.update();
 
-    let mut saw_volume = false;
-    let mut saw_pitch = false;
-    let mut saw_pan = false;
-    let mut saw_spatial = false;
-    while let Ok(cmd) = rx.try_recv() {
-        match cmd {
-            AudioCommand::SetVoiceVolume {
-                voice_id,
-                volume,
-                fade_ms,
-            } => {
-                assert_eq!(voice_id, VoiceId(17));
-                assert_eq!(volume, 0.45);
-                assert_eq!(fade_ms, 0);
-                saw_volume = true;
-            }
-            AudioCommand::SetVoicePitch { voice_id, pitch } => {
-                assert_eq!(voice_id, VoiceId(17));
-                assert_eq!(pitch, 1.35);
-                saw_pitch = true;
-            }
-            AudioCommand::SetVoicePan { voice_id, pan } => {
-                assert_eq!(voice_id, VoiceId(17));
-                assert_eq!(pan, -0.25);
-                saw_pan = true;
-            }
-            AudioCommand::SetVoiceSpatial { voice_id, spatial } => {
-                assert_eq!(voice_id, VoiceId(17));
-                assert_eq!(spatial.position, glam::Vec3::new(5.0, 6.0, 7.0));
-                assert_eq!(spatial.min_distance, 4.0);
-                assert_eq!(spatial.max_distance, 64.0);
-                assert!(matches!(
-                    spatial.attenuation_model,
-                    crate::AttenuationModel::Logarithmic
-                ));
-                saw_spatial = true;
-            }
-            AudioCommand::StopVoice { .. } => {}
-            other => panic!("unexpected audio command: {other:?}"),
-        }
-    }
+    let command = rx.try_recv().expect("first update is dirty");
+    let AudioCommand::UpdateVoice {
+        voice_id,
+        volume,
+        pitch,
+        pan,
+        spatial: Some(spatial),
+    } = command
+    else {
+        panic!("expected one coalesced UpdateVoice command");
+    };
+    assert_eq!(voice_id, VoiceId(17));
+    assert_eq!(volume, 0.45);
+    assert_eq!(pitch, 1.35);
+    assert_eq!(pan, -0.25);
+    assert_eq!(spatial.position, glam::Vec3::new(5.0, 6.0, 7.0));
+    assert_eq!(spatial.min_distance, 4.0);
+    assert_eq!(spatial.max_distance, 64.0);
+    assert!(matches!(
+        spatial.attenuation_model,
+        crate::AttenuationModel::Logarithmic
+    ));
+    assert!(rx.try_recv().is_err(), "first update must emit one command");
 
-    assert!(saw_volume);
-    assert!(saw_pitch);
-    assert!(saw_pan);
-    assert!(saw_spatial);
+    app.update();
+    assert!(
+        rx.try_recv().is_err(),
+        "an unchanged source must not emit an update"
+    );
+
+    app.world
+        .get_component_mut::<acacia_ecs::GlobalTransform3D>(entity)
+        .expect("source transform")
+        .position = glam::Vec3::new(6.0, 6.0, 7.0);
+    app.update();
+
+    let command = rx.try_recv().expect("changed transform is dirty");
+    let AudioCommand::UpdateVoice {
+        voice_id,
+        spatial: Some(spatial),
+        ..
+    } = command
+    else {
+        panic!("expected one coalesced UpdateVoice command");
+    };
+    assert_eq!(voice_id, VoiceId(17));
+    assert_eq!(spatial.position, glam::Vec3::new(6.0, 6.0, 7.0));
+    assert!(
+        rx.try_recv().is_err(),
+        "changed source must emit one command"
+    );
 }
 
 #[test]
@@ -478,10 +582,10 @@ fn component_cleanup_frees_voices() {
     let mut stop_count = 0;
     let mut stopped_ids = Vec::new();
     while let Ok(cmd) = rx.try_recv() {
-        if let AudioCommand::StopVoice { voice_id, fade_ms } = cmd {
+        if let AudioCommand::StopVoice { voice_id, fade } = cmd {
             stop_count += 1;
             stopped_ids.push(voice_id);
-            assert_eq!(fade_ms, 0);
+            assert_eq!(fade, Fade::NONE);
         }
     }
     assert_eq!(stop_count, 2);
@@ -493,144 +597,4 @@ fn component_cleanup_frees_voices() {
         .tracked_audio_sources
         .contains_key(&source3d_key(entity)));
     assert_eq!(state.voice_pool.virtual_voices.len(), 0);
-}
-
-fn drain_spatial_velocity(rx: &crossbeam_channel::Receiver<AudioCommand>) -> Option<glam::Vec3> {
-    let mut velocity = None;
-    while let Ok(cmd) = rx.try_recv() {
-        if let AudioCommand::SetVoiceSpatial { spatial, .. } = cmd {
-            velocity = Some(spatial.velocity);
-        }
-    }
-    velocity
-}
-
-#[test]
-fn source_velocity_zero_on_first_frame_then_nonzero_when_moving() {
-    let (tx, rx) = crossbeam_channel::unbounded();
-    let state = AudioState {
-        command_tx: tx,
-        voice_pool: VoicePool::new(64),
-        tracked_audio_sources: HashMap::new(),
-    };
-    let mut cache = AudioSourceVelocityCache::default();
-    let entity = Entity::new(1, 0);
-    let settings = AudioSourceSettings {
-        instances: vec![VoiceId(1)],
-        ..Default::default()
-    };
-
-    // First observation -> velocity zero.
-    update_source_spatial(&state, &mut cache, entity, &settings, glam::Vec3::ZERO, 0.1);
-    assert_eq!(drain_spatial_velocity(&rx), Some(glam::Vec3::ZERO));
-
-    // Moved 1 unit on x over 0.1s -> velocity (10, 0, 0).
-    update_source_spatial(
-        &state,
-        &mut cache,
-        entity,
-        &settings,
-        glam::Vec3::new(1.0, 0.0, 0.0),
-        0.1,
-    );
-    assert_eq!(
-        drain_spatial_velocity(&rx),
-        Some(glam::Vec3::new(10.0, 0.0, 0.0))
-    );
-}
-
-#[test]
-fn source_velocity_zero_on_teleport() {
-    let (tx, rx) = crossbeam_channel::unbounded();
-    let state = AudioState {
-        command_tx: tx,
-        voice_pool: VoicePool::new(64),
-        tracked_audio_sources: HashMap::new(),
-    };
-    let mut cache = AudioSourceVelocityCache::default();
-    let entity = Entity::new(2, 0);
-    let settings = AudioSourceSettings {
-        instances: vec![VoiceId(1)],
-        ..Default::default()
-    };
-
-    update_source_spatial(&state, &mut cache, entity, &settings, glam::Vec3::ZERO, 0.1);
-    let _ = drain_spatial_velocity(&rx);
-
-    // Jump 200 units in one frame -> treated as teleport -> velocity zero.
-    update_source_spatial(
-        &state,
-        &mut cache,
-        entity,
-        &settings,
-        glam::Vec3::new(200.0, 0.0, 0.0),
-        0.1,
-    );
-    assert_eq!(drain_spatial_velocity(&rx), Some(glam::Vec3::ZERO));
-}
-
-#[test]
-fn listener_velocity_from_successive_syncs() {
-    let (tx, rx) = crossbeam_channel::unbounded();
-    let state = AudioState {
-        command_tx: tx,
-        voice_pool: VoicePool::new(64),
-        tracked_audio_sources: HashMap::new(),
-    };
-    let mut listener_state = ListenerState::default();
-    let mut cache = AudioSourceVelocityCache::default();
-
-    // First sync establishes the previous position -> velocity zero.
-    send_listener_state(
-        &mut listener_state,
-        &mut cache,
-        &state,
-        glam::Vec3::ZERO,
-        glam::Vec3::NEG_Z,
-        glam::Vec3::Y,
-        0.5,
-    );
-    assert_eq!(listener_state.velocity, glam::Vec3::ZERO);
-
-    // Second sync after moving 2 units over 0.5s -> velocity (4, 0, 0).
-    send_listener_state(
-        &mut listener_state,
-        &mut cache,
-        &state,
-        glam::Vec3::new(2.0, 0.0, 0.0),
-        glam::Vec3::NEG_Z,
-        glam::Vec3::Y,
-        0.5,
-    );
-    assert_eq!(listener_state.velocity, glam::Vec3::new(4.0, 0.0, 0.0));
-
-    let mut last_velocity = None;
-    while let Ok(cmd) = rx.try_recv() {
-        if let AudioCommand::SetListenerState { velocity, .. } = cmd {
-            last_velocity = Some(velocity);
-        }
-    }
-    assert_eq!(last_velocity, Some(glam::Vec3::new(4.0, 0.0, 0.0)));
-}
-
-#[test]
-fn cleanup_prunes_velocity_cache_for_dead_entities() {
-    let (mut app, _rx) = setup_app();
-    let alive = app.world.spawn();
-    app.world.add_component(alive, AudioSource3D::default());
-    let dead = app.world.spawn();
-    app.world.add_component(dead, AudioSource3D::default());
-
-    {
-        let cache = app.world.resource_mut::<AudioSourceVelocityCache>();
-        cache.positions.insert(alive, glam::Vec3::ZERO);
-        cache.positions.insert(dead, glam::Vec3::ZERO);
-    }
-
-    app.world.despawn(dead);
-    app.update();
-
-    let cache = app.world.resource::<AudioSourceVelocityCache>();
-    assert!(cache.positions.contains_key(&alive));
-    assert!(!cache.positions.contains_key(&dead));
 }

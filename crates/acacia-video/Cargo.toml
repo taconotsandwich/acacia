@@ -8,10 +8,18 @@ publish = false
 # `ui` wires video playback into the acacia-ui paint pipeline (the `<Video>`
 # element). Default on. Disable for a headless decode-only build.
 default = ["ui", "audio"]
-ui = ["authoring", "dep:acacia-ui", "dep:acacia-ui-paint", "dep:acacia-ui-layout"]
 # The package's data-only authoring surface: the element and attributes the UI
 # compiler merges into the authoring manifest. No decoding, no UI pipeline.
 authoring = ["dep:acacia-api-desc", "dep:acacia-ui-api"]
+ui = [
+    "authoring",
+    "dep:acacia-ui",
+    "dep:acacia-ui-paint",
+    "dep:acacia-ui-layout",
+    "dep:acacia-ui-style",
+    "dep:acacia-window",
+    "dep:acacia-gpu",
+]
 # Route a video's decoded PCM to the acacia-audio mixer and sync video frame
 # selection to the audio sample clock.
 audio = ["dep:acacia-audio"]
@@ -22,6 +30,10 @@ server = []
 acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs" }
 acacia-app    = { path = "../acacia-app" }
+# The project setting that approves filesystem roots is read out of a
+# baked value table, which is the shape every other project setting in
+# the workspace already arrives in.
+acacia-binary = { path = "../acacia-binary" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 
 # UI surface (optional, on by default).
@@ -30,6 +42,13 @@ acacia-ui        = { path = "../acacia-ui", optional = true }
 acacia-ui-api    = { path = "../acacia-ui-api", optional = true }
 acacia-ui-paint  = { path = "../acacia-ui-paint", optional = true }
 acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
+# The visibility policy reads `display`, `visibility`, `overflow`, and `opacity`
+# off the computed style, and the window state the canvas targets. Both crates
+# are already under `acacia-ui`; naming them here is what lets the policy read
+# the same values the painter reads rather than a copy.
+acacia-ui-style  = { path = "../acacia-ui-style", optional = true }
+acacia-window    = { path = "../acacia-window", optional = true }
+acacia-gpu       = { path = "../acacia-gpu", default-features = false, optional = true }
 
 # Audio routing + A/V sync (optional, on by default).
 acacia-audio     = { path = "../acacia-audio", optional = true }
@@ -38,14 +57,18 @@ thiserror.workspace = true
 tracing.workspace   = true
 uuid.workspace      = true
 
-# Sole demux, decode, scale, and resample backend. Native builds discover the
-# system FFmpeg libraries (libav*, libsw*) through pkg-config.
-ffmpeg-next = { version = "9", default-features = false, features = [
-    "codec",
-    "format",
-    "software-resampling",
-    "software-scaling",
-] }
+# The runtime's decode path, permissively licensed all the way down and built
+# by plain cargo. `re_rav1d` is Rerun's fork of the `memorysafety/rav1d` Rust
+# port of dav1d (BSD-2-Clause); it is preferred over the `rav1d` crate itself
+# because the published `rav1d` omits `src/arm/asm-offsets.h`, which its own
+# ARM64 assembly includes, so `rav1d` builds on aarch64 only with the assembly
+# switched off. `ropus` is a Rust port of the xiph Opus decoder (BSD-3-Clause);
+# Symphonia ships no Opus decoder of its own. `symphonia` demuxes the container
+# from a byte stream, which is what lets a clip decode straight out of a packed
+# archive with no path.
+re_rav1d  = "0.1.3"
+ropus.workspace = true
+symphonia = { workspace = true, features = ["mkv", "isomp4"] }
 
 [dev-dependencies]
 # WindowId for the UI canvas builder (build_canvas_state_from_doc) in tests.
@@ -53,4 +76,11 @@ acacia-window = { path = "../acacia-window" }
 # Tests author `<video>` documents the way a project does: markup compiled
 # against the manifest a video-selecting build assembles.
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
+crossbeam-channel.workspace = true
+libc.workspace = true
+tempfile.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }

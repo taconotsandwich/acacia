@@ -37,6 +37,19 @@ impl ViewportRenderer {
     /// Point the viewport at the project root for resolving project-authored
     /// node instances. Takes effect on the next `set_world`/`reload_world`.
     pub fn set_project_root(&mut self, dir: PathBuf) {
+        // The editor is the development host, so a `<video src="...">` naming
+        // a file the project has not imported yet resolves -- inside the
+        // project directory and nowhere else. A shipped player approves no
+        // root at all and therefore reads none of them; see
+        // `acacia_video::filesystem`.
+        #[cfg(feature = "editor-package-acacia-video")]
+        if let Some(video) = self
+            .app
+            .world
+            .get_resource_mut::<acacia_video::VideoState>()
+        {
+            video.allow_filesystem_root(&dir);
+        }
         self.project_root = Some(dir);
     }
 

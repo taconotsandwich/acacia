@@ -196,7 +196,7 @@ impl Resource for SpriteFramePrepScratch {}
 /// `SpriteInstanceBuffer` for the render feature to consume.
 ///
 /// No-ops when `GpuDevice` or `SpriteRenderResources` is missing (headless
-/// builds, or before lazy init in EarlyUpdate runs). The render feature
+/// builds, or before lazy init in PreRender runs). The render feature
 /// independently checks for the prepared resources and skips drawing when
 /// they're absent.
 pub fn prepare_sprite_frame_system(world: &mut World) {

@@ -1,0 +1,75 @@
+use super::*;
+
+#[derive(Clone)]
+pub(crate) struct CommandSink {
+    pub(super) sender: AudioCommandSender,
+    pub(super) diagnostics: AudioDiagnostics,
+    pub(super) runtime: Option<AudioRuntimeControl>,
+    pub(super) generation: u64,
+}
+
+impl CommandSink {
+    pub fn send(&self, command: AudioCommand) -> Result<(), crate::AudioError> {
+        self.try_send(command)
+            .map_err(|_| crate::AudioError::CommandQueueFull)
+    }
+
+    #[allow(clippy::result_large_err)]
+    pub fn try_send(&self, command: AudioCommand) -> Result<(), AudioCommand> {
+        send_command(
+            &self.sender,
+            &self.diagnostics,
+            self.runtime.as_ref(),
+            self.generation,
+            command,
+        )
+    }
+}
+
+#[allow(clippy::result_large_err)]
+pub(super) fn send_command(
+    sender: &AudioCommandSender,
+    diagnostics: &AudioDiagnostics,
+    runtime: Option<&AudioRuntimeControl>,
+    generation: u64,
+    command: AudioCommand,
+) -> Result<(), AudioCommand> {
+    let result = match sender {
+        AudioCommandSender::Direct(sender) => {
+            sender.try_send(command).map_err(|error| error.into_inner())
+        }
+        AudioCommandSender::Runtime(sender) => {
+            if runtime.is_some_and(|control| control.current_generation() != generation) {
+                diagnostics.drop_command();
+                return Err(command);
+            }
+            sender
+                .try_send(RuntimeAudioCommand {
+                    generation,
+                    command,
+                })
+                .map_err(|error| error.command)
+        }
+    };
+    if result.is_err() {
+        diagnostics.drop_command();
+    }
+    result
+}
+
+impl AudioState {
+    pub(crate) fn command_sink(&self) -> CommandSink {
+        CommandSink {
+            sender: self.command_tx.clone(),
+            diagnostics: self.diagnostics.clone(),
+            runtime: self.runtime_control.clone(),
+            generation: self.runtime_generation,
+        }
+    }
+
+    pub(crate) fn render_resources(&self) -> Option<crate::mixer::control::RenderResources> {
+        self.runtime_control
+            .as_ref()
+            .and_then(AudioRuntimeControl::render_resources)
+    }
+}

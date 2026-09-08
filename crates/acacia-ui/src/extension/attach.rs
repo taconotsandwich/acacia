@@ -40,7 +40,7 @@ pub(super) struct AttachedRow {
 }
 
 struct CanvasAttachments {
-    generation: u32,
+    root: UiElementId,
     rows: Vec<AttachedRow>,
 }
 
@@ -100,7 +100,7 @@ impl UiExtensionAttachments {
         self.canvases.retain(|entity, attached| {
             let still_mounted = store
                 .get(*entity)
-                .is_some_and(|instance| instance.generation() == attached.generation);
+                .is_some_and(|instance| instance.identify(instance.root()) == attached.root);
             if !still_mounted {
                 departed.extend(attached.rows.iter().copied());
             }
@@ -138,7 +138,7 @@ impl UiExtensionAttachments {
             self.canvases.insert(
                 entity,
                 CanvasAttachments {
-                    generation: instance.generation(),
+                    root: instance.identify(instance.root()),
                     rows,
                 },
             );

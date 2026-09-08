@@ -29,7 +29,7 @@ fn packs_acacia_source_and_tags_node() {
     fs::write(&source, toml).expect("write source");
 
     let ctx = make_ctx(&cache_dir, &source);
-    let result = match NodeImporter.execute(&ctx) {
+    let result = match NodeImporter.execute(&ctx, &mut ()) {
         Ok(r) => r,
         Err(err) => panic!("import failed: {err}"),
     };

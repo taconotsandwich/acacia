@@ -30,10 +30,9 @@ public sealed class AudioSource2D : Component2D
     public AudioVoice Play(in AudioPlayOptions options = default)
     {
         AudioGuards.RequirePlayOptions(options, nameof(options));
-        var merged = ApplyDefaults(options);
         unsafe
         {
-            FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(merged);
+            FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
             uint voiceId;
             StatusCode status = NativeMethods.acacia_audio_source2d_play(
                 Entity.Inner,
@@ -173,27 +172,52 @@ public sealed class AudioSource2D : Component2D
         }
     }
 
-    private AudioPlayOptions ApplyDefaults(in AudioPlayOptions options)
+    public AudioCone? Cone
     {
-        FfiAudioSource data = ReadData();
-
-        return new AudioPlayOptions
+        get
         {
-            Bus = options.Bus ?? new AudioBusId(data.BusId),
-            Volume = options.Volume ?? data.Volume,
-            Pitch = options.Pitch ?? data.Pitch,
-            Pan = options.Pan ?? data.Pan,
-            StartTime = options.StartTime,
-            Loop = options.Loop ?? (data.LoopEnabled != 0),
-            Priority = options.Priority,
-            FadeIn = options.FadeIn,
-            Attenuation = options.Attenuation ?? new AudioAttenuation
+            FfiAudioSource data = ReadData();
+            return data.ConeEnabled == 0 ? null : new AudioCone
             {
-                MinDistance = data.MinDistance,
-                MaxDistance = data.MaxDistance,
-                Mode = (AudioAttenuationMode)data.FalloffModel,
-            },
-        };
+                InnerAngle = data.ConeInnerAngle, OuterAngle = data.ConeOuterAngle, OuterGain = data.ConeOuterGain,
+                Forward = new System.Numerics.Vector3(-MathF.Sin(Transform2D.WorldRotation), MathF.Cos(Transform2D.WorldRotation), 0f),
+            };
+        }
+        set
+        {
+            value?.Validate();
+            FfiAudioSource data = ReadData();
+            AudioCone cone = value ?? AudioCone.Omnidirectional;
+            data.ConeEnabled = value.HasValue ? (byte)1 : (byte)0;
+            data.ConeInnerAngle = cone.InnerAngle;
+            data.ConeOuterAngle = cone.OuterAngle;
+            data.ConeOuterGain = cone.OuterGain;
+            WriteData(in data);
+        }
+    }
+
+    public float Occlusion
+    {
+        get => ReadData().Occlusion;
+        set
+        {
+            AudioGuards.RequireMasterVolume(value, nameof(value));
+            FfiAudioSource data = ReadData();
+            data.Occlusion = value;
+            WriteData(in data);
+        }
+    }
+
+    public float Obstruction
+    {
+        get => ReadData().Obstruction;
+        set
+        {
+            AudioGuards.RequireMasterVolume(value, nameof(value));
+            FfiAudioSource data = ReadData();
+            data.Obstruction = value;
+            WriteData(in data);
+        }
     }
 
     private unsafe FfiAudioSource ReadData()

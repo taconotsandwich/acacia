@@ -273,4 +273,10 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-vfx/src/tests/shader_registry/mod.rs", "shader_registry::tests::every_registered_variant_validates"),
     ("crates/acacia-vfx/src/tests/shader_registry/mod.rs", "shader_registry::tests::registered_define_sets_mirror_runtime_call_sites"),
     ("crates/acacia-vfx/src/tests/shader_registry/mod.rs", "shader_registry::tests::registry_entries_are_unique"),
+    ("crates/acacia-video/src/tests/decode/av1/fixtures.rs", "decode::av1::tests::fixtures::every_committed_fixture_matches_the_manifest"),
+    ("crates/acacia-video/src/tests/decode/av1/mod.rs", "decode::av1::tests::frames_are_timed_from_the_container"),
+    ("crates/acacia-video/src/tests/decode/av1/mod.rs", "decode::av1::tests::seeking_to_the_start_replays_the_clip"),
+    ("crates/acacia-video/src/tests/decode/av1/mod.rs", "decode::av1::tests::the_backend_opens_a_decoder_through_the_trait"),
+    ("crates/acacia-video/src/tests/decode/av1/mod.rs", "decode::av1::tests::the_canonical_profile_decodes_from_bytes_alone"),
+    ("crates/acacia-video/src/tests/decode/av1/mod.rs", "decode::av1::tests::the_end_of_the_stream_is_reported_the_same_way_every_time"),
 ];

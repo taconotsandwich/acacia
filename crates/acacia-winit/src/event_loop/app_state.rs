@@ -11,6 +11,7 @@ impl AcaciaApp {
             windows: BTreeMap::new(),
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),
+            surface_work: BTreeMap::new(),
             event_proxy,
             input_queue,
             input_enabled,
@@ -51,6 +52,7 @@ impl AcaciaApp {
             windows: BTreeMap::new(),
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),
+            surface_work: BTreeMap::new(),
             event_proxy,
             input_queue,
             input_enabled,
@@ -76,15 +78,39 @@ impl AcaciaApp {
 
     fn has_frame_work(&self) -> bool {
         let demand = self.app.world.resource::<FrameDemand>();
-        demand.has_update_work() || demand.has_render_work()
+        demand.has_update_work()
+            || demand.has_render_work()
+            || self.surface_work.values().any(SurfaceWork::runnable)
     }
 
+    #[cfg(target_arch = "wasm32")]
     fn has_render_work(&self) -> bool {
         self.app.world.resource::<FrameDemand>().has_render_work()
     }
 
-    fn take_frame_execution(&self) -> Option<FrameExecution> {
-        execution_for_work(self.app.world.resource::<FrameDemand>().take_work())
+    fn take_frame_execution(&mut self) -> Option<FrameExecution> {
+        for id in self.surfaces.keys() {
+            self.surface_work.entry(*id).or_default();
+        }
+        surface_work::select_work(
+            self.app.world.resource::<FrameDemand>().take_work(),
+            &mut self.surface_work,
+        )
+    }
+
+    fn surface_waker(&self, id: AcaciaWindowId) -> Waker {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Waker::from(Arc::new(surface_work::SurfaceWake {
+                proxy: self.event_proxy.clone(),
+                id,
+            }))
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = id;
+            Waker::noop().clone()
+        }
     }
 
     fn request_frame(&self) {
@@ -123,21 +149,6 @@ impl AcaciaApp {
                     .get_resource::<WindowState>()
                     .map(|state| state.vsync)
             })
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn primary_window_minimized(&self) -> bool {
-        self.app
-            .world
-            .get_resource::<Windows>()
-            .and_then(|windows| windows.get(PRIMARY_WINDOW_ID).map(|state| state.minimized))
-            .or_else(|| {
-                self.app
-                    .world
-                    .get_resource::<WindowState>()
-                    .map(|state| state.minimized)
-            })
-            .unwrap_or(false)
     }
 
     #[cfg(not(target_arch = "wasm32"))]

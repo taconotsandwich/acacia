@@ -384,6 +384,7 @@ crates/acacia-dev/src/verify_steps/platform.rs
 crates/acacia-dev/src/verify_steps/quality.rs
 crates/acacia-dev/src/verify_steps/release.rs
 crates/acacia-dev/src/verify_steps/server_features.rs
+crates/acacia-dev/src/verify_steps/video.rs
 crates/acacia-dev/src/warnings.rs
 crates/acacia-validation/Cargo.toml
 crates/acacia-validation/src/assessment.rs

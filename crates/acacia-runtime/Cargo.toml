@@ -37,6 +37,11 @@ default = [
     "concurrent-registry",
     "audio-vorbis",
     "audio-wav",
+    "audio-flac",
+    "audio-mp3",
+    "audio-opus",
+    "audio-qoa",
+    "audio-convolution",
 ]
 scripting = [
     "acacia-core",
@@ -144,6 +149,18 @@ concurrent-registry = ["acacia-loader/concurrent-registry"]
 # so importing and packing that codec is unaffected either way.
 audio-vorbis = ["acacia-audio?/vorbis"]
 audio-wav = ["acacia-audio?/wav"]
+audio-flac = ["acacia-audio?/flac"]
+audio-mp3 = ["acacia-audio?/mp3"]
+audio-opus = ["acacia-audio?/opus"]
+audio-qoa = ["acacia-audio?/qoa"]
+audio-convolution = ["acacia-audio?/convolution"]
+audio-hrtf = ["acacia-audio?/hrtf"]
+# cpal's AudioWorklet host for web builds. Weak forward on the same grounds
+# as `audio-vorbis`, but not in `default`: the worklet only exists in a wasm
+# build with the `atomics` target feature served cross-origin isolated, so
+# the `audio_web_worklet` build knob turns it on per project. Native targets
+# and wasm builds without atomics keep the main-thread `webaudio` host.
+audio-web-worklet = ["acacia-audio?/web-worklet"]
 # Threaded engine work: acacia-ecs's phase executor and parallel queries, plus
 # acacia-render's render-graph recording (weak forward, acacia-render is only
 # in render-capable package graphs). Neither leaf carries `parallel` in its
@@ -506,8 +523,9 @@ acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optiona
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
-# Video UI and audio playback (default features = ui + audio). FFmpeg is the
-# crate's native decode backend. All engine transitive dependencies
+# Video UI and audio playback (default features = ui + audio). Decoding is the
+# crate's own AV1 backend -- a player links nothing copyleft, which
+# `just copyleft` checks. All engine transitive dependencies
 # (acacia-ui-paint/-layout, acacia-gpu, acacia-audio) are already in the runtime
 # graph.
 acacia-video = { path = "../acacia-video", optional = true }
@@ -554,6 +572,8 @@ web-sys = { workspace = true, features = [
 [dev-dependencies]
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
+acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
+crossbeam-channel.workspace = true
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-render = { path = "../acacia-render", features = ["authoring"] }

@@ -125,7 +125,7 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
 /// or an IME preedit) instead of storing it as a text child.
 fn mark_text_nodes_dirty(state: &mut MountedUiInstance, flags: DirtyFlags) {
     for i in 0..state.node_count() {
-        let is_text = state.dom().nodes[i].is_text();
+        let is_text = state.text_at(i as u32).is_some();
         let derives_text =
             !is_text && crate::systems::controls::control_display_text(state, i as u32).is_some();
         if is_text || derives_text {

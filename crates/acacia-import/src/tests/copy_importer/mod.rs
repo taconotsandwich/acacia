@@ -33,7 +33,7 @@ fn copied_text_and_binary_files_keep_core_types() {
         let source = asset_dir.join(file_name);
         fs::write(&source, b"payload").expect("write source");
         let ctx = make_ctx(&cache_dir, &source);
-        let result = CopyImporter.execute(&ctx).expect("import");
+        let result = CopyImporter.execute(&ctx, &mut ()).expect("import");
         assert_eq!(result.outputs[0].type_name, expected_type);
     }
 }
@@ -48,10 +48,10 @@ fn copied_fonts_are_validated_typed_and_keep_their_source_id() {
         let source = asset_dir.join(name);
         fs::write(&source, bytes).unwrap();
         let ctx = make_ctx(&cache_dir, &source);
-        let result = CopyImporter.execute(&ctx).unwrap();
+        let result = CopyImporter.execute(&ctx, &mut ()).unwrap();
         assert_eq!(result.outputs[0].type_name, "acacia.uitext.font");
         assert_eq!(result.outputs[0].asset_id, ctx.asset_id());
         fs::write(&source, b"invalid font").unwrap();
-        assert!(CopyImporter.execute(&ctx).is_err());
+        assert!(CopyImporter.execute(&ctx, &mut ()).is_err());
     }
 }

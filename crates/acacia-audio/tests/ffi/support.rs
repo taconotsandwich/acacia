@@ -4,16 +4,15 @@
 //! test starts from a world carrying some subset of them. The four constructors
 //! here name that subset, which keeps each test honest about what it actually
 //! depends on: a voice command needs nothing but `AudioState`, a bus edit also
-//! needs `AudioMixerState`, and only the global and playback surface reaches for
+//! needs `AudioMixer`, and only the global and playback surface reaches for
 //! the config and the DSP clock.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioClip, AudioCodec, AudioCommand, AudioConfig, AudioMixerState, AudioSource2D,
-    AudioSource3D, AudioState, DspClock, VoicePool,
+    AudioClip, AudioClock, AudioCodec, AudioCommand, AudioConfig, AudioMixer, AudioSource2D,
+    AudioSource3D, AudioState, DspClock,
 };
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
@@ -25,43 +24,59 @@ use acacia_scripting_core::script_commands::{
 };
 use crossbeam_channel::Receiver;
 
-fn world_with_audio_state() -> (World, Receiver<AudioCommand>) {
+fn world_with_audio_state(config: &AudioConfig) -> (World, Receiver<AudioCommand>) {
     let mut world = World::new();
-    let (tx, rx) = crossbeam_channel::unbounded();
-    world.insert_resource(AudioState {
-        command_tx: tx,
-        voice_pool: VoicePool::new(64),
-        tracked_audio_sources: HashMap::new(),
-    });
+    let (tx, rx) = crossbeam_channel::bounded(config.command_queue_capacity);
+    world.insert_resource(AudioState::new(tx, config));
     (world, rx)
 }
 
 /// A world carrying `AudioState` alone, which is all the voice entry points
 /// read.
 pub fn voice_world() -> (World, Receiver<AudioCommand>) {
-    world_with_audio_state()
+    world_with_audio_state(&AudioConfig::default())
 }
 
 /// A world that also carries the bus table the mixer entry points edit.
 pub fn mixer_world() -> (World, Receiver<AudioCommand>) {
-    let (mut world, rx) = world_with_audio_state();
-    world.insert_resource(AudioMixerState::new_from_config(&AudioConfig::default()));
+    let config = AudioConfig::default();
+    let (mut world, rx) = world_with_audio_state(&config);
+    let mixer = AudioMixer::new(&world.resource::<AudioState>(), &config).unwrap();
+    world.insert_resource(mixer);
     (world, rx)
 }
 
 /// A world carrying every resource the global, playback and listener entry
 /// points reach for.
 pub fn audio_world() -> (World, Receiver<AudioCommand>) {
-    let (mut world, rx) = mixer_world();
-    world.insert_resource(AudioConfig::default());
-    world.insert_resource(DspClock::new(48_000));
+    audio_world_with_queue_capacity(AudioConfig::default().command_queue_capacity)
+}
+
+pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<AudioCommand>) {
+    let config = AudioConfig {
+        command_queue_capacity: capacity,
+        ..AudioConfig::default()
+    };
+    let (mut world, rx) = world_with_audio_state(&config);
+    let mixer = AudioMixer::new(&world.resource::<AudioState>(), &config).unwrap();
+    world.insert_resource(mixer);
+    world.insert_resource(AudioClock(Arc::new(DspClock::new(config.sample_rate))));
+    world.insert_resource(config);
     (world, rx)
 }
 
 /// A world with the source and transform components registered, so the source
 /// entry points can attach and position them.
 pub fn source_world() -> (World, Receiver<AudioCommand>) {
-    let (mut world, rx) = world_with_audio_state();
+    source_world_with_queue_capacity(AudioConfig::default().command_queue_capacity)
+}
+
+pub fn source_world_with_queue_capacity(capacity: usize) -> (World, Receiver<AudioCommand>) {
+    let config = AudioConfig {
+        command_queue_capacity: capacity,
+        ..AudioConfig::default()
+    };
+    let (mut world, rx) = world_with_audio_state(&config);
     world.register_component::<AudioSource3D>("AudioSource3D");
     world.register_component::<AudioSource2D>("AudioSource2D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");

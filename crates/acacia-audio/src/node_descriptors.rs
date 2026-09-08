@@ -57,6 +57,12 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             field("Volume", "Volume", desc::FieldType::F32),
             field("Pitch", "Pitch", desc::FieldType::F32),
             field("Pan", "Pan", desc::FieldType::F32),
+            field("ConeEnabled", "Directional Cone", desc::FieldType::Bool),
+            field("ConeInnerAngle", "Inner Angle", desc::FieldType::F32),
+            field("ConeOuterAngle", "Outer Angle", desc::FieldType::F32),
+            field("ConeOuterGain", "Outer Gain", desc::FieldType::F32),
+            field("Occlusion", "Occlusion", desc::FieldType::F32),
+            field("Obstruction", "Obstruction", desc::FieldType::F32),
             field("MinDistance", "Min Distance", desc::FieldType::F32),
             field("MaxDistance", "Max Distance", desc::FieldType::F32),
             field(
@@ -83,6 +89,17 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
         table.insert("Volume".to_string(), Value::Float(value.volume as f64));
         table.insert("Pitch".to_string(), Value::Float(value.pitch as f64));
         table.insert("Pan".to_string(), Value::Float(value.pan as f64));
+        table.insert("ConeEnabled".into(), Value::Boolean(value.cone.is_some()));
+        let cone = value.cone.unwrap_or_default();
+        for (key, value) in [
+            ("ConeInnerAngle", cone.inner_angle),
+            ("ConeOuterAngle", cone.outer_angle),
+            ("ConeOuterGain", cone.outer_gain),
+            ("Occlusion", value.occlusion.occlusion),
+            ("Obstruction", value.occlusion.obstruction),
+        ] {
+            table.insert(key.into(), Value::Float(f64::from(value)));
+        }
         table.insert(
             "MinDistance".to_string(),
             Value::Float(value.min_distance as f64),
@@ -123,9 +140,22 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             min_distance: f32_field(component, table, "MinDistance", 1.0)?,
             max_distance: f32_field(component, table, "MaxDistance", 100.0)?,
             attenuation_model: attenuation_model_field(component, table)?,
+            cone: if bool_field(component, table, "ConeEnabled", false)? {
+                Some(crate::DirectionalCone {
+                    inner_angle: f32_field(component, table, "ConeInnerAngle", 360.0)?,
+                    outer_angle: f32_field(component, table, "ConeOuterAngle", 360.0)?,
+                    outer_gain: f32_field(component, table, "ConeOuterGain", 1.0)?,
+                    ..Default::default()
+                })
+            } else {
+                None
+            },
+            occlusion: crate::OcclusionParams {
+                occlusion: f32_field(component, table, "Occlusion", 0.0)?,
+                obstruction: f32_field(component, table, "Obstruction", 0.0)?,
+            },
             loop_enabled: bool_field(component, table, "LoopEnabled", false)?,
             play_on_start: bool_field(component, table, "PlayOnStart", false)?,
-            play_on_start_clip: None,
         })
     }
 }

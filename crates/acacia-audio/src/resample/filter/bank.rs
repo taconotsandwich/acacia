@@ -1,0 +1,124 @@
+use std::sync::OnceLock;
+
+pub(crate) const HALF: usize = 192;
+pub(super) const TAPS: usize = 2 * HALF;
+pub(super) const PHASES: usize = 128;
+const RATE_STEPS: usize = 32;
+const RATES: usize = 4 * RATE_STEPS + 1;
+const STRIDE: usize = (PHASES + 1) * TAPS;
+static BANK: OnceLock<Bank> = OnceLock::new();
+
+struct Bank {
+    weights: Box<[f32]>,
+    avx_fma: bool,
+}
+
+fn half_length(ratio: f64) -> usize {
+    if ratio <= 4.0 {
+        64
+    } else if ratio <= 8.0 {
+        128
+    } else {
+        HALF
+    }
+}
+
+fn fill_kernel(kernel: &mut [f32], ratio: f64, phase: usize) {
+    let half = half_length(ratio);
+    let cutoff = 0.95 / ratio;
+    for (tap, weight) in kernel.iter_mut().enumerate() {
+        let distance = tap as f64 - HALF as f64 + 1.0 - phase as f64 / PHASES as f64;
+        *weight = if distance.abs() >= half as f64 {
+            0.0
+        } else {
+            let x = std::f64::consts::PI * distance;
+            let sinc = if x == 0.0 {
+                cutoff
+            } else {
+                (x * cutoff).sin() / x
+            };
+            let angle = x / half as f64;
+            (sinc * (0.42 + 0.5 * angle.cos() + 0.08 * (2.0 * angle).cos())) as f32
+        };
+    }
+    let sum = kernel.iter().sum::<f32>();
+    for weight in kernel {
+        *weight /= sum;
+    }
+}
+
+pub(crate) fn prepare() {
+    BANK.get_or_init(|| {
+        let mut bank = vec![0.0; RATES * STRIDE];
+        for rate in 0..RATES {
+            let ratio = 2.0_f64.powf(rate as f64 / RATE_STEPS as f64);
+            for phase in 0..=PHASES {
+                let start = rate * STRIDE + phase * TAPS;
+                fill_kernel(&mut bank[start..start + TAPS], ratio, phase);
+            }
+        }
+        Bank {
+            weights: bank.into_boxed_slice(),
+            #[cfg(target_arch = "x86_64")]
+            avx_fma: std::is_x86_feature_detected!("avx") && std::is_x86_feature_detected!("fma"),
+            #[cfg(not(target_arch = "x86_64"))]
+            avx_fma: false,
+        }
+    });
+}
+
+#[derive(Debug)]
+pub(crate) struct Scratch {
+    pub(super) kernels: Box<[f32]>,
+    pub(super) half: usize,
+    pub(super) avx_fma: bool,
+    ratio: f64,
+}
+
+impl Default for Scratch {
+    fn default() -> Self {
+        prepare();
+        Self {
+            kernels: vec![0.0; STRIDE].into_boxed_slice(),
+            half: HALF,
+            avx_fma: BANK.get().expect("prepared bank").avx_fma,
+            ratio: f64::NAN,
+        }
+    }
+}
+
+impl Scratch {
+    pub(super) fn prepare_rate(&mut self, ratio: f64) {
+        let ratio = ratio.max(1.0);
+        if self.ratio == ratio {
+            return;
+        }
+        self.ratio = ratio;
+        if ratio > 16.0 {
+            // Only worker/import conversions exceed the callback's admitted
+            // 4x source rate and 4x pitch. Use the same kernel at their cutoff.
+            for (phase, kernel) in self.kernels.chunks_exact_mut(TAPS).enumerate() {
+                fill_kernel(kernel, ratio, phase);
+            }
+            self.half = HALF;
+            return;
+        }
+        let bank = BANK.get().expect("prepared bank");
+        let rate = ratio.log2() * RATE_STEPS as f64;
+        let lo = rate.floor() as usize;
+        let hi = rate.ceil() as usize;
+        let lower = &bank.weights[lo * STRIDE..(lo + 1) * STRIDE];
+        let upper = &bank.weights[hi * STRIDE..(hi + 1) * STRIDE];
+        self.half = half_length(2.0_f64.powf(hi as f64 / RATE_STEPS as f64));
+        if lo == hi {
+            self.kernels.copy_from_slice(lower);
+        } else {
+            super::interpolate_weights(
+                &mut self.kernels,
+                [lower, upper],
+                (rate - lo as f64) as f32,
+                self.avx_fma,
+            );
+        }
+    }
+}

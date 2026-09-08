@@ -1,0 +1,327 @@
+//! Uniformly partitioned overlap-save convolution for mono and stereo buses.
+
+use std::sync::Arc;
+
+use rustfft::{num_complex::Complex, Fft, FftPlanner};
+
+use crate::AudioError;
+
+use super::{
+    clamp_param, db_to_gain, defaults, flush_non_finite, input_samples, DspEffect, DspEffectKind,
+    DspParam,
+};
+
+pub const MAX_IR_PARTITIONS: usize = 256;
+
+pub struct ConvolutionReverb {
+    values: [f32; 2],
+    gain: f32,
+    channels: usize,
+    partition_size: usize,
+    fft_size: usize,
+    fft: Arc<dyn Fft<f32>>,
+    ifft: Arc<dyn Fft<f32>>,
+    scratch: Box<[Complex<f32>]>,
+    work: Box<[Complex<f32>]>,
+    time_windows: Box<[f32]>,
+    ir_channels: usize,
+    ir_frames: usize,
+    partition_count: usize,
+    ir_partitions: Box<[Complex<f32>]>,
+    input_fdl: Box<[Complex<f32>]>,
+    head: usize,
+    block_fill: usize,
+}
+
+impl ConvolutionReverb {
+    pub const MIX: usize = 0;
+    pub const GAIN_DB: usize = 1;
+    pub const PARAMS: &'static [DspParam] = &[
+        DspParam::new("mix", 0.0, 1.0, 0.5),
+        DspParam::new("gain_db", -80.0, 24.0, 0.0),
+    ];
+
+    pub fn new(max_frames: usize, channels: usize) -> Self {
+        let partition_size = max_frames.max(1).next_power_of_two();
+        let fft_size = partition_size * 2;
+        let channels = if matches!(channels, 1 | 2) {
+            channels
+        } else {
+            0
+        };
+        let mut planner = FftPlanner::<f32>::new();
+        let fft = planner.plan_fft_forward(fft_size);
+        let ifft = planner.plan_fft_inverse(fft_size);
+        let scratch_len = fft
+            .get_inplace_scratch_len()
+            .max(ifft.get_inplace_scratch_len());
+        let mut effect = Self {
+            values: defaults(Self::PARAMS),
+            gain: 1.0,
+            channels,
+            partition_size,
+            fft_size,
+            fft,
+            ifft,
+            scratch: vec![Complex::default(); scratch_len].into_boxed_slice(),
+            work: vec![Complex::default(); fft_size].into_boxed_slice(),
+            time_windows: vec![0.0; channels * fft_size].into_boxed_slice(),
+            ir_channels: 0,
+            ir_frames: 0,
+            partition_count: 0,
+            ir_partitions: Box::new([]),
+            input_fdl: Box::new([]),
+            head: 0,
+            block_fill: 0,
+        };
+        effect.recompute();
+        effect
+    }
+
+    pub fn set_impulse_response(
+        &mut self,
+        impulse_response: &[f32],
+        channels: usize,
+    ) -> Result<(), AudioError> {
+        self.validate_impulse_response(impulse_response, channels)?;
+        let ir_frames = impulse_response.len() / channels;
+        let partition_count = ir_frames.div_ceil(self.partition_size);
+        let mut ir_partitions =
+            vec![Complex::default(); channels * partition_count * self.fft_size].into_boxed_slice();
+
+        for ir_channel in 0..channels {
+            for partition in 0..partition_count {
+                self.work.fill(Complex::default());
+                let first_frame = partition * self.partition_size;
+                let frames = (ir_frames - first_frame).min(self.partition_size);
+                for (frame, bin) in self.work[..frames].iter_mut().enumerate() {
+                    bin.re = impulse_response[(first_frame + frame) * channels + ir_channel];
+                }
+                self.fft
+                    .process_with_scratch(&mut self.work, &mut self.scratch);
+                let base = (ir_channel * partition_count + partition) * self.fft_size;
+                ir_partitions[base..base + self.fft_size].copy_from_slice(&self.work);
+            }
+        }
+
+        self.ir_channels = channels;
+        self.ir_frames = ir_frames;
+        self.partition_count = partition_count;
+        self.ir_partitions = ir_partitions;
+        self.input_fdl = vec![Complex::default(); self.channels * partition_count * self.fft_size]
+            .into_boxed_slice();
+        self.reset();
+        Ok(())
+    }
+
+    fn validate_impulse_response(
+        &self,
+        impulse_response: &[f32],
+        channels: usize,
+    ) -> Result<(), AudioError> {
+        if self.channels == 0 {
+            return Err(invalid_ir(
+                "convolution effects require a mono or stereo bus",
+            ));
+        }
+        if !matches!(channels, 1 | 2) {
+            return Err(invalid_ir(format!(
+                "expected one or two channels, got {channels}"
+            )));
+        }
+        if channels == 2 && self.channels != 2 {
+            return Err(invalid_ir(
+                "a stereo impulse response requires a stereo effect",
+            ));
+        }
+        if impulse_response.is_empty() {
+            return Err(invalid_ir("the impulse response is empty"));
+        }
+        if !impulse_response.len().is_multiple_of(channels) {
+            return Err(invalid_ir(format!(
+                "{} samples are not divisible by {channels} channels",
+                impulse_response.len()
+            )));
+        }
+        let ir_frames = impulse_response.len() / channels;
+        let partitions = ir_frames.div_ceil(self.partition_size);
+        if partitions > MAX_IR_PARTITIONS {
+            return Err(invalid_ir(format!(
+                "{partitions} partitions exceed the limit of {MAX_IR_PARTITIONS}"
+            )));
+        }
+        if impulse_response.iter().any(|sample| !sample.is_finite()) {
+            return Err(invalid_ir(
+                "the impulse response contains a non-finite sample",
+            ));
+        }
+        Ok(())
+    }
+
+    fn recompute(&mut self) {
+        self.gain = db_to_gain(self.values[Self::GAIN_DB]);
+    }
+
+    fn process_segment(
+        &mut self,
+        samples: &mut [f32],
+        channels: usize,
+        frame_offset: usize,
+        frames: usize,
+    ) {
+        for channel in 0..channels {
+            self.copy_segment_to_window(samples, channels, frame_offset, frames, channel);
+            self.transform_current_window(channel);
+            self.accumulate_partitions(channel);
+            self.ifft
+                .process_with_scratch(&mut self.work, &mut self.scratch);
+            self.write_segment_output(samples, channels, frame_offset, frames, channel);
+        }
+    }
+
+    fn copy_segment_to_window(
+        &mut self,
+        samples: &[f32],
+        channels: usize,
+        frame_offset: usize,
+        frames: usize,
+        channel: usize,
+    ) {
+        let base = channel * self.fft_size + self.partition_size + self.block_fill;
+        for frame in 0..frames {
+            self.time_windows[base + frame] = samples[(frame_offset + frame) * channels + channel];
+        }
+    }
+
+    fn transform_current_window(&mut self, channel: usize) {
+        let time_base = channel * self.fft_size;
+        for (bin, sample) in self
+            .work
+            .iter_mut()
+            .zip(&self.time_windows[time_base..time_base + self.fft_size])
+        {
+            *bin = Complex::new(*sample, 0.0);
+        }
+        self.fft
+            .process_with_scratch(&mut self.work, &mut self.scratch);
+        let fdl_base = (channel * self.partition_count + self.head) * self.fft_size;
+        self.input_fdl[fdl_base..fdl_base + self.fft_size].copy_from_slice(&self.work);
+    }
+
+    fn accumulate_partitions(&mut self, channel: usize) {
+        self.work.fill(Complex::default());
+        let ir_channel = if self.ir_channels == 1 { 0 } else { channel };
+        for partition in 0..self.partition_count {
+            let fdl_slot = (self.head + self.partition_count - partition) % self.partition_count;
+            let fdl_base = (channel * self.partition_count + fdl_slot) * self.fft_size;
+            let ir_base = (ir_channel * self.partition_count + partition) * self.fft_size;
+            let input_bins = &self.input_fdl[fdl_base..fdl_base + self.fft_size];
+            let ir_bins = &self.ir_partitions[ir_base..ir_base + self.fft_size];
+            for ((output, input), ir) in self.work.iter_mut().zip(input_bins).zip(ir_bins) {
+                *output += *input * *ir;
+            }
+        }
+    }
+
+    fn write_segment_output(
+        &self,
+        samples: &mut [f32],
+        channels: usize,
+        frame_offset: usize,
+        frames: usize,
+        channel: usize,
+    ) {
+        let mix = self.values[Self::MIX];
+        let scale = self.gain / self.fft_size as f32;
+        let output_base = self.partition_size + self.block_fill;
+        for frame in 0..frames {
+            let sample_index = (frame_offset + frame) * channels + channel;
+            let dry = samples[sample_index];
+            let wet = self.work[output_base + frame].re * scale;
+            let output = dry * (1.0 - mix) + wet * mix;
+            samples[sample_index] = if output.is_finite() { output } else { 0.0 };
+        }
+    }
+
+    fn advance_block(&mut self) {
+        for channel in 0..self.channels {
+            let base = channel * self.fft_size;
+            self.time_windows
+                .copy_within(base + self.partition_size..base + self.fft_size, base);
+            self.time_windows[base + self.partition_size..base + self.fft_size].fill(0.0);
+        }
+        self.block_fill = 0;
+        self.head = (self.head + 1) % self.partition_count;
+    }
+}
+
+fn invalid_ir(message: impl Into<String>) -> AudioError {
+    AudioError::Decode(format!(
+        "invalid convolution impulse response: {}",
+        message.into()
+    ))
+}
+
+impl DspEffect for ConvolutionReverb {
+    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _sample_rate: u32) {
+        let Some(samples) = input_samples(buffer, frames, channels) else {
+            return;
+        };
+        if self.partition_count == 0 || channels != self.channels {
+            return;
+        }
+
+        let frame_count = samples.len() / channels;
+        let mut frame_offset = 0;
+        while frame_offset < frame_count {
+            let frames = (frame_count - frame_offset).min(self.partition_size - self.block_fill);
+            self.process_segment(samples, channels, frame_offset, frames);
+            self.block_fill += frames;
+            frame_offset += frames;
+            if self.block_fill == self.partition_size {
+                self.advance_block();
+            }
+        }
+        flush_non_finite(samples);
+    }
+
+    fn reset(&mut self) {
+        self.time_windows.fill(0.0);
+        self.input_fdl.fill(Complex::default());
+        self.head = 0;
+        self.block_fill = 0;
+    }
+
+    fn tail_samples(&self) -> usize {
+        self.ir_frames
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) -> bool {
+        let Some(value) = clamp_param(Self::PARAMS, index, value) else {
+            return false;
+        };
+        self.values[index] = value;
+        self.recompute();
+        true
+    }
+
+    fn param(&self, index: usize) -> Option<f32> {
+        self.values.get(index).copied()
+    }
+
+    fn params(&self) -> &'static [DspParam] {
+        Self::PARAMS
+    }
+
+    fn name(&self) -> &'static str {
+        DspEffectKind::ConvolutionReverb.name()
+    }
+
+    fn kind(&self) -> DspEffectKind {
+        DspEffectKind::ConvolutionReverb
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/dsp/convolution/mod.rs"]
+mod tests;

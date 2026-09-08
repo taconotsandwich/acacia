@@ -1,0 +1,468 @@
+use super::*;
+use acacia_core::AssetId;
+use acacia_ecs::World;
+use acacia_loader::Handle;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_video::{
+    BackendId, PlaybackSession, PlaybackState, Readiness, SourceRequest, VideoError,
+    VideoErrorCategory, VideoFit, VideoSurfaceId,
+};
+
+fn blank_snapshot() -> FfiVideoSnapshot {
+    FfiVideoSnapshot {
+        surface: 0,
+        position: 0.0,
+        duration: 0.0,
+        speed: 0.0,
+        width: 0,
+        height: 0,
+        generation: 0,
+        readiness: FfiVideoReadiness(0),
+        state: FfiVideoPlaybackState(0),
+        looping: 0,
+        has_audio: 0,
+        surface_stable: 0,
+        backend: FfiVideoBackend(0),
+        error_category: FfiVideoErrorCategory(0),
+        error_backend: FfiVideoBackend(0),
+        error_retryable: 0,
+        audio_muted: 0,
+        audio_enabled: 0,
+        audio_priority: 0,
+        audio_volume: 0.0,
+        audio_bus: 0,
+        fit: FfiVideoFit(0),
+        align_x: 0.0,
+        align_y: 0.0,
+        poster_when_stopped: 0,
+        abi_version: 0,
+        audio_underrun_frames: 0,
+    }
+}
+
+fn world_with_surface() -> (World, VideoSurfaceId) {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let id = VideoSurfaceId::authored(entity, "intro");
+    let mut state = VideoState::new();
+    state.open(
+        id.clone(),
+        PlaybackSession::new(
+            Handle::new(AssetId::new()),
+            "clip.webm".into(),
+            state.budget(),
+        ),
+    );
+    world.insert_resource(state);
+    (world, id)
+}
+
+fn read(surface: u64) -> (StatusCode, FfiVideoSnapshot) {
+    let mut snapshot = blank_snapshot();
+    let status = unsafe { acacia_video_read_snapshot(VIDEO_ABI_V1, surface, &mut snapshot) };
+    (status, snapshot)
+}
+
+fn read_message() -> String {
+    let required = unsafe { acacia_video_snapshot_message(std::ptr::null_mut(), 0) };
+    assert!(required > 0, "message size query failed");
+    let mut buf = vec![0u8; required as usize];
+    let written = unsafe { acacia_video_snapshot_message(buf.as_mut_ptr(), required) };
+    assert_eq!(written, required);
+    assert_eq!(buf[required as usize - 1], 0, "message is null terminated");
+    String::from_utf8(buf[..required as usize - 1].to_vec()).expect("message is utf-8")
+}
+
+/// The whole point of the snapshot: one call, one moment.
+#[test]
+fn a_snapshot_reports_the_surface_it_names() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+
+    let (status, snapshot) = read(id.token().get());
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(snapshot.abi_version, VIDEO_ABI_V1);
+    assert_eq!(snapshot.surface, id.token().get());
+    assert_eq!(snapshot.surface_stable, 1);
+    assert_eq!(snapshot.generation, 1);
+    assert_eq!(snapshot.state.0, PlaybackState::Stopped.code());
+    assert_eq!(snapshot.readiness.0, Readiness::Loading.code());
+    assert_eq!(snapshot.error_category, FfiVideoErrorCategory(0));
+    assert_eq!(snapshot.audio_underrun_frames, 0);
+}
+
+#[test]
+fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
+    let mut snapshot = blank_snapshot();
+    snapshot.surface = 0xABCD;
+    snapshot.abi_version = 99;
+    let before = snapshot;
+
+    for (version, reason) in [
+        (0, "predates first supported version"),
+        (VIDEO_ABI_V1 + 1, "is newer than supported version"),
+    ] {
+        let status = unsafe { acacia_video_read_snapshot(version, 1, &mut snapshot) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(
+            snapshot, before,
+            "ABI rejection must not write the output record"
+        );
+
+        let error = acacia_scripting_core::error_buffer::peek_last_error();
+        assert!(error.contains(&format!("version {version}")), "{error}");
+        assert!(
+            error.contains(&format!("version {VIDEO_ABI_V1}")),
+            "{error}"
+        );
+        assert!(error.contains(reason), "{error}");
+    }
+}
+
+#[test]
+fn a_token_naming_no_surface_is_rejected_rather_than_answered() {
+    let (mut world, _) = world_with_surface();
+    set_world_ptr(&mut world);
+
+    let (none, _) = read(0);
+    let (stale, _) = read(0x1234_5678_9abc_def0);
+    clear_world_ptr();
+
+    assert_eq!(none, StatusCode::InvalidArgument);
+    assert_eq!(stale, StatusCode::InvalidHandle);
+}
+
+/// The text cannot ride inside a fixed-layout record, so it is fetched
+/// separately -- and a surface with no failure must not leave an earlier one's
+/// message reachable.
+#[test]
+fn a_failure_travels_as_a_category_here_and_a_message_alongside() {
+    let (mut world, id) = world_with_surface();
+    let failed = VideoSurfaceId::authored(id.entity(), "outro");
+    world
+        .get_resource_mut::<VideoState>()
+        .unwrap()
+        .fail(&failed, PlaybackError::source("no such file"));
+    set_world_ptr(&mut world);
+
+    let (status, snapshot) = read(failed.token().get());
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(snapshot.readiness.0, Readiness::Failed.code());
+    assert_eq!(
+        snapshot.error_category,
+        FfiVideoErrorCategory(VideoErrorCategory::Source.code())
+    );
+    assert_eq!(read_message(), "no such file");
+
+    let (status, _) = read(id.token().get());
+    clear_world_ptr();
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(read_message(), "", "a good surface parks no message");
+}
+
+/// The backend a session chose is a different question from the backend a
+/// failure came from, so both are carried.
+#[test]
+fn the_deciding_backend_and_the_failing_one_are_separate_fields() {
+    let (mut world, id) = world_with_surface();
+    let failed = VideoSurfaceId::authored(id.entity(), "outro");
+    world.get_resource_mut::<VideoState>().unwrap().fail(
+        &failed,
+        PlaybackError::decode(
+            &VideoError::Decode("bad packet".into()),
+            Some(BackendId::Av1Software),
+        ),
+    );
+    set_world_ptr(&mut world);
+
+    let (_, snapshot) = read(failed.token().get());
+    clear_world_ptr();
+
+    assert_eq!(
+        snapshot.error_backend,
+        FfiVideoBackend(BackendId::Av1Software.code())
+    );
+    assert_eq!(
+        snapshot.backend,
+        FfiVideoBackend(0),
+        "a surface with no session chose nothing"
+    );
+}
+
+#[test]
+fn the_transport_commands_reach_the_session() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+
+    assert_eq!(acacia_video_play(id.token().get()), StatusCode::Ok);
+    assert_eq!(
+        acacia_video_set_looping(id.token().get(), 1),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_video_set_speed(id.token().get(), 2.0),
+        StatusCode::Ok
+    );
+    let (_, playing) = read(id.token().get());
+
+    assert_eq!(acacia_video_pause(id.token().get()), StatusCode::Ok);
+    let (_, paused) = read(id.token().get());
+    clear_world_ptr();
+
+    assert_eq!(playing.state.0, PlaybackState::Playing.code());
+    assert_eq!(playing.looping, 1);
+    assert_eq!(playing.speed, 2.0);
+    assert_eq!(paused.state.0, PlaybackState::Paused.code());
+}
+
+/// The defaults a surface reports are what the routing hardcoded before these
+/// were settable, so a game that reads them and writes them back changes
+/// nothing.
+#[test]
+fn the_audio_settings_cross_the_abi_and_read_back() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+
+    let (_, before) = read(id.token().get());
+    assert_eq!(before.audio_volume, 1.0);
+    assert_eq!(before.audio_muted, 0);
+    assert_eq!(before.audio_enabled, 1);
+    assert_eq!(before.audio_bus, 0);
+    assert_eq!(before.audio_priority, 200);
+
+    let surface = id.token().get();
+    assert_eq!(acacia_video_set_volume(surface, 0.25), StatusCode::Ok);
+    assert_eq!(acacia_video_set_muted(surface, 1), StatusCode::Ok);
+    assert_eq!(acacia_video_set_audio_enabled(surface, 0), StatusCode::Ok);
+    assert_eq!(acacia_video_set_audio_bus(surface, 3), StatusCode::Ok);
+    assert_eq!(acacia_video_set_audio_priority(surface, 10), StatusCode::Ok);
+
+    let (_, after) = read(surface);
+    clear_world_ptr();
+
+    assert_eq!(after.audio_volume, 0.25);
+    assert_eq!(after.audio_muted, 1);
+    assert_eq!(after.audio_enabled, 0);
+    assert_eq!(after.audio_bus, 3);
+    assert_eq!(after.audio_priority, 10);
+}
+
+/// They belong to the surface rather than to the clip on it, so unlike the
+/// transport they are meaningful on one that failed to load a source.
+#[test]
+fn the_audio_settings_apply_to_a_surface_with_no_session() {
+    let (mut world, id) = world_with_surface();
+    let failed = VideoSurfaceId::authored(id.entity(), "outro");
+    world
+        .get_resource_mut::<VideoState>()
+        .unwrap()
+        .fail(&failed, PlaybackError::source("no such file"));
+    set_world_ptr(&mut world);
+
+    let status = acacia_video_set_volume(failed.token().get(), 0.5);
+    let (_, snapshot) = read(failed.token().get());
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(snapshot.audio_volume, 0.5);
+    assert_eq!(snapshot.readiness.0, Readiness::Failed.code());
+}
+
+/// The presentation belongs to the surface the way the audio settings do, so
+/// it too answers on one whose source never loaded.
+#[test]
+fn the_presentation_crosses_the_abi_and_reads_back() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+    let surface = id.token().get();
+
+    let (_, before) = read(surface);
+    assert_eq!(before.fit.0, VideoFit::Contain.code());
+    assert_eq!(before.align_x, 0.5);
+    assert_eq!(before.align_y, 0.5);
+
+    assert_eq!(
+        acacia_video_set_fit(surface, VideoFit::Cover.code()),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_video_set_alignment(surface, 0.0, 1.0),
+        StatusCode::Ok
+    );
+
+    let (_, after) = read(surface);
+    clear_world_ptr();
+
+    assert_eq!(after.fit.0, VideoFit::Cover.code());
+    assert_eq!(after.align_x, 0.0);
+    assert_eq!(after.align_y, 1.0);
+}
+
+/// A code from a newer build names a fit this one cannot honour, and guessing
+/// at it would leave the surface presenting something nobody asked for.
+#[test]
+fn a_fit_code_this_build_does_not_know_is_rejected() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+
+    let status = acacia_video_set_fit(id.token().get(), 9);
+    let (_, snapshot) = read(id.token().get());
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(snapshot.fit.0, VideoFit::Contain.code());
+}
+
+#[test]
+fn a_command_on_a_token_naming_no_surface_is_rejected() {
+    let (mut world, _) = world_with_surface();
+    set_world_ptr(&mut world);
+
+    let none = acacia_video_play(0);
+    let stale = acacia_video_stop(0x1234_5678_9abc_def0);
+    clear_world_ptr();
+
+    assert_eq!(none, StatusCode::InvalidArgument);
+    assert_eq!(stale, StatusCode::InvalidHandle);
+}
+
+/// A source is a request the presenter honours, so what this asserts is that
+/// the request was recorded -- there is no asset server in this world to open
+/// it with.
+#[test]
+fn a_source_set_here_is_recorded_for_the_presenter() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+
+    let src = "other.webm";
+    let status =
+        unsafe { acacia_video_set_source(id.token().get(), src.as_ptr(), src.len() as i32) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(
+        world
+            .get_resource::<VideoState>()
+            .unwrap()
+            .source_request(&id),
+        Some(&SourceRequest::Set(src.into()))
+    );
+
+    assert_eq!(acacia_video_clear_source(id.token().get()), StatusCode::Ok);
+    clear_world_ptr();
+    assert_eq!(
+        world
+            .get_resource::<VideoState>()
+            .unwrap()
+            .source_request(&id),
+        Some(&SourceRequest::Clear)
+    );
+}
+
+#[test]
+fn an_empty_or_invalid_source_is_rejected_before_the_surface_is_touched() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+
+    let empty = unsafe { acacia_video_set_source(id.token().get(), std::ptr::null(), 0) };
+    let negative = unsafe { acacia_video_set_source(id.token().get(), b"x".as_ptr(), -1) };
+    let not_utf8 = unsafe { acacia_video_set_source(id.token().get(), [0xffu8].as_ptr(), 1) };
+    clear_world_ptr();
+
+    assert_eq!(empty, StatusCode::InvalidArgument);
+    assert_eq!(negative, StatusCode::InvalidArgument);
+    assert_eq!(not_utf8, StatusCode::InvalidArgument);
+    assert!(world
+        .get_resource::<VideoState>()
+        .unwrap()
+        .source_request(&id)
+        .is_none());
+}
+
+/// Two spellings of one contract are only worth having while they agree.
+#[test]
+fn the_generated_constants_match_the_engine_codes() {
+    assert_eq!(FfiVideoReadiness::LOADING.0, Readiness::Loading.code());
+    assert_eq!(FfiVideoReadiness::READY.0, Readiness::Ready.code());
+    assert_eq!(FfiVideoReadiness::FAILED.0, Readiness::Failed.code());
+    assert_eq!(
+        FfiVideoPlaybackState::STOPPED.0,
+        PlaybackState::Stopped.code()
+    );
+    assert_eq!(
+        FfiVideoPlaybackState::PLAYING.0,
+        PlaybackState::Playing.code()
+    );
+    assert_eq!(
+        FfiVideoPlaybackState::PAUSED.0,
+        PlaybackState::Paused.code()
+    );
+    assert_eq!(FfiVideoFit::CONTAIN.0, VideoFit::Contain.code());
+    assert_eq!(FfiVideoFit::COVER.0, VideoFit::Cover.code());
+    assert_eq!(FfiVideoFit::STRETCH.0, VideoFit::Stretch.code());
+    assert_eq!(FfiVideoFit::NATIVE.0, VideoFit::Native.code());
+}
+
+/// The stills are strings, so they travel as a pointer and a length and are read
+/// back from the engine rather than off the snapshot. The flag beside them fits
+/// the record and does travel on it.
+#[test]
+fn the_stills_cross_the_abi_and_the_flag_reads_back() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+    let surface = id.token().get();
+
+    let poster = "project://ui/loading.png";
+    let error = "project://ui/broken.png";
+    assert_eq!(
+        unsafe { acacia_video_set_poster(surface, poster.as_ptr(), poster.len() as i32) },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        unsafe { acacia_video_set_error_poster(surface, error.as_ptr(), error.len() as i32) },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_video_set_poster_when_stopped(surface, 1),
+        StatusCode::Ok
+    );
+
+    let (_, after) = read(surface);
+    clear_world_ptr();
+
+    assert_eq!(after.poster_when_stopped, 1);
+    let state = world.get_resource::<VideoState>().unwrap();
+    assert_eq!(state.poster(&id), Some(poster));
+    assert_eq!(state.error_poster(&id), Some(error));
+}
+
+/// Taking a still away is naming no path rather than a second call, so a null
+/// pointer and an empty one both mean none -- and a caller with nothing to point
+/// at need not invent a pointer to point with.
+#[test]
+fn a_path_naming_no_still_takes_the_poster_away() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+    let surface = id.token().get();
+
+    let poster = "project://ui/loading.png";
+    assert_eq!(
+        unsafe { acacia_video_set_poster(surface, poster.as_ptr(), poster.len() as i32) },
+        StatusCode::Ok
+    );
+    let cleared = unsafe { acacia_video_set_poster(surface, std::ptr::null(), 0) };
+    let empty = unsafe { acacia_video_set_error_poster(surface, b"x".as_ptr(), 0) };
+    let negative = unsafe { acacia_video_set_poster(surface, b"x".as_ptr(), -1) };
+    clear_world_ptr();
+
+    assert_eq!(cleared, StatusCode::Ok);
+    assert_eq!(empty, StatusCode::Ok);
+    assert_eq!(
+        negative,
+        StatusCode::InvalidArgument,
+        "a length nobody could have meant is refused rather than read"
+    );
+    let state = world.get_resource::<VideoState>().unwrap();
+    assert_eq!(state.poster(&id), None);
+    assert_eq!(state.error_poster(&id), None);
+}

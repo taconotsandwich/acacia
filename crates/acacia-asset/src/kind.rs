@@ -27,6 +27,7 @@ pub fn asset_kind_for_extension(ext: &str) -> Option<&'static str> {
     }
 }
 
+/// Return the canonical asset type inferred from an authored source path.
 pub fn asset_type_for_path(path: &str) -> &'static str {
     let path = path.split_once('#').map(|(path, _)| path).unwrap_or(path);
     let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
@@ -34,10 +35,13 @@ pub fn asset_type_for_path(path: &str) -> &'static str {
         return kind;
     }
     match ext.as_str() {
-        "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "gif" | "tif"
-        | "tiff" => "acacia.image.texture",
-        "wav" | "ogg" | "mp3" | "flac" => "acacia.audio.audioclip",
-        "mp4" | "webm" | "mov" | "mkv" | "avi" => "acacia.video.videoclip",
+        "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "tif" | "tiff" => {
+            "acacia.image.texture"
+        }
+        "wav" | "ogg" | "mp3" | "flac" | "opus" | "qoa" => "acacia.audio.audioclip",
+        "audioevent" => "acacia.audio.audioevent",
+        "audiosnapshot" => "acacia.audio.audiosnapshot",
+        "gif" | "mp4" | "webm" | "mov" | "mkv" | "avi" => "acacia.video.videoclip",
         "wgsl" => "acacia.shader.shader",
         "acacia" => "acacia.node.nodeasset",
         "acaciadata" => "acacia.asset.data",

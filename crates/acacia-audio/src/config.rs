@@ -21,12 +21,8 @@ pub fn db_to_linear(db: f32) -> f32 {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-pub struct BusConfig {
-    pub name: String,
-    pub volume_db: f32,
-}
+mod mixer;
+pub use mixer::{BusConfig, MasterConfig, SendConfig, SendTap, SidechainConfig, VcaConfig};
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
@@ -35,8 +31,19 @@ pub struct AudioConfig {
     pub buffer_size: u32,
     pub physical_voices: u32,
     pub virtual_voices: u32,
+    pub command_queue_capacity: usize,
+    pub stream_ring_ms: u32,
+    pub max_stream_voices: u32,
     pub speed_of_sound: f32,
+    #[serde(default)]
+    pub spatializer: crate::spatial::hrtf::Spatializer,
     pub buses: Vec<BusConfig>,
+    #[serde(default)]
+    pub master: MasterConfig,
+    #[serde(default)]
+    pub sends: Vec<SendConfig>,
+    #[serde(default)]
+    pub vcas: Vec<VcaConfig>,
 }
 
 impl Default for AudioConfig {
@@ -46,23 +53,34 @@ impl Default for AudioConfig {
             buffer_size: 512,
             physical_voices: 64,
             virtual_voices: 512,
+            command_queue_capacity: 4096,
+            stream_ring_ms: 1500,
+            max_stream_voices: 16,
             speed_of_sound: 343.0,
+            spatializer: Default::default(),
+            master: MasterConfig::default(),
+            sends: Vec::new(),
+            vcas: Vec::new(),
             buses: vec![
                 BusConfig {
                     name: "Music".into(),
                     volume_db: 0.0,
+                    ..BusConfig::default()
                 },
                 BusConfig {
                     name: "SFX".into(),
                     volume_db: 0.0,
+                    ..BusConfig::default()
                 },
                 BusConfig {
                     name: "Voice".into(),
                     volume_db: 0.0,
+                    ..BusConfig::default()
                 },
                 BusConfig {
                     name: "UI".into(),
                     volume_db: 0.0,
+                    ..BusConfig::default()
                 },
             ],
         }
@@ -77,9 +95,16 @@ struct AudioConfigTable {
     buffer_size: u32,
     physical_voices: u32,
     virtual_voices: u32,
+    command_queue_capacity: usize,
+    stream_ring_ms: u32,
+    max_stream_voices: u32,
     #[serde(deserialize_with = "deserialize_finite_float")]
     speed_of_sound: f32,
+    spatializer: crate::spatial::hrtf::Spatializer,
     buses: Vec<BusConfig>,
+    master: MasterConfig,
+    sends: Vec<SendConfig>,
+    vcas: Vec<VcaConfig>,
 }
 
 impl Default for AudioConfigTable {
@@ -90,8 +115,15 @@ impl Default for AudioConfigTable {
             buffer_size: config.buffer_size,
             physical_voices: config.physical_voices,
             virtual_voices: config.virtual_voices,
+            command_queue_capacity: config.command_queue_capacity,
+            stream_ring_ms: config.stream_ring_ms,
+            max_stream_voices: config.max_stream_voices,
             speed_of_sound: config.speed_of_sound,
+            spatializer: config.spatializer,
             buses: config.buses,
+            master: config.master,
+            sends: config.sends,
+            vcas: config.vcas,
         }
     }
 }
@@ -103,8 +135,15 @@ impl From<AudioConfigTable> for AudioConfig {
             buffer_size: table.buffer_size,
             physical_voices: table.physical_voices,
             virtual_voices: table.virtual_voices,
+            command_queue_capacity: table.command_queue_capacity,
+            stream_ring_ms: table.stream_ring_ms,
+            max_stream_voices: table.max_stream_voices,
             speed_of_sound: table.speed_of_sound,
+            spatializer: table.spatializer,
             buses: table.buses,
+            master: table.master,
+            sends: table.sends,
+            vcas: table.vcas,
         }
     }
 }
@@ -116,8 +155,15 @@ impl From<&AudioConfig> for AudioConfigTable {
             buffer_size: config.buffer_size,
             physical_voices: config.physical_voices,
             virtual_voices: config.virtual_voices,
+            command_queue_capacity: config.command_queue_capacity,
+            stream_ring_ms: config.stream_ring_ms,
+            max_stream_voices: config.max_stream_voices,
             speed_of_sound: config.speed_of_sound,
+            spatializer: config.spatializer,
             buses: config.buses.clone(),
+            master: config.master.clone(),
+            sends: config.sends.clone(),
+            vcas: config.vcas.clone(),
         }
     }
 }
@@ -172,10 +218,35 @@ impl AudioConfig {
                 message: "must be greater than or equal to physical_voices".to_string(),
             });
         }
+        for (field, value, maximum) in [
+            ("stream_ring_ms", self.stream_ring_ms, 10_000),
+            ("max_stream_voices", self.max_stream_voices, 256),
+        ] {
+            if value == 0 || value > maximum {
+                return Err(SettingsError::InvalidValue {
+                    field: field.into(),
+                    message: format!("must be in the range 1..={maximum}"),
+                });
+            }
+        }
+        if self.command_queue_capacity == 0 {
+            return Err(SettingsError::InvalidValue {
+                field: "command_queue_capacity".to_string(),
+                message: "must be greater than zero".to_string(),
+            });
+        }
         if !self.speed_of_sound.is_finite() || self.speed_of_sound <= 0.0 {
             return Err(SettingsError::InvalidValue {
                 field: "speed_of_sound".to_string(),
                 message: "must be finite and greater than zero".to_string(),
+            });
+        }
+        if !cfg!(feature = "hrtf")
+            && self.spatializer == crate::spatial::hrtf::Spatializer::StructuralHrtf
+        {
+            return Err(SettingsError::InvalidValue {
+                field: "spatializer".into(),
+                message: "StructuralHrtf requires the audio_hrtf build feature".into(),
             });
         }
         let mut names = HashSet::with_capacity(self.buses.len());
@@ -205,6 +276,12 @@ impl AudioConfig {
                 });
             }
         }
+        crate::mixer::topology::GraphLayout::from_config(self).map_err(|error| {
+            SettingsError::InvalidValue {
+                field: "buses".into(),
+                message: error.to_string(),
+            }
+        })?;
         Ok(())
     }
 }
@@ -277,11 +354,35 @@ impl AuthoringSettingsProvider for AudioConfig {
                             range: None,
                             variants: None,
                         },
+                        SettingsFieldDef {
+                            key: "command_queue_capacity".to_string(),
+                            label: "Command Queue Capacity".to_string(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some("Maximum pending game-thread audio commands".to_string()),
+                            range: None,
+                            variants: None,
+                        },
                     ],
                 },
                 SettingsSection {
                     title: "Voices".to_string(),
                     fields: vec![
+                        SettingsFieldDef {
+                            key: "stream_ring_ms".into(),
+                            label: "Stream Buffer (ms)".into(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some("Per-stream PCM buffering budget in milliseconds".into()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "max_stream_voices".into(),
+                            label: "Streaming Voices".into(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some("Maximum simultaneous clip streams".into()),
+                            range: None,
+                            variants: None,
+                        },
                         SettingsFieldDef {
                             key: "physical_voices".to_string(),
                             label: "Physical Voices".to_string(),
@@ -305,6 +406,21 @@ impl AuthoringSettingsProvider for AudioConfig {
                             tooltip: Some("Speed of sound in m/s for 3D audio".to_string()),
                             range: None,
                             variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "spatializer".into(),
+                            label: "Spatial Renderer".into(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some(
+                                "StructuralHrtf models ear timing and head shadow for headphones"
+                                    .into(),
+                            ),
+                            range: None,
+                            variants: Some(if cfg!(feature = "hrtf") {
+                                vec!["Panning".into(), "StructuralHrtf".into()]
+                            } else {
+                                vec!["Panning".into()]
+                            }),
                         },
                     ],
                 },

@@ -8,16 +8,23 @@ use acacia_rhi::{
     validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
     AdapterInfo, BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
-    ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, ObjectKind, OrderedSubmission,
-    PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
-    RhiDevice, RhiError, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
-    ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration,
-    SurfaceDescriptor, SurfaceFrame, SurfaceFrameHandle, SurfaceHandle, TextureDescriptor,
-    TextureFormat, TextureHandle, TextureViewDescriptor, TextureViewDimension, TextureViewHandle,
+    ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, ObjectKind,
+    OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
+    RenderPipelineHandle, RhiDevice, RhiError, RhiFuture, RhiResult, SamplerDescriptor,
+    SamplerHandle, ShaderDescriptor, ShaderHandle, SubmissionId, SubmissionProgress,
+    SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameHandle,
+    SurfaceHandle, TextureDescriptor, TextureFormat, TextureHandle, TextureViewDescriptor,
+    TextureViewDimension, TextureViewHandle, VideoDecodeProfile,
 };
 use parking_lot::Mutex;
 
 use crate::shader_artifact::ShaderMetadata;
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct VideoQueueSelection {
+    pub(crate) family_index: u32,
+    pub(crate) queue_index: u32,
+}
 
 #[derive(Clone)]
 pub(crate) struct NativeBuffer {
@@ -136,11 +143,31 @@ pub(crate) enum DeferredResource {
 }
 
 pub(crate) struct WgpuDevice {
+    #[cfg(target_arch = "wasm32")]
+    data: send_wrapper::SendWrapper<WgpuDeviceData>,
+    #[cfg(not(target_arch = "wasm32"))]
+    data: WgpuDeviceData,
+}
+
+// Browser GPU handles belong to the JS thread that created them, even when
+// another Wasm thread exists for audio. Every access below passes through the
+// checked dereference; dropping on another thread is rejected by SendWrapper.
+// Native devices retain their ordinary Send + Sync data without this guard.
+impl std::ops::Deref for WgpuDevice {
+    type Target = WgpuDeviceData;
+
+    fn deref(&self) -> &Self::Target {
+        &self.data
+    }
+}
+
+pub(crate) struct WgpuDeviceData {
     api_gate: Mutex<()>,
     pub(crate) instance: wgpu::Instance,
     pub(crate) adapter: wgpu::Adapter,
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
+    pub(crate) video_queue: Option<VideoQueueSelection>,
     pub(crate) info: AdapterInfo,
     pub(crate) lost: Arc<Mutex<Option<String>>>,
     pub(crate) buffers: Mutex<Table<NativeBuffer>>,
@@ -167,6 +194,7 @@ impl WgpuDevice {
         adapter: wgpu::Adapter,
         device: wgpu::Device,
         queue: wgpu::Queue,
+        video_queue: Option<VideoQueueSelection>,
         info: AdapterInfo,
     ) -> Self {
         let lost = Arc::new(Mutex::new(None));
@@ -174,12 +202,13 @@ impl WgpuDevice {
         device.set_device_lost_callback(move |reason, message| {
             *lost_callback.lock() = Some(format!("{reason:?}: {message}"));
         });
-        Self {
+        let data = WgpuDeviceData {
             api_gate: Mutex::new(()),
             instance,
             adapter,
             device,
             queue,
+            video_queue,
             info,
             lost,
             buffers: Mutex::new(Table::new(ObjectKind::Buffer, 1)),
@@ -202,7 +231,10 @@ impl WgpuDevice {
             completed_submission: Arc::new(std::sync::atomic::AtomicU64::new(0)),
             deferred: Mutex::new(Vec::new()),
             active_readbacks: Mutex::new(HashSet::new()),
-        }
+        };
+        #[cfg(target_arch = "wasm32")]
+        let data = send_wrapper::SendWrapper::new(data);
+        Self { data }
     }
 
     pub(crate) fn check_lost(&self) -> RhiResult<()> {
@@ -220,9 +252,18 @@ impl WgpuDevice {
 }
 
 impl RhiDevice for WgpuDevice {
+    fn as_any(&self) -> &(dyn std::any::Any + Send + Sync) {
+        self
+    }
+
     fn adapter_info(&self) -> &AdapterInfo {
         &self.info
     }
+
+    fn video_decode_profile_support(&self, profile: VideoDecodeProfile) -> RhiResult<Fact<bool>> {
+        query_video_decode_profile_support(&self.adapter, profile)
+    }
+
     fn create_buffer(&self, d: &BufferDescriptor) -> RhiResult<BufferHandle> {
         self.serialized(|| self.create_buffer_impl(d))
     }
@@ -287,8 +328,13 @@ impl RhiDevice for WgpuDevice {
     fn configure_surface(&self, s: SurfaceHandle, c: &SurfaceConfiguration) -> RhiResult<()> {
         self.serialized(|| self.configure_surface_impl(s, c))
     }
-    fn acquire_surface_frame(&self, s: SurfaceHandle) -> RhiResult<SurfaceFrame> {
+    fn acquire_surface_frame(
+        &self,
+        s: SurfaceHandle,
+        _waker: &std::task::Waker,
+    ) -> RhiResult<std::task::Poll<SurfaceFrame>> {
         self.serialized(|| self.acquire_surface_frame_impl(s))
+            .map(std::task::Poll::Ready)
     }
     fn present_surface_frame(&self, f: SurfaceFrame) -> RhiResult<()> {
         self.serialized(|| self.finish_surface_frame(f, true))
@@ -296,4 +342,43 @@ impl RhiDevice for WgpuDevice {
     fn discard_surface_frame(&self, f: SurfaceFrame) -> RhiResult<()> {
         self.serialized(|| self.finish_surface_frame(f, false))
     }
+}
+
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))]
+fn query_video_decode_profile_support(
+    adapter: &wgpu::Adapter,
+    profile: VideoDecodeProfile,
+) -> RhiResult<Fact<bool>> {
+    // SAFETY: the returned guard is borrowed only for a synchronous,
+    // side-effect-free physical-device capability query. No HAL object or raw
+    // Vulkan handle is retained or destroyed.
+    let Some(adapter) = (unsafe { adapter.as_hal::<wgpu::hal::api::Vulkan>() }) else {
+        return Ok(Fact::unavailable());
+    };
+    let instance = adapter.shared_instance();
+    let api_version = instance.instance_api_version().min(
+        adapter
+            .physical_device_capabilities()
+            .properties()
+            .api_version,
+    );
+    // SAFETY: all handles and the available API version come from this live
+    // HAL adapter and are borrowed only for the synchronous query.
+    unsafe {
+        acacia_rhi_ash::video_decode_profile_support(
+            instance.entry(),
+            instance.raw_instance(),
+            adapter.raw_physical_device(),
+            api_version,
+            profile,
+        )
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "windows")))]
+fn query_video_decode_profile_support(
+    _adapter: &wgpu::Adapter,
+    _profile: VideoDecodeProfile,
+) -> RhiResult<Fact<bool>> {
+    Ok(Fact::unavailable())
 }

@@ -129,7 +129,11 @@ impl Importer for SpriteAtlasImporter {
             .with_source_inputs(source_inputs)?)
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source_path = PathBuf::from(ctx.source_path());
         let file = read_sprite_atlas_file(&source_path)?;
 

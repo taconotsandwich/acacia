@@ -316,7 +316,20 @@ fn platform_build_validation_requires_concrete_platform_package() {
         ImportRole::Client,
     )
     .unwrap_err();
-    assert!(err.to_string().contains("native desktop builds only"));
+    assert!(err.to_string().contains("native desktop builds only"), "{err}");
+    // The web refusal names the engine's own limit rather than the host's: the
+    // decoder does not compile for wasm32, so no runner can be added to fix it.
+    assert!(err.to_string().contains("wasm32"), "{err}");
+
+    if host != TargetPlatform::MacOS {
+        let err = validate_engine_package_target_support(
+            TargetPlatform::MacOS,
+            &video_packages,
+            ImportRole::Client,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("no non-native build is proven"), "{err}");
+    }
     validate_engine_package_target_support(
         TargetPlatform::Web,
         &video_packages,

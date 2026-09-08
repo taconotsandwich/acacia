@@ -31,9 +31,18 @@ pub mod timestamp_query;
 pub use acacia_rhi::{
     AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,
     FactQuality, GraphicsCapabilities, MemoryHeapInfo, MemoryPropertyFlags, PowerClass,
-    QueueCapabilities, QueueInfo, SoftwareAdapterPolicy,
+    QueueCapabilities, QueueInfo, SoftwareAdapterPolicy, VideoDecodeProfile,
 };
 
+#[cfg(any(
+    target_os = "android",
+    target_os = "ios",
+    all(
+        any(target_os = "macos", target_os = "windows", target_os = "linux"),
+        feature = "wgpu"
+    )
+))]
+pub use acacia_rhi_wgpu::VulkanInterop;
 pub use api::{
     AddressMode, AstcBlock, AstcChannel, BlendComponent, BlendFactor, BlendOperation, BlendState,
     BufferUsages, Color, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState,

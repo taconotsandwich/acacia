@@ -66,7 +66,7 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
 
     let ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("import should succeed");
 
     // Two TileData outputs: one for each tileset that contributed.
@@ -315,7 +315,9 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
     .expect("write mixed map");
 
     let ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter.execute(&ctx).expect("import mixed map");
+    let result = TiledMapImporter
+        .execute(&ctx, &mut ())
+        .expect("import mixed map");
     assert_eq!(
         result
             .outputs

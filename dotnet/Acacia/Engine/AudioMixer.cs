@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
 /// <summary>Typed access to audio mixer buses.</summary>
-public static class AudioMixer
+public static partial class AudioMixer
 {
     /// <summary>The root master bus.</summary>
     public static AudioBus MasterBus => GetBus(AudioBusId.Master);
@@ -20,4 +20,50 @@ public static class AudioMixer
 
     /// <summary>Return a typed handle for a generated bus identifier.</summary>
     public static AudioBus GetBus(AudioBusId id) => new(id);
+
+    public static unsafe AudioBus GetBus(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(path, nameof(path));
+        uint id;
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_mixer_find_bus((IntPtr)data, bytes.Length, (IntPtr)(&id)), "Audio bus lookup failed");
+        return GetBus(new AudioBusId(id));
+    }
+
+    public static unsafe AudioVCA GetVCA(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        uint id;
+        fixed (byte* data = bytes)
+            AudioInterop.Check(NativeMethods.acacia_audio_vca_find((IntPtr)data, bytes.Length, (IntPtr)(&id)), "Audio VCA lookup failed");
+        return new AudioVCA(id);
+    }
+
+    public static unsafe IReadOnlyList<AudioBus> GetAllBuses()
+    {
+        int count = NativeMethods.acacia_audio_mixer_get_bus_count();
+        if (count < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Audio bus enumeration failed"));
+        var buses = new AudioBus[count];
+        for (uint index = 0; index < count; index++)
+        {
+            uint id;
+            AudioInterop.Check(NativeMethods.acacia_audio_mixer_get_bus_at(index, (IntPtr)(&id)), "Audio bus enumeration failed");
+            buses[index] = GetBus(new AudioBusId(id));
+        }
+        return buses;
+    }
+
+    public static IReadOnlyList<AudioVCA> GetAllVCAs()
+    {
+        int count = NativeMethods.acacia_audio_vca_count();
+        if (count < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Audio VCA enumeration failed"));
+        var vcas = new AudioVCA[count];
+        for (uint id = 0; id < count; id++)
+            vcas[id] = new AudioVCA(id);
+        return vcas;
+    }
 }

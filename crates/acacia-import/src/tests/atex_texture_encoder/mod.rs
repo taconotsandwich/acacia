@@ -82,7 +82,7 @@ fn standalone_atex(png: &[u8], target: &ImportTarget, space: InputColorSpace) ->
         settings,
         target.clone(),
     );
-    let result = importer.execute(&ctx).expect("standalone import");
+    let result = importer.execute(&ctx, &mut ()).expect("standalone import");
     let bytes = fs::read(&result.outputs[0].output_path).expect("read standalone ATEX");
 
     fs::remove_dir_all(&source_dir).ok();

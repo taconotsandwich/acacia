@@ -1,356 +1,239 @@
-use std::collections::HashMap;
-use std::hash::Hash;
 use std::sync::Arc;
 
-use acacia_ecs::Resource;
-
 use crate::clock::DspClock;
-use crate::command::{AudioCommand, SpatialParams};
-use crate::config::{db_to_linear, AudioConfig};
+use crate::command::SpatialParams;
+use crate::config::AudioConfig;
 use crate::mixer::bus::Bus;
-use crate::spatial::doppler::doppler_pitch;
-use crate::spatial::panning::{compute_pan_angle, constant_power_pan};
+use crate::mixer::diagnostics::AudioDiagnostics;
+use crate::mixer::graph::BusGraph;
+use crate::mixer::limits::RenderLimits;
+use crate::mixer::reclaim::{
+    drain_reclaims, reclaim_channel, Reclaim, ReclaimReceiver, ReclaimSender, Reclaimer,
+};
+use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 use crate::spatial::ListenerState;
 use crate::voice::fade::FadeState;
 use crate::voice::source::VoiceState;
+use crate::voice::stream::StreamingVoiceSource;
 use crate::{BusId, VoiceId};
 
-/// A voice that is waiting for a specific DSP clock sample before starting playback.
-#[derive(Debug, Clone)]
-pub struct ScheduledVoice {
-    pub dsp_sample: u64,
-    pub command: AudioCommand,
-}
-
 /// Per-voice render state held by the mixer on the audio thread.
-/// Contains everything needed to decode and spatialize a single voice.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct ActiveVoice {
+    pub monitor: Option<crate::VoiceMonitor>,
+    pub(crate) marker_writer: Option<crate::voice::monitor::MarkerWriter>,
     pub id: VoiceId,
-    pub clip_data: Arc<[f32]>,
+    pub sample_source: VoiceSampleSource,
+    pub release_source: Option<StreamingVoiceSource>,
     pub clip_sample_rate: u32,
     pub clip_channels: u16,
     pub playback_position: usize,
+    pub resample_phase: f64,
+    pub(crate) resample_history: crate::resample::ResampleHistory,
     pub bus: BusId,
+    pub priority: u8,
     pub volume: f32,
+    pub volume_fade: FadeState,
     pub pitch: f32,
     pub pan: f32,
     pub looping: bool,
+    pub loop_region: Option<std::ops::Range<u64>>,
     pub state: VoiceState,
     pub fade: FadeState,
     pub spatial: Option<SpatialParams>,
 }
 
+impl ActiveVoice {
+    pub(crate) fn report(&self, state: crate::PlaybackState, sample: u64) {
+        if let Some(monitor) = &self.monitor {
+            monitor.update(state, sample);
+        }
+    }
+}
+
 #[derive(Debug)]
-pub struct AudioMixerState {
-    pub buses: Vec<Bus>,
+pub enum VoiceSampleSource {
+    Buffer(Arc<[f32]>),
+    Stream(StreamingVoiceSource),
+}
+
+#[derive(Debug)]
+pub struct MixerEngine {
+    pub graph: Box<BusGraph>,
     pub master_id: BusId,
-    pub sub_bus_ids: Vec<BusId>,
     pub listener: ListenerState,
     pub master_volume: f32,
-    /// Speed of sound in m/s used by the per-voice doppler pitch shift.
     pub speed_of_sound: f32,
     pub clock: Arc<DspClock>,
-    pub active_voices: HashMap<VoiceId, ActiveVoice>,
-    /// Voices waiting for a specific DSP sample before starting playback.
-    /// Kept sorted by `dsp_sample` ascending.
-    pub scheduled_voices: Vec<ScheduledVoice>,
+    pub active_voices: VoiceTable,
+    pub scheduled_voices: ScheduledTable,
+    render_limits: RenderLimits,
+    output_sample_rate: u32,
     render_scratch: RenderScratch,
+    spatial_voices: Box<[crate::spatial::voice::SpatialVoiceState]>,
+    spatializer: crate::spatial::hrtf::Spatializer,
+    diagnostics: AudioDiagnostics,
+    reclaimer: Reclaimer,
+    local_reclaim_rx: Option<ReclaimReceiver>,
+    default_speed_of_sound: f32,
 }
 
 #[derive(Debug, Default)]
 struct RenderScratch {
-    voice_ids: Vec<VoiceId>,
-    finished_voices: Vec<VoiceId>,
+    resample: crate::resample::ResampleScratch,
     decoded: Vec<f32>,
-    resampled: Vec<f32>,
     channel_matched: Vec<f32>,
     processed: Vec<f32>,
 }
 
 impl RenderScratch {
-    fn reserve_for_voice_count(&mut self, voice_count: usize) {
-        reserve_vec_capacity(&mut self.voice_ids, voice_count);
-        reserve_vec_capacity(&mut self.finished_voices, voice_count);
+    fn prepare(&mut self, limits: RenderLimits) {
+        reserve_vec_capacity(&mut self.decoded, limits.decoded_capacity());
+        reserve_vec_capacity(&mut self.channel_matched, limits.sample_capacity());
+        reserve_vec_capacity(&mut self.processed, limits.sample_capacity());
+        self.clear();
     }
 
-    fn prepare_for_voice_count(&mut self, voice_count: usize) {
-        self.voice_ids.clear();
-        self.finished_voices.clear();
-        self.reserve_for_voice_count(voice_count);
-    }
-
-    fn reserve_for_voice_samples(&mut self, requirements: VoiceBufferRequirements) {
-        reserve_vec_capacity(&mut self.decoded, requirements.decoded_samples);
-        reserve_vec_capacity(&mut self.resampled, requirements.resampled_samples);
-        reserve_vec_capacity(
-            &mut self.channel_matched,
-            requirements.channel_matched_samples,
-        );
-        reserve_vec_capacity(&mut self.processed, requirements.processed_samples);
-    }
-
-    fn prepare_for_voice_samples(&mut self, requirements: VoiceBufferRequirements) {
+    fn clear(&mut self) {
         self.decoded.clear();
-        self.resampled.clear();
         self.channel_matched.clear();
         self.processed.clear();
-        self.reserve_for_voice_samples(requirements);
     }
 }
 
-impl AudioMixerState {
-    /// Build mixer state from config. Master bus at BusId(0),
-    /// sub-buses from config with sequential IDs starting at 1.
-    pub fn new_from_config(config: &AudioConfig) -> Self {
-        let buffer_size = config.buffer_size as usize * 2; // stereo interleaved
-        let master_id = BusId(0);
-        let mut buses = vec![Bus::new(master_id, "Master".into(), None, buffer_size)];
-        let mut sub_bus_ids = Vec::new();
-
-        for (i, bus_config) in config.buses.iter().enumerate() {
-            let id = BusId((i + 1) as u32);
-            let mut bus = Bus::new(id, bus_config.name.clone(), Some(master_id), buffer_size);
-            bus.volume = db_to_linear(bus_config.volume_db);
-            buses[0].children.push(id);
-            sub_bus_ids.push(id);
-            buses.push(bus);
+impl MixerEngine {
+    pub(crate) fn apply_runtime_update(
+        &mut self,
+        receiver: &mut crate::transport::RuntimeReceiver,
+        mut update: Box<crate::transport::RuntimeUpdate>,
+        generation: u64,
+    ) {
+        if update.generation == generation {
+            let next = update
+                .receiver
+                .take()
+                .expect("runtime update owns a receiver");
+            update.receiver = Some(std::mem::replace(receiver, next));
+            let graph = update.graph.take().expect("runtime update owns its graph");
+            self.apply_command(crate::AudioCommand::SetBusGraph { graph })
+                .expect("runtime update admission reserves two reclaims");
         }
+        self.reclaimer.defer(Reclaim::RuntimeUpdate(update));
+    }
 
-        Self {
-            buses,
+    /// Build standalone mixer state. Reclaimed payloads remain queued until
+    /// `drain_reclaims` is called or the mixer is dropped off the audio thread.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn new_from_config(config: &AudioConfig) -> Self {
+        let diagnostics = AudioDiagnostics::default();
+        Self::new_with_diagnostics(config, diagnostics)
+    }
+
+    pub(crate) fn new_with_diagnostics(
+        config: &AudioConfig,
+        diagnostics: AudioDiagnostics,
+    ) -> Self {
+        let (reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+        Self::build(config, diagnostics, reclaim_tx, Some(reclaim_rx))
+    }
+
+    pub(crate) fn new_realtime(
+        config: &AudioConfig,
+        diagnostics: AudioDiagnostics,
+        reclaim_tx: ReclaimSender,
+    ) -> Self {
+        Self::build(config, diagnostics, reclaim_tx, None)
+    }
+
+    fn build(
+        config: &AudioConfig,
+        diagnostics: AudioDiagnostics,
+        reclaim_tx: ReclaimSender,
+        local_reclaim_rx: Option<ReclaimReceiver>,
+    ) -> Self {
+        let limits = RenderLimits::new(config.buffer_size as usize, 2);
+        let master_id = BusId(0);
+        let graph =
+            Box::new(BusGraph::from_config(config, &limits).expect("validated audio bus graph"));
+        let physical_voices = config.physical_voices as usize;
+        let mut state = Self {
+            graph,
             master_id,
-            sub_bus_ids,
             listener: ListenerState::default(),
             master_volume: 1.0,
             speed_of_sound: config.speed_of_sound,
             clock: Arc::new(DspClock::new(config.sample_rate)),
-            active_voices: HashMap::new(),
-            scheduled_voices: Vec::new(),
+            active_voices: VoiceTable::new(physical_voices),
+            scheduled_voices: ScheduledTable::new(physical_voices),
+            render_limits: limits,
+            output_sample_rate: config.sample_rate,
             render_scratch: RenderScratch::default(),
-        }
+            spatial_voices: (0..physical_voices.clamp(1, 256))
+                .map(|_| {
+                    crate::spatial::voice::SpatialVoiceState::new(
+                        config.spatializer,
+                        config.sample_rate,
+                    )
+                })
+                .collect(),
+            spatializer: config.spatializer,
+            diagnostics: diagnostics.clone(),
+            reclaimer: Reclaimer::new(reclaim_tx, physical_voices, diagnostics),
+            local_reclaim_rx,
+            default_speed_of_sound: config.speed_of_sound,
+        };
+        state.prepare_render(limits, config.sample_rate);
+        state
     }
 
     pub fn find_bus_mut(&mut self, id: BusId) -> Option<&mut Bus> {
-        self.buses.iter_mut().find(|b| b.id == id)
+        self.graph.find_bus_mut(id)
     }
 
-    /// Pre-allocate mixer storage for a known realtime callback shape.
-    ///
-    /// This keeps bus buffers, per-callback scratch, and the current
-    /// active/scheduled voice containers from growing while rendering callbacks
-    /// up to `max_frames` x `channels`, assuming active and scheduled voice
-    /// formats do not exceed those present when this method is called.
-    ///
-    /// Remaining realtime risk: `active_voices` is still a `HashMap`, and audio
-    /// commands can introduce new clips with larger channel/sample-rate/pitch
-    /// requirements after warmup. Those cases may still allocate in the
-    /// callback until the mixer is replaced with a fixed-capacity voice table.
-    pub fn prepare_render(
-        &mut self,
-        max_frames: usize,
-        channels: usize,
-        sample_rate: u32,
-        max_active_voices: usize,
-    ) {
-        let sample_count = max_frames.saturating_mul(channels);
-        for bus in &mut self.buses {
-            reserve_vec_capacity(&mut bus.mix_buffer, sample_count);
-            bus.mix_buffer.resize(sample_count, 0.0);
+    /// Allocate every callback buffer for the accepted source and output shape.
+    /// Later renders split oversized frame counts into chunks of `max_frames`.
+    pub fn prepare_render(&mut self, limits: RenderLimits, sample_rate: u32) {
+        crate::resample::prepare_resampling();
+        let limits = limits.normalized();
+        if sample_rate != self.output_sample_rate {
+            for spatial in &mut self.spatial_voices {
+                *spatial =
+                    crate::spatial::voice::SpatialVoiceState::new(self.spatializer, sample_rate);
+            }
         }
-
-        let voice_capacity = max_active_voices.max(self.active_voices.len()).max(
-            self.active_voices
-                .len()
-                .saturating_add(self.scheduled_voices.len()),
-        );
-        reserve_hash_map_capacity(&mut self.active_voices, voice_capacity);
-        reserve_vec_capacity(&mut self.scheduled_voices, voice_capacity);
-        self.render_scratch.reserve_for_voice_count(voice_capacity);
-
-        let mut requirements = VoiceBufferRequirements {
-            processed_samples: sample_count,
-            ..VoiceBufferRequirements::default()
-        };
-        for voice in self.active_voices.values() {
-            requirements.include(voice_buffer_requirements(
-                VoiceBufferSource::new(
-                    voice.clip_sample_rate,
-                    voice.clip_channels,
-                    voice.pitch,
-                    voice.spatial.is_some(),
-                ),
-                max_frames,
-                channels,
-                sample_rate,
-                sample_count,
-            ));
-        }
-        for scheduled in &self.scheduled_voices {
-            requirements.include(command_buffer_requirements(
-                &scheduled.command,
-                max_frames,
-                channels,
-                sample_rate,
-                sample_count,
-            ));
-        }
-        self.render_scratch.reserve_for_voice_samples(requirements);
+        self.graph.prepare(limits, sample_rate);
+        self.render_scratch.prepare(limits);
+        self.render_limits = limits;
+        self.output_sample_rate = sample_rate.max(1);
     }
 
-    /// Apply a command to the mixer state.
-    pub fn apply_command(&mut self, cmd: AudioCommand) {
-        match cmd {
-            AudioCommand::PlayVoice {
-                voice_id,
-                bus,
-                clip_data,
-                clip_sample_rate,
-                clip_channels,
-                start_frame,
-                fade_in_samples,
-                volume,
-                pitch,
-                pan,
-                looping,
-                spatial,
-                ..
-            } => {
-                let voice = new_active_voice(ActiveVoiceParams {
-                    id: voice_id,
-                    bus,
-                    clip_data,
-                    clip_sample_rate,
-                    clip_channels,
-                    start_frame,
-                    fade_in_samples,
-                    volume,
-                    pitch,
-                    pan,
-                    looping,
-                    spatial,
-                });
-                self.active_voices.insert(voice_id, voice);
-            }
-            AudioCommand::StopVoice { voice_id, fade_ms } => {
-                if fade_ms == 0 {
-                    self.active_voices.remove(&voice_id);
-                } else if let Some(voice) = self.active_voices.get_mut(&voice_id) {
-                    let sample_rate = voice.clip_sample_rate;
-                    let duration_samples = (sample_rate as u64 * fade_ms as u64 / 1000) as u32;
-                    voice.fade = FadeState::new_fade_out(duration_samples);
-                    voice.state = VoiceState::Stopping;
-                }
-            }
-            AudioCommand::PauseVoice { voice_id } => {
-                if let Some(voice) = self.active_voices.get_mut(&voice_id) {
-                    voice.state = VoiceState::Paused;
-                }
-            }
-            AudioCommand::ResumeVoice { voice_id } => {
-                if let Some(voice) = self.active_voices.get_mut(&voice_id) {
-                    if voice.state == VoiceState::Paused {
-                        voice.state = VoiceState::Playing;
-                    }
-                }
-            }
-            AudioCommand::SetVoiceVolume {
-                voice_id, volume, ..
-            } => {
-                if let Some(voice) = self.active_voices.get_mut(&voice_id) {
-                    voice.volume = volume;
-                }
-            }
-            AudioCommand::SetVoicePitch { voice_id, pitch } => {
-                if let Some(voice) = self.active_voices.get_mut(&voice_id) {
-                    voice.pitch = pitch;
-                }
-            }
-            AudioCommand::SetVoicePan { voice_id, pan } => {
-                if let Some(voice) = self.active_voices.get_mut(&voice_id) {
-                    voice.pan = pan;
-                }
-            }
-            AudioCommand::SetVoiceSpatial { voice_id, spatial } => {
-                if let Some(voice) = self.active_voices.get_mut(&voice_id) {
-                    voice.spatial = Some(spatial);
-                }
-            }
-            AudioCommand::SetBusVolume { bus_id, volume, .. } => {
-                if let Some(bus) = self.find_bus_mut(bus_id) {
-                    bus.volume = volume;
-                }
-            }
-            AudioCommand::SetBusMute { bus_id, muted } => {
-                if let Some(bus) = self.find_bus_mut(bus_id) {
-                    bus.muted = muted;
-                }
-            }
-            AudioCommand::SetBusPause { bus_id, paused } => {
-                if let Some(bus) = self.find_bus_mut(bus_id) {
-                    bus.paused = paused;
-                }
-            }
-            AudioCommand::SetListenerState {
-                position,
-                forward,
-                up,
-                velocity,
-            } => {
-                self.listener.position = position;
-                self.listener.forward = forward;
-                self.listener.up = up;
-                self.listener.velocity = velocity;
-            }
-            AudioCommand::SetMasterVolume { volume } => {
-                self.master_volume = volume;
-            }
-            AudioCommand::SetSpeedOfSound { speed } => {
-                self.speed_of_sound = speed;
-            }
-            AudioCommand::SetDspClockPause { paused } => {
-                self.clock.set_paused(paused);
-            }
-            AudioCommand::PlayScheduled { dsp_sample, .. } => {
-                let scheduled = ScheduledVoice {
-                    dsp_sample,
-                    command: cmd,
-                };
-                // Insert sorted by dsp_sample ascending.
-                let pos = self
-                    .scheduled_voices
-                    .partition_point(|s| s.dsp_sample <= dsp_sample);
-                self.scheduled_voices.insert(pos, scheduled);
-            }
+    pub(crate) fn render_resources(&self) -> crate::mixer::control::RenderResources {
+        crate::mixer::control::RenderResources {
+            meters: self
+                .graph
+                .buses
+                .iter()
+                .map(|bus| Arc::clone(&bus.meter))
+                .collect(),
+            limits: self.render_limits,
+            sample_rate: self.output_sample_rate,
         }
     }
 
-    /// Dispatch any scheduled voices whose target DSP sample has been reached.
-    pub fn dispatch_scheduled(&mut self) {
-        let current = self.clock.current_samples();
-        // scheduled_voices is sorted ascending by dsp_sample, so count
-        // how many are ready and drain them without allocating a temporary Vec.
-        let dispatch_count = self
-            .scheduled_voices
-            .iter()
-            .take_while(|s| s.dsp_sample <= current)
-            .count();
-        if dispatch_count == 0 {
-            return;
-        }
-
-        let active_voices = &mut self.active_voices;
-        for scheduled in self.scheduled_voices.drain(..dispatch_count) {
-            // Convert PlayScheduled into PlayVoice for dispatch.
-            if let Some((voice_id, voice)) = active_voice_from_scheduled(scheduled.command) {
-                active_voices.insert(voice_id, voice);
-            }
-        }
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn render_limits(&self) -> RenderLimits {
+        self.render_limits
     }
 
-    /// Advance the DSP clock by the given number of frames.
-    /// A shared handle to the DSP sample clock, for readers on other threads
-    /// (e.g. video A/V sync reading the master clock).
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn diagnostics(&self) -> crate::AudioDiagnosticsSnapshot {
+        self.diagnostics.snapshot()
+    }
+
+    pub fn drain_reclaims(&self) -> usize {
+        self.local_reclaim_rx.as_ref().map_or(0, drain_reclaims)
+    }
+
     pub fn clock_handle(&self) -> Arc<DspClock> {
         Arc::clone(&self.clock)
     }
@@ -359,167 +242,56 @@ impl AudioMixerState {
         self.clock.advance(frames);
     }
 
-    /// Render audio into the output buffer.
-    ///
-    /// For each active voice: decode samples from clip data, apply volume
-    /// and spatial processing, mix into target bus buffer. Then sum bus
-    /// hierarchy to master and copy to output.
-    pub fn render(&mut self, output: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
-        // Dispatch any scheduled voices that are now due.
-        self.dispatch_scheduled();
+    pub(crate) fn can_accept_command(&mut self) -> bool {
+        self.reclaimer.prepare_command()
+    }
 
-        let sample_count = frames.saturating_mul(channels);
-        if sample_count == 0 {
-            output.fill(0.0);
-            return;
+    #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
+    pub(crate) fn reclaim_command(
+        &mut self,
+        command: crate::AudioCommand,
+    ) -> Result<(), crate::AudioCommand> {
+        if !self.can_accept_command() {
+            return Err(command);
         }
+        command.report_retired(crate::PlaybackState::Stopped, self.clock.current_samples());
+        self.reclaimer.defer(Reclaim::Command(command));
+        Ok(())
+    }
 
-        // 1. Clear all bus mix buffers
-        for bus in &mut self.buses {
-            // Allocation-free when `prepare_render` covered this callback
-            // shape; larger callbacks still grow here instead of underrunning.
-            bus.mix_buffer.resize(sample_count, 0.0);
-            bus.mix_buffer.fill(0.0);
-        }
-
-        // Clone listener state before the loop to avoid double-borrow with active_voices.get_mut()
-        let listener = self.listener.clone();
-        let speed_of_sound = self.speed_of_sound;
-        let master_id = self.master_id;
-        let buses = &mut self.buses;
-        let active_voices = &mut self.active_voices;
-        let scratch = &mut self.render_scratch;
-        let shape = RenderCallbackShape {
-            frames,
-            channels,
-            sample_rate,
-            sample_count,
-        };
-
-        // 2. Render each active voice into reusable scratch, then immediately
-        // mix it into the target bus. The scratch buffers grow during warmup
-        // and are reused by later callbacks.
-        scratch.prepare_for_voice_count(active_voices.len());
-        scratch.voice_ids.extend(active_voices.keys().copied());
-        scratch.voice_ids.sort_unstable_by_key(|id| id.0);
-
-        for voice_idx in 0..scratch.voice_ids.len() {
-            let voice_id = scratch.voice_ids[voice_idx];
-            let bus_id = {
-                let voice = match active_voices.get_mut(&voice_id) {
-                    Some(v) => v,
-                    None => continue,
-                };
-
-                match render_voice_to_scratch(
-                    voice,
-                    voice_id,
-                    shape,
-                    &listener,
-                    speed_of_sound,
-                    scratch,
-                ) {
-                    VoiceRenderResult::Rendered(bus_id) => bus_id,
-                    VoiceRenderResult::Finished => {
-                        scratch.finished_voices.push(voice_id);
-                        continue;
-                    }
-                    VoiceRenderResult::Skipped => continue,
-                }
-            };
-
-            let bus_idx = buses
-                .iter()
-                .position(|b| b.id == bus_id)
-                .or_else(|| buses.iter().position(|b| b.id == master_id));
-            if let Some(idx) = bus_idx {
-                mix_add_to_len(&mut buses[idx].mix_buffer, &scratch.processed, sample_count);
-            }
-        }
-
-        // 3. Process sub-buses: apply volume, handle mute/pause, sum into master
-        let master_id = self.master_id;
-        for bus_id in self.sub_bus_ids.iter().copied() {
-            let bus_idx = match self.buses.iter().position(|b| b.id == bus_id) {
-                Some(i) => i,
-                None => continue,
-            };
-
-            let buf_len = self.buses[bus_idx].mix_buffer.len().min(sample_count);
-
-            if self.buses[bus_idx].paused || self.buses[bus_idx].muted {
-                for s in &mut self.buses[bus_idx].mix_buffer[..buf_len] {
-                    *s = 0.0;
-                }
-                continue;
-            }
-
-            // Apply bus volume
-            let bus_volume = self.buses[bus_idx].volume;
-            for s in &mut self.buses[bus_idx].mix_buffer[..buf_len] {
-                *s *= bus_volume;
-            }
-
-            // Sum sub-bus into master
-            let master_idx = match self.buses.iter().position(|b| b.id == master_id) {
-                Some(i) => i,
-                None => continue,
-            };
-            let len = buf_len.min(self.buses[master_idx].mix_buffer.len());
-            if bus_idx < master_idx {
-                let (left, right) = self.buses.split_at_mut(master_idx);
-                let sub_bus = &left[bus_idx];
-                let master_bus = &mut right[0];
-                for (dst, src) in master_bus.mix_buffer[..len]
-                    .iter_mut()
-                    .zip(sub_bus.mix_buffer[..len].iter())
-                {
-                    *dst += *src;
-                }
-            } else if master_idx < bus_idx {
-                let (left, right) = self.buses.split_at_mut(bus_idx);
-                let master_bus = &mut left[master_idx];
-                let sub_bus = &right[0];
-                for (dst, src) in master_bus.mix_buffer[..len]
-                    .iter_mut()
-                    .zip(sub_bus.mix_buffer[..len].iter())
-                {
-                    *dst += *src;
-                }
-            }
-        }
-
-        // Remove finished voices after render so HashMap iteration snapshots
-        // remain stable for the callback.
-        for id in &self.render_scratch.finished_voices {
-            self.active_voices.remove(id);
-        }
-
-        // 4. Apply master volume and copy to output
-        let master_idx = self
-            .buses
-            .iter()
-            .position(|b| b.id == self.master_id)
-            .unwrap_or(0);
-        let master_volume = self.master_volume;
-        let copy_len = sample_count
-            .min(output.len())
-            .min(self.buses[master_idx].mix_buffer.len());
-        for (i, out_sample) in output.iter_mut().enumerate() {
-            if i < copy_len {
-                *out_sample = self.buses[master_idx].mix_buffer[i] * master_volume;
-            } else {
-                *out_sample = 0.0;
-            }
+    pub(crate) fn reset_runtime_generation(&mut self) {
+        self.reclaimer.retry_pending();
+        let reclaimer = &mut self.reclaimer;
+        let sample = self.clock.current_samples();
+        self.active_voices.drain(|voice| {
+            voice.report(crate::PlaybackState::Stopped, sample);
+            reclaimer.defer(Reclaim::Voice(voice));
+        });
+        self.scheduled_voices.drain(|scheduled| {
+            scheduled
+                .voice
+                .report(crate::PlaybackState::Stopped, sample);
+            reclaimer.defer(Reclaim::Voice(scheduled.voice));
+        });
+        self.master_volume = 1.0;
+        self.speed_of_sound = self.default_speed_of_sound;
+        self.listener = ListenerState::default();
+        self.clock.set_paused(false);
+        self.graph.reset();
+        for spatial in &mut self.spatial_voices {
+            spatial.reset();
         }
     }
 }
 
-impl Resource for AudioMixerState {}
+fn reserve_vec_capacity<T>(vec: &mut Vec<T>, capacity: usize) {
+    if vec.capacity() < capacity {
+        vec.reserve_exact(capacity - vec.len());
+    }
+}
 
+mod commands;
 mod render;
-
-use render::*;
 
 #[cfg(test)]
 #[path = "../tests/mixer/state/mod.rs"]

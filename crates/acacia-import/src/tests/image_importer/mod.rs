@@ -75,7 +75,7 @@ fn make_png(width: u32, height: u32) -> Vec<u8> {
 }
 
 #[test]
-fn extensions_include_all_image_formats() {
+fn extensions_include_the_owned_image_formats() {
     let importer = ImageImporter;
     let exts = importer.metadata().extensions;
     assert!(exts.iter().any(|extension| extension == "png"));
@@ -85,8 +85,16 @@ fn extensions_include_all_image_formats() {
     assert!(exts.iter().any(|extension| extension == "bmp"));
     assert!(exts.iter().any(|extension| extension == "hdr"));
     assert!(exts.iter().any(|extension| extension == "webp"));
-    assert!(exts.iter().any(|extension| extension == "gif"));
     assert!(exts.iter().any(|extension| extension == "tiff"));
+}
+
+#[test]
+fn animated_gif_sources_are_not_owned_by_the_image_importer() {
+    assert!(!ImageImporter
+        .metadata()
+        .extensions
+        .iter()
+        .any(|extension| extension == "gif"));
 }
 
 #[test]
@@ -133,7 +141,9 @@ fn import_copies_png_to_cache() {
         default_settings(),
     );
 
-    let result = ImageImporter.execute(&ctx).expect("import should succeed");
+    let result = ImageImporter
+        .execute(&ctx, &mut ())
+        .expect("import should succeed");
 
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     assert_eq!(&cached[..4], b"ATEX");
@@ -168,7 +178,9 @@ fn import_copies_jpg_to_cache() {
         default_settings(),
     );
 
-    let result = ImageImporter.execute(&ctx).expect("import should succeed");
+    let result = ImageImporter
+        .execute(&ctx, &mut ())
+        .expect("import should succeed");
 
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     assert_eq!(&cached[..4], b"ATEX");
@@ -195,7 +207,9 @@ fn import_generates_mip_chain() {
         default_settings(),
     );
 
-    let result = ImageImporter.execute(&ctx).expect("import should succeed");
+    let result = ImageImporter
+        .execute(&ctx, &mut ())
+        .expect("import should succeed");
 
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     assert_eq!(&cached[..4], b"ATEX");
@@ -225,7 +239,9 @@ fn import_respects_disabled_mip_generation() {
         settings("texture", 4_096, "auto", false),
     );
 
-    let result = ImageImporter.execute(&ctx).expect("import should succeed");
+    let result = ImageImporter
+        .execute(&ctx, &mut ())
+        .expect("import should succeed");
 
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     let mip_count = u32::from_le_bytes(cached[20..24].try_into().expect("mip_count slice"));
@@ -252,7 +268,9 @@ fn imported_texture_loads_as_runtime_image() {
         default_settings(),
     );
 
-    let result = ImageImporter.execute(&ctx).expect("import should succeed");
+    let result = ImageImporter
+        .execute(&ctx, &mut ())
+        .expect("import should succeed");
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     let loader = acacia_image::ImageLoader;
     let mut load_ctx = LoadContext::new(asset_id);
@@ -288,7 +306,9 @@ fn import_downscales_oversized_image() {
         settings("texture", 2, "auto", true),
     );
 
-    let result = ImageImporter.execute(&ctx).expect("import should succeed");
+    let result = ImageImporter
+        .execute(&ctx, &mut ())
+        .expect("import should succeed");
 
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     let width = u32::from_le_bytes(cached[8..12].try_into().expect("width slice"));
@@ -317,7 +337,9 @@ fn import_writes_compressed_pixel_format() {
         settings("texture", 4_096, "bc7", true),
     );
 
-    let result = ImageImporter.execute(&ctx).expect("import should succeed");
+    let result = ImageImporter
+        .execute(&ctx, &mut ())
+        .expect("import should succeed");
 
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     let pixel_format = u32::from_le_bytes(cached[16..20].try_into().expect("pixel_format slice"));

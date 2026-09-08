@@ -38,7 +38,11 @@ impl Importer for ShaderImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(ctx.source_path());
         let source_text = fs::read_to_string(source)?;
 

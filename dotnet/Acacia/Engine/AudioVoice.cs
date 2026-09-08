@@ -29,11 +29,14 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     }
 
     /// <summary>Stop this voice, optionally fading out over the given duration in seconds.</summary>
-    public void Stop(float fadeSeconds = 0f)
+    public void Stop(float fadeSeconds = 0f) => Stop(AudioFade.Linear(fadeSeconds));
+
+    public void Stop(AudioFade fade)
     {
-        uint fadeMs = SecondsToMilliseconds(fadeSeconds);
+        AudioGuards.RequireFade(fade, nameof(fade));
+        uint fadeMs = SecondsToMilliseconds(fade.Seconds);
         ThrowIfInvalid();
-        StatusCode status = NativeMethods.acacia_audio_voice_stop(Id.NativeValue, fadeMs);
+        StatusCode status = NativeMethods.acacia_audio_voice_stop(Id.NativeValue, fadeMs, (byte)fade.Shape);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Audio voice stop failed", status));
     }
@@ -66,14 +69,17 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
             AudioGuards.RequireNonNegative(volume, nameof(Volume));
             return volume;
         }
-        set
-        {
-            AudioGuards.RequireNonNegative(value, nameof(value));
-            ThrowIfInvalid();
-            StatusCode status = NativeMethods.acacia_audio_voice_set_volume(Id.NativeValue, value);
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio voice volume change failed", status));
-        }
+        set => FadeVolumeTo(value, AudioFade.Immediate);
+    }
+
+    public void FadeVolumeTo(float volume, AudioFade fade)
+    {
+        AudioGuards.RequireNonNegative(volume, nameof(volume));
+        AudioGuards.RequireFade(fade, nameof(fade));
+        ThrowIfInvalid();
+        StatusCode status = NativeMethods.acacia_audio_voice_set_volume(Id.NativeValue, volume, SecondsToMilliseconds(fade.Seconds), (byte)fade.Shape);
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Audio voice volume change failed", status));
     }
 
     /// <summary>Per-voice pitch multiplier.</summary>
@@ -114,6 +120,18 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio voice pan change failed", status));
         }
+    }
+
+    public unsafe void SetCone(AudioCone? cone)
+    {
+        FfiAudioCone value = cone?.ToNative() ?? default;
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_cone(Id.NativeValue, cone.HasValue ? (IntPtr)(&value) : IntPtr.Zero), "Audio voice cone change failed");
+    }
+
+    public void SetOcclusion(AudioOcclusion occlusion)
+    {
+        occlusion.Validate();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_occlusion(Id.NativeValue, occlusion.Occlusion, occlusion.Obstruction), "Audio voice occlusion change failed");
     }
 
     public bool Equals(AudioVoice other) => Id == other.Id;

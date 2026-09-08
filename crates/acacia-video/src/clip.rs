@@ -1,29 +1,49 @@
 //! Compressed video asset and runtime loader.
 //!
-//! Every clip is probed and decoded through FFmpeg. Video packets remain
-//! compressed until a presented surface asks for frames; audio is decoded once
-//! at clip load because the mixer consumes a shared PCM buffer.
+//! Load, play, and poster all go through the engine's own decoder and read the
+//! container as a byte range, so a clip needs no path and no copy. Inspecting
+//! media the engine cannot play -- probe, validate, the editor's thumbnail --
+//! is `acacia-video-ffmpeg`'s job and is not reachable from here. Video packets
+//! remain compressed until a presented surface asks for frames or samples.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use acacia_core::{Asset, Resource};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::AssetError;
 
-use crate::decode::ffmpeg::{FfmpegDecoder, FfmpegSource};
-use crate::decode::{VideoAudioMetadata, VideoAudioTrack, VideoFrame};
+use crate::decode::budget::DecodeThreads;
+use crate::decode::registry::{DecodeOptions, DecodeRequest, Selection};
+use crate::decode::{
+    default_registry, open_canonical, VideoAudioMetadata, VideoDecoder, VideoFrame,
+};
+use crate::format::{VideoCodec, VideoContainer};
+use crate::source::{MemorySource, VideoSource};
 
 /// Source extensions claimed by the video importer.
 pub const IMPORTABLE_VIDEO_EXTENSIONS: &[&str] = &[
-    "avi", "flv", "m2ts", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "ogv", "webm", "wmv",
-];
-
-/// Runtime loader extensions. GIF remains loadable directly even though the
-/// image importer owns `.gif` project sources.
-pub const VIDEO_LOADER_EXTENSIONS: &[&str] = &[
     "avi", "flv", "gif", "m2ts", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "ogv", "webm", "wmv",
 ];
+
+/// Runtime loader extensions: the containers an engine backend can actually
+/// open, and nothing else.
+///
+/// This is a narrower list than [`IMPORTABLE_VIDEO_EXTENSIONS`] on purpose, and
+/// the two answer different questions. The importer's list is what an author
+/// may hand the editor -- arbitrary media, which import transcodes to the
+/// canonical profile. This one is what a *player* can load, so it names only
+/// what `open_canonical` demuxes: Matroska, WebM, and MP4.
+///
+/// It once carried the importer's whole list, `.gif` included. That claimed
+/// twelve formats the engine has never decoded -- a `.avi` routed here reached
+/// a decoder that refused it, so the extension bought an obscure error in place
+/// of the asset server's own "no loader for this". Animated GIF is now an
+/// importer-owned video source, but no backend decodes the author bytes.
+///
+/// The editor still shows a poster frame for every format FFmpeg reads. That is
+/// `acacia-video-ffmpeg`'s reach rather than the engine's, and asking this list
+/// for it was how one list came to answer both.
+pub const VIDEO_LOADER_EXTENSIONS: &[&str] = &["mkv", "mp4", "webm"];
 
 /// Container metadata obtained without decoding the complete audio payload.
 #[derive(Clone, Debug)]
@@ -33,29 +53,52 @@ pub struct VideoMetadata {
     pub height: u32,
     pub frame_rate: f32,
     pub duration: f64,
-    pub codec: String,
-    pub container: String,
+    pub codec: VideoCodec,
+    pub container: VideoContainer,
     pub audio: Option<VideoAudioMetadata>,
+}
+
+impl VideoMetadata {
+    /// Everything an opened decoder already knows, in one record.
+    ///
+    /// Public because the editor's FFmpeg decoder answers the same trait and
+    /// reports the same metadata, and it lives in another crate: a clip is the
+    /// engine's asset type, while this is what any decoder can say about any
+    /// container -- including one no engine backend would accept.
+    pub fn from_decoder(decoder: &dyn VideoDecoder) -> Self {
+        let (width, height) = decoder.dimensions();
+        Self {
+            frame_count: decoder.frame_count(),
+            width,
+            height,
+            frame_rate: decoder.frame_rate(),
+            duration: decoder.duration(),
+            codec: decoder.codec(),
+            container: decoder.container(),
+            audio: decoder.audio_metadata(),
+        }
+    }
 }
 
 /// Compressed video metadata and shared source backing.
 #[derive(Clone)]
 pub struct VideoClip {
-    source: Arc<FfmpegSource>,
+    /// The compressed bytes, however they are stored. Shared by every
+    /// decoder opened over this clip.
+    source: Arc<dyn VideoSource>,
     /// Exact frame count when the container provides one.
     pub frame_count: Option<usize>,
     pub width: u32,
     pub height: u32,
     pub frame_rate: f32,
     pub duration: f64,
-    /// FFmpeg codec name, such as `av1`, `h264`, `mjpeg`, or `gif`.
-    pub codec: String,
-    /// FFmpeg demuxer name selected for the container.
-    pub container: String,
-    /// Decoded audio shared by every playback of this clip.
-    pub audio: Option<VideoAudioTrack>,
-    /// Audio stream metadata retained separately from the PCM payload.
-    pub audio_metadata: Option<VideoAudioMetadata>,
+    /// The video codec, in the engine's vocabulary rather than a backend's.
+    pub codec: VideoCodec,
+    /// The container the clip's streams are packed in.
+    pub container: VideoContainer,
+    /// The compressed soundtrack's description. Samples stay in `source` and
+    /// are decoded into each playback's fixed streaming voice.
+    audio: Option<VideoAudioMetadata>,
 }
 
 impl Resource for VideoClip {}
@@ -74,22 +117,29 @@ impl std::fmt::Debug for VideoClip {
             .field("container", &self.container)
             .field("frame_count", &self.frame_count)
             .field("audio", &self.audio)
-            .field("audio_metadata", &self.audio_metadata)
             .finish()
     }
 }
 
 impl VideoClip {
-    /// Probe compressed container bytes through FFmpeg.
+    /// Load compressed container bytes through the engine's own decoder.
+    ///
+    /// Nothing here touches the filesystem: the container is read as a byte
+    /// range, which is what lets a clip decode straight out of a packed asset
+    /// archive where it has no path of its own.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, AssetError> {
         if bytes.is_empty() {
             return Err(AssetError::Deserialize("video file is empty".into()));
         }
 
-        let source = FfmpegSource::from_bytes(bytes).map_err(asset_error)?;
-        let decoder = FfmpegDecoder::from_source(source.clone(), cfg!(feature = "audio"))
-            .map_err(asset_error)?;
-        let metadata = metadata_from_decoder(&decoder);
+        let bytes = match crate::artifact::parse_canonical_video_artifact(bytes) {
+            Some(result) => result?,
+            None => bytes,
+        };
+
+        let source: Arc<dyn VideoSource> = MemorySource::new(bytes);
+        let decoder = open_canonical(Arc::clone(&source)).map_err(asset_error)?;
+        let metadata = VideoMetadata::from_decoder(decoder.as_ref());
         Ok(Self {
             source,
             frame_count: metadata.frame_count,
@@ -99,57 +149,31 @@ impl VideoClip {
             duration: metadata.duration,
             codec: metadata.codec,
             container: metadata.container,
-            audio: decoder.audio(),
-            audio_metadata: metadata.audio,
+            audio: metadata.audio,
         })
     }
 
-    /// Validate the container and first video frame without decoding full PCM.
-    pub fn probe(bytes: &[u8]) -> Result<VideoMetadata, AssetError> {
-        if bytes.is_empty() {
-            return Err(AssetError::Deserialize("video file is empty".into()));
+    #[cfg(test)]
+    pub(crate) fn from_test_source(source: Arc<dyn VideoSource>, metadata: VideoMetadata) -> Self {
+        Self {
+            source,
+            frame_count: metadata.frame_count,
+            width: metadata.width,
+            height: metadata.height,
+            frame_rate: metadata.frame_rate,
+            duration: metadata.duration,
+            codec: metadata.codec,
+            container: metadata.container,
+            audio: metadata.audio,
         }
-        let source = FfmpegSource::from_bytes(bytes).map_err(asset_error)?;
-        let decoder = FfmpegDecoder::from_source(source, false).map_err(asset_error)?;
-        Ok(metadata_from_decoder(&decoder))
     }
 
-    /// Probe a filesystem source without copying the complete container.
-    pub fn probe_path(path: &Path) -> Result<VideoMetadata, AssetError> {
-        let source = FfmpegSource::from_path(path).map_err(asset_error)?;
-        let decoder = FfmpegDecoder::from_source(source, false).map_err(asset_error)?;
-        Ok(metadata_from_decoder(&decoder))
-    }
-
-    /// Decode every video packet and the complete audio stream, discarding
-    /// frames after validation. Importers use this before preserving the source.
-    pub fn validate(bytes: &[u8]) -> Result<VideoMetadata, AssetError> {
-        if bytes.is_empty() {
-            return Err(AssetError::Deserialize("video file is empty".into()));
-        }
-        let source = FfmpegSource::from_bytes(bytes).map_err(asset_error)?;
-        validate_source(source)
-    }
-
-    /// Validate a filesystem source without first reading it into a second buffer.
-    pub fn validate_path(path: &Path) -> Result<VideoMetadata, AssetError> {
-        let source = FfmpegSource::from_path(path).map_err(asset_error)?;
-        validate_source(source)
-    }
-
-    /// Decode only the first frame from raw container bytes.
-    pub fn poster_frame_from_bytes(bytes: &[u8]) -> Result<VideoFrame, AssetError> {
-        if bytes.is_empty() {
-            return Err(AssetError::Deserialize("video file is empty".into()));
-        }
-        let source = FfmpegSource::from_bytes(bytes).map_err(asset_error)?;
-        poster_frame_from_source(source)
-    }
-
-    /// Decode only the first frame from a filesystem source without copying it.
-    pub fn poster_frame_from_path(path: &Path) -> Result<VideoFrame, AssetError> {
-        let source = FfmpegSource::from_path(path).map_err(asset_error)?;
-        poster_frame_from_source(source)
+    /// The compressed bytes behind this clip.
+    ///
+    /// Backend-neutral on purpose: this is what a decoder is opened over, and
+    /// what lets the choice of decoder stop being baked into the asset type.
+    pub fn source(&self) -> &Arc<dyn VideoSource> {
+        &self.source
     }
 
     pub fn metadata(&self) -> VideoMetadata {
@@ -161,48 +185,54 @@ impl VideoClip {
             duration: self.duration,
             codec: self.codec.clone(),
             container: self.container.clone(),
-            audio: self.audio_metadata.clone(),
+            audio: self.audio.clone(),
         }
     }
 
     /// Open a video-only stream over this clip's shared compressed source.
-    pub(crate) fn open_decoder(&self) -> Result<FfmpegDecoder, crate::decode::VideoError> {
-        FfmpegDecoder::from_source(self.source.clone(), false)
+    ///
+    /// Returns which backend served it alongside the decoder: the choice is
+    /// per device, so "why is this machine on the software path?" has to be
+    /// answerable from the playback state rather than from a log line.
+    pub(crate) fn open_decoder(
+        &self,
+        threads: DecodeThreads,
+    ) -> Result<(Box<dyn VideoDecoder>, Selection), crate::decode::VideoError> {
+        let request = DecodeRequest::new(
+            self.codec.clone(),
+            self.container.clone(),
+            self.width,
+            self.height,
+        );
+        #[cfg(feature = "audio")]
+        let request = request.with_audio(self.audio.as_ref().map(|audio| audio.codec.clone()));
+        Ok(default_registry()?.open(
+            &request,
+            Arc::clone(&self.source),
+            DecodeOptions {
+                threads,
+                ..DecodeOptions::default()
+            },
+        )?)
+    }
+
+    /// The clip's compressed soundtrack description, or `None` when silent.
+    ///
+    /// Samples are deliberately absent: playback decodes them on its worker
+    /// only as the fixed mixer ring makes room. A caller asking whether sound
+    /// exists or which format it has therefore pays for no PCM allocation.
+    pub fn audio(&self) -> Option<&VideoAudioMetadata> {
+        self.audio.as_ref()
     }
 
     /// Decode the first frame for editor thumbnails and still previews.
+    ///
+    /// One thread, and not on the surface budget: this decodes exactly one
+    /// frame and is thrown away, so it neither needs threads nor competes for
+    /// room with a clip that is playing.
     pub fn poster_frame(&self) -> Option<VideoFrame> {
-        let mut decoder = self.open_decoder().ok()?;
+        let (mut decoder, _) = self.open_decoder(DecodeThreads::default()).ok()?;
         decoder.next_frame().ok().flatten()
-    }
-}
-
-fn validate_source(source: Arc<FfmpegSource>) -> Result<VideoMetadata, AssetError> {
-    let mut decoder = FfmpegDecoder::from_source(source, true).map_err(asset_error)?;
-    let metadata = metadata_from_decoder(&decoder);
-    while decoder.next_frame().map_err(asset_error)?.is_some() {}
-    Ok(metadata)
-}
-
-fn poster_frame_from_source(source: Arc<FfmpegSource>) -> Result<VideoFrame, AssetError> {
-    let mut decoder = FfmpegDecoder::from_source(source, false).map_err(asset_error)?;
-    decoder
-        .next_frame()
-        .map_err(asset_error)?
-        .ok_or_else(|| asset_error(crate::decode::VideoError::Empty))
-}
-
-fn metadata_from_decoder(decoder: &FfmpegDecoder) -> VideoMetadata {
-    let (width, height) = decoder.dimensions();
-    VideoMetadata {
-        frame_count: decoder.frame_count(),
-        width,
-        height,
-        frame_rate: decoder.frame_rate(),
-        duration: decoder.duration(),
-        codec: decoder.codec().to_string(),
-        container: decoder.container().to_string(),
-        audio: decoder.audio_metadata(),
     }
 }
 
@@ -210,7 +240,7 @@ fn asset_error(error: crate::decode::VideoError) -> AssetError {
     AssetError::Deserialize(error.to_string())
 }
 
-/// Runtime loader for FFmpeg-supported video containers.
+/// Runtime loader for the containers the engine can play.
 pub struct VideoClipLoader;
 
 impl AssetLoader for VideoClipLoader {

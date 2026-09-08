@@ -75,18 +75,7 @@
     <Compile Remove="UI/**/*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))">
-    <Compile Remove="Audio.cs" />
-    <Compile Remove="AudioBus.cs" />
-    <Compile Remove="AudioGuards.cs" />
-    <Compile Remove="AudioListener2D.cs" />
-    <Compile Remove="AudioListener3D.cs" />
-    <Compile Remove="AudioMixer.cs" />
-    <Compile Remove="AudioMixerSettings.cs" />
-    <Compile Remove="AudioNativeMethods.cs" />
-    <Compile Remove="AudioSource2D.cs" />
-    <Compile Remove="AudioSource3D.cs" />
-    <Compile Remove="AudioTypes.cs" />
-    <Compile Remove="AudioVoice.cs" />
+    <Compile Remove="Audio*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))">
     <Compile Remove="Animation/AnimationCurve.cs" />
@@ -260,7 +249,9 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO'))">
     <Compile Remove="Video/VideoEvents.cs" />
+    <Compile Remove="Video/VideoPlayback.cs" />
     <Compile Remove="VideoEventNativeMethods.cs" />
+    <Compile Remove="VideoControlNativeMethods.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING'))">
     <Compile Remove="Networking/AcaciaNet*.cs" />

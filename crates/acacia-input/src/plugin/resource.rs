@@ -159,9 +159,38 @@ impl InputResource {
                 .append(&mut self.scratch.synthetic_events);
         }
 
-        // 5. Translate raw events into raw device state
+        // Select the scheme and active maps before sampling button changes,
+        // so both edges of a short click use the same action/context policy.
+        #[cfg(feature = "action-maps")]
+        {
+            let detected_scheme = detect_scheme(&self.scratch.events, &self.action_maps);
+            apply_detected_scheme(detected_scheme, self);
+            self.context_stack
+                .active_maps_into(&mut self.scratch.active_maps_owned);
+        }
+
+        // 5. Preserve ordered button transitions before their final held state
+        // overwrites an earlier edge. Value actions still resolve once per tick.
         for event in &self.scratch.events {
             process_raw_event(event, &mut self.raw_state, &mut self.interner);
+            #[cfg(feature = "action-maps")]
+            if matches!(event.value, ActionValue::Bool(_)) {
+                resolve_bindings_for_map_names(
+                    &self.action_maps,
+                    &self.scratch.active_maps_owned,
+                    &self.raw_state,
+                    &self.interner,
+                    &mut self.intent_log,
+                    &mut self.accessibility,
+                    self.time,
+                    self.frame,
+                    &mut self.prev_values,
+                    &mut self.pending_action_events,
+                    &mut self.interaction_states,
+                    0.0,
+                    true,
+                );
+            }
         }
 
         // Steps 6 to 9 are action resolution: scheme detection, binding
@@ -169,14 +198,7 @@ impl InputResource {
         // without action maps stops at raw device state.
         #[cfg(feature = "action-maps")]
         {
-            // 6. Detect dominant device type and update active scheme if changed
-            let detected_scheme = detect_scheme(&self.scratch.events, &self.action_maps);
-            apply_detected_scheme(detected_scheme, self);
-
-            // 7. Resolve bindings into the intent log
-            self.context_stack
-                .active_maps_into(&mut self.scratch.active_maps_owned);
-
+            // 7. Resolve held buttons, timed interactions and value actions.
             resolve_bindings_for_map_names(
                 &self.action_maps,
                 &self.scratch.active_maps_owned,
@@ -190,6 +212,7 @@ impl InputResource {
                 &mut self.pending_action_events,
                 &mut self.interaction_states,
                 self.tick_rate,
+                false,
             );
 
             if !self.pending_action_events.is_empty() {
@@ -276,6 +299,7 @@ impl InputResource {
             &mut self.pending_action_events,
             &mut self.interaction_states,
             self.tick_rate,
+            false,
         );
 
         for ctx in self.context_stack.iter() {

@@ -64,20 +64,50 @@ public enum AudioAttenuationMode : byte
     Logarithmic = 3,
 }
 
-/// <summary>Linear fade duration.</summary>
+public enum FadeShape : byte
+{
+    Linear,
+    EaseIn,
+    EaseOut,
+    SCurve,
+}
+
+public enum StealingMode : byte
+{
+    Oldest = 0,
+    Quietest = 1,
+    None = 2,
+}
+
+public enum SelectionMode : byte
+{
+    Random = 0,
+    Sequential = 1,
+    Shuffle = 2,
+    RandomNoRepeat = 3,
+}
+
+/// <summary>Fade duration and curve.</summary>
 public readonly record struct AudioFade
 {
     /// <summary>Fade duration in seconds.</summary>
     public float Seconds { get; init; }
+    public FadeShape Shape { get; init; }
 
     public static AudioFade Immediate => default;
 
-    public static AudioFade Linear(float seconds)
+    public static AudioFade Linear(float seconds) => Create(seconds, FadeShape.Linear);
+    public static AudioFade EaseIn(float seconds) => Create(seconds, FadeShape.EaseIn);
+    public static AudioFade EaseOut(float seconds) => Create(seconds, FadeShape.EaseOut);
+    public static AudioFade SCurve(float seconds) => Create(seconds, FadeShape.SCurve);
+
+    private static AudioFade Create(float seconds, FadeShape shape)
     {
-        AudioGuards.RequireFade(new AudioFade { Seconds = seconds }, nameof(seconds));
+        AudioGuards.RequireFade(new AudioFade { Seconds = seconds, Shape = shape }, nameof(seconds));
         return new AudioFade
         {
             Seconds = seconds,
+            Shape = shape,
         };
     }
 }
@@ -122,6 +152,11 @@ public readonly record struct AudioPlayOptions
     public AudioFade? FadeIn { get; init; }
     /// <summary>Spatial attenuation override.</summary>
     public AudioAttenuation? Attenuation { get; init; }
+    public AudioCone? Cone { get; init; }
+    public AudioOcclusion? Occlusion { get; init; }
+    public ulong? StartAtDspSample { get; init; }
+    public Quantization? Quantize { get; init; }
+    public byte? QuantizeBeatMultiple { get; init; }
 }
 
 /// <summary>Options for creating an audio source through <see cref="Audio.Spawn3D"/> or <see cref="Audio.Spawn2D"/>.</summary>
@@ -150,6 +185,9 @@ internal enum FfiAudioPlayOptionFlags : uint
     Priority = 1u << 6,
     FadeIn = 1u << 7,
     Attenuation = 1u << 8,
+    Cone = 1u << 9,
+    Occlusion = 1u << 10,
+    StartSample = 1u << 11,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -164,9 +202,20 @@ internal struct FfiAudioPlayOptions
     public byte LoopEnabled;
     public byte Priority;
     public byte AttenuationMode;
+    public byte FadeInShape;
     public float FadeInSeconds;
     public float AttenuationMinDistance;
     public float AttenuationMaxDistance;
+    public float ConeInnerAngle;
+    public float ConeOuterAngle;
+    public float ConeOuterGain;
+    public float ConeForwardX;
+    public float ConeForwardY;
+    public float ConeForwardZ;
+    public float Occlusion;
+    public float Obstruction;
+    public ulong StartSample;
+
 
     public static FfiAudioPlayOptions From(in AudioPlayOptions options)
     {
@@ -221,6 +270,7 @@ internal struct FfiAudioPlayOptions
         {
             flags |= FfiAudioPlayOptionFlags.FadeIn;
             ffi.FadeInSeconds = fadeIn.Seconds;
+            ffi.FadeInShape = (byte)fadeIn.Shape;
         }
 
         if (options.Attenuation is { } attenuation)
@@ -232,6 +282,30 @@ internal struct FfiAudioPlayOptions
             ffi.AttenuationMode = (byte)attenuation.Mode;
         }
 
+        if (options.Cone is { } cone)
+        {
+            flags |= FfiAudioPlayOptionFlags.Cone;
+            ffi.ConeInnerAngle = cone.InnerAngle;
+            ffi.ConeOuterAngle = cone.OuterAngle;
+            ffi.ConeOuterGain = cone.OuterGain;
+            ffi.ConeForwardX = cone.Forward.X;
+            ffi.ConeForwardY = cone.Forward.Y;
+            ffi.ConeForwardZ = cone.Forward.Z;
+        }
+        if (options.Occlusion is { } occlusion)
+        {
+            flags |= FfiAudioPlayOptionFlags.Occlusion;
+            ffi.Occlusion = occlusion.Occlusion;
+            ffi.Obstruction = occlusion.Obstruction;
+        }
+        ulong? at = options.StartAtDspSample;
+        if (options.Quantize is { } quantization)
+            at = AudioClock.Resolve(quantization, options.QuantizeBeatMultiple ?? 1).Sample;
+        if (at is { } sample)
+        {
+            flags |= FfiAudioPlayOptionFlags.StartSample;
+            ffi.StartSample = sample;
+        }
         ffi.Flags = (uint)flags;
         return ffi;
     }

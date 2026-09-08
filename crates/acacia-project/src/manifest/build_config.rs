@@ -22,8 +22,8 @@
 //!
 //! `[build.features]` is the forward-declared runtime capability trim list for
 //! size gating. This module only parses and validates it; the defaults match
-//! current behavior (everything compiled in), and the build steps that consume
-//! the knobs land with the size-gating wave.
+//! current behavior, and the build steps that consume the knobs land with the
+//! size-gating wave.
 
 use std::collections::BTreeMap;
 
@@ -265,6 +265,15 @@ pub struct BuildFeaturesSection {
     /// drops `hound` from a release build; same failure mode and same
     /// import behaviour as `audio_vorbis`.
     pub audio_wav: bool,
+    pub audio_flac: bool,
+    pub audio_mp3: bool,
+    pub audio_opus: bool,
+    pub audio_qoa: bool,
+    pub audio_convolution: bool,
+    pub audio_hrtf: bool,
+    /// Use the Web AudioWorklet host for web builds. Default `false`. `true`
+    /// requires a nightly build-std release and cross-origin-isolated hosting.
+    pub audio_web_worklet: bool,
     /// Keep the packed-node serialized reference decoder compiled in. Default
     /// unset, which derives the answer from the worlds the build packs: a
     /// project whose content carries no references never links the decoder.
@@ -291,6 +300,13 @@ impl Default for BuildFeaturesSection {
             concurrent_assets: true,
             audio_vorbis: true,
             audio_wav: true,
+            audio_flac: true,
+            audio_mp3: true,
+            audio_opus: true,
+            audio_qoa: true,
+            audio_convolution: true,
+            audio_hrtf: false,
+            audio_web_worklet: false,
             node_references: None,
             tracing_level: TracingLevel::default(),
         }

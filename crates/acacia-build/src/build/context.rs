@@ -285,11 +285,29 @@ pub(super) fn validate_engine_package_target_support(
     packages: &ResolvedEnginePackages,
     role: ImportRole,
 ) -> Result<(), CliError> {
-    if role != ImportRole::Server && packages.contains("acacia-video") && !target.is_native_host() {
-        return Err(CliError::Other(format!(
-            "engine package 'acacia-video' requires target-native system FFmpeg and currently supports native desktop builds only; target '{}' is unsupported on this host",
-            target.package_token()
-        )));
+    if role == ImportRole::Server || !packages.contains("acacia-video") || target.is_native_host() {
+        return Ok(());
     }
-    Ok(())
+    // Measured rather than assumed, and the two cases have different fixes.
+    //
+    // The web one is the engine's: `re_rav1d`, the AV1 decoder every player
+    // carries, does not compile for wasm32 at all -- it imports
+    // `libc::ptrdiff_t`, `intptr_t`, and `uintptr_t`, and `libc` defines none
+    // of the three there. No host produces that build today, so this is not a
+    // gap a runner could fill.
+    //
+    // Every other non-native target fails earlier and elsewhere: in the
+    // decoder's build script, which assembles its sources through `cc` and so
+    // wants a C toolchain for the target. That is a build-host gap rather than
+    // an engine one, and it is why the sentence stops at "unproven" rather than
+    // claiming the target cannot work.
+    let detail = if target == TargetPlatform::Web {
+        "its AV1 decoder does not compile for wasm32"
+    } else {
+        "no non-native build is proven, and the decoder assembles through a C toolchain for the target"
+    };
+    Err(CliError::Other(format!(
+        "engine package 'acacia-video' supports native desktop builds only; target '{}' is unsupported: {detail}",
+        target.package_token()
+    )))
 }

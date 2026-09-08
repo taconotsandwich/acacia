@@ -57,7 +57,12 @@ web-sys = { workspace = true, features = [
     "HtmlElement",
     "KeyboardEvent",
     "PointerEvent",
+    "Performance",
     "Window",
 ] }
 
 [dev-dependencies]
+
+[[test]]
+name = "native_lifecycle"
+harness = false

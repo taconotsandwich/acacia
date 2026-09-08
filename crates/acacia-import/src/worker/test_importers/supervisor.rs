@@ -4,8 +4,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    Importer, ImporterMetadata, ImporterSettingsSchema,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
+    ImportProgressSink, ImportResult, Importer, ImporterMetadata, ImporterSettingsSchema,
 };
 
 use super::{source_metadata, PACKAGE_SUPERVISOR_PROBE};
@@ -16,6 +16,7 @@ enum SupervisorCommand {
     Success,
     Sleep { milliseconds: u64 },
     Barrier { peer: String, delay_millis: u64 },
+    CancelWhenRequested,
     Block,
     Abort,
     AbortAfter { milliseconds: u64 },
@@ -33,6 +34,9 @@ impl SupervisorCommand {
         }
         if command == "block" {
             return Ok(Self::Block);
+        }
+        if command == "cancel" {
+            return Ok(Self::CancelWhenRequested);
         }
         if let Some(milliseconds) = command.strip_prefix("abort-after:") {
             return Ok(Self::AbortAfter {
@@ -82,6 +86,7 @@ impl SupervisorCommand {
             Self::Barrier { peer, delay_millis } => {
                 format!("barrier-{peer}-delay-{delay_millis}-milliseconds")
             }
+            Self::CancelWhenRequested => "cancel-when-requested".to_owned(),
             Self::Block => "block".to_owned(),
             Self::Abort => "abort".to_owned(),
             Self::AbortAfter { milliseconds } => {
@@ -115,7 +120,11 @@ impl Importer for SupervisorProbeImporter {
         Ok(ImportAnalysis::new(command.action_variant())?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         self.settings_schema().validate(request.settings())?;
         match SupervisorCommand::read(request.source_path())? {
             SupervisorCommand::Success => {}
@@ -126,6 +135,16 @@ impl Importer for SupervisorProbeImporter {
             SupervisorCommand::Barrier { peer, delay_millis } => {
                 wait_at_barrier(request.source_path(), &peer)?;
                 std::thread::sleep(Duration::from_millis(delay_millis));
+            }
+            SupervisorCommand::CancelWhenRequested => {
+                write_entered_marker(request.source_path())?;
+                while !progress.is_cancelled() {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                write_cancelled_marker(request.source_path())?;
+                return Err(AssetRegistryError::Import(
+                    "supervisor probe observed cancellation".to_string(),
+                ));
             }
             SupervisorCommand::Block => {
                 write_entered_marker(request.source_path())?;
@@ -162,6 +181,12 @@ impl Importer for SupervisorProbeImporter {
 
 fn write_completed_marker(source_path: &str) -> Result<(), AssetRegistryError> {
     let marker_path = Path::new(source_path).with_extension("completed");
+    fs::write(marker_path, std::process::id().to_string())?;
+    Ok(())
+}
+
+fn write_cancelled_marker(source_path: &str) -> Result<(), AssetRegistryError> {
+    let marker_path = Path::new(source_path).with_extension("cancelled");
     fs::write(marker_path, std::process::id().to_string())?;
     Ok(())
 }

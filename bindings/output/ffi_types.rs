@@ -38,6 +38,31 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioDiagnostics {
+    pub voices_rejected: u64,
+    pub scheduled_rejected: u64,
+    pub commands_dropped: u64,
+    pub callback_overruns: u64,
+    pub stream_starvations: u64,
+    pub stream_underrun_frames: u64,
+    pub reclaim_overflow: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioNotice {
+    pub kind: u32,
+    pub instance: u32,
+    pub index: u32,
+    pub bar: u32,
+    pub beat: f64,
+    pub dsp_sample: u64,
+    pub sample_rate: u32,
+    pub position: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioSource {
     pub bus_id: u32,
     pub volume: f32,
@@ -48,6 +73,49 @@ pub struct FfiAudioSource {
     pub falloff_model: u8,
     pub loop_enabled: u8,
     pub is_playing: u8,
+    pub cone_enabled: u8,
+    pub cone_inner_angle: f32,
+    pub cone_outer_angle: f32,
+    pub cone_outer_gain: f32,
+    pub occlusion: f32,
+    pub obstruction: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioBusInfo {
+    pub id: u32,
+    pub parent: u32,
+    pub vca: u32,
+    pub flags: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioBusMeter {
+    pub channels: u32,
+    pub peak: [f32; 8],
+    pub rms: [f32; 8],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioSidechain {
+    pub threshold_db: f32,
+    pub ratio: f32,
+    pub attack_seconds: f32,
+    pub release_seconds: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioCone {
+    pub inner_angle: f32,
+    pub outer_angle: f32,
+    pub outer_gain: f32,
+    pub forward_x: f32,
+    pub forward_y: f32,
+    pub forward_z: f32,
 }
 
 #[repr(C)]
@@ -771,11 +839,124 @@ pub struct FfiFfiUiCanvas {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoErrorCategory(pub u8);
+
+impl FfiVideoErrorCategory {
+    pub const NONE: Self = Self(0);
+    pub const SOURCE: Self = Self(1);
+    pub const UNSUPPORTED: Self = Self(2);
+    pub const DECODE: Self = Self(3);
+    pub const EMPTY: Self = Self(4);
+    pub const PRESENTATION: Self = Self(5);
+    pub const CAPACITY: Self = Self(6);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoBackend(pub u8);
+
+impl FfiVideoBackend {
+    pub const UNKNOWN: Self = Self(0);
+    pub const AV1_SOFTWARE: Self = Self(1);
+    pub const VULKAN: Self = Self(2);
+    pub const VIDEO_TOOLBOX: Self = Self(3);
+    pub const WEB_CODECS: Self = Self(4);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoReadiness(pub u8);
+
+impl FfiVideoReadiness {
+    pub const LOADING: Self = Self(0);
+    pub const READY: Self = Self(1);
+    pub const FAILED: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoPlaybackState(pub u8);
+
+impl FfiVideoPlaybackState {
+    pub const STOPPED: Self = Self(0);
+    pub const PLAYING: Self = Self(1);
+    pub const PAUSED: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoFit(pub u8);
+
+impl FfiVideoFit {
+    pub const CONTAIN: Self = Self(0);
+    pub const COVER: Self = Self(1);
+    pub const STRETCH: Self = Self(2);
+    pub const NATIVE: Self = Self(3);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiVideoSnapshot {
+    pub surface: u64,
+    pub position: f64,
+    pub duration: f64,
+    pub speed: f32,
+    pub width: u32,
+    pub height: u32,
+    pub generation: u32,
+    pub readiness: FfiVideoReadiness,
+    pub state: FfiVideoPlaybackState,
+    pub looping: u8,
+    pub has_audio: u8,
+    pub surface_stable: u8,
+    pub backend: FfiVideoBackend,
+    pub error_category: FfiVideoErrorCategory,
+    pub error_backend: FfiVideoBackend,
+    pub error_retryable: u8,
+    pub audio_muted: u8,
+    pub audio_enabled: u8,
+    pub audio_priority: u8,
+    pub audio_volume: f32,
+    pub audio_bus: u32,
+    pub fit: FfiVideoFit,
+    pub align_x: f32,
+    pub align_y: f32,
+    pub poster_when_stopped: u8,
+    pub abi_version: u32,
+    pub audio_underrun_frames: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiVideoEventType(pub u8);
+
+impl FfiVideoEventType {
+    pub const STARTED: Self = Self(0);
+    pub const ENDED: Self = Self(1);
+    pub const LOOPED: Self = Self(2);
+    pub const ERROR: Self = Self(3);
+    pub const SOURCE_LOADING: Self = Self(4);
+    pub const SOURCE_REPLACED: Self = Self(5);
+    pub const READY: Self = Self(6);
+    pub const PAUSED: Self = Self(7);
+    pub const STOPPED: Self = Self(8);
+    pub const SEEK_COMPLETED: Self = Self(9);
+    pub const STALLED: Self = Self(10);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiVideoEvent {
     pub entity: u64,
-    pub dom_index: u32,
-    pub event_type: u8,
+    pub surface: u64,
+    pub event_type: FfiVideoEventType,
+    pub error_category: FfiVideoErrorCategory,
+    pub error_backend: FfiVideoBackend,
+    pub error_retryable: u8,
+    pub surface_stable: u8,
+    pub generation: u32,
+    pub abi_version: u32,
 }
 
 #[repr(C)]

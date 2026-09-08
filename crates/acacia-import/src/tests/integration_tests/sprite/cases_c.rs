@@ -36,7 +36,9 @@ fn sibling_normal_settings_populate_stored_sprite_normal_map() {
     )
     .unwrap();
     let ctx = materialized_execute_request(&registry, "image", &analyze_request, &cache);
-    let result = registry.execute("image", &ctx).expect("sprite import");
+    let result = registry
+        .execute("image", &ctx, &mut ())
+        .expect("sprite import");
     let sprite_output = result
         .outputs
         .iter()
@@ -174,8 +176,7 @@ fn editing_registry_settings_triggers_reimport() {
 
 #[test]
 fn registry_routes_acaciadata_to_typed_data_importer() {
-    let registry =
-        crate::test_support::fixture_importer_registry(ImportTarget::default(), &[]);
+    let registry = crate::test_support::fixture_importer_registry(ImportTarget::default(), &[]);
     let importer = registry.resolve(Path::new("walk.acaciadata")).unwrap();
     assert_eq!(importer.metadata().id, "acaciadata");
 }

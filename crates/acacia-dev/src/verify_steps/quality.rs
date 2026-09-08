@@ -8,6 +8,7 @@ pub(crate) fn quality_steps() -> Vec<Step> {
         quality_runtime_clean_warnings_step(),
         quality_editor_warnings_step(),
         quality_machete_step(),
+        quality_copyleft_step(),
         quality_deny_step(),
         quality_coverage_floor_step(),
         quality_mutation_score_step(),
@@ -96,6 +97,21 @@ fn quality_machete_step() -> Step {
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(300))
+}
+
+/// The gate `cargo-deny` cannot be: it reads the dependency graph the player
+/// actually links, and knows which permissively licensed crates bind copyleft
+/// native libraries.
+fn quality_copyleft_step() -> Step {
+    Step::command(
+        "quality.engine-copyleft",
+        "shipped player copyleft gate",
+        "cargo",
+        vec!["run", "-p", "acacia-dev", "--", "copyleft"],
+    )
+    .no_cache()
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_timeout(Duration::from_secs(600))
 }
 
 fn quality_deny_step() -> Step {

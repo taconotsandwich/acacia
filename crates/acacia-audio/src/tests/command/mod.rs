@@ -34,48 +34,38 @@ fn spatial_params_default_attenuation_model() {
 }
 
 #[test]
-fn audio_command_stop_voice_clone() {
+fn audio_command_stop_voice_fields() {
     let cmd = AudioCommand::StopVoice {
         voice_id: VoiceId(1),
-        fade_ms: 200,
+        fade: Fade::linear(0.2),
     };
-    let cloned = cmd.clone();
-    assert!(matches!(
-        cloned,
-        AudioCommand::StopVoice {
-            voice_id: VoiceId(1),
-            fade_ms: 200
-        }
-    ));
+    let AudioCommand::StopVoice { voice_id, fade } = cmd else {
+        panic!("unexpected variant");
+    };
+    assert_eq!(voice_id, VoiceId(1));
+    assert_eq!(fade, Fade::linear(0.2));
 }
 
 #[test]
-fn audio_command_set_bus_volume_clone() {
+fn audio_command_set_bus_volume_fields() {
     let cmd = AudioCommand::SetBusVolume {
-        bus_id: BusId(0),
+        bus: BusId(0),
         volume: 0.8,
-        fade_ms: 50,
+        fade: Fade::ease_out(0.05),
     };
-    let cloned = cmd.clone();
-    if let AudioCommand::SetBusVolume {
-        bus_id,
-        volume,
-        fade_ms,
-    } = cloned
-    {
-        assert_eq!(bus_id, BusId(0));
+    if let AudioCommand::SetBusVolume { bus, volume, fade } = cmd {
+        assert_eq!(bus, BusId(0));
         assert!((volume - 0.8).abs() < f32::EPSILON);
-        assert_eq!(fade_ms, 50);
+        assert_eq!(fade, Fade::ease_out(0.05));
     } else {
         panic!("unexpected variant");
     }
 }
 
 #[test]
-fn audio_command_set_master_volume_clone() {
+fn audio_command_set_master_volume_fields() {
     let cmd = AudioCommand::SetMasterVolume { volume: 0.5 };
-    let cloned = cmd.clone();
-    if let AudioCommand::SetMasterVolume { volume } = cloned {
+    if let AudioCommand::SetMasterVolume { volume } = cmd {
         assert!((volume - 0.5).abs() < f32::EPSILON);
     } else {
         panic!("unexpected variant");
@@ -83,10 +73,9 @@ fn audio_command_set_master_volume_clone() {
 }
 
 #[test]
-fn audio_command_set_speed_of_sound_clone() {
+fn audio_command_set_speed_of_sound_fields() {
     let cmd = AudioCommand::SetSpeedOfSound { speed: 340.0 };
-    let cloned = cmd.clone();
-    if let AudioCommand::SetSpeedOfSound { speed } = cloned {
+    if let AudioCommand::SetSpeedOfSound { speed } = cmd {
         assert!((speed - 340.0).abs() < f32::EPSILON);
     } else {
         panic!("unexpected variant");
@@ -94,20 +83,19 @@ fn audio_command_set_speed_of_sound_clone() {
 }
 
 #[test]
-fn audio_command_set_listener_state_clone() {
+fn audio_command_set_listener_state_fields() {
     let cmd = AudioCommand::SetListenerState {
         position: Vec3::new(1.0, 2.0, 3.0),
         forward: Vec3::new(0.0, 0.0, -1.0),
         up: Vec3::Y,
         velocity: Vec3::ZERO,
     };
-    let cloned = cmd.clone();
     if let AudioCommand::SetListenerState {
         position,
         forward,
         up,
         velocity,
-    } = cloned
+    } = cmd
     {
         assert_eq!(position, Vec3::new(1.0, 2.0, 3.0));
         assert_eq!(forward, Vec3::new(0.0, 0.0, -1.0));
@@ -119,7 +107,7 @@ fn audio_command_set_listener_state_clone() {
 }
 
 #[test]
-fn audio_command_pause_resume_voice_clone() {
+fn audio_command_pause_resume_voice_fields() {
     let pause = AudioCommand::PauseVoice {
         voice_id: VoiceId(5),
     };
@@ -127,13 +115,13 @@ fn audio_command_pause_resume_voice_clone() {
         voice_id: VoiceId(5),
     };
     assert!(matches!(
-        pause.clone(),
+        pause,
         AudioCommand::PauseVoice {
             voice_id: VoiceId(5)
         }
     ));
     assert!(matches!(
-        resume.clone(),
+        resume,
         AudioCommand::ResumeVoice {
             voice_id: VoiceId(5)
         }
@@ -141,13 +129,12 @@ fn audio_command_pause_resume_voice_clone() {
 }
 
 #[test]
-fn audio_command_set_voice_pitch_clone() {
+fn audio_command_set_voice_pitch_fields() {
     let cmd = AudioCommand::SetVoicePitch {
         voice_id: VoiceId(3),
         pitch: 1.5,
     };
-    let cloned = cmd.clone();
-    if let AudioCommand::SetVoicePitch { voice_id, pitch } = cloned {
+    if let AudioCommand::SetVoicePitch { voice_id, pitch } = cmd {
         assert_eq!(voice_id, VoiceId(3));
         assert!((pitch - 1.5).abs() < f32::EPSILON);
     } else {

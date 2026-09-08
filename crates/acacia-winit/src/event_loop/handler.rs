@@ -7,6 +7,9 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             // the one-time setup below has already run. Desktop never re-enters
             // here — `resumed` fires once at launch.
             self.ensure_surface_for(PRIMARY_WINDOW_ID);
+            let work = self.surface_work.entry(PRIMARY_WINDOW_ID).or_default();
+            work.suspended = false;
+            work.reconfigured();
             self.update_window_state(PRIMARY_WINDOW_ID, |state| {
                 state.focused = true;
                 state.resized = true;
@@ -78,6 +81,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         // the no-surface branch of `redraw` runs harmlessly until `resumed`
         // rebuilds it from the same window. Never delivered on desktop.
         self.surfaces.remove(&PRIMARY_WINDOW_ID);
+        self.surface_work
+            .entry(PRIMARY_WINDOW_ID)
+            .or_default()
+            .suspended = true;
         self.update_window_state(PRIMARY_WINDOW_ID, |state| state.focused = false);
     }
 
@@ -100,6 +107,9 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
 
         match event {
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
+                let work = self.surface_work.entry(id).or_default();
+                work.minimized = false;
+                work.reconfigured();
                 #[cfg(target_arch = "wasm32")]
                 let (size, scale_factor) = {
                     let config = self.player_config();
@@ -146,6 +156,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::Resized(_) => {
+                self.surface_work.entry(id).or_default().minimized = true;
                 self.update_window_state(id, |ws| {
                     ws.minimized = true;
                     ws.resized = true;
@@ -185,6 +196,12 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     ws.minimized = false;
                     ws.resized = true;
                 });
+                if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
+                    if let Some(surface) = self.surfaces.get_mut(&id) {
+                        surface.resize(&gpu, size.width.max(1), size.height.max(1));
+                        self.surface_work.entry(id).or_default().reconfigured();
+                    }
+                }
                 self.push_window_event(
                     id,
                     WindowEventKind::Resized {
@@ -207,11 +224,17 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::Focused(focused) => {
+                tracing::trace!(target: "acacia_winit::frame", ?id, focused, "window focus");
                 self.update_window_state(id, |ws| {
                     ws.focused = focused;
                 });
                 self.push_window_event(id, WindowEventKind::Focused(focused));
                 self.apply_text_capture(id);
+            }
+
+            WindowEvent::Occluded(occluded) => {
+                self.surface_work.entry(id).or_default().occluded = occluded;
+                tracing::trace!(target: "acacia_winit::frame", ?id, occluded, "window occlusion");
             }
 
             WindowEvent::KeyboardInput { event, .. } => {
@@ -364,6 +387,17 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AcaciaEvent) {
         match event {
             AcaciaEvent::Redraw => self.redraw(event_loop),
+            #[cfg(not(target_arch = "wasm32"))]
+            AcaciaEvent::SurfaceReady(id) => {
+                if let Some(work) = self.surface_work.get_mut(&id) {
+                    work.waiting = false;
+                    if work.runnable() {
+                        if let Some(window) = self.windows.get(&id) {
+                            window.request_redraw();
+                        }
+                    }
+                }
+            }
             AcaciaEvent::Accessibility(event) => self.on_accessibility_event(event),
         }
     }
@@ -376,33 +410,50 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
 
         #[cfg(not(target_arch = "wasm32"))]
         {
-            if self.primary_window_minimized() {
-                _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
-                return;
+            // A hidden or pending primary surface must not stop simulation.
+            // Native redraw delivery is not guaranteed for minimized windows.
+            if self.native_frame_due() {
+                self.redraw(_event_loop);
             }
 
-            if let Some(target) = self.native_frame_interval() {
-                if let Some(last_frame_start) = self.last_frame_start {
-                    let elapsed = last_frame_start.elapsed();
-                    if elapsed < target {
-                        _event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
-                            Instant::now() + (target - elapsed),
-                        ));
-                        return;
+            for (id, work) in &self.surface_work {
+                if work.runnable() {
+                    if let Some(window) = self.windows.get(id) {
+                        window.request_redraw();
                     }
                 }
-                _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
-            } else {
-                _event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
             }
+            let demand = self.app.world.resource::<FrameDemand>();
+            let timed_work = demand.has_update_work()
+                || (demand.has_render_work()
+                    && self
+                        .surface_work
+                        .values()
+                        .any(|work| work.available() && !work.waiting));
+            let flow = if timed_work {
+                if let Some(target) = self.native_frame_interval() {
+                    winit::event_loop::ControlFlow::WaitUntil(
+                        self.last_frame_start.unwrap_or_else(Instant::now) + target,
+                    )
+                } else {
+                    winit::event_loop::ControlFlow::Poll
+                }
+            } else {
+                winit::event_loop::ControlFlow::Wait
+            };
+            _event_loop.set_control_flow(flow);
+            return;
         }
-        if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
-            window.request_redraw();
-        }
-        if self.has_render_work() {
-            for (id, window) in &self.windows {
-                if *id != PRIMARY_WINDOW_ID {
-                    window.request_redraw();
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
+                window.request_redraw();
+            }
+            if self.has_render_work() {
+                for (id, window) in &self.windows {
+                    if *id != PRIMARY_WINDOW_ID {
+                        window.request_redraw();
+                    }
                 }
             }
         }

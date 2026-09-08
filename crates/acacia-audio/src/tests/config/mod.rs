@@ -35,17 +35,27 @@ fn default_voice_counts() {
 }
 
 #[test]
+fn default_command_queue_capacity_is_4096() {
+    assert_eq!(AudioConfig::default().command_queue_capacity, 4096);
+}
+
+#[test]
 fn serde_round_trip() {
     let config = AudioConfig {
         sample_rate: 44100,
         buffer_size: 256,
         physical_voices: 32,
         virtual_voices: 256,
+        command_queue_capacity: 128,
+        stream_ring_ms: 750,
+        max_stream_voices: 8,
         speed_of_sound: 340.0,
         buses: vec![BusConfig {
             name: "Master".into(),
             volume_db: -3.0,
+            ..BusConfig::default()
         }],
+        ..AudioConfig::default()
     };
     let json = serde_json::to_string(&config).unwrap();
     let deserialized: AudioConfig = serde_json::from_str(&json).unwrap();
@@ -80,6 +90,10 @@ fn settings_reject_invalid_types_ranges_and_unsigned_overflow() {
     reversed_voice_limits.insert("physical_voices".to_string(), Value::Integer(64));
     reversed_voice_limits.insert("virtual_voices".to_string(), Value::Integer(32));
     assert!(AudioConfig::from_value_table(&reversed_voice_limits).is_err());
+
+    let mut zero_command_capacity = Table::new();
+    zero_command_capacity.insert("command_queue_capacity".to_string(), Value::Integer(0));
+    assert!(AudioConfig::from_value_table(&zero_command_capacity).is_err());
 }
 
 #[test]
@@ -100,12 +114,45 @@ volume_db = -2.5
         vec![BusConfig {
             name: "Ambience".to_string(),
             volume_db: -2.5,
+            ..BusConfig::default()
         }]
     );
 
     let serialized = config.to_value_table().unwrap();
     let restored = AudioConfig::from_value_table(&serialized).unwrap();
     assert_eq!(restored.buses, config.buses);
+}
+
+#[test]
+fn settings_round_trip_routing_effects_and_sidechains() {
+    let mut config = AudioConfig::default();
+    config.buses[0].id = Some(42);
+    config.buses[0].vca = Some("Game".into());
+    config.buses[0]
+        .effects
+        .push(crate::dsp::DspEffectConfig::Gain { gain_db: -3.0 });
+    config.buses[0].sidechain = Some(SidechainConfig {
+        key_bus: "Voice".into(),
+        ..Default::default()
+    });
+    config.vcas.push(VcaConfig {
+        name: "Game".into(),
+        volume_db: -6.0,
+    });
+    config.sends.push(SendConfig {
+        source: "SFX".into(),
+        target: "Music".into(),
+        level: 0.2,
+        tap: SendTap::PreFader,
+    });
+    config.master.volume_db = -1.0;
+    let table = config.to_value_table().unwrap();
+    assert_eq!(AudioConfig::from_value_table(&table).unwrap(), config);
+    config.buses[2].sidechain = Some(SidechainConfig {
+        key_bus: "Music".into(),
+        ..Default::default()
+    });
+    assert!(config.to_value_table().is_err());
 }
 
 #[test]

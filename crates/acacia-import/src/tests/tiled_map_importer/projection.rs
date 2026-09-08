@@ -57,7 +57,9 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let result = TiledMapImporter.execute(&ctx).expect("map import succeeds");
+    let result = TiledMapImporter
+        .execute(&ctx, &mut ())
+        .expect("map import succeeds");
 
     let node_output = result
         .outputs

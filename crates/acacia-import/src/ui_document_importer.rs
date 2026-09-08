@@ -47,7 +47,11 @@ impl Importer for UIDocumentImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(ctx.source_path());
         let markup = fs::read_to_string(source).map_err(|error| {
             AssetRegistryError::Import(format!("{}: {error}", source.display()))

@@ -361,7 +361,11 @@ impl Importer for AcaciaDataImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(ctx.source_path());
         match read_acaciadata_type_header(source)?.as_str() {
             "acacia.animation2d.animationclip2d" => self.import_animation_clip_2d(ctx),

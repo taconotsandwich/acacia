@@ -1,65 +1,123 @@
-//! Handing decoded frames to the element that presents them.
-//!
-//! Everything about *where* a frame lands belongs to acacia-ui: the element
-//! carries the dynamic image source its extension attached, paint binds that
-//! source's texture, and the source is retired with the element. All this pump
-//! does is offer each element's newest decoded frame to its own source and let
-//! paint decide whether to take it -- the device it lands on stays paint's,
-//! behind the sink.
-
 use acacia_ecs::World;
 use acacia_ui::UiDocumentStore;
-use acacia_ui_paint::{UiDynamicFrame, UiDynamicFrameSink};
+use acacia_ui_paint::{
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicPlanarFrame,
+};
 
+use super::scratch::UploadedFrame;
+use super::VideoUiScratch;
+use crate::decode::{compose, FramePayload};
 use crate::instance::VideoState;
 
-use super::UiVideoStreams;
-
-/// Offer every element's newest decoded frame to its dynamic image source.
-/// Registered as a frame pump, so paint calls it once per frame during upload.
+/// Offer changed planar frames through paint's single dynamic-source sink.
 pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
-    let resources = world.resources();
-    let (Some(state), Some(streams), Some(store)) = (
-        resources.borrow::<VideoState>(),
-        resources.borrow::<UiVideoStreams>(),
-        resources.borrow::<UiDocumentStore>(),
+    let (Some(state), Some(scratch)) = (
+        world.get_resource::<VideoState>(),
+        world.get_resource::<VideoUiScratch>(),
     ) else {
         return;
     };
-
-    for (&(entity, node), pb) in &state.playbacks {
-        if pb.clip.get().is_none() {
-            continue;
-        }
-        let Some((frame, revision)) = streams.current_with_revision((entity, node)) else {
-            continue;
-        };
-        // The element is the only thing that says where this frame goes. One
-        // that unmounted has no instance and no source, so its last decoded
-        // frame is simply dropped instead of landing on whatever took its
-        // place.
-        let Some(instance) = store.get(entity) else {
-            continue;
-        };
-        if node as usize >= instance.node_count() {
-            continue;
-        }
-        let Some(id) = instance.dynamic_image_at(node) else {
+    let store = world.get_resource::<UiDocumentStore>();
+    let mut uploads = scratch
+        .uploads
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    uploads
+        .frames
+        .retain(|id, _| scratch.showing_picture.contains_key(id));
+    for (id, &source) in &scratch.showing_picture {
+        let Some(presented) = state
+            .sessions
+            .get(id)
+            .and_then(|session| session.presented())
+        else {
             continue;
         };
-        if sink.uploaded_revision(id) == Some(revision) {
+        let Some(snapshot) = state.snapshot(id.token()) else {
+            continue;
+        };
+        let frame = presented.frame;
+        let coded = [frame.width as f32, frame.height as f32];
+        let display = frame.geometry.display_size(coded);
+        let Some(element) = scratch.elements.get(id) else {
+            continue;
+        };
+        let Some(instance) = store.as_deref().and_then(|store| store.get(element.canvas)) else {
+            continue;
+        };
+        let Ok(node) = instance.resolve(element.element) else {
+            continue;
+        };
+        let box_size = instance
+            .layout_rect(node)
+            .map(|layout| [layout.width, layout.height])
+            .unwrap_or(display);
+        let Ok(style) = instance.image_style(element.element) else {
+            continue;
+        };
+        let transform = compose(
+            frame.geometry.sample_transform(coded),
+            state
+                .presentation(id)
+                .image_layout(style)
+                .sample_transform(display, box_size),
+        );
+        let unchanged = uploads.frames.get(id).is_some_and(|last| {
+            last.generation == snapshot.generation
+                && last.source_revision == presented.revision
+                && last.transform == transform
+        });
+        if !unchanged {
+            let revision = match uploads.frames.get(id).filter(|last| {
+                last.generation == snapshot.generation && last.source_revision == presented.revision
+            }) {
+                Some(last) => last.revision,
+                None => {
+                    uploads.next_revision = uploads.next_revision.wrapping_add(1);
+                    uploads.next_revision
+                }
+            };
+            uploads.frames.insert(
+                id.clone(),
+                UploadedFrame {
+                    generation: snapshot.generation,
+                    source_revision: presented.revision,
+                    transform,
+                    revision,
+                },
+            );
+        }
+        let revision = uploads.frames[id].revision;
+        if unchanged && sink.uploaded_revision(source) == Some(revision) {
             continue;
         }
-        if let Err(error) = sink.submit(
-            id,
-            UiDynamicFrame {
-                width: frame.width,
-                height: frame.height,
-                revision,
-                pixels: &frame.rgba,
-            },
-        ) {
-            tracing::warn!(%error, "failed to upload a video frame");
+        let FramePayload::Yuv420Planar(planes) = &frame.payload;
+        let outcome = sink
+            .submit(
+                source,
+                UiDynamicFrame {
+                    width: frame.width,
+                    height: frame.height,
+                    revision,
+                    payload: UiDynamicFramePayload::Yuv420Planar(UiDynamicPlanarFrame {
+                        y: &planes.y,
+                        u: &planes.u,
+                        v: &planes.v,
+                        y_stride: planes.y_stride,
+                        uv_stride: planes.uv_stride,
+                        yuv_conversion_matrix: frame.color.yuv_conversion_matrix(),
+                        gamut_conversion_matrix: frame.color.gamut_conversion_matrix(),
+                        src_transfer_function: frame.color.src_transfer_function(),
+                        sample_transform: transform,
+                    }),
+                },
+            )
+            .map_err(|error| format!("the GPU refused a video frame: {error}"));
+        if outcome.is_err() {
+            uploads.frames.remove(id);
         }
+        uploads
+            .outcomes
+            .push((id.clone(), snapshot.generation, outcome));
     }
 }

@@ -8,6 +8,7 @@ publish = false
 default = ["std"]
 bare = []
 desktop = ["dep:libc"]
+acacia-audio = ["std", "dep:acacia-audio"]
 std = [
     "acacia-app/std",
     "acacia-binary/std",
@@ -20,6 +21,7 @@ std = [
     "tracing/std",
 ]
 dimension-2d = [
+    "acacia-audio?/dimension-2d",
     "acacia-app/dimension-2d",
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
@@ -27,6 +29,7 @@ dimension-2d = [
     "acacia-scripting-core/dimension-2d",
 ]
 dimension-3d = [
+    "acacia-audio?/dimension-3d",
     "acacia-app/dimension-3d",
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
@@ -42,6 +45,7 @@ test-fixtures = [
 ]
 
 [dependencies]
+acacia-audio = { path = "../acacia-audio", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app", default-features = false }
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }

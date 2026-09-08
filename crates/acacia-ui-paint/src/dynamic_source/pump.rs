@@ -67,7 +67,8 @@ pub struct UiDynamicFrameSink<'a> {
 }
 
 impl<'a> UiDynamicFrameSink<'a> {
-    pub(crate) fn new(
+    /// Lend a host's device and image cache to frame producers for this pass.
+    pub fn new(
         gpu: &'a acacia_gpu::GpuDevice,
         pipeline_res: &'a UiPipelineRes,
         sources: &'a UiDynamicImageSources,

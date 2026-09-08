@@ -117,6 +117,10 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-validation",
     "acacia-vfx",
     "acacia-video",
+    "acacia-video-ffmpeg",
+    "acacia-video-fixtures",
+    "acacia-video-videotoolbox",
+    "acacia-video-vulkan",
     "acacia-wgsl-minify",
     "acacia-window",
     "acacia-winit",
@@ -218,6 +222,7 @@ const RUNTIME_GATED_TARGET_FEATURES: &[&str] = &[
     "acacia-tween/ffi",
     "acacia-tween/profiler",
     "acacia-ui-paint/shader-authoring",
+    "acacia-video-fixtures/generator",
     "acacia/acacia-audio",
     "acacia/acacia-input",
     "acacia/acacia-physics2d",
@@ -227,6 +232,8 @@ const RUNTIME_GATED_TARGET_FEATURES: &[&str] = &[
 
 /// Run C's half of the gated-target projection.
 const EDITOR_GATED_TARGET_FEATURES: &[&str] = &[
+    "acacia-editor-runtime/editor-package-acacia-rendering",
+    "acacia-editor-runtime/editor-package-acacia-video",
     "acacia-editor-shell/editor-package-acacia-editor",
     "acacia-editor-shell/editor-package-acacia-rendering",
     "acacia-editor-shell/editor-package-acacia-rendering2d",

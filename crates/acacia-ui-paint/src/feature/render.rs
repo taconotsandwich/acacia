@@ -194,13 +194,19 @@ pub(super) fn render_ui_batches(
                 else {
                     continue;
                 };
-                pass.set_pipeline(batch_pipeline(
-                    pipeline_res,
-                    BatchKind::Image,
-                    depth_test,
-                    depth_attachment,
-                    stencil,
-                ));
+                pass.set_pipeline(if gpu_buffers.is_planar_source(image_source) {
+                    pipeline_res
+                        .planar
+                        .select(depth_test, depth_attachment, stencil)
+                } else {
+                    batch_pipeline(
+                        pipeline_res,
+                        BatchKind::Image,
+                        depth_test,
+                        depth_attachment,
+                        stencil,
+                    )
+                });
                 pass.set_bind_group(0, bg0, &[view_offset]);
                 pass.set_bind_group(1, bg1, &[]);
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);

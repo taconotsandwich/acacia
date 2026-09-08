@@ -9,6 +9,7 @@ use crate::clip::UiClipMaskUniform;
 use crate::instance::UiCompositeUniform;
 
 mod layouts;
+mod planar;
 mod stencil;
 
 pub use stencil::{UiStencilPipelines, UI_STENCIL_FORMAT};
@@ -20,6 +21,7 @@ pub struct UiPipelineRes {
     pub rect_pipeline: acacia_gpu::api::RenderPipeline,
     pub text_pipeline: acacia_gpu::api::RenderPipeline,
     pub shadow_pipeline: acacia_gpu::api::RenderPipeline,
+    pub planar: planar::UiPlanarPipelines,
     pub image_pipeline: acacia_gpu::api::RenderPipeline,
     /// The authored-gradient pipeline. It shares the image pipeline's two
     /// layouts -- a view plus a sampled texture -- because a gradient is also
@@ -463,6 +465,13 @@ impl UiPipelineRes {
             },
         )?;
 
+        let planar = planar::UiPlanarPipelines::new(
+            gpu,
+            shaders,
+            &view_bg_layout,
+            target_format,
+            depth_format,
+        )?;
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("ui_atlas_sampler"),
             mag_filter: acacia_gpu::api::FilterMode::Linear,
@@ -484,6 +493,7 @@ impl UiPipelineRes {
             text_pipeline,
             shadow_pipeline,
             image_pipeline,
+            planar,
             gradient_pipeline,
             rect_depth_pipeline,
             text_depth_pipeline,

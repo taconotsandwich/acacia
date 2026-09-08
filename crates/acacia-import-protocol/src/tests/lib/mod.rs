@@ -75,6 +75,19 @@ fn frames_after_hello_roundtrip_without_negotiation() {
 }
 
 #[test]
+fn a_cancel_frame_roundtrips_with_its_request_id() {
+    let frame = CoordinatorFrame::Cancel { request_id: 37 };
+    let mut encoded = Vec::new();
+
+    write_coordinator_frame(&mut encoded, &frame).unwrap();
+
+    assert_eq!(
+        read_coordinator_frame(&mut encoded.as_slice()).unwrap(),
+        frame
+    );
+}
+
+#[test]
 fn invocation_requires_nonzero_id_and_canonical_importer_id() {
     let request = || {
         ImporterRequest::ValidateSettings(ImportValidateSettingsRequest {
@@ -136,6 +149,19 @@ fn completed_failure_frame_roundtrips_the_canonical_failure() {
         panic!("completed failure frame changed shape");
     };
     assert_eq!(decoded.to_string(), display);
+}
+
+#[test]
+fn progress_frame_roundtrips_with_its_request_id_and_update() {
+    let frame = WorkerFrame::Progress {
+        request_id: 17,
+        update: ImportProgressUpdate::new("transcoding", 12, Some(40)).unwrap(),
+    };
+
+    let mut encoded = Vec::new();
+    write_worker_frame(&mut encoded, &frame).unwrap();
+
+    assert_eq!(read_worker_frame(&mut encoded.as_slice()).unwrap(), frame);
 }
 
 #[test]

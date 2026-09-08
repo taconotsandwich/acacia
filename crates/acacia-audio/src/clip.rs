@@ -3,10 +3,16 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// The format tag an imported clip carries. The discriminants are persisted by
+/// `stream::imported`, so existing values never move.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AudioCodec {
-    Wav,
-    Vorbis,
+    Wav = 0,
+    Vorbis = 1,
+    Opus = 2,
+    Flac = 3,
+    Qoa = 4,
+    Mp3 = 5,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

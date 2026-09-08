@@ -12,7 +12,7 @@
 //! back its own writes before they land.
 //!
 //! This crate owns the sprite renderer domain's `#[no_mangle] extern "C"`
-//! exports. The descriptors for the two handle entry points live beside them in
+//! exports. The handle, color and lifecycle descriptors live beside them in
 //! `api/sprite_renderer.toml`, registered with acacia-bindgen through
 //! `API_SOURCE_DIRS`; the eight flag entry points are declared in the central
 //! `manual_web.toml`, the cross-domain catalog of `skip_csharp` declarations,
@@ -77,9 +77,18 @@ pub(super) fn write_sprite_renderer_sprite(
     }
 }
 
+mod color;
+mod lifecycle;
 mod properties;
 mod sprite;
+mod state;
 
+pub use lifecycle::{acacia_render2d_sprite_renderer_add, acacia_render2d_sprite_renderer_remove};
+use state::{read_sprite_renderer, update_sprite_renderer};
+
+pub use color::{
+    acacia_render2d_sprite_renderer_get_color, acacia_render2d_sprite_renderer_set_color,
+};
 pub use properties::{
     acacia_render2d_sprite_renderer_get_flip_x, acacia_render2d_sprite_renderer_get_flip_y,
     acacia_render2d_sprite_renderer_get_sorting_order, acacia_render2d_sprite_renderer_get_visible,
@@ -93,12 +102,16 @@ pub use sprite::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "render2d",
     exports: [
+        acacia_render2d_sprite_renderer_add,
+        acacia_render2d_sprite_renderer_remove,
+        acacia_render2d_sprite_renderer_get_color,
         acacia_render2d_sprite_renderer_get_flip_x,
         acacia_render2d_sprite_renderer_get_flip_y,
         acacia_render2d_sprite_renderer_get_sorting_order,
         acacia_render2d_sprite_renderer_get_sprite,
         acacia_render2d_sprite_renderer_get_visible,
         acacia_render2d_sprite_renderer_set_flip_x,
+        acacia_render2d_sprite_renderer_set_color,
         acacia_render2d_sprite_renderer_set_flip_y,
         acacia_render2d_sprite_renderer_set_sorting_order,
         acacia_render2d_sprite_renderer_set_sprite,

@@ -2,7 +2,7 @@
 //! the tilemap renderer, plus a shared sampler for atlas binding.
 //!
 //! Bootstrapped lazily by `prepare_tilemap_render_resources_system` during
-//! `EarlyUpdate`, after `acacia-render2d::SpriteRenderResources` — the tilemap
+//! `PreRender`, after `acacia-render2d::SpriteRenderResources` — the tilemap
 //! pipeline's group 0 is that resource's layout, because tilemap draws bind the
 //! sprite renderer's `SpriteViewBuffer` there. Re-creates the pipeline if the
 //! target color format or sample count changes (e.g. MSAA toggle, swapchain
@@ -115,7 +115,7 @@ impl TilemapRenderResources {
     }
 }
 
-/// `EarlyUpdate` system: if `TilemapRenderResources` is missing or stale,
+/// `PreRender` system: if `TilemapRenderResources` is missing or stale,
 /// rebuild it. Idempotent and cheap once the cache is fresh. Prefers the
 /// active render feature target so the tilemap pipeline matches either the
 /// swapchain in standalone 2D or `RenderTargetSettings.ldr_format` when the
@@ -129,8 +129,8 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
     };
     let target_format = tilemap_target_format(world, &settings);
     // Group 0 comes from the sprite renderer, so the tilemap pipeline cannot be
-    // built before it exists. `RenderPlugin2D` registers its own lazy init
-    // first, so this is at most a one-frame wait on startup.
+    // built before it exists. `RenderPlugin2D` registers its own PreRender
+    // initialization first, after the host acquires this frame's drawable.
     let Some(view_bgl) = world
         .get_resource::<SpriteRenderResources>()
         .map(|resources| resources.view_bgl.clone())
@@ -211,7 +211,9 @@ fn tilemap_target_format(
 }
 
 pub(crate) fn register_lazy_init_system(app: &mut App) {
-    app.add_exclusive_system(Phase::EarlyUpdate, prepare_tilemap_render_resources_system);
+    // Window hosts acquire FrameTarget after simulation; preparing during
+    // update would cache the HDR fallback instead of the drawable's format.
+    app.add_exclusive_system(Phase::PreRender, prepare_tilemap_render_resources_system);
 }
 
 #[cfg(test)]

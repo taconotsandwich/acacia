@@ -217,11 +217,8 @@ fn decode_image_preview(project_path: &str, asset_path: &str) -> Option<Image> {
 /// importer-assigned `VideoClip` kind, or an FFmpeg-supported project video
 /// extension before the asset DB has stamped the kind.
 ///
-/// This intentionally differs from the inspector's clip-preview gate on `.gif`:
-/// a `.gif` is owned by the image importer (its kind resolves to `Sprite`, never
-/// `VideoClip`), so the inspector treats it as an image, but `is_image_path`
-/// excludes `.gif`, so admitting it here gives an animated GIF a first-frame
-/// poster thumbnail instead of a bare glyph.
+/// GIF belongs here because the video importer turns author animation into the
+/// canonical clip profile before any runtime decoder sees it.
 pub(crate) fn is_video_asset(kind: &str, path: &str) -> bool {
     if kind == "acacia.video.videoclip" {
         return true;
@@ -233,9 +230,12 @@ pub(crate) fn is_video_asset(kind: &str, path: &str) -> bool {
         .is_some_and(|extension| is_video_extension(&extension))
 }
 
+/// FFmpeg's reach, not the engine's: `VIDEO_LOADER_EXTENSIONS` names the three
+/// containers a *player* can open, and a thumbnail is decoded by
+/// `acacia-video-ffmpeg`, which reads every format the importer accepts.
 #[cfg(feature = "editor-package-acacia-video")]
 fn is_video_extension(extension: &str) -> bool {
-    acacia_video::VIDEO_LOADER_EXTENSIONS.contains(&extension)
+    acacia_video::IMPORTABLE_VIDEO_EXTENSIONS.contains(&extension)
 }
 
 #[cfg(not(feature = "editor-package-acacia-video"))]
@@ -263,14 +263,12 @@ fn is_video_extension(extension: &str) -> bool {
 fn decode_video_poster(project_path: &str, asset_path: &str) -> Option<Image> {
     let source = asset_path.split('#').next().unwrap_or(asset_path);
     let full = project_asset_source_path(project_path, source);
-    let frame = acacia_video::VideoClip::poster_frame_from_path(&full).ok()?;
-    if frame.width == 0
-        || frame.height == 0
-        || frame.rgba.len() != (frame.width as usize) * (frame.height as usize) * 4
-    {
+    let frame = acacia_video_ffmpeg::poster_frame_from_path(&full).ok()?;
+    if frame.width == 0 || frame.height == 0 {
         return None;
     }
-    let poster = image::RgbaImage::from_raw(frame.width, frame.height, frame.rgba.clone())?;
+    let rgba = frame.to_rgba8().ok()?;
+    let poster = image::RgbaImage::from_raw(frame.width, frame.height, rgba)?;
     let thumb = image::DynamicImage::ImageRgba8(poster)
         .thumbnail(THUMB_SIZE, THUMB_SIZE)
         .to_rgba8();

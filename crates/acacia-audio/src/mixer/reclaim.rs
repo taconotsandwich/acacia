@@ -1,0 +1,133 @@
+use std::sync::{Arc, Mutex};
+
+pub(crate) type ReclaimSender = rtrb::Producer<Reclaim>;
+
+#[derive(Clone, Debug)]
+pub(crate) struct ReclaimReceiver(Arc<Mutex<rtrb::Consumer<Reclaim>>>);
+
+impl ReclaimReceiver {
+    pub(crate) fn try_recv(&self) -> Result<Reclaim, rtrb::PopError> {
+        self.0.try_lock().map_err(|_| rtrb::PopError::Empty)?.pop()
+    }
+}
+
+use super::diagnostics::AudioDiagnostics;
+use super::state::ActiveVoice;
+use super::voice_table::MAX_PHYSICAL_VOICES;
+use crate::command::{AudioCommand, SpatialParams};
+
+const RECLAIM_QUEUE_SPARE: usize = 64;
+
+#[derive(Debug)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "retiring a voice must not allocate a box on the callback"
+)]
+pub(crate) enum Reclaim {
+    Voice(ActiveVoice),
+    Command(AudioCommand),
+    Spatial(SpatialParams),
+    Effect(Box<dyn crate::dsp::DspEffect>),
+    Graph(Box<crate::mixer::graph::BusGraph>),
+    StreamConsumer(crate::voice::stream::StreamingVoiceConsumer),
+    RuntimeUpdate(Box<crate::transport::RuntimeUpdate>),
+}
+
+#[derive(Debug)]
+pub(crate) struct Reclaimer {
+    sender: ReclaimSender,
+    pending: Box<[Option<Reclaim>]>,
+    diagnostics: AudioDiagnostics,
+    voice_reserve: usize,
+}
+
+impl Reclaimer {
+    pub(crate) fn new(
+        sender: ReclaimSender,
+        physical_voices: usize,
+        diagnostics: AudioDiagnostics,
+    ) -> Self {
+        let mut pending = Vec::with_capacity(reclaim_capacity(physical_voices));
+        pending.resize_with(reclaim_capacity(physical_voices), || None);
+        Self {
+            sender,
+            pending: pending.into_boxed_slice(),
+            diagnostics,
+            voice_reserve: 2 * physical_voices.clamp(1, MAX_PHYSICAL_VOICES),
+        }
+    }
+
+    pub(crate) fn prepare_command(&mut self) -> bool {
+        self.retry_pending();
+        // Keep room for every active and scheduled voice even if the worker
+        // stops draining. A command can retire at most two additional objects.
+        let available = self.pending.iter().filter(|slot| slot.is_none()).count();
+        if available >= self.voice_reserve + 2 {
+            true
+        } else {
+            self.diagnostics.record_reclaim_overflow();
+            false
+        }
+    }
+
+    pub(crate) fn retry_pending(&mut self) {
+        if self.sender.is_abandoned() {
+            return;
+        }
+        for slot in &mut self.pending {
+            let Some(reclaim) = slot.take() else {
+                continue;
+            };
+            match self.sender.push(reclaim) {
+                Ok(()) => {}
+                Err(rtrb::PushError::Full(reclaim)) => {
+                    *slot = Some(reclaim);
+                    break;
+                }
+            }
+        }
+    }
+
+    pub(crate) fn defer(&mut self, reclaim: Reclaim) {
+        let reclaim = if self.sender.is_abandoned() {
+            reclaim
+        } else {
+            match self.sender.push(reclaim) {
+                Ok(()) => return,
+                Err(rtrb::PushError::Full(reclaim)) => reclaim,
+            }
+        };
+        let slot = self
+            .pending
+            .iter_mut()
+            .find(|slot| slot.is_none())
+            .expect("command admission reserves voice reclamation capacity");
+        *slot = Some(reclaim);
+    }
+}
+
+pub(crate) fn reclaim_channel(physical_voices: usize) -> (ReclaimSender, ReclaimReceiver) {
+    let (sender, receiver) = rtrb::RingBuffer::new(reclaim_capacity(physical_voices));
+    (sender, ReclaimReceiver(Arc::new(Mutex::new(receiver))))
+}
+
+pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
+    let mut drained = 0;
+    while let Ok(reclaim) = receiver.try_recv() {
+        match reclaim {
+            Reclaim::Voice(voice) => drop(voice),
+            Reclaim::Command(command) => drop(command),
+            Reclaim::Spatial(spatial) => drop(spatial),
+            Reclaim::Effect(effect) => drop(effect),
+            Reclaim::Graph(graph) => drop(graph),
+            Reclaim::StreamConsumer(stream) => drop(stream),
+            Reclaim::RuntimeUpdate(update) => drop(update),
+        }
+        drained += 1;
+    }
+    drained
+}
+
+fn reclaim_capacity(physical_voices: usize) -> usize {
+    2 * physical_voices.clamp(1, MAX_PHYSICAL_VOICES) + RECLAIM_QUEUE_SPARE
+}

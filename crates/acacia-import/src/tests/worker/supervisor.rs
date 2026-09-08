@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 
 use acacia_asset::{
     hash_file, AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput,
-    ImportResult, ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings,
+    ImportProgressSink, ImportProgressUpdate, ImportResult, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterRequest, ImporterResponse, ImporterSettings,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{
@@ -15,11 +16,122 @@ use acacia_import_protocol::{
 
 use crate::registry::ImporterRegistry;
 use crate::test_support::fixture_worker_path;
-use crate::worker::{WorkerPoolConfig, WorkerStartupError};
+use crate::worker::test_importers::PACKAGE_PROGRESS_REPORTING;
+use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor};
+use crate::ImportBatchCancellation;
 
 const IMPORTER_ID: &str = "test-supervisor-probe";
 const PACKAGE_ID: &str = "acacia-test-import-supervisor-probe";
 const ENGINE_IDENTITY: &str = "acacia-test-engine";
+const PROGRESS_IMPORTER_ID: &str = "test-progress-reporting";
+
+#[derive(Debug, PartialEq, Eq)]
+enum CoordinatorEvent {
+    Progress(ImportProgressUpdate),
+    Finished,
+}
+
+struct CoordinatorProgressSink<'a> {
+    events: &'a mut Vec<CoordinatorEvent>,
+}
+
+impl ImportProgressSink for CoordinatorProgressSink<'_> {
+    fn report(&mut self, update: ImportProgressUpdate) {
+        self.events.push(CoordinatorEvent::Progress(update));
+    }
+}
+
+struct CancellationSink {
+    cancellation: ImportBatchCancellation,
+}
+
+impl ImportProgressSink for CancellationSink {
+    fn report(&mut self, _update: ImportProgressUpdate) {}
+
+    fn is_cancelled(&self) -> bool {
+        self.cancellation.is_cancelled()
+    }
+}
+
+#[test]
+fn out_of_process_progress_reaches_the_coordinator_in_order_before_completion() {
+    let project = tempfile::tempdir().unwrap();
+    let initialization = WorkerInitialization::new(
+        ENGINE_IDENTITY,
+        ImportTarget::default(),
+        vec![
+            "acacia-core".to_string(),
+            PACKAGE_PROGRESS_REPORTING.to_string(),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let (supervisor, _) = WorkerSupervisor::start(
+        &fixture_worker_path(),
+        &initialization,
+        pool_config(1, Duration::from_secs(5), Duration::from_secs(5)),
+    )
+    .unwrap();
+    let request = progress_request(project.path());
+    let mut events = Vec::new();
+    let response = {
+        let mut progress = CoordinatorProgressSink {
+            events: &mut events,
+        };
+        supervisor.invoke(
+            PROGRESS_IMPORTER_ID,
+            ImporterRequest::Execute(request),
+            &mut progress,
+        )
+    }
+    .unwrap();
+    events.push(CoordinatorEvent::Finished);
+
+    assert!(matches!(response, ImporterResponse::Executed(_)));
+    assert_eq!(
+        events,
+        vec![
+            CoordinatorEvent::Progress(ImportProgressUpdate::new("preparing", 1, Some(2)).unwrap()),
+            CoordinatorEvent::Progress(ImportProgressUpdate::new("writing", 2, Some(2)).unwrap()),
+            CoordinatorEvent::Finished,
+        ]
+    );
+}
+
+#[test]
+fn out_of_process_cancellation_reaches_the_worker_and_stops_the_importer() {
+    let project = tempfile::tempdir().unwrap();
+    let registry = Arc::new(probe_registry(pool_config(
+        1,
+        Duration::from_secs(5),
+        Duration::from_secs(5),
+    )));
+    let probe = probe_request(project.path(), "cancel.supervisor", "cancel");
+    let source = probe.source.clone();
+    let cancellation = ImportBatchCancellation::new();
+    let worker_cancellation = cancellation.clone();
+    let worker_registry = Arc::clone(&registry);
+    let worker = std::thread::spawn(move || {
+        worker_registry.execute(
+            IMPORTER_ID,
+            &probe.request,
+            &mut CancellationSink {
+                cancellation: worker_cancellation,
+            },
+        )
+    });
+
+    wait_for_file(&source.with_extension("entered"));
+    cancellation.cancel();
+    let failure = worker
+        .join()
+        .expect("join cancelled worker invocation")
+        .expect_err("the cooperative importer returns after cancellation");
+
+    assert_eq!(failure.kind(), ImportFailureKind::ImporterRejected);
+    assert!(source.with_extension("cancelled").exists());
+    assert!(!source.with_extension("completed").exists());
+}
 
 #[test]
 fn request_timeout_retires_worker_and_next_request_uses_replacement() {
@@ -32,7 +144,8 @@ fn request_timeout_retires_worker_and_next_request_uses_replacement() {
     let stalled = probe_request(project.path(), "stalled.supervisor", "sleep:5000");
     let stalled_request = stalled.request.clone();
     let worker_registry = Arc::clone(&registry);
-    let active = std::thread::spawn(move || worker_registry.execute(IMPORTER_ID, &stalled_request));
+    let active =
+        std::thread::spawn(move || worker_registry.execute(IMPORTER_ID, &stalled_request, &mut ()));
     let _stalled_pid = wait_for_pid(&stalled.source.with_extension("entered"));
 
     let failure = active.join().unwrap().unwrap_err();
@@ -54,7 +167,9 @@ fn abort_is_attempted_once_and_next_request_uses_replacement() {
     ));
     let abort = probe_request(project.path(), "abort.supervisor", "abort");
 
-    let failure = registry.execute(IMPORTER_ID, &abort.request).unwrap_err();
+    let failure = registry
+        .execute(IMPORTER_ID, &abort.request, &mut ())
+        .unwrap_err();
 
     assert_execution_failure(
         &failure,
@@ -81,11 +196,12 @@ fn max_workers_one_times_out_waiting_for_a_lease() {
     let entered = blocked.source.with_extension("entered");
     let worker_registry = Arc::clone(&registry);
     let blocked_request = blocked.request.clone();
-    let active = std::thread::spawn(move || worker_registry.execute(IMPORTER_ID, &blocked_request));
+    let active =
+        std::thread::spawn(move || worker_registry.execute(IMPORTER_ID, &blocked_request, &mut ()));
     wait_for_file(&entered);
     let waiting = probe_request(project.path(), "waiting.supervisor", "success");
 
-    let waiting_result = registry.execute(IMPORTER_ID, &waiting.request);
+    let waiting_result = registry.execute(IMPORTER_ID, &waiting.request, &mut ());
     let active_result = active.join().unwrap();
 
     let failure = waiting_result.unwrap_err();
@@ -112,14 +228,14 @@ fn max_workers_two_allows_a_second_request_while_one_worker_is_busy() {
     let blocked_request = blocked.request.clone();
     let (finished_tx, finished_rx) = mpsc::sync_channel(1);
     let active = std::thread::spawn(move || {
-        let result = worker_registry.execute(IMPORTER_ID, &blocked_request);
+        let result = worker_registry.execute(IMPORTER_ID, &blocked_request, &mut ());
         finished_tx.send(()).unwrap();
         result
     });
     wait_for_file(&entered);
     let parallel = probe_request(project.path(), "parallel.supervisor", "success");
 
-    let parallel_result = registry.execute(IMPORTER_ID, &parallel.request);
+    let parallel_result = registry.execute(IMPORTER_ID, &parallel.request, &mut ());
     let completed_early = finished_rx.try_recv();
     let active_result = active.join().unwrap();
 
@@ -224,7 +340,7 @@ fn probe_request(project: &Path, source_name: &str, command: &str) -> ProbeReque
     let primary =
         ImportPrimaryInput::new(asset_id, source_key, hash_file(&source).unwrap()).unwrap();
     let action_variant = match command {
-        "success" | "abort" | "block" => command.to_string(),
+        "success" | "abort" | "block" | "cancel" => command.to_string(),
         value => {
             let milliseconds = value.strip_prefix("sleep:").unwrap();
             format!("sleep-{milliseconds}-milliseconds")
@@ -259,8 +375,46 @@ fn probe_request(project: &Path, source_name: &str, command: &str) -> ProbeReque
     ProbeRequest { request, source }
 }
 
+fn progress_request(project: &Path) -> ImportExecuteRequest {
+    let source_name = "sequence.progress";
+    let source = project.join(source_name);
+    std::fs::write(&source, b"fixture").unwrap();
+    let asset_id = AssetId::new();
+    let primary = ImportPrimaryInput::new(
+        asset_id,
+        AssetKey::project(source_name).unwrap(),
+        hash_file(&source).unwrap(),
+    )
+    .unwrap();
+    let importer = ImporterActionIdentity::new(
+        PROGRESS_IMPORTER_ID,
+        "v1",
+        "v1",
+        PACKAGE_PROGRESS_REPORTING,
+        ENGINE_IDENTITY,
+        ImporterImplementation::BuiltIn,
+    )
+    .unwrap();
+    let identity = ImportActionIdentity::new(
+        primary,
+        Vec::new(),
+        Vec::new(),
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+        importer,
+    )
+    .unwrap();
+    ImportExecuteRequest::new(
+        identity,
+        source.to_string_lossy(),
+        project.join("progress-objects").to_string_lossy(),
+        project.to_string_lossy(),
+    )
+    .unwrap()
+}
+
 fn execute_pid(registry: &ImporterRegistry, request: &ImportExecuteRequest) -> u32 {
-    let result = registry.execute(IMPORTER_ID, request).unwrap();
+    let result = registry.execute(IMPORTER_ID, request, &mut ()).unwrap();
     result_pid(&result)
 }
 

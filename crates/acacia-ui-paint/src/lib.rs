@@ -26,8 +26,9 @@ pub use batcher::build_draw_list;
 pub use clip::{ClipId, ClipShape, ClipTree};
 pub use color::srgb_to_linear;
 pub use dynamic_source::{
-    UiDynamicFrame, UiDynamicFramePump, UiDynamicFramePumps, UiDynamicFrameSink,
-    UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId, UiDynamicSourceRefusal,
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePump, UiDynamicFramePumps,
+    UiDynamicFrameSink, UiDynamicImageSources, UiDynamicPlanarFrame, UiDynamicSourceFormat,
+    UiDynamicSourceId, UiDynamicSourceRefusal,
 };
 pub use feature::{
     UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,

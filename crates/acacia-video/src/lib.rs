@@ -1,33 +1,50 @@
 //! Video playback for the Acacia engine.
 //!
-//! FFmpeg demuxes and decodes compressed clips on demand. Decoded RGBA frames
-//! are presented through the dynamic image source each `<video>` element owns;
-//! decoded PCM is routed to the audio mixer when the `audio` feature is
-//! enabled.
+//! Compressed clips are demuxed and decoded on demand. Decoded frames leave
+//! the decoder as planar YUV 4:2:0 and are presented through the dynamic image
+//! source each `<video>` element owns; decoded PCM is routed to the audio mixer
+//! when the `audio` feature is enabled.
 //!
 //! # Capabilities
-//! * **One backend:** FFmpeg handles container probing, metadata, video, audio,
-//!   scaling, resampling, and seeking for every clip.
+//! * **Decoding behind a registry:** backends are probed against the device and
+//!   the first that accepts serves the clip, degrading to one that runs
+//!   everywhere. Which one was chosen, and why the others declined, is
+//!   readable from the stream. The software AV1 decoder is the one that always
+//!   ships, and it is what the others degrade to.
 //! * **Multiple simultaneous videos** — each `<video>` element owns one dynamic
 //!   image source, so each samples its own GPU texture.
 //! * **Full transport:** play / pause / stop / **seek** through
-//!   [`UiVideoStreams`], **loop** and **playback speed** from the element's own
+//!   [`VideoState`], **loop** and **playback speed** from the element's own
 //!   attributes, and time / length / progress / state read back off
 //!   [`VideoState`] (feature `ui`).
 //! * **Audio + A/V sync** (feature `audio`, default on): a clip's PCM is routed
 //!   to the `acacia-audio` mixer and the video frame is locked to the audio
 //!   sample clock so sound and video share one transport clock.
 
+// Audio routing serves the playback session rather than any one presenter,
+// so it follows the `audio` feature alone.
+pub mod artifact;
 #[cfg(feature = "audio")]
 pub(crate) mod audio_route;
+pub mod audio_settings;
+#[cfg(feature = "audio")]
+pub(crate) mod audio_stream;
 #[cfg(feature = "authoring")]
 pub mod authoring;
 pub mod clip;
+pub mod contract;
+pub mod control;
 pub mod decode;
+pub mod error;
 pub mod events;
+pub mod filesystem;
+pub mod format;
 pub mod instance;
 pub mod plugin;
-#[cfg(feature = "ui")]
+pub mod presentation;
+pub mod session;
+pub mod snapshot;
+pub mod source;
 pub mod stream;
 #[cfg(feature = "ui")]
 pub mod ui;
@@ -37,17 +54,84 @@ pub use authoring::{
     video_authoring_fragment, VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION,
     VIDEO_RUNTIME_EXTENSION,
 };
+#[cfg(test)]
+#[path = "tests/test_allocation/mod.rs"]
+mod test_allocation;
+
+pub use artifact::{
+    canonical_video_artifact_header_v1, encode_canonical_video_artifact_v1,
+    parse_canonical_video_artifact, CANONICAL_VIDEO_ARTIFACT_MAGIC, CANONICAL_VIDEO_ARTIFACT_V1,
+};
+pub use audio_settings::VideoAudioSettings;
 pub use clip::{
     VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
 };
-pub use decode::ffmpeg::FfmpegDecoder;
-pub use decode::{VideoAudioMetadata, VideoAudioTrack, VideoError, VideoFrame};
-pub use events::{VideoEvent, VideoEventKind};
-pub use instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
+pub use control::VideoSurface;
+pub use decode::registry::{
+    BackendId, BackendPolicy, BackendRegistry, DeclineReason, Declined, DecodeBackend,
+    DecodeOptions, DecodeRequest, Selection, SelectionError, Unsupported,
+    VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1,
+};
+pub use decode::{
+    default_registry, install_backends, AudioTrack, ColorMatrix, ColorPrimaries, ColorRange,
+    CropRect, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload, FrameTimeline,
+    InterruptFlag, Packet, Placed, PlaneError, Rotation, SeekLanding, TransferFunction,
+    VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, VideoTrack, Yuv420Planes,
+};
+pub use error::{PlaybackError, VideoErrorCategory};
+pub use events::{
+    VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_V1,
+};
+pub use filesystem::{FilesystemSources, VideoFilesystemSettings};
+pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
+pub use instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
 pub use plugin::VideoPlugin;
-
-#[cfg(feature = "ui")]
+pub use presentation::{VideoFit, VideoPresentation};
+pub use session::clock::{ClockSource, ClockStep, Motion, PlaybackClock};
+#[cfg(feature = "audio")]
+pub use session::AudioRoute;
+pub use session::{
+    AudioTick, PlaybackSession, PlaybackState, PresentedFrame, Readiness, SessionUpdate,
+};
+pub use snapshot::VideoSnapshot;
+pub use source::{FileSource, MemorySource, VideoSource};
 pub use stream::StreamState;
 
+/// Version accepted before video ABI records are written or interpreted.
+pub const VIDEO_MANAGED_ABI_V1: u32 = 1;
+
+/// The media contract moves as one version, and this is where that is stated.
+///
+/// Six surfaces are versioned: the managed ABI structures, the event
+/// discriminants, the backend capability identifiers, the canonical
+/// transcoded artifact, the importer's transcode profile, and `VideoClip`
+/// metadata. Five carry a constant; `VideoClip` metadata carries none because
+/// it is read back out of the artifact rather than stored beside it, so the
+/// artifact's version is its version. The importer's profile is asserted where
+/// it is used, in `acacia-import`, because the crate that produces artifacts
+/// depends on this one rather than the other way round.
+///
+/// The four constants reachable from here are held equal rather than allowed
+/// to drift independently. A player reads events, capabilities, and artifacts
+/// through one ABI handshake, so four numbers it could compare separately
+/// would be four chances to accept three quarters of a contract.
+const _: () = {
+    assert!(VIDEO_EVENT_DISCRIMINANTS_V1 == VIDEO_MANAGED_ABI_V1);
+    assert!(VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1 == VIDEO_MANAGED_ABI_V1);
+    assert!(CANONICAL_VIDEO_ARTIFACT_V1 == VIDEO_MANAGED_ABI_V1);
+};
+
 #[cfg(feature = "ui")]
-pub use ui::{video_ui_bind_pump, UiVideoStreams, VideoCommand, VideoUiExtension};
+pub use ui::{video_ui_bind_pump, VideoUiExtension};
+
+#[cfg(all(
+    test,
+    feature = "ui",
+    feature = "audio",
+    any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "linux", target_arch = "x86_64", target_env = "gnu")
+    )
+))]
+#[path = "tests/packed_lifecycle/mod.rs"]
+mod packed_lifecycle;

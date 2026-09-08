@@ -16,6 +16,14 @@ public class AudioMixerSettings : AcaciaData
     /// <summary>Maximum number of tracked voices, including those virtualized when exceeding physical voice count.</summary>
     public int virtual_voices = 512;
 
+    public int command_queue_capacity = 4096;
+
+    public int stream_ring_ms = 1500;
+
+    public int max_stream_voices = 16;
+
+    public AudioSpatializer spatializer = AudioSpatializer.Panning;
+
     /// <summary>Speed of sound in meters per second for spatial calculations.</summary>
     public float speed_of_sound = 343.0f;
 }

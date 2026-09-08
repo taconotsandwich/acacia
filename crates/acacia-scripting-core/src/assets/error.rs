@@ -21,6 +21,8 @@ pub enum AssetOpError {
     HandleReleased,
     /// The catalog has no entry for this asset id.
     AssetIdNotFound(AssetId),
+    /// The catalog has no entry for this key.
+    AssetKeyNotFound(String),
     /// The asset has fewer dependencies than the requested index.
     InvalidDependencyIndex,
     /// Fewer assets depend on this one than the requested index.
@@ -44,6 +46,7 @@ impl std::fmt::Display for AssetOpError {
                 write!(f, "asset handle is released or reference count overflowed")
             }
             AssetOpError::AssetIdNotFound(id) => write!(f, "asset id not found: {id}"),
+            AssetOpError::AssetKeyNotFound(key) => write!(f, "asset key not found: {key}"),
             AssetOpError::InvalidDependencyIndex => write!(f, "invalid dependency index"),
             AssetOpError::InvalidDependentIndex => write!(f, "invalid dependent index"),
             AssetOpError::InvalidGroupErrorIndex => write!(f, "invalid group error index"),

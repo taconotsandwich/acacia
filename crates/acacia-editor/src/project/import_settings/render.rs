@@ -27,7 +27,7 @@ fn render_schema(
     settings: &ImporterSettings,
 ) -> Result<Vec<InspectorField>, String> {
     let mut rows = Vec::new();
-    for (key, field) in schema.fields() {
+    for (key, field) in schema.editable_fields() {
         let value = settings
             .get(key)
             .or_else(|| field.setting_type().optional_default())

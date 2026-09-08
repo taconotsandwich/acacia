@@ -2,14 +2,182 @@ use super::*;
 
 #[test]
 fn audio_state_construction() {
-    let (tx, _rx) = crossbeam_channel::unbounded();
-    let state = AudioState {
-        command_tx: tx,
-        voice_pool: VoicePool::new(64),
-        tracked_audio_sources: HashMap::new(),
-    };
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(config.command_queue_capacity);
+    let state = AudioState::new(tx, &config);
     assert_eq!(state.voice_pool.virtual_count(), 0);
     assert!(state.tracked_audio_sources.is_empty());
+}
+
+#[test]
+fn try_send_returns_original_command_when_queue_is_full() {
+    let config = AudioConfig::default();
+    let (tx, _rx) = crossbeam_channel::bounded(1);
+    let state = AudioState::new(tx, &config);
+    state
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
+        .unwrap();
+
+    let returned = state
+        .try_send(AudioCommand::SetSpeedOfSound { speed: 320.0 })
+        .expect_err("the second command should be returned when the queue is full");
+
+    let AudioCommand::SetSpeedOfSound { speed } = returned else {
+        panic!("the returned command should be the rejected SetSpeedOfSound command");
+    };
+    assert!((speed - 320.0).abs() < f32::EPSILON);
+    assert_eq!(state.diagnostics().commands_dropped, 1);
+}
+
+#[test]
+fn retired_runtime_generation_rejects_commands_without_filling_the_queue() {
+    let config = AudioConfig::default();
+    let runtime_control = AudioRuntimeControl::new();
+    let generation = runtime_control.begin_generation();
+    let (command_tx, command_rx) = crate::transport::runtime_channel(1);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let state = AudioState::from_runtime(
+        command_tx,
+        Arc::new(DspClock::new(config.sample_rate)),
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        runtime_control.clone(),
+        generation,
+        true,
+        &config,
+    );
+    runtime_control.retire(generation);
+
+    let returned = state
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
+        .expect_err("a retired runtime must reject new commands");
+
+    assert!(matches!(
+        returned,
+        AudioCommand::SetMasterVolume { volume: 0.5 }
+    ));
+    assert!(command_rx.is_empty());
+    assert_eq!(state.diagnostics().commands_dropped, 1);
+}
+
+#[test]
+fn request_stop_all_reports_whether_the_runtime_was_fenced() {
+    let config = AudioConfig::default();
+    let (direct_tx, _direct_rx) = crossbeam_channel::bounded(1);
+    assert!(!AudioState::new(direct_tx, &config).request_stop_all());
+
+    let runtime_control = AudioRuntimeControl::new();
+    let generation = runtime_control.begin_generation();
+    let (runtime_tx, _runtime_rx) = crate::transport::runtime_channel(1);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let state = AudioState::from_runtime(
+        runtime_tx,
+        Arc::new(DspClock::new(config.sample_rate)),
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        runtime_control.clone(),
+        generation,
+        true,
+        &config,
+    );
+
+    assert!(state.request_stop_all());
+    assert_ne!(runtime_control.current_generation(), generation);
+}
+
+#[test]
+fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
+    let config = AudioConfig::default();
+    let (old_tx, _old_rx) = crossbeam_channel::bounded(config.command_queue_capacity);
+    let mut state = AudioState::new(old_tx, &config);
+    let clip = crate::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
+    let voice_id = state.play(&clip, &PlayOptions::default()).unwrap();
+    state.tracked_audio_sources.insert(
+        AudioSourceKey {
+            entity: Entity::new(1, 0),
+            domain: AudioSourceDomain::Source3D,
+        },
+        vec![voice_id],
+    );
+    state.master_volume = 0.25;
+    state.speed_of_sound = 300.0;
+
+    let replacement_config = AudioConfig {
+        physical_voices: 4,
+        virtual_voices: 7,
+        speed_of_sound: 330.0,
+        ..AudioConfig::default()
+    };
+    let (new_tx, _new_rx) = crate::transport::runtime_channel(1);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(replacement_config.physical_voices as usize);
+    let runtime_control = AudioRuntimeControl::new();
+    let runtime_generation = runtime_control.begin_generation();
+    state.replace_runtime(
+        new_tx,
+        Arc::new(DspClock::new(replacement_config.sample_rate)),
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        runtime_control,
+        runtime_generation,
+        true,
+        &replacement_config,
+    );
+
+    assert!(state.voice_pool.virtual_voices.is_empty());
+    assert_eq!(state.voice_pool.max_physical, 4);
+    assert_eq!(state.voice_pool.max_virtual_voices, 7);
+    assert!(state.tracked_audio_sources.is_empty());
+    assert_eq!(state.master_volume(), 1.0);
+    assert_eq!(state.speed_of_sound(), 330.0);
+}
+
+#[test]
+fn play_rejects_a_buffer_with_a_partial_interleaved_frame() {
+    let config = AudioConfig::default();
+    let (tx, rx) = crossbeam_channel::bounded(1);
+    let mut state = AudioState::new(tx, &config);
+    let clip = crate::AudioClip::buffered(std::sync::Arc::from([0.0, 0.0, 0.0]), 48_000, 2, 1, 0.0);
+
+    let error = state.play(&clip, &PlayOptions::default()).unwrap_err();
+
+    assert!(matches!(error, crate::AudioError::InvalidClipMetadata));
+    assert!(rx.is_empty());
+    assert_eq!(state.diagnostics().voices_rejected, 1);
+}
+
+#[test]
+fn queue_full_play_restores_the_voice_selected_for_eviction() {
+    let config = AudioConfig {
+        physical_voices: 1,
+        virtual_voices: 1,
+        command_queue_capacity: 1,
+        ..AudioConfig::default()
+    };
+    let (tx, rx) = crossbeam_channel::bounded(1);
+    let mut state = AudioState::new(tx, &config);
+    let clip = crate::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
+    let low_priority = PlayOptions {
+        priority: 10,
+        ..PlayOptions::default()
+    };
+    let original = state.play(&clip, &low_priority).expect("first voice");
+    rx.try_recv().expect("drain the first play command");
+    state.voice_pool.physical_slots.push(original);
+    state
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
+        .expect("fill the queue");
+    let high_priority = PlayOptions {
+        priority: 20,
+        ..PlayOptions::default()
+    };
+
+    let error = state.play(&clip, &high_priority).unwrap_err();
+
+    assert!(matches!(error, crate::AudioError::CommandQueueFull));
+    assert_eq!(state.voice_pool.virtual_voices.len(), 1);
+    assert_eq!(state.voice_pool.virtual_voices[0].id, original);
+    assert_eq!(state.voice_pool.virtual_voices[0].priority, 10);
+    assert_eq!(state.voice_pool.physical_slots, vec![original]);
 }
 
 #[test]

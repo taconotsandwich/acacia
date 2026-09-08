@@ -1,0 +1,144 @@
+use std::sync::{
+    atomic::{AtomicU64, Ordering},
+    Arc,
+};
+
+mod timeline;
+pub(crate) use timeline::MarkerWriter;
+use timeline::PlaybackTimeline;
+pub(crate) use timeline::RenderProgress;
+pub use timeline::VoiceMarker;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum PlaybackState {
+    Pending,
+    Scheduled,
+    Playing,
+    Paused,
+    Stopping,
+    Finished,
+    Stopped,
+    Rejected,
+    Evicted,
+}
+
+impl PlaybackState {
+    pub fn is_terminal(self) -> bool {
+        matches!(
+            self,
+            Self::Finished | Self::Stopped | Self::Rejected | Self::Evicted
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VoiceStatus {
+    pub state: PlaybackState,
+    pub dsp_sample: u64,
+}
+
+#[derive(Clone)]
+pub struct VoiceMonitor(Arc<MonitorData>);
+
+struct MonitorData {
+    status: AtomicU64,
+    timeline: PlaybackTimeline,
+}
+
+impl Default for VoiceMonitor {
+    fn default() -> Self {
+        Self::new(&[], 48_000, 0.0, 0.0)
+    }
+}
+
+impl std::fmt::Debug for VoiceMonitor {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.read().fmt(f)
+    }
+}
+
+impl PartialEq for VoiceMonitor {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl VoiceMonitor {
+    pub(crate) fn new(markers: &[f32], rate: u32, start: f64, offset: f64) -> Self {
+        Self(Arc::new(MonitorData {
+            status: AtomicU64::new(0),
+            timeline: PlaybackTimeline::new(markers, rate, start, offset),
+        }))
+    }
+
+    pub fn position_seconds(&self) -> f64 {
+        self.0.timeline.position()
+    }
+    pub fn played_seconds(&self) -> f64 {
+        self.0.timeline.played()
+    }
+    pub fn sustaining(&self) -> bool {
+        self.0.timeline.sustaining()
+    }
+    pub fn poll_marker(&self) -> Option<VoiceMarker> {
+        self.0.timeline.poll_marker()
+    }
+    pub fn dropped_markers(&self) -> u64 {
+        self.0.timeline.dropped()
+    }
+
+    pub(crate) fn take_marker_writer(&self) -> Option<MarkerWriter> {
+        self.0.timeline.take_marker_writer()
+    }
+
+    pub(crate) fn record_progress(
+        &self,
+        progress: RenderProgress,
+        writer: Option<&mut MarkerWriter>,
+    ) {
+        self.0.timeline.record(progress, writer);
+    }
+
+    pub fn read(&self) -> VoiceStatus {
+        let packed = self.0.status.load(Ordering::Acquire);
+        let state = match packed & 15 {
+            0 => PlaybackState::Pending,
+            1 => PlaybackState::Scheduled,
+            2 => PlaybackState::Playing,
+            3 => PlaybackState::Paused,
+            4 => PlaybackState::Stopping,
+            5 => PlaybackState::Finished,
+            6 => PlaybackState::Stopped,
+            7 => PlaybackState::Rejected,
+            _ => PlaybackState::Evicted,
+        };
+        VoiceStatus {
+            state,
+            dsp_sample: packed >> 4,
+        }
+    }
+
+    pub(crate) fn update(&self, state: PlaybackState, sample: u64) {
+        let next = (sample.min(u64::MAX >> 4) << 4) | state as u64;
+        let mut current = self.0.status.load(Ordering::Acquire);
+        loop {
+            let old_state = current & 15;
+            if old_state >= PlaybackState::Finished as u64 || old_state == state as u64 {
+                return;
+            }
+            match self
+                .0
+                .status
+                .compare_exchange(current, next, Ordering::AcqRel, Ordering::Acquire)
+            {
+                Ok(_) => return,
+                Err(observed) => current = observed,
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/voice/monitor.rs"]
+mod tests;

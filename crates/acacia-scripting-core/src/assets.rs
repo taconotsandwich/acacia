@@ -25,7 +25,7 @@ mod registry;
 
 pub use catalog::{
     add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
-    resident_count, type_name_for_id, unload_label,
+    id_for_key, resident_count, type_name_for_id, unload_label,
 };
 pub use error::AssetOpError;
 pub use group::{

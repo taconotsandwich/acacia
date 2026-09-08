@@ -1,0 +1,430 @@
+use super::*;
+
+use std::time::{Duration, Instant};
+
+use acacia_audio::{
+    audio_has_error, AudioClock, AudioConfig, AudioPlugin, AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
+};
+
+const REQUESTED_OUTPUT_RATE: u32 = AUDIO_OUTPUT_PROBE_SAMPLE_RATE;
+const VIDEO_AUDIO_RATE: u32 = 48_000;
+const MAX_DRIFT_SECONDS: f64 = 0.025;
+const RATE_MISMATCH_DURATION: Duration = Duration::from_secs(30);
+const MINIMUM_RATE_MISMATCH_CURSOR_DURATION: Duration = Duration::from_secs(29);
+const PAUSED_OBSERVATION_DURATION: Duration = Duration::from_millis(250);
+const RESUMED_OBSERVATION_DURATION: Duration = Duration::from_secs(1);
+const MULTI_MINUTE_WALL_DURATION: Duration = Duration::from_secs(125);
+const MINIMUM_LOOPED_CURSOR_DURATION: Duration = Duration::from_secs(120);
+const CURSOR_STABLE_DURATION: Duration = Duration::from_millis(50);
+const POLL_INTERVAL: Duration = Duration::from_millis(2);
+
+struct DevicePlayback {
+    app: acacia_app::App,
+    entity: acacia_core::Entity,
+    path: std::path::PathBuf,
+}
+
+impl DevicePlayback {
+    fn new(tag: &str) -> Self {
+        let path = write_temp_video(tag);
+        let markup = format!(
+            "<Panel><Video id=\"clip\" src=\"{}\" autoplay=\"true\" loop=\"true\"/></Panel>",
+            path.to_string_lossy()
+        );
+        let (mut app, entity) = audio_world(&markup);
+        app.world.resource_mut::<AudioConfig>().sample_rate = REQUESTED_OUTPUT_RATE;
+        app.add_plugin(AudioPlugin);
+        wait_for_voice(&mut app);
+
+        let output_rate = app.world.resource::<AudioClock>().0.sample_rate();
+        assert_eq!(
+            output_rate, REQUESTED_OUTPUT_RATE,
+            "the device did not open at the requested mismatch rate"
+        );
+        assert_ne!(
+            output_rate, VIDEO_AUDIO_RATE,
+            "the mismatch test requires distinct voice and device rates"
+        );
+
+        let mut playback = Self { app, entity, path };
+        wait_for_cursor_advance(&mut playback.app);
+        playback
+    }
+}
+
+impl Drop for DevicePlayback {
+    fn drop(&mut self) {
+        settings(&mut self.app, self.entity).stop();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            acacia_ui::ui_extension_system(&mut self.app.world);
+            let released = {
+                let state = self.app.world.resource::<VideoState>();
+                state.sessions.values().next().is_none_or(|session| {
+                    session.audio.voice.is_none() && session.audio.retired_streams.is_empty()
+                })
+            };
+            if released || Instant::now() >= deadline {
+                break;
+            }
+            std::thread::sleep(POLL_INTERVAL);
+        }
+        std::fs::remove_file(&self.path).ok();
+    }
+}
+
+#[derive(Clone, Copy)]
+struct CursorObservation {
+    generation: u64,
+    consumed_frames: u64,
+    underrun_frames: u64,
+    absolute_audio_seconds: f64,
+    drift_seconds: f64,
+}
+
+fn cursor_observation(world: &World) -> Option<CursorObservation> {
+    let state = world.resource::<VideoState>();
+    let session = state.sessions.values().next()?;
+    let stream = session.audio.stream.as_ref()?;
+    let cursor = stream.cursor()?;
+    if !stream.is_primed() || cursor.generation != stream.generation() {
+        return None;
+    }
+
+    let sample_rate = stream.sample_rate().max(1);
+    let absolute_audio_seconds =
+        session.audio.start_position + cursor.consumed_frames as f64 / f64::from(sample_rate);
+    let duration = session.duration();
+    let audio_position = absolute_audio_seconds.rem_euclid(duration);
+    let video_position = session.position();
+    let direct = (audio_position - video_position).abs();
+    let drift_seconds = direct.min((duration - direct).abs());
+
+    Some(CursorObservation {
+        generation: cursor.generation,
+        consumed_frames: cursor.consumed_frames,
+        underrun_frames: session.audio_underrun_frames(),
+        absolute_audio_seconds,
+        drift_seconds,
+    })
+}
+
+fn observe_after_tick(app: &mut acacia_app::App) -> Option<CursorObservation> {
+    acacia_ui::ui_extension_system(&mut app.world);
+    cursor_observation(&app.world)
+}
+
+fn wait_for_cursor_advance(app: &mut acacia_app::App) -> CursorObservation {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut initial = None;
+    loop {
+        if let Some(observation) = observe_after_tick(app) {
+            let first = initial.get_or_insert(observation.consumed_frames);
+            if observation.consumed_frames > *first {
+                return observation;
+            }
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the real mixer voice cursor did not advance"
+        );
+        std::thread::sleep(POLL_INTERVAL);
+    }
+}
+
+fn wait_for_stable_cursor(app: &mut acacia_app::App) -> CursorObservation {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut last = cursor_observation(&app.world).expect("an active mixer voice cursor");
+    let mut stable_since = Instant::now();
+    loop {
+        if let Some(observation) = observe_after_tick(app) {
+            if observation.generation != last.generation
+                || observation.consumed_frames != last.consumed_frames
+            {
+                last = observation;
+                stable_since = Instant::now();
+            } else if stable_since.elapsed() >= CURSOR_STABLE_DURATION {
+                return observation;
+            }
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the mixer voice cursor did not settle after pause"
+        );
+        std::thread::sleep(POLL_INTERVAL);
+    }
+}
+
+fn observe_drift_for(
+    app: &mut acacia_app::App,
+    duration: Duration,
+    case: &str,
+) -> (f64, CursorObservation, CursorObservation, usize) {
+    let first = wait_for_cursor_advance(app);
+    let deadline = Instant::now() + duration;
+    let mut last = first;
+    let mut maximum = 0.0_f64;
+    let mut observations = 0_usize;
+
+    while Instant::now() < deadline {
+        if let Some(observation) = observe_after_tick(app) {
+            maximum = maximum.max(observation.drift_seconds);
+            last = observation;
+            observations += 1;
+        }
+        std::thread::sleep(POLL_INTERVAL);
+    }
+
+    assert!(observations > 0, "{case} made no drift observations");
+    assert!(
+        last.absolute_audio_seconds > first.absolute_audio_seconds,
+        "{case} did not advance the real mixer voice cursor"
+    );
+    println!(
+        "{case}: maximum observed drift {:.3} ms over {:.3} s (threshold {:.3} ms, {observations} observations, {} source-frame underruns)",
+        maximum * 1_000.0,
+        duration.as_secs_f64(),
+        MAX_DRIFT_SECONDS * 1_000.0,
+        last.underrun_frames.saturating_sub(first.underrun_frames)
+    );
+    assert!(
+        maximum <= MAX_DRIFT_SECONDS,
+        "{case} maximum observed drift was {:.3} ms over {:.3} s, above the {:.3} ms threshold",
+        maximum * 1_000.0,
+        duration.as_secs_f64(),
+        MAX_DRIFT_SECONDS * 1_000.0
+    );
+    assert!(
+        !audio_has_error(),
+        "the audio device reported a stream error"
+    );
+
+    (maximum, first, last, observations)
+}
+
+#[test]
+#[ignore = "requires the audio-output-device capability"]
+fn output_sample_rate_mismatch_tracks_mixer_voice_cursor() {
+    let mut playback = DevicePlayback::new("device-rate-mismatch");
+    let (_, first, last, _) = observe_drift_for(
+        &mut playback.app,
+        RATE_MISMATCH_DURATION,
+        "output sample-rate mismatch",
+    );
+    let cursor_duration = last.absolute_audio_seconds - first.absolute_audio_seconds;
+    let underrun_frames = last.underrun_frames.saturating_sub(first.underrun_frames);
+
+    println!(
+        "output sample-rate mismatch: voice rate {VIDEO_AUDIO_RATE} Hz, device rate {REQUESTED_OUTPUT_RATE} Hz, consumed {} source frames over {cursor_duration:.3} s (minimum {:.3} s), {underrun_frames} source-frame underruns",
+        last.consumed_frames.saturating_sub(first.consumed_frames),
+        MINIMUM_RATE_MISMATCH_CURSOR_DURATION.as_secs_f64()
+    );
+    assert!(
+        cursor_duration >= MINIMUM_RATE_MISMATCH_CURSOR_DURATION.as_secs_f64(),
+        "output sample-rate mismatch cursor advanced only {cursor_duration:.3} s, below the {:.3} s minimum",
+        MINIMUM_RATE_MISMATCH_CURSOR_DURATION.as_secs_f64()
+    );
+}
+
+#[test]
+#[ignore = "requires the audio-output-device capability"]
+fn pause_resume_holds_and_continues_mixer_voice_cursor() {
+    let mut playback = DevicePlayback::new("device-pause-resume");
+    settings(&mut playback.app, playback.entity).pause();
+    acacia_ui::ui_extension_system(&mut playback.app.world);
+    let held = wait_for_stable_cursor(&mut playback.app);
+
+    let deadline = Instant::now() + PAUSED_OBSERVATION_DURATION;
+    let mut maximum_paused_movement = 0_u64;
+    let mut maximum_drift = held.drift_seconds;
+    let mut observations = 0_usize;
+    while Instant::now() < deadline {
+        if let Some(observation) = observe_after_tick(&mut playback.app) {
+            assert_eq!(
+                observation.generation, held.generation,
+                "pause changed the mixer cursor generation"
+            );
+            maximum_paused_movement = maximum_paused_movement.max(
+                observation
+                    .consumed_frames
+                    .saturating_sub(held.consumed_frames),
+            );
+            maximum_drift = maximum_drift.max(observation.drift_seconds);
+            observations += 1;
+        }
+        std::thread::sleep(POLL_INTERVAL);
+    }
+    assert!(observations > 0, "pause made no cursor observations");
+    let maximum_paused_movement_seconds =
+        maximum_paused_movement as f64 / f64::from(VIDEO_AUDIO_RATE);
+    println!(
+        "pause and resume: maximum paused cursor movement {:.3} ms over {:.3} s (threshold {:.3} ms)",
+        maximum_paused_movement_seconds * 1_000.0,
+        PAUSED_OBSERVATION_DURATION.as_secs_f64(),
+        1_000.0 / f64::from(VIDEO_AUDIO_RATE)
+    );
+    assert!(
+        maximum_paused_movement <= 1,
+        "paused cursor moved {maximum_paused_movement} frames ({:.3} ms), above the one-frame threshold",
+        maximum_paused_movement_seconds * 1_000.0
+    );
+
+    settings(&mut playback.app, playback.entity).play();
+    acacia_ui::ui_extension_system(&mut playback.app.world);
+    let resume_deadline = Instant::now() + Duration::from_secs(5);
+    let resumed = loop {
+        if let Some(observation) = observe_after_tick(&mut playback.app) {
+            if observation.consumed_frames > held.consumed_frames {
+                break observation;
+            }
+        }
+        assert!(
+            Instant::now() < resume_deadline,
+            "the mixer voice cursor did not continue after resume"
+        );
+        std::thread::sleep(POLL_INTERVAL);
+    };
+    assert_eq!(
+        resumed.generation, held.generation,
+        "resume changed the mixer cursor generation"
+    );
+    assert!(
+        resumed.consumed_frames > held.consumed_frames,
+        "the mixer cursor did not continue after resume"
+    );
+    let resume_jump = resumed.absolute_audio_seconds - held.absolute_audio_seconds;
+    println!(
+        "pause and resume: first observed resume advance {:.3} ms (threshold {:.3} ms)",
+        resume_jump * 1_000.0,
+        MAX_DRIFT_SECONDS * 1_000.0
+    );
+    assert!(
+        resume_jump <= MAX_DRIFT_SECONDS,
+        "resume jumped {:.3} ms, above the {:.3} ms threshold",
+        resume_jump * 1_000.0,
+        MAX_DRIFT_SECONDS * 1_000.0
+    );
+
+    let (resumed_drift, _, _, resumed_observations) = observe_drift_for(
+        &mut playback.app,
+        RESUMED_OBSERVATION_DURATION,
+        "pause and resume",
+    );
+    maximum_drift = maximum_drift.max(resumed_drift);
+    assert!(resumed_observations > 0);
+    println!(
+        "pause and resume: maximum observed drift {:.3} ms (threshold {:.3} ms)",
+        maximum_drift * 1_000.0,
+        MAX_DRIFT_SECONDS * 1_000.0
+    );
+    assert!(
+        maximum_drift <= MAX_DRIFT_SECONDS,
+        "pause and resume maximum observed drift was {:.3} ms, above the {:.3} ms threshold",
+        maximum_drift * 1_000.0,
+        MAX_DRIFT_SECONDS * 1_000.0
+    );
+}
+
+#[test]
+#[ignore = "requires the audio-output-device capability"]
+fn repeated_seek_lands_video_on_mixer_voice_cursor() {
+    const SEEK_COUNT: usize = 24;
+
+    let mut playback = DevicePlayback::new("device-repeated-seek");
+    let mut maximum_drift = 0.0_f64;
+    let mut maximum_landing_advance = 0.0_f64;
+    let mut observations = 0_usize;
+
+    for index in 0..SEEK_COUNT {
+        let target = 0.01 + ((index * 37) % 170) as f64 / 1_000.0;
+        let previous_generation = playback
+            .app
+            .world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .and_then(|session| session.audio.stream.as_ref())
+            .expect("audio stream")
+            .generation();
+        settings(&mut playback.app, playback.entity).seek(target);
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let landed = loop {
+            if let Some(observation) = observe_after_tick(&mut playback.app) {
+                if observation.generation != previous_generation && observation.consumed_frames > 0
+                {
+                    break observation;
+                }
+            }
+            assert!(
+                Instant::now() < deadline,
+                "seek {index} did not prime and advance a new cursor generation"
+            );
+            std::thread::sleep(POLL_INTERVAL);
+        };
+
+        let landing_advance = landed.absolute_audio_seconds - target;
+        maximum_landing_advance = maximum_landing_advance.max(landing_advance);
+        maximum_drift = maximum_drift.max(landed.drift_seconds);
+        observations += 1;
+        assert!(
+            landed.drift_seconds <= MAX_DRIFT_SECONDS,
+            "seek {index} landed video and cursor {:.3} ms apart, above the {:.3} ms threshold",
+            landed.drift_seconds * 1_000.0,
+            MAX_DRIFT_SECONDS * 1_000.0
+        );
+        assert!(
+            landing_advance <= MAX_DRIFT_SECONDS,
+            "seek {index} was first observed {:.3} ms after its target, above the {:.3} ms threshold",
+            landing_advance * 1_000.0,
+            MAX_DRIFT_SECONDS * 1_000.0
+        );
+    }
+
+    assert_eq!(observations, SEEK_COUNT, "not every seek was observed");
+    println!(
+        "repeated seek: maximum observed drift {:.3} ms across {SEEK_COUNT} playing seeks (threshold {:.3} ms); maximum first-observed advance {:.3} ms",
+        maximum_drift * 1_000.0,
+        MAX_DRIFT_SECONDS * 1_000.0,
+        maximum_landing_advance * 1_000.0
+    );
+    assert!(
+        !audio_has_error(),
+        "the audio device reported a stream error"
+    );
+}
+
+#[test]
+#[ignore = "requires the audio-output-device capability"]
+fn multi_minute_looping_tracks_mixer_voice_cursor_without_accumulating_drift() {
+    let mut playback = DevicePlayback::new("device-multi-minute-loop");
+    let (_, first, last, observations) = observe_drift_for(
+        &mut playback.app,
+        MULTI_MINUTE_WALL_DURATION,
+        "multi-minute looping",
+    );
+    let cursor_duration = last.absolute_audio_seconds - first.absolute_audio_seconds;
+    let clip_duration = playback
+        .app
+        .world
+        .resource::<VideoState>()
+        .sessions
+        .values()
+        .next()
+        .expect("session")
+        .duration();
+    let loops = cursor_duration / clip_duration;
+
+    println!(
+        "multi-minute looping: cursor advanced {:.3} s across {:.1} loops in {observations} observations (minimum {:.3} s)",
+        cursor_duration,
+        loops,
+        MINIMUM_LOOPED_CURSOR_DURATION.as_secs_f64()
+    );
+    assert!(
+        cursor_duration >= MINIMUM_LOOPED_CURSOR_DURATION.as_secs_f64(),
+        "multi-minute loop cursor advanced only {cursor_duration:.3} s, below the {:.3} s minimum",
+        MINIMUM_LOOPED_CURSOR_DURATION.as_secs_f64()
+    );
+}

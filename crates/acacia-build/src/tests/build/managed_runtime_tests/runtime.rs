@@ -2,6 +2,9 @@
 fn step4_compile_runtime_uses_expected_cargo_targets() {
     for target in [
         TargetPlatform::Linux,
+        TargetPlatform::SteamOS,
+        TargetPlatform::Fedora,
+        TargetPlatform::Ubuntu,
         TargetPlatform::Windows,
         TargetPlatform::MacOS,
     ] {
@@ -12,6 +15,14 @@ fn step4_compile_runtime_uses_expected_cargo_targets() {
         runtime_cargo_target_args(TargetPlatform::Android).unwrap(),
         vec!["--lib"]
     );
+    assert_eq!(
+        runtime_cargo_target_args(TargetPlatform::Web).unwrap(),
+        vec!["--lib"]
+    );
+    assert!(matches!(
+        runtime_cargo_target_args(TargetPlatform::Bare),
+        Err(CliError::BareHostPending)
+    ));
     // iOS builds only the staticlib via `cargo rustc --crate-type staticlib`,
     // suppressing the unused cdylib whose link fails on the statically-linked
     // managed entry points (see runtime_cargo_target_args).
@@ -105,6 +116,11 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         "concurrent-registry".to_string(),
         "audio-vorbis".to_string(),
         "audio-wav".to_string(),
+        "audio-flac".to_string(),
+        "audio-mp3".to_string(),
+        "audio-opus".to_string(),
+        "audio-qoa".to_string(),
+        "audio-convolution".to_string(),
     ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
@@ -339,6 +355,57 @@ fn audio_wav_knob_strips_the_feature_from_release_builds_only() {
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "audio-wav"));
+}
+
+#[test]
+fn audio_codecs_and_convolution_can_be_removed_from_release_builds() {
+    let features = BuildFeaturesSection {
+        audio_flac: false, audio_mp3: false, audio_opus: false, audio_qoa: false, audio_convolution: false,
+        ..Default::default()
+    };
+    let release = build_features_cargo_features(&features, BuildProfile::Release);
+    let dev = build_features_cargo_features(&features, BuildProfile::Dev);
+    let defaults = build_features_cargo_features(&BuildFeaturesSection::default(), BuildProfile::Release);
+    for feature in ["audio-flac", "audio-mp3", "audio-opus", "audio-qoa", "audio-convolution"] {
+        assert!(!release.iter().any(|f| f == feature));
+        assert!(dev.iter().any(|f| f == feature));
+        assert!(defaults.iter().any(|f| f == feature));
+    }
+}
+
+#[test]
+fn audio_hrtf_is_an_explicit_opt_in_for_all_profiles() {
+    let enabled = BuildFeaturesSection { audio_hrtf: true, ..Default::default() };
+    for profile in [BuildProfile::Dev, BuildProfile::Release] {
+        assert!(build_features_cargo_features(&enabled, profile).iter().any(|feature| feature == "audio-hrtf"));
+        assert!(!build_features_cargo_features(&BuildFeaturesSection::default(), profile).iter().any(|feature| feature == "audio-hrtf"));
+    }
+}
+
+#[test]
+fn audio_web_worklet_knob_adds_the_feature_for_web_only() {
+    let enabled = BuildFeaturesSection {
+        audio_web_worklet: true,
+        ..BuildFeaturesSection::default()
+    };
+    assert_eq!(
+        audio_web_worklet_cargo_feature(&enabled, TargetPlatform::Web),
+        Some("audio-web-worklet")
+    );
+
+    let disabled = BuildFeaturesSection::default();
+    assert_eq!(
+        audio_web_worklet_cargo_feature(&disabled, TargetPlatform::Web),
+        None
+    );
+
+    for target in [
+        TargetPlatform::Linux,
+        TargetPlatform::Windows,
+        TargetPlatform::MacOS,
+    ] {
+        assert_eq!(audio_web_worklet_cargo_feature(&enabled, target), None);
+    }
 }
 
 #[test]

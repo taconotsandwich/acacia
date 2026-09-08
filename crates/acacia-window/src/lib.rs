@@ -12,9 +12,8 @@ mod text;
 pub use accessibility::{
     WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityActions,
     WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityOrientation,
-    WindowAccessibilityRequest, WindowAccessibilityRole, WindowAccessibilityTree,
-    WindowAccessibilityTableInfo,
-    WindowAccessibilityUpdate, WindowAccessibilityValue,
+    WindowAccessibilityRequest, WindowAccessibilityRole, WindowAccessibilityTableInfo,
+    WindowAccessibilityTree, WindowAccessibilityUpdate, WindowAccessibilityValue,
 };
 pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
 pub use cursor::WindowCursorIcon;
@@ -231,6 +230,10 @@ pub struct WindowState {
     pub scale_factor: f64,
     pub focused: bool,
     pub minimized: bool,
+    /// Seconds the oldest outstanding render request has waited for a frame
+    /// to be submitted for presentation. Zero when idle or just presented;
+    /// this is not a display scan-out timestamp or an OS overview detector.
+    pub presentation_wait_seconds: f64,
     pub close_requested: bool,
     pub resized: bool,
     pub fullscreen: FullscreenMode,
@@ -270,6 +273,7 @@ impl Default for WindowState {
             scale_factor: 1.0,
             focused: true,
             minimized: false,
+            presentation_wait_seconds: 0.0,
             close_requested: false,
             resized: false,
             fullscreen: FullscreenMode::Windowed,
@@ -304,6 +308,7 @@ impl WindowState {
             scale_factor: 1.0,
             focused: true,
             minimized: false,
+            presentation_wait_seconds: 0.0,
             close_requested: false,
             resized: false,
             fullscreen: descriptor.fullscreen,

@@ -1,0 +1,68 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OcclusionParams {
+    pub occlusion: f32,
+    pub obstruction: f32,
+}
+
+impl OcclusionParams {
+    pub fn validate(self) -> Result<(), crate::AudioError> {
+        let params = self;
+        if [params.occlusion, params.obstruction]
+            .into_iter()
+            .all(|v| v.is_finite() && (0.0..=1.0).contains(&v))
+        {
+            Ok(())
+        } else {
+            Err(crate::AudioError::InvalidParameter {
+                name: "occlusion",
+                reason: "occlusion and obstruction must be finite and in 0..=1",
+            })
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct OcclusionFilter {
+    history: [f32; 8],
+    coefficient: f32,
+    gain: f32,
+}
+
+impl OcclusionFilter {
+    pub fn configure(&mut self, params: OcclusionParams, sample_rate: u32) {
+        let amount = |value: f32| {
+            if value.is_finite() {
+                value.clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        };
+        let occlusion = amount(params.occlusion);
+        let obstruction = amount(params.obstruction);
+        let cutoff = (22000.0 - 21500.0 * occlusion).min(22000.0 - 20000.0 * obstruction);
+        self.coefficient = if occlusion == 0.0 && obstruction == 0.0 {
+            0.0
+        } else {
+            (-std::f32::consts::TAU * cutoff.min(sample_rate as f32 * 0.49)
+                / sample_rate.max(1) as f32)
+                .exp()
+        };
+        self.gain = (1.0 - 0.65 * occlusion) * (1.0 - 0.4 * obstruction);
+    }
+
+    pub fn process(&mut self, input: f32, channel: usize) -> f32 {
+        let input = if input.is_finite() { input } else { 0.0 };
+        let Some(history) = self.history.get_mut(channel) else {
+            return input * self.gain;
+        };
+        *history = input + self.coefficient * (*history - input);
+        *history * self.gain
+    }
+
+    pub fn reset(&mut self) {
+        self.history.fill(0.0);
+    }
+}

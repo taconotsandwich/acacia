@@ -18,6 +18,9 @@ plan *args:
 inspect *args:
     @cargo run --quiet -p acacia-dev -- inspect "$@"
 
+external-texture:
+    @cargo run --quiet -p acacia-dev -- external-texture
+
 # Collect Rust and C# coverage; --help lists scope and report options.
 coverage *args:
     @cargo run --quiet -p acacia-dev -- coverage "$@"

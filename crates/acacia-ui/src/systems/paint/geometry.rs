@@ -31,7 +31,7 @@ pub(super) struct SelectedRun {
 #[derive(Clone, Copy, Default)]
 pub(super) enum ReplacedImage<'a> {
     /// The surface a package attached to this element.
-    Dynamic(UiDynamicSourceId),
+    Package(&'a UiImageSource, Option<UiImagePlacement>),
     /// The catalog image key an `<img>` element names.
     Asset(&'a str),
     /// The element presents no pixels of its own.
@@ -123,7 +123,7 @@ pub(super) fn emit_node_geometry_with_opacity(
     // are fitted the same way, so a video and a photograph letterbox alike
     // rather than one stretching because it arrived down a different path.
     let replaced_source = match replaced {
-        ReplacedImage::Dynamic(id) => Some(UiImageSource::Dynamic(id)),
+        ReplacedImage::Package(source, _) => Some(source.clone()),
         ReplacedImage::Asset(key) if !key.is_empty() => Some(UiImageSource::Asset(key.to_owned())),
         ReplacedImage::Asset(_) | ReplacedImage::None => None,
     };
@@ -131,7 +131,10 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.images.push(UiImageInstance {
             source,
             instance: image_quad(layout, opacity),
-            placement: UiImagePlacement::Object(ui_object_image_layout(style)),
+            placement: match replaced {
+                ReplacedImage::Package(_, Some(placement)) => placement,
+                _ => UiImagePlacement::Object(ui_object_image_layout(style)),
+            },
             sampler,
         });
     }

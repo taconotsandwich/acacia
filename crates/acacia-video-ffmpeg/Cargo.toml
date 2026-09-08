@@ -1,0 +1,39 @@
+[package]
+name = "acacia-video-ffmpeg"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# The asset vocabulary and the decode traits this backend implements. Default
+# features off: nothing here presents or plays, so the UI and audio halves of
+# the engine crate are not wanted.
+acacia-video = { path = "../acacia-video", default-features = false }
+
+# Names the spooled temporary file a path-only demuxer needs.
+uuid.workspace = true
+
+# Demux, decode, scale, and resample for arbitrary author media. Native builds
+# discover the system FFmpeg libraries (libav*, libsw*) through pkg-config.
+#
+# This crate is the only place in the workspace that links FFmpeg, and only the
+# editor and the importer depend on it. That is the whole point of it existing:
+# a shipped game carries no copyleft native library and no patent question, and
+# `quality.engine-copyleft` is what checks that rather than trusting it.
+ffmpeg-next = { version = "9", default-features = false, features = [
+    "codec",
+    "format",
+    "software-resampling",
+    "software-scaling",
+] }
+
+[dev-dependencies]
+# A place to write transcoded artifacts that cleans itself up. The transcoder
+# writes a container, and a container is written to a path -- the muxer takes
+# nothing else, the same constraint the demuxer has.
+tempfile.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# Reads the test executable's dynamic symbol table to keep the engine's
+# vendored AV1 decoder from interposing on FFmpeg's system libdav1d.
+goblin = "=0.10.7"

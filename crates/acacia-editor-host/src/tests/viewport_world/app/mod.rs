@@ -156,12 +156,6 @@ fn editor_viewport_installs_video_ui_and_orders_overlays() {
             .is_some(),
         "World View must install video playback state"
     );
-    assert!(
-        app.world
-            .get_resource::<acacia_video::UiVideoStreams>()
-            .is_some(),
-        "World View must install UI video stream state"
-    );
 
     let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();

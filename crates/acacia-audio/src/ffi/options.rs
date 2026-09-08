@@ -1,4 +1,4 @@
-use crate::{AttenuationModel, AudioSourceSettings, BusId};
+use crate::{Attenuation, AttenuationModel, AudioSourceSettings, Fade, PlayOptions};
 
 const PLAY_OPT_BUS: u32 = 1 << 0;
 const PLAY_OPT_VOLUME: u32 = 1 << 1;
@@ -9,6 +9,9 @@ const PLAY_OPT_LOOP: u32 = 1 << 5;
 const PLAY_OPT_PRIORITY: u32 = 1 << 6;
 const PLAY_OPT_FADE_IN: u32 = 1 << 7;
 const PLAY_OPT_ATTENUATION: u32 = 1 << 8;
+const PLAY_OPT_CONE: u32 = 1 << 9;
+const PLAY_OPT_OCCLUSION: u32 = 1 << 10;
+const PLAY_OPT_START_SAMPLE: u32 = 1 << 11;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -22,66 +25,42 @@ pub struct FfiAudioPlayOptions {
     pub loop_enabled: u8,
     pub priority: u8,
     pub attenuation_mode: u8,
+    pub fade_in_shape: u8,
     pub fade_in_seconds: f32,
     pub attenuation_min_distance: f32,
     pub attenuation_max_distance: f32,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct ResolvedAudioPlayOptions {
-    pub(super) bus: BusId,
-    pub(super) volume: f32,
-    pub(super) pitch: f32,
-    pub(super) pan: f32,
-    pub(super) looping: bool,
-    pub(super) priority: u8,
-    pub(super) start_seconds: f32,
-    pub(super) fade_in_seconds: f32,
-    pub(super) attenuation: Option<ResolvedAttenuation>,
-}
-
-#[derive(Clone, Debug)]
-pub(super) struct ResolvedAttenuation {
-    pub(super) min_distance: f32,
-    pub(super) max_distance: f32,
-    pub(super) model: AttenuationModel,
-}
-
-impl Default for ResolvedAudioPlayOptions {
-    fn default() -> Self {
-        Self {
-            bus: BusId(0),
-            volume: 1.0,
-            pitch: 1.0,
-            pan: 0.0,
-            looping: false,
-            priority: 128,
-            start_seconds: 0.0,
-            fade_in_seconds: 0.0,
-            attenuation: None,
-        }
-    }
+    pub cone_inner_angle: f32,
+    pub cone_outer_angle: f32,
+    pub cone_outer_gain: f32,
+    pub cone_forward_x: f32,
+    pub cone_forward_y: f32,
+    pub cone_forward_z: f32,
+    pub occlusion: f32,
+    pub obstruction: f32,
+    pub start_sample: u64,
 }
 
 pub(crate) unsafe fn resolve_play_options(
     options: *const FfiAudioPlayOptions,
     defaults: Option<&AudioSourceSettings>,
     force_spatial: bool,
-) -> ResolvedAudioPlayOptions {
-    let mut resolved = ResolvedAudioPlayOptions::default();
+) -> Result<PlayOptions, crate::AudioError> {
+    let mut resolved = PlayOptions::default();
     if let Some(defaults) = defaults {
         resolved.bus = defaults.bus;
         resolved.volume = defaults.volume;
         resolved.pitch = defaults.pitch;
         resolved.pan = defaults.pan;
+        resolved.cone = defaults.cone;
+        resolved.occlusion = defaults.occlusion;
         resolved.looping = defaults.loop_enabled;
-        resolved.attenuation = Some(ResolvedAttenuation {
+        resolved.attenuation = Some(Attenuation {
             min_distance: defaults.min_distance,
             max_distance: defaults.max_distance,
             model: defaults.attenuation_model.clone(),
         });
     } else if force_spatial {
-        resolved.attenuation = Some(ResolvedAttenuation {
+        resolved.attenuation = Some(Attenuation {
             min_distance: 1.0,
             max_distance: 100.0,
             model: AttenuationModel::InverseSquared,
@@ -89,12 +68,12 @@ pub(crate) unsafe fn resolve_play_options(
     }
 
     if options.is_null() {
-        return resolved;
+        return Ok(resolved);
     }
 
     let ffi = *options;
     if ffi.flags & PLAY_OPT_BUS != 0 {
-        resolved.bus = BusId(ffi.bus_id);
+        resolved.bus = crate::BusId(ffi.bus_id);
     }
     if ffi.flags & PLAY_OPT_VOLUME != 0 {
         resolved.volume = ffi.volume;
@@ -125,21 +104,56 @@ pub(crate) unsafe fn resolve_play_options(
         } else {
             100.0
         };
-        resolved.attenuation = Some(ResolvedAttenuation {
+        resolved.attenuation = Some(Attenuation {
             min_distance,
             max_distance,
             model: attenuation_model_from_u8(ffi.attenuation_mode),
         });
     }
     if ffi.flags & PLAY_OPT_FADE_IN != 0 {
-        resolved.fade_in_seconds = if ffi.fade_in_seconds.is_finite() && ffi.fade_in_seconds > 0.0 {
-            ffi.fade_in_seconds
-        } else {
-            0.0
-        };
+        resolved.fade_in = resolve_fade(ffi.fade_in_seconds, ffi.fade_in_shape)?;
     }
 
-    resolved
+    if ffi.flags & PLAY_OPT_CONE != 0 {
+        let cone = crate::DirectionalCone {
+            inner_angle: ffi.cone_inner_angle,
+            outer_angle: ffi.cone_outer_angle,
+            outer_gain: ffi.cone_outer_gain,
+            forward: glam::Vec3::new(ffi.cone_forward_x, ffi.cone_forward_y, ffi.cone_forward_z),
+        };
+        cone.validate()?;
+        resolved.cone = Some(cone);
+    }
+    if ffi.flags & PLAY_OPT_OCCLUSION != 0 {
+        let occlusion = crate::OcclusionParams {
+            occlusion: ffi.occlusion,
+            obstruction: ffi.obstruction,
+        };
+        occlusion.validate()?;
+        resolved.occlusion = occlusion;
+    }
+    if ffi.flags & PLAY_OPT_START_SAMPLE != 0 {
+        resolved.start_at = Some(ffi.start_sample);
+    }
+    Ok(resolved)
+}
+
+pub(super) fn resolve_fade(seconds: f32, shape: u8) -> Result<Fade, crate::AudioError> {
+    let shape = match shape {
+        0 => crate::FadeShape::Linear,
+        1 => crate::FadeShape::EaseIn,
+        2 => crate::FadeShape::EaseOut,
+        3 => crate::FadeShape::SCurve,
+        _ => {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "fade shape",
+                reason: "must be in 0..=3",
+            })
+        }
+    };
+    let fade = Fade { seconds, shape };
+    fade.validate()?;
+    Ok(fade)
 }
 
 fn attenuation_model_from_u8(value: u8) -> AttenuationModel {
@@ -149,5 +163,31 @@ fn attenuation_model_from_u8(value: u8) -> AttenuationModel {
         2 => AttenuationModel::InverseSquared,
         3 => AttenuationModel::Logarithmic,
         _ => AttenuationModel::InverseSquared,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn authored_fade_shape_crosses_play_options_and_invalid_values_fail() {
+        let mut options = FfiAudioPlayOptions {
+            flags: PLAY_OPT_FADE_IN,
+            fade_in_shape: 3,
+            fade_in_seconds: 0.25,
+            ..Default::default()
+        };
+        assert_eq!(
+            unsafe { resolve_play_options(&options, None, false) }
+                .unwrap()
+                .fade_in,
+            Fade::s_curve(0.25)
+        );
+        options.fade_in_shape = 255;
+        assert!(unsafe { resolve_play_options(&options, None, false) }.is_err());
+        options.fade_in_shape = 0;
+        options.fade_in_seconds = f32::NAN;
+        assert!(unsafe { resolve_play_options(&options, None, false) }.is_err());
     }
 }

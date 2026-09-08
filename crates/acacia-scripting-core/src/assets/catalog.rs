@@ -12,6 +12,13 @@ pub fn type_name_for_id(world: &World, id: AssetId) -> Result<String, AssetOpErr
         .ok_or(AssetOpError::AssetIdNotFound(id))
 }
 
+/// Resolve a catalog key without starting a load.
+pub fn id_for_key(world: &World, key: &str) -> Result<AssetId, AssetOpError> {
+    asset_server(world)?
+        .key_to_id(key)
+        .ok_or_else(|| AssetOpError::AssetKeyNotFound(key.to_owned()))
+}
+
 /// The first catalog key recorded for an asset id.
 pub fn asset_path(world: &World, id: AssetId) -> Result<String, AssetOpError> {
     asset_server(world)?

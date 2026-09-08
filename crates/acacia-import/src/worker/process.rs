@@ -5,7 +5,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse, Sha256Digest,
+    ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
+    Sha256Digest,
 };
 use acacia_import_protocol::{SessionToken, WorkerInitialization};
 use uuid::Uuid;
@@ -18,13 +19,17 @@ use super::process_error::{InvocationError, WorkerStartupError, WorkerTransportE
 use super::process_retirement::ProcessRetirement;
 
 const PROCESS_POLL_INTERVAL: Duration = Duration::from_millis(10);
+const CANCELLATION_POLL_INTERVAL: Duration = Duration::from_millis(10);
 
 #[path = "process/protocol.rs"]
 mod protocol;
 
-use protocol::{run_driver, DriverCommand};
+#[cfg(all(test, feature = "import-worker-fixtures"))]
+use protocol::invoke_protocol;
+use protocol::{cancel_protocol, run_driver, DriverCommand, InvocationEvent};
 
 type SharedProcess = Arc<Mutex<ProcessState>>;
+type SharedStdin = Arc<Mutex<ChildStdin>>;
 
 #[derive(Clone)]
 pub(super) struct WorkerLaunchIdentity {
@@ -40,6 +45,7 @@ impl WorkerLaunchIdentity {
 
 pub(super) struct WorkerProcess {
     process: SharedProcess,
+    stdin: SharedStdin,
     commands: Option<mpsc::Sender<DriverCommand>>,
     driver: Option<JoinHandle<()>>,
     reaper: Option<mpsc::Sender<ReapCommand>>,
@@ -107,6 +113,7 @@ impl WorkerProcess {
         };
         let token = random_session_token();
         let (process, stdin, stdout, process_id) = spawn_contained(&executable, &token)?;
+        let stdin = Arc::new(Mutex::new(stdin));
         let reaper = start_reaper(Arc::clone(&process)).map_err(|source| {
             terminate_shared_process(&process);
             reap_shared_process(&process);
@@ -120,11 +127,12 @@ impl WorkerProcess {
         let driver_path = executable.clone();
         let driver_initialization = initialization.clone();
         let expected_build_identity = identity.sha256.to_string();
+        let driver_stdin = Arc::clone(&stdin);
         let driver = match std::thread::Builder::new()
             .name("acacia-import-protocol".to_string())
             .spawn(move || {
                 run_driver(
-                    stdin,
+                    driver_stdin,
                     stdout,
                     commands_rx,
                     startup_tx,
@@ -178,6 +186,7 @@ impl WorkerProcess {
         Ok((
             Self {
                 process,
+                stdin,
                 commands: Some(commands_tx),
                 driver: Some(driver),
                 reaper: Some(reaper),
@@ -199,7 +208,11 @@ impl WorkerProcess {
         request: &ImporterRequest,
         target: &ImportTarget,
         timeout: Duration,
+        progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, InvocationError> {
+        let deadline = Instant::now()
+            .checked_add(timeout)
+            .expect("validated worker request timeout must fit an instant");
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         self.commands()
             .send(DriverCommand::Invoke {
@@ -209,16 +222,54 @@ impl WorkerProcess {
                 reply: reply_tx,
             })
             .map_err(|_| InvocationError::Transport(WorkerTransportError::DriverStopped))?;
-        match reply_rx.recv_timeout(timeout) {
-            Ok(result) => result,
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                Err(InvocationError::Transport(WorkerTransportError::TimedOut {
+        let mut request_id = None;
+        let mut cancellation_sent = false;
+        loop {
+            if Instant::now() >= deadline {
+                return Err(InvocationError::Transport(WorkerTransportError::TimedOut {
                     timeout,
-                }))
+                }));
             }
-            Err(mpsc::RecvTimeoutError::Disconnected) => Err(InvocationError::Transport(
-                WorkerTransportError::DriverStopped,
-            )),
+            if !cancellation_sent && progress.is_cancelled() {
+                if let Some(request_id) = request_id {
+                    // The driver has finished its framed Invoke write before it
+                    // announces this id, then blocks on the worker's independent
+                    // stdout pipe. The mutex keeps this thread's Cancel frame
+                    // whole while the driver reads responses, so sharing stdin
+                    // here cannot interleave protocol bytes.
+                    cancel_protocol(&self.stdin, request_id)?;
+                    cancellation_sent = true;
+                }
+            }
+            let remaining = remaining_until(deadline);
+            let wait = if cancellation_sent {
+                remaining
+            } else {
+                remaining.min(CANCELLATION_POLL_INTERVAL)
+            };
+            match reply_rx.recv_timeout(wait) {
+                Ok(InvocationEvent::Started(started_request_id)) => {
+                    if request_id.replace(started_request_id).is_some() {
+                        return Err(InvocationError::Transport(WorkerTransportError::Protocol(
+                            "import worker driver announced one invocation twice".to_string(),
+                        )));
+                    }
+                }
+                Ok(InvocationEvent::Progress(update)) => progress.report(update),
+                Ok(InvocationEvent::Finished(result)) => return result,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if Instant::now() >= deadline {
+                        return Err(InvocationError::Transport(WorkerTransportError::TimedOut {
+                            timeout,
+                        }));
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    return Err(InvocationError::Transport(
+                        WorkerTransportError::DriverStopped,
+                    ));
+                }
+            }
         }
     }
 

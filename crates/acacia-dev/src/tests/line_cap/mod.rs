@@ -24,10 +24,13 @@ fn only_generated_outputs_are_exempt() {
     for path in GENERATED_EXEMPTIONS {
         assert!(is_exempt(Path::new(path)), "{path}");
     }
+    assert!(is_exempt(Path::new("third_party/re_rav1d/src/lib.rs")));
     assert!(!is_exempt(Path::new("crates/acacia-node/src/save.rs")));
+    assert!(!is_exempt(Path::new("crates/acacia-video/src/lib.rs")));
     assert!(!is_exempt(Path::new(
         "dotnet/Acacia/Engine/HandWritten.g.cs"
     )));
+    assert!(!is_exempt(Path::new("third_party_x/re_rav1d/src/lib.rs")));
 }
 
 #[test]

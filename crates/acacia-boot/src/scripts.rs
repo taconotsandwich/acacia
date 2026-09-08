@@ -79,11 +79,8 @@ pub fn wire_scripts(app: &mut App, manifest: &'static ScriptManifest) -> Result<
 
     register_script_components(&mut app.world, &mut registry)
         .map_err(|error| BootError::Scripts(error.to_string()))?;
-    let mut resources = ResourceAccessRegistry::new();
-    resources.register::<AppExit>();
-    resources.register::<TimeResource>();
-    registry.set_resource_access(resources);
-    registry.set_event_access(EventAccessRegistry::new());
+    registry.set_resource_access(build_resource_access_registry());
+    registry.set_event_access(build_event_access_registry());
     resolve_script_access(&app.world, &mut registry)
         .map_err(|error| BootError::Scripts(error.to_string()))?;
     app.world.insert_resource(reference_fields);
@@ -100,6 +97,30 @@ pub fn wire_scripts(app: &mut App, manifest: &'static ScriptManifest) -> Result<
         .insert_resource(NativeDataRegistryHandle(data_handle));
     ensure_attach_failures(&mut app.world);
     Ok(())
+}
+
+fn build_resource_access_registry() -> ResourceAccessRegistry {
+    let mut resources = ResourceAccessRegistry::new();
+    resources.register::<AppExit>();
+    resources.register::<TimeResource>();
+    #[cfg(feature = "acacia-audio")]
+    {
+        resources.register::<acacia_audio::AudioState>();
+        resources.register::<acacia_audio::AudioMixer>();
+        resources.register::<acacia_audio::AudioEvents>();
+        resources.register::<acacia_audio::BeatClock>();
+        resources.register::<acacia_audio::AudioClock>();
+        resources.register::<acacia_audio::AudioConfig>();
+    }
+    resources
+}
+
+fn build_event_access_registry() -> EventAccessRegistry {
+    #[allow(unused_mut)]
+    let mut events = EventAccessRegistry::new();
+    #[cfg(feature = "acacia-audio")]
+    events.register::<acacia_audio::AudioNotice>();
+    events
 }
 
 fn install_lifecycle_systems(app: &mut App, handle: &Arc<NativeScriptRegistry>) {
@@ -225,3 +246,7 @@ fn record_failure(world: &mut World, failure: String) {
         failures.0.push(failure);
     }
 }
+
+#[cfg(all(test, feature = "acacia-audio"))]
+#[path = "tests/scripts/audio.rs"]
+mod audio_tests;

@@ -603,7 +603,7 @@ pub fn invoke_importer(
             Ok(ImporterResponse::Analyzed(analysis))
         }
         ImporterRequest::Execute(request) => {
-            let result = importer.execute(&request)?;
+            let result = importer.execute(&request, &mut ())?;
             request.validate_result(&result)?;
             Ok(ImporterResponse::Executed(result))
         }

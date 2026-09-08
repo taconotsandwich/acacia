@@ -494,6 +494,15 @@ mod wiring {
             resources.register::<acacia_ui::script::UiPresentationCommands>();
             resources.register::<acacia_ui::script::UiPresentationSnapshot>();
         }
+        #[cfg(feature = "acacia-audio")]
+        {
+            resources.register::<acacia_audio::AudioState>();
+            resources.register::<acacia_audio::AudioMixer>();
+            resources.register::<acacia_audio::AudioEvents>();
+            resources.register::<acacia_audio::BeatClock>();
+            resources.register::<acacia_audio::AudioClock>();
+            resources.register::<acacia_audio::AudioConfig>();
+        }
         resources
     }
 
@@ -516,6 +525,8 @@ mod wiring {
         // read.
         #[allow(unused_mut)]
         let mut events = EventAccessRegistry::new();
+        #[cfg(feature = "acacia-audio")]
+        events.register::<acacia_audio::AudioNotice>();
         #[cfg(feature = "acacia-physics3d")]
         {
             events.register::<acacia_physics3d::events::CollisionEvent3D>();

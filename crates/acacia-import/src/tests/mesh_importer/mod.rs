@@ -17,7 +17,7 @@ fn mesh_importer_copies_bytes_typed_as_mesh() {
         cache.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let result = MeshImporter.execute(&ctx).expect("import");
+    let result = MeshImporter.execute(&ctx, &mut ()).expect("import");
     assert_eq!(result.outputs[0].type_name, "acacia.mesh.mesh");
     assert_eq!(fs::read(&result.outputs[0].output_path).unwrap(), bytes);
 

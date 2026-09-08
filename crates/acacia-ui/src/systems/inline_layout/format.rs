@@ -87,6 +87,13 @@ pub(super) fn format_context(
     font_system: &mut FontSystem,
 ) -> FormattedContext {
     let mut items = Vec::new();
+    if let Some(text) = state.text_at(root) {
+        items.push(InlineItem::Text {
+            node: root,
+            owners: Vec::new(),
+            text: PreparedText::verbatim(text),
+        });
+    }
     collect_items(state, root, root, &mut Vec::new(), &mut items);
     let root_style = state.style(root);
     let default_line_height = root_style.line_height.resolve(root_style.font_size);
@@ -314,9 +321,6 @@ impl Formatter<'_> {
     }
 
     fn finish(mut self, font_system: &mut FontSystem) -> FormattedContext {
-        if self.lines.len() == 1 && self.lines[0].height == 0.0 {
-            self.lines[0].height = self.default_line_height;
-        }
         self.apply_line_alignment();
         self.build_result(font_system)
     }
@@ -374,7 +378,8 @@ impl Formatter<'_> {
 
         let mut fragments: HashMap<u32, Vec<(usize, LayoutResult)>> = HashMap::new();
         for ((node, line), mut rect) in bounds {
-            if self.state.dom().node(node).is_element()
+            if node != self.root
+                && self.state.dom().node(node).is_element()
                 && is_inline_text_element(&self.state.dom().node(node).tag)
             {
                 rect = expand_inline_rect(rect, self.state.style(node), self.width);

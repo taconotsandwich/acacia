@@ -62,8 +62,10 @@ acacia-render = { path = "../acacia-render", features = ["profiler-gpu"], option
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-project = { path = "../acacia-project" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
-# The editor uses UI video playback and the decoder for asset thumbnails.
+# The editor uses UI video playback for previews, and the editor-only FFmpeg
+# decoder for asset thumbnails of media the engine itself cannot play.
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
+acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 glam = { workspace = true }
 slint = { version = "=1.17.1", features = [
     "raw-window-handle-06",
@@ -189,6 +191,7 @@ editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
     "dep:acacia-video",
+    "dep:acacia-video-ffmpeg",
     "acacia-editor?/editor-package-acacia-video",
     "acacia-editor-host/editor-package-acacia-video",
     "acacia-editor-manifest/editor-package-acacia-video",

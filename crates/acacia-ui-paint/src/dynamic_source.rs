@@ -64,26 +64,36 @@ impl Hash for UiDynamicSourceId {
 
 /// How a dynamic source's pixels are laid out.
 ///
-/// One variant today. A source that presents planar or compressed frames adds
-/// a variant here rather than a second registry beside this one.
+/// Planar and packed sources share registration and retirement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum UiDynamicSourceFormat {
     /// Eight bits per channel, sRGB-encoded, tightly packed rows.
     Rgba8,
+    /// Three eight-bit planes with 4:2:0 chroma subsampling.
+    Yuv420Planar,
 }
 
 impl UiDynamicSourceFormat {
     /// How many bytes one frame of `width` by `height` occupies.
     pub fn frame_bytes(self, width: u32, height: u32) -> usize {
         match self {
-            Self::Rgba8 => width as usize * height as usize * 4,
+            Self::Rgba8 => (width as usize)
+                .saturating_mul(height as usize)
+                .saturating_mul(4),
+            Self::Yuv420Planar => (width as usize)
+                .saturating_mul(height as usize)
+                .saturating_add(
+                    (width.div_ceil(2) as usize)
+                        .saturating_mul(height.div_ceil(2) as usize)
+                        .saturating_mul(2),
+                ),
         }
     }
 }
 
 /// One frame an owner offers a dynamic source.
 ///
-/// `pixels` is borrowed from wherever the owner already holds it, so offering
+/// The payload is borrowed from wherever the owner already holds it, so offering
 /// a frame copies nothing. `revision` is the owner's own counter: paint skips
 /// a submit whose revision it already uploaded, which is what makes calling
 /// this every frame free for a source that has not produced a new frame.
@@ -91,7 +101,26 @@ pub struct UiDynamicFrame<'a> {
     pub width: u32,
     pub height: u32,
     pub revision: u64,
-    pub pixels: &'a [u8],
+    pub payload: UiDynamicFramePayload<'a>,
+}
+
+#[derive(Clone, Copy)]
+pub enum UiDynamicFramePayload<'a> {
+    Rgba8(&'a [u8]),
+    Yuv420Planar(UiDynamicPlanarFrame<'a>),
+}
+
+#[derive(Clone, Copy)]
+pub struct UiDynamicPlanarFrame<'a> {
+    pub y: &'a [u8],
+    pub u: &'a [u8],
+    pub v: &'a [u8],
+    pub y_stride: usize,
+    pub uv_stride: usize,
+    pub yuv_conversion_matrix: [f32; 16],
+    pub gamut_conversion_matrix: [f32; 9],
+    pub src_transfer_function: [f32; 4],
+    pub sample_transform: [f32; 6],
 }
 
 /// Why paint did not take a frame.
@@ -103,7 +132,15 @@ pub enum UiDynamicSourceRefusal {
     /// A frame with no pixels in it.
     ZeroSized,
     /// The pixel count disagrees with the dimensions and the source's format.
-    PixelCountMismatch { expected: usize, found: usize },
+    PixelCountMismatch {
+        expected: usize,
+        found: usize,
+    },
+    FormatMismatch,
+    InvalidPlane {
+        plane: &'static str,
+    },
+    NonFiniteTransform,
     /// The device refused the texture or the upload.
     Gpu(acacia_gpu::GpuError),
 }
@@ -118,6 +155,15 @@ impl std::fmt::Display for UiDynamicSourceRefusal {
                 "a dynamic frame of these dimensions holds {expected} bytes, but {found} were given"
             ),
             Self::Gpu(error) => write!(f, "the device refused the dynamic frame: {error}"),
+            Self::FormatMismatch => {
+                write!(f, "the frame payload differs from its registered format")
+            }
+            Self::InvalidPlane { plane } => {
+                write!(f, "the {plane} plane cannot supply its declared rows")
+            }
+            Self::NonFiniteTransform => {
+                write!(f, "the frame has a non-finite color or sample transform")
+            }
         }
     }
 }
@@ -202,12 +248,48 @@ impl UiDynamicImageSources {
         if frame.width == 0 || frame.height == 0 {
             return Err(UiDynamicSourceRefusal::ZeroSized);
         }
-        let expected = format.frame_bytes(frame.width, frame.height);
-        if frame.pixels.len() != expected {
-            return Err(UiDynamicSourceRefusal::PixelCountMismatch {
-                expected,
-                found: frame.pixels.len(),
-            });
+        match (format, frame.payload) {
+            (UiDynamicSourceFormat::Rgba8, UiDynamicFramePayload::Rgba8(pixels)) => {
+                let expected = (frame.width as usize)
+                    .saturating_mul(frame.height as usize)
+                    .saturating_mul(4);
+                if pixels.len() != expected {
+                    return Err(UiDynamicSourceRefusal::PixelCountMismatch {
+                        expected,
+                        found: pixels.len(),
+                    });
+                }
+            }
+            (UiDynamicSourceFormat::Yuv420Planar, UiDynamicFramePayload::Yuv420Planar(planes)) => {
+                let cw = frame.width.div_ceil(2);
+                let ch = frame.height.div_ceil(2);
+                for (plane, bytes, stride, width, height) in [
+                    ("Y", planes.y, planes.y_stride, frame.width, frame.height),
+                    ("U", planes.u, planes.uv_stride, cw, ch),
+                    ("V", planes.v, planes.uv_stride, cw, ch),
+                ] {
+                    let required = (height as usize - 1)
+                        .checked_mul(stride)
+                        .and_then(|prefix| prefix.checked_add(width as usize));
+                    if stride < width as usize
+                        || u32::try_from(stride).is_err()
+                        || required.is_none_or(|required| bytes.len() < required)
+                    {
+                        return Err(UiDynamicSourceRefusal::InvalidPlane { plane });
+                    }
+                }
+                if !planes
+                    .yuv_conversion_matrix
+                    .iter()
+                    .chain(planes.gamut_conversion_matrix.iter())
+                    .chain(planes.src_transfer_function.iter())
+                    .chain(planes.sample_transform.iter())
+                    .all(|value| value.is_finite())
+                {
+                    return Err(UiDynamicSourceRefusal::NonFiniteTransform);
+                }
+            }
+            _ => return Err(UiDynamicSourceRefusal::FormatMismatch),
         }
         Ok(format)
     }

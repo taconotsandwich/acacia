@@ -307,12 +307,14 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
     if function.name.starts_with("acacia_audio_source2d")
         || function.name.starts_with("acacia_audio_listener2d")
         || function.name == "acacia_audio_play_at_2d"
+        || function.name == "acacia_audio_event_set_position2d"
     {
         return FfiRetentionCfg::All(vec!["acacia-audio".to_string(), "dimension-2d".to_string()]);
     }
     if function.name.starts_with("acacia_audio_source3d")
         || function.name.starts_with("acacia_audio_listener3d")
         || function.name == "acacia_audio_play_at"
+        || function.name == "acacia_audio_event_set_position3d"
     {
         return FfiRetentionCfg::All(vec!["acacia-audio".to_string(), "dimension-3d".to_string()]);
     }
@@ -522,10 +524,14 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     {
         return Some("acacia-rendering2d");
     }
-    if name.starts_with("acacia_material")
-        || name.starts_with("acacia_project_material")
-        || name.starts_with("acacia_mesh")
-        || name.starts_with("acacia_render_pipeline")
+    if [
+        "acacia_material",
+        "acacia_project_material",
+        "acacia_mesh",
+        "acacia_render_pipeline",
+    ]
+    .iter()
+    .any(|prefix| name.starts_with(prefix))
     {
         return Some("acacia-rendering3d");
     }

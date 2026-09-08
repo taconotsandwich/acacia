@@ -11,7 +11,7 @@ use acacia_rhi::RhiBackendFactory;
 use acacia_rhi::{
     AdapterInfo, BufferReadback, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
     MemoryIntent, PollMode, RhiDevice, SharedSurfaceTarget, SubmissionId, SubmissionProgress,
-    TextureFormat, TextureFormatCapabilities, WindowSurfaceTarget,
+    TextureFormat, TextureFormatCapabilities, VideoDecodeProfile, WindowSurfaceTarget,
 };
 
 use crate::api::{
@@ -59,6 +59,23 @@ impl GpuDevice {
         &self.adapter
     }
 
+    /// Returns the Vulkan device wgpu already owns when that is the selected
+    /// native backend.
+    ///
+    /// The returned value retains this RHI device. It exposes only borrowed
+    /// native handles and never transfers ownership of renderer resources.
+    #[cfg(any(
+        target_os = "android",
+        target_os = "ios",
+        all(
+            any(target_os = "macos", target_os = "windows", target_os = "linux"),
+            feature = "wgpu"
+        )
+    ))]
+    pub fn vulkan_interop(&self) -> Option<acacia_rhi_wgpu::VulkanInterop> {
+        acacia_rhi_wgpu::VulkanInterop::from_rhi(Arc::clone(&self.raw))
+    }
+
     #[must_use]
     pub fn capabilities(&self) -> &GraphicsCapabilities {
         &self.adapter.capabilities
@@ -72,6 +89,14 @@ impl GpuDevice {
     #[must_use]
     pub fn features(&self) -> GraphicsFeatures {
         self.adapter.capabilities.features
+    }
+
+    pub fn video_decode_profile_support(
+        &self,
+        profile: VideoDecodeProfile,
+    ) -> Result<Option<bool>, GpuError> {
+        self.checked(self.raw.video_decode_profile_support(profile))
+            .map(|support| support.value().copied())
     }
 
     #[must_use]

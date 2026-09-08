@@ -30,6 +30,20 @@ pub(super) fn import_progress_update(
             current_percent,
             format!("Importing {}.", asset_file_name(&action.source_path)),
         ),
+        ImportBatchProgress::ActionAdvanced { action, update } => {
+            let source = asset_file_name(&action.source_path);
+            let message = match update.total {
+                Some(total) => format!(
+                    "Importing {source}: {} ({}/{}).",
+                    update.stage, update.completed, total
+                ),
+                None => format!(
+                    "Importing {source}: {} ({} complete).",
+                    update.stage, update.completed
+                ),
+            };
+            (current_percent, message)
+        }
         ImportBatchProgress::ActionCompleted {
             action,
             completed,

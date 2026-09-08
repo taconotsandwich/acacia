@@ -1,9 +1,53 @@
+use super::source::StreamSource;
 use crate::error::AudioError;
+use crate::AudioCodec;
+
+pub(crate) fn codec_enabled(codec: AudioCodec) -> bool {
+    match codec {
+        AudioCodec::Wav => cfg!(feature = "wav"),
+        AudioCodec::Vorbis => cfg!(feature = "vorbis"),
+        AudioCodec::Flac => cfg!(feature = "flac"),
+        AudioCodec::Mp3 => cfg!(feature = "mp3"),
+        AudioCodec::Opus => cfg!(feature = "opus"),
+        AudioCodec::Qoa => cfg!(feature = "qoa"),
+    }
+}
+
+pub(crate) fn open_decoder(
+    codec: AudioCodec,
+    source: StreamSource,
+) -> Result<Box<dyn AudioDecoder>, AudioError> {
+    match codec {
+        #[cfg(feature = "wav")]
+        AudioCodec::Wav => Ok(Box::new(super::wav::WavDecoder::from_source(source)?)),
+        #[cfg(feature = "vorbis")]
+        AudioCodec::Vorbis => Ok(Box::new(super::vorbis::VorbisDecoder::from_source(source)?)),
+        #[cfg(feature = "flac")]
+        AudioCodec::Flac => Ok(Box::new(super::symphonia::SymphoniaDecoder::from_source(
+            codec, source,
+        )?)),
+        #[cfg(feature = "mp3")]
+        AudioCodec::Mp3 => Ok(Box::new(super::symphonia::SymphoniaDecoder::from_source(
+            codec, source,
+        )?)),
+        #[cfg(feature = "opus")]
+        AudioCodec::Opus => Ok(Box::new(super::opus::OpusDecoder::from_source(source)?)),
+        #[cfg(feature = "qoa")]
+        AudioCodec::Qoa => Ok(Box::new(super::qoa::QoaDecoder::from_source(source)?)),
+        #[allow(unreachable_patterns)]
+        _ => {
+            let _ = source;
+            Err(AudioError::UnsupportedFormat(format!(
+                "{codec:?} decoder is disabled"
+            )))
+        }
+    }
+}
 
 pub trait AudioDecoder: Send + 'static {
     /// Decode the next chunk of audio into the output buffer.
     /// Returns the number of frames decoded, or 0 at end-of-stream.
-    fn decode(&mut self, output: &mut [f32], max_frames: usize) -> usize;
+    fn decode(&mut self, output: &mut [f32], max_frames: usize) -> Result<usize, AudioError>;
 
     /// Seek to a sample position.
     fn seek(&mut self, sample_position: u64) -> Result<u64, AudioError>;

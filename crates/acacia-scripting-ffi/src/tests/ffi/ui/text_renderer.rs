@@ -1,5 +1,5 @@
 use super::*;
-use crate::ffi::debug::FfiColor;
+use acacia_scripting_core::types::FfiColor;
 
 fn data() -> FfiTextRenderer {
     FfiTextRenderer {

@@ -7,7 +7,9 @@ use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 
 use super::authoring_registry::{authoring_components, AuthoringComponents};
 use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutputIndex};
-use super::content_group_format::{write_group_file, GroupAsset};
+use super::content_group_format::{
+    write_staged_group, GroupAsset, StagedGroup, STORED_GROUP_SUFFIX,
+};
 use super::shader_validation::ProjectShaders;
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
@@ -97,6 +99,20 @@ pub(super) fn step_pack_content_groups(
     let mut sorted_group_names: Vec<&String> = content_groups.keys().collect();
     sorted_group_names.sort();
 
+    // A group that compresses writes its stored assets to a sibling named for
+    // it, so the suffix is reserved. Refused by name here rather than caught as
+    // a file collision at write time, because the name is the only thing the
+    // author can act on.
+    for group_name in &sorted_group_names {
+        if group_name.ends_with(STORED_GROUP_SUFFIX) {
+            return Err(CliError::Other(format!(
+                "content group '{group_name}' ends with '{STORED_GROUP_SUFFIX}', which is reserved: \
+a group that compresses writes the assets it cannot shrink -- video containers -- to a sibling of \
+that name. Rename the group"
+            )));
+        }
+    }
+
     for group_name in &sorted_group_names {
         let config = &content_groups[*group_name];
         let compression = parse_compression(
@@ -104,8 +120,15 @@ pub(super) fn step_pack_content_groups(
             &config.compression,
             default_compression,
         )?;
+        // Two ids, because a group that compresses gets a sibling that stores
+        // the assets a compression pass would not shrink. Taken as a pair
+        // whether or not the sibling turns out to hold anything: ids are
+        // opaque and need not be contiguous, and an id reserved for a group
+        // that stays empty costs nothing, where one handed out later would
+        // have to be threaded back out of the writer.
         let group_id = GroupId(next_group_id);
-        next_group_id += 1;
+        let stored_group_id = GroupId(next_group_id + 1);
+        next_group_id += 2;
 
         let mut group_asset_ids: Vec<AssetId> = Vec::new();
         for label_name in &config.labels {
@@ -158,31 +181,21 @@ pub(super) fn step_pack_content_groups(
             continue;
         }
 
-        let filename = format!("{group_name}.group");
-        let (_, entries) = write_group_file(
-            group_id,
-            group_name,
-            compression,
+        let (groups, entries) = write_staged_group(
+            StagedGroup {
+                id: group_id,
+                name: group_name,
+                compression,
+                always_loaded: config.always_loaded,
+                assets,
+            },
+            stored_group_id,
             zstd_level,
-            &assets,
             &groups_dir,
             label_map,
         )?;
-
-        all_groups.push(GroupDescriptor {
-            id: group_id,
-            file: format!("groups/{filename}"),
-            compression,
-            always_loaded: config.always_loaded,
-        });
+        all_groups.extend(groups);
         all_entries.extend(entries);
-
-        eprintln!(
-            "  group '{}': {} assets, compression={:?}",
-            group_name,
-            assets.len(),
-            compression,
-        );
     }
 
     let mut default_assets: Vec<GroupAsset> = Vec::new();
@@ -208,28 +221,21 @@ pub(super) fn step_pack_content_groups(
     }
 
     if !default_assets.is_empty() {
-        let group_id = GroupId(next_group_id);
-        let filename = "default.group";
-
-        let (_, entries) = write_group_file(
-            group_id,
-            "default",
-            default_compression,
+        let (groups, entries) = write_staged_group(
+            StagedGroup {
+                id: GroupId(next_group_id),
+                name: "default",
+                compression: default_compression,
+                always_loaded: false,
+                assets: default_assets,
+            },
+            GroupId(next_group_id + 1),
             zstd_level,
-            &default_assets,
             &groups_dir,
             label_map,
         )?;
-
-        all_groups.push(GroupDescriptor {
-            id: group_id,
-            file: format!("groups/{filename}"),
-            compression: default_compression,
-            always_loaded: false,
-        });
+        all_groups.extend(groups);
         all_entries.extend(entries);
-
-        eprintln!("  group 'default': {} assets", default_assets.len());
     }
 
     ensure_dependencies_are_packed(&all_entries, &import_target.cache_key())?;

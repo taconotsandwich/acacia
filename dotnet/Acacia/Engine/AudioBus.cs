@@ -8,6 +8,88 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Stable generated bus identifier.</summary>
     public AudioBusId Id { get; }
 
+    public unsafe string Path => AudioInterop.ReadText(Id.Value, NativeMethods.acacia_audio_mixer_get_bus_path);
+
+    private unsafe FfiAudioBusInfo Info
+    {
+        get
+        {
+            FfiAudioBusInfo info;
+            AudioInterop.Check(NativeMethods.acacia_audio_mixer_get_bus_info(Id.Value, (IntPtr)(&info)), "Audio bus metadata read failed");
+            return info;
+        }
+    }
+
+    public AudioBus? Parent
+    {
+        get
+        {
+            FfiAudioBusInfo info = Info;
+            return (info.Flags & 1) != 0 ? AudioMixer.GetBus(new AudioBusId(info.Parent)) : null;
+        }
+    }
+
+    public AudioVCA? Vca
+    {
+        get
+        {
+            FfiAudioBusInfo info = Info;
+            return (info.Flags & 2) != 0 ? new AudioVCA(info.Vca) : null;
+        }
+    }
+
+    private unsafe FfiAudioBusMeter Meter
+    {
+        get
+        {
+            FfiAudioBusMeter meter;
+            AudioInterop.Check(NativeMethods.acacia_audio_mixer_get_bus_meter(Id.Value, (IntPtr)(&meter)), "Audio bus meter read failed");
+            return meter;
+        }
+    }
+
+    public unsafe int ChannelCount => checked((int)Meter.Channels);
+
+    public unsafe float PeakLevel
+    {
+        get
+        {
+            FfiAudioBusMeter meter = Meter;
+            float peak = 0f;
+            for (int channel = 0; channel < meter.Channels; channel++)
+                peak = MathF.Max(peak, meter.Peak[channel]);
+            return peak;
+        }
+    }
+
+    public unsafe float RmsLevel
+    {
+        get
+        {
+            FfiAudioBusMeter meter = Meter;
+            float squares = 0f;
+            for (int channel = 0; channel < meter.Channels; channel++)
+                squares += meter.Rms[channel] * meter.Rms[channel];
+            return MathF.Sqrt(squares / Math.Max(meter.Channels, 1u));
+        }
+    }
+
+    public unsafe float GetPeakLevel(int channel)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(channel);
+        FfiAudioBusMeter meter = Meter;
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(channel, checked((int)meter.Channels));
+        return meter.Peak[channel];
+    }
+
+    public unsafe float GetRmsLevel(int channel)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(channel);
+        FfiAudioBusMeter meter = Meter;
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(channel, checked((int)meter.Channels));
+        return meter.Rms[channel];
+    }
+
     /// <summary>Linear bus volume, where 1.0 is unity gain.</summary>
     public float Volume
     {
@@ -17,13 +99,16 @@ public sealed class AudioBus : IEquatable<AudioBus>
             AudioGuards.RequireNonNegative(volume, nameof(Volume));
             return volume;
         }
-        set
-        {
-            AudioGuards.RequireNonNegative(value, nameof(value));
-            StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_volume(Id.Value, value);
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio bus volume change failed", status));
-        }
+        set => FadeVolumeTo(value, AudioFade.Immediate);
+    }
+
+    public void FadeVolumeTo(float volume, AudioFade fade)
+    {
+        AudioGuards.RequireNonNegative(volume, nameof(volume));
+        AudioGuards.RequireFade(fade, nameof(fade));
+        StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_volume(Id.Value, volume, AudioVoice.SecondsToMilliseconds(fade.Seconds), (byte)fade.Shape);
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Audio bus volume change failed", status));
     }
 
     /// <summary>Bus volume in decibels. Values at or below -80 dB are silent.</summary>
@@ -56,6 +141,67 @@ public sealed class AudioBus : IEquatable<AudioBus>
                 throw new InvalidOperationException(NativeErrors.Describe("Audio bus pause change failed", status));
         }
     }
+
+    public int EffectCount
+    {
+        get
+        {
+            int count = NativeMethods.acacia_audio_bus_get_effect_count(Id.Value);
+            if (count < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio effect count read failed"));
+            return count;
+        }
+    }
+
+    public unsafe AudioEffect AddEffect(AudioEffectType type)
+    {
+        if (!Enum.IsDefined(type))
+            throw new ArgumentOutOfRangeException(nameof(type));
+        uint slot;
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_add_effect(Id.Value, (byte)type, (IntPtr)(&slot)), "Audio effect creation failed");
+        return new AudioEffect(Id, checked((int)slot));
+    }
+
+    public AudioEffect GetEffect(int slot)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(slot);
+        var effect = new AudioEffect(Id, slot);
+        _ = effect.Type;
+        return effect;
+    }
+
+    public void SetSend(AudioBus target, float level, bool preFader = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        AudioGuards.RequireNonNegative(level, nameof(level));
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_set_send(Id.Value, target.Id.Value, level,
+            preFader ? (byte)1 : (byte)0), "Audio send change failed");
+    }
+
+    public float GetSend(AudioBus target, bool preFader = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        float level = NativeMethods.acacia_audio_bus_get_send(Id.Value, target.Id.Value, preFader ? (byte)1 : (byte)0);
+        if (!float.IsFinite(level))
+            throw new InvalidOperationException(NativeErrors.Describe("Audio send read failed"));
+        return level;
+    }
+
+    public void RemoveSend(AudioBus target, bool preFader = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_remove_send(Id.Value, target.Id.Value,
+            preFader ? (byte)1 : (byte)0), "Audio send removal failed");
+    }
+
+    public unsafe void SetSidechain(AudioBus key, AudioSidechain settings)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        FfiAudioSidechain ffi = settings.ToNative();
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_set_sidechain(Id.Value, key.Id.Value, (IntPtr)(&ffi)), "Audio sidechain change failed");
+    }
+
+    public void ClearSidechain() => AudioInterop.Check(NativeMethods.acacia_audio_bus_clear_sidechain(Id.Value), "Audio sidechain removal failed");
 
     public bool Equals(AudioBus? other) => other is not null && Id == other.Id;
 

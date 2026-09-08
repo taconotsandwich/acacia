@@ -6,7 +6,6 @@ use std::{
 };
 
 use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
-use acacia_input_core::provider::RawInputEvent;
 use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::ActionValue;
 use wasm_bindgen::{closure::Closure, JsCast};
@@ -19,7 +18,7 @@ use super::frame_timing::{
 };
 use super::input::{
     allocate_touch_slot, dom_key_code_to_control_name, emit_touch_control_events,
-    pointer_button_name, queue_input, TouchKind,
+    pointer_button_name, queue_input, SharedInputQueue, TouchKind,
 };
 use super::AcaciaEvent;
 

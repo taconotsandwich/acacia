@@ -6,11 +6,11 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UiBackgroundImageLayout,
     UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
-    UiBatch, UiCanvasDrawEntry, UiDrawList, UiDynamicSourceId, UiFilterOp, UiGradientDrawInstance,
-    UiGradientQuad, UiGradientRamps, UiImageInstance, UiImageLength, UiImagePlacement,
-    UiImageSampler, UiImageSource, UiLayerEffect, UiLayerId, UiMaskMode, UiObjectFit,
-    UiObjectImageLayout, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList,
-    UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
+    UiBatch, UiCanvasDrawEntry, UiDrawList, UiFilterOp, UiGradientDrawInstance, UiGradientQuad,
+    UiGradientRamps, UiImageInstance, UiImageLength, UiImagePlacement, UiImageSampler,
+    UiImageSource, UiLayerEffect, UiLayerId, UiMaskMode, UiObjectFit, UiObjectImageLayout,
+    UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance,
+    UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
     BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis,
@@ -46,7 +46,7 @@ mod clip_path;
 mod decoration;
 mod generated_text;
 mod geometry;
-mod image_values;
+pub(crate) mod image_values;
 mod nine_slice;
 mod outline;
 mod selection;

@@ -6,7 +6,8 @@ use super::native_plugins::{
 };
 use super::node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities};
 use super::runtime::{
-    build_features_cargo_features, content_compression_cargo_feature, remove_runtime_build_receipt,
+    audio_web_worklet_cargo_feature, build_features_cargo_features,
+    content_compression_cargo_feature, remove_runtime_build_receipt,
     runtime_target_abi_matches_host, write_runtime_build_receipt, RuntimeBuildReceipt,
     RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_VERSION,
 };
@@ -286,6 +287,7 @@ fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
             Some("glb") => "gltf",
             Some("wgsl") => "shader",
             Some("acacia") => "node",
+            Some("webm") => "video",
             extension => panic!("test registry path has no catalog owner: {extension:?}"),
         };
         registry.push_str(&format!(
@@ -305,6 +307,7 @@ include!("renderer_pipeline_tests.rs");
 include!("managed_runtime_tests.rs");
 include!("link_bundle_tests.rs");
 include!("content_group_tests.rs");
+include!("content_group_stored_tests.rs");
 include!("content_group_node_tests.rs");
 include!("native_plugin_tests.rs");
 include!("nativeaot_e2e_tests.rs");

@@ -3,6 +3,10 @@ use crate::verify::evidence::{LibtestSelection, LibtestSuite};
 
 #[path = "explicit_selection.rs"]
 mod explicit_selection;
+#[path = "live_source_cfg.rs"]
+mod live_source_cfg;
+#[path = "native_window.rs"]
+mod native_window;
 
 fn fixture_inventory(targets: Vec<InventoryTarget>) -> CargoInventory {
     CargoInventory {
@@ -201,67 +205,6 @@ fn live_inverse_source_feature_gates_require_the_exact_enabled_set() {
                 .any(|error| error.contains("disabled by source feature cfg")),
             "no claim can cover cfg-disabled {package}/{target}: {errors:?}"
         );
-    }
-}
-
-#[test]
-fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
-    let roots = CargoInventory::workspace_source_cfg_roots(&crate::workspace_root().unwrap())
-        .expect("live source cfg roots");
-    assert_eq!(roots.len(), 41);
-    assert_eq!(
-        roots
-            .iter()
-            .filter(|(_, _, predicate)| predicate.is_some())
-            .count(),
-        36
-    );
-    assert_eq!(
-        roots
-            .iter()
-            .find(|(package, target, _)| {
-                package == "acacia-dev" && target == "backend_conformance"
-            })
-            .map(|(_, _, predicate)| predicate.as_ref()),
-        Some(None)
-    );
-    assert_eq!(
-        roots
-            .iter()
-            .find(|(package, target, _)| { package == "acacia-dev" && target == "net_impairment" })
-            .map(|(_, _, predicate)| predicate.as_ref()),
-        Some(None)
-    );
-    let model_dirty = roots
-        .iter()
-        .find(|(package, target, _)| package == "acacia-import" && target == "model_dirty_tracking")
-        .and_then(|(_, _, predicate)| predicate.as_ref())
-        .expect("model dirty source predicate");
-    assert_eq!(
-        model_dirty.canonical(),
-        "all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation3d,+acacia-import-gltf)))"
-    );
-    for enabled in [
-        BTreeSet::from([
-            "acacia-import-obj".to_owned(),
-            "import-worker-fixtures".to_owned(),
-        ]),
-        BTreeSet::from([
-            "acacia-animation3d".to_owned(),
-            "acacia-import-gltf".to_owned(),
-            "import-worker-fixtures".to_owned(),
-        ]),
-    ] {
-        assert!(model_dirty.matches(&enabled), "{enabled:?}");
-    }
-    for disabled in [
-        BTreeSet::from(["acacia-import-obj".to_owned()]),
-        BTreeSet::from([
-            "acacia-import-gltf".to_owned(),
-            "import-worker-fixtures".to_owned(),
-        ]),
-    ] {
-        assert!(!model_dirty.matches(&disabled), "{disabled:?}");
     }
 }
 

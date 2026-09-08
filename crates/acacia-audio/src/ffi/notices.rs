@@ -1,0 +1,125 @@
+use super::{event, value};
+use crate::{AudioEvents, AudioNotice, BeatClock};
+use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
+use acacia_scripting_core::FfiAudioNotice;
+
+/// # Safety
+/// `out` must point to `capacity` writable notices. A zero capacity drains nothing.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, capacity: i32) -> i32 {
+    if capacity < 0 || (capacity > 0 && out.is_null()) {
+        value::invalid("invalid audio notice output buffer");
+        return -1;
+    }
+    if capacity == 0 {
+        return 0;
+    }
+    let sample_rate = read_resource_optional::<BeatClock, _>(BeatClock::sample_rate)
+        .flatten()
+        .unwrap_or(0);
+    write_resource_optional::<AudioEvents, _>(|events| {
+        let mut count = 0;
+        while count < capacity {
+            let Some(notice) = events.poll_managed_notice() else {
+                break;
+            };
+            let mut value = FfiAudioNotice {
+                kind: 0,
+                instance: 0,
+                index: 0,
+                bar: 0,
+                beat: 0.0,
+                dsp_sample: 0,
+                sample_rate,
+                position: 0.0,
+            };
+            match notice {
+                AudioNotice::Marker {
+                    event,
+                    marker,
+                    dsp_sample,
+                } => {
+                    let Some(marker_definition) = events
+                        .instance(event)
+                        .filter(|instance| !instance.is_released())
+                        .and_then(|instance| {
+                            instance.definition().timeline.markers.get(marker as usize)
+                        })
+                    else {
+                        continue;
+                    };
+                    value.kind = 0;
+                    value.instance = event.0;
+                    value.index = marker;
+                    value.dsp_sample = dsp_sample;
+                    value.position = marker_definition.position_seconds;
+                }
+                AudioNotice::Beat {
+                    beat,
+                    bar,
+                    beat_in_bar,
+                    dsp_sample,
+                } => {
+                    value.kind = 1;
+                    value.beat = beat;
+                    value.bar = bar;
+                    value.index = u32::from(beat_in_bar);
+                    value.dsp_sample = dsp_sample;
+                }
+                AudioNotice::Bar { bar, dsp_sample } => {
+                    value.kind = 2;
+                    value.bar = bar;
+                    value.dsp_sample = dsp_sample;
+                }
+                AudioNotice::ProgrammerRequest { event, dsp_sample } => {
+                    if events
+                        .instance(event)
+                        .is_none_or(|instance| instance.is_released())
+                    {
+                        continue;
+                    }
+                    value.kind = 3;
+                    value.instance = event.0;
+                    value.dsp_sample = dsp_sample;
+                }
+                AudioNotice::EventStopped { event } => {
+                    value.kind = 4;
+                    value.instance = event.0;
+                    value.index = u32::from(
+                        events
+                            .instance(event)
+                            .is_none_or(|instance| instance.is_released()),
+                    );
+                }
+            }
+            unsafe {
+                out.add(count as usize).write(value);
+            }
+            count += 1;
+        }
+        count
+    })
+    .flatten()
+    .unwrap_or(0)
+}
+
+/// # Safety
+/// `out` must be null or point to at least `capacity` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_audio_event_get_marker_name(
+    id: u32,
+    marker: u32,
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
+    event::read(|events| {
+        let marker = event::instance(events, id)?
+            .definition()
+            .timeline
+            .markers
+            .get(marker as usize)
+            .ok_or_else(|| crate::AudioError::InvalidEvent("unknown marker".into()))?;
+        Ok(unsafe { value::copy_text(&marker.name, out, capacity) })
+    })
+    .unwrap_or(-1)
+}

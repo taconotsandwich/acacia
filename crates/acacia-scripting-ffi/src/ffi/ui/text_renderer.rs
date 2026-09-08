@@ -1,9 +1,9 @@
 use super::*;
-use crate::ffi::debug::FfiColor;
 use acacia_core::{AssetId, Entity};
 use acacia_scripting_core::script_commands::{
     is_deferred, overlay_get_value, overlay_record_value, push_world_command,
 };
+use acacia_scripting_core::types::FfiColor;
 
 const OVERLAY: &str = "acacia.ui.TextRenderer";
 

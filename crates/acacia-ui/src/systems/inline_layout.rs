@@ -113,9 +113,10 @@ pub(super) fn prepare_inline_layout_styles(
     for index in 0..state.node_count() {
         let index = index as u32;
         let hidden = state.inline_layout.manages(index)
-            || state
-                .text_at(index)
-                .is_some_and(|text| text.trim().is_empty());
+            || (state.dom().node(index).is_text()
+                && state
+                    .text_at(index)
+                    .is_some_and(|text| text.trim().is_empty()));
         if hidden {
             if let Some(taffy_node) = state.nodes[index as usize].taffy_node {
                 let style = taffy::Style {
@@ -254,6 +255,14 @@ fn collect_context_content(
 }
 
 fn establishes_inline_context(view: MountedDom<'_>, node: u32) -> bool {
+    // A run held on an initially empty element uses the same anonymous
+    // formatting context as authored text children, without adding DOM nodes.
+    if view.text(node).is_some()
+        && !crate::systems::controls::is_text_input(view, node)
+        && !crate::systems::controls::select::is_select(view, node)
+    {
+        return true;
+    }
     view.dom
         .direct_text_nodes(node)
         .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))

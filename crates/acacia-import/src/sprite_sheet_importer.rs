@@ -115,7 +115,11 @@ impl Importer for SpriteSheetImporter {
         )
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source_path = PathBuf::from(ctx.source_path());
         let descriptor_dir = source_path
             .parent()

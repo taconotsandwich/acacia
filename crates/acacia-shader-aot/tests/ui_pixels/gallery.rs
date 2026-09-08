@@ -41,7 +41,7 @@ fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                 width: 4,
                 height: 2,
                 revision: 1,
-                pixels: &RED,
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&RED),
             },
         )
         .unwrap();
@@ -52,7 +52,7 @@ fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                 width: 4,
                 height: 2,
                 revision: 1,
-                pixels: &changed,
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&changed),
             },
         )
         .unwrap();
@@ -233,7 +233,7 @@ fn lifecycle_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                 width: 4,
                 height: 2,
                 revision: 1,
-                pixels: &RED,
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&RED),
             },
         )
         .unwrap();
@@ -244,7 +244,7 @@ fn lifecycle_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                 width: 4,
                 height: 2,
                 revision: 1,
-                pixels: &green,
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&green),
             },
         )
         .unwrap();
@@ -262,7 +262,7 @@ fn lifecycle_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                     width,
                     height: 1,
                     revision: 2,
-                    pixels: &oversized
+                    payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&oversized)
                 }
             ),
             Err(UiDynamicSourceRefusal::Gpu(_))
@@ -274,7 +274,7 @@ fn lifecycle_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                 width: 2,
                 height: 2,
                 revision: 2,
-                pixels: &green[..16],
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&green[..16]),
             },
         )
         .unwrap();
