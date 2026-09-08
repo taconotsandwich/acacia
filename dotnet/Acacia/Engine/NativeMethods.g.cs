@@ -9504,6 +9504,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set a typed uniform override on an authored project material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_project_material_set_uniform")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9526,6 +9527,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Read a typed uniform value from an authored project material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_project_material_get_uniform")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9548,6 +9551,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set a texture override on an authored project material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_project_material_set_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9570,6 +9575,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Read a texture value from an authored project material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_project_material_get_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9592,6 +9599,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Clear all runtime overrides from an authored project material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_project_material_clear_overrides")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9614,6 +9623,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Insert an unlit material into the MaterialStore with the given UUID and base color.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_unlit")]

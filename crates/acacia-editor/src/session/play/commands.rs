@@ -14,7 +14,7 @@ use super::{PlayFrame, PlayStatus};
 impl EditorSession {
     pub fn install_play_backend<B>(&mut self, backend: B) -> Result<(), String>
     where
-        B: PlayModeBackend + 'static,
+        B: PlayModeBackend + Send + 'static,
     {
         self.play.install_backend(backend)
     }
@@ -71,16 +71,19 @@ impl EditorSession {
         let project_root = PathBuf::from(self.project_path());
         let logs = self.play.enter(&world, &project_root)?;
         self.forward_play_logs(logs);
+        self.publish_snapshot();
         Ok(project_console_command("Entered play mode."))
     }
 
     pub fn pause_play_mode(&mut self) -> Result<EditorCommandResult, String> {
         self.play.pause()?;
+        self.publish_snapshot();
         Ok(project_command("Paused play mode."))
     }
 
     pub fn resume_play_mode(&mut self) -> Result<EditorCommandResult, String> {
         self.play.resume()?;
+        self.publish_snapshot();
         Ok(project_command("Resumed play mode."))
     }
 
@@ -91,13 +94,16 @@ impl EditorSession {
     pub fn step_play_mode(&mut self, frames: u32) -> Result<EditorCommandResult, String> {
         let logs = self.play.step(frames)?;
         self.forward_play_logs(logs);
+        self.publish_snapshot();
         Ok(project_console_command(&format!(
             "Stepped {frames} frame(s)."
         )))
     }
 
     pub fn exit_play_mode(&mut self) -> Result<EditorCommandResult, String> {
-        self.play.exit().map(project_command)
+        let result = self.play.exit().map(project_command);
+        self.publish_snapshot();
+        result
     }
 
     pub fn play_snapshot(&self) -> Result<acacia_node::NodeFile, String> {
@@ -132,6 +138,7 @@ impl EditorSession {
         value: &str,
     ) -> Result<EditorCommandResult, String> {
         self.play.send_command(script, field, value)?;
+        self.publish_snapshot();
         Ok(EditorCommandResult::succeeded(
             format!("Sent command to {script}.{field}."),
             "editor",

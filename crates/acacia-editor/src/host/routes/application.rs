@@ -7,7 +7,7 @@ use acacia_editor_protocol::{
 mod play_routes;
 
 use crate::{
-    host::{command_response, session_value},
+    host::{command_response, queries::session as snapshot_queries},
     session::EditorCommandResult,
 };
 
@@ -18,18 +18,11 @@ pub(in crate::host) fn dispatch(
 ) -> EditorHostResponse {
     match route {
         ApplicationRoute::EditorApplicationSession => {
-            EditorHostResponse::success(Some(session_value(
-                &session.snapshot(),
-                session.play_session_state().editor_mode_name(),
-            )))
+            snapshot_queries::session_summary(&session.snapshot())
         }
-        ApplicationRoute::EditorApplicationPlayModeState => EditorHostResponse::success(Some(
-            session
-                .play_session_state()
-                .editor_mode_name()
-                .to_string()
-                .into(),
-        )),
+        ApplicationRoute::EditorApplicationPlayModeState => {
+            snapshot_queries::play_mode_state(&session.snapshot())
+        }
         ApplicationRoute::EditorApplicationEnterPlayMode => play_routes::enter(session),
         ApplicationRoute::EditorApplicationPausePlayMode => play_routes::pause(session),
         ApplicationRoute::EditorApplicationStepFrame => {

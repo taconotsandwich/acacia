@@ -9,6 +9,7 @@ use crate::{
         LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry,
         RecentProjectStatus,
     },
+    state::SnapshotHandle,
 };
 
 #[cfg(test)]
@@ -41,6 +42,8 @@ mod nodes;
 mod play;
 #[path = "session/project_context.rs"]
 mod project_context;
+#[path = "session/query_facts.rs"]
+mod query_facts;
 #[path = "session/scripts.rs"]
 mod scripts;
 #[path = "session/selection.rs"]
@@ -180,6 +183,7 @@ impl EditorCommandResult {
 #[derive(Debug)]
 pub struct EditorSession {
     workspace: WorkspaceDomain,
+    snapshots: SnapshotHandle,
     launcher: LauncherService,
     extensions: ExtensionDomain,
     #[cfg(feature = "editor-package-acacia-graph")]
@@ -199,8 +203,11 @@ pub struct EditorSession {
 
 impl Default for EditorSession {
     fn default() -> Self {
+        let workspace = WorkspaceDomain::default();
+        let snapshots = SnapshotHandle::new(workspace.state.snapshot());
         Self {
-            workspace: WorkspaceDomain::default(),
+            workspace,
+            snapshots,
             launcher: LauncherService::new(),
             extensions: ExtensionDomain::default(),
             #[cfg(feature = "editor-package-acacia-graph")]

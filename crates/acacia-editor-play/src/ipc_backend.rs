@@ -130,7 +130,7 @@ impl IpcPlayBackend {
     /// wait for each answer.
     pub(crate) fn over_transport(
         answers: impl Read + Send + 'static,
-        requests: impl Write + 'static,
+        requests: impl Write + Send + 'static,
         child: Option<Child>,
         timeout: Duration,
     ) -> Self {

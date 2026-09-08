@@ -521,9 +521,14 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     {
         return Some("acacia-rendering2d");
     }
-    if name.starts_with("acacia_material")
-        || name.starts_with("acacia_mesh")
-        || name.starts_with("acacia_render_pipeline")
+    if [
+        "acacia_material",
+        "acacia_project_material",
+        "acacia_mesh",
+        "acacia_render_pipeline",
+    ]
+    .iter()
+    .any(|prefix| name.starts_with(prefix))
     {
         return Some("acacia-rendering3d");
     }

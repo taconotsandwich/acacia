@@ -1,16 +1,11 @@
 use acacia_editor_protocol::{
     routes::LauncherRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
-    EditorHostValue,
 };
-
-use std::path::PathBuf;
-
-use acacia_project::manifest::ProjectManifest;
 
 use crate::{
     host::{
-        launcher_error_response, launcher_project_info_value, launcher_project_status_value,
-        launcher_settings_value, string_arg, LauncherProjectCommand,
+        launcher_error_response, launcher_project_info_value, queries::session as snapshot_queries,
+        string_arg, LauncherProjectCommand,
     },
     session::EditorSession,
 };
@@ -22,19 +17,11 @@ pub(in crate::host) fn dispatch(
 ) -> EditorHostResponse {
     match route {
         LauncherRoute::LauncherLauncherRecentProjects => {
-            EditorHostResponse::success(Some(EditorHostValue::List(
-                session
-                    .recent_projects()
-                    .into_iter()
-                    .map(launcher_project_info_value)
-                    .collect(),
-            )))
+            snapshot_queries::recent_projects(&session.snapshot())
         }
-        LauncherRoute::LauncherLauncherSettings => {
-            EditorHostResponse::success(Some(launcher_settings_value()))
-        }
+        LauncherRoute::LauncherLauncherSettings => snapshot_queries::launcher_settings(),
         LauncherRoute::LauncherLauncherValidateProjectPath => {
-            session.validate_project_path_route(request)
+            snapshot_queries::validate_project_path(request)
         }
         LauncherRoute::LauncherLauncherOpenProject
         | LauncherRoute::LauncherLauncherCreateProject => {
@@ -98,18 +85,6 @@ impl EditorSession {
                 command.success_response(result)
             }
         }
-    }
-
-    fn validate_project_path_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let path = match string_arg(request, "path") {
-            Ok(path) => path,
-            Err(response) => return response,
-        };
-        let status = self.validate_recent_project(&path);
-        let (name, version) = ProjectManifest::load(&PathBuf::from(&path))
-            .map(|manifest| (manifest.project.name, manifest.engine.version))
-            .unwrap_or_else(|_| (String::new(), String::new()));
-        EditorHostResponse::success(Some(launcher_project_status_value(status, name, version)))
     }
 
     fn register_existing_project_route(

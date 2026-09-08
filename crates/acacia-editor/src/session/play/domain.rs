@@ -10,7 +10,7 @@ use super::{overlay_live_transforms, PlayDomain, PlayFrame, PlayStatus};
 impl PlayDomain {
     pub(super) fn install_backend<B>(&mut self, backend: B) -> Result<(), String>
     where
-        B: PlayModeBackend + 'static,
+        B: PlayModeBackend + Send + 'static,
     {
         if self.session_state.is_active() || self.is_runtime_active() {
             return Err("Cannot replace the play backend while play mode is active.".to_string());
@@ -32,13 +32,13 @@ impl PlayDomain {
             .is_some_and(|backend| backend.is_active())
     }
 
-    fn backend(&self) -> Result<&dyn PlayModeBackend, String> {
+    fn backend(&self) -> Result<&(dyn PlayModeBackend + Send), String> {
         self.backend
             .as_deref()
             .ok_or_else(|| "No play backend is installed.".to_string())
     }
 
-    fn backend_mut(&mut self) -> Result<&mut (dyn PlayModeBackend + '_), String> {
+    fn backend_mut(&mut self) -> Result<&mut (dyn PlayModeBackend + Send + '_), String> {
         match self.backend.as_deref_mut() {
             Some(backend) => Ok(backend),
             None => Err("No play backend is installed.".to_string()),

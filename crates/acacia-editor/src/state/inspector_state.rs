@@ -161,6 +161,30 @@ impl EditorState {
             can_redo: self.history.can_redo(),
             undo_label: self.history.undo_label().unwrap_or_default().to_string(),
             redo_label: self.history.redo_label().unwrap_or_default().to_string(),
+            world_document_path: self.world_document_path().map(str::to_string),
+            world_document_name: self.world_document_name().map(str::to_string),
+            // The state owns no play session, script reload lock, console
+            // policy, inspector-editor registry or package refresh recovery;
+            // the session overrides all of these in `EditorSession::snapshot`.
+            play_session_state: crate::play::PlaySessionState::Stopped,
+            script_reload_locked: false,
+            console_collapse_enabled: false,
+            inspector_editors: Vec::new(),
+            package_refresh_recovery_pending: false,
+            package_refresh_recovery_message: String::new(),
+            // The state owns no play session, launcher, import service, project
+            // manifest or Graph authoring session either; the session overrides
+            // all of these in `EditorSession::snapshot`.
+            play_state_snapshot: Err(String::new()),
+            recent_projects: Vec::new(),
+            asset_importers: Err(String::new()),
+            #[cfg(feature = "editor-package-acacia-graph")]
+            graph_editor: None,
+            #[cfg(feature = "editor-package-acacia-graph")]
+            graph_node_create_options: Vec::new(),
+            // Reference field values are the one query fact the state owns: the
+            // field-map layouts behind them never leave it.
+            component_reference_values: self.component_reference_values(),
         }
     }
 

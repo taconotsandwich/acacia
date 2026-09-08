@@ -1,75 +1,27 @@
 use super::{
     args::component_type_arg,
-    schema::{
-        attached_component_descriptors, component_descriptor, component_schema_value,
-        missing_component_manifest_response,
-    },
+    queries,
+    schema::{component_descriptor, missing_component_manifest_response},
 };
 use crate::host::{command_response, string_arg};
 use crate::session::EditorSession;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
 impl EditorSession {
+    /// Delegates to the snapshot answer so the session surface and the
+    /// snapshot-handle surface cannot return different schemas.
     pub(super) fn inspector_component_schemas_route(
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let snapshot = self.snapshot();
-        let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Node '{entity}' was not found."),
-            );
-        };
-        let schemas = self
-            .component_manifest()
-            .map(|manifest| {
-                attached_component_descriptors(node, manifest)
-                    .into_iter()
-                    .map(component_schema_value)
-                    .collect()
-            })
-            .unwrap_or_default();
-        EditorHostResponse::success(Some(EditorHostValue::List(schemas)))
+        queries::component_schemas(&self.snapshot(), request)
     }
 
     pub(super) fn inspector_attachable_components_route(
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let snapshot = self.snapshot();
-        let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Node '{entity}' was not found."),
-            );
-        };
-        let schemas = self
-            .component_manifest()
-            .map(|manifest| {
-                manifest
-                    .components
-                    .iter()
-                    .filter(|descriptor| {
-                        descriptor.classification.authoring
-                            && !descriptor.classification.hidden
-                            && !node.components.contains_key(&descriptor.name)
-                    })
-                    .map(component_schema_value)
-                    .collect()
-            })
-            .unwrap_or_default();
-        EditorHostResponse::success(Some(EditorHostValue::List(schemas)))
+        queries::attachable_components(&self.snapshot(), request)
     }
 
     pub(super) fn inspector_attach_component_route(
@@ -107,10 +59,11 @@ impl EditorSession {
         request: &EditorHostRequest,
     ) -> Result<String, EditorHostResponse> {
         let component = component_type_arg(request)?;
-        let Some(manifest) = self.component_manifest() else {
+        let snapshot = self.snapshot();
+        if !snapshot.component_manifest_available {
             return Err(missing_component_manifest_response());
-        };
-        component_descriptor(manifest, &component)
+        }
+        component_descriptor(&snapshot.component_descriptors, &component)
             .map(|descriptor| descriptor.name.clone())
             .ok_or_else(|| {
                 EditorHostResponse::error(

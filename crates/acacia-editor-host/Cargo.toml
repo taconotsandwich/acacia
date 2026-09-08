@@ -126,6 +126,7 @@ editor-package-acacia-video = [
 ]
 editor-package-acacia-window = ["dep:acacia-window"]
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
+route-samples = ["editor-package-acacia-editor"]
 test-support = ["dep:acacia-gpu-test-support"]
 
 [dependencies]

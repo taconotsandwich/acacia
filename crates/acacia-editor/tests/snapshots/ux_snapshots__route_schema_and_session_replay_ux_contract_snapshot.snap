@@ -463,7 +463,7 @@ expression: value
           "type": "bool"
         }
       ],
-      "kind": "query",
+      "kind": "command+value",
       "refresh": [],
       "requirements": [
         "runtime-backend",
@@ -682,7 +682,7 @@ expression: value
     {
       "api": "Acacia.Editor.Packages.EnginePackages.GetPackages",
       "arguments": [],
-      "kind": "query",
+      "kind": "command+value",
       "refresh": [],
       "requirements": [
         "open-project"

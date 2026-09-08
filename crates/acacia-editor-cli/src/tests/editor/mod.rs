@@ -1,6 +1,8 @@
 use super::*;
 use std::fs;
 
+mod route_threading_parity;
+
 fn copy_dir_all(src: &Path, dst: &Path) {
     fs::create_dir_all(dst).unwrap();
     for entry in fs::read_dir(src).unwrap() {
@@ -50,10 +52,31 @@ fn enable_new_subsystem_packages(project: &Path) {
     .unwrap();
 }
 
-fn run_lines(host: &EditorHost, session: &mut EditorSession, requests: &[&str]) -> Vec<Value> {
+/// The session every test here drives: built on its own thread, exactly as the
+/// `session` and `replay` verbs build it.
+fn session_driver(project: Option<&Path>) -> SessionDriver {
+    SessionDriver::start(project).unwrap()
+}
+
+#[test]
+fn an_existing_session_with_the_ipc_play_backend_moves_to_its_owner_thread() {
+    let (_host, session) = open_in_process(None).unwrap();
+    let before = session.play_status();
+    let thread = SessionThread::spawn(move || session).unwrap();
+    let handle = thread.handle();
+    let after = handle
+        .with_session(|session| session.play_status())
+        .unwrap();
+    assert_eq!(after, before);
+    let response = handle.dispatch(EditorHostRequest::new(api::HEADLESS_SNAPSHOT));
+    assert!(response.error.is_none(), "snapshot: {response:?}");
+    thread.stop().unwrap();
+}
+
+fn run_lines(driver: &SessionDriver, requests: &[&str]) -> Vec<Value> {
     let input = requests.join("\n");
     let mut output = Vec::new();
-    run_session(host, session, input.as_bytes(), &mut output).unwrap();
+    run_session(driver, input.as_bytes(), &mut output).unwrap();
     String::from_utf8(output)
         .unwrap()
         .lines()
@@ -70,11 +93,9 @@ fn session_persists_state_across_requests_and_saves_to_disk() {
         .unwrap()
         .contains("SessionTestNode"));
 
-    let host = EditorHost::new();
-    let mut session = EditorSession::new();
+    let driver = session_driver(None);
     let responses = run_lines(
-        &host,
-        &mut session,
+        &driver,
         &[
             &format!(
                 r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
@@ -110,11 +131,9 @@ fn session_persists_state_across_requests_and_saves_to_disk() {
 
 #[test]
 fn session_survives_malformed_lines_and_keeps_going() {
-    let host = EditorHost::new();
-    let mut session = EditorSession::new();
+    let driver = session_driver(None);
     let responses = run_lines(
-        &host,
-        &mut session,
+        &driver,
         &[
             "not json at all",
             r#"{"arguments":{}}"#,
@@ -131,18 +150,17 @@ fn session_survives_malformed_lines_and_keeps_going() {
 
 #[test]
 fn session_log_records_replayable_requests_and_responses() {
-    let host = EditorHost::new();
-    let mut session = EditorSession::new();
+    let driver = session_driver(None);
     let mut log = SessionReplayLog::new();
     let mut output = Vec::new();
     run_session_with_log(
-        &host,
-        &mut session,
+        &driver,
         r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#.as_bytes(),
         &mut output,
         Some(&mut log),
     )
     .unwrap();
+    driver.stop().unwrap();
 
     assert_eq!(log.entries.len(), 1);
     assert_eq!(log.entries[0].step, 0);
@@ -157,15 +175,11 @@ fn session_log_records_replayable_requests_and_responses() {
 
     let encoded = log.to_json_lines().unwrap();
     let decoded = SessionReplayLog::from_json_lines(&encoded).unwrap();
-    let replay_host = EditorHost::new();
-    let mut replay_session = EditorSession::new();
-    let report = replay_session_log(
-        &replay_host,
-        &mut replay_session,
-        &decoded,
-        &SessionReplayOptions::default(),
-    )
-    .unwrap();
+    let replay_driver = session_driver(None);
+    let report = replay_driver
+        .replay(decoded, SessionReplayOptions::default())
+        .unwrap();
+    replay_driver.stop().unwrap();
     assert!(report.mismatches.is_empty());
 
     let json = replay_report_to_json(report);
@@ -173,45 +187,100 @@ fn session_log_records_replayable_requests_and_responses() {
     assert_eq!(json["mismatchCount"], 0);
 }
 
+/// The whole point of driving the session off-thread: a session logged through
+/// the session thread replays clean through another one. Mutating routes cross
+/// to the session as messages, queries are answered from the published snapshot
+/// on this thread, and a line that is not a request is answered without the
+/// session at all -- and every one of those answers has to come back identical
+/// when the log is re-driven against a fresh threaded session.
+#[test]
+fn a_logged_session_replays_clean_against_a_fresh_session_thread() {
+    const RELOAD_STATE: &str =
+        r#"{"api":"Acacia.Editor.Scripting.ScriptReloadState","arguments":{}}"#;
+    let requests = [
+        RELOAD_STATE,
+        r#"{"api":"Acacia.Editor.Scripting.LockScriptReload","arguments":{}}"#,
+        "not a request at all",
+        RELOAD_STATE,
+        r#"{"api":"Acacia.Editor.Headless.DescribeRoute","arguments":{"api":"Acacia.Editor.Headless.Snapshot"}}"#,
+        r#"{"api":"Acacia.Editor.Scripting.UnlockScriptReload","arguments":{}}"#,
+        RELOAD_STATE,
+    ];
+
+    let driver = session_driver(None);
+    let mut log = SessionReplayLog::new();
+    let mut output = Vec::new();
+    run_session_with_log(
+        &driver,
+        requests.join("\n").as_bytes(),
+        &mut output,
+        Some(&mut log),
+    )
+    .unwrap();
+    driver.stop().unwrap();
+
+    let responses = String::from_utf8(output)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(responses.len(), requests.len());
+    assert_eq!(responses[2]["error"]["kind"], "InvalidArguments");
+    for (step, response) in responses.iter().enumerate().filter(|(step, _)| *step != 2) {
+        assert!(response["error"].is_null(), "step {step}: {response}");
+    }
+    // The queries observed the commands that preceded them, across the thread.
+    assert_eq!(responses[0]["value"]["locked"], Value::Bool(false));
+    assert_eq!(responses[3]["value"]["locked"], Value::Bool(true));
+    assert_eq!(responses[6]["value"]["locked"], Value::Bool(false));
+    assert_eq!(log.entries.len(), requests.len());
+
+    let encoded = log.to_json_lines().unwrap();
+    let decoded = SessionReplayLog::from_json_lines(&encoded).unwrap();
+    let replay_driver = session_driver(None);
+    let report = replay_driver
+        .replay(decoded, SessionReplayOptions::default())
+        .unwrap();
+    replay_driver.stop().unwrap();
+
+    assert!(
+        report.mismatches.is_empty(),
+        "replay diverged from the log: {:?}",
+        report.mismatches
+    );
+    assert_eq!(report.replayed_steps, requests.len());
+}
+
 /// End-to-end proof that the CLI host injection (Workstream D) surfaces the
 /// package subsystem components over the agent JSON-RPC session: build
-/// the host exactly as `cmd_editor` does, open a real project, create an
+/// the session exactly as `cmd_editor` does, against a real project, create an
 /// entity, and confirm terrain / navigation / particle components are
-/// attachable. Without `editor_pair_with_manifest`, this list is empty.
+/// attachable. Without the project's component manifest, this list is empty.
 #[test]
 fn agent_session_lists_new_subsystem_components_as_attachable() {
     let (_temp, project) = scaffold_project_copy();
     enable_new_subsystem_packages(&project);
-    let (host, mut session) = editor_pair_with_manifest(Some(&project)).unwrap();
+    // `start` resolves the manifest for the project and opens it, so the
+    // session is already where `acacia editor --project ... session` leaves it.
+    let driver = session_driver(Some(&project));
 
     let responses = run_lines(
-        &host,
-        &mut session,
+        &driver,
         &[
-            &format!(
-                r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
-                project.display()
-            ),
             r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"AttachProbe","dimension":"3d"}}}"#,
         ],
     );
     assert!(
         responses[0]["error"].is_null(),
-        "open project: {}",
+        "create node: {}",
         responses[0]
     );
-    assert!(
-        responses[1]["error"].is_null(),
-        "create node: {}",
-        responses[1]
-    );
-    let node_id = responses[1]["value"]
+    let node_id = responses[0]["value"]
         .as_str()
         .expect("CreateNode returns the new node id");
 
     let attach = run_lines(
-        &host,
-        &mut session,
+        &driver,
         &[&format!(
             r#"{{"api":"Acacia.Editor.Inspection.Inspector.GetAttachableComponents","arguments":{{"node":"{node_id}"}}}}"#
         )],
@@ -245,16 +314,12 @@ fn agent_session_lists_new_subsystem_components_as_attachable() {
 /// session, and no CoreCLR.
 #[test]
 fn agent_session_bakes_navmesh_from_geometry() {
-    let host = EditorHost::new();
-    let mut session = EditorSession::new();
-    session
-        .install_play_backend(acacia_editor_play::PlayChild::new())
-        .unwrap();
+    let driver = session_driver(None);
 
     // A 20x20 ground quad on the Y=0 plane (two triangles), wound so the
     // face normals point up (+Y) and the surface is walkable.
     let request = r#"{"api":"Acacia.Editor.Authoring.Navigation.Bake","arguments":{"vertices":[-10.0,0.0,-10.0,10.0,0.0,-10.0,10.0,0.0,10.0,-10.0,0.0,10.0],"indices":[0,2,1,0,3,2]}}"#;
-    let responses = run_lines(&host, &mut session, &[request]);
+    let responses = run_lines(&driver, &[request]);
 
     assert!(
         responses[0]["error"].is_null(),
@@ -283,15 +348,11 @@ fn agent_session_bakes_navmesh_from_geometry() {
 /// Malformed geometry is rejected with a clear error rather than panicking.
 #[test]
 fn navmesh_bake_rejects_malformed_geometry() {
-    let host = EditorHost::new();
-    let mut session = EditorSession::new();
-    session
-        .install_play_backend(acacia_editor_play::PlayChild::new())
-        .unwrap();
+    let driver = session_driver(None);
 
     // 'vertices' length not a multiple of 3.
     let request = r#"{"api":"Acacia.Editor.Authoring.Navigation.Bake","arguments":{"vertices":[0.0,0.0],"indices":[0,1,2]}}"#;
-    let responses = run_lines(&host, &mut session, &[request]);
+    let responses = run_lines(&driver, &[request]);
     assert!(
         !responses[0]["error"].is_null(),
         "expected an error for malformed vertices; got {}",

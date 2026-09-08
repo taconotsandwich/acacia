@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use acacia_api_manifest::DescriptorManifest;
 use acacia_import::ProjectImportService;
@@ -6,7 +7,7 @@ use acacia_import::ProjectImportService;
 use super::{project, EditorProjectError, EditorSession, ExtensionDomain, WorkspaceDomain};
 use crate::{
     project::LoadedProjectInfo,
-    state::{EditorPanelSnapshot, EditorState},
+    state::{EditorPanelSnapshot, EditorState, SnapshotHandle},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -456,7 +457,35 @@ impl EditorSession {
         drop(import_lease);
     }
 
+    /// The current panel snapshot, as an owned value.
+    ///
+    /// Building one also publishes it through [`Self::snapshot_handle`], so a
+    /// reader on another thread always sees the newest snapshot the session
+    /// produced. Callers that do not need to own the value should take the
+    /// shared `Arc` from [`Self::publish_snapshot`] instead of cloning.
     pub fn snapshot(&self) -> EditorPanelSnapshot {
+        (*self.publish_snapshot()).clone()
+    }
+
+    /// A cheap, `Send + Sync` handle onto the latest published snapshot. Clone
+    /// it to read the snapshot and its version from another thread.
+    ///
+    /// Handing out the handle publishes first. The handle is seeded at
+    /// construction with the panel state alone, so without this a reader that
+    /// only ever reads the handle would answer from a snapshot missing every
+    /// session-owned field until the session happened to publish.
+    pub fn snapshot_handle(&self) -> SnapshotHandle {
+        self.publish_snapshot();
+        self.snapshots.clone()
+    }
+
+    /// Build the current panel snapshot, publish it through the shared handle,
+    /// and return the published value. The version rises on every call.
+    pub fn publish_snapshot(&self) -> Arc<EditorPanelSnapshot> {
+        self.snapshots.publish(self.build_snapshot())
+    }
+
+    fn build_snapshot(&self) -> EditorPanelSnapshot {
         let mut snapshot = self.workspace.state.snapshot();
         // The state snapshot defaults `jobs` empty; the session owns the queue, so
         // override it here. The shell's Jobs refresh hint reads this to feed the
@@ -464,6 +493,19 @@ impl EditorSession {
         snapshot.jobs = self.jobs();
         snapshot.script_reload_state = self.script_reload_state();
         snapshot.script_change_policy = self.script_change_policy();
+        // Query routes are answered from the published snapshot alone, so every
+        // session-owned fact a query reads has to travel with it.
+        snapshot.play_session_state = self.play_session_state();
+        snapshot.script_reload_locked = self.script_reload_locked();
+        snapshot.console_collapse_enabled = self.console_collapse_enabled();
+        snapshot.inspector_editors = self.inspector_editors();
+        snapshot.package_refresh_recovery_pending = self.package_refresh_recovery_pending();
+        snapshot.package_refresh_recovery_message = if snapshot.package_refresh_recovery_pending {
+            self.package_refresh_recovery_message()
+        } else {
+            String::new()
+        };
+        self.fill_query_facts(&mut snapshot);
         // The Timeline and Animation panels bind against different selected
         // `.acaciadata` types. Parse them here (the session can reach project
         // source files) so the panel sinks read strict context data straight off

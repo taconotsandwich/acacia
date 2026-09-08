@@ -583,7 +583,7 @@ fn the_child_path_variable_must_name_an_absolute_path() {
 }
 
 #[test]
-fn the_compiled_play_child_answers_over_the_wire_and_is_reaped() {
+fn the_compiled_play_child_moves_threads_answers_over_the_wire_and_is_reaped() {
     assert!(
         std::env::var_os(CHILD_PATH_VAR).is_some(),
         "{CHILD_PATH_VAR} is unset. Build the child and name it:\n\
@@ -591,22 +591,24 @@ fn the_compiled_play_child_answers_over_the_wire_and_is_reaped() {
          export {CHILD_PATH_VAR}=$CARGO_TARGET_DIR/debug/acacia-play-child"
     );
     let mut backend = IpcPlayBackend::from_env().expect("the compiled play child must spawn");
-
-    assert!(
-        !backend.is_active(),
-        "a freshly spawned child must report no session"
-    );
-    backend
-        .set_viewport_size(320, 240)
-        .expect("the child must accept a viewport size before entering play");
-    assert!(
-        !backend.scripts_loaded(),
-        "a child with no session must report no scripts"
-    );
-
-    let status = backend
-        .shutdown()
-        .expect("dropping the backend must reap the child");
+    let status = std::thread::spawn(move || {
+        assert!(
+            !backend.is_active(),
+            "a freshly spawned child must report no session"
+        );
+        backend
+            .set_viewport_size(320, 240)
+            .expect("the child must accept a viewport size before entering play");
+        assert!(
+            !backend.scripts_loaded(),
+            "a child with no session must report no scripts"
+        );
+        backend
+            .shutdown()
+            .expect("dropping the backend must reap the child")
+    })
+    .join()
+    .expect("the IPC backend must move to another owner thread");
     assert!(
         status.success(),
         "the child must leave its loop cleanly on a shutdown request, got {status}"

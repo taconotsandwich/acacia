@@ -35,6 +35,8 @@ mod graph;
 mod mutations;
 #[path = "reference_field_commands/selection.rs"]
 mod selection;
+#[path = "reference_field_commands/snapshot_values.rs"]
+mod snapshot_values;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SerializedReferenceTypeDefaults {
@@ -129,10 +131,10 @@ pub(super) struct EditorReferenceRole {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct SerializedReferenceFieldValue {
-    pub(crate) reference_id: u64,
-    pub(crate) concrete_type_id: Option<u64>,
-    pub(crate) declared_type: String,
+pub struct SerializedReferenceFieldValue {
+    pub reference_id: u64,
+    pub concrete_type_id: Option<u64>,
+    pub declared_type: String,
 }
 
 pub(super) fn reference_role_display(

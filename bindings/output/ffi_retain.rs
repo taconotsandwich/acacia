@@ -1204,10 +1204,15 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_polygon_collider_2d_set();
         fn acacia_profiler_begin_scope();
         fn acacia_profiler_end_scope();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_project_material_clear_overrides();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_project_material_get_texture();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_project_material_get_uniform();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_project_material_set_texture();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_project_material_set_uniform();
         fn acacia_query_begin();
         fn acacia_query_end();
@@ -2874,10 +2879,15 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_polygon_collider_2d_set as *const () as usize);
     black_box(acacia_profiler_begin_scope as *const () as usize);
     black_box(acacia_profiler_end_scope as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_project_material_clear_overrides as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_project_material_get_texture as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_project_material_get_uniform as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_project_material_set_texture as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_project_material_set_uniform as *const () as usize);
     black_box(acacia_query_begin as *const () as usize);
     black_box(acacia_query_end as *const () as usize);

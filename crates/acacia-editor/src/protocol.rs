@@ -36,13 +36,23 @@ fn parse_refresh_hints(hints: &[String]) -> Vec<EditorRefreshHint> {
         .collect()
 }
 
+/// The typed refresh hints `response` carries.
+///
+/// A response names its hints as wire strings so it can cross a socket. Every
+/// surface that has to repaint after a command -- the NDJSON line dispatcher
+/// here, the session thread's reply in `acacia-editor-host` -- reads them back
+/// through this one function, so the names cannot drift apart.
+pub fn refresh_hints(response: &EditorHostResponse) -> Vec<EditorRefreshHint> {
+    parse_refresh_hints(&response.refresh_hints)
+}
+
 pub struct SessionLineOutcome {
     pub json: String,
     pub hints: Vec<EditorRefreshHint>,
 }
 
 pub fn session_line_from_response(response: EditorHostResponse) -> SessionLineOutcome {
-    let hints = parse_refresh_hints(&response.refresh_hints);
+    let hints = refresh_hints(&response);
     let json = acacia_editor_protocol::encode_response_or_fallback(&response);
     SessionLineOutcome { json, hints }
 }

@@ -1,90 +1,25 @@
+use crate::host::{
+    command_response, f32_arg, object_field, quat_arg, queries::world as snapshot_queries,
+    string_arg, vec2_arg, vec3_arg,
+};
 use crate::session::EditorSession;
-use acacia_node::TransformData2D;
-
-use crate::{
-    host::{
-        command_response, f32_arg, object, object_field, quat_arg, string_arg, vec2_arg, vec3_arg,
-    },
-    state::NodeDimension,
-};
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
 impl EditorSession {
+    /// Delegates to the snapshot answer so the session surface and the
+    /// snapshot-handle surface cannot report different transforms.
     pub(super) fn node_transform_2d_route(
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let node_id = match string_arg(request, "node") {
-            Ok(node_id) => node_id,
-            Err(response) => return response,
-        };
-        let Some(node) = self
-            .snapshot()
-            .nodes
-            .into_iter()
-            .find(|node| node.id == node_id)
-        else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Node '{node_id}' was not found."),
-            );
-        };
-        if node.dimension != NodeDimension::D2 {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                match node.dimension {
-                    NodeDimension::General => {
-                        "a general node has no transform of any kind".to_string()
-                    }
-                    NodeDimension::D3 => "3D nodes must be read through GetTransform3D".to_string(),
-                    NodeDimension::D2 => unreachable!(),
-                },
-            );
-        }
-        let transform = node.transform_2d.clone().unwrap_or_default();
-        EditorHostResponse::success(Some(transform_2d_value(&transform)))
+        snapshot_queries::node_transform_2d(&self.snapshot(), request)
     }
 
     pub(super) fn node_transform_3d_route(
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let node_id = match string_arg(request, "node") {
-            Ok(node_id) => node_id,
-            Err(response) => return response,
-        };
-        let Some(node) = self
-            .snapshot()
-            .nodes
-            .into_iter()
-            .find(|node| node.id == node_id)
-        else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Node '{node_id}' was not found."),
-            );
-        };
-        if node.dimension != NodeDimension::D3 {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                match node.dimension {
-                    NodeDimension::General => {
-                        "a general node has no transform of any kind".to_string()
-                    }
-                    NodeDimension::D2 => "2D nodes must be read through GetTransform2D".to_string(),
-                    NodeDimension::D3 => unreachable!(),
-                },
-            );
-        }
-        let Some((position, rotation, scale)) = node.transform_3d_shape() else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                "3D node did not expose a 3D transform".to_string(),
-            );
-        };
-        EditorHostResponse::success(Some(transform_value(position, rotation, scale)))
+        snapshot_queries::node_transform_3d(&self.snapshot(), request)
     }
 
     pub(super) fn set_node_transform_2d_route(
@@ -156,32 +91,4 @@ impl EditorSession {
             None,
         )
     }
-}
-
-fn transform_value(position: [f32; 3], rotation: [f32; 4], scale: [f32; 3]) -> EditorHostValue {
-    object([
-        ("position", f32_list(position)),
-        ("rotation", f32_list(rotation)),
-        ("scale", f32_list(scale)),
-    ])
-}
-
-fn transform_2d_value(transform: &TransformData2D) -> EditorHostValue {
-    object([
-        ("position", f32_list(transform.position)),
-        (
-            "rotation",
-            EditorHostValue::F64(f64::from(transform.rotation)),
-        ),
-        ("scale", f32_list(transform.scale)),
-    ])
-}
-
-fn f32_list<const N: usize>(values: [f32; N]) -> EditorHostValue {
-    EditorHostValue::List(
-        values
-            .into_iter()
-            .map(|value| EditorHostValue::F64(f64::from(value)))
-            .collect(),
-    )
 }

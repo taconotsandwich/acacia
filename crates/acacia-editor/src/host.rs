@@ -4,6 +4,8 @@ mod dispatch;
 mod ffi;
 #[path = "host/launcher_project_command.rs"]
 mod launcher_project_command;
+#[path = "host/queries.rs"]
+mod queries;
 #[path = "host/route_args.rs"]
 mod route_args;
 #[path = "host/routes/mod.rs"]
