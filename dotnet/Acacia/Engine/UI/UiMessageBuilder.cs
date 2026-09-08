@@ -1,24 +1,56 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 
 namespace Acacia.Engine.UI;
 
-internal sealed partial class UiMessageBuilder
+internal sealed partial class UiMessageBuilder : IDisposable
 {
-    private readonly List<byte> _bytes = new(new byte[48]);
-    internal static void U32(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
-    internal static void U64(byte[] bytes, int offset, ulong value) => BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(offset), value);
-    internal static void F32(byte[] bytes, int offset, float value)
+    private const int MaxMessageBytes = 64 * 1024 * 1024;
+    private byte[] _bytes = ArrayPool<byte>.Shared.Rent(256);
+    private int _length = 48;
+
+    internal UiMessageBuilder() => _bytes.AsSpan(0, _length).Clear();
+
+    public void Dispose()
+    {
+        if (_bytes.Length == 0) return;
+        ArrayPool<byte>.Shared.Return(_bytes);
+        _bytes = [];
+        _length = 0;
+    }
+
+    private int Reserve(int length, int align)
+    {
+        ObjectDisposedException.ThrowIf(_bytes.Length == 0, this);
+        int padding = (align - _length % align) % align;
+        long end = (long)_length + padding + length;
+        if (end > MaxMessageBytes) throw new ArgumentOutOfRangeException(nameof(length));
+        if (end > _bytes.Length)
+        {
+            byte[] previous = _bytes;
+            _bytes = ArrayPool<byte>.Shared.Rent((int)Math.Max(end, Math.Min((long)previous.Length * 2, MaxMessageBytes)));
+            previous.AsSpan(0, _length).CopyTo(_bytes);
+            ArrayPool<byte>.Shared.Return(previous);
+        }
+        _bytes.AsSpan(_length, padding).Clear();
+        int offset = _length + padding;
+        _length = (int)end;
+        return offset;
+    }
+    internal static void U32(Span<byte> bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes[offset..], value);
+    internal static void U64(Span<byte> bytes, int offset, ulong value) => BinaryPrimitives.WriteUInt64LittleEndian(bytes[offset..], value);
+    internal static void F32(Span<byte> bytes, int offset, float value)
     {
         if (!float.IsFinite(value)) throw new ArgumentOutOfRangeException(nameof(value));
         U32(bytes, offset, BitConverter.SingleToUInt32Bits(value));
     }
-    internal static void Element(byte[] bytes, int offset, UiElementId value)
+    internal static void Element(Span<byte> bytes, int offset, UiElementId value)
     {
         U64(bytes, offset + UiAbi.UiElementId.slot, value.Slot);
         U32(bytes, offset + UiAbi.UiElementId.generation, value.Generation);
     }
-    internal static void OptionalElement(byte[] bytes, int offset, UiElementId? value)
+    internal static void OptionalElement(Span<byte> bytes, int offset, UiElementId? value)
     {
         if (value is not { } element) return;
         U32(bytes, offset, 1);
@@ -27,21 +59,20 @@ internal sealed partial class UiMessageBuilder
     internal uint Push(ReadOnlySpan<byte> bytes, int align)
     {
         if (bytes.IsEmpty) return 0;
-        int padding = (align - _bytes.Count % align) % align;
-        if ((long)_bytes.Count + padding + bytes.Length > 64 * 1024 * 1024) throw new ArgumentOutOfRangeException(nameof(bytes));
-        for (int i = 0; i < padding; i++) _bytes.Add(0);
-        uint offset = (uint)_bytes.Count;
-        _bytes.AddRange(bytes.ToArray());
-        return offset;
+        int offset = Reserve(bytes.Length, align);
+        bytes.CopyTo(_bytes.AsSpan(offset, bytes.Length));
+        return (uint)offset;
     }
-    internal void Text(byte[] target, int offset, string text)
+    internal void Text(Span<byte> target, int offset, string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        byte[] bytes = Encoding.UTF8.GetBytes(text);
-        U32(target, offset, Push(bytes, 1));
-        U32(target, offset + 4, (uint)bytes.Length);
+        int length = Encoding.UTF8.GetByteCount(text);
+        int start = length == 0 ? 0 : Reserve(length, 1);
+        if (length != 0) Encoding.UTF8.GetBytes(text, _bytes.AsSpan(start, length));
+        U32(target, offset, (uint)start);
+        U32(target, offset + 4, (uint)length);
     }
-    internal void Key(byte[] target, int offset, UiCollectionKey key)
+    internal void Key(Span<byte> target, int offset, UiCollectionKey key)
     {
         U32(target, offset + UiAbi.UiCollectionKey.kind, (uint)key.Kind);
         switch (key.Kind)
@@ -55,13 +86,13 @@ internal sealed partial class UiMessageBuilder
             default: throw new ArgumentOutOfRangeException(nameof(key));
         }
     }
-    internal void OptionalKey(byte[] target, int offset, UiCollectionKey? value)
+    internal void OptionalKey(Span<byte> target, int offset, UiCollectionKey? value)
     {
         if (value is not { } key) return;
         U32(target, offset, 1);
         Key(target, offset + UiAbi.UiOptionCollectionKey.value, key);
     }
-    internal void Keys(byte[] target, int offset, IReadOnlyList<UiCollectionKey> keys)
+    internal void Keys(Span<byte> target, int offset, IReadOnlyList<UiCollectionKey> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
         byte[] list = new byte[checked(keys.Count * UiAbi.UiCollectionKey.Size)];
@@ -69,7 +100,7 @@ internal sealed partial class UiMessageBuilder
         U32(target, offset, Push(list, UiAbi.UiCollectionKey.Align));
         U32(target, offset + 4, (uint)keys.Count);
     }
-    internal void Value(byte[] target, int offset, UiValue value)
+    internal void Value(Span<byte> target, int offset, UiValue value)
     {
         ArgumentNullException.ThrowIfNull(value);
         U32(target, offset, (uint)value.Kind);
@@ -86,17 +117,18 @@ internal sealed partial class UiMessageBuilder
             case UiValue.Color v:
                 F32(target, offset, v.Value.X); F32(target, offset + 4, v.Value.Y);
                 F32(target, offset + 8, v.Value.Z); F32(target, offset + 12, v.Value.W); break;
-            case UiValue.AssetId v: v.Value.TryWriteBytes(target.AsSpan(offset, 16), bigEndian: true, out _); break;
+            case UiValue.AssetId v: v.Value.TryWriteBytes(target.Slice(offset, 16), bigEndian: true, out _); break;
             case UiValue.CollectionKey v: Key(target, offset, v.Value); break;
             case UiValue.CollectionKeys v: Keys(target, offset, v.Values); break;
             default: throw new ArgumentOutOfRangeException(nameof(value));
         }
     }
-    internal void Style(byte[] target, int offset, UiStyleValue value)
+    internal void Style(Span<byte> target, int offset, UiStyleValue value)
     {
-        byte[] encoded = new byte[UiAbi.UiStyleValue.Size];
+        Span<byte> encoded = stackalloc byte[UiAbi.UiStyleValue.Size];
         value.WriteTo(encoded);
-        byte[] arena = value.Arena.ToArray();
+        uint start = Push(value.Arena, 8);
+        Span<byte> arena = _bytes.AsSpan((int)start, value.Arena.Length);
         int payload = UiAbi.UiStyleValue.Payload;
         int? reference = value.Kind switch
         {
@@ -104,34 +136,33 @@ internal sealed partial class UiMessageBuilder
                 or UiStyleValueKind.ShadowList or UiStyleValueKind.FilterList or UiStyleValueKind.TimingFunctionList
                 or UiStyleValueKind.PropertyIdList or UiStyleValueKind.AnimationNameList => payload,
             UiStyleValueKind.Gradient => payload + UiAbi.UiGradient.stops,
-            UiStyleValueKind.ClipPath when BinaryPrimitives.ReadUInt32LittleEndian(encoded.AsSpan(payload)) == UiAbi.UiClipPath.Polygon =>
+            UiStyleValueKind.ClipPath when BinaryPrimitives.ReadUInt32LittleEndian(encoded[payload..]) == UiAbi.UiClipPath.Polygon =>
                 payload + UiAbi.UiClipPath.Payload + UiAbi.UiClipPolygon.points,
             _ => null,
         };
-        uint start = (uint)((_bytes.Count + 7) & ~7);
         if (value.Kind == UiStyleValueKind.AnimationNameList)
         {
-            int at = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(encoded.AsSpan(payload)));
-            int count = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(encoded.AsSpan(payload + 4)));
+            int at = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(encoded[payload..]));
+            int count = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(encoded[(payload + 4)..]));
             for (int i = 0; i < count; i++) Relocate(arena, checked(at + i * UiAbi.UiStringRef.Size), start);
         }
         if (reference is int referenceOffset) Relocate(encoded, referenceOffset, start);
-        Push(arena, 8);
-        encoded.CopyTo(target, offset);
+        encoded.CopyTo(target[offset..]);
     }
-    private static void Relocate(byte[] bytes, int at, uint delta)
+    private static void Relocate(Span<byte> bytes, int at, uint delta)
     {
-        if (BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(at + 4)) == 0) return;
-        uint offset = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(at));
+        if (BinaryPrimitives.ReadUInt32LittleEndian(bytes[(at + 4)..]) == 0) return;
+        uint offset = BinaryPrimitives.ReadUInt32LittleEndian(bytes[at..]);
         U32(bytes, at, checked(offset + delta));
     }
-    internal byte[] Finish(uint kind, byte[] arguments)
+    internal ReadOnlySpan<byte> Finish(uint kind, ReadOnlySpan<byte> arguments)
     {
-        byte[] command = new byte[UiAbi.UiPresentationCommand.Size];
+        int commands = Reserve(UiAbi.UiPresentationCommand.Size, UiAbi.UiPresentationCommand.Align);
+        Span<byte> command = _bytes.AsSpan(commands, UiAbi.UiPresentationCommand.Size);
+        command.Clear();
         U32(command, 0, kind);
-        arguments.CopyTo(command, UiAbi.UiPresentationCommand.Payload);
-        uint commands = Push(command, UiAbi.UiPresentationCommand.Align);
-        byte[] message = _bytes.ToArray();
+        arguments.CopyTo(command[UiAbi.UiPresentationCommand.Payload..]);
+        Span<byte> message = _bytes.AsSpan(0, _length);
         U32(message, 0, UiAbi.Schema);
         U32(message, 4, UiAbi.UiMessageRootKind.PresentationCommands);
         U32(message, 8, (uint)message.Length);
@@ -139,7 +170,7 @@ internal sealed partial class UiMessageBuilder
         U32(message, 16, (uint)UiAbi.UiPresentationCommands.Size);
         U32(message, 20, 48);
         U32(message, 24, (uint)message.Length - 48);
-        U32(message, 32 + UiAbi.UiPresentationCommands.commands, commands);
+        U32(message, 32 + UiAbi.UiPresentationCommands.commands, (uint)commands);
         U32(message, 36 + UiAbi.UiPresentationCommands.commands, 1);
         return message;
     }

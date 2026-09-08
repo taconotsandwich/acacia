@@ -1,7 +1,7 @@
 namespace Acacia.Engine.UI;
 internal sealed partial class UiMessageBuilder
 {
-    private void Fields(byte[] target, int offset, IReadOnlyList<UiCollectionField> fields)
+    private void Fields(Span<byte> target, int offset, IReadOnlyList<UiCollectionField> fields)
     {
         ArgumentNullException.ThrowIfNull(fields);
         byte[] values = new byte[checked(fields.Count * UiAbi.UiCollectionFieldValue.Size)];
@@ -13,14 +13,14 @@ internal sealed partial class UiMessageBuilder
         U32(target, offset, Push(values, UiAbi.UiCollectionFieldValue.Align));
         U32(target, offset + 4, (uint)fields.Count);
     }
-    internal void Record(byte[] target, int offset, UiCollectionRecord record)
+    internal void Record(Span<byte> target, int offset, UiCollectionRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
         Key(target, offset + UiAbi.UiCollectionRecord.key, record.Key);
         OptionalKey(target, offset + UiAbi.UiCollectionRecord.parent, record.Parent);
         Fields(target, offset + UiAbi.UiCollectionRecord.fields, record.Fields);
     }
-    internal void Change(byte[] target, int offset, UiCollectionChange change)
+    internal void Change(Span<byte> target, int offset, UiCollectionChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
         U32(target, offset, (uint)change.Kind);

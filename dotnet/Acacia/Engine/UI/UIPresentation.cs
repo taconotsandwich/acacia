@@ -27,14 +27,15 @@ public sealed partial class UiPresentation
 
     public UiCommandError? LastCommandError { get; private set; }
 
-    private unsafe UiWire.Result Call(uint kind, int argumentBytes, Action<UiMessageBuilder, byte[]> write)
+    private unsafe UiWire.Result Call(uint kind, int argumentBytes, Action<UiMessageBuilder, Span<byte>> write)
     {
         EntityGuards.EnsureAlive(_canvas.Inner);
-        var builder = new UiMessageBuilder();
-        byte[] arguments = new byte[argumentBytes];
+        using var builder = new UiMessageBuilder();
+        Span<byte> arguments = stackalloc byte[argumentBytes];
+        arguments.Clear();
         UiMessageBuilder.U64(arguments, 0, 1);
         write(builder, arguments);
-        byte[] input = builder.Finish(kind, arguments);
+        ReadOnlySpan<byte> input = builder.Finish(kind, arguments);
         nint result = 0;
         int length = 0;
         fixed (byte* bytes = input)
