@@ -39,3 +39,7 @@ fn validate_library_backend(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "tests/graphics/mod.rs"]
+mod tests;
