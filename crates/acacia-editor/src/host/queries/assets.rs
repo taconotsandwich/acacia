@@ -162,7 +162,6 @@ pub(in crate::host) fn search_assets(
     let assets = snapshot
         .assets
         .iter()
-        .cloned()
         .filter(|asset| {
             text.is_empty()
                 || asset.name.to_lowercase().contains(&text)
@@ -186,6 +185,7 @@ pub(in crate::host) fn search_assets(
                 .as_ref()
                 .is_none_or(|labels| labels.iter().all(|label| asset.labels.contains(label)))
         })
+        .cloned()
         .map(asset_value)
         .collect::<Vec<_>>();
     EditorHostResponse::success(Some(object([
