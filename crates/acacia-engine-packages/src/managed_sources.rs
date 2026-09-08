@@ -1,10 +1,12 @@
 use std::{collections::BTreeSet, path::Path};
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::{feature_sync::EnginePackageSyncReport, managed_engine_package_define, package_spec};
 
 mod matrix;
+mod msbuild;
 pub use matrix::{profile_matrix, ManagedProfileCase};
 
 pub const CATALOG_PATH: &str = "crates/acacia-engine-packages/catalog/managed-sources.toml";
@@ -146,7 +148,7 @@ impl ManagedProjectSources {
         self.project.replace(".csproj", ".PackageSources.props")
     }
 
-    pub fn generated_props(&self) -> String {
+    pub fn generated_props(&self, catalog_hash: &str) -> String {
         let mut text = String::from("<Project>\n  <!-- Generated from catalog/managed-sources.toml by the package sync command. -->\n  <PropertyGroup>\n    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>\n  </PropertyGroup>\n");
         for group in &self.groups {
             text.push_str("  <ItemGroup");
@@ -175,10 +177,13 @@ impl ManagedProjectSources {
             }
             text.push_str(">\n");
             for file in &group.files {
-                text.push_str(&format!("    <Compile Include=\"{file}\" />\n"));
+                text.push_str(&format!(
+                    "    <_AcaciaPackageSource Include=\"{file}\" />\n"
+                ));
             }
             text.push_str("  </ItemGroup>\n");
         }
+        text.push_str(&msbuild::build_targets(self, catalog_hash));
         text.push_str("</Project>\n");
         text
     }
@@ -234,11 +239,16 @@ fn inventory(
 
 pub fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, String> {
     let catalog = ManagedSourceCatalog::load(root)?;
+    let bytes = std::fs::read(root.join(CATALOG_PATH)).map_err(|error| error.to_string())?;
+    let catalog_hash = Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02X}"))
+        .collect::<String>();
     let inventory = catalog.inventory_mismatches(root)?;
     let mut reports = Vec::new();
     for project in &catalog.projects {
         let path = root.join(project.props_path());
-        let expected = project.generated_props();
+        let expected = project.generated_props(&catalog_hash);
         let actual = match std::fs::read_to_string(&path) {
             Ok(text) => text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),

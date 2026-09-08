@@ -1,179 +1,64 @@
-using System.Reflection;
-using System.Reflection.Metadata;
-using System.Reflection.PortableExecutable;
-
-if (args.Length != 3)
+if (args is ["--self-test"])
 {
-    throw new ArgumentException(
-        "Expected paths to the window-absent, render-only, and window-present Acacia.Engine assemblies.");
+    SurfaceTests.Run();
+    return;
+}
+if (args.Length != 5)
+    throw new ArgumentException("Expected assembly path and all-source, selected-source, define, and all-package-define list files.");
+
+SurfaceInput input = new(args[0], args[0], File.ReadAllLines(args[1]), File.ReadAllLines(args[2]),
+    SurfaceInput.ReadDefines(args[3]), SurfaceInput.ReadDefines(args[4]));
+string[] fullDefines = input.Defines
+    .Where(define => !define.StartsWith("ACACIA_ENGINE_PACKAGE_", StringComparison.Ordinal))
+    .Concat(input.AllPackageDefines)
+    .Append("ACACIA_ENGINE_PACKAGE_FILTERED")
+    .Distinct(StringComparer.Ordinal)
+    .ToArray();
+SourceSurface universe = SourceSurface.Read(input.AllSources, fullDefines);
+SourceSurface selected = SourceSurface.Read(input.SelectedSources, input.Defines);
+AssemblySurface actual = AssemblySurface.Read(input.AssemblyPath);
+List<string> failures = SurfaceComparison.Compare(universe, selected, actual);
+if (failures.Count != 0)
+{
+    Console.Error.WriteLine($"{input.Label}: surface mismatch:\n{string.Join('\n', failures)}");
+    Environment.ExitCode = 1;
+    return;
+}
+Console.WriteLine($"{input.Label}: {selected.Types.Count} declared public types checked.");
+
+internal sealed record SurfaceInput(
+    string Label, string AssemblyPath, string[] AllSources, string[] SelectedSources,
+    string[] Defines, string[] AllPackageDefines)
+{
+    public static string[] ReadDefines(string path) => File.ReadAllLines(path)
+        .SelectMany(line => line.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .ToArray();
 }
 
-AssemblySurface windowAbsent = AssemblySurface.Read(args[0]);
-AssemblySurface renderOnly = AssemblySurface.Read(args[1]);
-AssemblySurface windowPresent = AssemblySurface.Read(args[2]);
-
-windowAbsent.RequireTypePresent("Acacia.Engine.PlayerSettings", "window-absent");
-renderOnly.RequireTypePresent("Acacia.Engine.PlayerSettings", "render-only");
-windowPresent.RequireTypePresent("Acacia.Engine.PlayerSettings", "window-present");
-
-string[] windowTypes =
-[
-    "Acacia.Engine.Cursor",
-    "Acacia.Engine.CursorLockMode",
-    "Acacia.Engine.CursorMode",
-    "Acacia.Engine.FullscreenMode",
-    "Acacia.Engine.Window",
-    "Acacia.Engine.WindowDescriptor",
-    "Acacia.Engine.WindowId",
-    "Acacia.Engine.WindowMode",
-    "Acacia.Engine.WindowSize",
-];
-
-string[] windowSettings =
-[
-    "default_width",
-    "default_height",
-    "fullscreen_mode",
-    "resizable",
-    "vsync",
-    "target_frame_rate",
-    "run_in_background",
-    "default_cursor_visible",
-    "default_cursor_lock_mode",
-];
-
-foreach (string type in windowTypes)
+internal static class SurfaceComparison
 {
-    windowAbsent.RequireTypeAbsent(type, "window-absent");
-    renderOnly.RequireTypeAbsent(type, "render-only");
-    windowPresent.RequireTypePresent(type, "window-present");
-}
-
-windowAbsent.RequireTypeAbsent("Acacia.Engine.ColorSpaceMode", "window-absent");
-renderOnly.RequireTypePresent("Acacia.Engine.ColorSpaceMode", "render-only");
-windowPresent.RequireTypePresent("Acacia.Engine.ColorSpaceMode", "window-present");
-
-foreach (string setting in windowSettings)
-{
-    windowAbsent.RequireMemberAbsent("Acacia.Engine.PlayerSettings", setting, "window-absent");
-    renderOnly.RequireMemberAbsent("Acacia.Engine.PlayerSettings", setting, "render-only");
-    windowPresent.RequireMemberPresent("Acacia.Engine.PlayerSettings", setting, "window-present");
-}
-
-windowAbsent.RequireMemberAbsent("Acacia.Engine.PlayerSettings", "color_space", "window-absent");
-renderOnly.RequireMemberPresent("Acacia.Engine.PlayerSettings", "color_space", "render-only");
-windowPresent.RequireMemberPresent("Acacia.Engine.PlayerSettings", "color_space", "window-present");
-
-internal sealed class AssemblySurface
-{
-    private readonly HashSet<string> _types;
-    private readonly IReadOnlyDictionary<string, HashSet<string>> _members;
-    private readonly HashSet<string> _publicTypes;
-    private readonly IReadOnlyDictionary<string, HashSet<string>> _publicMembers;
-
-    private AssemblySurface(
-        HashSet<string> types,
-        IReadOnlyDictionary<string, HashSet<string>> members,
-        HashSet<string> publicTypes,
-        IReadOnlyDictionary<string, HashSet<string>> publicMembers)
+    public static List<string> Compare(SourceSurface universe, SourceSurface selected, AssemblySurface actual)
     {
-        _types = types;
-        _members = members;
-        _publicTypes = publicTypes;
-        _publicMembers = publicMembers;
-    }
-
-    public static AssemblySurface Read(string path)
-    {
-        using FileStream stream = File.OpenRead(path);
-        using PEReader peReader = new(stream);
-        MetadataReader reader = peReader.GetMetadataReader();
-        HashSet<string> types = new(StringComparer.Ordinal);
-        Dictionary<string, HashSet<string>> members = new(StringComparer.Ordinal);
-        HashSet<string> publicTypes = new(StringComparer.Ordinal);
-        Dictionary<string, HashSet<string>> publicMembers = new(StringComparer.Ordinal);
-
-        foreach (TypeDefinitionHandle handle in reader.TypeDefinitions)
+        List<string> failures = [];
+        foreach (string type in universe.Types.Union(selected.Types))
         {
-            TypeDefinition type = reader.GetTypeDefinition(handle);
-            string name = reader.GetString(type.Name);
-            string typeNamespace = reader.GetString(type.Namespace);
-            string fullName = string.IsNullOrEmpty(typeNamespace) ? name : $"{typeNamespace}.{name}";
-            types.Add(fullName);
-            if ((type.Attributes & TypeAttributes.VisibilityMask) == TypeAttributes.Public)
+            if (selected.Types.Contains(type))
             {
-                publicTypes.Add(fullName);
+                if (!actual.PublicTypes.Contains(type)) failures.Add($"Missing public type {type}");
             }
-
-            HashSet<string> typeMembers = new(StringComparer.Ordinal);
-            HashSet<string> publicTypeMembers = new(StringComparer.Ordinal);
-            foreach (FieldDefinitionHandle fieldHandle in type.GetFields())
-            {
-                FieldDefinition field = reader.GetFieldDefinition(fieldHandle);
-                string fieldName = reader.GetString(field.Name);
-                typeMembers.Add(fieldName);
-                if ((field.Attributes & FieldAttributes.FieldAccessMask) == FieldAttributes.Public)
-                {
-                    publicTypeMembers.Add(fieldName);
-                }
-            }
-
-            foreach (PropertyDefinitionHandle propertyHandle in type.GetProperties())
-            {
-                PropertyDefinition property = reader.GetPropertyDefinition(propertyHandle);
-                string propertyName = reader.GetString(property.Name);
-                typeMembers.Add(propertyName);
-                PropertyAccessors accessors = property.GetAccessors();
-                if (IsPublic(reader, accessors.Getter) || IsPublic(reader, accessors.Setter))
-                {
-                    publicTypeMembers.Add(propertyName);
-                }
-            }
-
-            members[fullName] = typeMembers;
-            publicMembers[fullName] = publicTypeMembers;
+            else if (actual.Types.Contains(type)) failures.Add($"Excluded type remains in assembly: {type}");
         }
-
-        return new AssemblySurface(types, members, publicTypes, publicMembers);
-    }
-
-    private static bool IsPublic(MetadataReader reader, MethodDefinitionHandle handle) =>
-        !handle.IsNil
-        && (reader.GetMethodDefinition(handle).Attributes & MethodAttributes.MemberAccessMask)
-            == MethodAttributes.Public;
-
-    public void RequireTypeAbsent(string type, string surface)
-    {
-        if (_types.Contains(type))
+        foreach (string type in selected.Types)
         {
-            throw new InvalidOperationException($"{surface} assembly unexpectedly exposes {type}.");
+            HashSet<string> expected = selected.Members.GetValueOrDefault(type) ?? [];
+            HashSet<string> known = universe.Members.GetValueOrDefault(type) ?? [];
+            HashSet<string> publicMembers = actual.PublicMembers.GetValueOrDefault(type) ?? [];
+            foreach (string member in expected.Except(publicMembers))
+                failures.Add($"Missing public member {type}.{member}");
+            HashSet<string> allMembers = actual.Members.GetValueOrDefault(type) ?? [];
+            foreach (string member in known.Except(expected).Intersect(allMembers))
+                failures.Add($"Excluded member remains in assembly: {type}.{member}");
         }
-    }
-
-    public void RequireTypePresent(string type, string surface)
-    {
-        if (!_publicTypes.Contains(type))
-        {
-            throw new InvalidOperationException($"{surface} assembly is missing public type {type}.");
-        }
-    }
-
-    public void RequireMemberAbsent(string type, string member, string surface)
-    {
-        if (_members.TryGetValue(type, out HashSet<string>? members) && members.Contains(member))
-        {
-            throw new InvalidOperationException(
-                $"{surface} assembly unexpectedly exposes {type}.{member}.");
-        }
-    }
-
-    public void RequireMemberPresent(string type, string member, string surface)
-    {
-        if (!_publicMembers.TryGetValue(type, out HashSet<string>? members)
-            || !members.Contains(member))
-        {
-            throw new InvalidOperationException(
-                $"{surface} assembly is missing public member {type}.{member}.");
-        }
+        return failures;
     }
 }

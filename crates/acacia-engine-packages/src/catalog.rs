@@ -355,12 +355,12 @@ pub fn package_spec(id: &str) -> Option<&'static EnginePackageSpec> {
 }
 
 pub fn catalog_hash() -> String {
-    catalog_hash_for(catalog())
+    catalog_hash_for(catalog(), crate::managed_sources::CATALOG_TEXT)
 }
 
-fn catalog_hash_for(specs: &[EnginePackageSpec]) -> String {
+fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> String {
     let mut hash = 0xcbf29ce484222325_u64;
-    feed_hash(&mut hash, crate::managed_sources::CATALOG_TEXT);
+    feed_hash(&mut hash, managed_sources);
     for spec in specs {
         feed_hash(&mut hash, spec.id);
         feed_hash(&mut hash, spec.display_name);

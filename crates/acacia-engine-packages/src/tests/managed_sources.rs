@@ -127,7 +127,7 @@ fn matrix_covers_profiles_and_every_package_with_resolved_defines() {
         .unwrap()
         .parent()
         .unwrap();
-    let matrix = profile_matrix(root).unwrap();
+    let matrix = profile_matrix(root, &[]).unwrap();
     let selections = matrix
         .iter()
         .flat_map(|case| &case.selections)
@@ -159,5 +159,50 @@ fn matrix_covers_profiles_and_every_package_with_resolved_defines() {
             case.defines,
             crate::managed_engine_package_defines(&resolved)
         );
+    }
+}
+
+#[test]
+fn matrix_discovers_custom_profiles_and_accepts_external_files_and_package_lists() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let root = std::env::temp_dir().join(format!(
+        "acacia-custom-profile-matrix-{}",
+        std::process::id()
+    ));
+    let directory = crate::editor_build_profile_root(&root);
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::create_dir_all(root.join(CATALOG_PATH).parent().unwrap()).unwrap();
+    std::fs::copy(workspace.join(CATALOG_PATH), root.join(CATALOG_PATH)).unwrap();
+    let profile = |id| {
+        format!("schema = 1\nid = \"{id}\"\nname = \"Custom\"\npackages = [\"acacia-rendering2d\", \"acacia-input\"]\n")
+    };
+    std::fs::write(directory.join("custom.toml"), profile("custom")).unwrap();
+    let external = root.join("external.toml");
+    std::fs::write(&external, profile("external")).unwrap();
+    let matrix = profile_matrix(
+        &root,
+        &[
+            external.display().to_string(),
+            "acacia-input,acacia-rendering2d".into(),
+        ],
+    )
+    .unwrap();
+    std::fs::remove_dir_all(root).unwrap();
+    for selection in [
+        "profile-custom",
+        "selection-0-external",
+        "selection-1-custom",
+    ] {
+        let case = matrix
+            .iter()
+            .find(|case| case.selections.contains(&selection.to_string()))
+            .unwrap();
+        assert!(case.packages.contains(&"acacia-rendering2d".into()));
+        assert!(!case.packages.contains(&"acacia-navigation2d".into()));
+        assert!(!case.packages.contains(&"acacia-navigation3d".into()));
     }
 }

@@ -19,13 +19,23 @@ pub struct ManagedProfileCase {
     pub editor: bool,
 }
 
-pub fn profile_matrix(root: &Path) -> Result<Vec<ManagedProfileCase>, String> {
+pub fn profile_matrix(
+    root: &Path,
+    additional: &[String],
+) -> Result<Vec<ManagedProfileCase>, String> {
     let profile_root = editor_build_profile_root(root);
     let mut selections = BTreeMap::<String, Vec<String>>::new();
     for profile in list_editor_build_profiles(&profile_root).map_err(|error| error.to_string())? {
         let plan = resolve_editor_build_plan(&profile_root, &profile.id)?;
         selections.insert(
             format!("profile-{}", profile.id),
+            plan.packages.requested().to_vec(),
+        );
+    }
+    for (index, selection) in additional.iter().enumerate() {
+        let plan = resolve_editor_build_plan(&profile_root, selection)?;
+        selections.insert(
+            format!("selection-{index}-{}", plan.mode),
             plan.packages.requested().to_vec(),
         );
     }

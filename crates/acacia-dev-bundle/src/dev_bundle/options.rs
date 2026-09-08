@@ -82,11 +82,11 @@ impl BuildBundleOptions {
 }
 
 pub(super) fn print_build_bundle_help() {
-    println!("Usage: just bundle build [profile-or-package] [options]");
+    println!("Usage: just bundle build [profile-or-packages] [options]");
     println!();
     println!("Default: full profile, development artifacts, detected host platform.");
     println!();
-    println!("Resolves an exact profile first, then an exact engine package.");
+    println!("Accepts a profile name, a profile TOML path, or a comma-separated package list.");
     println!("Package selectors must use their canonical acacia- prefix.");
     println!("Package builds include only the package's transitive dependency closure.");
     println!("Packages contribute CLI, managed, launcher, or editor-shell artifacts.");
