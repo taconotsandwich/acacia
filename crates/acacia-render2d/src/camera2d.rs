@@ -111,6 +111,29 @@ impl Camera2D {
         }
     }
 
+    /// Zoom that fits the complete requested world extent in this viewport.
+    /// Call again after the viewport, window size or pixel density changes.
+    pub fn fit_zoom(
+        &self,
+        world_size: Vec2,
+        screen: &ScreenSize,
+        ppu: &PixelsPerUnit,
+    ) -> Option<f32> {
+        if !world_size.is_finite()
+            || world_size.min_element() <= 0.0
+            || !ppu.0.is_finite()
+            || ppu.0 <= 0.0
+            || screen.width == 0
+            || screen.height == 0
+        {
+            return None;
+        }
+        let viewport = self.viewport().pixel_rect(screen.width, screen.height);
+        let zoom = (viewport.width as f32 / ppu.0 / world_size.x)
+            .min(viewport.height as f32 / ppu.0 / world_size.y);
+        (zoom.is_finite() && zoom > 0.0).then_some(zoom)
+    }
+
     pub fn clear_mode(&self) -> CameraClearMode {
         clear_mode_from_raw(self.clear_mode)
     }

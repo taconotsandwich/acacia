@@ -35,3 +35,13 @@ params = [
     { name = "out", type = "*mut Vec2" },
 ]
 doc = "Convert a world-space point into screen-space pixels (+Y down)."
+
+[[functions]]
+name = "acacia_camera2d_fit_zoom"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_size", type = "*const Vec2" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Calculate the zoom that fits a positive world extent inside the camera viewport using the current screen size and pixels per unit."

@@ -236,6 +236,22 @@ public sealed class Window
         }
     }
 
+    /// <summary>The client-area size in logical points, preserving fractional DPI scaling.</summary>
+    public System.Numerics.Vector2 LogicalSize => ToLogicalSize(Size, ScaleFactor);
+
+    internal static System.Numerics.Vector2 ToLogicalSize(WindowSize physicalSize, double scaleFactor)
+    {
+        if (physicalSize.Width <= 0 || physicalSize.Height <= 0)
+            throw new ArgumentOutOfRangeException(nameof(physicalSize), "Physical size must be greater than zero.");
+        if (!double.IsFinite(scaleFactor) || scaleFactor <= 0d)
+            throw new ArgumentOutOfRangeException(nameof(scaleFactor), "Scale factor must be finite and greater than zero.");
+        var logical = new System.Numerics.Vector2(
+            (float)(physicalSize.Width / scaleFactor), (float)(physicalSize.Height / scaleFactor));
+        if (!float.IsFinite(logical.X) || !float.IsFinite(logical.Y) || logical.X <= 0f || logical.Y <= 0f)
+            throw new ArgumentOutOfRangeException(nameof(scaleFactor), "Scale factor produces an invalid logical size.");
+        return logical;
+    }
+
     /// <summary>The current width divided by height.</summary>
     public float AspectRatio => (float)Width / Height;
 

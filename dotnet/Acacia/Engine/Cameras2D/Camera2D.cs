@@ -262,6 +262,27 @@ public sealed partial class Camera2D : Component2D
         }
     }
 
+    /// <summary>
+    /// Set Zoom to fit the complete positive world-space extent into Viewport.
+    /// Uses current physical output size and project pixels per unit, including Retina scaling.
+    /// Call again after resizing the window or changing Viewport.
+    /// </summary>
+    public void FitViewport(Vector2 worldSize)
+    {
+        RuntimeReferenceGuards.RequireFinite(worldSize, nameof(worldSize));
+        if (worldSize.X <= 0f || worldSize.Y <= 0f)
+            throw new ArgumentOutOfRangeException(nameof(worldSize), "World size must be greater than zero.");
+        EntityGuards.EnsureAlive(Entity.Inner);
+        unsafe
+        {
+            var size = new Vec2 { X = worldSize.X, Y = worldSize.Y };
+            float zoom;
+            ThrowIfFailed(NativeMethods.acacia_camera2d_fit_zoom(Entity.Inner, (nint)(&size), (nint)(&zoom)),
+                "failed to fit Camera2D viewport");
+            Zoom = zoom;
+        }
+    }
+
     private static void ThrowIfFailed(StatusCode status, string message)
     {
         if (status != StatusCode.Ok)

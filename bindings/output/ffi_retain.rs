@@ -393,6 +393,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_box_collider_set();
         #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_camera2d_fit_zoom();
+        #[cfg(feature = "acacia-rendering2d")]
         fn acacia_camera2d_get();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_camera2d_screen_to_world();
@@ -2266,6 +2268,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_box_collider_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_box_collider_set as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_camera2d_fit_zoom as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_camera2d_get as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]

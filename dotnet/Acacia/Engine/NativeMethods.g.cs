@@ -5473,6 +5473,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Calculate the zoom that fits a positive world extent inside the camera viewport using the current screen size and pixels per unit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_fit_zoom")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_camera2d_fit_zoom_native(Entity entity, IntPtr world_size, IntPtr @out);
+
+    internal static StatusCode acacia_camera2d_fit_zoom(Entity entity, IntPtr world_size, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera2d_fit_zoom_native(entity, world_size, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera2d_fit_zoom_native(entity, world_size, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera2d_fit_zoom", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Queue a character movement for the current frame.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_move")]

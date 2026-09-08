@@ -66,3 +66,78 @@ fn projection_uniform_and_queries_use_the_same_pixel_rounded_rectangle() {
         }
     }
 }
+
+#[test]
+fn fitting_keeps_world_extent_constant_across_retina_and_fractional_dpi() {
+    let world_size = Vec2::new(5.12, 3.84);
+    let ppu = PixelsPerUnit(100.0);
+    for (width, height, expected_zoom) in [(1024, 768, 1.0), (1280, 960, 1.25), (2048, 1536, 2.0)] {
+        let screen = ScreenSize { width, height };
+        let mut camera = Camera2D {
+            viewport: [0.25, 0.25, 0.5, 0.5],
+            zoom: 17.0,
+            ..Default::default()
+        };
+        camera.zoom = camera.fit_zoom(world_size, &screen, &ppu).unwrap();
+        assert!(approx_eq(camera.zoom, expected_zoom));
+        let rect = viewport_rect(&camera, Vec2::ZERO, &screen, &ppu);
+        assert!(vec2_approx_eq(rect.max - rect.min, world_size));
+    }
+}
+
+#[test]
+fn fitting_contains_wider_content_and_recalculates_after_resize() {
+    let mut camera = Camera2D::default();
+    let ppu = PixelsPerUnit(100.0);
+    let world_size = Vec2::new(10.0, 4.0);
+    for screen in [
+        ScreenSize {
+            width: 1000,
+            height: 500,
+        },
+        ScreenSize {
+            width: 500,
+            height: 1000,
+        },
+    ] {
+        camera.zoom = camera.fit_zoom(world_size, &screen, &ppu).unwrap();
+        let size = viewport_rect(&camera, Vec2::ZERO, &screen, &ppu).max * 2.0;
+        assert!(size.x >= world_size.x && size.y >= world_size.y);
+        assert!(approx_eq(size.x, world_size.x) || approx_eq(size.y, world_size.y));
+    }
+    assert!(approx_eq(camera.zoom, 0.5));
+}
+
+#[test]
+fn fitting_rejects_invalid_extents_and_density() {
+    let camera = Camera2D::default();
+    let screen = ScreenSize {
+        width: 800,
+        height: 600,
+    };
+    for size in [
+        Vec2::ZERO,
+        Vec2::new(-1.0, 1.0),
+        Vec2::splat(f32::NAN),
+        Vec2::splat(f32::INFINITY),
+    ] {
+        assert!(camera
+            .fit_zoom(size, &screen, &PixelsPerUnit(100.0))
+            .is_none());
+    }
+    for ppu in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        assert!(camera
+            .fit_zoom(Vec2::ONE, &screen, &PixelsPerUnit(ppu))
+            .is_none());
+    }
+    assert!(camera
+        .fit_zoom(
+            Vec2::ONE,
+            &ScreenSize {
+                width: 0,
+                height: 600
+            },
+            &PixelsPerUnit(100.0)
+        )
+        .is_none());
+}
