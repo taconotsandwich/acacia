@@ -16,6 +16,13 @@ use crate::{
 };
 
 pub struct WgpuBackendFactory {
+    #[cfg(target_arch = "wasm32")]
+    data: send_wrapper::SendWrapper<FactoryData>,
+    #[cfg(not(target_arch = "wasm32"))]
+    data: FactoryData,
+}
+
+struct FactoryData {
     instance: wgpu::Instance,
     last_enumeration: Mutex<Option<CachedAdapters>>,
 }
@@ -32,14 +39,17 @@ impl WgpuBackendFactory {
         let flags = wgpu::InstanceFlags::empty();
         #[cfg(not(target_os = "android"))]
         let flags = wgpu::InstanceFlags::default();
-        Self {
+        let data = FactoryData {
             instance: wgpu::Instance::new(wgpu::InstanceDescriptor {
                 backends: wgpu::Backends::PRIMARY,
                 flags,
                 ..wgpu::InstanceDescriptor::new_without_display_handle()
             }),
             last_enumeration: Mutex::new(None),
-        }
+        };
+        #[cfg(target_arch = "wasm32")]
+        let data = send_wrapper::SendWrapper::new(data);
+        Self { data }
     }
 
     async fn matching_adapters(
@@ -47,10 +57,11 @@ impl WgpuBackendFactory {
         target: Option<SharedSurfaceTarget>,
     ) -> RhiResult<Vec<(wgpu::Adapter, bool)>> {
         let surface = target
-            .map(|target| OwnedSurface::new(&self.instance, target))
+            .map(|target| OwnedSurface::new(&self.data.instance, target))
             .transpose()?;
         let mut matching = Vec::new();
         for adapter in self
+            .data
             .instance
             .enumerate_adapters(wgpu::Backends::PRIMARY)
             .await
@@ -98,7 +109,7 @@ impl RhiBackendFactory for WgpuBackendFactory {
                     ))
                 })
                 .collect();
-            *self.last_enumeration.lock() = Some(CachedAdapters {
+            *self.data.last_enumeration.lock() = Some(CachedAdapters {
                 surface_key,
                 adapters,
             });
@@ -110,6 +121,7 @@ impl RhiBackendFactory for WgpuBackendFactory {
         Box::pin(async move {
             let surface_key = request.compatible_surface.as_ref().map(surface_key);
             let cached = self
+                .data
                 .last_enumeration
                 .lock()
                 .as_ref()
@@ -157,7 +169,7 @@ impl RhiBackendFactory for WgpuBackendFactory {
                 (f64::from(queue.get_timestamp_period()) * 1_000.0).round() as u64,
             );
             let device = Arc::new(WgpuDevice::new(
-                self.instance.clone(),
+                self.data.instance.clone(),
                 adapter,
                 device,
                 queue,

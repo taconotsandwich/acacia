@@ -143,6 +143,25 @@ pub(crate) enum DeferredResource {
 }
 
 pub(crate) struct WgpuDevice {
+    #[cfg(target_arch = "wasm32")]
+    data: send_wrapper::SendWrapper<WgpuDeviceData>,
+    #[cfg(not(target_arch = "wasm32"))]
+    data: WgpuDeviceData,
+}
+
+// Browser GPU handles belong to the JS thread that created them, even when
+// another Wasm thread exists for audio. Every access below passes through the
+// checked dereference; dropping on another thread is rejected by SendWrapper.
+// Native devices retain their ordinary Send + Sync data without this guard.
+impl std::ops::Deref for WgpuDevice {
+    type Target = WgpuDeviceData;
+
+    fn deref(&self) -> &Self::Target {
+        &self.data
+    }
+}
+
+pub(crate) struct WgpuDeviceData {
     api_gate: Mutex<()>,
     pub(crate) instance: wgpu::Instance,
     pub(crate) adapter: wgpu::Adapter,
@@ -183,7 +202,7 @@ impl WgpuDevice {
         device.set_device_lost_callback(move |reason, message| {
             *lost_callback.lock() = Some(format!("{reason:?}: {message}"));
         });
-        Self {
+        let data = WgpuDeviceData {
             api_gate: Mutex::new(()),
             instance,
             adapter,
@@ -212,7 +231,10 @@ impl WgpuDevice {
             completed_submission: Arc::new(std::sync::atomic::AtomicU64::new(0)),
             deferred: Mutex::new(Vec::new()),
             active_readbacks: Mutex::new(HashSet::new()),
-        }
+        };
+        #[cfg(target_arch = "wasm32")]
+        let data = send_wrapper::SendWrapper::new(data);
+        Self { data }
     }
 
     pub(crate) fn check_lost(&self) -> RhiResult<()> {
