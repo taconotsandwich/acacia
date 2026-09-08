@@ -59,7 +59,7 @@ pub(super) struct Channel {
     lend: Sender<Answers>,
     /// The stream on its way back, with what reading it produced.
     read: Receiver<(Answers, io::Result<Frame>)>,
-    writer: Box<dyn Write>,
+    writer: Box<dyn Write + Send>,
     /// Absent for a transport that is not a process of ours, which is what the
     /// in-memory tests use.
     child: Option<Child>,
@@ -77,7 +77,7 @@ impl Channel {
     /// Take over an open transport, and the process behind it when there is one.
     pub(super) fn new(
         answers: Box<dyn Read + Send>,
-        requests: Box<dyn Write>,
+        requests: Box<dyn Write + Send>,
         child: Option<Child>,
         timeout: Duration,
     ) -> Self {
