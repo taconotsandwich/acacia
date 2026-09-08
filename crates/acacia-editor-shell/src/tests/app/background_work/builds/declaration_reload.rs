@@ -99,7 +99,14 @@ fn run_build(work: &mut BuildWork, tick: BuildTick<'_>, kind: BuildKind) -> Edit
         work.active.is_none(),
         "completion must release the build lease"
     );
-    job_status(&session, job_id).unwrap()
+    let status = job_status(&session, job_id).unwrap();
+    if status == EditorJobStatus::Failed {
+        eprintln!(
+            "{kind:?} build failed: {:#?}",
+            session.borrow().snapshot().console_entries
+        );
+    }
+    status
 }
 
 fn assert_surfaces(
