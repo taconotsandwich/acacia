@@ -1,24 +1,40 @@
 use acacia_audio::{DspEffectConfig, DspEffectKind};
+use std::collections::BTreeMap;
+use std::process::Command;
 
-fn enumeration(source: &str, name: &str) -> Vec<(String, usize)> {
-    let declaration = format!("public enum {name}");
-    let body = source
-        .split_once(&declaration)
-        .expect("managed effect enum")
-        .1;
-    let body = body.split_once('{').unwrap().1.split_once('}').unwrap().0;
-    body.lines()
-        .filter_map(|line| {
-            let line = line.trim().trim_end_matches(',');
-            if line.is_empty() {
-                return None;
-            }
-            let (name, value) = line
-                .split_once('=')
-                .expect("explicit managed parameter index");
-            Some((name.trim().to_string(), value.trim().parse().unwrap()))
-        })
-        .collect()
+fn managed_enumerations() -> BTreeMap<String, BTreeMap<String, usize>> {
+    let scratch = tempfile::tempdir().expect("managed enum build directory");
+    let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/audio-parameters/AudioParameters.csproj");
+    let output_dir = scratch.path().join("bin");
+    let build = Command::new("dotnet")
+        .arg("build")
+        .arg(project)
+        .args(["--nologo", "--verbosity", "quiet", "--output"])
+        .arg(&output_dir)
+        .arg(format!(
+            "-p:BaseIntermediateOutputPath={}/obj/",
+            scratch.path().display()
+        ))
+        .output()
+        .expect("build the compiled managed audio parameter contract with dotnet");
+    assert!(
+        build.status.success(),
+        "managed enum build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let run = Command::new("dotnet")
+        .arg(output_dir.join("AudioParameters.dll"))
+        .output()
+        .expect("run the compiled managed enum reflection contract");
+    assert!(
+        run.status.success(),
+        "managed reflection failed: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    toml::from_str(std::str::from_utf8(&run.stdout).expect("UTF-8 enum data"))
+        .expect("compiled enum names and values")
 }
 
 fn pascal(name: &str) -> String {
@@ -37,23 +53,23 @@ fn pascal(name: &str) -> String {
 
 #[test]
 fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
-    let source = include_str!("../../../dotnet/Acacia/Engine/AudioEffectParams.cs");
-    let types = enumeration(source, "AudioEffectType");
-    let expected: Vec<_> = DspEffectKind::ALL
+    let managed = managed_enumerations();
+    assert_eq!(managed.len(), DspEffectKind::ALL.len() + 1);
+    let expected: BTreeMap<_, _> = DspEffectKind::ALL
         .iter()
         .map(|kind| (kind.name().to_string(), *kind as usize))
         .collect();
-    assert_eq!(types, expected);
+    assert_eq!(managed["AudioEffectType"], expected);
     for kind in DspEffectKind::ALL {
         assert_eq!(DspEffectKind::try_from(kind as u8).unwrap(), kind);
         let name = format!("Audio{}Param", kind.name());
-        let expected: Vec<_> = kind
+        let expected: BTreeMap<_, _> = kind
             .params()
             .iter()
             .enumerate()
             .map(|(index, param)| (pascal(param.name), index))
             .collect();
-        assert_eq!(enumeration(source, &name), expected, "{name}");
+        assert_eq!(managed[&name], expected, "{name}");
         let config = DspEffectConfig::for_kind(kind).unwrap();
         let effect = config.build(512, 2, 48_000);
         assert_eq!(effect.kind(), kind);
