@@ -1908,6 +1908,7 @@ dependencies = [
  "objc2-quartz-core 0.3.2",
  "parking_lot",
  "raw-window-handle",
+ "tracing",
 ]
 
 [[package]]
@@ -2556,6 +2557,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-gpu",
  "acacia-loader",
  "acacia-process-supervisor",
  "acacia-ui",

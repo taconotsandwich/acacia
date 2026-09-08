@@ -163,10 +163,26 @@ impl MetalDevice {
             .configuration
             .clone()
             .ok_or(RhiError::Surface(SurfaceIssue::Outdated))?;
-        let drawable = state
-            .layer
-            .nextDrawable()
-            .ok_or(RhiError::Surface(SurfaceIssue::Timeout))?;
+        let tracing = tracing::enabled!(target: "acacia_rhi_metal::surface", tracing::Level::TRACE);
+        let started = tracing.then(std::time::Instant::now);
+        if tracing {
+            let submissions = self.submissions.lock();
+            tracing::trace!(target: "acacia_rhi_metal::surface",
+                ?surface,
+                live_frame = self.surface_frames.lock().any(|frame| frame.surface == surface),
+                inflight = submissions.inflight.len(),
+                front_status = ?submissions.inflight.front().map(|entry| entry.command_buffer.status()),
+                latest_completed = ?submissions.latest_completed,
+                deferred = self.deferred.lock().len(),
+                "acquire begin");
+        }
+        let drawable = state.layer.nextDrawable();
+        if let Some(started) = started {
+            tracing::trace!(target: "acacia_rhi_metal::surface", ?surface,
+                elapsed_us = started.elapsed().as_micros() as u64,
+                available = drawable.is_some(), "acquire end");
+        }
+        let drawable = drawable.ok_or(RhiError::Surface(SurfaceIssue::Timeout))?;
         let value = drawable.texture();
         let texture_descriptor = TextureDescriptor {
             label: Some("Metal surface frame".to_string()),
@@ -221,6 +237,9 @@ impl MetalDevice {
             }
             frames.remove(frame.token)?
         };
+        tracing::trace!(target: "acacia_rhi_metal::surface", surface = ?frame.surface,
+            token = ?frame.token, present, scheduled = stored.presentation_scheduled,
+            "release frame");
         let texture = self.textures.lock().remove(frame.texture)?;
         if texture.surface_frame != Some(frame.token) {
             return Err(RhiError::InvalidDescriptor {

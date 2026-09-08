@@ -207,11 +207,16 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::Focused(focused) => {
+                tracing::trace!(target: "acacia_winit::frame", ?id, focused, "window focus");
                 self.update_window_state(id, |ws| {
                     ws.focused = focused;
                 });
                 self.push_window_event(id, WindowEventKind::Focused(focused));
                 self.apply_text_capture(id);
+            }
+
+            WindowEvent::Occluded(occluded) => {
+                tracing::trace!(target: "acacia_winit::frame", ?id, occluded, "window occlusion");
             }
 
             WindowEvent::KeyboardInput { event, .. } => {

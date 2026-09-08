@@ -21,6 +21,9 @@ impl AcaciaApp {
         let Some(execution) = self.take_frame_execution() else {
             return;
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        let frame_started = tracing::enabled!(target: "acacia_winit::frame", tracing::Level::TRACE)
+            .then(Instant::now);
 
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -123,6 +126,11 @@ impl AcaciaApp {
 
         #[cfg(not(target_arch = "wasm32"))]
         self.app.run_frame(execution);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(started) = frame_started {
+            tracing::trace!(target: "acacia_winit::frame", elapsed_us = started.elapsed().as_micros() as u64,
+                updates = execution.updates(), renders = execution.renders(), "frame schedule complete");
+        }
 
         #[cfg(target_arch = "wasm32")]
         let update_failed = if let Err(err) = self.app.run_frame_guarded(execution) {
