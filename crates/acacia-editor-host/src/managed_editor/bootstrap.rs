@@ -1,5 +1,6 @@
 use std::ffi::c_void;
 use std::path::Path;
+use std::sync::Mutex;
 
 use super::declarations::{parse_declarations, ManagedEditorDeclarations};
 use super::paths::{editor_plugin_paths, resolve_dotnet_dir};
@@ -9,10 +10,12 @@ use super::{required_file, shared_managed_editor_host, ManagedEditorLoadError};
 pub(super) type LoadStartupDeclarationsFn =
     unsafe extern "C" fn(*const u8, i32, *mut *mut u8, *mut i32) -> i32;
 pub(super) type FreeStartupDeclarationsFn = unsafe extern "C" fn();
+type CommitStartupDeclarationsFn = unsafe extern "C" fn() -> i32;
 pub(super) type StartupStringFn = unsafe extern "C" fn(*const u8, i32) -> i32;
 pub(super) type StartupShutdownFn = unsafe extern "C" fn();
 
 pub(super) const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor";
+pub(super) static STARTUP_LOAD_GATE: Mutex<()> = Mutex::new(());
 
 /// Load (or reload) the editor's startup declarations through the host's default
 /// declaration producer (see [`super::producer`]), which is the CoreCLR one.
@@ -28,12 +31,15 @@ pub fn load_startup_declarations(
 /// defines. Calling this again after the initial startup load is a supported
 /// reload: the CoreCLR host is a process-wide singleton (see
 /// `acacia_runtime::shared_coreclr_host_with_hostfxr`), and the managed
-/// `EditorPluginBootstrap.LoadStartupDeclarations` entry point disposes the
-/// previous startup session (running every loaded plugin's `OnDisable`) before
-/// re-registering builtins and re-discovering plugin types from the new path list.
+/// `EditorPluginBootstrap.LoadStartupDeclarations` entry point prepares a fresh
+/// session. The shared decoder validates it before commit retires the previous
+/// session, so a failed candidate leaves its declarations and callbacks intact.
 pub(super) fn coreclr_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+    let _load = STARTUP_LOAD_GATE
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorLoadError::DotnetDirNotFound)?;
     let runtime_config = required_file(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
     let editor_dll = required_file(dotnet_dir.join("Acacia.Editor.dll"))?;
@@ -52,6 +58,11 @@ pub(super) fn coreclr_startup_declarations(
         &editor_dll,
         "FreeStartupDeclarations",
     )?;
+    let commit = resolve_callback::<CommitStartupDeclarationsFn>(
+        host.runtime(),
+        &editor_dll,
+        "CommitStartupDeclarations",
+    )?;
 
     let mut result_ptr: *mut u8 = std::ptr::null_mut();
     let mut result_len: i32 = 0;
@@ -60,6 +71,7 @@ pub(super) fn coreclr_startup_declarations(
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
     let rc = unsafe { load(bytes.as_ptr(), bytes_len, &mut result_ptr, &mut result_len) };
     if rc != 0 {
+        unsafe { free() };
         return Err(ManagedEditorLoadError::BootstrapFailed {
             code: rc,
             detail: std::env::var("ACACIA_EDITOR_PLUGIN_LOAD_ERROR")
@@ -69,20 +81,28 @@ pub(super) fn coreclr_startup_declarations(
         });
     }
 
-    if result_ptr.is_null() || result_len < 0 {
-        unsafe { free() };
-        return Err(ManagedEditorLoadError::InvalidBuffer);
-    }
-
-    let result_len =
-        usize::try_from(result_len).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
-    let json = unsafe {
-        let slice = std::slice::from_raw_parts(result_ptr, result_len);
-        std::str::from_utf8(slice)?.to_owned()
-    };
+    let declarations = (|| {
+        if result_ptr.is_null() || result_len < 0 {
+            return Err(ManagedEditorLoadError::InvalidBuffer);
+        }
+        let result_len =
+            usize::try_from(result_len).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
+        let json = unsafe {
+            let slice = std::slice::from_raw_parts(result_ptr, result_len);
+            std::str::from_utf8(slice)?
+        };
+        let declarations = parse_declarations(json)?;
+        let code = unsafe { commit() };
+        if code != 0 {
+            return Err(ManagedEditorLoadError::BootstrapFailed {
+                code,
+                detail: "managed editor declaration commit failed".to_owned(),
+            });
+        }
+        Ok(declarations)
+    })();
     unsafe { free() };
-
-    Ok(parse_declarations(&json)?)
+    declarations
 }
 
 pub(super) fn resolve_callback<T>(

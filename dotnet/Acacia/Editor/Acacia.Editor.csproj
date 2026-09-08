@@ -22,6 +22,8 @@
     <Compile Remove="EditorAssets.cs" />
     <Compile Remove="EditorPlugin.cs" />
     <Compile Remove="EditorPluginBootstrap.cs" />
+    <Compile Remove="EditorPluginStartupSession.cs" />
+    <Compile Remove="EditorPluginLoadContext.cs" />
     <Compile Remove="ManagedEditorDeclarations.cs" />
     <Compile Remove="ManagedEditorWindowHost.cs" />
     <Compile Remove="NativeEditorHost.cs" />

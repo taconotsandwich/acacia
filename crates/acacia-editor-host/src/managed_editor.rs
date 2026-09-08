@@ -116,6 +116,9 @@ pub fn close_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
 }
 
 pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
+    let _load = bootstrap::STARTUP_LOAD_GATE
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
     let runtime_config =
         required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;

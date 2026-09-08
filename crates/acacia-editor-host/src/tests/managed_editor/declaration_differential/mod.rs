@@ -2,6 +2,10 @@ use std::collections::HashSet;
 use std::hash::Hash;
 use std::sync::OnceLock;
 
+mod managed_reload;
+
+static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 use super::*;
 
 /// The assembly the C# fixture is built as.
@@ -33,9 +37,12 @@ const FIXTURE_BUILD_PROCESSOR_SOURCE: &str = include_str!("fixture_build_process
 /// serializer and any difference is a difference in the declarations.
 #[test]
 fn declaration_differential_the_two_producers_emit_equivalent_declarations() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let dotnet_dir = managed_editor_dir();
     let fixture_dir = tempfile::tempdir().expect("create the C# fixture project directory");
-    let assembly = build_fixture_assembly(&dotnet_dir, fixture_dir.path());
+    let assembly = build_fixture_assembly(&dotnet_dir, fixture_dir.path(), FIXTURE_PLUGIN_SOURCE);
 
     let producer = CoreClrDeclarationProducer;
     let builtin = producer
@@ -234,10 +241,10 @@ fn managed_editor_dir() -> PathBuf {
 /// editor's csproj: the differential compares against the editor the host loads,
 /// and referencing what is already built keeps the fixture build to one small
 /// assembly with nothing to restore.
-fn build_fixture_assembly(dotnet_dir: &Path, directory: &Path) -> PathBuf {
+fn build_fixture_assembly(dotnet_dir: &Path, directory: &Path, plugin_source: &str) -> PathBuf {
     let project = directory.join("fixture.csproj");
     write(&project, &fixture_project(dotnet_dir));
-    write(&directory.join("FixturePlugin.cs"), FIXTURE_PLUGIN_SOURCE);
+    write(&directory.join("FixturePlugin.cs"), plugin_source);
     write(
         &directory.join("StripDebugSymbols.cs"),
         FIXTURE_BUILD_PROCESSOR_SOURCE,
