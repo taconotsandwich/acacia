@@ -1,4 +1,4 @@
-using Acacia.Engine;
+using Acacia.Engine.Networking;
 using BenchmarkDotNet.Attributes;
 
 [MemoryDiagnoser]
