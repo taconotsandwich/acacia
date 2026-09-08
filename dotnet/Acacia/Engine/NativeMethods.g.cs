@@ -18397,6 +18397,54 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Add a SpriteRenderer at runtime. Duplicate components return AlreadyExists.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_add")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render2d_sprite_renderer_add_native(Entity entity, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_render2d_sprite_renderer_add(Entity entity, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render2d_sprite_renderer_add_native(entity, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render2d_sprite_renderer_add_native(entity, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_add", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Remove a SpriteRenderer at runtime. Missing components return ComponentNotFound.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_remove")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render2d_sprite_renderer_remove_native(Entity entity);
+
+    internal static StatusCode acacia_render2d_sprite_renderer_remove(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render2d_sprite_renderer_remove_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render2d_sprite_renderer_remove_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_remove", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Try to sample terrain height at a world-space XZ position.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_try_sample_height")]

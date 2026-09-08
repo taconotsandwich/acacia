@@ -6,12 +6,20 @@ pub(super) fn exists(
     let _ = (world, entity);
 
     match kind {
-        32 => gated_component_exists!(
-            feature = "acacia-rendering2d",
-            world
-                .get_component::<acacia_render2d::SpriteRenderer>(entity)
-                .is_some()
-        ),
+        32 => gated_component_exists!(feature = "acacia-rendering2d", {
+            use acacia_scripting_core::script_commands::{
+                is_deferred, overlay_get_sprite_renderer,
+            };
+            is_deferred()
+                .then(|| overlay_get_sprite_renderer(entity))
+                .flatten()
+                .and_then(|pending| pending.present)
+                .unwrap_or_else(|| {
+                    world
+                        .get_component::<acacia_render2d::SpriteRenderer>(entity)
+                        .is_some()
+                })
+        }),
         34 => gated_component_exists!(
             feature = "acacia-rendering2d",
             world

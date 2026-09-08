@@ -33,3 +33,18 @@ params = [
     { name = "out_color", type = "*mut FfiColor" },
 ]
 doc = "Read the sprite's sRGB tint and alpha multiplier."
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_add"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Add a SpriteRenderer at runtime. Duplicate components return AlreadyExists."
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_remove"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Remove a SpriteRenderer at runtime. Missing components return ComponentNotFound."
