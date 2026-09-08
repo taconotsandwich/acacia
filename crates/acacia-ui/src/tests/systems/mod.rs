@@ -1,4 +1,5 @@
 mod colors;
+mod writable_text;
 mod gallery;
 mod keyed;
 mod table;

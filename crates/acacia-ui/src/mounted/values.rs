@@ -156,14 +156,10 @@ impl<'a> MountedDom<'a> {
         matches!(self.value(idx, "disabled"), Some(value) if value != "false")
     }
 
-    /// The text one text node displays: what was written at runtime, or the
-    /// authored run it started from. An element is not a text node and answers
-    /// `None`.
+    /// The run stored at this index: an authored text node, or the writable
+    /// slot of an element authored empty. Neither form changes DOM topology.
     pub fn text(self, idx: u32) -> Option<&'a str> {
         let node = &self.dom.nodes[idx as usize];
-        if !node.is_text() {
-            return None;
-        }
         self.nodes[idx as usize]
             .text
             .as_deref()
@@ -443,6 +439,16 @@ impl MountedUiInstance {
             self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
         }
         crate::systems::controls::field_variant::accept_number(self, element, value);
+        if slot.text.is_none()
+            && !self.inline_layout.manages(element)
+            && !self.inline_layout.contexts.contains_key(&element)
+            && !crate::systems::controls::is_text_input(self.view(), element)
+            && !crate::systems::controls::select::is_select(self.view(), element)
+        {
+            // Only the first write needs an anonymous formatting context.
+            // Rebuild derived layout, never the immutable document topology.
+            self.rebuild_layout_scaffold();
+        }
         Ok(true)
     }
 

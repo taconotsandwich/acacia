@@ -1,0 +1,111 @@
+use super::*;
+
+fn write(world: &mut World, entity: acacia_core::Entity, value: &str) {
+    let state = world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap();
+    let target = state.element_handle("label").unwrap();
+    crate::set_presentation_text(state, target, value).unwrap();
+    placeholder_frame(world);
+}
+
+fn quads(world: &World) -> Vec<[f32; 4]> {
+    world
+        .resource::<UiDrawList>()
+        .text_instances
+        .iter()
+        .map(|glyph| {
+            [
+                glyph.position[0],
+                glyph.position[1],
+                glyph.size[0],
+                glyph.size[1],
+            ]
+        })
+        .collect()
+}
+
+#[test]
+fn writable_text_slots_paint_like_authored_runs_without_changing_topology() {
+    for (tag, style, wrapper) in [
+        ("div", "display:flex; font-size:20px;", false),
+        ("button", "display:flex; width:240px; height:64px; padding:8px; justify-content:center; align-items:center;", false),
+        ("div", "display:block; width:90px; text-align:center;", false),
+        ("div", "display:grid; width:180px; grid-template-columns:120px 60px; text-align:right;", false),
+        ("span", "padding:2px; color:#ff0000;", true),
+    ] {
+        let document = |text: &str| {
+            let content = format!("<{tag} id=\"label\" style=\"{style}\">{text}</{tag}>");
+            let content = if wrapper { format!("<div>Before {content} after</div>") } else { content };
+            format!("<style>html,body {{width:100%;height:100%;margin:0}} body {{display:flex;flex-direction:column;align-items:center}}</style>{content}")
+        };
+        let (mut dynamic, entity) = input_canvas(&document(""), 640, 480);
+        let topology = canvas(&dynamic, entity).dom().nodes.clone();
+        for text in ["Ready", "A longer line of text", "", "Again"] {
+            write(&mut dynamic, entity, text);
+            let (mut authored, _) = input_canvas(&document(text), 640, 480);
+            placeholder_frame(&mut authored);
+            let actual = quads(&dynamic);
+            let expected = quads(&authored);
+            assert_eq!(actual.len(), expected.len(), "{tag} {style} {text:?}");
+            for (a, b) in actual.iter().zip(expected.iter()) {
+                for (a, b) in a.iter().zip(b) {
+                    assert!((a-b).abs() < 1.1, "{tag} {style} {text:?}: {actual:?} != {expected:?}");
+                }
+            }
+            let state = canvas(&dynamic, entity);
+            assert_eq!(state.dom().nodes.len(), topology.len());
+            for (current, original) in state.dom().nodes.iter().zip(&topology) {
+                assert_eq!(current.children, original.children);
+                assert_eq!(current.text(), original.text());
+            }
+        }
+    }
+}
+
+#[test]
+fn writable_text_slots_survive_font_and_dpi_invalidation() {
+    let (mut world, entity) = input_canvas_scaled(
+        "<div id=\"label\" style=\"font-size:20px\"></div>",
+        400,
+        200,
+        1.0,
+    );
+    write(&mut world, entity, "Ready");
+    assert!(!quads(&world).is_empty());
+    let label = node_index(&world, entity, "#label");
+    let before = quads(&world);
+    move_window_to_scale(&mut world, 800, 400, 2.0);
+    rasterize_and_paint(&mut world);
+    assert_eq!(before.len(), quads(&world).len());
+    for glyph in shaped_glyphs(&world, entity, label) {
+        assert!(atlas_region(&world, &glyph, 2.0).is_some());
+    }
+    let mut server = AssetServer::new();
+    server.register_loader(acacia_loader::BytesLoader);
+    let id = acacia_core::AssetId::new();
+    let handle = server.load_from_bytes::<acacia_loader::Bytes>(
+        id,
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf"
+        )),
+    );
+    let mut pending = UiFontAssets::new();
+    pending.catalog_scanned = true;
+    pending.handles.insert(id, handle);
+    world.insert_resource(server);
+    world.insert_resource(pending);
+    ui_font_asset_sync_system(&mut world);
+    let fonts = world.remove_resource::<FontSystem>().unwrap();
+    placeholder_frame(&mut world);
+    assert!(canvas(&world, entity).nodes[label as usize]
+        .dirty
+        .contains(DirtyFlags::LAYOUT_DIRTY));
+    world.insert_resource(fonts);
+    placeholder_frame(&mut world);
+    assert!(!quads(&world).is_empty());
+    write(&mut world, entity, "");
+    assert!(quads(&world).is_empty());
+}

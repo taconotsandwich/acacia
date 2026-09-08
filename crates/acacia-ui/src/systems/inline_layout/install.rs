@@ -36,6 +36,9 @@ pub(super) fn install_context(
 
     let global_boxes = formatted.node_boxes.clone();
     for (node, global) in &global_boxes {
+        if *node == root {
+            continue;
+        }
         let parent_origin = inline_parent_origin(state, root, *node, &global_boxes);
         state.inline_layout.node_boxes.insert(
             *node,
@@ -49,6 +52,9 @@ pub(super) fn install_context(
     }
 
     for (node, fragments) in formatted.fragments {
+        if node == root {
+            continue;
+        }
         let Some(global_box) = global_boxes.get(&node) else {
             continue;
         };
@@ -71,8 +77,9 @@ pub(super) fn install_context(
         .managed_by
         .iter()
         .filter_map(|(node, owner)| {
-            (*owner == root && state.dom().node(*node).is_text()).then_some(*node)
+            (*owner == root && state.text_at(*node).is_some()).then_some(*node)
         })
+        .chain(std::iter::once(root))
         .collect();
     for node in managed_text {
         state.shaped_text.remove(&node);
@@ -91,7 +98,9 @@ pub(super) fn install_context(
         let Some(global_box) = global_boxes.get(&node) else {
             continue;
         };
-        translate_shape(&mut shape, -global_box.x, -global_box.y);
+        if node != root {
+            translate_shape(&mut shape, -global_box.x, -global_box.y);
+        }
         shape.width = global_box.width;
         shape.height = global_box.height;
         let text = state.text_at(node).unwrap_or_default();
