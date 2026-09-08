@@ -47,12 +47,12 @@ public partial class SourceGeneratorTests
             }
             Assert.False(ScriptRuntime.IsInEditorPluginContext);
 
-            Assert.Throws<InvalidOperationException>(() =>
+            Assert.Throws<InvalidOperationException>((Action)(() =>
             {
                 using var scope = ScriptRuntime.EnterEditorPluginContext();
                 LoadCandidate(false);
                 throw new InvalidOperationException("Rejected declaration candidate");
-            });
+            }));
             Assert.False(ScriptRuntime.IsInEditorPluginContext);
             AssertGameplayBindings();
 
