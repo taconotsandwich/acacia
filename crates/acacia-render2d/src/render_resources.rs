@@ -317,7 +317,7 @@ impl SpriteRenderResources {
     }
 }
 
-/// EarlyUpdate system: if `SpriteRenderResources` is missing or stale (the
+/// PreRender system: if `SpriteRenderResources` is missing or stale (the
 /// cached color format or sample count no longer matches the current frame
 /// target / `RenderTargetSettings`), rebuild it. Idempotent and cheap once
 /// the cache is fresh — a single `matches()` check after the initial probe.
@@ -464,13 +464,12 @@ fn create_default_normal_texture(
 
 /// Helper to register the lazy-init system. Called from `RenderPlugin2D`.
 ///
-/// Runs in `Phase::EarlyUpdate` (before `PreRender` where the render-graph
-/// compile happens) so the resource is in place before any sprite feature
-/// reads it. `EarlyUpdate` is also less contended than `PreRender`, which
-/// already holds transform-propagation + camera-sync + draw-list-collect.
+/// The current drawable is only available during rendering. Prepare before
+/// the sprite view and frame data, not during simulation where FrameTarget
+/// can be absent while a surface acquisition is pending.
 pub(crate) fn register_lazy_init_system(app: &mut App) {
     app.add_exclusive_system(
-        acacia_ecs::Phase::EarlyUpdate,
+        acacia_ecs::Phase::PreRender,
         prepare_sprite_render_resources_system,
     );
 }

@@ -143,7 +143,7 @@ fn sprite_view_buffer_is_stale(world: &World) -> bool {
         .is_some_and(|resources| buffer.layout != resources.view_bgl)
 }
 
-/// `EarlyUpdate` system: pick the active `Camera2D` (highest priority, then lower entity index), compute
+/// `PreRender` system: pick the active `Camera2D` (highest priority, then lower entity index), compute
 /// its world-space VP matrix, and write the result to `SpriteViewBuffer.buffer`.
 /// Creates `SpriteViewBuffer` lazily on first run once `SpriteRenderResources`
 /// is available.
@@ -231,7 +231,7 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
 /// dependency order is right.
 pub(crate) fn register_view_uniform_system(app: &mut acacia_app::App) {
     app.add_exclusive_system(
-        acacia_ecs::Phase::EarlyUpdate,
+        acacia_ecs::Phase::PreRender,
         prepare_sprite_view_uniform_system,
     );
 }
