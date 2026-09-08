@@ -216,7 +216,7 @@ fn a_hidden_hot_reload_before_first_decode_advances_the_source_generation() {
 
     assert!(handle.reload_with(VideoClip::from_bytes(FULL_RANGE).expect("replacement clip")));
     let replacement = handle.get().expect("replacement loaded");
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     let state = world.resource::<VideoState>();
     let session = state.sessions.get(&id).expect("hidden session survives");

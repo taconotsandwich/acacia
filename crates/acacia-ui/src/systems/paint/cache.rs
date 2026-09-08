@@ -8,8 +8,8 @@ use crate::systems::coordinates::NodeCoordinates;
 /// given that surface at runtime precisely to stand in for whatever it was
 /// authored with.
 fn replaced_image<'a>(view: MountedDom<'a>, idx: u32) -> ReplacedImage<'a> {
-    if let Some(id) = view.dynamic_image(idx) {
-        return ReplacedImage::Dynamic(id);
+    if let Some(source) = view.image_source(idx) {
+        return ReplacedImage::Package(source, view.image_placement(idx));
     }
     if view.node(idx).tag != "img" {
         return ReplacedImage::None;

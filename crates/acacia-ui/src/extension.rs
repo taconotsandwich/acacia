@@ -17,6 +17,7 @@
 
 mod attach;
 mod driver;
+mod presentation;
 
 pub use attach::{UiExtensionAttachments, UiExtensionElement};
 pub use driver::ui_extension_system;
@@ -329,6 +330,7 @@ impl UiExtensionElements<'_> {
             return Ok(false);
         };
         instance.set_dynamic_image_at(node, None);
+        instance.nodes[node as usize].image_placement = None;
         self.sources.unregister(id);
         Ok(true)
     }

@@ -118,7 +118,7 @@ fn a_source_that_never_loaded_replaces_nothing() {
         video.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     let events = raised(&world);
     assert!(

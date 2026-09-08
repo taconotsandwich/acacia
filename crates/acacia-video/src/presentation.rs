@@ -75,6 +75,8 @@ impl VideoFit {
 pub struct VideoPresentation {
     fit: VideoFit,
     align: [f32; 2],
+    fit_override: bool,
+    align_override: bool,
     /// Whether a stop returns the surface to its poster rather than leaving a
     /// picture on it. Off, so a stop looks the way it always has.
     poster_when_stopped: bool,
@@ -85,6 +87,8 @@ impl Default for VideoPresentation {
         Self {
             fit: VideoFit::default(),
             align: [0.5, 0.5],
+            fit_override: false,
+            align_override: false,
             poster_when_stopped: false,
         }
     }
@@ -98,6 +102,7 @@ impl VideoPresentation {
 
     pub fn set_fit(&mut self, fit: VideoFit) {
         self.fit = fit;
+        self.fit_override = true;
     }
 
     /// Where the picture sits along each axis, from zero at the left and top
@@ -113,6 +118,7 @@ impl VideoPresentation {
 
     pub fn set_alignment(&mut self, x: f32, y: f32) {
         self.align = [clamp_unit(x), clamp_unit(y)];
+        self.align_override = true;
     }
 
     /// Whether stopping returns the surface to its poster.
@@ -200,6 +206,53 @@ impl VideoPresentation {
             -origin[0] / occupancy[0],
             -origin[1] / occupancy[1],
         ]
+    }
+
+    #[cfg(feature = "ui")]
+    pub(crate) fn clear_fit(&mut self) {
+        self.fit = VideoFit::default();
+        self.fit_override = false;
+    }
+
+    #[cfg(feature = "ui")]
+    pub(crate) fn clear_alignment(&mut self) {
+        self.align = [0.5, 0.5];
+        self.align_override = false;
+    }
+
+    /// Mounted video follows CSS for fields that the media API or authored
+    /// media attributes have not overridden. Both paths use paint's fit math.
+    #[cfg(feature = "ui")]
+    pub(crate) fn image_layout(
+        self,
+        mut style: acacia_ui_paint::UiObjectImageLayout,
+    ) -> acacia_ui_paint::UiObjectImageLayout {
+        let configured = self.configured_layout();
+        if self.fit_override {
+            style.fit = configured.fit;
+        }
+        if self.align_override {
+            style.position = configured.position;
+        }
+        style
+    }
+
+    #[cfg(feature = "ui")]
+    fn configured_layout(self) -> acacia_ui_paint::UiObjectImageLayout {
+        use acacia_ui_paint::{
+            UiBackgroundPositionAxis, UiImageLength, UiObjectFit, UiObjectImageLayout,
+        };
+        UiObjectImageLayout {
+            fit: match self.fit {
+                VideoFit::Contain => UiObjectFit::Contain,
+                VideoFit::Cover => UiObjectFit::Cover,
+                VideoFit::Stretch => UiObjectFit::Fill,
+                VideoFit::Native => UiObjectFit::None,
+            },
+            position: self.align.map(|value| {
+                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(value * 100.0))
+            }),
+        }
     }
 }
 

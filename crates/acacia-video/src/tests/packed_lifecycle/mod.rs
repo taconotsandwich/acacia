@@ -8,12 +8,12 @@ use acacia_loader::{
     AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, Compression, LocalProvider,
 };
 use acacia_ui::systems::{build_canvas_state_from_doc, UICanvasBuildConfig};
-use acacia_ui::{parse_ui_document, RenderMode, UiDocumentStore};
+use acacia_ui::{RenderMode, UiDocumentStore};
 use crossbeam_channel::Receiver;
 
 use crate::{
-    ui_video_system, PlaybackState, VideoClip, VideoEventKind, VideoPlugin, VideoSnapshot,
-    VideoState, VideoSurfaceId, VideoSurfaceToken,
+    PlaybackState, VideoClip, VideoEventKind, VideoPlugin, VideoSnapshot, VideoState,
+    VideoSurfaceId, VideoSurfaceToken,
 };
 
 mod build;
@@ -285,7 +285,7 @@ impl PlayerHarness {
             .world
             .resource::<AssetServer>()
             .process_dependencies();
-        ui_video_system(&mut self.app.world);
+        acacia_ui::ui_extension_system(&mut self.app.world);
         self.apply_audio_commands();
         if advance_audio {
             self.output.fill(0.0);
@@ -505,8 +505,12 @@ impl Drop for DedicatedPlaybackTemp {
     }
 }
 
-fn build_canvas(markup: &str) -> acacia_ui::UICanvasState {
-    let document = parse_ui_document(markup);
+fn build_canvas(markup: &str) -> acacia_ui::MountedUiInstance {
+    let manifest =
+        acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
+            .expect("video authoring manifest");
+    let document = acacia_ui_compiler::compile_ui_document("test/video.html", markup, &manifest)
+        .expect("video document compiles");
     build_canvas_state_from_doc(
         &document,
         None,

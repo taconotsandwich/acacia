@@ -23,7 +23,16 @@ const VIDEO_SUITE: &str = "video_ui";
 
 /// The attributes a `<video>` element accepts. This is also the set the
 /// mounted extension may write: a package writes what it published.
-pub(crate) const VIDEO_ATTRIBUTES: &[&str] = &["autoplay", "loop", "playback-speed"];
+pub(crate) const VIDEO_ATTRIBUTES: &[&str] = &[
+    "autoplay",
+    "loop",
+    "playback-speed",
+    "poster",
+    "error-poster",
+    "poster-when-stopped",
+    "object-fit",
+    "object-position",
+];
 
 /// The video package's authoring surface.
 ///

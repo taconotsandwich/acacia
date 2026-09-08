@@ -112,7 +112,7 @@ fn rapid_source_replacement_64_times_discards_in_flight_frames() {
             session.set_stream_for_test(stream);
             session.seek((session.duration() - 0.01).max(0.0));
         }
-        ui_video_system(&mut world);
+        acacia_ui::ui_extension_system(&mut world);
         decode_gate.wait_until_entered();
         assert!(
             !old_decoder_dropped.load(Ordering::Acquire),
@@ -132,7 +132,7 @@ fn rapid_source_replacement_64_times_discards_in_flight_frames() {
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
             world.resource::<AssetServer>().process_dependencies();
-            ui_video_system(&mut world);
+            acacia_ui::ui_extension_system(&mut world);
             max_live_decoders = max_live_decoders.max(decode_budget.live_decoders());
             assert!(
                 old_decoder_dropped.load(Ordering::Acquire),
@@ -179,7 +179,7 @@ fn rapid_source_replacement_64_times_discards_in_flight_frames() {
         "source replacement retained an old decoder"
     );
     set_video_src(&mut world, entity, "");
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
     wait_for_decoder_count(&decode_budget, 0);
 }
 
@@ -224,7 +224,7 @@ fn playing_file_hot_reload_16_times_replaces_the_live_clip() {
         std::fs::write(&*video, bytes).expect("replace playing source file");
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
-            ui_video_system(&mut world);
+            acacia_ui::ui_extension_system(&mut world);
             max_live_decoders = max_live_decoders.max(decode_budget.live_decoders());
             let replacement = handle.get().expect("hot-reloaded clip");
             let replacement_visible = !Arc::ptr_eq(&previous_clip, &replacement);
@@ -280,6 +280,6 @@ fn playing_file_hot_reload_16_times_replaces_the_live_clip() {
         "hot reload retained an old decoder"
     );
     set_video_src(&mut world, entity, "");
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
     wait_for_decoder_count(&decode_budget, 0);
 }

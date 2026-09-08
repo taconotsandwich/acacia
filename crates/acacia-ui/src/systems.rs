@@ -19,6 +19,7 @@ mod input;
 pub(crate) use input::{collection_focus_step, SplitGrab};
 mod layout;
 mod paint;
+pub(crate) use paint::image_values::ui_object_image_layout;
 pub(crate) mod popup;
 pub(crate) mod scroll;
 pub(crate) mod selection_actions;

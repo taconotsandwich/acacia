@@ -495,3 +495,28 @@ fn a_remount_gives_the_same_node_a_different_source() {
         "the retired source went with the mount that issued it"
     );
 }
+
+#[test]
+fn a_fresh_mount_with_the_same_generation_replaces_its_attachment_rows() {
+    let mut harness = Harness::new();
+    harness.set_action(Action::Attach);
+    let canvas = harness.mount(&[FIXTURE_TAG]);
+    harness.run();
+    let before = harness.attached(canvas, 2).unwrap();
+    let _ = harness.take_calls();
+    // A fresh mount, including a document that outgrows the old slot range,
+    // can restart at generation one while owning different slots.
+    harness.store_mut().insert(
+        canvas,
+        MountedUiInstance::new(built(&["div", FIXTURE_TAG]), None),
+    );
+    harness.run();
+    let after = harness.attached(canvas, 3).unwrap();
+    assert_eq!(before.element.generation, after.element.generation);
+    assert_ne!(before.element.slot, after.element.slot);
+    assert_eq!(harness.source_count(), 1);
+    let calls = harness.take_calls();
+    assert!(matches!(calls[0], Call::Unmount(element) if element.element == before.element));
+    assert!(matches!(calls[1], Call::Mount(element) if element.element == after.element));
+    assert_eq!(updated(&calls[2]), vec![3]);
+}

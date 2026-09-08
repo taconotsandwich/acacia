@@ -67,7 +67,7 @@ fn ui_object_fit(value: ObjectFit) -> UiObjectFit {
     }
 }
 
-pub(super) fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayout {
+pub(crate) fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayout {
     UiObjectImageLayout {
         fit: ui_object_fit(style.object_fit),
         position: [

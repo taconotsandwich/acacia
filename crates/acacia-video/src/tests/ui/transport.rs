@@ -28,20 +28,7 @@ fn seek_repositions_stream_and_publishes_status() {
         .expect("session")
         .duration();
     let target = duration * 0.5;
-    {
-        let canvas = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas");
-        let node = canvas
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes
-            .push(("data-seek".to_string(), target.to_string()));
-    }
+    control(&mut world, entity, |surface| surface.seek(target));
 
     // The frame has to *cover* the target rather than merely precede it: the
     // picture from before a seek is held while the seek decodes, and it
@@ -66,20 +53,10 @@ fn seek_repositions_stream_and_publishes_status() {
     assert!(presented.frame.pts <= target + 1e-6);
     assert!(presented.frame.pts + presented.frame.duration > target);
 
-    let store = world.resource::<UiDocumentStore>();
-    let node = store
-        .get(entity)
-        .expect("canvas")
-        .dom
-        .nodes
-        .iter()
-        .find(|node| node.tag == VIDEO_TAG)
-        .expect("video node");
-    assert!(!node.attributes.iter().any(|(key, _)| key == "data-seek"));
-    assert!(node
-        .attributes
-        .iter()
-        .any(|(key, _)| key == "data-duration"));
+    let token = state.surface_ids().next().expect("surface").token();
+    let snapshot = state.snapshot(token).expect("snapshot");
+    assert!((snapshot.position - target).abs() < 1e-6);
+    assert_eq!(snapshot.duration, duration);
 
     std::fs::remove_file(video).ok();
 }
@@ -92,7 +69,7 @@ fn playing_again_after_end_restarts_from_zero() {
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     world
         .resource_mut::<VideoState>()
@@ -101,20 +78,9 @@ fn playing_again_after_end_restarts_from_zero() {
         .next()
         .expect("session")
         .park_ended();
-    {
-        let node = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas")
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        set_node_attr(node, "data-playing", "true".to_string());
-    }
+    control(&mut world, entity, |surface| surface.play());
 
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
     assert_eq!(session.state(), PlaybackState::Playing);
@@ -129,11 +95,11 @@ fn playing_again_after_end_restarts_from_zero() {
 fn unchanged_markup_does_not_undo_the_transport_api() {
     let video = write_temp_video("api-owns-transport");
     let markup = format!(
-        "<Panel><Video src=\"{}\" loop=\"false\" playback-speed=\"1\" data-playing=\"false\"/></Panel>",
+        "<Panel><Video src=\"{}\" loop=\"false\" playback-speed=\"1\"/></Panel>",
         video.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     {
         let session = world
@@ -147,7 +113,7 @@ fn unchanged_markup_does_not_undo_the_transport_api() {
         session.set_speed(2.0);
     }
 
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
@@ -168,23 +134,12 @@ fn changed_markup_still_drives_the_session() {
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
-    {
-        let node = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas")
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        set_node_attr(node, "loop", "true".to_string());
-        set_node_attr(node, "playback-speed", "0.5".to_string());
-    }
+    set_video_value(&mut world, entity, "loop", "true");
+    set_video_value(&mut world, entity, "playback-speed", "0.5");
 
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
@@ -205,7 +160,7 @@ fn a_source_set_through_the_api_replaces_the_markup() {
         authored.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     let token = {
         let state = world.resource_mut::<VideoState>();
@@ -216,7 +171,7 @@ fn a_source_set_through_the_api_replaces_the_markup() {
         surface.token()
     };
 
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
     assert_eq!(
         world
             .resource::<VideoState>()
@@ -234,7 +189,7 @@ fn a_source_set_through_the_api_replaces_the_markup() {
         .generation;
     assert_eq!(generation, 2, "the authored source, then the asked-for one");
 
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
     assert_eq!(
         world
             .resource::<VideoState>()
@@ -261,27 +216,16 @@ fn changed_markup_takes_the_source_back() {
         first.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
     world
         .resource_mut::<VideoState>()
         .surface_by_element(entity, "clip")
         .expect("the markup named it")
         .set_source(asked.to_string_lossy().to_string());
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
-    {
-        let node = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas")
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        set_node_attr(node, "src", third.to_string_lossy().to_string());
-    }
-    ui_video_system(&mut world);
+    set_video_src(&mut world, entity, &third.to_string_lossy());
+    acacia_ui::ui_extension_system(&mut world);
 
     assert_eq!(
         world
@@ -309,7 +253,7 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     let token = {
         let state = world.resource_mut::<VideoState>();
@@ -319,7 +263,7 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
         surface.clear_source();
         surface.token()
     };
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     assert!(world.resource::<VideoState>().sessions.is_empty());
     let snapshot = world
@@ -329,20 +273,9 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
     assert_eq!(snapshot.state, PlaybackState::Stopped);
     assert_eq!(snapshot.generation, 1, "it did play one source");
 
-    let state_attr = world
-        .resource::<UiDocumentStore>()
-        .get(entity)
-        .expect("canvas")
-        .dom
-        .nodes
-        .iter()
-        .find(|node| node.tag == VIDEO_TAG)
-        .expect("video node")
-        .attributes
-        .iter()
-        .find(|(key, _)| key == "data-state")
-        .map(|(_, value)| value.clone());
-    assert_eq!(state_attr.as_deref(), Some("stopped"));
+    let store = world.resource::<UiDocumentStore>();
+    let canvas = store.get(entity).expect("canvas");
+    assert!(canvas.dynamic_image_at(video_index(canvas)).is_none());
 
     std::fs::remove_file(video).ok();
 }
@@ -361,7 +294,7 @@ fn a_seek_issued_while_the_source_is_loading_still_lands() {
     let markup = format!("<Panel><Video id=\"clip\" src=\"{key}\"/></Panel>");
     let (mut world, entity) = world_with_video(&markup);
     install_catalog_video(&mut world, key, acacia_core::AssetId::new(), WEBM);
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     assert_eq!(
         world
@@ -491,22 +424,9 @@ fn a_seek_moves_the_clock_before_it_moves_the_picture() {
         )
     };
     let target = duration * 0.5;
-    {
-        let canvas = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas");
-        let node = canvas
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes
-            .push(("data-seek".to_string(), target.to_string()));
-    }
+    control(&mut world, entity, |surface| surface.seek(target));
 
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");

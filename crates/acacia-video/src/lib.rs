@@ -26,11 +26,11 @@
 pub mod artifact;
 #[cfg(feature = "audio")]
 pub(crate) mod audio_route;
-#[cfg(feature = "authoring")]
-pub mod authoring;
 pub mod audio_settings;
 #[cfg(feature = "audio")]
 pub(crate) mod audio_stream;
+#[cfg(feature = "authoring")]
+pub mod authoring;
 pub mod clip;
 pub mod contract;
 pub mod control;
@@ -122,7 +122,7 @@ const _: () = {
 };
 
 #[cfg(feature = "ui")]
-pub use ui::{video_ui_bind_pump, VideoCommand, VideoUiExtension};
+pub use ui::{video_ui_bind_pump, VideoUiExtension};
 
 #[cfg(all(
     test,

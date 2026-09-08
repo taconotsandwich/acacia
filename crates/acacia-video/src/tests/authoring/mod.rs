@@ -19,7 +19,19 @@ fn the_package_declares_the_video_element_and_its_attributes() {
         .collect();
 
     assert_eq!(elements, ["video"]);
-    assert_eq!(attributes, ["autoplay", "loop", "playback-speed"]);
+    assert_eq!(
+        attributes,
+        [
+            "autoplay",
+            "loop",
+            "playback-speed",
+            "poster",
+            "error-poster",
+            "poster-when-stopped",
+            "object-fit",
+            "object-position"
+        ]
+    );
     assert_eq!(fragment.owner().as_str(), VIDEO_AUTHORING_OWNER);
 }
 

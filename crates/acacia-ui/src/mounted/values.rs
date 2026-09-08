@@ -228,7 +228,19 @@ impl<'a> MountedDom<'a> {
     /// The dynamic image source attached to this element, when a package
     /// attached one.
     pub fn dynamic_image(self, idx: u32) -> Option<UiDynamicSourceId> {
-        self.nodes[idx as usize].dynamic_image
+        match self.image_source(idx) {
+            Some(acacia_ui_paint::UiImageSource::Dynamic(id)) => Some(*id),
+            _ => None,
+        }
+    }
+
+    /// The package-owned image replacing this element's authored content.
+    pub fn image_source(self, idx: u32) -> Option<&'a acacia_ui_paint::UiImageSource> {
+        self.nodes[idx as usize].image_source.as_ref()
+    }
+
+    pub fn image_placement(self, idx: u32) -> Option<acacia_ui_paint::UiImagePlacement> {
+        self.nodes[idx as usize].image_placement
     }
 
     /// What the element at `idx` has selected. An element that selects nothing
@@ -325,10 +337,18 @@ impl MountedUiInstance {
     /// from what it drew, and its box is unchanged, so this costs a repaint and
     /// no relayout.
     pub fn set_dynamic_image_at(&mut self, idx: u32, source: Option<UiDynamicSourceId>) -> bool {
-        if self.nodes[idx as usize].dynamic_image == source {
+        self.set_image_source_at(idx, source.map(acacia_ui_paint::UiImageSource::Dynamic))
+    }
+
+    pub(crate) fn set_image_source_at(
+        &mut self,
+        idx: u32,
+        source: Option<acacia_ui_paint::UiImageSource>,
+    ) -> bool {
+        if self.nodes[idx as usize].image_source == source {
             return false;
         }
-        self.nodes[idx as usize].dynamic_image = source;
+        self.nodes[idx as usize].image_source = source;
         self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
         true
     }

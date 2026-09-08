@@ -56,6 +56,7 @@ fn cover_crops_the_axis_that_overflows_and_shows_all_of_the_other() {
         fit: VideoFit::Cover,
         align: [0.5, 0.5],
         poster_when_stopped: false,
+        ..Default::default()
     };
 
     let [min, max] = corners(presentation.fit_transform([1280.0, 720.0], [400.0, 400.0]));
@@ -89,6 +90,7 @@ fn native_is_one_video_pixel_per_layout_pixel_either_way() {
         fit: VideoFit::Native,
         align: [0.5, 0.5],
         poster_when_stopped: false,
+        ..Default::default()
     };
 
     let smaller = presentation.fit_transform([100.0, 100.0], [400.0, 400.0]);

@@ -17,10 +17,10 @@ use crate::mounted::MountedDom;
 /// what needs a canvas-space answer -- a scissor, a pointer, a focus ring, the
 /// bounds a screen reader reads out -- maps at the end.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct NodeCoordinates {
-    pub(super) border_box: LayoutResult,
+pub(crate) struct NodeCoordinates {
+    pub(crate) border_box: LayoutResult,
     pub(super) child_origin: [f32; 2],
-    pub(super) transform: Transform,
+    pub(crate) transform: Transform,
 }
 
 impl NodeCoordinates {
@@ -35,7 +35,7 @@ impl NodeCoordinates {
     }
 
     /// The canvas-space bounds of this node's border box.
-    pub(super) fn canvas_border_box(&self) -> [f32; 4] {
+    pub(crate) fn canvas_border_box(&self) -> [f32; 4] {
         self.transform.map_rect([
             self.border_box.x,
             self.border_box.y,
@@ -50,7 +50,7 @@ impl NodeCoordinates {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ChildSpace {
     pub(super) origin: [f32; 2],
-    pub(super) transform: Transform,
+    pub(crate) transform: Transform,
 }
 
 impl ChildSpace {
@@ -156,7 +156,7 @@ pub(crate) fn absolute_layout_rect(
     })
 }
 
-pub(super) fn absolute_node_coordinates(
+pub(crate) fn absolute_node_coordinates(
     view: MountedDom<'_>,
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,

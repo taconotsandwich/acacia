@@ -57,7 +57,7 @@ impl Drop for DevicePlayback {
         settings(&mut self.app, self.entity).stop();
         let deadline = Instant::now() + Duration::from_secs(2);
         loop {
-            ui_video_system(&mut self.app.world);
+            acacia_ui::ui_extension_system(&mut self.app.world);
             let released = {
                 let state = self.app.world.resource::<VideoState>();
                 state.sessions.values().next().is_none_or(|session| {
@@ -110,7 +110,7 @@ fn cursor_observation(world: &World) -> Option<CursorObservation> {
 }
 
 fn observe_after_tick(app: &mut acacia_app::App) -> Option<CursorObservation> {
-    ui_video_system(&mut app.world);
+    acacia_ui::ui_extension_system(&mut app.world);
     cursor_observation(&app.world)
 }
 
@@ -231,7 +231,7 @@ fn output_sample_rate_mismatch_tracks_mixer_voice_cursor() {
 fn pause_resume_holds_and_continues_mixer_voice_cursor() {
     let mut playback = DevicePlayback::new("device-pause-resume");
     settings(&mut playback.app, playback.entity).pause();
-    ui_video_system(&mut playback.app.world);
+    acacia_ui::ui_extension_system(&mut playback.app.world);
     let held = wait_for_stable_cursor(&mut playback.app);
 
     let deadline = Instant::now() + PAUSED_OBSERVATION_DURATION;
@@ -270,7 +270,7 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
     );
 
     settings(&mut playback.app, playback.entity).play();
-    ui_video_system(&mut playback.app.world);
+    acacia_ui::ui_extension_system(&mut playback.app.world);
     let resume_deadline = Instant::now() + Duration::from_secs(5);
     let resumed = loop {
         if let Some(observation) = observe_after_tick(&mut playback.app) {
