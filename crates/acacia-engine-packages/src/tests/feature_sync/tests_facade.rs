@@ -92,7 +92,10 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
         ),
         // A pure aggregation package (no owned crate): its facade feature is
         // exactly the union of its requires' facade features.
-        ("acacia-timeline", &["acacia-animation3d", "acacia-audio"]),
+        (
+            "acacia-timeline",
+            &["acacia-animation3d", "acacia-audio", "acacia-tweening"],
+        ),
     ];
 
     for (id, expected) in expectations {

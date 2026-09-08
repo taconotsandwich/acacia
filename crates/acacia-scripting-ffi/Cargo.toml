@@ -69,6 +69,7 @@ acacia-cameras = [
 acacia-timeline = [
     "acacia-animation3d",
     "acacia-audio",
+    "acacia-tweening",
 ]
 internal-navigation = ["dep:acacia-navigation-core"]
 acacia-navigation2d = [

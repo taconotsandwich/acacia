@@ -139,6 +139,7 @@ acacia-cloth = [
 acacia-timeline = [
     "acacia-animation3d",
     "acacia-audio",
+    "acacia-tweening",
 ]
 acacia-cameras = [
     "acacia-core",
