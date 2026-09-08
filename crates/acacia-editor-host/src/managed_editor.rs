@@ -10,6 +10,7 @@ mod declarations;
 mod paths;
 #[path = "managed_editor/producer.rs"]
 mod producer;
+mod project;
 #[path = "managed_editor/rust_producer.rs"]
 mod rust_producer;
 
@@ -22,6 +23,7 @@ pub use declarations::{
 };
 
 pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
+pub use project::{apply_startup_inspector_editors, load_project_startup_declarations};
 pub use rust_producer::RustDeclarationProducer;
 
 use bootstrap::{resolve_callback, StartupShutdownFn, StartupStringFn};

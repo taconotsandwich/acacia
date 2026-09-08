@@ -27,3 +27,32 @@ fn inspector_editor_registration_is_keyed_replacing_and_deterministic() {
     assert_eq!(editors[1].display_name, "New Last");
     assert_eq!(editors[1].priority, 30);
 }
+
+#[test]
+fn startup_inspector_reload_replaces_changes_and_removals_without_losing_explicit_editors() {
+    let mut session = EditorSession::new();
+    session.register_inspector_editor(editor("explicit", "Registered by API", 20));
+    session.replace_startup_inspector_editors(vec![
+        editor("changed", "Before rebuild", 10),
+        editor("removed", "Removed by rebuild", 10),
+        editor("explicit", "Plugin collision", 10),
+    ]);
+    let result = session.replace_startup_inspector_editors(vec![
+        editor("changed", "After rebuild", 30),
+        editor("added", "Added by rebuild", 40),
+    ]);
+    assert_eq!(result.refresh_hints, vec![EditorRefreshHint::Inspector]);
+    assert_eq!(
+        session.inspector_editors(),
+        vec![
+            editor("added", "Added by rebuild", 40),
+            editor("changed", "After rebuild", 30),
+            editor("explicit", "Registered by API", 20),
+        ]
+    );
+    session.replace_startup_inspector_editors(Vec::new());
+    assert_eq!(
+        session.inspector_editors(),
+        vec![editor("explicit", "Registered by API", 20)]
+    );
+}

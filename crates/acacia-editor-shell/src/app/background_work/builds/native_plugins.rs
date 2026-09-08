@@ -143,6 +143,13 @@ impl BuildWork {
             set_is_building_surfaces(tick.window, tick.floating_windows, false);
             let mut hints = vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console];
             if let Some(project_dir) = built_project {
+                super::reload_editor_declarations_after_build(
+                    tick.window,
+                    tick.session,
+                    tick.managed_editor,
+                    tick.floating_windows,
+                    None,
+                );
                 for hint in refresh_native_scripts(tick, &project_dir) {
                     if !hints.contains(&hint) {
                         hints.push(hint);

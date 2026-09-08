@@ -293,6 +293,20 @@ impl EditorSession {
         self.extensions.inspector_editors()
     }
 
+    /// Replace the startup plugin registrations while retaining explicit registrations.
+    pub fn replace_startup_inspector_editors(
+        &mut self,
+        descriptors: Vec<InspectorEditorDescriptor>,
+    ) -> EditorCommandResult {
+        self.extensions
+            .replace_startup_inspector_editors(descriptors);
+        EditorCommandResult::succeeded(
+            "Startup inspector editors refreshed.",
+            "extensions",
+            vec![EditorRefreshHint::Inspector],
+        )
+    }
+
     pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
         self.workspace
             .state

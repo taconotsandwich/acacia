@@ -3,6 +3,7 @@ use declarations::{parse_declarations, validate_declarations};
 
 mod contract_snapshot;
 mod declaration_differential;
+mod project_reload;
 mod rust_fixture;
 mod rust_producer;
 
