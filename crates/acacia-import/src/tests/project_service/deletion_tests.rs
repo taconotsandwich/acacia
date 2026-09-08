@@ -168,3 +168,33 @@ fn deleted_dependency_rejects_full_import_without_publishing_pruning() {
         before.generation_sha256()
     );
 }
+
+#[test]
+fn missing_populated_asset_root_does_not_recreate_or_prune_the_project() {
+    let fixture = ActivationFixture::new();
+    let (id, before) = fixture.import_bytes(b"keep when assets root is absent");
+    std::fs::remove_dir_all(fixture.project_root.join("assets")).unwrap();
+    for _ in 0..2 {
+        let error = fixture.service.import_all().unwrap_err();
+        assert!(error
+            .to_string()
+            .contains("restore the directory before importing"));
+        assert!(!fixture.project_root.join("assets").exists());
+        let store = ProjectImportStore::open(&fixture.project_root).unwrap();
+        assert_eq!(store.generation_sha256(), Some(&before));
+        assert!(store.registry().lookup(id).is_some());
+        assert!(store
+            .manifest(&fixture.target)
+            .unwrap()
+            .output(id)
+            .is_some());
+    }
+}
+
+#[test]
+fn empty_project_can_create_its_missing_asset_root() {
+    let fixture = ActivationFixture::new();
+    std::fs::remove_dir_all(fixture.project_root.join("assets")).unwrap();
+    assert!(fixture.service.import_all().unwrap().is_empty());
+    assert!(fixture.project_root.join("assets").is_dir());
+}
