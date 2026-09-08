@@ -229,3 +229,124 @@ fn managed_parser_cannot_succeed_without_parsing_every_attribute() {
         .expect_err("malformed DllImport option must fail closed");
     assert!(error.contains("malformed DllImport option"), "{error}");
 }
+
+#[test]
+fn managed_parser_ignores_imports_in_comments_and_literal_text() {
+    let real_import = r#"[DllImport("acacia_ffi", EntryPoint = "acacia_real", CallingConvention = CallingConvention.Cdecl)]
+internal static extern uint ManagedReal(int value);"#;
+    for non_code in [
+        r#"Check("interop", "public partial class Consumer { [System.Runtime.InteropServices.LibraryImport(\"fixture\")] public static partial int Call(); }");"#,
+        r#"// [LibraryImport("ignored")]
+/*
+[DllImport("ignored")]
+internal static extern void Ignored();
+*/"#,
+        r#"const string text = @"
+[LibraryImport(""ignored"")]
+internal static partial void Ignored();
+";"#,
+        r#"const string text = """
+[DllImport("ignored")]
+internal static extern void Ignored();
+""";"#,
+        r#"const string text = """"
+""" [LibraryImport("ignored")] """
+"""";"#,
+        r#"var text = $"{{escaped}} {Call("nested")} [LibraryImport(\"ignored\")]";"#,
+        r#"var text = $"{value:LibraryImport(} {global::Example.Value:DllImport(}";"#,
+        r#"var text = $@"
+{Call("nested")} [LibraryImport(""ignored"")]
+";"#,
+        r#"var text = @$"
+{Call("nested")} [DllImport(""ignored"")]
+";"#,
+        r#"var text = $$"""
+{literal braces} {{{Call("""nested""")}}} [LibraryImport("ignored")]
+""";"#,
+        r#"char quote = '"'; char apostrophe = '\''; char slash = '\\';
+const string text = "字 [DllImport(\"ignored\")] \\\" still quoted";"#,
+        r#"const string text = "// /* [LibraryImport(\"ignored\")]";"#,
+    ] {
+        let source = format!("{non_code}\n{real_import}");
+        let expected_line = non_code.bytes().filter(|byte| *byte == b'\n').count() + 2;
+        let mut imports = Vec::new();
+        parse_managed_imports(Path::new("fixture.cs"), &source, &mut imports)
+            .unwrap_or_else(|error| panic!("{error}\n{source}"));
+        assert_eq!(imports.len(), 1, "{source}");
+        assert_eq!(imports[0].symbol, "acacia_real");
+        assert_eq!(imports[0].library, "\"acacia_ffi\"");
+        assert_eq!(imports[0].line, expected_line);
+        assert!(imports[0].cdecl);
+        assert_eq!(imports[0].params[0].ty, "int");
+    }
+}
+
+#[test]
+fn managed_parser_preserves_import_arguments_while_removing_comments() {
+    let source = r#"
+        /* [LibraryImport("ignored")] */ [DllImport(
+            "LibraryImport(", /* DllImport( */
+            EntryPoint = "acacia_real",
+            CallingConvention = CallingConvention.Cdecl)] // LibraryImport(
+        /*
+        [DllImport("ignored")]
+        */
+        internal /* a comment between tokens */ static extern uint ManagedReal();
+    "#;
+    let mut imports = Vec::new();
+    parse_managed_imports(Path::new("fixture.cs"), source, &mut imports)
+        .expect("comments do not change the import declaration");
+    assert_eq!(imports.len(), 1);
+    assert_eq!(imports[0].library, "\"LibraryImport(\"");
+    assert_eq!(imports[0].symbol, "acacia_real");
+    assert_eq!(imports[0].line, 2);
+    assert!(imports[0].cdecl);
+}
+
+#[test]
+fn managed_parser_rejects_unterminated_literals_and_comments() {
+    for source in [
+        "/* [LibraryImport(\"ignored\")]",
+        "\"unterminated",
+        "@\"unterminated",
+        "\"\"\"unterminated",
+        "'x",
+        "$\"{Call(\"nested\")",
+    ] {
+        let error = parse_managed_imports(Path::new("fixture.cs"), source, &mut Vec::new())
+            .expect_err("incomplete lexical regions must not hide native imports");
+        assert!(error.contains("unterminated C#"), "{source}: {error}");
+    }
+}
+
+#[test]
+fn managed_parser_still_rejects_unparsed_imports_in_code() {
+    let source = r#"
+        // [DllImport("ignored")]
+        class Fixture { [LibraryImport("acacia_ffi")] internal static partial void Call(); }
+    "#;
+    let error = parse_managed_imports(Path::new("fixture.cs"), source, &mut Vec::new())
+        .expect_err("an unsupported declaration layout must still fail closed");
+    assert!(
+        error.contains("1 native import markers but parsed 0"),
+        "{error}"
+    );
+}
+
+#[test]
+fn managed_parser_keeps_code_inside_string_interpolations() {
+    let source = r#"
+        var text = $"{((Func<uint>)(() => {
+            [DllImport("acacia_ffi", CallingConvention = CallingConvention.Cdecl)]
+            static extern uint acacia_local();
+            return acacia_local();
+        }))()}";
+    "#;
+    let mut imports = Vec::new();
+    parse_managed_imports(Path::new("fixture.cs"), source, &mut imports)
+        .expect("interpolated expressions are code, not literal text");
+    assert_eq!(imports.len(), 1);
+    assert_eq!(imports[0].symbol, "acacia_local");
+    assert_eq!(imports[0].line, 3);
+    assert!(imports[0].cdecl);
+}

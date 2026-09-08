@@ -1,6 +1,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[path = "csharp_source.rs"]
+mod csharp_source;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum AbiType {
     Void,
@@ -157,9 +160,11 @@ pub(crate) fn parse_managed_imports(
     source: &str,
     imports: &mut Vec<ManagedImport>,
 ) -> Result<(), String> {
+    let source = csharp_source::SourceViews::new(source)
+        .map_err(|error| format!("{}: {error}", path.display()))?;
     let expected_imports = ImportKind::ALL
         .iter()
-        .map(|kind| kind.marker_count(source))
+        .map(|kind| kind.marker_count(&source.code))
         .sum::<usize>();
     let initial_imports = imports.len();
     let mut pending_import: Option<PendingImport> = None;
@@ -167,12 +172,18 @@ pub(crate) fn parse_managed_imports(
     let mut declaration_attribute = false;
     let mut declaration = String::new();
 
-    for (line_index, line) in source.lines().enumerate() {
+    for (line_index, (line, code)) in source
+        .without_comments
+        .lines()
+        .zip(source.code.lines())
+        .enumerate()
+    {
         let trimmed = line.trim();
+        let code = code.trim();
         if let Some(attribute) = pending_attribute.as_mut() {
             attribute.source.push(' ');
             attribute.source.push_str(trimmed);
-            if !trimmed.ends_with(")]") {
+            if !code.ends_with(")]") {
                 continue;
             }
             let attribute = pending_attribute
@@ -186,14 +197,14 @@ pub(crate) fn parse_managed_imports(
             declaration_attribute = false;
             continue;
         }
-        if let Some(kind) = ImportKind::from_attribute(trimmed) {
+        if let Some(kind) = ImportKind::from_attribute(code) {
             if pending_import.is_some() {
                 return Err(format!(
                     "{} contains adjacent native import attributes without a declaration",
                     path.display()
                 ));
             }
-            if !trimmed.ends_with(")]") {
+            if !code.ends_with(")]") {
                 pending_attribute = Some(PendingAttribute {
                     kind,
                     source: trimmed.to_owned(),
@@ -213,11 +224,11 @@ pub(crate) fn parse_managed_imports(
             continue;
         };
         if declaration.is_empty() {
-            if declaration_attribute || trimmed.starts_with('[') {
-                if pending.kind == ImportKind::Library && trimmed.contains("CallConvCdecl") {
+            if declaration_attribute || code.starts_with('[') {
+                if pending.kind == ImportKind::Library && code.contains("CallConvCdecl") {
                     pending.cdecl = true;
                 }
-                if trimmed.contains("MarshalAs") {
+                if code.contains("MarshalAs") {
                     let value = parse_return_marshal_as(trimmed).map_err(|error| {
                         format!("{}:{}: {error}", path.display(), line_index + 1)
                     })?;
@@ -229,10 +240,10 @@ pub(crate) fn parse_managed_imports(
                         ));
                     }
                 }
-                declaration_attribute = !trimmed.ends_with(']');
+                declaration_attribute = !code.ends_with(']');
                 continue;
             }
-            if is_declaration_trivia(trimmed) {
+            if is_declaration_trivia(code) {
                 continue;
             }
         }
@@ -241,7 +252,7 @@ pub(crate) fn parse_managed_imports(
             declaration.push(' ');
         }
         declaration.push_str(trimmed);
-        if !trimmed.ends_with(';') {
+        if !code.ends_with(';') {
             continue;
         }
 
