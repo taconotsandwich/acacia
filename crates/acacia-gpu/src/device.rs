@@ -65,11 +65,12 @@ impl GpuDevice {
     /// The returned value retains this RHI device. It exposes only borrowed
     /// native handles and never transfers ownership of renderer resources.
     #[cfg(any(
-        target_os = "windows",
-        target_os = "linux",
         target_os = "android",
         target_os = "ios",
-        all(target_os = "macos", feature = "wgpu")
+        all(
+            any(target_os = "macos", target_os = "windows", target_os = "linux"),
+            feature = "wgpu"
+        )
     ))]
     pub fn vulkan_interop(&self) -> Option<acacia_rhi_wgpu::VulkanInterop> {
         acacia_rhi_wgpu::VulkanInterop::from_rhi(Arc::clone(&self.raw))

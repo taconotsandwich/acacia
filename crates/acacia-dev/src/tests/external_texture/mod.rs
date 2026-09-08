@@ -6,7 +6,7 @@ fn names(contents: &str) -> Vec<(usize, String)> {
 
 #[test]
 fn source_scope_is_the_two_languages_that_can_name_a_binding_type() {
-    for path in ["crates/a/src/lib.rs", "shaders/ui/ui_video.wgsl"] {
+    for path in ["crates/a/src/lib.rs", "shaders/ui/ui_image.wgsl"] {
         assert!(is_source(Path::new(path)), "{path}");
     }
     for path in ["Cargo.toml", "README.md", "Engine.cs", "panel.slint"] {

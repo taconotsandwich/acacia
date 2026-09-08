@@ -45,7 +45,9 @@ fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                 width: 1,
                 height: 1,
                 revision: 1,
-                pixels: &world.resource::<DynamicColor>().0,
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(
+                    &world.resource::<DynamicColor>().0,
+                ),
             },
         )
         .unwrap();

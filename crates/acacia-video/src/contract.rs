@@ -380,7 +380,7 @@
 //!
 //! Decoders output planar I420. **The GPU does the conversion; the CPU never
 //! does.** Three `R8Unorm` plane textures are uploaded and converted in
-//! `shaders/ui/ui_video.wgsl`. There is no packed-RGBA path in the v1 pipeline
+//! `shaders/ui/ui_image.wgsl` (the `PLANAR_YUV` variant). There is no packed-RGBA path in the v1 pipeline
 //! and no producer for one; `upload_surface_rgba` was deleted rather than given
 //! a sibling.
 //!

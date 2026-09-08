@@ -20,6 +20,31 @@ use crate::instance::{
     UiBackgroundPositionAxis, UiImageGpuInstance, UiImageLength, UiObjectFit, UiObjectImageLayout,
 };
 
+impl UiObjectImageLayout {
+    /// Map a quad coordinate into its fitted image, using the same sizing and
+    /// positioning rules as ordinary image instances. Coordinates outside the
+    /// unit square are uncovered parts of the element.
+    pub fn sample_transform(self, natural: [f32; 2], area: [f32; 2]) -> [f32; 6] {
+        let identity = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+        if !has_proportions(natural) || !has_proportions(area) {
+            return identity;
+        }
+        let size = fit_size(self.fit, area, natural);
+        if !has_proportions(size) {
+            return identity;
+        }
+        let origin = place(self.position, area, size);
+        [
+            area[0] / size[0],
+            0.0,
+            0.0,
+            area[1] / size[1],
+            -origin[0] / size[0],
+            -origin[1] / size[1],
+        ]
+    }
+}
+
 /// The size an image of `natural` pixels occupies inside `area` under `fit`.
 ///
 /// A source whose natural size is not yet known -- an image still loading, a

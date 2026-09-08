@@ -15,7 +15,9 @@ use acacia_gpu::test_helpers::{
 use acacia_gpu::{read_texture_rgba8, GpuDevice};
 use acacia_shader::ShaderLibrary;
 use acacia_ui_paint::{
-    UiGpuBuffers, UiImageGpuInstance, UiPipelineRes, UiSurfacePlanarUpload, UiTextInstance,
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicImageSources,
+    UiDynamicPlanarFrame, UiDynamicSourceFormat, UiDynamicSourceId, UiGpuBuffers,
+    UiImageGpuInstance, UiImageSampler, UiImageSource, UiPipelineRes, UiTextInstance,
 };
 use acacia_video::{FramePayload, VideoFrame, Yuv420Planes};
 
@@ -24,10 +26,16 @@ use acacia_video::{FramePayload, VideoFrame, Yuv420Planes};
 pub(crate) const FIXTURE: &[u8] =
     include_bytes!("../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
 
-/// A draw list names video surfaces `video:<n>`. One is enough here.
-pub(crate) const SURFACE: u32 = 0;
-
-pub(crate) const SURFACE_KEY: &str = "video:0";
+fn surface() -> UiDynamicSourceId {
+    UiDynamicSourceId::new(
+        acacia_window::WindowId::PRIMARY,
+        acacia_ui::UiElementId {
+            slot: 1,
+            generation: 1,
+            reserved: 0,
+        },
+    )
+}
 
 /// The Apple M4 wgpu/Metal fixture run measured a maximum one-level channel
 /// difference across both RGBA8 target formats. Anything larger is a real
@@ -84,10 +92,8 @@ pub(crate) fn shader_library() -> ShaderLibrary {
 }
 
 pub(crate) fn planes_of(frame: &VideoFrame) -> &Yuv420Planes {
-    match &frame.payload {
-        FramePayload::Yuv420Planar(planes) => planes,
-        payload => panic!("the canonical profile decodes to planar YUV, got {payload:?}"),
-    }
+    let FramePayload::Yuv420Planar(planes) = &frame.payload;
+    planes
 }
 
 /// One UI pipeline and one surface's GPU state, reused across frames.
@@ -98,6 +104,8 @@ pub(crate) fn planes_of(frame: &VideoFrame) -> &Yuv420Planes {
 pub(crate) struct Presenter {
     pipeline_res: UiPipelineRes,
     buffers: UiGpuBuffers,
+    sources: UiDynamicImageSources,
+    revision: u64,
 }
 
 impl Presenter {
@@ -111,9 +119,24 @@ impl Presenter {
         .expect("the baked library must carry every UI pipeline");
         let mut buffers = UiGpuBuffers::new();
         buffers
-            .ensure_buffers(gpu, 1, 0, 0, 0, 1, &pipeline_res)
+            .ensure_buffers(
+                gpu,
+                1,
+                0,
+                &acacia_ui_paint::clip::ClipTree::default(),
+                0,
+                0,
+                0,
+                1,
+                0,
+                &pipeline_res,
+            )
             .expect("allocate the view and image instance buffers");
+        let mut sources = UiDynamicImageSources::new();
+        sources.register(surface(), UiDynamicSourceFormat::Yuv420Planar);
         Self {
+            sources,
+            revision: 0,
             pipeline_res,
             buffers,
         }
@@ -140,7 +163,7 @@ impl Presenter {
         sample_transform: [f32; 6],
     ) -> Vec<u8> {
         self.buffers
-            .upload_view_matrix(gpu, width as f32, height as f32)
+            .upload_orthographic_view_matrix_at(gpu, 0, width as f32, height as f32)
             .expect("upload the view matrix");
         // One quad covering the target exactly, so a readback pixel is a frame
         // pixel and no resampling stands between the shader and the oracle.
@@ -158,26 +181,28 @@ impl Presenter {
             .expect("upload the surface quad");
 
         let planes = planes_of(frame);
-        self.buffers
-            .upload_surface_planes(
-                gpu,
-                &self.pipeline_res,
-                UiSurfacePlanarUpload {
-                    key: SURFACE,
+        self.revision += 1;
+        UiDynamicFrameSink::new(gpu, &self.pipeline_res, &self.sources, &mut self.buffers)
+            .submit(
+                surface(),
+                UiDynamicFrame {
                     width: frame.width,
                     height: frame.height,
-                    y: &planes.y,
-                    u: &planes.u,
-                    v: &planes.v,
-                    y_stride: planes.y_stride,
-                    uv_stride: planes.uv_stride,
-                    yuv_conversion_matrix: frame.color.yuv_conversion_matrix(),
-                    gamut_conversion_matrix: frame.color.gamut_conversion_matrix(),
-                    src_transfer_function: frame.color.src_transfer_function(),
-                    sample_transform,
+                    revision: self.revision,
+                    payload: UiDynamicFramePayload::Yuv420Planar(UiDynamicPlanarFrame {
+                        y: &planes.y,
+                        u: &planes.u,
+                        v: &planes.v,
+                        y_stride: planes.y_stride,
+                        uv_stride: planes.uv_stride,
+                        yuv_conversion_matrix: frame.color.yuv_conversion_matrix(),
+                        gamut_conversion_matrix: frame.color.gamut_conversion_matrix(),
+                        src_transfer_function: frame.color.src_transfer_function(),
+                        sample_transform,
+                    }),
                 },
             )
-            .expect("upload the frame planes");
+            .expect("upload the admitted frame planes");
 
         let target = gpu
             .create_texture(&TextureDescriptor {
@@ -220,7 +245,7 @@ impl Presenter {
                 color_attachments: &attachments,
                 ..Default::default()
             });
-            pass.set_pipeline(&self.pipeline_res.video_pipeline);
+            pass.set_pipeline(self.pipeline_res.planar.select(false, false, false));
             pass.set_bind_group(
                 0,
                 self.buffers
@@ -232,7 +257,7 @@ impl Presenter {
             pass.set_bind_group(
                 1,
                 self.buffers
-                    .image_bind_group(SURFACE_KEY)
+                    .image_bind_group(&UiImageSource::Dynamic(surface()), UiImageSampler::Smooth)
                     .expect("the surface plane bind group"),
                 &[],
             );

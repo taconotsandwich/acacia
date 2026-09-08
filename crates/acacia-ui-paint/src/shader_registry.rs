@@ -17,8 +17,7 @@ const UI_SHADOW: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_sh
 const UI_IMAGE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_image.wgsl"));
 const UI_GRADIENT: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_gradient.wgsl"));
 const UI_COMPOSITE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_composite.wgsl"));
-const UI_CLIP_MASK: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_clip_mask.wgsl"));
+const UI_CLIP_MASK: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_clip_mask.wgsl"));
 
 /// Every shader variant set acacia-ui-paint can feed to the GPU.
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
@@ -48,7 +47,12 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         root_path: "shaders/ui/ui_image.wgsl",
         root_source: UI_IMAGE,
         includes: &[],
-        define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
+        define_sets: &[
+            &[],
+            &["TARGET_NEEDS_SRGB_ENCODE"],
+            &["PLANAR_YUV"],
+            &["PLANAR_YUV", "TARGET_NEEDS_SRGB_ENCODE"],
+        ],
     },
     ShaderVariantSet {
         name: "ui_gradient",

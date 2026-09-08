@@ -1,4 +1,4 @@
-// ui/ui_image.wgsl - RGBA image rendering for UI background images
+// ui/ui_image.wgsl - Packed and planar images through the UI image pipeline
 
 struct UiImageInstance {
     position: vec2<f32>,
@@ -14,8 +14,59 @@ struct UiImageInstance {
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
 @group(0) @binding(1) var<storage, read> instances: array<UiImageInstance>;
+#ifdef PLANAR_YUV
+struct UiPlanarColor {
+    yuv_conversion_matrix: mat4x4<f32>,
+    // Linear RGB in the source's primaries to linear RGB in the output space.
+    // The identity for the canonical profile, which is most clips.
+    gamut_conversion_matrix: mat3x3<f32>,
+    // (a, b, g, k) for the curve the samples are encoded with. The output
+    // curve is not here: an sRGB render target encodes on write.
+    src_transfer_function: vec4<f32>,
+    // Quad coordinate to plane coordinate. Two transforms are folded into it
+    // on the CPU: the authored fit -- contain, cover, stretch, native, and the
+    // alignment inside the slack -- and the media's own display transform,
+    // which is a quarter turn, a mirror, and a crop. Composing them there
+    // rather than here is what keeps this a single multiply whichever of the
+    // two moved, and why a rotated clip costs the same as an upright one.
+    //
+    // Last in the struct because a mat3x2 is 8-aligned where everything above
+    // is 16-aligned, so the eight spare bytes land in the tail instead of
+    // between two fields.
+    sample_transform: mat3x2<f32>,
+}
+
+@group(1) @binding(0) var y_plane: texture_2d<f32>;
+@group(1) @binding(1) var cb_plane: texture_2d<f32>;
+@group(1) @binding(2) var cr_plane: texture_2d<f32>;
+@group(1) @binding(3) var plane_sampler: sampler;
+@group(1) @binding(4) var<uniform> video: UiPlanarColor;
+fn transfer_to_linear(c: vec3<f32>, tf: vec4<f32>) -> vec3<f32> {
+    let a = tf.x;
+    let b = tf.y;
+    let g = tf.z;
+    let k = tf.w;
+    let linear_lo = c / k;
+    let linear_hi = pow(max(c + (a - 1.0), vec3<f32>(0.0)) / a, vec3<f32>(g));
+    return select(linear_hi, linear_lo, c < vec3<f32>(k * b));
+}
+
+fn sample_image(coordinate: vec2<f32>) -> vec4<f32> {
+    let uv = video.sample_transform * vec3<f32>(coordinate, 1.0);
+    if any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) { discard; }
+    let yuv = vec4<f32>(textureSample(y_plane, plane_sampler, uv).r,
+        textureSample(cb_plane, plane_sampler, uv).r,
+        textureSample(cr_plane, plane_sampler, uv).r, 1.0);
+    let encoded = clamp((video.yuv_conversion_matrix * yuv).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let linear = clamp(video.gamut_conversion_matrix * transfer_to_linear(encoded, video.src_transfer_function),
+        vec3<f32>(0.0), vec3<f32>(1.0));
+    return vec4<f32>(linear, 1.0);
+}
+#else
 @group(1) @binding(0) var image_texture: texture_2d<f32>;
 @group(1) @binding(1) var image_sampler: sampler;
+fn sample_image(uv: vec2<f32>) -> vec4<f32> { return textureSample(image_texture, image_sampler, uv); }
+#endif
 
 fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
     let cutoff = vec3<f32>(0.0031308);
@@ -117,6 +168,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     let uv = mix(inst.uv_min, inst.uv_max, tile_uv);
-    let tex_color = textureSample(image_texture, image_sampler, uv);
+    let tex_color = sample_image(uv);
     return encode_target(tex_color * inst.color);
 }

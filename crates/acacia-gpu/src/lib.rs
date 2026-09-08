@@ -35,11 +35,12 @@ pub use acacia_rhi::{
 };
 
 #[cfg(any(
-    target_os = "windows",
-    target_os = "linux",
     target_os = "android",
     target_os = "ios",
-    all(target_os = "macos", feature = "wgpu")
+    all(
+        any(target_os = "macos", target_os = "windows", target_os = "linux"),
+        feature = "wgpu"
+    )
 ))]
 pub use acacia_rhi_wgpu::VulkanInterop;
 pub use api::{

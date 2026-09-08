@@ -16,6 +16,7 @@ mod allocation;
 mod dynamic;
 mod gradients;
 pub(crate) mod images;
+mod planar;
 mod uploads;
 
 const INSTANCE_SIZE: usize = 48;
@@ -136,7 +137,8 @@ pub struct ImageTextureEntry {
     pub texture: acacia_gpu::api::Texture,
     pub view: acacia_gpu::api::TextureView,
     pub bind_groups: [acacia_gpu::api::BindGroup; 2],
-    pub revision: u64,
+    pub revision: Option<u64>,
+    pub(crate) planar: Option<planar::PlanarImage>,
 }
 
 pub struct UiGpuBuffers {

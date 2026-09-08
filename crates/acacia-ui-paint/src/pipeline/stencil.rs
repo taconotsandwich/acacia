@@ -77,13 +77,7 @@ pub(super) struct UiStencilInputs<'a> {
 impl UiStencilPipelines {
     pub(super) fn new(gpu: &GpuDevice, inputs: UiStencilInputs<'_>) -> Result<Self, GpuError> {
         let format = inputs.target_format;
-        let test = state(
-            face(
-                acacia_gpu::api::CompareFunction::Equal,
-                acacia_gpu::api::StencilOperation::Keep,
-            ),
-            0x00,
-        );
+        let test = test_state();
         let ignore = state(
             face(
                 acacia_gpu::api::CompareFunction::Always,
@@ -271,4 +265,14 @@ fn create_mask_pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+pub(super) fn test_state() -> acacia_gpu::api::DepthStencilState {
+    state(
+        face(
+            acacia_gpu::api::CompareFunction::Equal,
+            acacia_gpu::api::StencilOperation::Keep,
+        ),
+        0x00,
+    )
 }

@@ -25,7 +25,7 @@ impl UiGpuBuffers {
             return Ok(());
         }
         let resident = self.sources.get(&UiImageSource::GradientRamps);
-        if resident.is_some_and(|entry| entry.revision == ramps.revision()) {
+        if resident.is_some_and(|entry| entry.revision == Some(ramps.revision())) {
             return Ok(());
         }
         if !resident.is_some_and(|entry| entry.texture.height() == ramps.height()) {
@@ -57,7 +57,8 @@ impl UiGpuBuffers {
                     texture,
                     view,
                     bind_groups,
-                    revision: 0,
+                    revision: None,
+                    planar: None,
                 },
             );
         }
@@ -84,7 +85,7 @@ impl UiGpuBuffers {
                 depth_or_array_layers: 1,
             },
         )?;
-        entry.revision = ramps.revision();
+        entry.revision = Some(ramps.revision());
         Ok(())
     }
 }
