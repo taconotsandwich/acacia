@@ -208,7 +208,7 @@ fn live_inverse_source_feature_gates_require_the_exact_enabled_set() {
 fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
     let roots = CargoInventory::workspace_source_cfg_roots(&crate::workspace_root().unwrap())
         .expect("live source cfg roots");
-    assert_eq!(roots.len(), 41);
+    assert_eq!(roots.len(), 42, "source cfg roots: {roots:#?}");
     assert_eq!(
         roots
             .iter()
@@ -229,6 +229,13 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         roots
             .iter()
             .find(|(package, target, _)| { package == "acacia-dev" && target == "net_impairment" })
+            .map(|(_, _, predicate)| predicate.as_ref()),
+        Some(None)
+    );
+    assert_eq!(
+        roots
+            .iter()
+            .find(|(package, target, _)| { package == "acacia-dev" && target == "mutants" })
             .map(|(_, _, predicate)| predicate.as_ref()),
         Some(None)
     );
