@@ -62,3 +62,7 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+
+[[test]]
+name = "native_lifecycle"
+harness = false
