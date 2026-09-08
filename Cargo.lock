@@ -407,6 +407,7 @@ dependencies = [
  "acacia-ui-core",
  "acacia-vfx",
  "cargo_metadata",
+ "libc",
  "libloading 0.9.0",
  "plist",
  "semver",
