@@ -280,7 +280,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        [System.Runtime.CompilerServices.ModuleInitializer]");
             sb.AppendLine("        public static void Initialize()");
             sb.AppendLine("        {");
-            sb.AppendLine("            InitializeManagedOnly();");
+            sb.AppendLine("            if (!ScriptRuntime.IsInEditorPluginContext)");
+            sb.AppendLine("                InitializeManagedOnly();");
             // NativeLibrary.SetDllImportResolver is per-assembly, so user-script
             // native imports are only covered if the resolver is installed on
             // THIS (the user game) assembly.

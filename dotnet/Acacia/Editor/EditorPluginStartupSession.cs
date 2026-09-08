@@ -1,5 +1,6 @@
 using System.Reflection;
 using Acacia.Editor.Authoring;
+using Acacia.Engine;
 
 namespace Acacia.Editor;
 
@@ -52,6 +53,7 @@ public static partial class EditorPluginBootstrap
         {
             ObjectDisposedException.ThrowIf(bridge is null, this);
             using var scope = EditorApi.InstallBridge(bridge);
+            using var pluginScope = ScriptRuntime.EnterEditorPluginContext();
             callback();
         }
 
@@ -63,6 +65,7 @@ public static partial class EditorPluginBootstrap
             }
 
             using var scope = EditorApi.InstallBridge(bridge);
+            using var pluginScope = ScriptRuntime.EnterEditorPluginContext();
             bridge = null;
             try
             {
