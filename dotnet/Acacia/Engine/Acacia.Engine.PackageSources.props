@@ -1,0 +1,573 @@
+<Project>
+  <!-- Generated from catalog/managed-sources.toml by the package sync command. -->
+  <PropertyGroup>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Acacia.cs" />
+    <Compile Include="AcaciaAwaitable.cs" />
+    <Compile Include="AcaciaData.cs" />
+    <Compile Include="AcaciaScript.AggregateFields.cs" />
+    <Compile Include="AcaciaScript.AggregateRootCollections.cs" />
+    <Compile Include="AcaciaScript.AggregateRootValues.cs" />
+    <Compile Include="AcaciaScript.CollectionViews.cs" />
+    <Compile Include="AcaciaScript.DynamicArrays.cs" />
+    <Compile Include="AcaciaScript.HashSetFields.cs" />
+    <Compile Include="AcaciaScript.ReferenceArrays.cs" />
+    <Compile Include="AcaciaScript.cs" />
+    <Compile Include="AcaciaScriptDictionary.Enumeration.cs" />
+    <Compile Include="AcaciaScriptDictionary.cs" />
+    <Compile Include="AcaciaScriptHashSet.cs" />
+    <Compile Include="AcaciaScriptList.cs" />
+    <Compile Include="AcaciaWeavedAttribute.cs" />
+    <Compile Include="AcaciaWovenFieldsAttribute.cs" />
+    <Compile Include="Application.cs" />
+    <Compile Include="AssemblyInfo.cs" />
+    <Compile Include="Asset.cs" />
+    <Compile Include="AssetGroupHandle.cs" />
+    <Compile Include="AssetHandle.cs" />
+    <Compile Include="AssetRef.cs" />
+    <Compile Include="AssetServerAssets.cs" />
+    <Compile Include="Assets.cs" />
+    <Compile Include="BitmaskAttribute.cs" />
+    <Compile Include="Cameras/CameraRef.cs" />
+    <Compile Include="Cameras/CameraViewport.cs" />
+    <Compile Include="Component.cs" />
+    <Compile Include="ComponentDiscovery.cs" />
+    <Compile Include="ComponentRegistry.cs" />
+    <Compile Include="ContinuationScheduler.cs" />
+    <Compile Include="DataBridge.cs" />
+    <Compile Include="Debug.cs" />
+    <Compile Include="DirPathAttribute.cs" />
+    <Compile Include="Ecs.cs" />
+    <Compile Include="EndGroupAttribute.cs" />
+    <Compile Include="EngineAccessException.cs" />
+    <Compile Include="EngineAccessFatal.cs" />
+    <Compile Include="EngineEvents.cs" />
+    <Compile Include="EntityFrameCache.cs" />
+    <Compile Include="EntityGuards.cs" />
+    <Compile Include="EntityRef.cs" />
+    <Compile Include="EnumGuards.cs" />
+    <Compile Include="EventBus.cs" />
+    <Compile Include="EventStream.cs" />
+    <Compile Include="Events.cs" />
+    <Compile Include="ExecutionOrderAttribute.cs" />
+    <Compile Include="FfiAssetRef.cs" />
+    <Compile Include="FfiTypes.g.cs" />
+    <Compile Include="FilePathAttribute.cs" />
+    <Compile Include="GameplayAssemblyLoader.cs" />
+    <Compile Include="GameplayRegistrationOwner.cs" />
+    <Compile Include="GraphViewAsset.cs" />
+    <Compile Include="GroupAttribute.cs" />
+    <Compile Include="HideInInspectorAttribute.cs" />
+    <Compile Include="Http/AcaciaHttp.Operations.cs" />
+    <Compile Include="Http/AcaciaHttp.OutboundRequests.cs" />
+    <Compile Include="Http/AcaciaHttp.Verbs.cs" />
+    <Compile Include="Http/AcaciaHttp.cs" />
+    <Compile Include="Http/HttpContext.cs" />
+    <Compile Include="Http/HttpJson.cs" />
+    <Compile Include="Http/HttpNativeBackend.cs" />
+    <Compile Include="Http/HttpNativeInterop.cs" />
+    <Compile Include="Http/HttpNativeRuntime.cs" />
+    <Compile Include="Http/HttpNativeWire.cs" />
+    <Compile Include="Http/HttpResults.cs" />
+    <Compile Include="Http/HttpRouting.Router.cs" />
+    <Compile Include="Http/HttpRouting.cs" />
+    <Compile Include="Http/HttpServer.Backend.cs" />
+    <Compile Include="Http/HttpServer.Lifecycle.cs" />
+    <Compile Include="Http/HttpServer.Run.cs" />
+    <Compile Include="Http/HttpServer.cs" />
+    <Compile Include="Http/NativeHttpRequestCancellations.cs" />
+    <Compile Include="Http/NativeHttpServerBackend.Pump.cs" />
+    <Compile Include="Http/ServerHttp.cs" />
+    <Compile Include="IHandle.cs" />
+    <Compile Include="ILifecycle.cs" />
+    <Compile Include="InspectorNameAttribute.cs" />
+    <Compile Include="InspectorOrderAttribute.cs" />
+    <Compile Include="InvalidEntityException.cs" />
+    <Compile Include="LayerMask.cs" />
+    <Compile Include="LayerSettings.cs" />
+    <Compile Include="ManagedAbi.cs" />
+    <Compile Include="ManagedComponentKinds.g.cs" />
+    <Compile Include="ManagedSha256.cs" />
+    <Compile Include="MarshalHelper.cs" />
+    <Compile Include="Mathematics/AcaciaMath.cs" />
+    <Compile Include="Mathematics/Bounds3D.cs" />
+    <Compile Include="Mathematics/Color.cs" />
+    <Compile Include="Mathematics/Color32.cs" />
+    <Compile Include="Mathematics/RangeInt.cs" />
+    <Compile Include="Mathematics/Ray3D.cs" />
+    <Compile Include="Mathematics/Rect.cs" />
+    <Compile Include="Mathematics/Vector2Int.cs" />
+    <Compile Include="NativeComponentCache.cs" />
+    <Compile Include="NativeEntry.cs" />
+    <Compile Include="NativeErrors.cs" />
+    <Compile Include="NativeLibraryResolver.cs" />
+    <Compile Include="NativeMethods.cs" />
+    <Compile Include="NativeMethods.g.cs" />
+    <Compile Include="NativeProcessEnvironment.cs" />
+    <Compile Include="Node.Hierarchy.cs" />
+    <Compile Include="Node.cs" />
+    <Compile Include="NodeAsset.cs" />
+    <Compile Include="NodeDimension.cs" />
+    <Compile Include="NodeId.cs" />
+    <Compile Include="NodePath.cs" />
+    <Compile Include="NodePose.cs" />
+    <Compile Include="PhysicsGuards.cs" />
+    <Compile Include="PlayModeRuntime.Callbacks.cs" />
+    <Compile Include="PlayModeRuntime.cs" />
+    <Compile Include="PlayerSettings.cs" />
+    <Compile Include="PluginError.cs" />
+    <Compile Include="Profiler.cs" />
+    <Compile Include="ProjectSettings.cs" />
+    <Compile Include="ProjectSettingsAttribute.cs" />
+    <Compile Include="QueryEnumerator.cs" />
+    <Compile Include="RangeAttribute.cs" />
+    <Compile Include="ReferenceAttachment.cs" />
+    <Compile Include="ReferenceAttribute.cs" />
+    <Compile Include="ReloadBridge.cs" />
+    <Compile Include="RequireComponentAttribute.cs" />
+    <Compile Include="RuntimeReferenceGuards.cs" />
+    <Compile Include="ScriptBlobNativeMethods.cs" />
+    <Compile Include="ScriptBridge.Lifecycle.cs" />
+    <Compile Include="ScriptBridge.Physics.cs" />
+    <Compile Include="ScriptBridge.Runtime.cs" />
+    <Compile Include="ScriptBridge.cs" />
+    <Compile Include="ScriptCollectionStorageBackend.HashSets.cs" />
+    <Compile Include="ScriptCollectionStorageBackend.cs" />
+    <Compile Include="ScriptDispatchFatalException.cs" />
+    <Compile Include="ScriptDispatchPacket.Callbacks.cs" />
+    <Compile Include="ScriptDispatchPacket.cs" />
+    <Compile Include="ScriptLookup.cs" />
+    <Compile Include="ScriptOwnerCache.Batches.cs" />
+    <Compile Include="ScriptOwnerCache.Fetch.cs" />
+    <Compile Include="ScriptOwnerCache.Validation.cs" />
+    <Compile Include="ScriptOwnerCache.cs" />
+    <Compile Include="ScriptPacketTransport.Requests.cs" />
+    <Compile Include="ScriptPacketTransport.cs" />
+    <Compile Include="ScriptPacketWire.Core.cs" />
+    <Compile Include="ScriptPacketWire.Dispatch.cs" />
+    <Compile Include="ScriptPacketWire.PatchPrepare.cs" />
+    <Compile Include="ScriptPacketWire.Validation.cs" />
+    <Compile Include="ScriptPacketWire.cs" />
+    <Compile Include="ScriptQuarantine.cs" />
+    <Compile Include="ScriptQuarantineNativeMethods.cs" />
+    <Compile Include="ScriptReferenceCollectionStorageBackend.Decoding.cs" />
+    <Compile Include="ScriptReferenceCollectionStorageBackend.Mutations.cs" />
+    <Compile Include="ScriptReferenceCollectionStorageBackend.Operations.cs" />
+    <Compile Include="ScriptReferenceCollectionStorageBackend.cs" />
+    <Compile Include="ScriptReferenceCollectionViews.DualModeBackend.cs" />
+    <Compile Include="ScriptReferenceCollectionViews.Registry.cs" />
+    <Compile Include="ScriptReferenceCollectionViews.ViewBackend.cs" />
+    <Compile Include="ScriptReferenceCollectionViews.cs" />
+    <Compile Include="ScriptReferenceGraphCapture.cs" />
+    <Compile Include="ScriptReferenceHandleRegistry.FaultScopes.cs" />
+    <Compile Include="ScriptReferenceHandleRegistry.cs" />
+    <Compile Include="ScriptReferenceMutationWriter.cs" />
+    <Compile Include="ScriptReferenceRuntime.Factories.cs" />
+    <Compile Include="ScriptReferenceRuntime.ReferenceAggregates.cs" />
+    <Compile Include="ScriptReferenceRuntime.Storage.cs" />
+    <Compile Include="ScriptReferenceRuntime.cs" />
+    <Compile Include="ScriptReferenceTransaction.Protocol.cs" />
+    <Compile Include="ScriptReferenceTransaction.cs" />
+    <Compile Include="ScriptRuntime.FieldMap.cs" />
+    <Compile Include="ScriptRuntime.Lifecycle.cs" />
+    <Compile Include="ScriptRuntime.Registration.cs" />
+    <Compile Include="ScriptRuntime.cs" />
+    <Compile Include="ScriptThread.cs" />
+    <Compile Include="Serialization/AcaciaReferencePayloadWriter.CanonicalEncoding.cs" />
+    <Compile Include="Serialization/AcaciaReferencePayloadWriter.cs" />
+    <Compile Include="Serialization/BinaryValueReader.cs" />
+    <Compile Include="Serialization/BinaryValueWriter.cs" />
+    <Compile Include="Serialization/DataValueReader.cs" />
+    <Compile Include="Serialization/DynamicFieldEncoding.cs" />
+    <Compile Include="Serialization/ScriptCollectionCodec.Comparers.cs" />
+    <Compile Include="Serialization/ScriptCollectionCodec.cs" />
+    <Compile Include="Serialization/ScriptSerializer.Types.cs" />
+    <Compile Include="Serialization/ScriptSerializer.cs" />
+    <Compile Include="Serialization/TomlReader.cs" />
+    <Compile Include="Serialization/UuidConvert.cs" />
+    <Compile Include="SerializeFieldAttribute.cs" />
+    <Compile Include="SpawnOptions.cs" />
+    <Compile Include="TagAttribute.cs" />
+    <Compile Include="Time.cs" />
+    <Compile Include="TooltipAttribute.cs" />
+    <Compile Include="Transform2D.WorldTransform.cs" />
+    <Compile Include="Transform2D.cs" />
+    <Compile Include="Transform3D.SpaceConversion.cs" />
+    <Compile Include="Transform3D.cs" />
+    <Compile Include="TransformFrameCache.cs" />
+    <Compile Include="UI/UIAssets.cs" />
+    <Compile Include="World.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D'))))">
+    <Compile Include="Animation2D/AnimationClip2D.cs" />
+    <Compile Include="Animation2D/Animator2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
+    <Compile Include="Animation/AnimationCurve.cs" />
+    <Compile Include="Animation3D/AnimationGraph.Binary.cs" />
+    <Compile Include="Animation3D/AnimationGraph.BuildersAndAssets.cs" />
+    <Compile Include="Animation3D/AnimationGraph.Runtime.cs" />
+    <Compile Include="Animation3D/AnimationGraph.cs" />
+    <Compile Include="Animation3D/Animator3D.Graph.cs" />
+    <Compile Include="Animation3D/Animator3D.cs" />
+    <Compile Include="Animation3D/MontageHandle.cs" />
+    <Compile Include="Animation3D/RootMotionMode.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+    <Compile Include="Animation3D/ImportedMorphBinding.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))))">
+    <Compile Include="Audio.cs" />
+    <Compile Include="AudioBus.cs" />
+    <Compile Include="AudioGuards.cs" />
+    <Compile Include="AudioListener2D.cs" />
+    <Compile Include="AudioListener3D.cs" />
+    <Compile Include="AudioMixer.cs" />
+    <Compile Include="AudioMixerSettings.cs" />
+    <Compile Include="AudioNativeMethods.cs" />
+    <Compile Include="AudioSource2D.cs" />
+    <Compile Include="AudioSource3D.cs" />
+    <Compile Include="AudioTypes.cs" />
+    <Compile Include="AudioVoice.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+    <Compile Include="Behavior/BehaviorDebug.cs" />
+    <Compile Include="Behavior/BehaviorDescriptor.cs" />
+    <Compile Include="Behavior/BehaviorEnums.cs" />
+    <Compile Include="Behavior/BehaviorGraphAsset.cs" />
+    <Compile Include="Behavior/BehaviorGraphShapeValidator.cs" />
+    <Compile Include="Behavior/BehaviorGuards.cs" />
+    <Compile Include="Behavior/BehaviorNativeBinding.cs" />
+    <Compile Include="Behavior/BehaviorRunner.Drive.cs" />
+    <Compile Include="Behavior/BehaviorRunner.Native.cs" />
+    <Compile Include="Behavior/BehaviorRunner.cs" />
+    <Compile Include="Behavior/BehaviorSnapshotParser.cs" />
+    <Compile Include="Behavior/BehaviorStateChangedEventArgs.cs" />
+    <Compile Include="Behavior/Blackboard.cs" />
+    <Compile Include="Behavior/BtNode.cs" />
+    <Compile Include="Behavior/GraphBuilder.cs" />
+    <Compile Include="Behavior/ILeafProvider.cs" />
+    <Compile Include="Behavior/LeafAttributes.cs" />
+    <Compile Include="Behavior/LeafCatalog.cs" />
+    <Compile Include="Behavior/LeafTable.cs" />
+    <Compile Include="Gameplay/AgentBrain.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS'))))">
+    <Compile Include="Cameras/AnimationCurve.cs" />
+    <Compile Include="Cameras/CameraChannel.cs" />
+    <Compile Include="Cameras/CinemachineGuards.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D'))))">
+    <Compile Include="Cameras2D/CameraBlend2D.cs" />
+    <Compile Include="Cameras2D/CameraBrain2D.cs" />
+    <Compile Include="Cameras2D/CameraConfiner2D.cs" />
+    <Compile Include="Cameras2D/CameraFollow2D.cs" />
+    <Compile Include="Cameras2D/CameraState2D.cs" />
+    <Compile Include="Cameras2D/VirtualCamera2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+    <Compile Include="Cameras3D/CameraBlend3D.cs" />
+    <Compile Include="Cameras3D/CameraBrain3D.cs" />
+    <Compile Include="Cameras3D/CameraConfiner3D.cs" />
+    <Compile Include="Cameras3D/CameraFollow3D.cs" />
+    <Compile Include="Cameras3D/CameraState3D.cs" />
+    <Compile Include="Cameras3D/SplineMath.cs" />
+    <Compile Include="Cameras3D/VirtualCamera3D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH'))))">
+    <Compile Include="Cloth.cs" />
+    <Compile Include="ClothSkinningCoefficient.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS'))))">
+    <Compile Include="Collections/Aabb3D.cs" />
+    <Compile Include="Collections/BvhTree.cs" />
+    <Compile Include="Collections/Handles.cs" />
+    <Compile Include="Collections/KdTree.cs" />
+    <Compile Include="Collections/NearestResult.cs" />
+    <Compile Include="Collections/OverflowPolicy.cs" />
+    <Compile Include="Collections/RayHit.cs" />
+    <Compile Include="Collections/RingBuffer.cs" />
+    <Compile Include="Collections/SpatialMap.cs" />
+    <Compile Include="Collections/ValueMarshal.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE'))))">
+    <Compile Include="Rendering/AsyncGPUReadback.cs" />
+    <Compile Include="Rendering/ComputeBuffer.cs" />
+    <Compile Include="Rendering/ComputeShader.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_INPUT'))))">
+    <Compile Include="ControlScheme.cs" />
+    <Compile Include="Gamepad.cs" />
+    <Compile Include="Input.cs" />
+    <Compile Include="InputAction.cs" />
+    <Compile Include="InputActionContext.cs" />
+    <Compile Include="InputActionMapAsset.cs" />
+    <Compile Include="InputCallbackDispatcher.cs" />
+    <Compile Include="InputContext.cs" />
+    <Compile Include="InputControlPath.cs" />
+    <Compile Include="InputDevice.cs" />
+    <Compile Include="InputGuards.cs" />
+    <Compile Include="InputSettings.cs" />
+    <Compile Include="InputSystem.cs" />
+    <Compile Include="InputValue.cs" />
+    <Compile Include="InputValueType.cs" />
+    <Compile Include="IntentEntry.cs" />
+    <Compile Include="Keyboard.cs" />
+    <Compile Include="Mouse.cs" />
+    <Compile Include="SchemeChangedDispatcher.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D'))))">
+    <Compile Include="Lighting2D/AmbientLight2D.cs" />
+    <Compile Include="Lighting2D/DirectionalLight2D.cs" />
+    <Compile Include="Lighting2D/FfiLight2D.cs" />
+    <Compile Include="Lighting2D/NativeMethodsLight2D.cs" />
+    <Compile Include="Lighting2D/PointLight2D.cs" />
+    <Compile Include="Lighting2D/ShadowCaster2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D'))))">
+    <Compile Include="Navigation2D/NavMesh2D.cs" />
+    <Compile Include="Navigation2D/NavMeshAgent2D.cs" />
+    <Compile Include="Navigation2D/NavMeshObstacle2D.cs" />
+    <Compile Include="Navigation2D/NavMeshSurface2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))))">
+    <Compile Include="Navigation/NavMesh.cs" />
+    <Compile Include="Navigation/NavMeshBuilder3D.cs" />
+    <Compile Include="Navigation/NavMeshDebug3D.cs" />
+    <Compile Include="Navigation/NavMeshHit.cs" />
+    <Compile Include="Navigation/NavPath.cs" />
+    <Compile Include="Navigation/NavigationGuards.cs" />
+    <Compile Include="Navigation/TiledNavMesh3D.cs" />
+    <Compile Include="TiledNavMeshTestHelpers.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))))">
+    <Compile Include="Navigation3D/NavMesh3D.cs" />
+    <Compile Include="Navigation3D/NavMeshAgent3D.cs" />
+    <Compile Include="Navigation3D/NavMeshObstacle3D.cs" />
+    <Compile Include="Navigation3D/NavMeshSurface3D.cs" />
+    <Compile Include="OffMeshLinkData.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING'))))">
+    <Compile Include="NativeMethodsNet.cs" />
+    <Compile Include="Networking/AcaciaNet.SessionAndIdentity.cs" />
+    <Compile Include="Networking/AcaciaNet.cs" />
+    <Compile Include="Networking/AcaciaNetPostcard.cs" />
+    <Compile Include="Networking/ManagedNetWire.cs" />
+    <Compile Include="Networking/ManagedWebSocketBudget.cs" />
+    <Compile Include="Networking/ManagedWebSocketNetBackend.Connection.cs" />
+    <Compile Include="Networking/ManagedWebSocketNetBackend.Inbox.cs" />
+    <Compile Include="Networking/ManagedWebSocketNetBackend.Transport.cs" />
+    <Compile Include="Networking/ManagedWebSocketNetBackend.Types.cs" />
+    <Compile Include="Networking/ManagedWebSocketNetBackend.cs" />
+    <Compile Include="Networking/NativeNetBackend.cs" />
+    <Compile Include="Networking/NetBackend.cs" />
+    <Compile Include="Networking/NetSession.Admission.cs" />
+    <Compile Include="Networking/NetSession.Diagnostics.cs" />
+    <Compile Include="Networking/NetSession.Events.cs" />
+    <Compile Include="Networking/NetSession.Inbox.cs" />
+    <Compile Include="Networking/NetSession.Lifecycle.cs" />
+    <Compile Include="Networking/NetSession.Outbound.cs" />
+    <Compile Include="Networking/NetSession.PumpAndRegistry.cs" />
+    <Compile Include="Networking/NetSession.cs" />
+    <Compile Include="Networking/NetworkAuthentication.Wire.cs" />
+    <Compile Include="Networking/NetworkAuthentication.cs" />
+    <Compile Include="Networking/QuicTls.cs" />
+    <Compile Include="NetworkingAttributes.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))))">
+    <Compile Include="Particles2D/ParticleSystem2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))))">
+    <Compile Include="ParticleEventNativeMethods.cs" />
+    <Compile Include="Particles/ParticleEventDispatcher.cs" />
+    <Compile Include="Particles/Particles.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))))">
+    <Compile Include="Particles3D/ParticleSystem3D.cs" />
+    <Compile Include="Particles3D/ParticleSystemRenderer3D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE'))))">
+    <Compile Include="Persistence/AutoSaveConfig.cs" />
+    <Compile Include="Persistence/Options.cs" />
+    <Compile Include="Persistence/OptionsAttribute.cs" />
+    <Compile Include="Persistence/PersistenceCodec.cs" />
+    <Compile Include="Persistence/PersistenceRegistry.cs" />
+    <Compile Include="Persistence/PersistenceSchema.cs" />
+    <Compile Include="Persistence/SaveMetadata.cs" />
+    <Compile Include="Persistence/SaveReadResult.cs" />
+    <Compile Include="Persistence/SaveSlotInfo.cs" />
+    <Compile Include="Persistence/SaveSystem.Native.cs" />
+    <Compile Include="Persistence/SaveSystem.State.cs" />
+    <Compile Include="Persistence/SaveSystem.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D'))))">
+    <Compile Include="CharacterController2D.cs" />
+    <Compile Include="Collider2D.cs" />
+    <Compile Include="DistanceJoint2D.cs" />
+    <Compile Include="FixedJoint2D.cs" />
+    <Compile Include="Joint2D.cs" />
+    <Compile Include="Layers2D.cs" />
+    <Compile Include="Physics2D.cs" />
+    <Compile Include="PhysicsSettings2D.cs" />
+    <Compile Include="PrismaticJoint2D.cs" />
+    <Compile Include="RevoluteJoint2D.cs" />
+    <Compile Include="Rigidbody2D.cs" />
+    <Compile Include="SpringJoint2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D'))))">
+    <Compile Include="BoxCollider3D.cs" />
+    <Compile Include="CapsuleCollider3D.cs" />
+    <Compile Include="CharacterController3D.cs" />
+    <Compile Include="Collider3D.cs" />
+    <Compile Include="ConeCollider3D.cs" />
+    <Compile Include="CylinderCollider3D.cs" />
+    <Compile Include="FixedJoint3D.cs" />
+    <Compile Include="HeightfieldCollider3D.cs" />
+    <Compile Include="Joint3D.cs" />
+    <Compile Include="MeshCollider3D.cs" />
+    <Compile Include="Physics3D.cs" />
+    <Compile Include="PhysicsHit3D.cs" />
+    <Compile Include="PhysicsQuery3D.cs" />
+    <Compile Include="PhysicsSettings3D.cs" />
+    <Compile Include="PrismaticJoint3D.cs" />
+    <Compile Include="RevoluteJoint3D.cs" />
+    <Compile Include="Rigidbody3D.cs" />
+    <Compile Include="RopeJoint3D.cs" />
+    <Compile Include="SphereCollider3D.cs" />
+    <Compile Include="SphericalJoint3D.cs" />
+    <Compile Include="SpringJoint3D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_POST'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+    <Compile Include="Rendering/AcaciaRenderPipeline.BuiltInFeatures.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING'))))">
+    <Compile Include="Rendering/Graphics.cs" />
+    <Compile Include="Rendering/GraphicsCapabilitiesInfo.cs" />
+    <Compile Include="Rendering/GraphicsRuntimeInfo.cs" />
+    <Compile Include="Rendering/GraphicsRuntimeInfoJson.cs" />
+    <Compile Include="Rendering/RenderTexture.cs" />
+    <Compile Include="Rendering/Renderer.cs" />
+    <Compile Include="Rendering/Texture.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D'))))">
+    <Compile Include="Cameras2D/Camera2D.cs" />
+    <Compile Include="Rendering/Sprite.cs" />
+    <Compile Include="Rendering/TextureAtlas.cs" />
+    <Compile Include="Rendering2D/AcaciaRenderPipeline.RendererTypes2D.cs" />
+    <Compile Include="Rendering2D/SpriteRenderer.cs" />
+    <Compile Include="SpriteRendererNativeMethods.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+    <Compile Include="Rendering/AcaciaRenderPipeline.NativeConfig.cs" />
+    <Compile Include="Rendering/AcaciaRenderPipeline.PipelineFeatures.cs" />
+    <Compile Include="Rendering/AcaciaRenderPipeline.RendererTypes.cs" />
+    <Compile Include="Rendering/AcaciaRenderPipeline.Validation.cs" />
+    <Compile Include="Rendering/AcaciaRenderPipeline.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+    <Compile Include="Cameras3D/Camera3D.cs" />
+    <Compile Include="Lighting3D/DirectionalLight3D.cs" />
+    <Compile Include="Lighting3D/PointLight3D.cs" />
+    <Compile Include="Lighting3D/SpotLight3D.cs" />
+    <Compile Include="Rendering/AssetServerRender3DAssets.cs" />
+    <Compile Include="Rendering/LitMaterial.cs" />
+    <Compile Include="Rendering/Material.cs" />
+    <Compile Include="Rendering/Mesh.cs" />
+    <Compile Include="Rendering/PbrMaterial.cs" />
+    <Compile Include="Rendering/PrimitiveMesh.cs" />
+    <Compile Include="Rendering/ProjectMaterial.cs" />
+    <Compile Include="Rendering/StylizedMaterial.cs" />
+    <Compile Include="Rendering/UnlitMaterial.cs" />
+    <Compile Include="Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs" />
+    <Compile Include="Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs" />
+    <Compile Include="Rendering3D/BillboardRenderer.cs" />
+    <Compile Include="Rendering3D/Decal.cs" />
+    <Compile Include="Rendering3D/LineRenderer3D.cs" />
+    <Compile Include="Rendering3D/MeshFilter3D.cs" />
+    <Compile Include="Rendering3D/MeshRenderer3D.cs" />
+    <Compile Include="Rendering3D/SkinnedMeshRenderer3D.cs" />
+    <Compile Include="Rendering3D/TrailRenderer3D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D'))))">
+    <Compile Include="Terrain3D/StreamingConfig.cs" />
+    <Compile Include="Terrain3D/Terrain3D.SamplingAndTiles.cs" />
+    <Compile Include="Terrain3D/Terrain3D.cs" />
+    <Compile Include="Terrain3D/TerrainAssets.cs" />
+    <Compile Include="Terrain3D/TerrainData.cs" />
+    <Compile Include="Terrain3D/TerrainEditor.cs" />
+    <Compile Include="Terrain3D/TerrainLayer.cs" />
+    <Compile Include="Terrain3D/TerrainSettings.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP'))))">
+    <Compile Include="Tilemap2D/Tilemap2D.cs" />
+    <Compile Include="Tilemap2D/TilemapAssets.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">
+    <Compile Include="Timeline/AnimationOverrideBinder.cs" />
+    <Compile Include="Timeline/AudioTrackBinder.cs" />
+    <Compile Include="Timeline/ClipExtrapolation.cs" />
+    <Compile Include="Timeline/Generated/TimelineValidator.g.cs" />
+    <Compile Include="Timeline/Generated/TrackBinders.g.cs" />
+    <Compile Include="Timeline/Generated/TrackTypeIds.g.cs" />
+    <Compile Include="Timeline/ITrackBinder.cs" />
+    <Compile Include="Timeline/MethodCallBinder.cs" />
+    <Compile Include="Timeline/PlaybackState.cs" />
+    <Compile Include="Timeline/TimelineActivationClip.cs" />
+    <Compile Include="Timeline/TimelineAdvancedBinders.cs" />
+    <Compile Include="Timeline/TimelineAdvancedClips.cs" />
+    <Compile Include="Timeline/TimelineAnimationOverrideClip.cs" />
+    <Compile Include="Timeline/TimelineAsset.cs" />
+    <Compile Include="Timeline/TimelineAudioClip.cs" />
+    <Compile Include="Timeline/TimelineBindingSet.cs" />
+    <Compile Include="Timeline/TimelineBlendCoordinator.cs" />
+    <Compile Include="Timeline/TimelineClip.cs" />
+    <Compile Include="Timeline/TimelineClipBuilderRegistry.cs" />
+    <Compile Include="Timeline/TimelineCurveClip.cs" />
+    <Compile Include="Timeline/TimelineIds.cs" />
+    <Compile Include="Timeline/TimelineMarker.cs" />
+    <Compile Include="Timeline/TimelineMethodCallClip.cs" />
+    <Compile Include="Timeline/TimelinePlayer.Controls.cs" />
+    <Compile Include="Timeline/TimelinePlayer.cs" />
+    <Compile Include="Timeline/TimelineRegistry.cs" />
+    <Compile Include="Timeline/TimelineSampler.cs" />
+    <Compile Include="Timeline/TimelineTomlLoader.Parser.cs" />
+    <Compile Include="Timeline/TimelineTomlLoader.cs" />
+    <Compile Include="Timeline/TimelineTomlReaders.cs" />
+    <Compile Include="Timeline/TimelineTomlText.cs" />
+    <Compile Include="Timeline/TimelineTrack.cs" />
+    <Compile Include="Timeline/TimelineValidator.cs" />
+    <Compile Include="Timeline/TrackGroup.cs" />
+    <Compile Include="Timeline/TrackTypeId.cs" />
+    <Compile Include="Timeline/WrapMode.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))))">
+    <Compile Include="Tweening/Ease.cs" />
+    <Compile Include="Tweening/EaseEvaluator.cs" />
+    <Compile Include="Tweening/LoopMode.cs" />
+    <Compile Include="Tweening/Tween.cs" />
+    <Compile Include="Tweening/TweenBinding.cs" />
+    <Compile Include="Tweening/TweenCallbackRegistry.cs" />
+    <Compile Include="Tweening/TweenGuards.cs" />
+    <Compile Include="Tweening/TweenHandle.cs" />
+    <Compile Include="Tweening/TweenMath.cs" />
+    <Compile Include="Tweening/TweenPlugin.cs" />
+    <Compile Include="Tweening/TweenSequence.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
+    <Compile Include="UI/UICanvas.cs" />
+    <Compile Include="UI/UIPresentation.cs" />
+    <Compile Include="UI/UIWorldPlacement.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO'))))">
+    <Compile Include="Video/VideoEvents.cs" />
+    <Compile Include="VideoEventNativeMethods.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW'))))">
+    <Compile Include="Cursor.cs" />
+    <Compile Include="CursorLockMode.cs" />
+    <Compile Include="CursorMode.cs" />
+    <Compile Include="Window.cs" />
+  </ItemGroup>
+</Project>
