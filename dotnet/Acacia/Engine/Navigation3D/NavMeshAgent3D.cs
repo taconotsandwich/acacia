@@ -296,7 +296,7 @@ public sealed class NavMeshAgent3D : Component3D
                             (IntPtr)(&isComplete),
                             (IntPtr)(&totalLength));
                     }
-                    if (written == NavPath3D.TruncatedCode)
+                    if (written == NavigationGuards.TruncatedCode)
                     {
                         if (capacity > uint.MaxValue / 2)
                             throw new InvalidOperationException("NavMeshAgent3D path capacity exceeded uint range.");

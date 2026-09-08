@@ -388,31 +388,33 @@ requirements = [["acacia-navigation2d"]]
 files = [
   "Navigation2D/NavMesh2D.cs",
   "Navigation2D/NavMeshAgent2D.cs",
+  "Navigation2D/NavMeshHit2D.cs",
   "Navigation2D/NavMeshObstacle2D.cs",
   "Navigation2D/NavMeshSurface2D.cs",
+  "Navigation2D/NavPath2D.cs",
 ]
 
 [[projects.groups]]
 requirements = [["acacia-navigation2d", "acacia-navigation3d"]]
 files = [
   "Navigation/NavMesh.cs",
-  "Navigation/NavMeshBuilder3D.cs",
-  "Navigation/NavMeshDebug3D.cs",
-  "Navigation/NavMeshHit.cs",
-  "Navigation/NavPath.cs",
   "Navigation/NavigationGuards.cs",
-  "Navigation/TiledNavMesh3D.cs",
-  "TiledNavMeshTestHelpers.cs",
 ]
 
 [[projects.groups]]
 requirements = [["acacia-navigation3d"]]
 files = [
+  "Navigation/NavMeshBuilder3D.cs",
+  "Navigation/NavMeshDebug3D.cs",
+  "Navigation/TiledNavMesh3D.cs",
   "Navigation3D/NavMesh3D.cs",
   "Navigation3D/NavMeshAgent3D.cs",
+  "Navigation3D/NavMeshHit3D.cs",
   "Navigation3D/NavMeshObstacle3D.cs",
   "Navigation3D/NavMeshSurface3D.cs",
+  "Navigation3D/NavPath3D.cs",
   "OffMeshLinkData.cs",
+  "TiledNavMeshTestHelpers.cs",
 ]
 
 [[projects.groups]]

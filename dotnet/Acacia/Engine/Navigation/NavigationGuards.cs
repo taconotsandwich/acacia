@@ -5,6 +5,8 @@ namespace Acacia.Engine.Navigation;
 
 internal static class NavigationGuards
 {
+    internal const int TruncatedCode = -1;
+
     internal static bool ReadBoolByte(byte value, string name)
     {
         if (value > 1)

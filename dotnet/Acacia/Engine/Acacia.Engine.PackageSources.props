@@ -329,25 +329,27 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D'))))">
     <Compile Include="Navigation2D/NavMesh2D.cs" />
     <Compile Include="Navigation2D/NavMeshAgent2D.cs" />
+    <Compile Include="Navigation2D/NavMeshHit2D.cs" />
     <Compile Include="Navigation2D/NavMeshObstacle2D.cs" />
     <Compile Include="Navigation2D/NavMeshSurface2D.cs" />
+    <Compile Include="Navigation2D/NavPath2D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))))">
     <Compile Include="Navigation/NavMesh.cs" />
-    <Compile Include="Navigation/NavMeshBuilder3D.cs" />
-    <Compile Include="Navigation/NavMeshDebug3D.cs" />
-    <Compile Include="Navigation/NavMeshHit.cs" />
-    <Compile Include="Navigation/NavPath.cs" />
     <Compile Include="Navigation/NavigationGuards.cs" />
-    <Compile Include="Navigation/TiledNavMesh3D.cs" />
-    <Compile Include="TiledNavMeshTestHelpers.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))))">
+    <Compile Include="Navigation/NavMeshBuilder3D.cs" />
+    <Compile Include="Navigation/NavMeshDebug3D.cs" />
+    <Compile Include="Navigation/TiledNavMesh3D.cs" />
     <Compile Include="Navigation3D/NavMesh3D.cs" />
     <Compile Include="Navigation3D/NavMeshAgent3D.cs" />
+    <Compile Include="Navigation3D/NavMeshHit3D.cs" />
     <Compile Include="Navigation3D/NavMeshObstacle3D.cs" />
     <Compile Include="Navigation3D/NavMeshSurface3D.cs" />
+    <Compile Include="Navigation3D/NavPath3D.cs" />
     <Compile Include="OffMeshLinkData.cs" />
+    <Compile Include="TiledNavMeshTestHelpers.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING'))))">
     <Compile Include="NativeMethodsNet.cs" />
