@@ -7,6 +7,7 @@ pub(crate) fn codec_enabled(codec: AudioCodec) -> bool {
         AudioCodec::Wav => cfg!(feature = "wav"),
         AudioCodec::Vorbis => cfg!(feature = "vorbis"),
         AudioCodec::Flac => cfg!(feature = "flac"),
+        AudioCodec::Mp3 => cfg!(feature = "mp3"),
         AudioCodec::Opus => cfg!(feature = "opus"),
         AudioCodec::Qoa => cfg!(feature = "qoa"),
     }
@@ -22,7 +23,13 @@ pub(crate) fn open_decoder(
         #[cfg(feature = "vorbis")]
         AudioCodec::Vorbis => Ok(Box::new(super::vorbis::VorbisDecoder::from_source(source)?)),
         #[cfg(feature = "flac")]
-        AudioCodec::Flac => Ok(Box::new(super::flac::FlacDecoder::from_source(source)?)),
+        AudioCodec::Flac => Ok(Box::new(super::symphonia::SymphoniaDecoder::from_source(
+            codec, source,
+        )?)),
+        #[cfg(feature = "mp3")]
+        AudioCodec::Mp3 => Ok(Box::new(super::symphonia::SymphoniaDecoder::from_source(
+            codec, source,
+        )?)),
         #[cfg(feature = "opus")]
         AudioCodec::Opus => Ok(Box::new(super::opus::OpusDecoder::from_source(source)?)),
         #[cfg(feature = "qoa")]

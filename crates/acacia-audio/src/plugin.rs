@@ -33,12 +33,12 @@ use crate::output::AudioOutputStream;
 #[cfg(test)]
 use crate::state::RuntimeAudioCommand;
 use crate::state::{AudioClock, AudioRuntimeControl, AudioState};
-#[cfg(feature = "flac")]
-use crate::stream::flac::FlacLoader;
 #[cfg(feature = "opus")]
 use crate::stream::opus::OpusLoader;
 #[cfg(feature = "qoa")]
 use crate::stream::qoa::QoaLoader;
+#[cfg(any(feature = "flac", feature = "mp3"))]
+use crate::stream::symphonia::SymphoniaLoader;
 #[cfg(feature = "vorbis")]
 use crate::stream::vorbis::VorbisLoader;
 #[cfg(feature = "wav")]
@@ -180,7 +180,9 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         #[cfg(feature = "vorbis")]
         server.register_loader(VorbisLoader);
         #[cfg(feature = "flac")]
-        server.register_loader(FlacLoader);
+        server.register_loader(SymphoniaLoader::new(crate::AudioCodec::Flac));
+        #[cfg(feature = "mp3")]
+        server.register_loader(SymphoniaLoader::new(crate::AudioCodec::Mp3));
         #[cfg(feature = "opus")]
         server.register_loader(OpusLoader);
         #[cfg(feature = "qoa")]

@@ -150,3 +150,69 @@ fn rejects_inconsistent_qoa_frame_header() {
     bytes[14..16].copy_from_slice(&8u16.to_be_bytes());
     assert!(probe(&bytes).is_err());
 }
+
+#[test]
+fn mp3_probe_counts_complete_frames_without_pcm_decoder_features() {
+    for (bytes, frames) in [
+        (&include_bytes!("../fixtures/tone-cbr.mp3")[..], 22_050),
+        (&include_bytes!("../fixtures/tone-vbr-id3.mp3")[..], 22_050),
+        (
+            &include_bytes!("../fixtures/tone-vbr-no-xing.mp3")[..],
+            24_192,
+        ),
+    ] {
+        assert_eq!(
+            probe(bytes).unwrap(),
+            AudioProbe {
+                codec: AudioCodec::Mp3,
+                sample_rate: 44_100,
+                channels: 2,
+                total_frames: Some(frames),
+            }
+        );
+        for missing in [1, 40, 1200] {
+            assert!(probe(&bytes[..bytes.len() - missing]).is_err());
+        }
+    }
+}
+
+#[test]
+fn mp3_probe_rejects_corrupt_frames_and_accepts_id3v1_footer() {
+    let source = include_bytes!("../fixtures/tone-cbr.mp3");
+    let mut bytes = source.to_vec();
+    bytes[2000..2100].fill(0);
+    // Corruption within an encoded frame is the decoder's responsibility.
+    // Damage to a following frame header must never silently shorten a clip.
+    bytes[2088..2092].fill(0);
+    assert!(probe(&bytes).is_err());
+    let mut tagged = source.to_vec();
+    let mut footer = [0u8; 128];
+    footer[..3].copy_from_slice(b"TAG");
+    tagged.extend_from_slice(&footer);
+    assert_eq!(probe(&tagged).unwrap(), probe(source).unwrap());
+    assert!(probe(b"ID3broken").is_err());
+    assert!(probe(&[0xff, 0xfb, 0, 0]).is_err());
+}
+
+#[cfg(not(feature = "mp3"))]
+#[test]
+fn mp3_decode_opt_out_keeps_metadata_probe_available() {
+    use crate::stream::{
+        decoder::{codec_enabled, open_decoder},
+        source::StreamSource,
+    };
+    use std::sync::Arc;
+    let source = include_bytes!("../fixtures/tone-cbr.mp3");
+    assert_eq!(probe(source).unwrap().codec, AudioCodec::Mp3);
+    assert!(!codec_enabled(AudioCodec::Mp3));
+    let error = open_decoder(AudioCodec::Mp3, StreamSource::Bytes(Arc::from(&source[..])))
+        .err()
+        .unwrap();
+    assert!(error.to_string().contains("disabled"));
+}
+
+#[test]
+fn mpeg_layer_two_is_rejected_as_an_mp3_payload() {
+    let bytes = include_bytes!("../fixtures/tone-layer2.mp2");
+    assert!(probe(bytes).unwrap_err().to_string().contains("not MP3"));
+}

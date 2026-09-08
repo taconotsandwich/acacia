@@ -467,6 +467,7 @@ pub(super) fn build_features_cargo_features(
     }
     for (enabled, feature) in [
         (features.audio_flac, "audio-flac"),
+        (features.audio_mp3, "audio-mp3"),
         (features.audio_opus, "audio-opus"),
         (features.audio_qoa, "audio-qoa"),
         (features.audio_convolution, "audio-convolution"),

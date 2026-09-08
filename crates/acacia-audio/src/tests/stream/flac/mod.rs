@@ -7,7 +7,7 @@ const SAMPLE_RATE: u32 = 44_100;
 const TONE_HZ: f64 = 440.0;
 const TONE_FLAC: &[u8] = include_bytes!("../fixtures/tone.flac");
 
-fn decode_all(mut decoder: FlacDecoder) -> Vec<f32> {
+fn decode_all(mut decoder: SymphoniaDecoder) -> Vec<f32> {
     let frames = decoder.total_frames().unwrap() as usize;
     let channels = usize::from(decoder.channels());
     let mut samples = vec![0.0; frames * channels];
@@ -18,7 +18,7 @@ fn decode_all(mut decoder: FlacDecoder) -> Vec<f32> {
 
 #[test]
 fn decodes_fixture_metadata_and_pcm() {
-    let decoder = FlacDecoder::new(TONE_FLAC).unwrap();
+    let decoder = SymphoniaDecoder::new(AudioCodec::Flac, TONE_FLAC).unwrap();
     assert_eq!(decoder.sample_rate(), SAMPLE_RATE);
     assert_eq!(decoder.channels(), CHANNELS as u16);
     assert_eq!(decoder.total_frames(), Some(FRAMES as u64));
@@ -35,8 +35,8 @@ fn decodes_fixture_metadata_and_pcm() {
 
 #[test]
 fn chunked_decode_matches_one_shot() {
-    let expected = decode_all(FlacDecoder::new(TONE_FLAC).unwrap());
-    let mut decoder = FlacDecoder::new(TONE_FLAC).unwrap();
+    let expected = decode_all(SymphoniaDecoder::new(AudioCodec::Flac, TONE_FLAC).unwrap());
+    let mut decoder = SymphoniaDecoder::new(AudioCodec::Flac, TONE_FLAC).unwrap();
     let mut chunk = [0.0; 97 * CHANNELS];
     let mut actual = Vec::new();
     loop {
@@ -52,8 +52,8 @@ fn chunked_decode_matches_one_shot() {
 #[test]
 fn seek_matches_full_decode_tail() {
     const TARGET: usize = 12_345;
-    let expected = decode_all(FlacDecoder::new(TONE_FLAC).unwrap());
-    let mut decoder = FlacDecoder::new(TONE_FLAC).unwrap();
+    let expected = decode_all(SymphoniaDecoder::new(AudioCodec::Flac, TONE_FLAC).unwrap());
+    let mut decoder = SymphoniaDecoder::new(AudioCodec::Flac, TONE_FLAC).unwrap();
     let mut prefix = vec![0.0; 15_000 * CHANNELS];
     assert_eq!(decoder.decode(&mut prefix, 15_000).unwrap(), 15_000);
     assert_eq!(decoder.seek(TARGET as u64).unwrap(), TARGET as u64);
@@ -68,7 +68,7 @@ fn seek_matches_full_decode_tail() {
 
 #[test]
 fn random_seeks_include_packet_edges_eof_and_unknown_duration() {
-    let expected = decode_all(FlacDecoder::new(TONE_FLAC).unwrap());
+    let expected = decode_all(SymphoniaDecoder::new(AudioCodec::Flac, TONE_FLAC).unwrap());
     for unknown_duration in [false, true] {
         let mut bytes = TONE_FLAC.to_vec();
         if unknown_duration {
@@ -76,7 +76,7 @@ fn random_seeks_include_packet_edges_eof_and_unknown_duration() {
             bytes[21] &= 0xf0;
             bytes[22..26].fill(0);
         }
-        let mut decoder = FlacDecoder::new(&bytes).unwrap();
+        let mut decoder = SymphoniaDecoder::new(AudioCodec::Flac, &bytes).unwrap();
         assert_eq!(
             decoder.total_frames(),
             (!unknown_duration).then_some(FRAMES as u64)

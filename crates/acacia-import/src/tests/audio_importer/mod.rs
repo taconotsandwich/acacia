@@ -119,7 +119,7 @@ fn extensions_list_every_supported_audio_format() {
     let exts = importer.metadata().extensions;
     assert_eq!(
         exts,
-        ["wav", "ogg", "flac", "opus", "qoa"].map(str::to_string)
+        ["wav", "ogg", "flac", "opus", "qoa", "mp3"].map(str::to_string)
     );
 }
 
@@ -420,4 +420,45 @@ fn import_rejects_empty_audio() {
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn mp3_import_preserves_encoded_bytes_and_gapless_metadata_for_both_load_types() {
+    let source = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../acacia-audio/src/tests/stream/fixtures/tone-vbr-id3.mp3"
+    ));
+    for (setting, load_type) in [
+        ("buffer", AudioClipLoadType::Buffer),
+        ("streaming", AudioClipLoadType::Streaming),
+    ] {
+        let imported = import_audio("tone.MP3", source, settings(setting, 2.0));
+        assert_eq!(imported.codec, AudioCodec::Mp3);
+        assert_eq!(imported.load_type, load_type);
+        assert_eq!(imported.sample_rate, 44_100);
+        assert_eq!(imported.channels, 2);
+        assert_eq!(imported.frames, 22_050);
+        assert_eq!(imported.encoded.as_ref(), source);
+    }
+}
+
+#[test]
+fn mp3_extension_rejects_other_codecs_and_truncated_frames() {
+    let mp3 = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../acacia-audio/src/tests/stream/fixtures/tone-cbr.mp3"
+    ));
+    for bytes in [TONE_FLAC, &mp3[..mp3.len() - 1], b"ID3broken"] {
+        let source_dir = tempfile::tempdir().unwrap();
+        let cache_dir = tempfile::tempdir().unwrap();
+        let path = source_dir.path().join("bad.mp3");
+        fs::write(&path, bytes).unwrap();
+        let ctx = crate::test_support::execute_request(
+            AssetId::new(),
+            path.to_string_lossy().to_string(),
+            cache_dir.path().to_string_lossy().to_string(),
+            default_settings(),
+        );
+        assert!(AudioImporter.execute(&ctx, &mut ()).is_err());
+    }
 }

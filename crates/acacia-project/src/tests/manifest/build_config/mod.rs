@@ -317,6 +317,7 @@ fn features_defaults_keep_current_behavior() {
     assert!(features.audio_wav);
     assert!(
         features.audio_flac
+            && features.audio_mp3
             && features.audio_opus
             && features.audio_qoa
             && features.audio_convolution
@@ -345,6 +346,7 @@ concurrent_assets = false
 audio_vorbis = false
 audio_wav = false
 audio_flac = false
+audio_mp3 = false
 audio_opus = false
 audio_qoa = false
 audio_convolution = false
@@ -368,6 +370,7 @@ tracing_level = "warn"
     assert!(!features.audio_wav);
     assert!(
         !features.audio_flac
+            && !features.audio_mp3
             && !features.audio_opus
             && !features.audio_qoa
             && !features.audio_convolution

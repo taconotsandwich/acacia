@@ -12,6 +12,7 @@ pub enum AudioCodec {
     Opus = 2,
     Flac = 3,
     Qoa = 4,
+    Mp3 = 5,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

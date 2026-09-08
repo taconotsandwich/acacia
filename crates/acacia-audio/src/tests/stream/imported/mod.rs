@@ -44,6 +44,7 @@ fn codec_tags_round_trip_without_moving_existing_values() {
         (AudioCodec::Opus, 2),
         (AudioCodec::Flac, 3),
         (AudioCodec::Qoa, 4),
+        (AudioCodec::Mp3, 5),
     ];
     for (codec, tag) in cases {
         let mut bytes = Vec::new();

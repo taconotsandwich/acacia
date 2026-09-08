@@ -266,6 +266,7 @@ pub struct BuildFeaturesSection {
     /// import behaviour as `audio_vorbis`.
     pub audio_wav: bool,
     pub audio_flac: bool,
+    pub audio_mp3: bool,
     pub audio_opus: bool,
     pub audio_qoa: bool,
     pub audio_convolution: bool,
@@ -300,6 +301,7 @@ impl Default for BuildFeaturesSection {
             audio_vorbis: true,
             audio_wav: true,
             audio_flac: true,
+            audio_mp3: true,
             audio_opus: true,
             audio_qoa: true,
             audio_convolution: true,

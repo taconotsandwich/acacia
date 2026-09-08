@@ -254,7 +254,7 @@ fn measure_flac_seek(rate: u32, channels: u16) {
 #[test]
 #[ignore = "FLAC PCM reference acceptance: requires ffmpeg; run on the build host"]
 fn flac_matches_reference_across_depths_rates_channels_and_seeks() {
-    use crate::stream::flac::FlacDecoder;
+    use crate::stream::symphonia::SymphoniaDecoder;
     let directory = tempfile::tempdir().unwrap();
     for (rate, channels, bits) in [
         (44_100, 1, 16),
@@ -272,7 +272,8 @@ fn flac_matches_reference_across_depths_rates_channels_and_seeks() {
             &reference,
         );
         let expected = read_pcm(&reference);
-        let mut decoder = FlacDecoder::from_source(StreamSource::Path(encoded)).unwrap();
+        let mut decoder =
+            SymphoniaDecoder::from_source(AudioCodec::Flac, StreamSource::Path(encoded)).unwrap();
         assert_eq!(decoder.sample_rate(), rate);
         assert_eq!(decoder.channels(), channels);
         let total = expected.len() / usize::from(channels);
@@ -296,5 +297,90 @@ fn flac_matches_reference_across_depths_rates_channels_and_seeks() {
             );
         }
         println!("FLAC_REFERENCE rate={rate} channels={channels} bits={bits} frames={total} pcm=exact seeks=7");
+    }
+}
+
+#[cfg(feature = "mp3")]
+#[test]
+#[ignore = "requires ffmpeg with libmp3lame"]
+fn mp3_matches_ffmpeg_across_rates_channels_gapless_modes_and_seeks() {
+    use crate::stream::{probe::probe, symphonia::SymphoniaDecoder};
+    let dir = tempfile::tempdir().unwrap();
+    for (rate, channels) in [
+        (8_000, 1),
+        (16_000, 2),
+        (22_050, 1),
+        (32_000, 2),
+        (44_100, 2),
+        (48_000, 1),
+    ] {
+        let source = dir.path().join("signal.wav");
+        write_signal(&source, rate, channels);
+        for (vbr, xing) in [(false, true), (true, true), (true, false)] {
+            let encoded = dir.path().join("signal.mp3");
+            let reference = dir.path().join("reference.f32");
+            let (rate_flag, rate_value) = if vbr { ("-q:a", "3") } else { ("-b:a", "32k") };
+            ffmpeg(
+                &[
+                    "-i",
+                    source.to_str().unwrap(),
+                    "-c:a",
+                    "libmp3lame",
+                    rate_flag,
+                    rate_value,
+                    "-write_xing",
+                    if xing { "1" } else { "0" },
+                    "-metadata",
+                    "title=Acacia synthetic reference",
+                ],
+                &encoded,
+            );
+            ffmpeg(
+                &[
+                    "-i",
+                    encoded.to_str().unwrap(),
+                    "-f",
+                    "f32le",
+                    "-c:a",
+                    "pcm_f32le",
+                ],
+                &reference,
+            );
+            let expected = read_pcm(&reference);
+            let encoded_bytes = std::fs::read(&encoded).unwrap();
+            let metadata = probe(&encoded_bytes).unwrap();
+            let total = expected.len() / usize::from(channels);
+            assert_eq!(
+                metadata.total_frames,
+                Some(total as u64),
+                "{rate} Hz, {channels} channels, VBR {vbr}, Xing {xing}"
+            );
+            let mut decoder =
+                SymphoniaDecoder::from_source(AudioCodec::Mp3, StreamSource::Path(encoded))
+                    .unwrap();
+            let mut actual = vec![0.0; expected.len()];
+            assert_eq!(decoder.decode(&mut actual, total).unwrap(), total);
+            assert_eq!(decoder.decode(&mut [0.0; 2], 1).unwrap(), 0);
+            assert!(
+                snr(&actual, &expected) > 100.0,
+                "{rate} Hz, {channels} channels, VBR {vbr}, Xing {xing}: {} dB",
+                snr(&actual, &expected)
+            );
+            for target in [0, 47, total / 2, total - 1, 1153] {
+                assert_eq!(decoder.seek(target as u64).unwrap(), target as u64);
+                let frames = 97.min(total - target);
+                let mut tail = vec![0.0; frames * usize::from(channels)];
+                assert_eq!(decoder.decode(&mut tail, frames).unwrap(), frames);
+                let offset = target * usize::from(channels);
+                let reference = &expected[offset..offset + tail.len()];
+                assert!(
+                    tail.iter()
+                        .zip(reference)
+                        .all(|(a, b)| (a - b).abs() < 2e-6),
+                    "{rate} Hz, {channels} channels, VBR {vbr}, Xing {xing}, seek {target}: {} dB",
+                    snr(&tail, reference)
+                );
+            }
+        }
     }
 }

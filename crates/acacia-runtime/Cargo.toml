@@ -38,6 +38,7 @@ default = [
     "audio-vorbis",
     "audio-wav",
     "audio-flac",
+    "audio-mp3",
     "audio-opus",
     "audio-qoa",
     "audio-convolution",
@@ -149,6 +150,7 @@ concurrent-registry = ["acacia-loader/concurrent-registry"]
 audio-vorbis = ["acacia-audio?/vorbis"]
 audio-wav = ["acacia-audio?/wav"]
 audio-flac = ["acacia-audio?/flac"]
+audio-mp3 = ["acacia-audio?/mp3"]
 audio-opus = ["acacia-audio?/opus"]
 audio-qoa = ["acacia-audio?/qoa"]
 audio-convolution = ["acacia-audio?/convolution"]

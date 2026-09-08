@@ -1,6 +1,6 @@
-//! Container sniffing for importers. It reads headers only and depends on no
-//! decoder crate, so it exists in every feature shape and reports the same
-//! metadata whether or not the runtime can decode the clip.
+//! Container inspection for importers. Header parsing and MP3 demuxing need no
+//! PCM decoders, so every feature shape reports the same metadata whether or
+//! not the runtime can decode the clip.
 
 use crate::error::AudioError;
 use crate::stream::decode_error;
@@ -37,6 +37,8 @@ pub fn probe(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
         probe_qoa(bytes)
     } else if bytes.starts_with(b"OggS") {
         probe_ogg(bytes)
+    } else if bytes.starts_with(b"ID3") || bytes.first() == Some(&0xff) {
+        super::mp3::probe_mp3(bytes)
     } else {
         Err(AudioError::UnsupportedFormat(
             "unrecognized audio container".to_string(),

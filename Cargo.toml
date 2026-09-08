@@ -202,6 +202,7 @@ cpal = "=0.18.1"
 lewton = "=0.10.2"
 hound = "=3.5.1"
 symphonia = { version = "=0.6.1", default-features = false }
+symphonia-bundle-mp3 = { version = "=0.6.1", default-features = false }
 # The Ogg reader lewton already resolves; the standalone Opus decoder demuxes
 # with the same version so the graph carries one copy of the crate.
 ogg = "=0.8.0"

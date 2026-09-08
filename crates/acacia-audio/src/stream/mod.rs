@@ -1,7 +1,6 @@
 pub mod decoder;
-#[cfg(feature = "flac")]
-pub mod flac;
 pub mod imported;
+mod mp3;
 #[cfg(feature = "opus")]
 pub mod opus;
 pub mod probe;
@@ -10,6 +9,8 @@ pub mod qoa;
 mod refill;
 pub(crate) mod set;
 pub mod source;
+#[cfg(any(feature = "flac", feature = "mp3"))]
+pub mod symphonia;
 #[cfg(feature = "vorbis")]
 pub mod vorbis;
 #[cfg(feature = "wav")]
@@ -24,6 +25,7 @@ pub(crate) fn decode_error(message: &str) -> crate::error::AudioError {
     feature = "wav",
     feature = "vorbis",
     feature = "flac",
+    feature = "mp3",
     feature = "opus",
     feature = "qoa"
 ))]
@@ -41,7 +43,7 @@ mod clip_loader {
 
     const DECODE_CHUNK_FRAMES: usize = 4096;
 
-    /// The `AssetLoader::load` body shared by the FLAC, Opus and QOA loaders:
+    /// The `AssetLoader::load` body shared by the encoded audio loaders:
     /// an imported clip is checked against `codec` and either decoded whole or
     /// handed over still encoded for streaming; raw bytes are decoded whole.
     pub(crate) fn load_clip<D: AudioDecoder>(
@@ -50,7 +52,7 @@ mod clip_loader {
         codec: AudioCodec,
         name: &str,
         extension: &str,
-        open: fn(&[u8]) -> Result<D, AudioError>,
+        open: impl Fn(&[u8]) -> Result<D, AudioError>,
     ) -> Result<AudioClip, AssetError> {
         let Some(imported) = parse_imported_audio(bytes) else {
             return decode_clip(bytes, 0, 0, name, open);
@@ -87,7 +89,7 @@ mod clip_loader {
         expected_sample_rate: u32,
         expected_channels: u16,
         name: &str,
-        open: fn(&[u8]) -> Result<D, AudioError>,
+        open: impl Fn(&[u8]) -> Result<D, AudioError>,
     ) -> Result<AudioClip, AssetError> {
         let mut decoder = open(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
         let sample_rate = decoder.sample_rate();
@@ -140,6 +142,7 @@ mod clip_loader {
     feature = "wav",
     feature = "vorbis",
     feature = "flac",
+    feature = "mp3",
     feature = "opus",
     feature = "qoa"
 ))]

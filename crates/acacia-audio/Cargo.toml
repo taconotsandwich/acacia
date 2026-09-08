@@ -28,7 +28,8 @@ test-support = []
 vorbis = ["dep:lewton"]
 wav = ["dep:hound"]
 convolution = ["dep:rustfft"]
-flac = ["dep:symphonia", "symphonia/flac"]
+flac = ["symphonia/flac"]
+mp3 = ["symphonia/mp3"]
 opus = ["dep:ropus", "dep:ogg"]
 # In-house decoder; the format is small enough that no crate is needed.
 qoa = []
@@ -92,7 +93,8 @@ serde.workspace             = true
 bitflags.workspace          = true
 lewton                      = { workspace = true, optional = true }
 hound                       = { workspace = true, optional = true }
-symphonia                   = { workspace = true, optional = true }
+symphonia.workspace          = true
+symphonia-bundle-mp3.workspace = true
 ogg                         = { workspace = true, optional = true }
 ropus                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true

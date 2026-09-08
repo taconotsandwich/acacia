@@ -51,6 +51,7 @@ enum AudioFormat {
     Flac = 2,
     Opus = 3,
     Qoa = 4,
+    Mp3 = 5,
 }
 
 impl AudioFormat {
@@ -62,6 +63,7 @@ impl AudioFormat {
                 | (AudioFormat::Flac, AudioCodec::Flac)
                 | (AudioFormat::Opus, AudioCodec::Opus)
                 | (AudioFormat::Qoa, AudioCodec::Qoa)
+                | (AudioFormat::Mp3, AudioCodec::Mp3)
         )
     }
 }
@@ -94,7 +96,7 @@ fn decode_audio_settings(
     })
 }
 
-/// Importer for audio files (WAV, Ogg Vorbis/Opus, FLAC, Opus, and QOA).
+/// Importer for audio files (WAV, Ogg Vorbis/Opus, FLAC, Opus, QOA, and MP3).
 ///
 /// Copies the source audio data to the cache wrapped in a thin engine header
 /// that records the original format. Full transcoding (e.g., WAV -> Opus) is
@@ -107,7 +109,7 @@ impl Importer for AudioImporter {
             "audio",
             "v1",
             "acacia-audio",
-            ["wav", "ogg", "flac", "opus", "qoa"],
+            ["wav", "ogg", "flac", "opus", "qoa", "mp3"],
             ImportStage::Source,
         )
     }
@@ -142,6 +144,7 @@ impl Importer for AudioImporter {
             "flac" => AudioFormat::Flac,
             "opus" => AudioFormat::Opus,
             "qoa" => AudioFormat::Qoa,
+            "mp3" => AudioFormat::Mp3,
             _ => {
                 return Err(AssetRegistryError::Import(format!(
                     "unsupported audio extension: {}",
