@@ -36,6 +36,7 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         .using_exclusive_resource(StepResource::CoreClr)
         .using_exclusive_resource(StepResource::DotnetOutput)
+        .using_exclusive_resource(StepResource::ProjectPlayBuild)
         .no_cache()
         .with_timeout(Duration::from_secs(3600)),
         isolated_coreclr_step(

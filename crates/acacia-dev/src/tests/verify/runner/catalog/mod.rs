@@ -105,55 +105,65 @@ fn an_evidence_artifact_counts_as_a_producer() {
 
 #[test]
 fn managed_declaration_checks_require_a_selected_fresh_build_before_execution() {
-    let catalog = crate::verify::VerifyTier::Fast.steps();
-    let mut only = vec![
-        "import.fixture-worker".to_string(),
-        "editor.play-child-fixture".to_string(),
-        "fast.editor-host-tests".to_string(),
-        "fast.editor-shell-tests".to_string(),
-    ];
-    let error = select_steps(&catalog, &only, &[]).unwrap_err();
-    assert!(
-        error.contains("--only=editor.managed-declarations"),
-        "{error}"
-    );
+    for (tier, consumers) in [
+        (
+            crate::verify::VerifyTier::Fast,
+            &["fast.editor-host-tests", "fast.editor-shell-tests"][..],
+        ),
+        (
+            crate::verify::VerifyTier::Editor,
+            &["editor.declaration-reload"][..],
+        ),
+    ] {
+        let catalog = tier.steps();
+        let mut only = vec![
+            "import.fixture-worker".to_string(),
+            "editor.play-child-fixture".to_string(),
+        ];
+        only.extend(consumers.iter().map(|id| (*id).to_string()));
+        let error = select_steps(&catalog, &only, &[]).unwrap_err();
+        assert!(
+            error.contains("--only=editor.managed-declarations"),
+            "{error}"
+        );
 
-    only.push("editor.managed-declarations".to_string());
-    let selected = select_steps(&catalog, &only, &[]).unwrap();
-    let producer = selected
-        .iter()
-        .position(|step| step.id.as_str() == "editor.managed-declarations")
-        .unwrap();
-    let schedules = crate::verify::schedule::step_schedules(&selected);
-    let resource = crate::verify::step::StepResource::DotnetOutput;
-    assert!(schedules[producer].exclusive_resources.contains(&resource));
-    for id in ["fast.editor-host-tests", "fast.editor-shell-tests"] {
-        let consumer = selected
+        only.push("editor.managed-declarations".to_string());
+        let selected = select_steps(&catalog, &only, &[]).unwrap();
+        let producer = selected
             .iter()
-            .position(|step| step.id.as_str() == id)
+            .position(|step| step.id.as_str() == "editor.managed-declarations")
             .unwrap();
-        assert!(schedules[consumer].dependencies.contains(&producer));
-        assert!(schedules[consumer].exclusive_resources.contains(&resource));
-        let dotnet_dir = selected[consumer]
-            .workspace_env
-            .iter()
-            .find(|(key, _)| *key == "ACACIA_EDITOR_DOTNET_DIR")
-            .unwrap()
-            .1;
-        for file in [
-            "Acacia.Editor.dll",
-            "Acacia.Engine.dll",
-            "Acacia.Editor.runtimeconfig.json",
-        ] {
-            let artifact = format!("{dotnet_dir}/{file}");
-            assert!(selected[producer]
-                .produced_artifacts
+        let schedules = crate::verify::schedule::step_schedules(&selected);
+        let resource = crate::verify::step::StepResource::DotnetOutput;
+        assert!(schedules[producer].exclusive_resources.contains(&resource));
+        for id in consumers {
+            let consumer = selected
                 .iter()
-                .any(|entry| entry.path == artifact));
-            assert!(selected[consumer]
-                .required_artifacts
+                .position(|step| step.id.as_str() == *id)
+                .unwrap();
+            assert!(schedules[consumer].dependencies.contains(&producer));
+            assert!(schedules[consumer].exclusive_resources.contains(&resource));
+            let dotnet_dir = selected[consumer]
+                .workspace_env
                 .iter()
-                .any(|entry| entry.path == artifact));
+                .find(|(key, _)| *key == "ACACIA_EDITOR_DOTNET_DIR")
+                .unwrap()
+                .1;
+            for file in [
+                "Acacia.Editor.dll",
+                "Acacia.Engine.dll",
+                "Acacia.Editor.runtimeconfig.json",
+            ] {
+                let artifact = format!("{dotnet_dir}/{file}");
+                assert!(selected[producer]
+                    .produced_artifacts
+                    .iter()
+                    .any(|entry| entry.path == artifact));
+                assert!(selected[consumer]
+                    .required_artifacts
+                    .iter()
+                    .any(|entry| entry.path == artifact));
+            }
         }
     }
 }

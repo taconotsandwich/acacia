@@ -65,6 +65,67 @@ fn a_completed_step_releases_its_resource_without_waiting_for_siblings() {
 }
 
 #[test]
+fn project_builds_and_gpu_consumers_do_not_overlap() {
+    let catalog = crate::verify::VerifyTier::AllAvailable.steps();
+    for (resource, ids) in [
+        (
+            StepResource::ProjectPlayBuild,
+            &[
+                "editor.declaration-reload",
+                "editor.project-play",
+                "coreclr.mixed-scripted-play",
+            ][..],
+        ),
+        (
+            StepResource::Gpu,
+            &[
+                "editor.declaration-reload",
+                "fast.editor-shell-tests",
+                "fast.editor-runtime-tests",
+                "gpu.runtime-offscreen-render",
+            ][..],
+        ),
+    ] {
+        let mut steps = catalog
+            .iter()
+            .filter(|step| ids.contains(&step.id.as_str()))
+            .cloned()
+            .collect::<Vec<_>>();
+        assert_eq!(steps.len(), ids.len());
+        for step in &steps {
+            assert!(
+                step.scheduling_resources().contains(&resource),
+                "{} must retain {} until completion",
+                step.id.as_str(),
+                resource.name()
+            );
+        }
+        steps.push(crate::verify::step::Step::command(
+            "fixture.unrelated",
+            "unrelated",
+            "true",
+            vec![],
+        ));
+        let schedules = crate::verify::schedule::step_schedules(&steps);
+        let mut scheduler = CompletionScheduler::new(&schedules, 4).unwrap();
+
+        assert_eq!(scheduler.admit().unwrap(), vec![0, ids.len()]);
+        scheduler.complete(ids.len()).unwrap();
+        assert!(scheduler.admit().unwrap().is_empty());
+        for current in 0..ids.len() {
+            assert!(scheduler.admit().unwrap().is_empty());
+            scheduler.complete(current).unwrap();
+            let next = scheduler.admit().unwrap();
+            if current + 1 < ids.len() {
+                assert_eq!(next, vec![current + 1]);
+            } else {
+                assert!(next.is_empty());
+            }
+        }
+    }
+}
+
+#[test]
 fn invalid_width_dependencies_and_completions_return_errors() {
     let schedules = [schedule(&[], &[]), schedule(&[], &[])];
     assert!(CompletionScheduler::new(&schedules, 0).is_err());

@@ -305,6 +305,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_workspace_artifact(EDITOR_DECLARATIONS_ENGINE)
         .requiring_workspace_artifact(EDITOR_DECLARATIONS_RUNTIME_CONFIG)
         .using_exclusive_resource(StepResource::DotnetOutput)
+        .using_exclusive_resource(StepResource::Gpu)
         .without_env("ACACIA_ENGINE_DIR")
         .with_env("RUST_TEST_THREADS", "1")
         // Viewport tests build their graphics from the adapter env, so the

@@ -155,6 +155,7 @@ fn editor_runtime_package_test_step() -> Step {
     .requiring_host(HostPlatform::UnixDesktop)
     .with_workspace_env("ACACIA_PLAY_CHILD_PATH", PLAY_CHILD_FIXTURE)
     .requiring_workspace_executable(PLAY_CHILD_FIXTURE)
+    .using_exclusive_resource(StepResource::Gpu)
     // Play-mode tests build their graphics from the adapter env, so the step
     // names the class the fleet provides; these tests measure real hardware on
     // every host rather than llvmpipe on some of them.
@@ -509,6 +510,7 @@ fn linked_project_play_step() -> Step {
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
+    .using_exclusive_resource(StepResource::ProjectPlayBuild)
     .no_cache()
     .with_timeout(Duration::from_secs(3600))
 }

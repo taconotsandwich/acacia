@@ -143,6 +143,8 @@ pub(crate) fn editor_steps() -> Vec<Step> {
     vec![
         import_fixture_worker_step(),
         play_child_fixture_step(),
+        editor_managed_declarations_step(),
+        editor_declaration_reload_step(),
         editor_workflow_test_step(),
         editor_ux_snapshot_test_step(),
         editor_cli_test_step(),
