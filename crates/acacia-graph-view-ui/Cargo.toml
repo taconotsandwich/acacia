@@ -14,6 +14,9 @@ authoring = [
 ]
 
 [dependencies]
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-core = { path = "../acacia-ui-core" }
+tracing.workspace = true
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }
@@ -23,9 +26,14 @@ acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-ui = { path = "../acacia-ui" }
+acacia-ui-style = { path = "../acacia-ui-style" }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-window = { path = "../acacia-window" }
 uuid.workspace = true
+
+[build-dependencies]
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }

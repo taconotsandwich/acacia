@@ -23,6 +23,7 @@ use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 pub(super) struct ManagedBuildOutput {
     pub(super) scripts_dir: PathBuf,
     pub(super) host_mode: Option<ManagedHostMode>,
+    pub(super) coreclr_entry_assembly: Option<String>,
 }
 
 pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {
@@ -76,12 +77,17 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         resolve_package_script_projects(ctx)?
     };
 
-    // Build the IL weaver before regenerating Directory.Build.props so
-    // `resolve_engine_paths` (inside `refresh_project_directory_build_props`) finds
-    // the built `Acacia.Weaver.dll` and wires the weave target into the props. Only
-    // needed when there are scripts to weave.
+    // Build the IL weaver and the Roslyn source generator before regenerating
+    // Directory.Build.props so `resolve_engine_paths` (inside
+    // `refresh_project_directory_build_props`) finds both built DLLs and wires the
+    // weave target and the `<Analyzer>` reference into the props. Without the
+    // generator, referenced library assemblies compile with no generated
+    // registration code, so they carry no `Acacia.Engine` reference and the weaver
+    // then fails to locate its marker type. Only needed when there are scripts to
+    // build.
     if csproj.is_some() {
         ensure_weaver_dll()?;
+        ensure_source_generator_dll()?;
     }
 
     if ctx.target == TargetPlatform::Web {
@@ -115,6 +121,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         return Ok(ManagedBuildOutput {
             scripts_dir: output_dir,
             host_mode: None,
+            coreclr_entry_assembly: None,
         });
     }
 
@@ -130,6 +137,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         return Ok(ManagedBuildOutput {
             scripts_dir: output_dir,
             host_mode: None,
+            coreclr_entry_assembly: None,
         });
     };
 
@@ -204,8 +212,8 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         // Acacia source generator (and thus GeneratedRuntimeBootstrap with the
         // FFI exports). Without this the user assembly has no [UnmanagedCallersOnly]
         // surface and `dlsym(library, "acacia_managed_init")` from the Rust
-        // host returns null.
-        ensure_source_generator_dll()?;
+        // host returns null. The generator DLL the targets file points at was
+        // already built above.
         let injected_targets = inject_source_generator_targets(&csproj)?;
         reset_metadata_assembly_list(&metadata_assembly_list)?;
         let metadata_assembly_list_arg = msbuild_absolute_path(&metadata_assembly_list)?;
@@ -256,6 +264,8 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     Ok(ManagedBuildOutput {
         scripts_dir: output_dir,
         host_mode: Some(host_mode),
+        coreclr_entry_assembly: (!use_aot)
+            .then(|| acacia_project::scaffold::csproj_assembly_name(&csproj)),
     })
 }
 

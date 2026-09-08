@@ -236,6 +236,22 @@ public sealed class Window
         }
     }
 
+    /// <summary>The client-area size in logical points, preserving fractional DPI scaling.</summary>
+    public System.Numerics.Vector2 LogicalSize => ToLogicalSize(Size, ScaleFactor);
+
+    internal static System.Numerics.Vector2 ToLogicalSize(WindowSize physicalSize, double scaleFactor)
+    {
+        if (physicalSize.Width <= 0 || physicalSize.Height <= 0)
+            throw new ArgumentOutOfRangeException(nameof(physicalSize), "Physical size must be greater than zero.");
+        if (!double.IsFinite(scaleFactor) || scaleFactor <= 0d)
+            throw new ArgumentOutOfRangeException(nameof(scaleFactor), "Scale factor must be finite and greater than zero.");
+        var logical = new System.Numerics.Vector2(
+            (float)(physicalSize.Width / scaleFactor), (float)(physicalSize.Height / scaleFactor));
+        if (!float.IsFinite(logical.X) || !float.IsFinite(logical.Y) || logical.X <= 0f || logical.Y <= 0f)
+            throw new ArgumentOutOfRangeException(nameof(scaleFactor), "Scale factor produces an invalid logical size.");
+        return logical;
+    }
+
     /// <summary>The current width divided by height.</summary>
     public float AspectRatio => (float)Width / Height;
 
@@ -247,6 +263,19 @@ public sealed class Window
 
     /// <summary>Whether the window is minimized.</summary>
     public bool Minimized => ReadBoolByte(NativeMethods.acacia_window_is_minimized_by_id(Id.Value), nameof(Minimized));
+
+    /// <summary>Seconds an outstanding frame request has waited for presentation submission.
+    /// Zero when idle. This is not a display scan-out timestamp.</summary>
+    public double PresentationWaitSeconds
+    {
+        get
+        {
+            double seconds = NativeMethods.acacia_window_get_presentation_wait_seconds_by_id(Id.Value);
+            if (!double.IsFinite(seconds) || seconds < 0)
+                throw new InvalidOperationException("Window presentation timing is unavailable.");
+            return seconds;
+        }
+    }
 
     /// <summary>Whether a close request has been received or issued.</summary>
     public bool CloseRequested => ReadBoolByte(NativeMethods.acacia_window_is_close_requested_by_id(Id.Value), nameof(CloseRequested));

@@ -63,6 +63,7 @@ arc-swap = { workspace = true, optional = true }
 dashmap = { workspace = true, optional = true }
 flume = { workspace = true, optional = true }
 lz4_flex = { workspace = true, optional = true }
+zstd = { workspace = true, optional = true }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 thiserror = { version = "=2.0.20", default-features = false }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
@@ -73,7 +74,6 @@ tokio = { workspace = true, optional = true, features = ["rt-multi-thread", "fs"
 reqwest = { workspace = true, optional = true }
 ureq = { workspace = true, optional = true }
 webpki-root-certs = { workspace = true, optional = true }
-zstd = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }

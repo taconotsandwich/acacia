@@ -2,52 +2,56 @@ use std::collections::HashMap;
 use std::ops::Deref;
 
 use acacia_ecs::{Borrow, Resource, World};
+use acacia_ui_api::{UiActionKind, UiActionModifiers, UiActionPayload, UiActionPayloadData};
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
-use crate::canvas_state::{UiEvent, UiEventQueue, UiEventType};
-use crate::dom::DomTree;
+use crate::action_stream::UiActionStream;
+use crate::mounted::MountedDom;
 
+mod accessibility;
+pub(crate) mod animation;
 mod canvas_sync;
-mod controls;
+pub(crate) mod controls;
 pub(crate) mod coordinates;
-mod gpu_upload;
-mod inline_layout;
+pub(crate) mod inline_layout;
 mod input;
+pub(crate) use input::{collection_focus_step, SplitGrab};
 mod layout;
 mod paint;
-mod style;
+pub(crate) use paint::image_values::ui_object_image_layout;
+pub(crate) mod popup;
+pub(crate) mod scroll;
+pub(crate) mod selection_actions;
+mod semantics;
+pub(crate) mod style;
 mod text;
+pub(crate) mod transitions;
 
-fn for_each_child_in_paint_order(dom: &DomTree, parent: u32, mut visit: impl FnMut(u32)) {
-    let children = &dom.nodes[parent as usize].children;
+/// Visit `parent`'s children in the order they paint and are hit-tested in:
+/// the one visual order layout also walks, with `z-index` layered on top.
+///
+/// The z-index sort is stable, so siblings on the same layer keep the visual
+/// order the traversal handed them.
+fn for_each_child_in_paint_order(view: MountedDom<'_>, parent: u32, mut visit: impl FnMut(u32)) {
+    let children = view.visual_children(parent);
     let Some(&first) = children.first() else {
         return;
     };
-    let first_order = dom.nodes[first as usize]
-        .computed_style
-        .z_index
-        .paint_order();
-    if children.iter().skip(1).all(|child| {
-        dom.nodes[*child as usize]
-            .computed_style
-            .z_index
-            .paint_order()
-            == first_order
-    }) {
+    let first_order = view.style(first).z_index.paint_order();
+    if children
+        .iter()
+        .skip(1)
+        .all(|child| view.style(*child).z_index.paint_order() == first_order)
+    {
         for &child in children {
             visit(child);
         }
         return;
     }
 
-    let mut ordered = children.clone();
-    ordered.sort_by_key(|child| {
-        dom.nodes[*child as usize]
-            .computed_style
-            .z_index
-            .paint_order()
-    });
+    let mut ordered = children.to_vec();
+    ordered.sort_by_key(|child| view.style(*child).z_index.paint_order());
     for child in ordered {
         visit(child);
     }
@@ -56,28 +60,34 @@ fn for_each_child_in_paint_order(dom: &DomTree, parent: u32, mut visit: impl FnM
 #[cfg(test)]
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 #[cfg(test)]
-use crate::canvas_state::{UICanvasState, UiDocumentStore, UiFontAssets};
+use crate::canvas_state::UiFontAssets;
 #[cfg(test)]
-use crate::geometry_cache::{GeometryCache, NodeGeometry};
+use crate::dom::DomTree;
 #[cfg(test)]
-use crate::integration::ResolvedUiImage;
+use crate::geometry_cache::NodeGeometry;
+#[cfg(test)]
+use crate::mounted::{MountedUiInstance, UiDocumentStore};
 #[cfg(test)]
 use crate::{css_loader::CascadingStyleSheets, transition};
 #[cfg(test)]
 use acacia_loader::AssetServer;
 #[cfg(test)]
-use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
+use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 #[cfg(test)]
 use acacia_ui_paint::{
-    BatchKind, PaintList, UiBatch, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList,
-    UiTextInstance, UiWorldSpaceDrawList,
+    BatchKind, ClipId, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiTextInstance,
+    UiWorldSpaceDrawList,
 };
 #[cfg(test)]
-use acacia_ui_style::{Display, TextAlign};
+use acacia_ui_style::{Display, MediaEnvironment, TextAlign, Viewport};
 #[cfg(test)]
 use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText};
 #[cfg(test)]
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+pub use accessibility::ui_accessibility_publish_system;
+pub use animation::ui_animation_system;
+#[cfg(test)]
+use animation::{mount_for_node, tick_animations_for_canvas};
 use canvas_sync::mark_canvas_layout_dirty;
 #[cfg(test)]
 use canvas_sync::resolve_css_href;
@@ -88,50 +98,58 @@ pub use canvas_sync::{
     UICanvasBuildConfig,
 };
 #[cfg(test)]
-use gpu_upload::{nine_slice_instance_uvs, ordinary_image_resolution};
-#[cfg(test)]
-use gpu_upload::{resolved_ui_image_instances_into, ui_image_keys_into};
-pub use gpu_upload::{ui_gpu_upload_system, ui_gpu_upload_with_device};
-#[cfg(test)]
 use input::canvas_pointer_position;
 pub use input::{
-    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window, ui_input_system,
+    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
+    ui_accessibility_action_system, ui_input_system, UiFocusModality, UiFocusScopeFrame,
+    UiFocusScopeKind, UiPointerCapture,
+};
+pub(crate) use input::{
+    focus_step, focus_target, push_focus_change, push_scroll, seat_focus, DragState, GestureState,
 };
 pub use layout::ui_layout_system;
 use layout::{
-    authoring_screen_camera_target, canvas_layout_size, screen_camera_viewport_for_state,
-    screen_camera_viewports_into, screen_space_rect, window_logical_sizes_into,
-    window_scale_factors_into,
+    authoring_screen_camera_target, canvas_layout_size, canvas_window_placement,
+    screen_camera_viewport_for_state, screen_camera_viewports_into, screen_space_rect,
+    window_logical_sizes_into, window_safe_areas_into, window_scale_factors_into,
 };
 #[cfg(test)]
-use layout::{canvas_viewport_size, text_measure_key, width_bucket};
+use layout::{canvas_viewport_size, text_direction, text_measure_key, width_bucket};
 pub use paint::ui_paint_system;
 #[cfg(test)]
 use paint::{build_nine_slice, line_text_offset_x};
+pub use popup::{ui_popup_placement_system, ui_popup_state_system};
+pub use semantics::ui_semantics_system;
 #[cfg(test)]
-use std::collections::HashSet;
-pub(crate) use style::UiTransitionScratch;
-#[cfg(test)]
-use style::{resolve_styles_for_canvas, tick_transitions_for_canvas};
+use style::resolve_styles_for_canvas;
 pub use style::{
-    ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system, ui_transition_system,
+    ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system, UiMediaPreferences,
 };
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
+#[cfg(test)]
+use transitions::tick_transitions_for_canvas;
+pub use transitions::ui_transition_system;
+pub(crate) use transitions::UiTransitionScratch;
 
-/// Begin a new UI event frame. Consumers can read the previous frame's queue
-/// during earlier phases; LateUpdate then clears it before canvas sync and
-/// input enqueue this frame's mounted/pointer events.
-pub fn ui_event_queue_begin_frame_system(world: &mut World) {
-    if let Some(queue) = world.get_resource_mut::<UiEventQueue>() {
-        queue.events.clear();
+/// Open a new UI action frame. Runs at the start of EarlyUpdate, immediately
+/// before input routing, so the actions this frame's input produces carry this
+/// frame's number and every consumer from `Update` onwards reads them in the
+/// producing frame. Earlier frames stay retained until they leave the stream's
+/// bounded window, so a cursor read still reaches the mount actions the
+/// previous frame's LateUpdate published.
+pub fn ui_action_stream_begin_frame_system(world: &mut World) {
+    if let Some(stream) = world.get_resource_mut::<UiActionStream>() {
+        stream.begin_frame();
     }
+    selection_actions::flush_world(world);
 }
 
 #[derive(Default, Clone)]
 pub struct UiFrameContext {
     window_sizes: HashMap<WindowId, (f32, f32)>,
     window_scales: HashMap<WindowId, f32>,
-    camera_viewports: HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
+    window_safe_areas: HashMap<WindowId, acacia_ui_style::SafeArea>,
+    camera_viewports: HashMap<acacia_core::Entity, acacia_ui_paint::UiCameraViewport>,
     authoring_preview: Option<UiScreenCameraAuthoringPreview>,
 }
 
@@ -141,6 +159,7 @@ impl UiFrameContext {
     fn rebuild(&mut self, world: &World) {
         window_logical_sizes_into(world, &mut self.window_sizes);
         window_scale_factors_into(world, &mut self.window_scales);
+        window_safe_areas_into(world, &mut self.window_safe_areas);
         screen_camera_viewports_into(world, &mut self.camera_viewports);
         self.authoring_preview = world
             .get_resource::<UiScreenCameraAuthoringPreview>()
@@ -151,6 +170,23 @@ impl UiFrameContext {
         let mut context = Self::default();
         context.rebuild(world);
         context
+    }
+
+    /// Display scale of `window` in physical pixels per logical pixel. Windows
+    /// this frame context does not know report 1.0, the scale at which logical
+    /// and physical pixels coincide.
+    pub(super) fn window_scale(&self, window: WindowId) -> f32 {
+        self.window_scales.get(&window).copied().unwrap_or(1.0)
+    }
+
+    /// How far in from each edge of `window` the platform leaves a document
+    /// free to be read. Windows this frame context does not know report
+    /// nothing drawn over them, which is what every desktop window reports.
+    pub(super) fn window_safe_area(&self, window: WindowId) -> acacia_ui_style::SafeArea {
+        self.window_safe_areas
+            .get(&window)
+            .copied()
+            .unwrap_or(acacia_ui_style::SafeArea::ZERO)
     }
 }
 
@@ -185,30 +221,87 @@ pub(super) fn ui_frame_context(world: &World) -> impl Deref<Target = UiFrameCont
     }
 }
 
+/// Where one node's border box sits on its window, in logical window pixels.
+///
+/// The pointer path maps a window position onto a canvas through a canvas'
+/// placement and the size its layout was measured against; this is the way
+/// back out for a box the layout already placed. A world-space canvas is not a
+/// rectangle on any window and answers nothing, which is the same answer the
+/// pointer path gives it, and so does a node the layout has not placed.
+pub(crate) fn node_window_rect(
+    world: &World,
+    state: &crate::mounted::MountedUiInstance,
+    node: u32,
+) -> Option<[f32; 4]> {
+    let layout = state.layout_rect(node)?;
+    let frame_context = ui_frame_context(world);
+    let (placement, (viewport_width, viewport_height)) = canvas_window_placement(
+        state,
+        &frame_context.window_sizes,
+        frame_context.authoring_preview.as_ref(),
+        &frame_context.camera_viewports,
+    )?;
+    let (layout_width, layout_height) = canvas_layout_size(state, viewport_width, viewport_height);
+    if layout_width <= 0.0 || layout_height <= 0.0 {
+        return None;
+    }
+    let horizontal = placement[2] / layout_width;
+    let vertical = placement[3] / layout_height;
+    Some([
+        placement[0] + layout.x * horizontal,
+        placement[1] + layout.y * vertical,
+        layout.width * horizontal,
+        layout.height * vertical,
+    ])
+}
+
 // ---------------------------------------------------------------------------
 // Input: hit-test mouse against layout rects, update pseudo-state
 // ---------------------------------------------------------------------------
 
-pub(super) fn push_ui_event(
-    event_queue: Option<&mut UiEventQueue>,
-    event_type: UiEventType,
+/// Publish one semantic action, when the world holds an action stream.
+///
+/// The payload must be the one the kind names; the stream refuses any other
+/// pair rather than encoding a record no decoder would accept.
+pub(super) fn push_ui_action(
+    stream: Option<&mut UiActionStream>,
     canvas: acacia_core::Entity,
-    dom_index: u32,
-    position: [f32; 2],
-    delta: [f32; 2],
-    button: u8,
+    source: UiActionSource,
+    window: WindowId,
+    kind: UiActionKind,
+    modifiers: UiActionModifiers,
+    payload: UiActionPayloadData,
 ) {
-    let Some(event_queue) = event_queue else {
+    let Some(stream) = stream else {
         return;
     };
-    event_queue.push(UiEvent {
-        event_type,
+    stream.push(
         canvas,
-        dom_index,
-        position,
-        delta,
-        button,
-    });
+        source.node,
+        source.element,
+        window.0,
+        kind,
+        modifiers,
+        UiActionPayload::new(payload),
+    );
+}
+
+/// The element one action is addressed to: the node a direct in-process
+/// consumer reads, and the handle every language surface reads.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct UiActionSource {
+    pub(super) node: u32,
+    pub(super) element: acacia_ui_api::UiElementId,
+}
+
+impl UiActionSource {
+    /// The source `node` of `instance` is.
+    pub(super) fn new(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
+        Self {
+            node,
+            element: instance.identify(node),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -218,3 +311,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/systems/stacking_tests/mod.rs"]
 mod stacking_tests;
+
+#[cfg(test)]
+#[path = "tests/systems/grid_placement/mod.rs"]
+mod grid_placement;

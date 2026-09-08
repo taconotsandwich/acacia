@@ -1,27 +1,80 @@
+pub mod animation;
+pub mod authoring;
+pub mod calc;
 pub mod cascade;
 pub mod computed;
+pub mod custom;
+pub mod custom_state;
+pub mod dimension;
+pub mod env;
+pub mod keyframes;
+pub mod media;
 pub mod parser;
 pub mod property;
 pub mod pseudo;
 pub mod selector;
+pub mod specified;
+pub mod transform;
+pub mod transition;
+pub mod units;
 
-pub use cascade::StyleResolver;
+pub use acacia_ui_api::{UiPropertyId, UiStateId};
+pub use animation::{AnimatableValue, Composited, Sample, Segment};
+pub use authoring::{
+    keyword_identity, keyword_spellings, style_authoring_fragment, STYLE_AUTHORING_OWNER,
+    STYLE_AUTHORING_SCHEMA_VERSION,
+};
+pub use cascade::{
+    any_rule_targets, condition_flip_readers, container_flip_readers, StyleContext, StyleResolver,
+};
 pub use computed::ComputedStyle;
+pub use custom::{CustomDependencies, CustomProperties};
+pub use custom_state::{custom_state_id, custom_state_name, intern_custom_state};
+pub use dimension::{parse_angle, parse_time, Angle};
+pub use env::EnvError;
+pub use keyframes::{animations, Animation, KeyframeBlock, KeyframesRule};
+pub use media::container::{ContainerBox, ContainerCondition, QueryContainers};
+pub use media::{HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerKind};
 pub use parser::{
-    parse_inline_declaration, parse_inline_style, parse_inline_style_with_diagnostics,
-    parse_stylesheet, parse_stylesheet_with_diagnostics, CssDiagnostic, CssDropReason, CssLocation,
-    Declaration, StyleParseError, StyleRule, Stylesheet,
+    parse_container_condition, parse_inline_style, parse_inline_style_with_diagnostics,
+    parse_media_condition, parse_style_rule, parse_stylesheet, parse_stylesheet_with_diagnostics,
+    CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule, Stylesheet,
+};
+pub use property::registry::{
+    damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand, longhand_css_name,
+    longhand_id, longhands, shorthand_css_names, shorthand_longhands, UiDamage, UiEditorControl,
+    UiInterpolation, UiPropertyDescriptor,
 };
 pub use property::{
-    AlignItems, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat,
-    BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue,
-    BorderImageWidthValue, BoxShadow, Color, Corners, CssProperty, Cursor, Display, FlexDirection,
-    FlexWrap, GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    Overflow, PointerEvents, Position, Sides, TextAlign, TimingFunction, TrackSize, Transition,
-    Visibility, ZIndex,
+    AlignContent, AlignItems, BackgroundBox, BackgroundImage, BackgroundPosition,
+    BackgroundPositionAxis, BackgroundRepeat, BackgroundRepeatStyle, BackgroundSize,
+    BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue, BoxShadow,
+    BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners, CssProperty, CubicBezier,
+    Cursor, Direction, Display, FillMode, FillRule, FilterList, FilterOp, FlexDirection, FlexWrap,
+    FontStyle, GeneratedContent, Gradient, GradientGeometry, GradientStop, GridAutoFlow, GridLine,
+    ImageRendering, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto,
+    LineHeight, LinearDirection, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
+    OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position,
+    RadialGradientShape, ScrollbarVisibility, ShapeRadius, Sides, StepPosition, Steps, TextAlign,
+    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
+    TextTransform, TimingFunction, TouchAction, TouchActionPermissions, TrackBreadth,
+    TrackComponent, TrackRepeat, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
-pub use selector::{match_selector_text, DomAccess, SelectorMatch, SelectorMatchError};
+pub use selector::{
+    match_selector_text, parse_selector_list, CanonicalSelector, DomAccess, PseudoElement,
+    SelectorMatch, SelectorMatchError,
+};
+pub use specified::{
+    presentation_declaration, presentation_declarations, ComputedValue, Declaration,
+    DeclarationTarget, PresentationRefusal, SpecifiedOrigin, SpecifiedValue, StyleDiagnostic,
+    StyleRefusal,
+};
+pub use transform::{Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate};
+pub use transition::{
+    declares_movement, transition_for, transitions, Transition, TransitionTarget,
+};
+pub use units::{Dependencies as UnitDependencies, SafeArea, Side, Viewport, INITIAL_FONT_SIZE};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

@@ -1,20 +1,28 @@
 use acacia_rhi::{
     AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
-    ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, OrderedSubmission, PollMode,
-    QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiDevice,
-    RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle,
-    SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor,
-    SurfaceFrame, SurfaceHandle, TextureDescriptor, TextureHandle, TextureViewDescriptor,
-    TextureViewHandle,
+    ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, OrderedSubmission,
+    PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
+    RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
+    ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration,
+    SurfaceDescriptor, SurfaceFrame, SurfaceFrameHandle, SurfaceHandle, TextureDescriptor,
+    TextureHandle, TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
 };
 
 use super::device::VulkanDevice;
 
 // Trait dispatch stays thin; implementation details live in responsibility-specific modules.
 impl RhiDevice for VulkanDevice {
+    fn as_any(&self) -> &(dyn std::any::Any + Send + Sync) {
+        self
+    }
+
     fn adapter_info(&self) -> &AdapterInfo {
         self.adapter()
+    }
+
+    fn video_decode_profile_support(&self, profile: VideoDecodeProfile) -> RhiResult<Fact<bool>> {
+        self.video_decode_profile_support_impl(profile)
     }
 
     fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle> {
@@ -75,7 +83,15 @@ impl RhiDevice for VulkanDevice {
     }
 
     fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
-        self.serialized(|| self.submit_impl(submission))
+        self.serialized(|| self.submit_impl(submission, &[]))
+    }
+
+    fn submit_with_present(
+        &self,
+        submission: OrderedSubmission,
+        surface_frames: &[SurfaceFrameHandle],
+    ) -> RhiResult<SubmissionId> {
+        self.serialized(|| self.submit_impl(submission, surface_frames))
     }
 
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
@@ -102,8 +118,13 @@ impl RhiDevice for VulkanDevice {
         self.serialized(|| self.configure_surface_impl(surface, configuration))
     }
 
-    fn acquire_surface_frame(&self, surface: SurfaceHandle) -> RhiResult<SurfaceFrame> {
+    fn acquire_surface_frame(
+        &self,
+        surface: SurfaceHandle,
+        _waker: &std::task::Waker,
+    ) -> RhiResult<std::task::Poll<SurfaceFrame>> {
         self.serialized(|| self.acquire_surface_frame_impl(surface))
+            .map(std::task::Poll::Ready)
     }
 
     fn present_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {

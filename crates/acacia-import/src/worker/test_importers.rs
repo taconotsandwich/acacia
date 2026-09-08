@@ -8,6 +8,7 @@ mod dependencies;
 mod editor;
 #[cfg(feature = "acacia-graph")]
 mod graph;
+mod progress;
 mod supervisor;
 
 #[cfg(feature = "acacia-graph")]
@@ -34,6 +35,7 @@ pub(crate) const PACKAGE_EDITOR_DEPENDENCY: &str = "acacia-test-import-editor-de
 pub(crate) const PACKAGE_EDITOR_LIFECYCLE: &str = "acacia-test-import-editor-lifecycle";
 pub(crate) const PACKAGE_SELECTION_GRAPH: &str = "acacia-test-import-selection-graph";
 pub(crate) const PACKAGE_SUPERVISOR_PROBE: &str = "acacia-test-import-supervisor-probe";
+pub(crate) const PACKAGE_PROGRESS_REPORTING: &str = "acacia-test-import-progress-reporting";
 
 pub(crate) fn is_fixture_package(package: &str) -> bool {
     matches!(
@@ -59,6 +61,7 @@ pub(crate) fn is_fixture_package(package: &str) -> bool {
             | PACKAGE_EDITOR_LIFECYCLE
             | PACKAGE_SELECTION_GRAPH
             | PACKAGE_SUPERVISOR_PROBE
+            | PACKAGE_PROGRESS_REPORTING
     )
 }
 
@@ -134,6 +137,9 @@ pub(super) fn register_enabled_importers(
     }
     if package_enabled(PACKAGE_SUPERVISOR_PROBE) {
         registry.register_builtin(supervisor::SupervisorProbeImporter);
+    }
+    if package_enabled(PACKAGE_PROGRESS_REPORTING) {
+        registry.register_builtin(progress::ProgressReportingImporter);
     }
 }
 

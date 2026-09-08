@@ -84,15 +84,11 @@ fn platform_plugins_install_video_ui_runtime() {
             .is_some(),
         "a shipped runtime must install video playback state"
     );
-    assert!(app
-        .world
-        .get_resource::<acacia_video::UiVideoStreams>()
-        .is_some());
 
     // Compile-time guard that the shipped runtime enables acacia-video's UI
-    // surface. The crate's own tests cover system registration.
-    let _ui_systems = (
-        acacia_video::ui::ui_video_system,
-        acacia_video::ui::video_ui_bind_system,
+    // surface. The crate's own tests cover extension registration.
+    let _ui_surface = (
+        acacia_video::VideoUiExtension,
+        acacia_video::ui::video_ui_bind_pump,
     );
 }

@@ -1,24 +1,29 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
-use acacia_loader::{AssetEvent, AssetServer};
-use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
-use acacia_ui_paint::PaintList;
+use acacia_loader::{AssetEvent, AssetServer, HandleState};
+use acacia_ui_api::{UiActionKind, UiActionModifiers, UiActionMount, UiActionPayloadData};
+use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_window::WindowId;
 
+use crate::action_stream::UiActionStream;
 use crate::canvas::UICanvas;
-use crate::canvas_state::{
-    UICanvasState, UiDocumentAssets, UiDocumentStore, UiEventQueue, UiEventType,
-};
-use crate::dom::{DomNode, DomTree};
-use crate::geometry_cache::GeometryCache;
+use crate::canvas_state::UiDocumentAssets;
+use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
+use crate::packages::UiPackageRegistry;
 
-use super::push_ui_event;
+use super::{push_ui_action, UiActionSource};
 
 #[derive(Default)]
 pub(super) struct UiCanvasSyncScratch {
     pub(super) active_entities: HashSet<acacia_core::Entity>,
     pub(super) stale_entities: Vec<acacia_core::Entity>,
+    /// Which canvases have already been told about a document that will not
+    /// arrive. Unlike the two above this is not cleared each frame: a canvas
+    /// is visited every frame, and the same refusal sixty times a second is
+    /// noise rather than diagnosis.
+    reported_failures: HashSet<(acacia_core::Entity, acacia_core::AssetId)>,
 }
 
 impl Resource for UiCanvasSyncScratch {}
@@ -58,7 +63,7 @@ impl UICanvasBuildConfig {
         }
     }
 
-    fn from_state(state: &UICanvasState) -> Self {
+    pub(crate) fn from_state(state: &MountedUiInstance) -> Self {
         Self {
             mode: state.render_mode,
             scale_mode: state.scale_mode,
@@ -81,6 +86,43 @@ impl UICanvasBuildConfig {
 // Canvas sync: bridges UICanvas entities -> UiDocumentStore
 // ---------------------------------------------------------------------------
 
+/// Says once that a canvas is waiting for a document that will not arrive.
+///
+/// A handle that failed leaves its canvas unmounted, and an unmounted canvas
+/// draws nothing: the symptom is a blank window, and the frame that produced
+/// it has nothing to say. The loader wrote why; this writes who, and the path
+/// that names what to go and fix.
+///
+/// Once per canvas and document, not once per frame -- a canvas is visited
+/// every frame, so the record of what has been said is what keeps a single
+/// broken document from filling a log. A canvas re-pointed at a second broken
+/// document is a second pair and gets its own line; this runs before the
+/// mounted canvases return, so a document deleted out from under one that has
+/// already mounted is reported too.
+fn report_unloadable_document(
+    reported: &mut HashSet<(acacia_core::Entity, acacia_core::AssetId)>,
+    server: Option<&AssetServer>,
+    entity: acacia_core::Entity,
+    canvas: &UICanvas,
+) {
+    let refusal = match canvas.document.state() {
+        HandleState::Failed => "failed to load",
+        HandleState::Missing => "is missing",
+        _ => return,
+    };
+    let id = canvas.document.id();
+    if !reported.insert((entity, id)) {
+        return;
+    }
+    let path = server
+        .and_then(|server| server.id_to_path(id))
+        .unwrap_or_else(|| id.to_string());
+    tracing::error!(
+        target: "acacia_ui::mount",
+        "UI canvas {entity:?} stays unmounted: its document `{path}` {refusal}"
+    );
+}
+
 pub fn ui_canvas_sync_system(world: &mut World) {
     // Snapshot the asset ids that reloaded this frame. A mounted canvas whose
     // bound document asset appears here rebuilds its state from the reloaded
@@ -96,9 +138,10 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
-    let mut event_queue = resources.borrow_mut::<UiEventQueue>();
+    let mut stream = resources.borrow_mut::<UiActionStream>();
     let assets = resources.borrow::<UiDocumentAssets>();
     let server = resources.borrow::<AssetServer>();
+    let packages = resources.borrow::<UiPackageRegistry>();
     let mut scratch = resources
         .borrow_mut::<UiCanvasSyncScratch>()
         .expect("inserted above");
@@ -108,6 +151,12 @@ pub fn ui_canvas_sync_system(world: &mut World) {
 
     world.query_each::<(acacia_core::Entity, &UICanvas), ()>(|(entity, canvas)| {
         scratch.active_entities.insert(entity);
+        report_unloadable_document(
+            &mut scratch.reported_failures,
+            server.as_deref(),
+            entity,
+            canvas,
+        );
 
         if let Some(state) = store.get_mut(entity) {
             let old_mode = state.render_mode;
@@ -184,17 +233,23 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         if let Some(doc) = cached_document.as_ref() {
             if canvas.document.state() == acacia_loader::HandleState::NotLoaded {
                 canvas.document.set_loading();
-                canvas.document.set_loaded(crate::document::UIDocument {
-                    dom: doc.dom.clone(),
-                    stylesheets: doc.stylesheets.clone(),
-                    css_hrefs: doc.css_hrefs.clone(),
-                });
+                canvas.document.set_loaded(doc.as_ref().clone());
             }
         }
 
         let loaded_document = canvas.document.get();
         let document = loaded_document.as_deref().or(cached_document.as_deref());
         if let Some(doc) = document {
+            // A document names the engine packages its elements need. This
+            // runtime either has them or it does not mount the document at
+            // all: half of a document is not a document.
+            if let Some(refusal) = document_package_refusal(packages.as_deref(), doc) {
+                tracing::error!(
+                    target: "acacia_ui::mount",
+                    "refused to mount UI document: {refusal}"
+                );
+                return;
+            }
             // The document's own catalog key anchors relative `<link>` hrefs.
             let document_key = server
                 .as_deref()
@@ -204,18 +259,32 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 document_key.as_deref(),
                 UICanvasBuildConfig::from_canvas(canvas),
             );
-            push_ui_event(
-                event_queue.as_deref_mut(),
-                UiEventType::Mounted,
+            // The instance is the only thing that knows which identities are
+            // live, so the generation it was born with is what the action
+            // reports.
+            let source = UiActionSource::new(&state, state.root());
+            push_ui_action(
+                stream.as_deref_mut(),
                 entity,
-                state.dom.root,
-                [0.0, 0.0],
-                [0.0, 0.0],
-                0,
+                source,
+                state.target_window,
+                UiActionKind::Mounted,
+                UiActionModifiers::EMPTY,
+                UiActionPayloadData::Mount(UiActionMount {
+                    mounted_generation: state.generation(),
+                }),
             );
             store.insert(entity, state);
         }
     });
+
+    // A canvas that is gone is owed nothing more. Dropping its record bounds
+    // the set by the number of live canvases rather than by how many a long
+    // session has spawned.
+    let active = &scratch.active_entities;
+    scratch
+        .reported_failures
+        .retain(|(entity, _)| active.contains(entity));
 
     scratch
         .stale_entities
@@ -225,14 +294,20 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             continue;
         }
         if let Some(state) = store.remove(entity) {
-            push_ui_event(
-                event_queue.as_deref_mut(),
-                UiEventType::Unmounted,
+            // The instance is dropped after this action is published, which is
+            // what retires the identities it handed out: nothing else holds
+            // them.
+            let source = UiActionSource::new(&state, state.root());
+            push_ui_action(
+                stream.as_deref_mut(),
                 entity,
-                state.dom.root,
-                [0.0, 0.0],
-                [0.0, 0.0],
-                0,
+                source,
+                state.target_window,
+                UiActionKind::Unmounted,
+                UiActionModifiers::EMPTY,
+                UiActionPayloadData::Mount(UiActionMount {
+                    mounted_generation: state.generation(),
+                }),
             );
         }
     }
@@ -259,22 +334,50 @@ pub(super) fn reloaded_asset_ids(world: &World) -> HashSet<acacia_core::AssetId>
         .unwrap_or_default()
 }
 
-pub(super) fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
-    for node in &mut state.dom.nodes {
-        node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
-        node.dirty.insert(DirtyFlags::PAINT_DIRTY);
+/// Why this runtime cannot mount `doc`, or `None` when it can.
+///
+/// A runtime assembled without the package registry has no engine packages, so
+/// a document that needs one is refused there too.
+fn document_package_refusal(
+    packages: Option<&UiPackageRegistry>,
+    doc: &acacia_ui_core::CompiledUiDocument,
+) -> Option<crate::packages::UiPackageRefusal> {
+    if doc.packages().is_empty() {
+        return None;
     }
+    match packages {
+        Some(packages) => packages.refusal(doc),
+        None => UiPackageRegistry::new().refusal(doc),
+    }
+}
+
+pub(super) fn mark_canvas_layout_dirty(state: &mut MountedUiInstance) {
+    state.mark_all_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
     state.shaped_text.clear();
     state.shaped_text_keys.clear();
     state.shaped_text_atlas_keys.clear();
     state.geometry_cache.clear();
 }
 
+/// Mount `doc` on a canvas built to `config`.
+///
+/// The document is what the author wrote and every mount of it says the same
+/// thing, so it is shared rather than copied; everything this canvas makes of
+/// it belongs to the instance this returns.
 pub fn build_canvas_state_from_doc(
-    doc: &crate::document::UIDocument,
+    doc: &acacia_ui_core::CompiledUiDocument,
     document_key: Option<&str>,
     config: UICanvasBuildConfig,
-) -> UICanvasState {
+) -> MountedUiInstance {
+    build_canvas_state_from_shared(Arc::new(doc.clone()), document_key, config)
+}
+
+/// Mount a document this world already holds, without copying it.
+pub fn build_canvas_state_from_shared(
+    document: Arc<acacia_ui_core::CompiledUiDocument>,
+    document_key: Option<&str>,
+    config: UICanvasBuildConfig,
+) -> MountedUiInstance {
     let UICanvasBuildConfig {
         mode,
         scale_mode,
@@ -290,157 +393,112 @@ pub fn build_canvas_state_from_doc(
         depth_test,
         face_camera,
     } = config;
-    let mut dom = DomTree {
-        nodes: doc.dom.nodes.clone(),
-        root: doc.dom.root,
-    };
-
-    let mut layout_tree = LayoutTree::new();
-
-    for i in 0..dom.nodes.len() {
-        let style = computed_to_taffy(&dom.nodes[i].computed_style);
-        let taffy_id = layout_tree.add_node(style, i as u32);
-        dom.nodes[i].taffy_node = Some(taffy_id);
-    }
-    if let Some(root_taffy) = dom.nodes[dom.root as usize].taffy_node {
-        layout_tree.set_root(root_taffy);
-    }
-
-    let inline_layout =
-        crate::systems::inline_layout::build_inline_layout_state(&dom, &mut layout_tree);
-
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::all();
-    }
 
     // Resolve external `<link>` hrefs into catalog keys relative to the
     // document's own key. Drop them (with a warning) when the document key
     // cannot be resolved, and dedup so each href is requested only once.
-    let external_css_keys = resolve_document_css_keys(doc, document_key);
+    let external_css_keys = resolve_document_css_keys(&document, document_key);
     let pending_css_keys = external_css_keys.clone();
     let external_stylesheets = vec![None; external_css_keys.len()];
 
-    UICanvasState {
-        dom,
-        layout_tree,
-        paint_list: PaintList::new(),
-        shaped_text: HashMap::new(),
-        shaped_text_keys: HashMap::new(),
-        shaped_text_atlas_keys: HashMap::new(),
-        measure_cache: HashMap::new(),
-        inline_layout,
-        stylesheets: doc.stylesheets.clone(),
-        inline_stylesheet_count: doc.stylesheets.len(),
-        document_key: document_key.map(str::to_owned),
-        external_css_keys,
-        pending_css_keys,
-        css_handles: Vec::new(),
-        css_asset_orders: HashMap::new(),
-        external_stylesheets,
-        needs_full_rebuild: true,
-        last_layout_size: None,
-        render_mode: mode,
-        scale_mode,
-        target_window,
-        sort_order,
-        target_camera,
-        world_placement,
-        reference_resolution,
-        screen_match_mode,
-        match_width_or_height,
-        pixels_per_unit,
-        world_size,
-        depth_test,
-        face_camera,
-        transitions: HashMap::new(),
-        geometry_cache: GeometryCache::new(),
-        hovered_node: None,
-        pressed_node: None,
-        // Runtime control state starts cleared: a freshly built (or reloaded)
-        // canvas resets focus/caret to the authored baseline. `checked`/`value`
-        // control state rides on DOM attributes, which the document rebuild
-        // above already reset to their authored values.
-        focused_node: None,
-        caret: 0,
-        text_composition: None,
-        compositor_opacity: HashMap::new(),
+    let mut state = MountedUiInstance::new(document, document_key);
+    for i in 0..state.nodes.len() {
+        let style = computed_to_taffy(&state.nodes[i].computed_style);
+        let taffy_id = state.layout_tree.add_node(style, i as u32);
+        state.nodes[i].taffy_node = Some(taffy_id);
     }
+    let root = state.root();
+    if let Some(root_taffy) = state.nodes[root as usize].taffy_node {
+        state.layout_tree.set_root(root_taffy);
+    }
+    state.inline_layout = crate::systems::inline_layout::build_inline_layout_state(
+        MountedDom {
+            dom: &state.dom,
+            nodes: &state.nodes,
+            visual_order: &state.visual_order,
+            popups: &state.popups,
+            text_fields: &state.text_fields,
+        },
+        &mut state.layout_tree,
+    );
+
+    state.external_css_keys = external_css_keys;
+    state.pending_css_keys = pending_css_keys;
+    state.external_stylesheets = external_stylesheets;
+    state.render_mode = mode;
+    state.scale_mode = scale_mode;
+    state.target_window = target_window;
+    state.sort_order = sort_order;
+    state.target_camera = target_camera;
+    state.world_placement = world_placement;
+    state.reference_resolution = reference_resolution;
+    state.screen_match_mode = screen_match_mode;
+    state.match_width_or_height = match_width_or_height;
+    state.pixels_per_unit = pixels_per_unit;
+    state.world_size = world_size;
+    state.depth_test = depth_test;
+    state.face_camera = face_camera;
+    state
 }
 
-pub fn replace_canvas_state_document(state: &mut UICanvasState, doc: &crate::document::UIDocument) {
+pub fn replace_canvas_state_document(
+    state: &mut MountedUiInstance,
+    doc: &acacia_ui_core::CompiledUiDocument,
+) {
     let document_key = state.document_key.clone();
     replace_canvas_state_document_with_key(state, doc, document_key.as_deref());
 }
 
 pub(super) fn replace_canvas_state_document_with_key(
-    state: &mut UICanvasState,
-    doc: &crate::document::UIDocument,
+    state: &mut MountedUiInstance,
+    doc: &acacia_ui_core::CompiledUiDocument,
     document_key: Option<&str>,
 ) {
     let external_css_keys = resolve_document_css_keys(doc, document_key);
     if canvas_state_document_matches(state, doc, &external_css_keys) {
         return;
     }
-    *state = build_canvas_state_from_doc(doc, document_key, UICanvasBuildConfig::from_state(state));
+    let mut replacement =
+        build_canvas_state_from_doc(doc, document_key, UICanvasBuildConfig::from_state(state));
+    // The canvas keeps its slot range across the remount, so a handle the
+    // previous mount handed out is refused as stale rather than resolving onto
+    // whatever node now sits at that index.
+    replacement.adopt_identity_of(state);
+    *state = replacement;
 }
 
 fn canvas_state_document_matches(
-    state: &UICanvasState,
-    doc: &crate::document::UIDocument,
+    state: &MountedUiInstance,
+    doc: &acacia_ui_core::CompiledUiDocument,
     external_css_keys: &[String],
 ) -> bool {
-    dom_content_matches(&state.dom, &doc.dom)
-        && state.inline_stylesheet_count == doc.stylesheets.len()
-        && state.stylesheets.get(..state.inline_stylesheet_count) == Some(&doc.stylesheets)
-        && state.external_css_keys == external_css_keys
+    state.document.as_ref() == doc && state.external_css_keys == external_css_keys
 }
 
 fn resolve_document_css_keys(
-    doc: &crate::document::UIDocument,
+    doc: &acacia_ui_core::CompiledUiDocument,
     document_key: Option<&str>,
 ) -> Vec<String> {
-    if doc.css_hrefs.is_empty() {
+    if doc.stylesheet_links().next().is_none() {
         return Vec::new();
     }
     let Some(base) = document_key else {
         tracing::warn!(
             "UI document key could not be resolved; dropping {} external stylesheet href(s)",
-            doc.css_hrefs.len()
+            doc.stylesheet_links().count()
         );
         return Vec::new();
     };
 
     let mut seen = HashSet::new();
     let mut keys = Vec::new();
-    for href in &doc.css_hrefs {
+    for href in doc.stylesheet_links() {
         let key = resolve_css_href(base, href);
         if seen.insert(key.clone()) {
             keys.push(key);
         }
     }
     keys
-}
-
-fn dom_content_matches(left: &DomTree, right: &DomTree) -> bool {
-    left.root == right.root
-        && left.nodes.len() == right.nodes.len()
-        && left
-            .nodes
-            .iter()
-            .zip(&right.nodes)
-            .all(|(left, right)| dom_node_content_matches(left, right))
-}
-
-fn dom_node_content_matches(left: &DomNode, right: &DomNode) -> bool {
-    left.kind == right.kind
-        && left.tag == right.tag
-        && left.id == right.id
-        && left.classes == right.classes
-        && left.attributes == right.attributes
-        && left.parent == right.parent
-        && left.children == right.children
-        && left.pseudo_state == right.pseudo_state
-        && left.scroll_offset == right.scroll_offset
 }
 
 /// Resolve an external stylesheet `href` against the document's own catalog

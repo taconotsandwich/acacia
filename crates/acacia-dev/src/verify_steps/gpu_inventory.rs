@@ -209,6 +209,50 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 CargoTestTarget::IntegrationTest("downlevel_storage_buffers")),
             600,
         ),
+        required_gpu_step(
+            "gpu.render2d-frame",
+            "2D frame preparation and viewport pixel contracts",
+            vec!["test", "-p", "acacia-shader-aot", "--test", "render2d_frame", "--"],
+            LibtestSelection::new(None, false, false),
+            LibtestSuite::new(
+                "acacia-shader-aot",
+                CargoTestTarget::IntegrationTest("render2d_frame")),
+            600,
+        ),
+        required_gpu_step(
+            "gpu.ui-pixels",
+            "UI composition, text, and atlas pixel contracts",
+            vec!["test", "-p", "acacia-shader-aot", "--test", "ui_pixels", "--"],
+            LibtestSelection::new(None, false, false),
+            LibtestSuite::new(
+                "acacia-shader-aot",
+                CargoTestTarget::IntegrationTest("ui_pixels")),
+            600,
+        ),
+        required_gpu_step(
+            "gpu.ui-layer-graph",
+            "UI isolated layer render graph contracts",
+            vec![
+                "test", "-p", "acacia-ui-paint", "--features", "shader-authoring",
+                "--test", "layer_graph", "--",
+            ],
+            LibtestSelection::new(None, false, false),
+            LibtestSuite::new(
+                "acacia-ui-paint",
+                CargoTestTarget::IntegrationTest("layer_graph")),
+            600,
+        ),
+        required_gpu_step(
+            "gpu.window-frame-capture",
+            "window frame capture GPU readback contracts",
+            vec![
+                "test", "-p", "acacia-winit", "--features", "frame-capture",
+                "--lib", "capture::tests::", "--",
+            ],
+            LibtestSelection::new(Some("capture::tests::"), false, false),
+            LibtestSuite::new("acacia-winit", CargoTestTarget::Lib),
+            300,
+        ),
     ]
 }
 

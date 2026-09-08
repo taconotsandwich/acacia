@@ -23,7 +23,16 @@ pub type CameraProjectionFn2D =
     fn(&acacia_ecs::World, Entity, FfiVec2) -> Result<FfiVec2, CameraProjectionError2D>;
 
 static CAMERA2D_SCREEN_TO_WORLD: OnceLock<CameraProjectionFn2D> = OnceLock::new();
+static CAMERA2D_FIT_ZOOM: OnceLock<CameraFitZoomFn2D> = OnceLock::new();
+
 static CAMERA2D_WORLD_TO_SCREEN: OnceLock<CameraProjectionFn2D> = OnceLock::new();
+
+pub type CameraFitZoomFn2D =
+    fn(&acacia_ecs::World, Entity, FfiVec2) -> Result<f32, CameraProjectionError2D>;
+
+pub fn install_camera2d_fit_zoom_adapter(fit_zoom: CameraFitZoomFn2D) {
+    let _ = CAMERA2D_FIT_ZOOM.set(fit_zoom);
+}
 
 pub fn install_camera2d_projection_adapters(
     screen_to_world: CameraProjectionFn2D,
@@ -115,4 +124,46 @@ pub unsafe extern "C" fn acacia_camera2d_world_to_screen(
         CAMERA2D_WORLD_TO_SCREEN.get().copied(),
         "Camera2D.WorldToScreen adapter is not installed (add SpritePlugin)",
     )
+}
+
+/// Calculate a zoom that fits a positive world-space extent into the camera viewport.
+///
+/// # Safety
+/// `world_size` and `out` must be valid non-null pointers.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_camera2d_fit_zoom(
+    entity: FfiEntity,
+    world_size: *const FfiVec2,
+    out: *mut f32,
+) -> StatusCode {
+    if world_size.is_null() || out.is_null() {
+        set_last_error("null pointer passed to Camera2D fitting");
+        return StatusCode::InvalidArgument;
+    }
+    let Some(fit) = CAMERA2D_FIT_ZOOM.get() else {
+        set_last_error("Camera2D.FitViewport adapter is not installed (add SpritePlugin)");
+        return StatusCode::InternalError;
+    };
+    let size = unsafe { *world_size };
+    with_world(|world| {
+        let entity = Entity::from(entity);
+        if !world.is_alive(entity) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match fit(world, entity, size) {
+            Ok(zoom) => {
+                unsafe { *out = zoom };
+                StatusCode::Ok
+            }
+            Err(error) => {
+                set_last_error(error.message);
+                error.status
+            }
+        }
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
 }

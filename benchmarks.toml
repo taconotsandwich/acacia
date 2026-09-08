@@ -176,7 +176,7 @@ id = "scripting-cs-managed"
 owner = "scripting-cs"
 runner = "dotnet-bdn"
 project = "dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj"
-filter = "*FfiBoundaryBenchmarks*|*ManagedScriptDispatchBenchmarks*"
+filter = "*FfiBoundaryBenchmarks*|*ManagedScriptDispatchBenchmarks*|*UiCommandEncodingBenchmarks*"
 samples = ["core"]
 cases = [
   "scripting-cs.profiler.disabled-guard",
@@ -185,6 +185,11 @@ cases = [
   "scripting-cs.transform-phase.coalesce-4096",
   "scripting-cs.dispatch-update.1024",
   "scripting-cs.dispatch-update.8192",
+  "scripting-cs.ui-command.number",
+  "scripting-cs.ui-command.text",
+  "scripting-cs.ui-command.style",
+  "scripting-cs.ui-command.bindings16",
+  "scripting-cs.ui-command.collection100",
 ]
 
 [[targets]]
@@ -288,7 +293,7 @@ cases = [
 
 [[sets]]
 id = "all"
-expected_count = 121
+expected_count = 126
 sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build"]
 
 [[sets]]
@@ -308,7 +313,7 @@ targets = [
 
 [[sets]]
 id = "scripting-cs"
-expected_count = 6
+expected_count = 11
 targets = ["scripting-cs-managed"]
 
 [[sets]]

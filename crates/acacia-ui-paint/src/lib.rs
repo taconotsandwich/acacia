@@ -1,31 +1,67 @@
 pub mod authored_features;
 pub mod batch;
 pub mod batcher;
+pub mod clip;
+mod color;
+pub mod dynamic_source;
 pub mod feature;
 pub mod gpu_buffers;
+pub mod gradient;
 pub mod instance;
+pub mod layer;
 pub mod paint_list;
 pub mod painter;
 pub mod pipeline;
+pub mod renderer;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
+pub mod upload;
 
 pub use authored_features::register_authored_feature_constructors;
 pub use batch::{
-    BatchKind, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,
-    UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    BatchKind, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiDrawEntryId, UiDrawList,
+    UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 pub use batcher::build_draw_list;
+pub use clip::{ClipId, ClipShape, ClipTree};
+pub use color::srgb_to_linear;
+pub use dynamic_source::{
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePump, UiDynamicFramePumps,
+    UiDynamicFrameSink, UiDynamicImageSources, UiDynamicPlanarFrame, UiDynamicSourceFormat,
+    UiDynamicSourceId, UiDynamicSourceRefusal,
+};
 pub use feature::{
     UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,
     UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiWorldSpaceFeature,
 };
-pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers, UiSurfaceRgbaUpload};
+pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
+pub use gradient::{
+    GradientGeometry, GradientLine, GradientRampKey, GradientStop, NormalizedGradient,
+    NormalizedStop, UiGradientRamps, RAMP_WIDTH,
+};
 pub use instance::{
     UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
-    UiBackgroundSizeValue, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength,
-    UiRectInstance, UiShadowInstance, UiTextInstance,
+    UiBackgroundSizeValue, UiBlurAxis, UiCompositeUniform, UiGradientDrawInstance,
+    UiGradientGpuInstance, UiGradientQuad, UiImageDrawInstance, UiImageGpuInstance,
+    UiImageInstance, UiImageLength, UiImagePlacement, UiImageSampler, UiImageSource, UiObjectFit,
+    UiObjectImageLayout, UiRectInstance, UiShadowInstance, UiTextInstance, UI_GRADIENT_LINEAR,
+    UI_GRADIENT_RADIAL,
+};
+pub use layer::{
+    padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps,
+    ui_layer_view_end, UiColorTransform, UiFilterOp, UiFilterPass, UiLayerComposite, UiLayerEffect,
+    UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, COLOR_IDENTITY,
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;
 pub use pipeline::UiPipelineRes;
+pub use renderer::{
+    collect_ui_camera_viewports, current_ui_view_projection, ensure_ui_camera_viewports,
+    insert_ui_features, install_authored_feature_constructors, is_ui_camera_target,
+    register_ui_camera_target_validator, world_ui_raster_scale, UiCameraTargetValidator,
+    UiCameraViewport, UiViewProjection, UiViewSpace,
+};
+pub use upload::resolvers::{
+    ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers,
+};
+pub use upload::{register_ui_image_loader, ui_gpu_upload_system};

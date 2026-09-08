@@ -43,6 +43,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 acacia-storage = { path = "../acacia-storage" }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime"] }
 acacia-ui = { path = "../acacia-ui", default-features = false }
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-validation = { path = "../acacia-validation" }
 acacia-window = { path = "../acacia-window", default-features = false }
 base64.workspace = true

@@ -148,6 +148,9 @@ public static partial class PlayModeRuntime
         succeeded &= RunAdministrativeReset(NativeComponentCache.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(EntityFrameCache.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(TransformFrameCache.ResetForPlayExit);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+        succeeded &= RunAdministrativeReset(AudioEventDispatcher.ResetForPlayExit);
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
         succeeded &= RunAdministrativeReset(Input.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(InputCallbackDispatcher.ResetForPlayExit);

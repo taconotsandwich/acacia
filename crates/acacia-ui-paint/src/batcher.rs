@@ -1,14 +1,17 @@
 use crate::batch::{BatchKind, UiBatch, UiDrawList};
+use crate::instance::{UiImageSampler, UiImageSource};
 use crate::paint_list::PaintList;
 use crate::painter::UiPainter;
 
-/// Build a `UiDrawList` from a `PaintList` and the painter's current scissor state.
+/// Build a `UiDrawList` from a `PaintList` and the clip the painter is under.
 ///
-/// Sequential batching: all rect instances first, then all text instances.
-/// Batches break on scissor changes.
+/// Sequential batching: all rect instances first, then all text instances. The
+/// list carries the painter's clips so its batches can name the one they were
+/// emitted under.
 pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawList {
     let mut draw_list = UiDrawList::new();
-    let scissor = painter.current_scissor();
+    draw_list.clips = painter.clips().clone();
+    let clip = painter.current_clip();
 
     // Shadows rendered before rects so outset shadows appear behind elements
     if !paint_list.shadows.is_empty() {
@@ -16,8 +19,11 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             kind: BatchKind::Shadow,
             instance_start: 0,
             instance_count: paint_list.shadows.len() as u32,
-            scissor,
-            image_key: None,
+            clip,
+            image_source: None,
+            image_sampler: UiImageSampler::default(),
+            transform: None,
+            view_slot: 0,
         });
         draw_list
             .shadow_instances
@@ -29,8 +35,11 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             kind: BatchKind::Rect,
             instance_start: 0,
             instance_count: paint_list.rects.len() as u32,
-            scissor,
-            image_key: None,
+            clip,
+            image_source: None,
+            image_sampler: UiImageSampler::default(),
+            transform: None,
+            view_slot: 0,
         });
         draw_list
             .rect_instances
@@ -42,43 +51,57 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             kind: BatchKind::Text,
             instance_start: 0,
             instance_count: paint_list.text.len() as u32,
-            scissor,
-            image_key: None,
+            clip,
+            image_source: None,
+            image_sampler: UiImageSampler::default(),
+            transform: None,
+            view_slot: 0,
         });
         draw_list.text_instances.extend_from_slice(&paint_list.text);
     }
 
+    // An image batch is one bind group, and a bind group is a texture *and* a
+    // sampler, so a run breaks when either half changes.
     let mut image_start = 0u32;
-    let mut image_key: Option<&str> = None;
+    let mut binding: Option<(&UiImageSource, UiImageSampler)> = None;
     for image in &paint_list.images {
-        if image_key.is_none() {
-            image_key = Some(&image.key);
-        } else if image_key != Some(image.key.as_str()) {
-            let image_end = draw_list.image_instances.len() as u32;
-            draw_list.batches.push(UiBatch {
-                kind: BatchKind::Image,
-                instance_start: image_start,
-                instance_count: image_end - image_start,
-                scissor,
-                image_key: image_key.map(str::to_string),
-            });
-            image_start = image_end;
-            image_key = Some(&image.key);
+        let this = (&image.source, image.sampler);
+        match binding {
+            None => binding = Some(this),
+            Some(open) if open == this => {}
+            Some((source, sampler)) => {
+                let image_end = draw_list.image_instances.len() as u32;
+                draw_list.batches.push(UiBatch {
+                    kind: BatchKind::Image,
+                    instance_start: image_start,
+                    instance_count: image_end - image_start,
+                    clip,
+                    image_source: Some(source.clone()),
+                    image_sampler: sampler,
+                    transform: None,
+                    view_slot: 0,
+                });
+                image_start = image_end;
+                binding = Some(this);
+            }
         }
         draw_list.image_instances.push(crate::UiImageDrawInstance {
             instance: image.instance,
-            background: image.background,
+            placement: image.placement,
         });
     }
 
-    if let Some(key) = image_key {
+    if let Some((source, sampler)) = binding {
         let image_end = draw_list.image_instances.len() as u32;
         draw_list.batches.push(UiBatch {
             kind: BatchKind::Image,
             instance_start: image_start,
             instance_count: image_end - image_start,
-            scissor,
-            image_key: Some(key.to_string()),
+            clip,
+            image_source: Some(source.clone()),
+            image_sampler: sampler,
+            transform: None,
+            view_slot: 0,
         });
     }
 

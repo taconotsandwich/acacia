@@ -24,7 +24,7 @@ pub(super) fn load_coreclr_scripts(
     app: &mut App,
     scripts_dir: &std::path::Path,
 ) -> Result<(), String> {
-    let Some(runtime_config) = first_coreclr_runtime_config(scripts_dir) else {
+    let Some(runtime_config) = coreclr_runtime_config(scripts_dir)? else {
         return Ok(());
     };
     let Some(assembly_stem) = coreclr_runtime_config_stem(&runtime_config) else {
@@ -145,16 +145,38 @@ fn rollback_coreclr_load(world: &mut acacia_ecs::World, error: String) -> String
     }
 }
 
-pub(super) fn first_coreclr_runtime_config(
+pub(super) fn coreclr_runtime_config(
     scripts_dir: &std::path::Path,
-) -> Option<std::path::PathBuf> {
-    let mut files = super::collect_files(scripts_dir).ok()?;
-    files.sort();
-    files.into_iter().find(|path| {
-        path.file_name()
-            .and_then(|value| value.to_str())
-            .is_some_and(|value| value.ends_with(".runtimeconfig.json"))
-    })
+) -> Result<Option<std::path::PathBuf>, String> {
+    let files = match std::fs::read_dir(scripts_dir) {
+        Ok(files) => files,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(format!("failed to inspect managed scripts: {error}")),
+    };
+    let mut configs = Vec::new();
+    for entry in files {
+        let entry = entry.map_err(|error| format!("failed to inspect managed scripts: {error}"))?;
+        if entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| name.ends_with(".runtimeconfig.json"))
+        {
+            configs.push(entry.path());
+        }
+    }
+    configs.sort();
+    if configs.len() > 1 {
+        return Err(format!(
+            "ambiguous CoreCLR entry runtime configurations in {}: {}",
+            scripts_dir.display(),
+            configs
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    Ok(configs.pop())
 }
 
 pub(super) fn coreclr_runtime_config_stem(path: &std::path::Path) -> Option<String> {

@@ -1,4 +1,3 @@
-
 #[test]
 fn step5_link_android_stages_native_library() {
     let dir = tempfile::tempdir().unwrap();
@@ -34,7 +33,7 @@ enabled = []
     )
     .unwrap();
 
-    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir, None).unwrap();
     assert!(linked_dir.join("libacacia_runtime.so").exists());
     assert!(linked_dir.join("data/catalog.bin").exists());
     assert!(linked_dir.join("scripts/field_map.bin").exists());
@@ -70,7 +69,7 @@ enabled = []
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::write(runtime_dir.join("acacia-runtime"), "fake-runtime").unwrap();
 
-    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir, None).unwrap();
     assert!(linked_dir.join("testServer").exists());
     assert!(!linked_dir.join("test").exists());
     assert_eq!(
@@ -115,7 +114,7 @@ kind = "no-std"
     std::fs::write(data_dir.join("catalog.bin"), "catalog").unwrap();
     std::fs::write(scripts_dir.join("GameAssembly.dll"), "managed").unwrap();
 
-    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir, None).unwrap();
     let mut linked_files = walk_files(&linked_dir, WalkOptions::default())
         .unwrap()
         .into_iter()
@@ -165,16 +164,12 @@ target = "aarch64-unknown-none"
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::create_dir_all(data_dir.join("worlds")).unwrap();
     std::fs::write(runtime_dir.join("libacacia_host.a"), "staticlib").unwrap();
-    std::fs::write(
-        runtime_dir.join("acacia-runtime-linkcheck"),
-        "linkcheck",
-    )
-    .unwrap();
+    std::fs::write(runtime_dir.join("acacia-runtime-linkcheck"), "linkcheck").unwrap();
     std::fs::write(data_dir.join("worlds/main.bin"), "world").unwrap();
     std::fs::write(data_dir.join("runtime.bin"), "runtime-manifest").unwrap();
     std::fs::write(data_dir.join("catalog.bin"), "catalog").unwrap();
 
-    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir, None).unwrap();
     let mut linked_files = walk_files(&linked_dir, WalkOptions::default())
         .unwrap()
         .into_iter()
@@ -243,10 +238,10 @@ enabled = []
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let runtime = runtime_dir.join("acacia-runtime");
     std::fs::write(&runtime, "last-good-runtime").unwrap();
-    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir, None).unwrap();
     std::fs::remove_file(runtime).unwrap();
 
-    assert!(step_link(&ctx, &runtime_dir, &scripts_dir).is_err());
+    assert!(step_link(&ctx, &runtime_dir, &scripts_dir, None).is_err());
 
     assert_eq!(
         std::fs::read_to_string(linked_dir.join("testServer")).unwrap(),
@@ -280,7 +275,7 @@ enabled = []
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::write(runtime_dir.join("libacacia_runtime.a"), "fake-runtime").unwrap();
 
-    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir, None).unwrap();
     assert!(linked_dir.join("libacacia_runtime.a").exists());
 }
 
@@ -336,7 +331,31 @@ fn prune_drops_source_generator_artifacts_and_keeps_entry_assembly() {
     )
     .unwrap();
 
-    prune_non_runtime_script_artifacts(scripts_dir).unwrap();
+    for stem in ["Acacia.Engine", "CoreLibrary", "GameAssembly.Library"] {
+        for suffix in [".runtimeconfig.json", ".runtimeconfig.dev.json", ".dll"] {
+            std::fs::write(scripts_dir.join(format!("{stem}{suffix}")), "reference").unwrap();
+        }
+    }
+    std::fs::write(
+        scripts_dir.join("GameAssembly.runtimeconfig.dev.json"),
+        "entry",
+    )
+    .unwrap();
+
+    prune_non_runtime_script_artifacts(scripts_dir, Some("GameAssembly")).unwrap();
+
+    for stem in ["Acacia.Engine", "CoreLibrary", "GameAssembly.Library"] {
+        assert!(!scripts_dir
+            .join(format!("{stem}.runtimeconfig.json"))
+            .exists());
+        assert!(!scripts_dir
+            .join(format!("{stem}.runtimeconfig.dev.json"))
+            .exists());
+        assert!(scripts_dir.join(format!("{stem}.dll")).exists());
+    }
+    assert!(scripts_dir
+        .join("GameAssembly.runtimeconfig.dev.json")
+        .exists());
 
     assert!(!scripts_dir.join("Acacia.SourceGenerator.dll").exists());
     assert!(!scripts_dir.join("Acacia.SourceGenerator.pdb").exists());
@@ -367,11 +386,24 @@ fn prune_drops_source_generator_artifacts_and_keeps_entry_assembly() {
 }
 
 #[test]
+fn prune_rejects_a_missing_entry_configuration() {
+    let dir = tempfile::tempdir().unwrap();
+    let reference = dir.path().join("CoreLibrary.runtimeconfig.json");
+    std::fs::write(&reference, "reference").unwrap();
+
+    let error = prune_non_runtime_script_artifacts(dir.path(), Some("GameAssembly")).unwrap_err();
+    assert!(error
+        .to_string()
+        .contains("GameAssembly.runtimeconfig.json"));
+    assert!(reference.exists());
+}
+
+#[test]
 fn prune_rejects_an_unpaired_runtime_metadata_artifact() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("field_map.bin"), "field-map").unwrap();
 
-    let error = prune_non_runtime_script_artifacts(dir.path()).unwrap_err();
+    let error = prune_non_runtime_script_artifacts(dir.path(), None).unwrap_err();
     assert!(error
         .to_string()
         .contains("field_map.bin and behavior_manifest.json together"));

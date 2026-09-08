@@ -1,4 +1,4 @@
-use crate::AudioCommand;
+use crate::AudioState;
 use acacia_scripting_core::{FfiAudioSource, FfiEntity, StatusCode};
 
 use crate::ffi::FfiAudioPlayOptions;
@@ -10,7 +10,7 @@ use super::AudioSource3DDomain;
 use super::{
     audio_source_add, audio_source_clear_sound, audio_source_get, audio_source_has_sound,
     audio_source_play, audio_source_set, audio_source_set_sound, audio_source_stop_all,
-    send_to_all_source_voices,
+    update_all_source_voices,
 };
 
 #[cfg(feature = "dimension-3d")]
@@ -58,17 +58,26 @@ pub extern "C" fn acacia_audio_source3d_has_sound(entity: FfiEntity) -> u8 {
 #[cfg(feature = "dimension-3d")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_source3d_pause_all(entity: FfiEntity) -> StatusCode {
-    send_to_all_source_voices::<AudioSource3DDomain>(entity, |voice_id| AudioCommand::PauseVoice {
-        voice_id,
-    })
+    update_all_source_voices::<AudioSource3DDomain>(
+        entity,
+        |state| {
+            !matches!(
+                state,
+                crate::VoiceState::Paused | crate::VoiceState::Inactive
+            )
+        },
+        AudioState::pause,
+    )
 }
 
 #[cfg(feature = "dimension-3d")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_source3d_resume_all(entity: FfiEntity) -> StatusCode {
-    send_to_all_source_voices::<AudioSource3DDomain>(entity, |voice_id| AudioCommand::ResumeVoice {
-        voice_id,
-    })
+    update_all_source_voices::<AudioSource3DDomain>(
+        entity,
+        |state| state == crate::VoiceState::Paused,
+        AudioState::resume,
+    )
 }
 
 /// # Safety
@@ -146,17 +155,26 @@ pub extern "C" fn acacia_audio_source2d_has_sound(entity: FfiEntity) -> u8 {
 #[cfg(feature = "dimension-2d")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_source2d_pause_all(entity: FfiEntity) -> StatusCode {
-    send_to_all_source_voices::<AudioSource2DDomain>(entity, |voice_id| AudioCommand::PauseVoice {
-        voice_id,
-    })
+    update_all_source_voices::<AudioSource2DDomain>(
+        entity,
+        |state| {
+            !matches!(
+                state,
+                crate::VoiceState::Paused | crate::VoiceState::Inactive
+            )
+        },
+        AudioState::pause,
+    )
 }
 
 #[cfg(feature = "dimension-2d")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_source2d_resume_all(entity: FfiEntity) -> StatusCode {
-    send_to_all_source_voices::<AudioSource2DDomain>(entity, |voice_id| AudioCommand::ResumeVoice {
-        voice_id,
-    })
+    update_all_source_voices::<AudioSource2DDomain>(
+        entity,
+        |state| state == crate::VoiceState::Paused,
+        AudioState::resume,
+    )
 }
 
 /// # Safety

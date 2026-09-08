@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
+use std::task::{Poll, Waker};
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
 #[cfg(target_arch = "wasm32")]
@@ -29,16 +30,18 @@ use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorSta
 use acacia_input_core::provider::{PendingInputProviders, RawInputEvent};
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use acacia_input_core::raw::touch::MAX_FINGERS;
-use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{
-    CurrentRenderWindow, WindowCommand, WindowCommands, WindowDescriptor, WindowEventKind,
-    WindowEvents, WindowId as AcaciaWindowId, WindowMouseButton, WindowState, Windows,
-    PRIMARY_WINDOW_ID,
+    CurrentRenderWindow, WindowAccessibility, WindowCandidateArea, WindowClipboardOutcome,
+    WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor,
+    WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId,
+    WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowState,
+    WindowTextEvent, Windows, PRIMARY_WINDOW_ID,
 };
+use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};
 use winit::application::ApplicationHandler;
-use winit::dpi::PhysicalSize;
+use winit::dpi::{PhysicalPosition, PhysicalSize};
 // `LogicalSize` feeds desktop windows and the explicit fixed-size web policy.
 // Mobile lets the OS size the window to the device screen.
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
@@ -50,7 +53,9 @@ use winit::keyboard::PhysicalKey;
 use winit::platform::android::{activity::AndroidApp, EventLoopBuilderExtAndroid};
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys, WindowExtWebSys};
-use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId as WinitWindowId, WindowLevel};
+use winit::window::{
+    CursorGrabMode, CursorIcon, Fullscreen, Window, WindowId as WinitWindowId, WindowLevel,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum WinitError {
@@ -70,13 +75,25 @@ pub enum WinitError {
     Gpu(#[from] acacia_gpu::GpuError),
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug)]
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 enum AcaciaEvent {
     Redraw,
+    #[cfg(not(target_arch = "wasm32"))]
+    SurfaceReady(AcaciaWindowId),
+    /// A platform accessibility client woke up, or asked something of a window.
+    Accessibility(AccessKitEvent),
+}
+
+impl From<AccessKitEvent> for AcaciaEvent {
+    fn from(event: AccessKitEvent) -> Self {
+        Self::Accessibility(event)
+    }
 }
 
 mod frame_timing;
+mod surface_work;
+use surface_work::SurfaceWork;
 mod input;
 #[cfg(target_arch = "wasm32")]
 mod web;
@@ -89,7 +106,7 @@ use frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size};
 use frame_timing::{native_frame_due, native_frame_interval};
 pub use input::WinitInputProvider;
 #[cfg(any(not(target_arch = "wasm32"), test))]
-use input::{allocate_touch_slot, emit_touch_control_events, TouchKind};
+use input::{allocate_touch_slot, emit_touch_control_events, touch_window_events, TouchKind};
 use input::{is_text_input, keycode_to_control_name, SharedInputQueue, WinitInputQueue};
 #[cfg(target_arch = "wasm32")]
 use web::{set_web_runtime_error, sync_canvas_backing_metrics, WebFramePump, WebInputBridge};
@@ -199,11 +216,23 @@ struct AcaciaApp {
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
     native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
     surfaces: BTreeMap<AcaciaWindowId, Surface>,
+    surface_work: BTreeMap<AcaciaWindowId, SurfaceWork>,
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     event_proxy: EventLoopProxy<AcaciaEvent>,
     input_queue: SharedInputQueue,
     input_enabled: bool,
     window_command_scratch: Vec<WindowCommand>,
+    /// Reused buffer for the backend events drained into the window input
+    /// frames at each frame boundary.
+    window_event_scratch: Vec<AcaciaWindowEvent>,
+    /// Where each window last asked its platform candidate window to sit. The
+    /// standing request survives focus loss, which withdraws the candidate
+    /// window from the platform without forgetting where it belongs.
+    candidate_areas: BTreeMap<AcaciaWindowId, WindowCandidateArea>,
+    /// Each window's platform accessibility adapter. A window gets one before
+    /// it is first shown, which is the only moment AccessKit accepts it, and
+    /// only where the platform has an adapter to give.
+    accessibility: BTreeMap<AcaciaWindowId, accesskit_winit::Adapter>,
     #[cfg(not(target_arch = "wasm32"))]
     last_frame_start: Option<Instant>,
     /// Active when the `ACACIA_CAPTURE_*` env vars request a headless
@@ -232,6 +261,7 @@ struct AcaciaApp {
     web_frame_gate: Rc<Cell<bool>>,
 }
 
+include!("event_loop/accessibility.rs");
 include!("event_loop/app_state.rs");
 include!("event_loop/windows.rs");
 include!("event_loop/frame.rs");

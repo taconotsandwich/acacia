@@ -1,0 +1,17 @@
+[package]
+name = "acacia-ui-api"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+# W7: workspace-wide `server` feature gate. See
+# the design notes (ServerPlugins exclusion list).
+default = []
+server = []
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+serde = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }

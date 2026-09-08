@@ -2,7 +2,8 @@ use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_scripting_core::ffi::camera_2d::{
-    install_camera2d_projection_adapters, CameraProjectionError2D,
+    install_camera2d_fit_zoom_adapter, install_camera2d_projection_adapters,
+    CameraProjectionError2D,
 };
 use acacia_scripting_core::types::FfiVec2;
 use acacia_scripting_core::StatusCode;
@@ -10,18 +11,31 @@ use glam::Vec2;
 
 pub(super) fn install_projection_adapters() {
     install_camera2d_projection_adapters(camera2d_screen_to_world, camera2d_world_to_screen);
+    install_camera2d_fit_zoom_adapter(camera2d_fit_zoom);
 }
 
 fn camera2d_context(
     world: &World,
     entity: Entity,
 ) -> Result<(Camera2D, Vec2, ScreenSize, PixelsPerUnit), CameraProjectionError2D> {
-    let camera = world
+    let mut camera = world
         .get_component::<Camera2D>(entity)
         .map(|camera| *camera)
         .ok_or_else(|| {
             CameraProjectionError2D::new(StatusCode::ComponentNotFound, "entity has no Camera2D")
         })?;
+    if acacia_scripting_core::script_commands::is_deferred() {
+        if let Some(pending) = acacia_scripting_core::script_commands::overlay_get_camera_2d(entity)
+        {
+            camera.zoom = pending.zoom;
+            camera.viewport = [
+                pending.viewport_x,
+                pending.viewport_y,
+                pending.viewport_width,
+                pending.viewport_height,
+            ];
+        }
+    }
     let position = world
         .get_component::<GlobalTransform2D>(entity)
         .map(|transform| transform.position)
@@ -80,3 +94,20 @@ fn camera2d_world_to_screen(
         y: result.y,
     })
 }
+
+fn camera2d_fit_zoom(
+    world: &World,
+    entity: Entity,
+    world_size: FfiVec2,
+) -> Result<f32, CameraProjectionError2D> {
+    let (camera, _, screen, ppu) = camera2d_context(world, entity)?;
+    camera.fit_zoom(Vec2::new(world_size.x, world_size.y), &screen, &ppu)
+        .ok_or_else(|| CameraProjectionError2D::new(
+            StatusCode::InvalidArgument,
+            "Camera2D fitting requires positive finite world extents, pixel density and screen size",
+        ))
+}
+
+#[cfg(test)]
+#[path = "../tests/plugin/camera2d.rs"]
+mod tests;

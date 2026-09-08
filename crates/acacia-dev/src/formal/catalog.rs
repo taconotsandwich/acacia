@@ -96,6 +96,10 @@ const DOMAINS: &[DomainDefinition] = &[
         subject: "macOS graphical-session contracts",
     },
     DomainDefinition {
+        id: "video",
+        subject: "video playback contracts",
+    },
+    DomainDefinition {
         id: "viewport",
         subject: "viewport behavior contracts",
     },

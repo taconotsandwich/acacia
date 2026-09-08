@@ -8,6 +8,7 @@ const GENERATED_EXEMPTIONS: [&str; 5] = [
     "dotnet/Acacia/Engine/FfiTypes.g.cs",
     "dotnet/Acacia/Engine/NativeMethods.g.cs",
 ];
+const VENDORED_ROOT: &str = "third_party";
 
 // Files that predate the line-cap gate and still exceed it. Each entry freezes
 // the file at its exact current line count: growth and shrink both fail so the
@@ -172,9 +173,10 @@ fn is_source(path: &Path) -> bool {
 }
 
 fn is_exempt(path: &Path) -> bool {
-    GENERATED_EXEMPTIONS
-        .iter()
-        .any(|exemption| path == Path::new(exemption))
+    path.starts_with(VENDORED_ROOT)
+        || GENERATED_EXEMPTIONS
+            .iter()
+            .any(|exemption| path == Path::new(exemption))
 }
 
 fn line_count(contents: &str) -> usize {

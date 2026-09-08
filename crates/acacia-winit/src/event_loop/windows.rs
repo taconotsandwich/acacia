@@ -63,6 +63,17 @@ impl AcaciaApp {
             attrs = attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
         }
 
+        // AccessKit attaches to a window before it is first shown, and refuses
+        // one that is already visible, so a desktop window is created hidden
+        // and shown once its adapter exists.
+        #[cfg(all(
+            not(any(target_os = "ios", target_os = "android")),
+            not(target_arch = "wasm32")
+        ))]
+        {
+            attrs = attrs.with_visible(false);
+        }
+
         #[cfg(target_arch = "wasm32")]
         let attrs = attrs.with_canvas(self.canvas.clone()).with_append(false);
 
@@ -81,9 +92,28 @@ impl AcaciaApp {
             .or_else(|| window.canvas())
             .map(|canvas| sync_canvas_backing_metrics(&canvas, &config));
 
+        #[cfg(all(
+            not(any(target_os = "ios", target_os = "android")),
+            not(target_arch = "wasm32")
+        ))]
+        {
+            self.accessibility.insert(
+                id,
+                accesskit_winit::Adapter::with_event_loop_proxy(
+                    event_loop,
+                    &window,
+                    self.event_proxy.clone(),
+                ),
+            );
+            window.set_visible(true);
+        }
+
         window.set_cursor_visible(descriptor.cursor_visible);
         if let Err(error) = window.set_cursor_hittest(!descriptor.click_through) {
-            eprintln!("failed to set pointer hit testing for window {}: {error}", id.0);
+            eprintln!(
+                "failed to set pointer hit testing for window {}: {error}",
+                id.0
+            );
         }
         let grab = match descriptor.cursor_grab {
             CursorLockMode::None => CursorGrabMode::None,
@@ -175,6 +205,14 @@ impl AcaciaApp {
 
     fn remove_native_window(&mut self, id: AcaciaWindowId) {
         self.surfaces.remove(&id);
+        self.surface_work.remove(&id);
+        self.candidate_areas.remove(&id);
+        // A window that is gone takes its meaning with it, so the ids it used
+        // are not held against whatever window is opened next.
+        self.accessibility.remove(&id);
+        if let Some(accessibility) = self.app.world.get_resource_mut::<WindowAccessibility>() {
+            accessibility.forget(id);
+        }
         if let Some(window) = self.windows.remove(&id) {
             self.native_window_ids.remove(&window.id());
         }
@@ -184,6 +222,9 @@ impl AcaciaApp {
     fn remove_window_state(&mut self, id: AcaciaWindowId) {
         if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
             windows.remove(id);
+        }
+        if let Some(frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
+            frames.remove(id);
         }
         sync_application_focus(&mut self.app.world);
     }
@@ -238,9 +279,7 @@ impl AcaciaApp {
                 self.app
                     .world
                     .get_resource::<Windows>()
-                    .is_some_and(|windows| {
-                        windows.get(id).is_some_and(|state| state.transparent)
-                    }),
+                    .is_some_and(|windows| windows.get(id).is_some_and(|state| state.transparent)),
             );
             match Surface::new_with_usage(
                 &gpu,
@@ -325,5 +364,4 @@ impl AcaciaApp {
         );
         self.push_window_event(PRIMARY_WINDOW_ID, WindowEventKind::Minimized(false));
     }
-
 }

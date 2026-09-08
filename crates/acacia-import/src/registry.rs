@@ -2,9 +2,9 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     normalize_importer_extension, AssetRegistry, AssetRegistryError, ImportActionIdentity,
-    ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportResult,
-    ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterRequest, ImporterResponse,
-    ImporterSettings, RegistryEntry,
+    ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportProgressSink,
+    ImportResult, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterRequest,
+    ImporterResponse, ImporterSettings, RegistryEntry,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{
@@ -123,10 +123,11 @@ impl ImporterRegistry {
         importer_id: &str,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, ImportFailure> {
-        match self
-            .worker
-            .invoke(importer_id, ImporterRequest::Analyze(request.clone()))?
-        {
+        match self.worker.invoke(
+            importer_id,
+            ImporterRequest::Analyze(request.clone()),
+            &mut (),
+        )? {
             ImporterResponse::Analyzed(analysis) => Ok(analysis),
             _ => unreachable!("worker client validates importer response operations"),
         }
@@ -136,11 +137,13 @@ impl ImporterRegistry {
         &self,
         importer_id: &str,
         request: &ImportExecuteRequest,
+        progress: &mut dyn ImportProgressSink,
     ) -> Result<ImportResult, ImportFailure> {
-        match self
-            .worker
-            .invoke(importer_id, ImporterRequest::Execute(request.clone()))?
-        {
+        match self.worker.invoke(
+            importer_id,
+            ImporterRequest::Execute(request.clone()),
+            progress,
+        )? {
             ImporterResponse::Executed(result) => Ok(result),
             _ => unreachable!("worker client validates importer response operations"),
         }

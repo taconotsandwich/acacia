@@ -1,0 +1,324 @@
+use crate::animation::sample;
+use crate::parse_stylesheet;
+use crate::property::{Color, LengthPercentageAuto, StepPosition, Steps};
+
+use super::*;
+
+/// The first `@keyframes` rule `css` declares.
+///
+/// The rules are read by the same parser an authored sheet goes through, so
+/// what these tests compile is what an author would have written.
+fn rule(css: &str) -> KeyframesRule {
+    let sheet = parse_stylesheet(css).expect("the sheet parses");
+    sheet
+        .keyframes
+        .into_iter()
+        .next()
+        .expect("the sheet declares a keyframes rule")
+}
+
+/// A one-second linear run of `name`, which is the timing every test that is
+/// not about timing uses.
+fn once(name: &str) -> Animation<'_> {
+    Animation {
+        name: Some(name),
+        duration_secs: 1.0,
+        delay_secs: 0.0,
+        iteration_count: IterationCount::Finite(1.0),
+        direction: PlaybackDirection::Normal,
+        fill: FillMode::None,
+        play_state: PlayState::Running,
+        timing_function: TimingFunction::Linear,
+    }
+}
+
+/// The identifier of one canonical longhand, by CSS name.
+fn animated(css_name: &str) -> UiPropertyId {
+    registry::longhand_id(css_name).expect("test names a canonical longhand")
+}
+
+/// The track `timeline` moves `css_name` through.
+fn track<'a>(timeline: &'a Timeline, css_name: &str) -> &'a Track {
+    let property = animated(css_name);
+    timeline
+        .tracks
+        .iter()
+        .find(|track| track.property() == property)
+        .unwrap_or_else(|| panic!("nothing moves {css_name}"))
+}
+
+/// The keys of `css_name`'s track, as the offsets and numbers they hold.
+fn floats(timeline: &Timeline, css_name: &str) -> Vec<(f32, f32)> {
+    track(timeline, css_name)
+        .keys()
+        .iter()
+        .map(|key| match key.value {
+            AnimatableValue::Float(value) => (key.offset, value),
+            other => panic!("{css_name} moves through {other:?}"),
+        })
+        .collect()
+}
+
+/// The longhands `timeline` moves, by CSS name and in registry order.
+fn moved(timeline: &Timeline) -> Vec<&'static str> {
+    timeline
+        .tracks
+        .iter()
+        .filter_map(|track| registry::longhand_css_name(track.property()))
+        .collect()
+}
+
+/// `rule` compiled for an element whose style is `base`, run once and linearly.
+fn compiled(css: &str, base: &ComputedStyle) -> Timeline {
+    let rule = rule(css);
+    compile(&rule, &once(&rule.name), base, &units::Context::default())
+}
+
+#[test]
+fn a_rule_moves_one_track_per_longhand_its_blocks_declare() {
+    let timeline = compiled(
+        "@keyframes fade { from { opacity: 0; } to { opacity: 1; } }",
+        &ComputedStyle::default(),
+    );
+    assert_eq!(moved(&timeline), ["opacity"]);
+    assert_eq!(floats(&timeline, "opacity"), [(0.0, 0.0), (1.0, 1.0)]);
+}
+
+#[test]
+fn a_block_written_at_several_offsets_says_the_same_thing_at_each() {
+    let timeline = compiled(
+        "@keyframes pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }",
+        &ComputedStyle::default(),
+    );
+    assert_eq!(
+        floats(&timeline, "opacity"),
+        [(0.0, 0.25), (0.5, 1.0), (1.0, 0.25)]
+    );
+}
+
+#[test]
+fn a_property_first_written_part_way_through_starts_from_the_underlying_value() {
+    let mut base = ComputedStyle::default();
+    base.opacity = 0.2;
+    let timeline = compiled("@keyframes half { 50% { opacity: 0.5; } }", &base);
+    assert_eq!(
+        floats(&timeline, "opacity"),
+        [(0.0, 0.2), (0.5, 0.5), (1.0, 0.2)],
+        "both ends CSS supplies hold the value the cascade already gave"
+    );
+}
+
+#[test]
+fn a_property_the_cascade_cannot_hand_over_gets_no_ends_supplied() {
+    let base = ComputedStyle::default();
+    assert_eq!(
+        base.width,
+        LengthPercentageAuto::Auto,
+        "the underlying width is one no animation can move"
+    );
+    let timeline = compiled("@keyframes wide { 50% { width: 40px; } }", &base);
+    assert_eq!(
+        floats(&timeline, "width"),
+        [(0.5, 40.0)],
+        "a track whose ends have nothing to hold holds its one key throughout"
+    );
+}
+
+#[test]
+fn a_keyframe_value_is_worth_what_it_would_have_been_on_the_element() {
+    let mut base = ComputedStyle::default();
+    base.width = LengthPercentageAuto::Px(10.0);
+    let rule = rule("@keyframes grow { to { width: 10em; } }");
+    let context = units::Context {
+        font_size: 20.0,
+        ..units::Context::default()
+    };
+    let timeline = compile(&rule, &once(&rule.name), &base, &context);
+    assert_eq!(
+        floats(&timeline, "width"),
+        [(0.0, 10.0), (1.0, 200.0)],
+        "`em` in a keyframe is the element's own font size"
+    );
+}
+
+#[test]
+fn a_key_may_pace_the_movement_that_leaves_it() {
+    let timeline = compiled(
+        "@keyframes fade {
+            from { opacity: 0; animation-timing-function: steps(2); }
+            to { opacity: 1; }
+        }",
+        &ComputedStyle::default(),
+    );
+    let keys = track(&timeline, "opacity").keys();
+    assert_eq!(
+        keys[0].timing,
+        Some(TimingFunction::Steps(Steps {
+            count: 2,
+            position: StepPosition::JumpEnd,
+        }))
+    );
+    assert_eq!(
+        keys[1].timing, None,
+        "a key that states no pacing takes the animation's"
+    );
+    assert_eq!(
+        moved(&timeline),
+        ["opacity"],
+        "the pacing is not itself something the animation moves"
+    );
+}
+
+#[test]
+fn a_longhand_that_does_not_interpolate_is_not_a_track() {
+    let timeline = compiled(
+        "@keyframes shifty {
+            from { display: block; opacity: 0; }
+            to { display: flex; opacity: 1; }
+        }",
+        &ComputedStyle::default(),
+    );
+    assert_eq!(
+        moved(&timeline),
+        ["opacity"],
+        "what does not interpolate is left to the cascade"
+    );
+}
+
+#[test]
+fn a_block_that_writes_one_longhand_twice_has_one_key_for_it() {
+    let timeline = compiled(
+        "@keyframes fade { from { opacity: 0; opacity: 0.25; } to { opacity: 1; } }",
+        &ComputedStyle::default(),
+    );
+    assert_eq!(
+        floats(&timeline, "opacity"),
+        [(0.0, 0.25), (1.0, 1.0)],
+        "one key, holding what the block last said"
+    );
+}
+
+#[test]
+fn a_block_may_move_several_longhands_at_once() {
+    let timeline = compiled(
+        "@keyframes flash {
+            from { opacity: 0; background-color: rgb(0, 0, 0); }
+            to { opacity: 1; background-color: rgb(255, 255, 255); }
+        }",
+        &ComputedStyle::default(),
+    );
+    assert_eq!(moved(&timeline), ["background-color", "opacity"]);
+    assert_eq!(
+        track(&timeline, "background-color").keys()[1].value,
+        AnimatableValue::Color(Color {
+            r: 1.0,
+            g: 1.0,
+            b: 1.0,
+            a: 1.0,
+        })
+    );
+}
+
+#[test]
+fn the_timing_the_element_declares_is_the_timeline_it_gets() {
+    let rule = rule("@keyframes fade { from { opacity: 0; } to { opacity: 1; } }");
+    let animation = Animation {
+        name: Some("fade"),
+        duration_secs: 2.0,
+        delay_secs: 0.5,
+        iteration_count: IterationCount::Infinite,
+        direction: PlaybackDirection::AlternateReverse,
+        fill: FillMode::Both,
+        play_state: PlayState::Paused,
+        timing_function: TimingFunction::Linear,
+    };
+    let timeline = compile(
+        &rule,
+        &animation,
+        &ComputedStyle::default(),
+        &units::Context::default(),
+    );
+    assert_eq!(timeline.duration_secs, 2.0);
+    assert_eq!(timeline.delay_secs, 0.5);
+    assert_eq!(timeline.iteration_count, IterationCount::Infinite);
+    assert_eq!(timeline.direction, PlaybackDirection::AlternateReverse);
+    assert_eq!(timeline.fill, FillMode::Both);
+    assert_eq!(timeline.timing, TimingFunction::Linear);
+}
+
+#[test]
+fn what_a_compiled_rule_writes_is_read_by_the_one_sampler() {
+    let mut base = ComputedStyle::default();
+    base.opacity = 0.25;
+    let timeline = compiled("@keyframes half { 50% { opacity: 0.75; } }", &base);
+    let mut style = base.clone();
+    for (segment, elapsed_secs) in timeline.segments_at(0.25) {
+        sample(&mut style, &segment, elapsed_secs);
+    }
+    assert_eq!(
+        style.opacity, 0.5,
+        "half way to the only key the rule was written at"
+    );
+}
+
+// -----------------------------------------------------------------------
+// The eight lists an element declares
+// -----------------------------------------------------------------------
+
+#[test]
+fn an_element_that_names_nothing_runs_nothing() {
+    let mut style = ComputedStyle::default();
+    style.animation_duration = vec![2.0];
+    assert!(
+        animations(&style).all(|declared| declared.name.is_none()),
+        "a duration is not an animation"
+    );
+}
+
+#[test]
+fn the_lists_pair_up_by_index_and_the_short_ones_cycle() {
+    let mut style = ComputedStyle::default();
+    style.animation_name = vec![Some("a".to_owned()), Some("b".to_owned()), None];
+    style.animation_duration = vec![1.0, 2.0];
+    style.animation_delay = vec![0.5];
+    style.animation_direction = vec![PlaybackDirection::Reverse];
+    let declared: Vec<Animation<'_>> = animations(&style).collect();
+    assert_eq!(
+        declared.len(),
+        3,
+        "`animation-name` says how many there are"
+    );
+    assert_eq!(
+        declared.iter().map(|a| a.name).collect::<Vec<_>>(),
+        [Some("a"), Some("b"), None],
+        "`none` is an entry, so what follows it keeps its place"
+    );
+    assert_eq!(
+        declared
+            .iter()
+            .map(|a| (a.duration_secs, a.delay_secs))
+            .collect::<Vec<_>>(),
+        [(1.0, 0.5), (2.0, 0.5), (1.0, 0.5)],
+        "a list runs out and starts again"
+    );
+    assert!(declared
+        .iter()
+        .all(|a| a.direction == PlaybackDirection::Reverse));
+    assert!(
+        declared.iter().all(|a| a.fill == FillMode::None
+            && a.play_state == PlayState::Running
+            && a.iteration_count == IterationCount::Finite(1.0)),
+        "a list nothing was written to is the one CSS starts it at"
+    );
+}
+
+#[test]
+fn an_empty_list_is_worth_the_value_css_starts_it_at() {
+    let mut style = ComputedStyle::default();
+    style.animation_name = vec![Some("a".to_owned())];
+    style.animation_duration = Vec::new();
+    style.animation_timing_function = Vec::new();
+    let declared: Vec<Animation<'_>> = animations(&style).collect();
+    assert_eq!(declared[0].duration_secs, 0.0);
+    assert_eq!(declared[0].timing_function, TimingFunction::Ease);
+}

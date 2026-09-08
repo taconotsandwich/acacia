@@ -1,0 +1,164 @@
+<html>
+<head>
+<style>{{stylesheet}}</style>
+<ui-template name="group">
+<section class="graph-group" data-item-key="$key" data-acacia-id="item">
+<span data-bind-text="$item.label">
+</span>
+<div class="graph-telemetry" data-bind-visible="$item.telemetry_visible">
+<span class="graph-status-dot" data-acacia-id="status-dot">
+</span>
+<span data-bind-text="$item.status">
+</span>
+<span class="graph-progress" data-bind-visible="$item.progress_visible">
+<span data-acacia-id="progress-fill">
+</span>
+</span>
+<span class="graph-activity" data-acacia-id="activity" data-bind-visible="$item.activity_visible">
+</span>
+<span class="graph-value-preview" data-bind-text="$item.telemetry_value" data-bind-visible="$item.value_visible">
+</span>
+<span class="graph-diagnostic" data-bind-text="$item.diagnostic" data-bind-visible="$item.diagnostic_visible">
+</span>
+</div>
+</section>
+</ui-template>
+<ui-template name="edge">
+<div class="graph-edge" data-item-key="$key" data-acacia-id="item">
+<span class="graph-wire-segment horizontal" data-acacia-id="wire-a">
+</span>
+<span class="graph-wire-segment vertical" data-acacia-id="wire-b">
+</span>
+<span class="graph-wire-segment horizontal" data-acacia-id="wire-c">
+</span>
+<div class="graph-telemetry" data-bind-visible="$item.telemetry_visible">
+<span class="graph-status-dot" data-acacia-id="status-dot">
+</span>
+<span data-bind-text="$item.status">
+</span>
+<span class="graph-progress" data-bind-visible="$item.progress_visible">
+<span data-acacia-id="progress-fill">
+</span>
+</span>
+<span class="graph-activity" data-acacia-id="activity" data-bind-visible="$item.activity_visible">
+</span>
+<span class="graph-value-preview" data-bind-text="$item.telemetry_value" data-bind-visible="$item.value_visible">
+</span>
+<span class="graph-diagnostic" data-bind-text="$item.diagnostic" data-bind-visible="$item.diagnostic_visible">
+</span>
+</div>
+</div>
+</ui-template>
+<ui-template name="note">
+<aside class="graph-note" data-item-key="$key" data-acacia-id="item">
+<strong data-bind-text="$item.label">
+</strong>
+<p data-bind-text="$item.body">
+</p>
+<div class="graph-telemetry" data-bind-visible="$item.telemetry_visible">
+<span class="graph-status-dot" data-acacia-id="status-dot">
+</span>
+<span data-bind-text="$item.status">
+</span>
+<span class="graph-progress" data-bind-visible="$item.progress_visible">
+<span data-acacia-id="progress-fill">
+</span>
+</span>
+<span class="graph-activity" data-acacia-id="activity" data-bind-visible="$item.activity_visible">
+</span>
+<span class="graph-value-preview" data-bind-text="$item.telemetry_value" data-bind-visible="$item.value_visible">
+</span>
+<span class="graph-diagnostic" data-bind-text="$item.diagnostic" data-bind-visible="$item.diagnostic_visible">
+</span>
+</div>
+</aside>
+</ui-template>
+<ui-template name="element">
+<div class="graph-element-frame" data-item-key="$key" data-acacia-id="item">
+<article class="graph-node" data-acacia-id="node" data-bind-visible="$item.node_visible">
+<header class="graph-node-header" data-acacia-id="header">
+<strong data-acacia-id="label" data-bind-text="$item.label">
+</strong>
+<span class="graph-node-category" data-bind-text="$item.category">
+</span>
+</header>
+<p class="graph-node-summary" data-bind-text="$item.body">
+</p>
+</article>
+<button class="graph-port" data-acacia-id="port" data-bind-class="$item.port_classes" data-bind-visible="$item.port_visible">
+<span class="graph-port-dot">
+</span>
+<span data-bind-text="$item.label">
+</span>
+<span class="graph-preview" data-bind-text="$item.preview">
+</span>
+</button>
+<div class="graph-telemetry" data-bind-visible="$item.telemetry_visible">
+<span class="graph-status-dot" data-acacia-id="status-dot">
+</span>
+<span data-bind-text="$item.status">
+</span>
+<span class="graph-progress" data-bind-visible="$item.progress_visible">
+<span data-acacia-id="progress-fill">
+</span>
+</span>
+<span class="graph-activity" data-acacia-id="activity" data-bind-visible="$item.activity_visible">
+</span>
+<span class="graph-value-preview" data-bind-text="$item.telemetry_value" data-bind-visible="$item.value_visible">
+</span>
+<span class="graph-diagnostic" data-bind-text="$item.diagnostic" data-bind-visible="$item.diagnostic_visible">
+</span>
+</div>
+</div>
+</ui-template>
+<ui-template name="variable">
+<button class="graph-variable" data-item-key="$key" data-acacia-id="item">
+<span data-bind-text="$item.label">
+</span>
+<span class="graph-preview" data-bind-text="$item.preview">
+</span>
+<div class="graph-telemetry" data-bind-visible="$item.telemetry_visible">
+<span class="graph-status-dot" data-acacia-id="status-dot">
+</span>
+<span data-bind-text="$item.status">
+</span>
+<span class="graph-progress" data-bind-visible="$item.progress_visible">
+<span data-acacia-id="progress-fill">
+</span>
+</span>
+<span class="graph-activity" data-acacia-id="activity" data-bind-visible="$item.activity_visible">
+</span>
+<span class="graph-value-preview" data-bind-text="$item.telemetry_value" data-bind-visible="$item.value_visible">
+</span>
+<span class="graph-diagnostic" data-bind-text="$item.diagnostic" data-bind-visible="$item.diagnostic_visible">
+</span>
+</div>
+</button>
+</ui-template>
+</head>
+<body>
+<main class="acacia-graph-view" data-acacia-id="surface" data-graph-surface="true">
+<section class="graph-board" data-graph-surface="true">
+<div class="graph-layer" data-acacia-id="groups" data-items="groups" data-item-template="group">
+</div>
+<div class="graph-layer" data-acacia-id="edges" data-items="edges" data-item-template="edge">
+</div>
+<div class="graph-layer" data-acacia-id="notes" data-items="notes" data-item-template="note">
+</div>
+<div class="graph-layer" data-acacia-id="elements" data-items="elements" data-item-template="element">
+</div>
+<aside class="graph-variables" data-acacia-id="variables-panel">
+<strong>Variables</strong>
+<div data-acacia-id="variables" data-items="variables" data-item-template="variable">
+</div>
+</aside>
+</section>
+<header class="graph-topbar">
+<strong class="graph-title" data-acacia-id="title">Loading graph</strong>
+<span class="graph-domain" data-acacia-id="domain">
+</span>
+<span class="graph-view-readonly">Runtime view</span>
+</header>
+</main>
+</body>
+</html>

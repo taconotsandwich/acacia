@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn scans_large_fixture_and_preserves_anchors() {
-    parse_ui_document(HUD).expect("hud fixture is a valid authoring document");
+    check(HUD).expect("hud fixture is a valid authoring document");
     let edited = set_attribute(HUD, "health-label", "class", "label bright").unwrap();
     assert!(edited.starts_with("<!doctype html>"));
     assert!(edited.contains("/* keep this comment verbatim */"));
@@ -64,7 +64,7 @@ fn randomized_op_sequence_round_trips() {
         };
 
         if let Ok(next) = next {
-            parse_ui_document(&next).expect("every accepted splice reparses");
+            check(&next).expect("every accepted splice still compiles");
             let mut seen = std::collections::HashSet::new();
             for id in document_ids(&next) {
                 assert!(seen.insert(id.clone()), "ids stay unique after {id}");
@@ -81,5 +81,5 @@ fn randomized_op_sequence_round_trips() {
         applied > 40,
         "expected many accepted splices, got {applied}"
     );
-    parse_ui_document(&state).expect("final document is valid");
+    check(&state).expect("final document is valid");
 }

@@ -11,9 +11,8 @@ default = []
 authoring = [
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
-    "acacia-input/authoring",
     "acacia-node/authoring",
-    "acacia-render/authoring",
+    "acacia-ui-paint/authoring",
 ]
 dimension-2d = [
     "acacia-ecs/dimension-2d",
@@ -28,28 +27,21 @@ dimension-3d = [
 server = []
 
 [dependencies]
+serde = { workspace = true }
+postcard = { workspace = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
-# default-features = false: loose-image codecs are a graph-level choice made
-# at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs).
-acacia-image = { path = "../acacia-image", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-render = { path = "../acacia-render" }
-acacia-gpu = { path = "../acacia-gpu", default-features = false }
-acacia-shader = { path = "../acacia-shader" }
+acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
-# default-features = false keeps the gilrs choice at the game-compile
-# boundary (acacia-runtime's `gamepad` forward); acacia-ui itself only needs
-# the core input types.
-acacia-input = { path = "../acacia-input", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-window = { path = "../acacia-window" }
 glam = { workspace = true }
@@ -58,5 +50,15 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-input = { path = "../acacia-input", default-features = false, features = ["action-maps"] }
+serde.workspace = true
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
+# Tests author documents the way a project does — as HTML and CSS the compiler
+# turns into the bytes the runtime mounts. The compiler is a build-time crate:
+# the runtime never depends on it.
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+# The diagnostic a canvas gets when its document will not load is asserted
+# through a capture layer, not read off a log by eye.
+tracing-subscriber.workspace = true

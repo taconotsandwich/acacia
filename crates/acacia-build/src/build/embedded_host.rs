@@ -142,7 +142,8 @@ pub(super) fn compile_embedded_host_runtime(
     };
     let uses_host_default_layout =
         cargo_uses_host_default_layout(true, ctx.profile, &ctx.manifest.build.release);
-    let host_target_dir = host_dir.join("target");
+    let host_target_dir =
+        super::runtime_cache::engine_source_cache(&host_dir.join("target"), &workspace_root())?;
     let EmbeddedHostCargoLayout {
         cargo_artifact_dir,
         target_args,
@@ -198,6 +199,7 @@ pub(super) fn compile_embedded_host_runtime(
         apply_release_rustflags(
             &ctx.manifest.build.release,
             &ctx.resolved_target,
+            ctx.manifest.build.features.audio_web_worklet,
             &mut command,
         );
     }

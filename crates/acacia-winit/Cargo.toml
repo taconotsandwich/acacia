@@ -21,6 +21,11 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-input-core = { path = "../acacia-input-core", default-features = false }
 acacia-render = { path = "../acacia-render" }
 winit = { workspace = true, default-features = false, features = ["rwh_06"] }
+# Platform accessibility. AccessKit's winit adapter is what carries a window's
+# published tree to the screen reader of whatever platform this build runs on;
+# on a platform it has no adapter for it compiles to nothing.
+accesskit = "=0.24.1"
+accesskit_winit = { version = "=0.33.1", default-features = false, features = ["rwh_06"] }
 thiserror.workspace = true
 tracing.workspace = true
 
@@ -35,6 +40,10 @@ winit = { workspace = true, default-features = false, features = ["android-nativ
 
 [target.'cfg(target_os = "linux")'.dependencies]
 winit = { workspace = true, default-features = false, features = ["rwh_06", "wayland", "wayland-dlopen", "wayland-csd-adwaita", "x11"] }
+# AT-SPI is the Linux accessibility bus; async-io is the executor its adapter
+# runs its bus tasks on, and the crate refuses to build without one of the two
+# it offers.
+accesskit_winit = { version = "=0.33.1", default-features = false, features = ["rwh_06", "accesskit_unix", "async-io"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true
@@ -48,7 +57,12 @@ web-sys = { workspace = true, features = [
     "HtmlElement",
     "KeyboardEvent",
     "PointerEvent",
+    "Performance",
     "Window",
 ] }
 
 [dev-dependencies]
+
+[[test]]
+name = "native_lifecycle"
+harness = false

@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_rhi::{
-    table::Table, ObjectKind, RhiResult, SharedSurfaceTarget, SurfaceFrameHandle, SurfaceHandle,
-    TextureFormat, TextureHandle,
+    table::Table, ObjectKind, RhiResult, SharedSurfaceTarget, SubmissionId, SurfaceFrameHandle,
+    SurfaceHandle, TextureFormat, TextureHandle,
 };
 use ash::vk;
 
@@ -31,16 +31,30 @@ pub(super) struct ConfiguredSurface {
 pub(super) struct FrameSynchronization {
     pub image_available: vk::Semaphore,
     pub rendering_finished: vk::Semaphore,
-    pub completion_fence: vk::Fence,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SurfaceFrameSynchronization {
     pub image_available: vk::Semaphore,
     pub rendering_finished: vk::Semaphore,
-    pub completion_fence: vk::Fence,
     pub texture: TextureHandle,
     pub required_final_layout: vk::ImageLayout,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum FrameSubmissionState {
+    Acquired,
+    Rendering(SubmissionId),
+    Ready(SubmissionId),
+}
+
+impl FrameSubmissionState {
+    pub fn last_submission(self) -> Option<SubmissionId> {
+        match self {
+            Self::Acquired => None,
+            Self::Rendering(id) | Self::Ready(id) => Some(id),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -50,6 +64,7 @@ pub(super) struct NativeSurfaceFrame {
     pub image_index: u32,
     pub swapchain: vk::SwapchainKHR,
     pub synchronization: SurfaceFrameSynchronization,
+    pub submission: FrameSubmissionState,
 }
 
 pub(crate) struct SurfaceFrameTable {
@@ -75,20 +90,16 @@ impl SurfaceFrameTable {
         lock(&self.values).remove(token)
     }
 
+    pub(super) fn submitted(&self, token: SurfaceFrameHandle, submission: FrameSubmissionState) {
+        lock(&self.values)
+            .get_mut(token)
+            .expect("the serialized API gate retains every prepared frame")
+            .submission = submission;
+    }
+
     pub(super) fn any_for_surface(&self, surface: SurfaceHandle) -> bool {
         lock(&self.values).any(|frame| frame.surface == surface)
     }
-}
-
-// Returns the synchronization a submission containing this frame must consume. No submission
-// path consumes it yet, so presentation is incomplete until submission waits on
-// `image_available`, signals `rendering_finished`, and resets then signals `completion_fence`.
-#[allow(dead_code)]
-pub(crate) fn surface_frame_synchronization(
-    frames: &SurfaceFrameTable,
-    token: SurfaceFrameHandle,
-) -> RhiResult<SurfaceFrameSynchronization> {
-    Ok(frames.get(token)?.synchronization)
 }
 
 impl Drop for ConfiguredSurface {
@@ -103,9 +114,6 @@ impl Drop for ConfiguredSurface {
                 self.owner
                     .raw()
                     .destroy_semaphore(synchronization.rendering_finished, None);
-                self.owner
-                    .raw()
-                    .destroy_fence(synchronization.completion_fence, None);
             }
         }
         let loader =
@@ -128,7 +136,3 @@ impl Drop for NativeSurface {
         unsafe { loader.destroy_surface(self.value, None) };
     }
 }
-
-#[cfg(test)]
-#[path = "../tests/vulkan/surface_types/mod.rs"]
-mod tests;

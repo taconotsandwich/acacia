@@ -1,0 +1,73 @@
+use super::*;
+
+pub(super) fn keyboard(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionStream>,
+    canvas: acacia_core::Entity,
+    keyboard: &frame::KeyboardFrame,
+) {
+    let Some(node) = state
+        .focused_node
+        .filter(|&node| !is_within_disabled_control(state.view(), node))
+    else {
+        return;
+    };
+    match control_kind(state.view(), node) {
+        Some(ControlKind::Tab) => {
+            let Some(owner) = controls::panels::tabs_owner(state.view(), node) else {
+                return;
+            };
+            let members = controls::panels::tabs(state.view(), owner)
+                .into_iter()
+                .filter(|&tab| focus::is_focusable(state.view(), tab))
+                .collect::<Vec<_>>();
+            let target = match keyboard.slider_step {
+                Some(StepOp::Home) => members.first().copied(),
+                Some(StepOp::End) => members.last().copied(),
+                _ => None,
+            };
+            let Some(target) = target else {
+                return;
+            };
+            if let Some(previous) = seat_focus(state, Some(target), UiFocusModality::Keyboard) {
+                push_focus_change(
+                    stream.as_deref_mut(),
+                    canvas,
+                    state.target_window,
+                    keyboard.modifiers,
+                    previous.map(|node| UiActionSource::new(state, node)),
+                    Some(UiActionSource::new(state, target)),
+                );
+            }
+            publish::invoke(
+                state,
+                stream,
+                canvas,
+                state.target_window,
+                keyboard.modifiers,
+                target,
+            );
+        }
+        Some(ControlKind::FoldoutHeader) => {
+            let Some(owner) = controls::panels::foldout_owner(state.view(), node) else {
+                return;
+            };
+            let desired = match keyboard.navigation {
+                Some(acacia_ui_api::UiFocusDirection::Left) => false,
+                Some(acacia_ui_api::UiFocusDirection::Right) => true,
+                _ => return,
+            };
+            if controls::panels::expanded(state.view(), owner) != desired {
+                publish::invoke(
+                    state,
+                    stream,
+                    canvas,
+                    state.target_window,
+                    keyboard.modifiers,
+                    node,
+                );
+            }
+        }
+        _ => {}
+    }
+}

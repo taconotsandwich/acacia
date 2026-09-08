@@ -12,18 +12,59 @@
 /// buffer".
 pub const FFI_ERROR_BOOL: u8 = 255;
 
+pub(crate) fn status_from_audio_error(
+    error: crate::AudioError,
+) -> acacia_scripting_core::StatusCode {
+    use acacia_scripting_core::error_buffer::set_last_error;
+    use acacia_scripting_core::StatusCode;
+
+    let status = match &error {
+        crate::AudioError::CommandQueueFull | crate::AudioError::NoVoiceSlot => {
+            StatusCode::PoolFull
+        }
+        crate::AudioError::Io(_)
+        | crate::AudioError::UnsupportedFormat(_)
+        | crate::AudioError::Decode(_)
+        | crate::AudioError::SeekOutOfRange { .. }
+        | crate::AudioError::InvalidBus(_)
+        | crate::AudioError::InvalidEvent(_)
+        | crate::AudioError::InvalidClipMetadata
+        | crate::AudioError::TooManyChannels { .. }
+        | crate::AudioError::SampleRateRatioExceeded { .. }
+        | crate::AudioError::InvalidParameter { .. } => StatusCode::InvalidArgument,
+    };
+    set_last_error(&error.to_string());
+    status
+}
+
+mod routing;
+pub use routing::*;
+mod status;
+pub use status::*;
+mod effects;
+pub use effects::*;
+mod clock;
+mod event;
+pub use event::*;
+mod notices;
+pub use notices::*;
+mod snapshots;
+pub use snapshots::*;
+mod discovery;
+mod spatial;
+mod value;
+pub use clock::*;
+pub use discovery::*;
+pub use spatial::{acacia_audio_voice_set_cone, acacia_audio_voice_set_occlusion};
+
 mod options;
+pub(crate) use options::resolve_play_options;
 pub use options::FfiAudioPlayOptions;
-pub(crate) use options::{resolve_play_options, ResolvedAudioPlayOptions};
 
 mod clip;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) use clip::resolve_audio_clip_asset;
-pub(crate) use clip::{resolve_audio_clip_handle, ResolvedAudioClip};
-pub use clip::{StreamingDecodeMode, STREAMING_DECODE_MODE};
-
-mod voice_alloc;
-pub(crate) use voice_alloc::play_resolved_voice;
+pub(crate) use clip::resolve_audio_clip_handle;
 
 mod playback;
 pub use playback::acacia_audio_play;
@@ -81,6 +122,83 @@ pub use source::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_get_diagnostics,
+        acacia_audio_get_web_autoplay_resumed,
+        acacia_audio_snapshot_register,
+        acacia_audio_snapshot_activate,
+        acacia_audio_snapshot_deactivate,
+        acacia_audio_snapshot_is_active,
+        acacia_audio_snapshot_get_name,
+        acacia_audio_snapshot_get_fade_in,
+        acacia_audio_snapshot_get_fade_out,
+        acacia_audio_poll_notices,
+        acacia_audio_event_get_marker_name,
+        acacia_audio_event_create,
+        acacia_audio_event_start,
+        acacia_audio_event_stop,
+        acacia_audio_event_key_off,
+        acacia_audio_event_pause,
+        acacia_audio_event_resume,
+        acacia_audio_event_release,
+        acacia_audio_event_is_released,
+        acacia_audio_event_get_state,
+        acacia_audio_event_get_paused,
+        acacia_audio_event_get_volume,
+        acacia_audio_event_set_volume,
+        acacia_audio_event_get_pitch,
+        acacia_audio_event_set_pitch,
+        acacia_audio_event_get_timeline_position,
+        acacia_audio_event_get_error,
+        acacia_audio_event_set_programmer_clip,
+        acacia_audio_event_set_parameter,
+        acacia_audio_event_get_parameter,
+        acacia_audio_set_global_parameter,
+        acacia_audio_get_global_parameter,
+        acacia_audio_event_set_parameter_label,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_event_set_position2d,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_event_set_position3d,
+        acacia_audio_event_attach,
+        acacia_audio_clock_get_bpm,
+        acacia_audio_clock_set_bpm,
+        acacia_audio_clock_get_signature,
+        acacia_audio_clock_set_signature,
+        acacia_audio_clock_get_beat,
+        acacia_audio_clock_get_bar,
+        acacia_audio_clock_quantize,
+
+        acacia_audio_voice_set_cone,
+        acacia_audio_voice_set_occlusion,
+        acacia_audio_bus_set_send,
+        acacia_audio_bus_get_send,
+        acacia_audio_bus_remove_send,
+        acacia_audio_bus_set_sidechain,
+        acacia_audio_bus_clear_sidechain,
+
+        acacia_audio_bus_add_effect,
+        acacia_audio_bus_remove_effect,
+        acacia_audio_bus_set_effect_param,
+        acacia_audio_bus_get_effect_param,
+        acacia_audio_bus_set_effect_bypass,
+        acacia_audio_bus_get_effect_bypass,
+        acacia_audio_bus_get_effect_count,
+        acacia_audio_bus_get_effect_type,
+        acacia_audio_bus_set_impulse_response,
+        acacia_audio_bus_get_effect_load_state,
+        acacia_audio_bus_get_effect_error,
+
+        acacia_audio_mixer_get_bus_count,
+        acacia_audio_mixer_get_bus_at,
+        acacia_audio_mixer_get_bus_info,
+        acacia_audio_mixer_get_bus_path,
+        acacia_audio_mixer_find_bus,
+        acacia_audio_mixer_get_bus_meter,
+        acacia_audio_vca_count,
+        acacia_audio_vca_find,
+        acacia_audio_vca_get_name,
+        acacia_audio_vca_get_volume,
+        acacia_audio_vca_set_volume,
         acacia_audio_get_dsp_time,
         acacia_audio_get_master_volume,
         acacia_audio_get_paused,

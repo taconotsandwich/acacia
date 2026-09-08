@@ -27,6 +27,16 @@ params = [
 doc = "Load an asset by stable asset ID. Returns a handle via out_handle."
 
 [[functions]]
+name = "acacia_asset_resolve_key"
+returns = "StatusCode"
+params = [
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "out_asset_id_ptr", type = "*mut u8" },
+]
+doc = "Resolve a catalog key to a 16-byte asset ID without loading its payload."
+
+[[functions]]
 name = "acacia_asset_type_name_ref"
 returns = "i32"
 params = [

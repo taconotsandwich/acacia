@@ -1,0 +1,547 @@
+use super::id_tests::PINNED;
+use super::*;
+use crate::computed::ComputedStyle;
+
+/// The sample value pinned for `name`, which differs from its initial value
+/// wherever the property has more than one value.
+fn sample(name: &str) -> &'static str {
+    PINNED
+        .iter()
+        .find(|(_, pinned, _)| *pinned == name)
+        .map(|(_, _, value)| *value)
+        .expect("every longhand is pinned with a sample value")
+}
+
+/// A style with one longhand set from its pinned sample value.
+fn style_with(row: &UiPropertyDescriptor) -> ComputedStyle {
+    let value = sample(row.name());
+    let parsed = row
+        .parse_value(value)
+        .unwrap_or_else(|()| panic!("`{}: {value}` must parse", row.name()));
+    let mut style = ComputedStyle::default();
+    row.apply(&mut style, &parsed);
+    style
+}
+
+#[test]
+fn every_longhand_has_exactly_one_descriptor() {
+    assert_eq!(longhands().len(), PINNED.len());
+    for (id, name, _) in PINNED {
+        let by_name =
+            descriptor_by_name(name).unwrap_or_else(|| panic!("`{name}` has no descriptor"));
+        let by_id = descriptor(UiPropertyId::new(*id))
+            .unwrap_or_else(|| panic!("`{name}`'s id has no descriptor"));
+        assert!(
+            std::ptr::eq(by_name, by_id),
+            "`{name}` must have one descriptor, not two"
+        );
+    }
+}
+
+/// The initial value is written down as CSS text and must mean exactly what
+/// `ComputedStyle::default()` already holds, so there is one initial value per
+/// property rather than two that can drift apart.
+#[test]
+fn initial_values_round_trip_through_the_grammar_and_the_cascade() {
+    let initial = ComputedStyle::default();
+    for row in longhands() {
+        let name = row.name();
+        let text = row.initial();
+        let parsed = row
+            .parse_value(text)
+            .unwrap_or_else(|()| panic!("`{name}: {text}` is the initial value and must parse"));
+        assert_eq!(
+            parsed.id(),
+            row.id(),
+            "`{name}`'s initial value parsed into another longhand"
+        );
+        let mut style = ComputedStyle::default();
+        row.apply(&mut style, &parsed);
+        assert_eq!(
+            style, initial,
+            "applying `{name}: {text}` must leave the initial style untouched"
+        );
+    }
+}
+
+#[test]
+fn a_style_that_did_not_change_damages_nothing() {
+    let style = ComputedStyle::default();
+    assert_eq!(damage_between(&style, &style), UiDamage::NONE);
+}
+
+/// One property's change damages exactly what its own row declares, so the
+/// restyle never rebuilds more (or less) than the change costs.
+#[test]
+fn every_longhand_damages_exactly_what_its_row_declares() {
+    let initial = ComputedStyle::default();
+    for row in longhands() {
+        let style = style_with(row);
+        let damage = damage_between(&initial, &style);
+        if row.changed(&initial, &style) {
+            assert_eq!(
+                damage,
+                row.damage(),
+                "`{}: {}` must damage what its row declares",
+                row.name(),
+                sample(row.name())
+            );
+        } else {
+            assert_eq!(
+                damage,
+                UiDamage::NONE,
+                "`{}` did not change, so nothing may be rebuilt",
+                row.name()
+            );
+        }
+    }
+}
+
+/// Damage classes documented against CSS behavior. A geometric property costs
+/// layout, a painted one costs paint, a property every consumer reads live
+/// costs nothing, and only a promoted property costs compositing.
+#[test]
+fn damage_classes_match_documented_css_behavior() {
+    let expected: &[(&str, UiDamage)] = &[
+        ("display", UiDamage::LAYOUT | UiDamage::PAINT),
+        ("position", UiDamage::LAYOUT | UiDamage::PAINT),
+        ("width", UiDamage::LAYOUT),
+        ("margin-top", UiDamage::LAYOUT),
+        ("padding-left", UiDamage::LAYOUT),
+        ("align-content", UiDamage::LAYOUT),
+        ("row-gap", UiDamage::LAYOUT),
+        ("column-gap", UiDamage::LAYOUT),
+        ("box-sizing", UiDamage::LAYOUT),
+        ("aspect-ratio", UiDamage::LAYOUT),
+        ("grid-auto-columns", UiDamage::LAYOUT),
+        ("grid-auto-rows", UiDamage::LAYOUT),
+        ("grid-auto-flow", UiDamage::LAYOUT),
+        // A border occupies space as well as ink.
+        ("border-top-width", UiDamage::LAYOUT | UiDamage::PAINT),
+        ("font-size", UiDamage::LAYOUT | UiDamage::PAINT),
+        ("line-height", UiDamage::LAYOUT | UiDamage::PAINT),
+        // A rounded corner clips ink; it never moves a box.
+        ("border-top-left-radius", UiDamage::PAINT),
+        // An outline is drawn outside every edge a box has, so however thick
+        // or far out it is drawn, it takes no space from anything.
+        ("outline-width", UiDamage::PAINT),
+        ("outline-offset", UiDamage::PAINT),
+        ("outline-style", UiDamage::PAINT),
+        // A clip path cuts ink and decides what the pointer can reach; it takes
+        // no room from anything, so it never costs layout.
+        ("clip-path", UiDamage::PAINT),
+        // A mask scales what a subtree already drew: the boxes keep the room
+        // and the positions they were given, so it costs no layout either.
+        ("mask-image", UiDamage::PAINT),
+        ("background-color", UiDamage::PAINT),
+        ("box-shadow", UiDamage::PAINT),
+        ("visibility", UiDamage::PAINT),
+        ("z-index", UiDamage::PAINT),
+        // `order` moves a box in the one traversal layout and paint share.
+        ("order", UiDamage::LAYOUT | UiDamage::PAINT),
+        // An overflow axis both makes the box a scroll container and cuts
+        // what its descendants paint.
+        ("overflow-x", UiDamage::LAYOUT | UiDamage::PAINT),
+        ("overflow-y", UiDamage::LAYOUT | UiDamage::PAINT),
+        // A box has to be laid out to be measured, and it is measured to be
+        // asked; the name it is asked by moves nothing on screen.
+        ("container-type", UiDamage::LAYOUT),
+        ("opacity", UiDamage::PAINT | UiDamage::COMPOSITE),
+        // Hit testing and the pointer read these live.
+        ("cursor", UiDamage::NONE),
+        ("pointer-events", UiDamage::NONE),
+        ("user-select", UiDamage::NONE),
+        ("container-name", UiDamage::NONE),
+        // Gesture arbitration reads this when a gesture starts.
+        ("touch-action", UiDamage::NONE),
+        // Scroll routing reads these when a wheel or a pan is routed.
+        ("overscroll-behavior-x", UiDamage::NONE),
+        ("overscroll-behavior-y", UiDamage::NONE),
+        // A scrollbar is drawn over the box's own edge, so showing or hiding
+        // one repaints and lays nothing out again.
+        ("scrollbar-visibility", UiDamage::PAINT),
+        // Declaring a transition changes nothing on screen by itself.
+        ("transition-property", UiDamage::NONE),
+        ("transition-duration", UiDamage::NONE),
+        ("transition-delay", UiDamage::NONE),
+        ("transition-timing-function", UiDamage::NONE),
+        // Nor does declaring an animation: what its keys move is what costs.
+        ("animation-name", UiDamage::NONE),
+        ("animation-duration", UiDamage::NONE),
+        ("animation-delay", UiDamage::NONE),
+        ("animation-iteration-count", UiDamage::NONE),
+        ("animation-direction", UiDamage::NONE),
+        ("animation-fill-mode", UiDamage::NONE),
+        ("animation-play-state", UiDamage::NONE),
+        ("animation-timing-function", UiDamage::NONE),
+        // A transform maps a subtree that has already been laid out, so it
+        // costs the ink and never the boxes.
+        ("transform", UiDamage::PAINT),
+        ("transform-origin", UiDamage::PAINT),
+        ("translate", UiDamage::PAINT),
+        ("scale", UiDamage::PAINT),
+        ("rotate", UiDamage::PAINT),
+    ];
+    for (name, damage) in expected {
+        let row = descriptor_by_name(name).expect("a documented longhand");
+        assert_eq!(row.damage(), *damage, "`{name}` damages the wrong thing");
+    }
+
+    let free: Vec<&str> = longhands()
+        .iter()
+        .filter(|row| row.damage() == UiDamage::NONE)
+        .map(UiPropertyDescriptor::name)
+        .collect();
+    assert_eq!(
+        free,
+        [
+            "pointer-events",
+            "cursor",
+            "container-name",
+            "touch-action",
+            "user-select",
+            "overscroll-behavior-x",
+            "overscroll-behavior-y",
+            "transition-property",
+            "transition-duration",
+            "transition-delay",
+            "transition-timing-function",
+            "animation-name",
+            "animation-duration",
+            "animation-delay",
+            "animation-iteration-count",
+            "animation-direction",
+            "animation-fill-mode",
+            "animation-play-state",
+            "animation-timing-function"
+        ],
+        "a property that rebuilds nothing must be deliberate"
+    );
+
+    for row in longhands() {
+        assert!(
+            !row.damage().contains(UiDamage::COMPOSITE) || row.damage().contains(UiDamage::PAINT),
+            "`{}` is composited, so a cascade change must still repaint",
+            row.name()
+        );
+    }
+}
+
+/// CSS inherits text and interaction properties and nothing else.
+///
+/// `pointer-events` is the deliberate exception: its value answers for a box
+/// and for what the box contains at once, so hit testing carries the answer
+/// down the tree instead of the cascade handing each descendant a copy.
+///
+/// `scrollbar-visibility` inherits for the reason the `scrollbar-*` properties
+/// CSS already has do: an author decides once, at the top of a screen, how
+/// every list under it shows what it can scroll to.
+#[test]
+fn inheritance_matches_documented_css_behavior() {
+    let inherited: Vec<&str> = longhands()
+        .iter()
+        .filter(|row| row.is_inherited())
+        .map(UiPropertyDescriptor::name)
+        .collect();
+    assert_eq!(
+        inherited,
+        [
+            "visibility",
+            "cursor",
+            "user-select",
+            "scrollbar-visibility",
+            "color",
+            "font-family",
+            "font-size",
+            "font-weight",
+            "line-height",
+            "text-align",
+            "white-space",
+            "letter-spacing",
+            "word-spacing",
+            "overflow-wrap",
+            "word-break",
+            "text-decoration-line",
+            "text-decoration-color",
+            "text-decoration-thickness",
+            "text-decoration-style",
+            "direction",
+            "text-transform",
+            "font-style",
+        ]
+    );
+}
+
+#[test]
+fn only_inheriting_longhands_reach_a_child() {
+    let initial = ComputedStyle::default();
+    for row in longhands() {
+        let parent = style_with(row);
+        let child = inherited_from(&parent);
+        if row.is_inherited() {
+            assert!(
+                !row.changed(&parent, &child),
+                "`{}` inherits, so the child must hold the parent's value",
+                row.name()
+            );
+        } else {
+            assert!(
+                !row.changed(&initial, &child),
+                "`{}` does not inherit, so the child must hold its initial value",
+                row.name()
+            );
+        }
+    }
+}
+
+/// Every longhand that interpolates says how, and every longhand that says
+/// nothing applies at once.
+#[test]
+fn interpolation_covers_every_animatable_longhand() {
+    let animated: Vec<(&str, UiInterpolation)> = longhands()
+        .iter()
+        .filter(|row| row.interpolation() != UiInterpolation::Discrete)
+        .map(|row| (row.name(), row.interpolation()))
+        .collect();
+    assert_eq!(
+        animated,
+        [
+            ("width", UiInterpolation::Length),
+            ("height", UiInterpolation::Length),
+            ("border-top-color", UiInterpolation::Color),
+            ("border-right-color", UiInterpolation::Color),
+            ("border-bottom-color", UiInterpolation::Color),
+            ("border-left-color", UiInterpolation::Color),
+            ("border-top-left-radius", UiInterpolation::Length),
+            ("border-top-right-radius", UiInterpolation::Length),
+            ("border-bottom-right-radius", UiInterpolation::Length),
+            ("border-bottom-left-radius", UiInterpolation::Length),
+            ("background-color", UiInterpolation::Color),
+            ("color", UiInterpolation::Color),
+            ("font-size", UiInterpolation::Number),
+            ("opacity", UiInterpolation::Number),
+        ]
+    );
+
+    for (name, _) in &animated {
+        let row = descriptor_by_name(name).expect("an animating longhand");
+        let style = style_with(row);
+        let value = row
+            .animatable_value(&style)
+            .unwrap_or_else(|| panic!("`{name}` interpolates, so it must yield a value"));
+        let mut written = ComputedStyle::default();
+        row.set_animatable_value(&mut written, &value);
+        assert!(
+            !row.changed(&style, &written),
+            "`{name}` must write back the value it read"
+        );
+    }
+}
+
+#[test]
+fn a_discrete_longhand_has_no_interpolated_value() {
+    for row in longhands() {
+        if row.interpolation() != UiInterpolation::Discrete {
+            continue;
+        }
+        assert!(
+            row.animatable_value(&style_with(row)).is_none(),
+            "`{}` applies at once, so it must not offer a value to blend",
+            row.name()
+        );
+    }
+}
+
+/// Each row declares the canonical payloads its value takes. The few whose
+/// computed value has no payload yet are listed here, so the gap can only
+/// shrink and never grow unnoticed.
+#[test]
+fn value_kinds_are_declared_and_the_remaining_gaps_are_known() {
+    let missing: Vec<&str> = longhands()
+        .iter()
+        .filter(|row| row.value_kinds().is_empty())
+        .map(UiPropertyDescriptor::name)
+        .collect();
+    assert_eq!(
+        missing,
+        [
+            "grid-column",
+            "grid-row",
+            "border-image-slice",
+            "border-image-width",
+            "background-size",
+            "background-repeat",
+            "animation-iteration-count",
+            "animation-direction",
+            "animation-fill-mode",
+            "animation-play-state",
+        ],
+        "a longhand may only lose its canonical payload deliberately"
+    );
+
+    for row in longhands() {
+        let kinds = row.value_kinds();
+        let unique: std::collections::BTreeSet<_> = kinds.iter().collect();
+        assert_eq!(
+            unique.len(),
+            kinds.len(),
+            "`{}` lists a payload kind twice",
+            row.name()
+        );
+    }
+}
+
+/// The control an editor offers must accept values this property's own grammar
+/// parses, so an editor never writes CSS the runtime then drops.
+///
+/// A row's keyword list and its control answer different questions: the list
+/// says which keywords are values of this property, whatever else it takes,
+/// and the control says how one is edited. So every published keyword must
+/// parse whether or not the control is the keyword one -- `width` takes `auto`
+/// and is still edited as a length.
+#[test]
+fn editor_controls_offer_values_the_grammar_accepts() {
+    for row in longhands() {
+        let name = row.name();
+        for keyword in row.keywords() {
+            let parsed = row
+                .parse_value(keyword)
+                .unwrap_or_else(|()| panic!("`{name}: {keyword}` must parse"));
+            assert_eq!(parsed.id(), row.id());
+        }
+        match row.editor_control() {
+            UiEditorControl::Keyword => {
+                assert!(
+                    !row.keywords().is_empty(),
+                    "`{name}` offers keywords, so it must publish them"
+                );
+            }
+            UiEditorControl::Length => {
+                row.parse_value("10px")
+                    .unwrap_or_else(|()| panic!("`{name}` edits a length"));
+            }
+            UiEditorControl::Color => {
+                row.parse_value("red")
+                    .unwrap_or_else(|()| panic!("`{name}` edits a color"));
+            }
+            UiEditorControl::Integer => {
+                row.parse_value("3")
+                    .unwrap_or_else(|()| panic!("`{name}` edits an integer"));
+            }
+            UiEditorControl::Number { min, max } => {
+                assert!(min <= max, "`{name}` has an empty range");
+                row.parse_value(&format!("{min}"))
+                    .unwrap_or_else(|()| panic!("`{name}` edits a number from {min}"));
+            }
+            UiEditorControl::Text => {}
+        }
+    }
+}
+
+/// A value the grammar rejects is refused, never stored and silently ignored.
+#[test]
+fn an_unparsable_value_is_refused() {
+    for row in longhands() {
+        assert!(
+            row.parse_value("!").is_err(),
+            "`{}` accepted nonsense",
+            row.name()
+        );
+    }
+}
+
+/// The shapes a pointer may be told to take are a closed list, and the row is
+/// where that list is written down. A spelling missing here is a cursor an
+/// author can ask for and never get; a spelling that means the same as another
+/// is a shape the window can never be told apart from it.
+#[test]
+fn the_cursor_row_offers_every_shape_and_no_two_alike() {
+    let row = descriptor_by_name("cursor").expect("`cursor` has a descriptor");
+    assert_eq!(
+        row.keywords(),
+        [
+            "auto",
+            "default",
+            "pointer",
+            "text",
+            "crosshair",
+            "move",
+            "grab",
+            "grabbing",
+            "not-allowed",
+            "wait",
+            "progress",
+            "help",
+            "ew-resize",
+            "ns-resize",
+            "nesw-resize",
+            "nwse-resize",
+            "col-resize",
+            "row-resize",
+            "none",
+        ]
+    );
+    let mut shapes = std::collections::BTreeSet::new();
+    for keyword in row.keywords() {
+        let parsed = row
+            .parse_value(keyword)
+            .unwrap_or_else(|()| panic!("`cursor: {keyword}` must parse"));
+        let mut style = ComputedStyle::default();
+        row.apply(&mut style, &parsed);
+        assert!(
+            shapes.insert(format!("{:?}", style.cursor)),
+            "`cursor: {keyword}` means what another spelling already means"
+        );
+    }
+}
+
+/// The two interaction policies a document authors: each row offers exactly
+/// the closed set, and every spelling in it means something no other spelling
+/// means.
+#[test]
+fn the_interaction_policy_rows_offer_exactly_their_closed_sets() {
+    let events = descriptor_by_name("pointer-events").expect("`pointer-events` has a descriptor");
+    assert_eq!(events.keywords(), ["auto", "none", "box-only", "box-none"]);
+    let select = descriptor_by_name("user-select").expect("`user-select` has a descriptor");
+    assert_eq!(select.keywords(), ["auto", "none", "text", "all"]);
+
+    let mut policies = std::collections::BTreeSet::new();
+    for keyword in select.keywords() {
+        let parsed = select
+            .parse_value(keyword)
+            .unwrap_or_else(|()| panic!("`user-select: {keyword}` must parse"));
+        let mut style = ComputedStyle::default();
+        select.apply(&mut style, &parsed);
+        assert!(
+            policies.insert(format!("{:?}", style.user_select)),
+            "`user-select: {keyword}` means what another spelling already means"
+        );
+    }
+}
+
+/// `pointer-events` answers two questions at once -- may the box be hit, and
+/// may what it contains be hit -- and the four values are the four answers, so
+/// no combination is left unauthorable and none is spelled twice.
+#[test]
+fn every_pointer_events_value_answers_for_the_box_and_for_its_children() {
+    let row = descriptor_by_name("pointer-events").expect("`pointer-events` has a descriptor");
+    let answers: Vec<(bool, bool)> = row
+        .keywords()
+        .iter()
+        .map(|keyword| {
+            let parsed = row
+                .parse_value(keyword)
+                .unwrap_or_else(|()| panic!("`pointer-events: {keyword}` must parse"));
+            let mut style = ComputedStyle::default();
+            row.apply(&mut style, &parsed);
+            (
+                style.pointer_events.hits_box(),
+                style.pointer_events.hits_children(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        answers,
+        [(true, true), (false, false), (true, false), (false, true)]
+    );
+}

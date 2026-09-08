@@ -160,13 +160,18 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 libloading = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
+acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
+acacia-ui = { path = "../acacia-ui" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-window = { path = "../acacia-window" }
 crossbeam-channel.workspace = true
 xxhash-rust.workspace = true
 proptest.workspace = true

@@ -1,0 +1,143 @@
+use std::sync::Arc;
+
+use super::parameter_value::ParameterValue;
+use super::{AudioEventDefinition, ParameterDefinition, ParameterFlags};
+use crate::{AudioClip, Fade, Placement, Quantization, VoiceId, VoiceMonitor};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct AudioEventId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum EventState {
+    Created,
+    Playing,
+    Sustaining,
+    Stopping,
+    Stopped,
+}
+
+pub(super) struct EventVoice {
+    pub id: VoiceId,
+    pub monitor: VoiceMonitor,
+    pub volume: f32,
+    pub pitch: f32,
+    pub paused: bool,
+    pub stop_sent: bool,
+    pub key_off_sent: bool,
+    pub dropped_markers: u64,
+    pub placement: Option<Placement>,
+    pub offset: glam::Vec3,
+}
+
+pub struct EventInstance {
+    pub(super) definition: Arc<AudioEventDefinition>,
+    pub(super) state: EventState,
+    pub(super) parameters: Vec<ParameterValue>,
+    pub(super) builtins: [f32; 4],
+    pub(super) voices: Vec<EventVoice>,
+    pub(super) volume: f32,
+    pub(super) pitch: f32,
+    pub(super) placement: Option<Placement>,
+    pub(super) paused: bool,
+    pub(super) released: bool,
+    pub(super) key_off: bool,
+    pub(super) requested_start: Option<Quantization>,
+    pub(super) start_sample: Option<u64>,
+    pub(super) last_sample: Option<u64>,
+    pub(super) timeline: f64,
+    pub(super) played_seconds: f64,
+    pub(super) initial_markers_sent: bool,
+    pub(super) spawned: u32,
+    pub(super) next_spawn: f64,
+    pub(super) stop_fade: Fade,
+    pub(super) programmer_clip: Option<AudioClip>,
+    pub(super) programmer_requested: bool,
+    pub(super) error: Option<String>,
+    pub(super) previous_position: Option<glam::Vec3>,
+    pub(super) position: Option<glam::Vec3>,
+    pub(super) pending_clip: Option<acacia_loader::Handle<AudioClip>>,
+    pub(super) pending_offset: glam::Vec3,
+}
+
+impl EventInstance {
+    pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
+        Self {
+            parameters: definition
+                .parameters
+                .iter()
+                .map(ParameterValue::new)
+                .collect(),
+            definition,
+            state: EventState::Created,
+            builtins: [0.0; 4],
+            voices: Vec::new(),
+            volume: 1.0,
+            pitch: 1.0,
+            placement: None,
+            paused: false,
+            released: false,
+            key_off: false,
+            requested_start: None,
+            start_sample: None,
+            last_sample: None,
+            timeline: 0.0,
+            played_seconds: 0.0,
+            initial_markers_sent: false,
+            spawned: 0,
+            next_spawn: 0.0,
+            stop_fade: Fade::NONE,
+            programmer_clip: None,
+            programmer_requested: false,
+            error: None,
+            previous_position: None,
+            position: None,
+            pending_clip: None,
+            pending_offset: glam::Vec3::ZERO,
+        }
+    }
+
+    pub fn definition(&self) -> &AudioEventDefinition {
+        &self.definition
+    }
+    pub fn state(&self) -> EventState {
+        self.state
+    }
+    pub fn is_released(&self) -> bool {
+        self.released
+    }
+    pub fn volume(&self) -> f32 {
+        self.volume
+    }
+    pub fn pitch(&self) -> f32 {
+        self.pitch
+    }
+    pub fn paused(&self) -> bool {
+        self.paused
+    }
+    pub fn timeline_position(&self) -> f64 {
+        self.timeline
+    }
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
+    pub(super) fn reset_parameters(&mut self) {
+        for (definition, value) in self.definition.parameters.iter().zip(&mut self.parameters) {
+            if !definition
+                .flags
+                .intersects(ParameterFlags::GLOBAL | ParameterFlags::HOLD_ON_STOP)
+            {
+                *value = ParameterValue::new(definition);
+            }
+        }
+    }
+
+    pub(super) fn parameter_definition(&self, name: &str) -> Option<(usize, &ParameterDefinition)> {
+        self.definition
+            .parameters
+            .iter()
+            .enumerate()
+            .find(|(_, p)| p.name == name)
+    }
+}

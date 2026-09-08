@@ -10,11 +10,15 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
     for name in [
         "acacia.loader.bytes",
         "acacia.loader.text",
+        "acacia.uitext.font",
+        "acacia.node.nodeasset",
         "acacia.mesh.mesh",
         "acacia.image.texture",
         "Material",
         "acacia.shader.shader",
         "acacia.audio.audioclip",
+        "acacia.audio.audioevent",
+        "acacia.audio.audiosnapshot",
         "acacia.video.videoclip",
         "acacia.animation3d.animationclip3d",
         "acacia.animation3d.montage",
@@ -53,6 +57,14 @@ fn a_catalog_id_request_is_satisfied_by_that_id_alone() {
     assert!(catalog_type_matches_request(
         "acacia.loader.text",
         "acacia.loader.text"
+    ));
+    assert!(catalog_type_matches_request(
+        "acacia.uitext.font",
+        "acacia.uitext.font"
+    ));
+    assert!(!catalog_type_matches_request(
+        "acacia.loader.bytes",
+        "acacia.uitext.font"
     ));
     assert!(!catalog_type_matches_request(
         "acacia.loader.bytes",
@@ -115,6 +127,7 @@ fn material_request_matches_concrete_material_catalog_types() {
 fn every_request_id_is_the_id_its_rust_type_declares() {
     assert_requestable::<acacia_loader::Bytes>();
     assert_requestable::<acacia_loader::Text>();
+    assert_requestable::<acacia_node::NodeAsset>();
 
     #[cfg(feature = "acacia-rendering")]
     {
@@ -133,6 +146,8 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     #[cfg(feature = "acacia-audio")]
     {
         assert_requestable::<acacia_audio::AudioClip>();
+        assert_requestable::<acacia_audio::AudioEventDefinition>();
+        assert_requestable::<acacia_audio::SnapshotData>();
     }
     #[cfg(feature = "acacia-video")]
     {

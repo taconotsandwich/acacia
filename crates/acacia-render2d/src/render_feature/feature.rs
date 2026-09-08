@@ -171,11 +171,9 @@ impl RenderFeature for RenderFeature2D {
         graph.add_pass("render2d_forward", move |builder| {
             builder.write_color(target, format);
             if lit {
-                builder.write_color(
-                    SPRITE_NORMAL_TARGET,
-                    crate::pipeline::SPRITE_NORMAL_FORMAT,
-                );
+                builder.write_color(SPRITE_NORMAL_TARGET, crate::pipeline::SPRITE_NORMAL_FORMAT);
             }
+            let target_name = target.to_owned();
             builder.set_execute_with_world(move |context, world, resources| {
                 use crate::frame_prep::SpritePreparedFrame;
 
@@ -209,7 +207,34 @@ impl RenderFeature for RenderFeature2D {
                 // matching the prior unified tilemap/sprite painter contract.
                 ordered.sort_by_key(|draw| draw.sort_key);
 
+                let Some((_, camera, _)) =
+                    crate::camera_selection::active_camera2d_with_transform(world)
+                else {
+                    return;
+                };
+                let Some(target_id) = resources.resource_names.get(&target_name) else {
+                    return;
+                };
+                let Some(target_handle) = resources.allocations.attachment_handle(*target_id)
+                else {
+                    return;
+                };
+                let Ok(texture) = resources.textures.texture(target_handle) else {
+                    return;
+                };
+                let viewport = camera
+                    .viewport()
+                    .pixel_rect(texture.width(), texture.height());
                 let pass = context.pass();
+                pass.set_viewport(
+                    viewport.x as f32,
+                    viewport.y as f32,
+                    viewport.width as f32,
+                    viewport.height as f32,
+                    0.0,
+                    1.0,
+                );
+                pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
                 for draw in ordered {
                     match draw.kind {
                         OrderedRenderDrawKind2D::Contributor {
@@ -290,8 +315,7 @@ fn submit_sprite_batch(
     let Ok(atlas_view) = textures.view(prepared_atlas.texture) else {
         return;
     };
-    let Ok(atlas_bind_group) =
-        resources.atlas_bind_group(gpu, prepared_atlas.texture, atlas_view)
+    let Ok(atlas_bind_group) = resources.atlas_bind_group(gpu, prepared_atlas.texture, atlas_view)
     else {
         return;
     };

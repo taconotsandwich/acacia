@@ -473,6 +473,7 @@ mod wiring {
         // Engine frame time - the canonical script-facing resource (a script reads
         // it for delta/elapsed via `cx.resource::<TimeResource>()`).
         resources.register::<TimeResource>();
+        resources.register::<acacia_app::AppExit>();
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
         // Framebuffer size in physical pixels, so a script can size content to the
@@ -484,6 +485,24 @@ mod wiring {
         // Input state, when the input package is in the graph.
         #[cfg(feature = "acacia-input")]
         resources.register::<acacia_input::InputResource>();
+        // The script-facing presentation surface, when the UI package is in the
+        // graph: the queue a script writes commands into, and the snapshot the
+        // frame publishes back. Neither exposes a document, a node or a style,
+        // so a script reaching the UI reaches exactly these two names.
+        #[cfg(feature = "acacia-ui")]
+        {
+            resources.register::<acacia_ui::script::UiPresentationCommands>();
+            resources.register::<acacia_ui::script::UiPresentationSnapshot>();
+        }
+        #[cfg(feature = "acacia-audio")]
+        {
+            resources.register::<acacia_audio::AudioState>();
+            resources.register::<acacia_audio::AudioMixer>();
+            resources.register::<acacia_audio::AudioEvents>();
+            resources.register::<acacia_audio::BeatClock>();
+            resources.register::<acacia_audio::AudioClock>();
+            resources.register::<acacia_audio::AudioConfig>();
+        }
         resources
     }
 
@@ -506,6 +525,8 @@ mod wiring {
         // read.
         #[allow(unused_mut)]
         let mut events = EventAccessRegistry::new();
+        #[cfg(feature = "acacia-audio")]
+        events.register::<acacia_audio::AudioNotice>();
         #[cfg(feature = "acacia-physics3d")]
         {
             events.register::<acacia_physics3d::events::CollisionEvent3D>();
@@ -517,6 +538,11 @@ mod wiring {
             events.register::<acacia_physics2d::events::CollisionEvent2D>();
             events.register::<acacia_physics2d::events::TriggerEvent2D>();
         }
+        // Semantic UI actions, when the UI package is in the graph. The stream
+        // is published before any script's `Update`, so a script reacts to the
+        // click on the frame it happened.
+        #[cfg(feature = "acacia-ui")]
+        events.register::<acacia_ui::script::UiActionEvent>();
         events
     }
 

@@ -1,0 +1,78 @@
+use crate::dom::DomTree;
+use acacia_binary::typed_payload;
+use acacia_ui_style::{parse_selector_list, CanonicalSelector, DomAccess, PseudoElement};
+
+fn decoded(source: &str) -> CanonicalSelector {
+    let selector = parse_selector_list(source).unwrap().remove(0);
+    let bytes = typed_payload::encode("selector", &selector);
+    let restored = typed_payload::decode::<CanonicalSelector>("selector", &bytes).unwrap();
+    assert_eq!(selector, restored);
+    assert_eq!(
+        parse_selector_list(&restored.to_string()).unwrap()[0],
+        restored
+    );
+    restored
+}
+
+#[test]
+fn serialized_selectors_match_structure_attributes_and_negation() {
+    let mut tree = DomTree::new();
+    let list = tree.add_node(tree.root, "ul");
+    tree.node_mut(list).id = Some("items".to_owned());
+    let first = tree.add_node(list, "li");
+    tree.node_mut(first).classes.push("disabled".to_owned());
+    tree.add_text(list, "text does not count as a sibling");
+    let second = tree.add_node(list, "li");
+    tree.node_mut(second).attributes = vec![("data-name".to_owned(), "Hello WORLD".to_owned())];
+    let label = tree.add_node(second, "label");
+    tree.add_text(label, "content");
+    let third = tree.add_node(list, "li");
+    for source in [
+        "#items > li:nth-child(2)",
+        "li.disabled + li",
+        "li.disabled ~ li",
+        "li:nth-last-child(2)",
+        "li:nth-of-type(2)",
+        "li:not(.disabled):not(:empty)",
+        "[data-name$='world' i]",
+        "[data-name~='WORLD']",
+        "[data-name^='Hello']",
+        "[data-name*='lo W']",
+        "[data-name='Hello WORLD' s]",
+    ] {
+        let selector = decoded(source);
+        assert!(selector.matches(&tree, second), "{source}");
+        assert!(!selector.matches(&tree, first), "{source}");
+    }
+    assert!(decoded("li:nth-child(-n+2)").matches(&tree, second));
+    assert!(decoded("ul > *|li").matches(&tree, first));
+    assert!(!decoded("li:nth-child(-n+2)").matches(&tree, third));
+    assert!(decoded("li > label:only-child").matches(&tree, label));
+    assert!(!decoded("[data-name$='world' s]").matches(&tree, second));
+    assert!(!decoded("[data-name*='']").matches(&tree, second));
+    assert_eq!(
+        tree.query_selector("ul > li:nth-child(2) > label"),
+        Some(label)
+    );
+    assert_eq!(tree.child_count(list), 3);
+    assert!(decoded(":scope > li:not(:scope)").matches_in(&tree, second, list));
+    assert!(!decoded(":scope > li").matches_in(&tree, second, second));
+}
+
+#[test]
+fn custom_states_serialize_names_and_pseudo_targets_keep_specificity() {
+    let selector = parse_selector_list(".panel:not(:state(closed))::before")
+        .unwrap()
+        .remove(0);
+    let bytes = typed_payload::encode("selector", &selector);
+    assert!(
+        bytes.windows(6).any(|part| part == b"closed"),
+        "state IDs are process-local; artifacts carry names"
+    );
+    let restored = typed_payload::decode::<CanonicalSelector>("selector", &bytes).unwrap();
+    assert_eq!(restored.pseudo_element(), Some(PseudoElement::Before));
+    assert_eq!(restored.specificity(), 2 * (1 << 10) + 1);
+    assert!(!restored.matches(&DomTree::new(), 0));
+    assert_eq!(decoded("#target:not(.a, #b)").specificity(), 2 << 20);
+    assert_eq!(decoded("*|*").specificity(), 0);
+}

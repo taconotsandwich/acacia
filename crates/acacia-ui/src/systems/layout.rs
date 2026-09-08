@@ -1,17 +1,38 @@
 use std::collections::{hash_map::Entry, HashMap};
 
+use acacia_app::Time;
 use acacia_ecs::World;
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::{UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget};
-use acacia_ui_style::ComputedStyle;
-use acacia_ui_text::{FontSystem, ShapedText, TextShaper};
-use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
+use acacia_ui_style::{
+    ComputedStyle, Direction as AuthoredDirection, FontStyle as AuthoredFontStyle, TextOverflow,
+};
+use acacia_ui_text::{
+    prepare_inline_fragments, BreakPolicy, Direction, FontStyle, FontSystem, InlineFragment,
+    InlinePreparation, LineOverflow, ShapedText, TextAttributes, TextShaper,
+};
 
-use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
-use crate::canvas_state::{TextMeasureKey, UICanvasState, UiDocumentStore};
-use crate::dom::DomTree;
+use crate::canvas_state::TextMeasureKey;
+use crate::containers;
+use crate::mounted::generated::{GeneratedBox, GeneratedBoxes};
+use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
+use super::style::{media_for_canvas, UiMediaPreferences};
 use super::{mark_canvas_layout_dirty, ui_frame_context};
+
+mod collections;
+mod tables;
+mod viewport;
+mod visual_order;
+
+pub(super) use viewport::{
+    authoring_screen_camera_target, canvas_layout_size, canvas_size, canvas_window_placement,
+    screen_camera_viewport_for_state, screen_camera_viewports_into, screen_space_rect,
+    window_logical_sizes_into, window_safe_areas_into, window_scale_factors_into,
+};
+// The layout size is what this crate asks for; the viewport the canvas sits in
+// is a step on the way to it, and only the tests read that step on its own.
+#[cfg(test)]
+pub(super) use viewport::canvas_viewport_size;
 
 // ---------------------------------------------------------------------------
 // Layout: run Taffy at the current viewport size
@@ -19,6 +40,13 @@ use super::{mark_canvas_layout_dirty, ui_frame_context};
 
 pub fn ui_layout_system(world: &mut World) {
     let frame_context = ui_frame_context(world);
+    // A container query is answered between layout passes, which is a restyle,
+    // so this system needs what a restyle needs: the surface the conditions
+    // are asked on, and the clock a transition it starts is timed from.
+    let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
+    let preferences = world
+        .get_resource::<UiMediaPreferences>()
+        .map_or_else(UiMediaPreferences::default, |preferences| *preferences);
 
     // Text leaves shape themselves during layout via taffy's measure hook, so
     // the layout system borrows the FontSystem. It may be absent (e.g. before
@@ -30,82 +58,128 @@ pub fn ui_layout_system(world: &mut World) {
         return;
     };
     for (_entity, state) in store.iter_mut() {
-        let Some((vp_w, vp_h)) = canvas_viewport_size(
-            state,
-            &frame_context.window_sizes,
-            frame_context.authoring_preview.as_ref(),
-            &frame_context.camera_viewports,
-        ) else {
+        let Some((canvas_w, canvas_h)) = canvas_size(state, &frame_context) else {
             continue;
         };
-        let (canvas_w, canvas_h) = canvas_layout_size(state, vp_w, vp_h);
         if layout_size_changed(state.last_layout_size, canvas_w, canvas_h) {
             mark_canvas_layout_dirty(state);
             state.last_layout_size = Some([canvas_w, canvas_h]);
         }
-        let has_dirty = state
-            .dom
-            .nodes
-            .iter()
-            .any(|n| n.dirty.intersects(DirtyFlags::LAYOUT_DIRTY));
-        if !has_dirty {
+        if !state.any_dirty(DirtyFlags::LAYOUT_DIRTY) {
             continue;
         }
 
-        super::inline_layout::prepare_inline_layout_styles(state);
-        compute_canvas_layout(state, font_system.as_deref_mut(), canvas_w, canvas_h);
+        // What each box that has scrolled is showing, measured against the
+        // layout about to be replaced. Taken before the passes below move
+        // anything, put back once they have stopped moving it.
+        let anchors = state
+            .pending_scroll_anchors
+            .take()
+            .unwrap_or_else(|| super::scroll::anchor::capture(state));
 
-        // After layout settles, ensure every text node has a shaped result at
-        // its FINAL layout width (taffy may have probed a different candidate
-        // width than the width the node ended up with).
-        if let Some(font_system) = font_system.as_deref_mut() {
-            let max_passes = state.inline_layout.contexts.len() + 1;
-            for _ in 0..max_passes {
-                let changed =
-                    super::inline_layout::format_inline_layout(state, font_system, canvas_w);
-                if !changed {
-                    break;
+        // A `@container` rule reads a box this layout produces, so the two
+        // settle against each other: lay the document out, let the boxes that
+        // came out say which rules flipped, restyle what they reach, and lay
+        // it out again until a pass changes no answer.
+        let media = media_for_canvas(state, &frame_context, preferences);
+        let mut history = Vec::new();
+        loop {
+            super::inline_layout::prepare_inline_layout_styles(
+                state,
+                font_system.as_deref_mut(),
+                canvas_w,
+            );
+            visual_order::refresh_visual_order(state);
+            collections::prepare(state);
+            compute_canvas_layout(state, font_system.as_deref_mut(), canvas_w, canvas_h);
+            if let Some(font_system) = font_system.as_deref_mut() {
+                let max_passes = state.inline_layout.contexts.len() + 1;
+                for _ in 0..max_passes {
+                    let changed =
+                        super::inline_layout::format_inline_layout(state, font_system, canvas_w);
+                    if !changed {
+                        break;
+                    }
+                    compute_canvas_layout(state, Some(font_system), canvas_w, canvas_h);
                 }
-                compute_canvas_layout(state, Some(font_system), canvas_w, canvas_h);
             }
-            reshape_text_at_final_widths(state, font_system);
-            reshape_text_input_composition(state, font_system);
+            let split_changed = super::controls::split::settle(state);
+            let collection_changed = collections::settle(state);
+            if split_changed || collection_changed {
+                super::style::resolve_styles_for_canvas(state, media, time_secs);
+                continue;
+            }
+            if !containers::settle(state, media, time_secs, &mut history) {
+                break;
+            }
         }
+
+        // Once the document has stopped moving, every text node gets a shaped
+        // result at its FINAL layout width (taffy may have probed a different
+        // candidate width than the width the node ended up with).
+        if let Some(font_system) = font_system.as_deref_mut() {
+            reshape_text_at_final_widths(state, font_system);
+            reshape_control_display_text(state, font_system);
+            reshape_generated_content(state, font_system);
+        }
+
+        // Every box that had scrolled now holds the offset that keeps what it
+        // was showing where it was, which is a different number whenever the
+        // content above it changed size.
+        super::scroll::anchor::restore(state, &anchors);
 
         state.geometry_cache.clear();
         // When the font system was unavailable, text leaves only got a
-        // placeholder size. Keep those text nodes LAYOUT_DIRTY so layout +
-        // measure rerun once the font resource arrives; everything else clears.
+        // fallback size and controls derived no display shape at all. Keep
+        // those nodes LAYOUT_DIRTY so layout + measure rerun once the font
+        // resource arrives; everything else clears.
         let font_missing = font_system.is_none();
-        for node in &mut state.dom.nodes {
-            let keep_dirty = font_missing && node.is_text();
+        for i in 0..state.node_count() {
+            let keep_dirty = font_missing
+                && (state.text_at(i as u32).is_some()
+                    || crate::systems::controls::control_display_text(state, i as u32).is_some());
+            let node = &mut state.nodes[i];
             if node.dirty.intersects(DirtyFlags::LAYOUT_DIRTY) && !keep_dirty {
                 node.dirty.remove(DirtyFlags::LAYOUT_DIRTY);
             }
-            node.dirty.insert(DirtyFlags::PAINT_DIRTY);
+            node.mark(DirtyFlags::PAINT_DIRTY);
         }
     }
 }
 
 fn compute_canvas_layout(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     mut font_system: Option<&mut FontSystem>,
     canvas_w: f32,
     canvas_h: f32,
 ) {
-    let UICanvasState {
+    let MountedUiInstance {
         dom,
+        nodes,
         layout_tree,
         measure_cache,
+        visual_order,
+        generated,
+        popups,
+        text_fields,
         ..
     } = state;
-    layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, _id, ctx, _style| {
+    let view = MountedDom {
+        dom,
+        nodes: &nodes[..],
+        visual_order,
+        popups,
+        text_fields,
+    };
+    layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, id, ctx, _style| {
         measure_text_node(
-            dom,
+            view,
+            generated,
             measure_cache,
             font_system.as_deref_mut(),
             known,
             available,
+            id,
             ctx,
         )
     });
@@ -127,11 +201,18 @@ pub(super) fn width_bucket(width: f32) -> u32 {
     width.round().max(0.0) as u32
 }
 
+/// The key a shape of `text` at `width_bucket` is cached under.
+///
+/// `direction` and `overflow` are the block container's, not this node's: both
+/// are decided by the box the lines are laid out in, which for an inline
+/// formatting context is not the node the text sits on.
 pub(super) fn text_measure_key(
     node_index: u32,
     width_bucket: u32,
     text: &str,
     style: &ComputedStyle,
+    direction: Direction,
+    overflow: LineOverflow,
 ) -> TextMeasureKey {
     TextMeasureKey {
         node_index,
@@ -140,7 +221,89 @@ pub(super) fn text_measure_key(
         font_family: style.font_family.clone(),
         font_size_bits: style.font_size.to_bits(),
         font_weight: style.font_weight,
+        font_style: font_style(style),
         line_height_bits: style.line_height.resolve(style.font_size).to_bits(),
+        letter_spacing_bits: style.letter_spacing.resolve().to_bits(),
+        word_spacing_bits: style.word_spacing.resolve().to_bits(),
+        white_space: style.white_space,
+        text_transform: style.text_transform,
+        breaks: break_policy(style),
+        direction,
+        elide_bucket: elide_bucket(overflow),
+    }
+}
+
+/// The bucket an elision's box width keys under, or `None` when the lines were
+/// not cut at all.
+fn elide_bucket(overflow: LineOverflow) -> Option<u32> {
+    match overflow {
+        LineOverflow::Clip => None,
+        LineOverflow::Ellipsis { width } => Some(width_bucket(width)),
+    }
+}
+
+/// How the lines of a box `box_width` wide end under `text_overflow`.
+pub(super) fn line_overflow(text_overflow: TextOverflow, box_width: f32) -> LineOverflow {
+    match text_overflow {
+        TextOverflow::Clip => LineOverflow::Clip,
+        TextOverflow::Ellipsis => LineOverflow::Ellipsis {
+            width: box_width.max(0.0),
+        },
+    }
+}
+
+/// The `text-overflow` in force on a node's lines. How a line ends is the
+/// block container's decision, and the property does not inherit, so a text
+/// node reads it from the element it flows in rather than from its own
+/// computed style.
+fn block_text_overflow(view: MountedDom<'_>, node: u32) -> TextOverflow {
+    match view.parent(node) {
+        Some(parent) => view.style(parent).text_overflow,
+        None => view.style(node).text_overflow,
+    }
+}
+
+/// The break policy a computed style shapes under.
+fn break_policy(style: &ComputedStyle) -> BreakPolicy {
+    BreakPolicy::resolve(style.white_space, style.overflow_wrap, style.word_break)
+}
+
+/// The slant a computed style shapes under.
+///
+/// Every authored slant names a face to select, so the mapping is one to one;
+/// which face a family actually answers with is the font system's decision, not
+/// this one's.
+pub(super) fn font_style(style: &ComputedStyle) -> FontStyle {
+    match style.font_style {
+        AuthoredFontStyle::Normal => FontStyle::Normal,
+        AuthoredFontStyle::Italic => FontStyle::Italic,
+        AuthoredFontStyle::Oblique => FontStyle::Oblique,
+    }
+}
+
+/// The base direction a computed style shapes under.
+///
+/// The authored `auto` is the shaper's own reading of the text, which is what
+/// the engine did before the property existed, so the mapping is one to one.
+pub(super) fn text_direction(style: &ComputedStyle) -> Direction {
+    match style.direction {
+        AuthoredDirection::Auto => Direction::Auto,
+        AuthoredDirection::Ltr => Direction::Ltr,
+        AuthoredDirection::Rtl => Direction::Rtl,
+    }
+}
+
+/// The width text actually shapes at. A `white-space` mode that does not wrap
+/// shapes unbounded, so its lines break only where the source says and its
+/// intrinsic width is the width of its longest line.
+///
+/// Both the measure-cache key and the shape derive from this, so a bucketed key
+/// never stands for a shape taken at a different width.
+pub(super) fn shaping_width(style: &ComputedStyle, available: f32) -> f32 {
+    if style.white_space.wraps() {
+        available
+    } else {
+        f32::INFINITY
     }
 }
 
@@ -152,24 +315,35 @@ pub(super) fn text_measure_key(
 /// otherwise the definite `available.width`, otherwise unbounded.
 #[allow(clippy::too_many_arguments)]
 fn measure_text_node(
-    dom: &DomTree,
+    view: MountedDom<'_>,
+    generated: &GeneratedBoxes,
     measure_cache: &mut HashMap<TextMeasureKey, ShapedText>,
     font_system: Option<&mut FontSystem>,
     known: taffy::Size<Option<f32>>,
     available: taffy::Size<taffy::AvailableSpace>,
+    id: taffy::NodeId,
     ctx: Option<&mut acacia_ui_layout::UiNodeData>,
 ) -> taffy::Size<f32> {
     let Some(ctx) = ctx else {
         return taffy::Size::ZERO;
     };
     let idx = ctx.dom_index;
-    let node = &dom.nodes[idx as usize];
-    let Some(text) = node.text() else {
+    // A derived box is a leaf holding the text its `content` names, and the
+    // layout node is what says it is one: the context it carries is its
+    // owner's index, which the owner's own node carries too.
+    let derived = generated.at_layout_node(id);
+    let (Some(text), style) = (match derived {
+        Some(derived) => (
+            derived.computed_style.content.text(),
+            &derived.computed_style,
+        ),
+        None => (view.text(idx), view.style(idx)),
+    }) else {
         return taffy::Size::ZERO;
     };
 
-    let font_size = node.computed_style.font_size;
-    let line_height = node.computed_style.line_height.resolve(font_size);
+    let font_size = style.font_size;
+    let line_height = style.line_height.resolve(font_size);
 
     // Resolve the width taffy wants us to wrap at.
     let max_width = known.width.unwrap_or(match available.width {
@@ -187,15 +361,26 @@ fn measure_text_node(
         };
     };
 
-    let bucket = width_bucket(max_width);
-    let key = text_measure_key(idx, bucket, text, &node.computed_style);
+    let shape_width = shaping_width(style, max_width);
+    // Measuring never cuts: `text-overflow` states what a line that does not
+    // fit its box looks like, not how wide the text wants to be, so the size
+    // reported here is the size of the whole text either way.
+    let key = text_measure_key(
+        idx,
+        width_bucket(shape_width),
+        text,
+        style,
+        text_direction(style),
+        LineOverflow::Clip,
+    );
     let shaped = match measure_cache.entry(key) {
         Entry::Occupied(entry) => entry.into_mut(),
         Entry::Vacant(entry) => entry.insert(shape_node_text(
             font_system,
-            &node.computed_style,
+            style,
             text,
-            max_width,
+            shape_width,
+            LineOverflow::Clip,
         )),
     };
     taffy::Size {
@@ -209,11 +394,20 @@ fn measure_text_node(
 /// resolved separately by [`ui_text_shaping_system`] on the final shape, so
 /// this must not bake in atlas offsets. Shared by the measure hook and the
 /// post-layout final-width reshape.
+///
+/// A node laid out on its own is the only fragment in its own inline formatting
+/// context, so it prepares alone under its own `white-space`. Text inside a
+/// shared inline formatting context is prepared there instead, where
+/// neighbouring fragments decide how white space collapses.
+///
+/// `max_width` is the width to shape at, already resolved through
+/// [`shaping_width`].
 fn shape_node_text(
     font_system: &mut FontSystem,
     style: &ComputedStyle,
     text: &str,
     max_width: f32,
+    overflow: LineOverflow,
 ) -> ShapedText {
     let font_size = style.font_size;
     let line_height = style.line_height.resolve(font_size);
@@ -225,27 +419,57 @@ fn shape_node_text(
     } else {
         Some(family.as_str())
     };
-    shaper.shape(font_system, text, family_ref, Some(weight), max_width)
+    let prepared = prepare_inline_fragments(
+        &[InlineFragment {
+            text,
+            white_space: style.white_space,
+            text_transform: style.text_transform,
+        }],
+        InlinePreparation::default(),
+    )
+    .pop()
+    .expect("one fragment prepares to one text");
+    let attributes = TextAttributes {
+        family: family_ref,
+        weight: Some(weight),
+        style: font_style(style),
+        letter_spacing: style.letter_spacing.resolve(),
+        word_spacing: style.word_spacing.resolve(),
+        breaks: break_policy(style),
+        direction: text_direction(style),
+        overflow,
+        ..Default::default()
+    };
+    shaper.shape(font_system, &prepared, attributes, max_width)
 }
 
 /// After layout settles, reshape any text node whose final layout width differs
 /// from the width it was last shaped at, so the stored (paint-facing) shape
 /// wraps at the node's actual box width.
-fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut FontSystem) {
-    for i in 0..state.dom.nodes.len() {
+fn reshape_text_at_final_widths(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
+    for i in 0..state.node_count() {
         let idx = i as u32;
-        if state.inline_layout.manages(idx) {
+        if state.inline_layout.manages(idx) || state.inline_layout.contexts.contains_key(&idx) {
             continue;
         }
-        let Some(taffy_id) = state.dom.nodes[i].taffy_node else {
+        let Some(taffy_id) = state.nodes[i].taffy_node else {
             continue;
         };
-        let Some(text) = state.dom.nodes[i].text().map(str::to_owned) else {
+        let Some(text) = state.text_at(idx).map(str::to_owned) else {
             continue;
         };
-        let final_width = state.layout_tree.layout(taffy_id).width;
-        let bucket = width_bucket(final_width);
-        let key = text_measure_key(idx, bucket, &text, &state.dom.nodes[i].computed_style);
+        let box_width = state.layout_tree.layout(taffy_id).width;
+        let overflow = line_overflow(block_text_overflow(state.view(), idx), box_width);
+        let style = &state.nodes[i].computed_style;
+        let final_width = shaping_width(style, box_width);
+        let key = text_measure_key(
+            idx,
+            width_bucket(final_width),
+            &text,
+            style,
+            text_direction(style),
+            overflow,
+        );
         if state.shaped_text_keys.get(&idx) == Some(&key) {
             continue;
         }
@@ -258,9 +482,10 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut Fon
         }
         let shaped = shape_node_text(
             font_system,
-            &state.dom.nodes[i].computed_style,
+            &state.nodes[i].computed_style,
             &text,
             final_width,
+            overflow,
         );
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(idx, key);
@@ -269,202 +494,132 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut Fon
     }
 }
 
-fn reshape_text_input_composition(state: &mut UICanvasState, font_system: &mut FontSystem) {
-    let Some(composition) = state.text_composition.clone() else {
-        return;
-    };
-    let control = composition.control;
-    let node = &state.dom.nodes[control as usize];
-    let Some(taffy_id) = node.taffy_node else {
-        return;
-    };
-    let committed = state.dom.direct_text_content(control).unwrap_or_default();
-    let display = composition.display_text(&committed);
-    let final_width = state.layout_tree.layout(taffy_id).width;
-    let key = text_measure_key(
-        control,
-        width_bucket(final_width),
-        &display,
-        &node.computed_style,
-    );
-    if state.shaped_text_keys.get(&control) == Some(&key) {
-        return;
-    }
-    let shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
-        shape_node_text(font_system, &node.computed_style, &display, final_width)
-    });
-    state.measure_cache.insert(key.clone(), shaped.clone());
-    state.shaped_text_keys.insert(control, key);
-    state.shaped_text_atlas_keys.remove(&control);
-    state.shaped_text.insert(control, shaped);
-}
-
-fn logical_size_from_window_state(ws: &WindowState) -> (f32, f32) {
-    let scale = (ws.scale_factor as f32).max(0.0001);
-    (
-        (ws.width as f32 / scale).max(1.0),
-        (ws.height as f32 / scale).max(1.0),
-    )
-}
-
-pub(super) fn window_logical_sizes_into(world: &World, sizes: &mut HashMap<WindowId, (f32, f32)>) {
-    sizes.clear();
-    if let Some(windows) = world.get_resource::<Windows>() {
-        for id in windows.ids() {
-            if let Some(state) = windows.get(id) {
-                sizes.insert(id, logical_size_from_window_state(state));
-            }
+/// Shape the display text a text input derives instead of storing in the DOM:
+/// the IME composition while composing, otherwise the placeholder of an empty
+/// field. The shape is stored under the control's own node index -- the slot the
+/// paint path already reads for a control -- so derived text stays out of the
+/// document, the control value, and the text a script reads back.
+///
+/// A control that derives nothing this frame drops any shape left over from the
+/// state it was in before, which is what makes a placeholder disappear the
+/// moment a value or a preedit takes the field's display.
+fn reshape_control_display_text(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
+    for i in 0..state.node_count() {
+        let control = i as u32;
+        if !crate::systems::controls::is_text_input(state.view(), control)
+            && !crate::systems::controls::select::is_select(state.view(), control)
+        {
+            continue;
         }
-    }
-    if let Some(ws) = world.get_resource::<WindowState>() {
-        sizes.insert(PRIMARY_WINDOW_ID, logical_size_from_window_state(&ws));
-    }
-    if sizes.is_empty() {
-        sizes.insert(PRIMARY_WINDOW_ID, (1920.0, 1080.0));
-    }
-}
-
-pub(super) fn window_scale_factors_into(world: &World, scales: &mut HashMap<WindowId, f32>) {
-    scales.clear();
-    if let Some(windows) = world.get_resource::<Windows>() {
-        for id in windows.ids() {
-            if let Some(state) = windows.get(id) {
-                scales.insert(id, (state.scale_factor as f32).max(0.0001));
-            }
+        let Some(display) = crate::systems::controls::control_display_text(state, control) else {
+            crate::systems::controls::remove_control_display_shape(state, control);
+            continue;
+        };
+        let Some(taffy_id) = state.nodes[i].taffy_node else {
+            continue;
+        };
+        let box_width = state.layout_tree.content_box(taffy_id).0;
+        let mut field_style = state.style(control).clone();
+        field_style.white_space =
+            if crate::systems::controls::field_variant::is_multiline(state.view(), control) {
+                acacia_ui_style::WhiteSpace::PreWrap
+            } else {
+                acacia_ui_style::WhiteSpace::Pre
+            };
+        let style = &field_style;
+        let final_width = shaping_width(style, box_width);
+        // A control is the block container of the text it derives, so it states
+        // its own `text-overflow` rather than reading a parent's.
+        let overflow = line_overflow(style.text_overflow, box_width);
+        let key = text_measure_key(
+            control,
+            width_bucket(final_width),
+            &display,
+            style,
+            text_direction(style),
+            overflow,
+        );
+        if state.shaped_text_keys.get(&control) == Some(&key) {
+            continue;
         }
-    }
-    if let Some(ws) = world.get_resource::<WindowState>() {
-        scales.insert(PRIMARY_WINDOW_ID, (ws.scale_factor as f32).max(0.0001));
-    }
-}
-
-pub(super) fn authoring_screen_camera_target(
-    state: &UICanvasState,
-    preview: Option<&UiScreenCameraAuthoringPreview>,
-) -> Option<UiScreenCameraAuthoringTarget> {
-    match state.render_mode {
-        crate::canvas::RenderMode::ScreenSpaceOverlay => {
-            preview.and_then(|preview| preview.main_target)
-        }
-        crate::canvas::RenderMode::ScreenSpaceCamera => {
-            preview.and_then(|preview| preview.target_for(state.target_camera))
-        }
-        crate::canvas::RenderMode::WorldSpace => None,
-    }
-}
-
-pub(super) fn screen_camera_viewports_into(
-    world: &World,
-    viewports: &mut HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
-) {
-    acacia_render::collect_camera_viewports(world, viewports);
-}
-
-fn camera_viewport_to_array(viewport: acacia_render::CameraViewport) -> [f32; 4] {
-    let viewport = viewport.sanitized();
-    [viewport.x, viewport.y, viewport.width, viewport.height]
-}
-
-pub(super) fn screen_camera_viewport_for_state(
-    state: &UICanvasState,
-    viewports: &HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
-) -> Option<[f32; 4]> {
-    if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
-        return None;
-    }
-    state.target_camera.and_then(|target| {
-        viewports
-            .get(&target)
-            .copied()
-            .map(camera_viewport_to_array)
-    })
-}
-
-pub(super) fn canvas_viewport_size(
-    state: &UICanvasState,
-    sizes: &HashMap<WindowId, (f32, f32)>,
-    preview: Option<&UiScreenCameraAuthoringPreview>,
-    camera_viewports: &HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
-) -> Option<(f32, f32)> {
-    if let Some(target) = authoring_screen_camera_target(state, preview) {
-        return Some(target.logical_target_size());
-    }
-    let (width, height) = sizes.get(&state.target_window).copied()?;
-    if let Some([_, _, vp_width, vp_height]) =
-        screen_camera_viewport_for_state(state, camera_viewports)
-    {
-        return Some(((width * vp_width).max(1.0), (height * vp_height).max(1.0)));
-    }
-    Some((width, height))
-}
-
-pub(super) fn canvas_layout_size(
-    state: &UICanvasState,
-    viewport_width: f32,
-    viewport_height: f32,
-) -> (f32, f32) {
-    match state.render_mode {
-        crate::canvas::RenderMode::WorldSpace => (
-            (state.world_size[0] * state.pixels_per_unit).max(1.0),
-            (state.world_size[1] * state.pixels_per_unit).max(1.0),
-        ),
-        crate::canvas::RenderMode::ScreenSpaceOverlay
-        | crate::canvas::RenderMode::ScreenSpaceCamera => match state.scale_mode {
-            CanvasScaleMode::ConstantPixelSize => (viewport_width, viewport_height),
-            CanvasScaleMode::ScaleWithScreenSize => {
-                scale_with_screen_size_canvas_size(state, viewport_width, viewport_height)
-            }
-        },
-    }
-}
-
-fn scale_with_screen_size_canvas_size(
-    state: &UICanvasState,
-    viewport_width: f32,
-    viewport_height: f32,
-) -> (f32, f32) {
-    let reference_width = state.reference_resolution[0].max(1.0);
-    let reference_height = state.reference_resolution[1].max(1.0);
-    let width_scale = (viewport_width / reference_width).max(0.0001);
-    let height_scale = (viewport_height / reference_height).max(0.0001);
-    let scale = match state.screen_match_mode {
-        CanvasScreenMatchMode::MatchWidthOrHeight => {
-            let match_height = state.match_width_or_height.clamp(0.0, 1.0);
-            let log_width = width_scale.ln();
-            let log_height = height_scale.ln();
-            ((1.0 - match_height) * log_width + match_height * log_height)
-                .exp()
-                .max(0.0001)
-        }
-        CanvasScreenMatchMode::Expand => width_scale.min(height_scale),
-        CanvasScreenMatchMode::Shrink => width_scale.max(height_scale),
-    };
-    (
-        (viewport_width / scale).max(1.0),
-        (viewport_height / scale).max(1.0),
-    )
-}
-
-pub(super) fn screen_space_rect(
-    state: &UICanvasState,
-    viewport_width: f32,
-    viewport_height: f32,
-    scale_factor: f32,
-    authoring_rect: Option<[i32; 4]>,
-    runtime_viewport: Option<[f32; 4]>,
-) -> Option<[i32; 4]> {
-    if let Some([x, y, width, height]) = authoring_rect {
-        return (width > 0 && height > 0).then_some([x, y, width, height]);
-    }
-    if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
-        return runtime_viewport.map(|[x, y, width, height]| {
-            [
-                (x * viewport_width * scale_factor).round() as i32,
-                (y * viewport_height * scale_factor).round() as i32,
-                (width * viewport_width * scale_factor).round().max(1.0) as i32,
-                (height * viewport_height * scale_factor).round().max(1.0) as i32,
-            ]
+        let shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
+            shape_node_text(font_system, style, &display, final_width, overflow)
         });
+        state.measure_cache.insert(key.clone(), shaped.clone());
+        state.shaped_text_keys.insert(control, key);
+        state.shaped_text_atlas_keys.remove(&control);
+        state.shaped_text.insert(control, shaped);
+        state.mark_dirty(control, DirtyFlags::PAINT_DIRTY);
     }
-    None
+}
+
+/// What one derived box's text would be shaped from at `box_width`, or `None`
+/// when the box holds no text to shape.
+///
+/// The box is the block container of its own content, so it answers for the
+/// text with its own `text-overflow` and its own direction rather than reading
+/// its owner's. The owner's index is what the key is filed under: a derived
+/// box has no index of its own, and the key already carries the text and every
+/// other thing that decides the shape, so two boxes that would shape alike
+/// share one entry and two that would not never collide.
+fn generated_shape_key(
+    owner: u32,
+    derived: &GeneratedBox,
+    box_width: f32,
+) -> Option<TextMeasureKey> {
+    let style = &derived.computed_style;
+    let text = style.content.text()?;
+    Some(text_measure_key(
+        owner,
+        width_bucket(shaping_width(style, box_width)),
+        text,
+        style,
+        text_direction(style),
+        line_overflow(style.text_overflow, box_width),
+    ))
+}
+
+/// Shape the text every derived box holds, at the width the settled layout
+/// gave the box.
+///
+/// A derived box is not a node, so its shape is kept on the box instead of in
+/// the instance's shaped-text table, and the key it was shaped under is what
+/// says whether it has to be shaped again. Nothing else about a box is
+/// involved: a box whose text, font and width are all the ones it was last
+/// shaped at keeps the glyphs it already has, atlas placement included.
+fn reshape_generated_content(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
+    let MountedUiInstance {
+        generated,
+        layout_tree,
+        measure_cache,
+        ..
+    } = state;
+    for (&(owner, _slot), derived) in generated.iter_mut() {
+        // The width the measure hook was given, which is the box's content
+        // box: shaping at the border box would wrap at a different width than
+        // the size the layout was computed from.
+        let box_width = layout_tree.content_box(derived.taffy_node).0;
+        let key = generated_shape_key(owner, derived, box_width);
+        if derived.shape_key == key {
+            continue;
+        }
+        let shaped = key.as_ref().map(|key| {
+            measure_cache.get(key).cloned().unwrap_or_else(|| {
+                let style = &derived.computed_style;
+                let shaped = shape_node_text(
+                    font_system,
+                    style,
+                    style.content.text().unwrap_or_default(),
+                    shaping_width(style, box_width),
+                    line_overflow(style.text_overflow, box_width),
+                );
+                measure_cache.insert(key.clone(), shaped.clone());
+                shaped
+            })
+        });
+        derived.shaped = shaped;
+        derived.shape_key = key;
+        // New glyphs have no regions in the atlas yet.
+        derived.atlas_key = None;
+    }
 }

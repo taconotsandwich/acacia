@@ -1,20 +1,32 @@
+use acacia_ui_api::UiStateId;
 use cssparser::{
     AtRuleParser, BasicParseErrorKind, CowRcStr, DeclarationParser, ParseError, ParseErrorKind,
     Parser, ParserInput, QualifiedRuleParser, RuleBodyItemParser, SourceLocation, StyleSheetParser,
     Token,
 };
-use selectors::parser::ParseRelative;
-use selectors::SelectorList;
 
+use crate::keyframes::KeyframesRule;
+use crate::media::container::{ContainerCondition, QueryContainers};
+use crate::media::parse::{container_condition, media_condition};
+use crate::media::{MediaCondition, MediaEnvironment};
 use crate::property::*;
-use crate::selector::{AcaciaSelector, SelectorParser};
+use crate::selector::{parse_selectors, CanonicalSelector};
+use crate::specified::{self, Declaration, SpecifiedOrigin};
 
-mod advanced;
-mod shorthand;
-mod values;
+pub(crate) mod advanced;
+pub(crate) mod animation;
+mod at_rule;
+pub(crate) mod clip_path;
+pub(crate) mod filter;
+pub(crate) mod gradient;
+pub(crate) mod grid_tracks;
+mod keyframes;
+pub(crate) mod shorthand;
+pub(crate) mod transform;
+pub(crate) mod values;
 
 use advanced::*;
-use shorthand::*;
+use animation::*;
 use values::*;
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -26,7 +38,7 @@ pub enum StyleParseError {
 /// A 1-based source position within a stylesheet, for author-facing
 /// diagnostics. Columns are counted in UTF-16 code units, matching the
 /// underlying CSS tokenizer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CssLocation {
     pub line: u32,
     pub column: u32,
@@ -106,19 +118,56 @@ impl std::fmt::Display for CssDiagnostic {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct StyleRule {
-    pub selectors: SelectorList<AcaciaSelector>,
+    pub selectors: Vec<CanonicalSelector>,
     pub declarations: Vec<Declaration>,
+    /// The media condition the rule was written under, when it stands inside
+    /// a `@media` block. A rule written outside one applies on every surface.
+    pub condition: Option<MediaCondition>,
+    /// The container conditions the rule was written under, outermost first,
+    /// one per `@container` block it stands inside. All of them have to hold.
+    pub containers: Vec<ContainerCondition>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct Declaration {
-    pub property: CssProperty,
-    pub important: bool,
+impl StyleRule {
+    /// Whether this rule applies on `environment`.
+    ///
+    /// A rule under a condition applies exactly while the condition holds; the
+    /// cascade asks this before it matches a selector, so a block that is not
+    /// in force costs nothing to skip.
+    pub fn applies_in(&self, environment: MediaEnvironment) -> bool {
+        match &self.condition {
+            Some(condition) => condition.matches(environment),
+            None => true,
+        }
+    }
+
+    /// Whether this rule applies to the element at `element`.
+    ///
+    /// Every `@container` block the rule stands inside asks its question of a
+    /// box found from that element, so unlike a media condition this is asked
+    /// per element rather than once per surface.
+    pub fn applies_to(&self, containers: &dyn QueryContainers, element: u32) -> bool {
+        self.containers
+            .iter()
+            .all(|condition| condition.matches(containers, element))
+    }
+
+    pub fn custom_states(&self) -> Vec<UiStateId> {
+        let mut states = Vec::new();
+        for selector in &self.selectors {
+            selector.collect_custom_states(&mut states);
+        }
+        states
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stylesheet {
     pub rules: Vec<StyleRule>,
+    /// The `@keyframes` rules the sheet declares, in authored order. They head
+    /// no style rules and match no element: an element runs one by naming it in
+    /// `animation-name`.
+    pub keyframes: Vec<KeyframesRule>,
 }
 
 pub fn parse_stylesheet(css: &str) -> Result<Stylesheet, StyleParseError> {
@@ -143,7 +192,7 @@ pub fn parse_stylesheet_with_diagnostics(css: &str) -> (Stylesheet, Vec<CssDiagn
         let iter = StyleSheetParser::new(&mut parser, &mut rule_parser);
         for result in iter {
             match result {
-                Ok(rule) => rules.push(rule),
+                Ok(rule) => rules.extend(rule),
                 // Rule-level drop: bad selector, unsupported at-rule, or a
                 // malformed/blockless rule.
                 Err((err, slice)) => diagnostics.push(diagnostic_from(err, slice)),
@@ -154,11 +203,63 @@ pub fn parse_stylesheet_with_diagnostics(css: &str) -> (Stylesheet, Vec<CssDiagn
     // present everything in source order.
     diagnostics.append(&mut rule_parser.diagnostics);
     diagnostics.sort_by_key(|d| (d.location.line, d.location.column));
-    (Stylesheet { rules }, diagnostics)
+    let keyframes = std::mem::take(&mut rule_parser.keyframes);
+    (Stylesheet { rules, keyframes }, diagnostics)
 }
 
 pub fn parse_inline_style(style: &str) -> Vec<Declaration> {
     parse_inline_style_with_diagnostics(style).0
+}
+
+/// Parse an authored selector list and attach already parsed declarations.
+pub fn parse_style_rule(
+    selector: &str,
+    condition: Option<MediaCondition>,
+    containers: Vec<ContainerCondition>,
+    declarations: Vec<Declaration>,
+) -> Result<StyleRule, StyleParseError> {
+    let mut input = ParserInput::new(selector);
+    let mut parser = Parser::new(&mut input);
+    let selectors = parse_selectors(&mut parser)
+        .map_err(|error| StyleParseError::Parse(format!("{error:?}")))?;
+    Ok(StyleRule {
+        selectors,
+        declarations,
+        condition,
+        containers,
+    })
+}
+
+/// Read a `@media` prelude into the condition it states.
+///
+/// This is the one reading of a media condition: the stylesheet parser calls
+/// it where a `@media` rule is written, and a consumer storing rules outside
+/// this crate calls it for the text a stored condition was written back as.
+pub fn parse_media_condition(css: &str) -> Result<MediaCondition, StyleParseError> {
+    whole_condition(css, media_condition)
+        .map_err(|()| StyleParseError::Parse(format!("unsupported media condition `{css}`")))
+}
+
+/// Read a `@container` prelude into the container it names and what it asks
+/// of that container's box.
+///
+/// The counterpart of [`parse_media_condition`] for the other conditional
+/// at-rule, and read by the same grammar: a stored condition round-trips
+/// through the text a [`ContainerCondition`] writes itself as.
+pub fn parse_container_condition(css: &str) -> Result<ContainerCondition, StyleParseError> {
+    whole_condition(css, container_condition)
+        .map_err(|()| StyleParseError::Parse(format!("unsupported container condition `{css}`")))
+}
+
+/// Read the whole of `css` with `condition`, refusing anything left over.
+fn whole_condition<T>(
+    css: &str,
+    condition: impl for<'i, 't> FnOnce(&mut Parser<'i, 't>) -> Result<T, ()>,
+) -> Result<T, ()> {
+    let mut input = ParserInput::new(css);
+    let mut parser = Parser::new(&mut input);
+    let value = condition(&mut parser)?;
+    parser.is_exhausted().then_some(value).ok_or(())
 }
 
 /// Parse the declarations of an inline `style="…"` attribute, also returning a
@@ -173,7 +274,7 @@ pub fn parse_inline_style_with_diagnostics(style: &str) -> (Vec<Declaration>, Ve
     let mut diagnostics = Vec::new();
     for result in iter {
         match result {
-            Ok(decl) => declarations.push(decl),
+            Ok(expanded) => declarations.extend(expanded),
             Err((err, slice)) => diagnostics.push(diagnostic_from(err, slice)),
         }
     }
@@ -232,20 +333,61 @@ fn tidy_snippet(raw: &str) -> String {
     }
 }
 
-pub fn parse_inline_declaration(name: &str, value: &str) -> Option<Declaration> {
-    let mut input = ParserInput::new(value);
+/// Read `css` with the grammar of the property named `name`, into the
+/// canonical longhands it sets.
+///
+/// This is the one reading of a value's component values: the parser calls it
+/// where a declaration is written, and the cascade calls it for a value whose
+/// meaning was not known until the declaration won.
+pub(crate) fn parse_property_value(
+    name: &str,
+    css: &str,
+) -> Result<Vec<CssProperty>, PropertyError> {
+    let mut input = ParserInput::new(css);
     let mut parser = Parser::new(&mut input);
-    let property = parse_property(name, &mut parser).ok()?;
-    let important = parser.try_parse(cssparser::parse_important).is_ok();
-    Some(Declaration {
-        property,
-        important,
-    })
+    let properties = parse_property(name, &mut parser)?;
+    // A declaration is all of what was written or none of it: component
+    // values the grammar stopped short of are not silently dropped.
+    if parser.is_exhausted() {
+        Ok(properties)
+    } else {
+        Err(PropertyError::UnsupportedValue)
+    }
+}
+
+/// Split a declaration value into its component values and whether the author
+/// marked it `!important`.
+///
+/// `!important` is a declaration's weight, not part of its value, so it is
+/// taken off before the component values are stored and never reaches the
+/// grammar that reads them.
+pub(crate) fn split_important(css: &str) -> (&str, bool) {
+    let mut input = ParserInput::new(css);
+    let mut parser = Parser::new(&mut input);
+    let mut bang = None;
+    loop {
+        let start = parser.position();
+        match parser.next() {
+            Ok(Token::Delim('!')) => bang = Some(start.byte_index()),
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    let Some(bang) = bang else {
+        return (css, false);
+    };
+    let mut tail_input = ParserInput::new(&css[bang..]);
+    let mut tail = Parser::new(&mut tail_input);
+    if tail.try_parse(cssparser::parse_important).is_ok() && tail.is_exhausted() {
+        (&css[..bang], true)
+    } else {
+        (css, false)
+    }
 }
 
 /// Classification the property parser returns so a dropped declaration can be
 /// reported precisely.
-enum PropertyError {
+pub(crate) enum PropertyError {
     /// The property name is not implemented by the runtime.
     Unknown,
     /// The property is recognized but its value could not be parsed.
@@ -268,28 +410,26 @@ enum DropPayload {
 #[derive(Default)]
 struct TopLevelParser {
     diagnostics: Vec<CssDiagnostic>,
+    /// The `@keyframes` rules read so far. They are gathered here rather than
+    /// returned because an at-rule that heads no style rules has nothing to
+    /// hand back through the rule iterator.
+    keyframes: Vec<KeyframesRule>,
 }
 
 type CssParseError<'i> = ParseError<'i, DropPayload>;
 
-impl<'i> AtRuleParser<'i> for TopLevelParser {
-    type Prelude = ();
-    type AtRule = StyleRule;
-    type Error = DropPayload;
-}
-
 impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
-    type Prelude = SelectorList<AcaciaSelector>;
-    type QualifiedRule = StyleRule;
+    type Prelude = Vec<CanonicalSelector>;
+    type QualifiedRule = Vec<StyleRule>;
     type Error = DropPayload;
 
     fn parse_prelude<'t>(
         &mut self,
         input: &mut Parser<'i, 't>,
     ) -> Result<Self::Prelude, CssParseError<'i>> {
-        SelectorList::parse(&SelectorParser, input, ParseRelative::No).map_err(|e| ParseError {
+        parse_selectors(input).map_err(|_| ParseError {
             kind: ParseErrorKind::Custom(DropPayload::UnsupportedSelector),
-            location: e.location,
+            location: input.current_source_location(),
         })
     }
 
@@ -304,23 +444,25 @@ impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
         let iter = cssparser::RuleBodyParser::new(input, &mut decl_parser);
         for result in iter {
             match result {
-                Ok(decl) => declarations.push(decl),
+                Ok(expanded) => declarations.extend(expanded),
                 Err((err, slice)) => self.diagnostics.push(diagnostic_from(err, slice)),
             }
         }
-        Ok(StyleRule {
+        Ok(vec![StyleRule {
             selectors: prelude,
             declarations,
-        })
+            condition: None,
+            containers: Vec::new(),
+        }])
     }
 }
 
 impl<'i> DeclarationParser<'i> for TopLevelParser {
-    type Declaration = StyleRule;
+    type Declaration = Vec<StyleRule>;
     type Error = DropPayload;
 }
 
-impl<'i> RuleBodyItemParser<'i, StyleRule, DropPayload> for TopLevelParser {
+impl<'i> RuleBodyItemParser<'i, Vec<StyleRule>, DropPayload> for TopLevelParser {
     fn parse_qualified(&self) -> bool {
         true
     }
@@ -333,18 +475,18 @@ struct PropertyParser;
 
 impl<'i> AtRuleParser<'i> for PropertyParser {
     type Prelude = ();
-    type AtRule = Declaration;
+    type AtRule = Vec<Declaration>;
     type Error = DropPayload;
 }
 
 impl<'i> QualifiedRuleParser<'i> for PropertyParser {
     type Prelude = ();
-    type QualifiedRule = Declaration;
+    type QualifiedRule = Vec<Declaration>;
     type Error = DropPayload;
 }
 
 impl<'i> DeclarationParser<'i> for PropertyParser {
-    type Declaration = Declaration;
+    type Declaration = Vec<Declaration>;
     type Error = DropPayload;
 
     fn parse_value<'t>(
@@ -353,7 +495,17 @@ impl<'i> DeclarationParser<'i> for PropertyParser {
         input: &mut Parser<'i, 't>,
         _declaration_start: &cssparser::ParserState,
     ) -> Result<Self::Declaration, CssParseError<'i>> {
-        let property = parse_property(&name, input).map_err(|e| {
+        // The component values come first and the reading second, so the
+        // declaration keeps what the author wrote and not a rendering of what
+        // it was read as. Everything up to the end of the declaration is part
+        // of them, save the `!important` weight.
+        input.skip_whitespace();
+        let start = input.position();
+        let written_at = input.current_source_location();
+        while input.next().is_ok() {}
+        let (css, important) = split_important(input.slice_from(start));
+        let origin = SpecifiedOrigin::Authored(css_location(written_at));
+        specified::declarations(&name, css, origin, important).map_err(|e| {
             let payload = match e {
                 PropertyError::Unknown => DropPayload::UnknownProperty(name.as_ref().to_owned()),
                 PropertyError::UnsupportedValue => {
@@ -362,18 +514,13 @@ impl<'i> DeclarationParser<'i> for PropertyParser {
             };
             ParseError {
                 kind: ParseErrorKind::Custom(payload),
-                location: input.current_source_location(),
+                location: written_at,
             }
-        })?;
-        let important = input.try_parse(cssparser::parse_important).is_ok();
-        Ok(Declaration {
-            property,
-            important,
         })
     }
 }
 
-impl<'i> RuleBodyItemParser<'i, Declaration, DropPayload> for PropertyParser {
+impl<'i> RuleBodyItemParser<'i, Vec<Declaration>, DropPayload> for PropertyParser {
     fn parse_qualified(&self) -> bool {
         false
     }
@@ -382,118 +529,23 @@ impl<'i> RuleBodyItemParser<'i, Declaration, DropPayload> for PropertyParser {
     }
 }
 
+/// Parse one declaration into the canonical longhands it sets.
+///
+/// A shorthand is expanded here, before the cascade: it produces every
+/// longhand it writes, in the order the cascade must apply them, and never
+/// survives as a value of its own.
 fn parse_property<'i, 't>(
     name: &str,
     input: &mut Parser<'i, 't>,
-) -> Result<CssProperty, PropertyError> {
-    // Known-property value parsing keeps the unit error type; the caller
-    // classifies unknown names vs unparseable values.
-    let parsed: Result<CssProperty, ()> = match name {
-        "display" => parse_display(input).map(CssProperty::Display),
-        "flex-direction" => parse_flex_direction(input).map(CssProperty::FlexDirection),
-        "justify-content" => parse_justify_content(input).map(CssProperty::JustifyContent),
-        "align-items" => parse_align_items(input).map(CssProperty::AlignItems),
-        "align-self" => parse_align_self(input).map(CssProperty::AlignSelf),
-        "flex" => parse_flex_shorthand(input),
-        "flex-grow" => parse_number(input).map(CssProperty::FlexGrow),
-        "flex-shrink" => parse_number(input).map(CssProperty::FlexShrink),
-        "flex-basis" => parse_length_percentage_auto(input).map(CssProperty::FlexBasis),
-        "flex-wrap" => parse_flex_wrap(input).map(CssProperty::FlexWrap),
-        "gap" => parse_length_percentage(input).map(CssProperty::Gap),
-
-        "width" => parse_length_percentage_auto(input).map(CssProperty::Width),
-        "height" => parse_length_percentage_auto(input).map(CssProperty::Height),
-        "min-width" => parse_length_percentage_auto(input).map(CssProperty::MinWidth),
-        "max-width" => parse_length_percentage_auto(input).map(CssProperty::MaxWidth),
-        "min-height" => parse_length_percentage_auto(input).map(CssProperty::MinHeight),
-        "max-height" => parse_length_percentage_auto(input).map(CssProperty::MaxHeight),
-
-        "margin" => parse_margin_shorthand(input),
-        "margin-top" => parse_length_percentage_auto(input).map(CssProperty::MarginTop),
-        "margin-right" => parse_length_percentage_auto(input).map(CssProperty::MarginRight),
-        "margin-bottom" => parse_length_percentage_auto(input).map(CssProperty::MarginBottom),
-        "margin-left" => parse_length_percentage_auto(input).map(CssProperty::MarginLeft),
-
-        "padding" => parse_padding_shorthand(input),
-        "padding-top" => parse_length_percentage(input).map(CssProperty::PaddingTop),
-        "padding-right" => parse_length_percentage(input).map(CssProperty::PaddingRight),
-        "padding-bottom" => parse_length_percentage(input).map(CssProperty::PaddingBottom),
-        "padding-left" => parse_length_percentage(input).map(CssProperty::PaddingLeft),
-
-        "border-width" => parse_border_width_shorthand(input),
-        "border-top-width" => parse_length_percentage(input).map(CssProperty::BorderTopWidth),
-        "border-right-width" => parse_length_percentage(input).map(CssProperty::BorderRightWidth),
-        "border-bottom-width" => parse_length_percentage(input).map(CssProperty::BorderBottomWidth),
-        "border-left-width" => parse_length_percentage(input).map(CssProperty::BorderLeftWidth),
-
-        "color" => parse_color(input).map(CssProperty::Color),
-        "background-color" => parse_color(input).map(CssProperty::BackgroundColor),
-
-        "border-color" => parse_border_color_shorthand(input),
-        "border-top-color" => parse_color(input).map(CssProperty::BorderTopColor),
-        "border-right-color" => parse_color(input).map(CssProperty::BorderRightColor),
-        "border-bottom-color" => parse_color(input).map(CssProperty::BorderBottomColor),
-        "border-left-color" => parse_color(input).map(CssProperty::BorderLeftColor),
-
-        "border-radius" => parse_border_radius_shorthand(input),
-        "border-top-left-radius" => {
-            parse_length_percentage(input).map(CssProperty::BorderTopLeftRadius)
-        }
-        "border-top-right-radius" => {
-            parse_length_percentage(input).map(CssProperty::BorderTopRightRadius)
-        }
-        "border-bottom-right-radius" => {
-            parse_length_percentage(input).map(CssProperty::BorderBottomRightRadius)
-        }
-        "border-bottom-left-radius" => {
-            parse_length_percentage(input).map(CssProperty::BorderBottomLeftRadius)
-        }
-
-        "opacity" => parse_number(input).map(CssProperty::Opacity),
-        "font-family" => parse_font_family(input).map(CssProperty::FontFamily),
-        "font-size" => parse_length_percentage(input).map(CssProperty::FontSize),
-        "font-weight" => parse_font_weight(input).map(CssProperty::FontWeight),
-        "line-height" => parse_line_height(input).map(CssProperty::LineHeight),
-        "text-align" => parse_text_align(input).map(CssProperty::TextAlign),
-        "overflow" => parse_overflow(input).map(CssProperty::Overflow),
-        "pointer-events" => parse_pointer_events(input).map(CssProperty::PointerEvents),
-        "visibility" => parse_visibility(input).map(CssProperty::Visibility),
-        "cursor" => parse_cursor(input).map(CssProperty::Cursor),
-
-        "grid-template-columns" => parse_track_list(input).map(CssProperty::GridTemplateColumns),
-        "grid-template-rows" => parse_track_list(input).map(CssProperty::GridTemplateRows),
-        "grid-column" => parse_grid_line(input).map(CssProperty::GridColumn),
-        "grid-row" => parse_grid_line(input).map(CssProperty::GridRow),
-
-        "position" => parse_position(input).map(CssProperty::Position),
-        "z-index" => parse_z_index(input).map(CssProperty::ZIndex),
-        "top" => parse_length_percentage_auto(input).map(CssProperty::Top),
-        "right" => parse_length_percentage_auto(input).map(CssProperty::Right),
-        "bottom" => parse_length_percentage_auto(input).map(CssProperty::Bottom),
-        "left" => parse_length_percentage_auto(input).map(CssProperty::Left),
-
-        "transition" => parse_transition(input).map(CssProperty::Transition),
-        "background-image" => parse_background_image(input).map(CssProperty::BackgroundImage),
-        "background-size" => parse_background_size(input).map(CssProperty::BackgroundSize),
-        "background-position" => {
-            parse_background_position(input).map(CssProperty::BackgroundPosition)
-        }
-        "background-repeat" => parse_background_repeat(input).map(CssProperty::BackgroundRepeat),
-        "box-shadow" => parse_box_shadow(input).map(CssProperty::BoxShadow),
-
-        "border-image" => parse_border_image_shorthand(input).map(CssProperty::BorderImage),
-        "border-image-source" => parse_background_image(input).map(CssProperty::BorderImageSource),
-        "border-image-slice" => {
-            parse_border_image_slice(input).map(|(s, f)| CssProperty::BorderImageSlice(s, f))
-        }
-        "border-image-width" => parse_border_image_width(input).map(CssProperty::BorderImageWidth),
-        "border-image-repeat" => {
-            parse_border_image_repeat(input).map(|()| CssProperty::BorderImageRepeat)
-        }
-
-        _ => return Err(PropertyError::Unknown),
-    };
-    parsed.map_err(|()| PropertyError::UnsupportedValue)
+) -> Result<Vec<CssProperty>, PropertyError> {
+    if let Some(expand) = shorthand::shorthand_expander(name) {
+        return expand(input).map_err(|()| PropertyError::UnsupportedValue);
+    }
+    let descriptor = registry::descriptor_by_name(name).ok_or(PropertyError::Unknown)?;
+    descriptor
+        .parse(input)
+        .map(|property| vec![property])
+        .map_err(|()| PropertyError::UnsupportedValue)
 }
 
 #[cfg(test)]

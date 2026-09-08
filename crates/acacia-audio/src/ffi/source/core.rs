@@ -3,21 +3,20 @@ use crate::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
 use crate::AudioSource3D;
 use crate::{
-    AttenuationModel, AudioClip, AudioCommand, AudioSourceComponent, AudioSourceDomain,
-    AudioSourceKey, AudioSourceSettings, AudioState, VoiceId,
+    AudioClip, AudioSourceComponent, AudioSourceDomain, AudioSourceKey, AudioState, Fade,
+    Placement, VoiceId,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::FfiAudioSource;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use glam::Vec3;
 
 use crate::ffi::{
-    play_resolved_voice, resolve_audio_clip_asset, resolve_audio_clip_handle, resolve_play_options,
-    FfiAudioPlayOptions,
+    resolve_audio_clip_asset, resolve_audio_clip_handle, resolve_play_options,
+    status_from_audio_error, FfiAudioPlayOptions,
 };
 use acacia_scripting_core::assets::typed_asset_handle;
 
@@ -35,6 +34,8 @@ pub(super) trait AudioSourceFfiDomain {
     const DOMAIN: AudioSourceDomain;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3;
+    fn forward(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3;
+    fn placement(position: Vec3) -> Placement;
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -53,6 +54,16 @@ impl AudioSourceFfiDomain for AudioSource3DDomain {
         world
             .get_component::<acacia_ecs::GlobalTransform3D>(entity)
             .map_or(Vec3::ZERO, |transform| transform.position)
+    }
+
+    fn forward(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
+        world
+            .get_component::<acacia_ecs::GlobalTransform3D>(entity)
+            .map_or(Vec3::Z, |transform| transform.rotation * Vec3::Z)
+    }
+
+    fn placement(position: Vec3) -> Placement {
+        Placement::At3D(position)
     }
 }
 
@@ -75,31 +86,17 @@ impl AudioSourceFfiDomain for AudioSource2DDomain {
                 Vec3::new(transform.position.x, transform.position.y, 0.0)
             })
     }
-}
 
-fn attenuation_model_to_ffi(model: &AttenuationModel) -> u8 {
-    match model {
-        AttenuationModel::Linear => 0,
-        AttenuationModel::Inverse => 1,
-        AttenuationModel::InverseSquared => 2,
-        AttenuationModel::Logarithmic => 3,
-        AttenuationModel::Custom { .. } => 4,
+    fn forward(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
+        world
+            .get_component::<acacia_ecs::GlobalTransform2D>(entity)
+            .map_or(Vec3::Y, |transform| {
+                Vec3::new(-transform.rotation.sin(), transform.rotation.cos(), 0.0)
+            })
     }
-}
 
-fn attenuation_model_from_ffi(value: u8, existing: &AttenuationModel) -> AttenuationModel {
-    match value {
-        0 => AttenuationModel::Linear,
-        1 => AttenuationModel::Inverse,
-        2 => AttenuationModel::InverseSquared,
-        3 => AttenuationModel::Logarithmic,
-        4 => match existing {
-            AttenuationModel::Custom { curve } => AttenuationModel::Custom {
-                curve: curve.clone(),
-            },
-            _ => AttenuationModel::Custom { curve: Vec::new() },
-        },
-        _ => AttenuationModel::InverseSquared,
+    fn placement(position: Vec3) -> Placement {
+        Placement::At2D(glam::Vec2::new(position.x, position.y))
     }
 }
 
@@ -151,13 +148,16 @@ pub(super) unsafe fn audio_source_play<D: AudioSourceFfiDomain>(
             return StatusCode::EntityDead;
         }
 
-        let component_defaults = match world.get_component::<D::Component>(e) {
+        let mut component_defaults = match world.get_component::<D::Component>(e) {
             Some(component) => component.settings().clone(),
             None => {
                 set_last_error(&format!("entity has no {}", D::COMPONENT_NAME));
                 return StatusCode::ComponentNotFound;
             }
         };
+        if let Some(data) = script_commands::overlay_get_value(e, D::OVERLAY_KEY) {
+            super::data::apply_source_data(&mut component_defaults, data);
+        }
         let clip = if asset_handle == 0 {
             let Some(sound) = component_defaults.sound.as_ref() else {
                 set_last_error(&format!("{} has no sound assigned", D::COMPONENT_NAME));
@@ -167,7 +167,7 @@ pub(super) unsafe fn audio_source_play<D: AudioSourceFfiDomain>(
                 set_last_error(&format!("{} sound is not loaded", D::COMPONENT_NAME));
                 return StatusCode::InvalidArgument;
             };
-            match resolve_audio_clip_asset(&clip) {
+            match resolve_audio_clip_asset(clip) {
                 Ok(clip) => clip,
                 Err(status) => return status,
             }
@@ -178,23 +178,31 @@ pub(super) unsafe fn audio_source_play<D: AudioSourceFfiDomain>(
             }
         };
         let position = D::position(world, e);
-        let resolved = unsafe { resolve_play_options(options, Some(&component_defaults), true) };
+        let mut resolved =
+            match unsafe { resolve_play_options(options, Some(&component_defaults), true) } {
+                Ok(options) => options,
+                Err(error) => return status_from_audio_error(error),
+            };
+        resolved.placement = Some(D::placement(position));
+        if let Some(cone) = &mut resolved.cone {
+            cone.forward = D::forward(world, e);
+        }
 
-        match play_resolved_voice(
-            world,
-            clip,
-            resolved,
-            Some(position),
-            Some(source_key::<D>(e)),
-        ) {
+        match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {
+                world
+                    .resource_mut::<AudioState>()
+                    .tracked_audio_sources
+                    .entry(source_key::<D>(e))
+                    .or_default()
+                    .push(voice_id);
                 if let Some(component) = world.get_component_mut::<D::Component>(e) {
                     component.settings_mut().instances.push(voice_id);
                 }
                 unsafe { *out_voice_id = voice_id.0 };
                 StatusCode::Ok
             }
-            Err(status) => status,
+            Err(error) => status_from_audio_error(error),
         }
     }) {
         Some(status) => status,
@@ -299,9 +307,10 @@ pub(super) fn audio_source_has_sound<D: AudioSourceFfiDomain>(entity: FfiEntity)
     }
 }
 
-pub(super) fn send_to_all_source_voices<D: AudioSourceFfiDomain>(
+pub(super) fn update_all_source_voices<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
-    command: impl Fn(VoiceId) -> AudioCommand,
+    should_update: impl Fn(crate::VoiceState) -> bool,
+    update: impl Fn(&mut AudioState, VoiceId) -> Result<(), crate::AudioError>,
 ) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -320,138 +329,15 @@ pub(super) fn send_to_all_source_voices<D: AudioSourceFfiDomain>(
 
         let state = world.resource_mut::<AudioState>();
         for voice_id in voice_ids {
-            if state.command_tx.send(command(voice_id)).is_err() {
-                set_last_error("audio command channel closed");
-                return StatusCode::InternalError;
+            if !should_update(state.voice_state(voice_id)) {
+                continue;
+            }
+            if let Err(error) = update(state, voice_id) {
+                return status_from_audio_error(error);
             }
         }
 
         StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
-    entity: FfiEntity,
-    out: *mut FfiAudioSource,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        if let Some(component) = script_commands::overlay_get_value(e, D::OVERLAY_KEY) {
-            unsafe { *out = component };
-            return StatusCode::Ok;
-        }
-        match world.get_component::<D::Component>(e) {
-            Some(component) => {
-                let source = component.settings();
-                unsafe {
-                    *out = FfiAudioSource {
-                        bus_id: source.bus.0,
-                        volume: source.volume,
-                        pitch: source.pitch,
-                        pan: source.pan,
-                        min_distance: source.min_distance,
-                        max_distance: source.max_distance,
-                        falloff_model: attenuation_model_to_ffi(&source.attenuation_model),
-                        loop_enabled: if source.loop_enabled { 1 } else { 0 },
-                        is_playing: if !source.instances.is_empty() { 1 } else { 0 },
-                    }
-                };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error(&format!("entity has no {}", D::COMPONENT_NAME));
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudioSource) {
-    source.volume = data.volume;
-    source.bus = crate::BusId(data.bus_id);
-    source.pitch = data.pitch;
-    source.pan = data.pan;
-    source.min_distance = data.min_distance;
-    source.max_distance = data.max_distance;
-    source.attenuation_model =
-        attenuation_model_from_ffi(data.falloff_model, &source.attenuation_model);
-    source.loop_enabled = data.loop_enabled != 0;
-}
-
-pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
-    entity: FfiEntity,
-    data: *const FfiAudioSource,
-) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let data = unsafe { *data };
-
-    if script_commands::is_deferred() {
-        return match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            if world.get_component::<D::Component>(e).is_none() {
-                set_last_error(&format!("entity has no {}", D::COMPONENT_NAME));
-                return StatusCode::ComponentNotFound;
-            }
-            script_commands::overlay_record_value(e, D::OVERLAY_KEY, data);
-            script_commands::push_world_command(move |world| {
-                if let Some(component) = world.get_component_mut::<D::Component>(e) {
-                    apply_source_data(component.settings_mut(), data);
-                }
-            });
-            StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        };
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component_mut::<D::Component>(e) {
-            Some(component) => {
-                apply_source_data(component.settings_mut(), data);
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error(&format!("entity has no {}", D::COMPONENT_NAME));
-                StatusCode::ComponentNotFound
-            }
-        }
     }) {
         Some(status) => status,
         None => {
@@ -480,30 +366,24 @@ pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(
             }
         };
 
+        let mut stopped = Vec::new();
+        let mut stop_error = None;
         {
             let state = world.resource_mut::<AudioState>();
             for vid in &voice_ids {
-                if state
-                    .command_tx
-                    .send(AudioCommand::StopVoice {
-                        voice_id: *vid,
-                        fade_ms,
-                    })
-                    .is_err()
-                {
-                    set_last_error("audio command channel closed");
-                    return StatusCode::InternalError;
+                if let Err(error) = state.stop(*vid, Fade::linear(fade_ms as f32 / 1_000.0)) {
+                    stop_error = Some(error);
+                    break;
                 }
+                state.voice_pool.free(*vid);
+                stopped.push(*vid);
             }
             let key = source_key::<D>(e);
             if let Some(tracked) = state.tracked_audio_sources.get_mut(&key) {
-                tracked.retain(|voice_id| !voice_ids.contains(voice_id));
+                tracked.retain(|voice_id| !stopped.contains(voice_id));
                 if tracked.is_empty() {
                     state.tracked_audio_sources.remove(&key);
                 }
-            }
-            for vid in &voice_ids {
-                state.voice_pool.free(*vid);
             }
         }
 
@@ -511,8 +391,11 @@ pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(
             set_last_error(&format!("{} disappeared unexpectedly", D::COMPONENT_NAME));
             return StatusCode::InternalError;
         };
-        component.settings_mut().instances.clear();
-        StatusCode::Ok
+        component
+            .settings_mut()
+            .instances
+            .retain(|voice_id| !stopped.contains(voice_id));
+        stop_error.map_or(StatusCode::Ok, status_from_audio_error)
     }) {
         Some(status) => status,
         None => {

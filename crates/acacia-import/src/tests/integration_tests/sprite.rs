@@ -250,7 +250,7 @@ fn texture_asset_kind_produces_single_texture_output() {
         },
         ImportTarget::default(),
     );
-    let result = registry.execute("image", &ctx).expect("import");
+    let result = registry.execute("image", &ctx, &mut ()).expect("import");
     assert_eq!(result.outputs.len(), 1);
     assert_eq!(result.outputs[0].type_name, "acacia.image.texture");
 
@@ -277,7 +277,7 @@ fn single_sprite_settings_emit_one_sprite_and_atlas() {
         ImportTarget::default(),
         sprite_settings(&registry, "single", |_| {}),
     );
-    let result = registry.execute("image", &ctx).expect("import");
+    let result = registry.execute("image", &ctx, &mut ()).expect("import");
     assert_eq!(result.outputs.len(), 3);
     let types: Vec<&str> = result
         .outputs
@@ -325,7 +325,7 @@ fn grid_mode_emits_one_sprite_per_cell() {
                 );
         }),
     );
-    let result = registry.execute("image", &ctx).expect("import");
+    let result = registry.execute("image", &ctx, &mut ()).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
     assert_eq!(result.outputs.len(), 4);
     let sprite_outs: Vec<_> = result
@@ -366,7 +366,7 @@ fn manual_mode_uses_per_frame_entries() {
             );
         }),
     );
-    let result = registry.execute("image", &ctx).expect("import");
+    let result = registry.execute("image", &ctx, &mut ()).expect("import");
     assert_eq!(result.outputs.len(), 4);
     // Verify the binary atlas records both sprites.
     let atlas_path = result
@@ -414,7 +414,7 @@ fn polygon_mode_writes_sprite_with_mesh() {
                 .insert("sides".to_string(), Value::Integer(6));
         }),
     );
-    let result = registry.execute("image", &ctx).expect("import");
+    let result = registry.execute("image", &ctx, &mut ()).expect("import");
     // 1 image + 1 sprite + 1 atlas = 3.
     assert_eq!(result.outputs.len(), 3);
     let sprite = result
@@ -454,7 +454,7 @@ fn automatic_mode_finds_alpha_islands() {
         ImportTarget::default(),
         sprite_settings(&registry, "automatic", |_| {}),
     );
-    let result = registry.execute("image", &ctx).expect("import");
+    let result = registry.execute("image", &ctx, &mut ()).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
     assert_eq!(result.outputs.len(), 4);
     fs::remove_dir_all(&asset_dir).ok();
@@ -489,7 +489,9 @@ fn stable_id_survives_name_rename() {
             );
         }),
     );
-    let result_one = registry.execute("image", &ctx).expect("first import");
+    let result_one = registry
+        .execute("image", &ctx, &mut ())
+        .expect("first import");
     let id_one = result_one
         .outputs
         .iter()
@@ -514,7 +516,9 @@ fn stable_id_survives_name_rename() {
             );
         }),
     );
-    let result_two = registry.execute("image", &ctx_two).expect("second import");
+    let result_two = registry
+        .execute("image", &ctx_two, &mut ())
+        .expect("second import");
     let id_two = result_two
         .outputs
         .iter()
@@ -543,7 +547,9 @@ fn stable_id_survives_name_rename() {
             );
         }),
     );
-    let result_three = registry.execute("image", &ctx_three).expect("third import");
+    let result_three = registry
+        .execute("image", &ctx_three, &mut ())
+        .expect("third import");
     let id_three = result_three
         .outputs
         .iter()

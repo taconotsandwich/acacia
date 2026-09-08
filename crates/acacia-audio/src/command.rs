@@ -1,18 +1,24 @@
 use std::sync::Arc;
 
 use crate::spatial::attenuation::AttenuationModel;
+use crate::voice::fade::Fade;
 use crate::voice::source::VoiceSource;
+use crate::voice::stream::StreamingVoiceConsumer;
 use crate::{BusId, VoiceId};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpatialParams {
     pub position: Vec3,
     pub velocity: Vec3,
     pub min_distance: f32,
     pub max_distance: f32,
     pub attenuation_model: AttenuationModel,
+    #[serde(default)]
+    pub cone: Option<crate::spatial::cone::DirectionalCone>,
+    #[serde(default)]
+    pub occlusion: crate::spatial::occlusion::OcclusionParams,
 }
 
 impl Default for SpatialParams {
@@ -23,32 +29,83 @@ impl Default for SpatialParams {
             min_distance: 1.0,
             max_distance: 100.0,
             attenuation_model: AttenuationModel::InverseSquared,
+            cone: None,
+            occlusion: Default::default(),
         }
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
+pub struct VoiceStart {
+    pub monitor: Option<crate::VoiceMonitor>,
+    pub bus: BusId,
+    pub priority: u8,
+    pub start_at: Option<u64>,
+    pub start_frame: u64,
+    pub looping: bool,
+    pub loop_region: Option<std::ops::Range<u64>>,
+    pub fade_in: Fade,
+    pub volume: f32,
+    pub pitch: f32,
+    pub pan: f32,
+    pub spatial: Option<SpatialParams>,
+}
+
+impl Default for VoiceStart {
+    fn default() -> Self {
+        Self {
+            monitor: None,
+            bus: BusId(0),
+            priority: 128,
+            start_at: None,
+            start_frame: 0,
+            looping: false,
+            loop_region: None,
+            fade_in: Fade::NONE,
+            volume: 1.0,
+            pitch: 1.0,
+            pan: 0.0,
+            spatial: None,
+        }
+    }
+}
+
+impl AudioCommand {
+    pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
+        if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self {
+            if let Some(monitor) = &start.monitor {
+                monitor.update(state, sample);
+            }
+        }
+    }
+}
+
+#[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
+    SetBusGraph {
+        graph: Box<crate::mixer::graph::BusGraph>,
+    },
     PlayVoice {
         voice_id: VoiceId,
         source: VoiceSource,
-        bus: BusId,
-        priority: u8,
         clip_data: Arc<[f32]>,
         clip_sample_rate: u32,
         clip_channels: u16,
-        start_frame: u64,
-        fade_in_samples: u32,
-        volume: f32,
-        pitch: f32,
-        pan: f32,
-        looping: bool,
-        spatial: Option<SpatialParams>,
+        start: VoiceStart,
+    },
+    PlayStream {
+        voice_id: VoiceId,
+        stream: StreamingVoiceConsumer,
+        release: Option<StreamingVoiceConsumer>,
+        start: VoiceStart,
+    },
+    KeyOffVoice {
+        voice_id: VoiceId,
     },
     StopVoice {
         voice_id: VoiceId,
-        fade_ms: u32,
+        fade: Fade,
     },
     PauseVoice {
         voice_id: VoiceId,
@@ -59,7 +116,7 @@ pub enum AudioCommand {
     SetVoiceVolume {
         voice_id: VoiceId,
         volume: f32,
-        fade_ms: u32,
+        fade: Fade,
     },
     SetVoicePitch {
         voice_id: VoiceId,
@@ -73,10 +130,65 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         spatial: SpatialParams,
     },
-    SetBusVolume {
-        bus_id: BusId,
+    SetVoicePosition {
+        voice_id: VoiceId,
+        position: Vec3,
+    },
+    SetVoiceCone {
+        voice_id: VoiceId,
+        cone: Option<crate::DirectionalCone>,
+    },
+    SetVoiceOcclusion {
+        voice_id: VoiceId,
+        occlusion: crate::OcclusionParams,
+    },
+    UpdateVoice {
+        voice_id: VoiceId,
         volume: f32,
-        fade_ms: u32,
+        pitch: f32,
+        pan: f32,
+        spatial: Option<SpatialParams>,
+    },
+    SetBusVolume {
+        bus: BusId,
+        volume: f32,
+        fade: Fade,
+    },
+    SetBusSnapshot {
+        bus: BusId,
+        ramp: crate::mixer::snapshot_ramp::SnapshotRamp,
+    },
+    SetBusEffect {
+        bus: BusId,
+        slot: usize,
+        bypass: bool,
+        effect: Option<Box<dyn crate::dsp::DspEffect>>,
+    },
+    SetBusEffectParam {
+        bus: BusId,
+        slot: usize,
+        index: usize,
+        value: f32,
+    },
+    SetBusEffectBypass {
+        bus: BusId,
+        slot: usize,
+        bypass: bool,
+    },
+    SetBusSend {
+        source: BusId,
+        target: BusId,
+        level: f32,
+        tap: crate::config::SendTap,
+    },
+    SetBusSidechain {
+        bus: BusId,
+        sidechain: Option<crate::mixer::topology::SidechainDuck>,
+    },
+    SetVcaVolume {
+        vca: u32,
+        volume: f32,
+        fade: Fade,
     },
     SetBusMute {
         bus_id: BusId,
@@ -101,24 +213,6 @@ pub enum AudioCommand {
     },
     SetDspClockPause {
         paused: bool,
-    },
-    /// Schedule a voice to begin playback at a specific DSP clock sample.
-    PlayScheduled {
-        voice_id: VoiceId,
-        source: VoiceSource,
-        bus: BusId,
-        priority: u8,
-        dsp_sample: u64,
-        clip_data: Arc<[f32]>,
-        clip_sample_rate: u32,
-        clip_channels: u16,
-        start_frame: u64,
-        fade_in_samples: u32,
-        volume: f32,
-        pitch: f32,
-        pan: f32,
-        looping: bool,
-        spatial: Option<SpatialParams>,
     },
 }
 

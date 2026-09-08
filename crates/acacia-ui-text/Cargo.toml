@@ -15,9 +15,13 @@ server = []
 embedded-font = []
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-ecs  = { path = "../acacia-ecs" }
+acacia-ui-style = { path = "../acacia-ui-style" }
 cosmic-text.workspace  = true
 thiserror.workspace    = true
 tracing.workspace      = true
 hashbrown.workspace    = true
 unicode-segmentation.workspace = true
+unicode-linebreak.workspace = true

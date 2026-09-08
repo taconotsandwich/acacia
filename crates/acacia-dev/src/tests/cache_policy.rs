@@ -17,6 +17,9 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
         "fast.game-cli-clippy",
         "fast.dev-cli-clippy",
         "fast.editor-clippy",
+        "isolation.video-featureless-lint",
+        "isolation.video-ui-only-lint",
+        "isolation.video-audio-only-lint",
         "quality.warnings-runtime-clean",
         "quality.warnings-editor",
     ];

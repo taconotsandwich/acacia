@@ -14,7 +14,15 @@ pub fn ui_paint_system(world: &mut World) {
                 .rect
                 .map(|rect| (rect, highlight.color, highlight.thickness))
         });
+    // The rasterized ramps outlive the frame that filled them: a row a gradient
+    // was given is still its row next frame, so the store is a resource rather
+    // than something the draw list carries. Paint is the first to want one, so
+    // paint is where it starts existing.
+    if !world.resources().contains::<UiGradientRamps>() {
+        world.insert_resource(UiGradientRamps::new());
+    }
     let frame_context = ui_frame_context(world);
+    let prepared_world_text = super::world_text::prepare_world_text(world);
     let resources = world.resources();
     let mut overlay_list = resources.borrow_mut::<UiOverlayDrawList>();
     let mut camera_list = resources.borrow_mut::<UiScreenCameraDrawList>();
@@ -31,44 +39,99 @@ pub fn ui_paint_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
+    if let Some(atlas) = resources.borrow::<acacia_ui_text::GlyphAtlas>() {
+        super::super::text::refresh_document_glyph_uvs(&mut store, &atlas);
+    }
 
     let mut overlay_builder = DrawListBuilder::new();
-    let mut next_view_index = 1u32;
+    // Every canvas is drawn through a view of its own, built from the size it
+    // was measured against. Canvases on different windows are measured against
+    // different surfaces, so none of them can share one.
+    let mut next_view_index = 0u32;
 
     for (entity, state) in store.iter_mut() {
-        overlay_builder.flush();
+        overlay_builder.begin_canvas(acacia_ui_paint::UiDrawEntryId {
+            entity: *entity,
+            view_index: next_view_index,
+        });
         let batch_start = overlay_builder.batch_len();
+        let surface = state.render_mode != crate::canvas::RenderMode::ScreenSpaceOverlay;
+        if surface {
+            overlay_builder.push_layer(0.0, acacia_ui_paint::UiLayerEffect::None);
+        }
 
-        let mut painter = UiPainter::new();
-        let root = state.dom.root;
+        let root = state.root();
         let focused_node = state.focused_node;
-        let caret = state.caret;
+        // What the focused field is doing is what a caret, a highlight and a
+        // preedit are drawn from; no other field has any of the three on
+        // screen.
+        let focused_field = focused_node.and_then(|node| state.text_fields.get(&node));
         paint_node_cached(
-            &state.dom,
+            MountedDom {
+                dom: &state.dom,
+                nodes: &state.nodes,
+                visual_order: &state.visual_order,
+                popups: &state.popups,
+                text_fields: &state.text_fields,
+            },
             &state.layout_tree,
             &state.inline_layout,
             &state.shaped_text,
             &state.shaped_text_keys,
             &mut state.geometry_cache,
             &state.compositor_opacity,
-            state.text_composition.as_ref(),
             focused_node,
-            caret,
+            focused_field,
+            &state.generated,
             root,
-            0.0,
-            0.0,
-            &mut painter,
+            ChildSpace::root(),
             &mut overlay_builder,
         );
+        // The open popups, over the document and over each other in the order
+        // they opened. Each is drawn from a clean clip and a canvas-space
+        // origin: the layer decided where the box is, and a popup is not
+        // confined by the boxes it was written among.
+        for popup in state.popups.iter() {
+            let view = MountedDom {
+                dom: &state.dom,
+                nodes: &state.nodes,
+                visual_order: &state.visual_order,
+                text_fields: &state.text_fields,
+                popups: &state.popups,
+            };
+            if !view.is_displayed(popup.node) {
+                continue;
+            }
+            overlay_builder.clip_to_root();
+            paint_node_cached(
+                view,
+                &state.layout_tree,
+                &state.inline_layout,
+                &state.shaped_text,
+                &state.shaped_text_keys,
+                &mut state.geometry_cache,
+                &state.compositor_opacity,
+                focused_node,
+                focused_field,
+                &state.generated,
+                popup.node,
+                ChildSpace::root(),
+                &mut overlay_builder,
+            );
+        }
         overlay_builder.flush();
         // Editor-only: append the selection outline into this canvas's batch
         // range so the GPU renderer replays it under the same per-mode transform
         // as the canvas content. A preview world mounts exactly one canvas, and
         // shipped games never carry the resource, so this stays a no-op for them.
         if let Some((rect, color, thickness)) = selection_highlight {
-            overlay_builder.set_scissor(None);
+            overlay_builder.clip_to_root();
+            overlay_builder.set_transform(None);
             push_selection_highlight(&mut overlay_builder, rect, color, thickness);
             overlay_builder.flush();
+        }
+        if surface {
+            overlay_builder.pop_layer();
         }
         let batch_count = overlay_builder.batch_len() - batch_start;
         let layout_size = state
@@ -81,15 +144,12 @@ pub fn ui_paint_system(world: &mut World) {
                 crate::canvas::RenderMode::ScreenSpaceOverlay
                 | crate::canvas::RenderMode::ScreenSpaceCamera => state.reference_resolution,
             });
-        let needs_dedicated_view = state.render_mode == crate::canvas::RenderMode::WorldSpace
-            || state.scale_mode == CanvasScaleMode::ScaleWithScreenSize;
-        let view_index = if needs_dedicated_view {
-            let index = next_view_index;
-            next_view_index = next_view_index.saturating_add(1);
-            index
-        } else {
-            0
-        };
+        // A canvas whose batches ask to be drawn through a transform needs a
+        // view matrix per transform, so a canvas owns a block of views rather
+        // than one: its own, then one for each distinct transform it asked for.
+        let view_count = overlay_builder.canvas_view_count();
+        let view_index = next_view_index;
+        next_view_index = next_view_index.saturating_add(view_count);
 
         let entry = UiCanvasDrawEntry {
             entity: *entity,
@@ -98,17 +158,14 @@ pub fn ui_paint_system(world: &mut World) {
             target_camera: state.target_camera,
             world_placement: state.world_placement,
             view_index,
+            view_count,
             layout_size,
             screen_rect: frame_context
                 .window_sizes
                 .get(&state.target_window)
                 .copied()
                 .and_then(|(vp_w, vp_h)| {
-                    let scale_factor = frame_context
-                        .window_scales
-                        .get(&state.target_window)
-                        .copied()
-                        .unwrap_or(1.0);
+                    let scale_factor = frame_context.window_scale(state.target_window);
                     let authoring_rect = authoring_screen_camera_target(
                         state,
                         frame_context.authoring_preview.as_ref(),
@@ -153,13 +210,25 @@ pub fn ui_paint_system(world: &mut World) {
             }
         }
 
-        for node in &mut state.dom.nodes {
+        for node in &mut state.nodes {
             node.dirty.remove(DirtyFlags::PAINT_DIRTY);
         }
     }
 
-    let draw_list = overlay_builder.finish();
+    if let Some(list) = world_list.as_deref_mut() {
+        super::world_text::append_world_text(
+            prepared_world_text,
+            &mut overlay_builder,
+            list,
+            &mut next_view_index,
+        );
+    }
 
+    let Some(mut gradient_ramps) = resources.borrow_mut::<UiGradientRamps>() else {
+        return;
+    };
+    let draw_list = overlay_builder.finish(&mut gradient_ramps);
+    drop(gradient_ramps);
     if let Some(mut existing) = resources.borrow_mut::<UiDrawList>() {
         *existing = draw_list;
     }

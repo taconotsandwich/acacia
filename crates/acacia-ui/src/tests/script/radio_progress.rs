@@ -1,0 +1,39 @@
+#[test]
+fn radio_and_progress_values_match_across_direct_and_binding_commands() {
+    let (mut world, canvas) = world(
+        r#"<html><body><radio-group><radio id="a" checked></radio><radio id="b" data-bind-checked="chosen"></radio></radio-group><radio id="standalone" checked></radio><radio id="other" checked></radio><progress id="bar" min="0" max="10" data-bind-value="work"></progress></body></html>"#,
+    );
+    let a = element(&world, canvas, "a");
+    let b = element(&world, canvas, "b");
+    let bar = element(&world, canvas, "bar");
+    let standalone = element(&world, canvas, "standalone");
+    let other = element(&world, canvas, "other");
+    let document_instance = collection_instance(&world, canvas);
+    let (write, number, chosen, old, lone, another) = queue(&mut world, |commands| {
+        commands.set_binding(
+            document_instance,
+            UiBindingId::from_name("chosen"),
+            UiValue::boolean(true),
+        );
+        commands.set_binding(
+            document_instance,
+            UiBindingId::from_name("work"),
+            UiValue::number(5.0),
+        );
+        (
+            commands.set_number(bar, 100.0),
+            commands.get_number(bar),
+            commands.get_checked(b),
+            commands.get_checked(a),
+            commands.get_checked(standalone),
+            commands.get_checked(other),
+        )
+    });
+    frame(&mut world);
+    assert_eq!(served(&world, write), UiCommandResultValueData::None);
+    assert!(served_bool(&world, chosen));
+    assert!(!served_bool(&world, old));
+    assert!(served_bool(&world, lone));
+    assert!(served_bool(&world, another));
+    assert_eq!(served_value(&world, number), UiValueData::Number(10.0));
+}

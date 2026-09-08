@@ -74,6 +74,8 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
         };
         var features = new List<object>();
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Render2D);
+        if (includeUi)
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiWorldSpace);
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Composite);
         if (includeUi)
             AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiOverlay);

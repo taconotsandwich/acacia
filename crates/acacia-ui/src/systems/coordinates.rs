@@ -1,35 +1,126 @@
 use acacia_ui_layout::{LayoutResult, LayoutTree};
+use acacia_ui_style::Transform;
 
 use crate::canvas_state::InlineLayoutState;
-use crate::dom::DomTree;
+use crate::mounted::MountedDom;
 
-/// Canvas-space geometry for one laid-out DOM node.
+/// Where one laid-out DOM node is, and how its subtree reaches canvas space.
 ///
 /// A node's own border box is positioned in its parent's child-content space.
 /// Its scroll offset applies only to the coordinate space handed to children,
 /// so the node and its overflow clip remain stationary while descendants move.
+///
+/// `border_box` and `child_origin` are in the space the node is laid out in,
+/// and `transform` maps that space into canvas space. The two are kept apart
+/// because layout knows nothing about transforms: a box is laid out where its
+/// ancestors put it whether or not anything above it is transformed, and only
+/// what needs a canvas-space answer -- a scissor, a pointer, a focus ring, the
+/// bounds a screen reader reads out -- maps at the end.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct NodeCoordinates {
-    pub(super) border_box: LayoutResult,
+pub(crate) struct NodeCoordinates {
+    pub(crate) border_box: LayoutResult,
     pub(super) child_origin: [f32; 2],
+    pub(crate) transform: Transform,
+}
+
+impl NodeCoordinates {
+    /// What a batch drawn in this node's own space must be mapped through,
+    /// or `None` when it is drawn exactly where it was built.
+    ///
+    /// Every primitive a node emits is in the space the node was laid out in,
+    /// so this is batch state rather than something baked into an instance:
+    /// a box that only turns is never tessellated again.
+    pub(super) fn batch_transform(&self) -> Option<[f32; 6]> {
+        (!self.transform.is_identity()).then(|| self.transform.matrix())
+    }
+
+    /// The canvas-space bounds of this node's border box.
+    pub(crate) fn canvas_border_box(&self) -> [f32; 4] {
+        self.transform.map_rect([
+            self.border_box.x,
+            self.border_box.y,
+            self.border_box.width,
+            self.border_box.height,
+        ])
+    }
+}
+
+/// What a parent hands its children: where their boxes are measured from, and
+/// how the space those boxes live in reaches the canvas.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ChildSpace {
+    pub(super) origin: [f32; 2],
+    pub(crate) transform: Transform,
+}
+
+impl ChildSpace {
+    /// The space the canvas root's own children are laid out in.
+    pub(super) fn root() -> Self {
+        Self {
+            origin: [0.0, 0.0],
+            transform: Transform::IDENTITY,
+        }
+    }
+}
+
+impl From<NodeCoordinates> for ChildSpace {
+    fn from(coordinates: NodeCoordinates) -> Self {
+        Self {
+            origin: coordinates.child_origin,
+            transform: coordinates.transform,
+        }
+    }
 }
 
 pub(super) fn node_coordinates(
-    dom: &DomTree,
+    view: MountedDom<'_>,
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
     idx: u32,
-    parent_child_origin: [f32; 2],
+    parent: ChildSpace,
 ) -> Option<NodeCoordinates> {
-    let node = &dom.nodes[idx as usize];
+    let node = &view.nodes[idx as usize];
     let layout = inline_layout
         .node_box(idx)
         .or_else(|| node.taffy_node.map(|node| layout_tree.layout(node)))?;
+    // A popup's box is placed by the layer rather than by the flow it was
+    // written in, so this is where the projection replaces it -- once, for
+    // every pass that asks where a box is. Drawing, hit-testing and the rect a
+    // caller reads back therefore agree by construction: none of them knows a
+    // popup from any other box, and none can be told a different answer.
+    let placed = view.popups.origin(idx);
+    let parent = if placed.is_some() {
+        ChildSpace::root()
+    } else {
+        parent
+    };
     let border_box = LayoutResult {
-        x: parent_child_origin[0] + layout.x,
-        y: parent_child_origin[1] + layout.y,
+        x: placed.map_or(parent.origin[0] + layout.x, |origin| origin[0]),
+        y: placed.map_or(parent.origin[1] + layout.y, |origin| origin[1]),
         width: layout.width,
         height: layout.height,
+    };
+    // The matrix is worked out here rather than stored on the node because it
+    // needs the box: `transform: translate(50%)` and the point the box turns
+    // about are both fractions of a border box that has to have been measured
+    // first. Resolving it where the box is already in hand is also what keeps
+    // it from ever going stale -- a restyle that only repaints never has to
+    // remember to resolve anything.
+    let style = view.style(idx);
+    let local = style.resolved_transform([border_box.width, border_box.height]);
+    // A box turns about a point of its own, stated as a fraction of the box it
+    // has just been measured into. Conjugating by that point is what lets the
+    // subtree below keep accumulating untransformed positions: the whole
+    // chain stays one matrix instead of one coordinate space per transform.
+    let transform = if local.is_identity() {
+        parent.transform
+    } else {
+        let origin = style
+            .transform_origin
+            .resolve([border_box.width, border_box.height]);
+        local
+            .about([border_box.x + origin[0], border_box.y + origin[1]])
+            .then(parent.transform)
     };
     Some(NodeCoordinates {
         child_origin: [
@@ -37,37 +128,73 @@ pub(super) fn node_coordinates(
             border_box.y - node.scroll_offset[1],
         ],
         border_box,
+        transform,
     })
 }
 
+/// One node's border box in canvas space, through every ancestor's scroll
+/// offset and every ancestor's transform.
+///
+/// A transformed box is not a rectangle, and this reports the smallest
+/// rectangle holding it. That is what the axis-aligned readers of this answer
+/// -- focus rings, scroll-into-view, accessibility bounds and the rect a
+/// binding asks an element for -- can carry, and it is the same rectangle the
+/// scissor clips a transformed subtree to.
 pub(crate) fn absolute_layout_rect(
-    dom: &DomTree,
+    view: MountedDom<'_>,
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
     idx: u32,
 ) -> Option<LayoutResult> {
-    if idx as usize >= dom.nodes.len() {
+    let [x, y, width, height] =
+        absolute_node_coordinates(view, layout_tree, inline_layout, idx)?.canvas_border_box();
+    Some(LayoutResult {
+        x,
+        y,
+        width,
+        height,
+    })
+}
+
+pub(crate) fn absolute_node_coordinates(
+    view: MountedDom<'_>,
+    layout_tree: &LayoutTree,
+    inline_layout: &InlineLayoutState,
+    idx: u32,
+) -> Option<NodeCoordinates> {
+    if idx as usize >= view.len() {
         return None;
     }
     let mut chain = Vec::new();
     let mut current = Some(idx);
     while let Some(node_idx) = current {
         chain.push(node_idx);
-        current = dom.nodes[node_idx as usize].parent;
+        current = view.parent(node_idx);
     }
 
-    let mut parent_child_origin = [0.0, 0.0];
+    let mut space = ChildSpace::root();
     let mut result = None;
     for node_idx in chain.into_iter().rev() {
-        let coordinates = node_coordinates(
-            dom,
-            layout_tree,
-            inline_layout,
-            node_idx,
-            parent_child_origin,
-        )?;
-        parent_child_origin = coordinates.child_origin;
-        result = Some(coordinates.border_box);
+        let coordinates = node_coordinates(view, layout_tree, inline_layout, node_idx, space)?;
+        space = coordinates.into();
+        result = Some(coordinates);
     }
     result
+}
+
+/// A node's own text uses the same resolved content box that Taffy gives its
+/// children, including percentage padding and border widths.
+pub(super) fn content_rect(
+    layout_tree: &LayoutTree,
+    node: taffy::NodeId,
+    border: LayoutResult,
+) -> LayoutResult {
+    let (x, y) = layout_tree.content_origin(node);
+    let (width, height) = layout_tree.content_box(node);
+    LayoutResult {
+        x: border.x + x,
+        y: border.y + y,
+        width,
+        height,
+    }
 }

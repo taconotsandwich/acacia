@@ -1,19 +1,45 @@
+mod restyle;
+
 use acacia_app::Time;
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
-use acacia_ui_style::StyleResolver;
+use acacia_ui_style::{
+    any_rule_targets, damage_between, ComputedStyle, Display, HoverKind, MediaEnvironment,
+    PointerKind, Position, PseudoElement, StyleContext, StyleResolver, Viewport,
+};
 
-use crate::canvas_state::{UICanvasState, UiDocumentStore};
+use restyle::{
+    restyle_custom_property_readers, restyle_inherited_font_size, restyle_root_font_size_readers,
+    restyle_surface_readers,
+};
+
+use crate::containers::Containers;
 use crate::css_loader::CascadingStyleSheets;
+use crate::mounted::{MountedUiInstance, SelectionStyle, UiDocumentStore};
 use crate::transition;
 
-#[derive(Default)]
-pub(crate) struct UiTransitionScratch {
-    pub(crate) empty_nodes: Vec<u32>,
+use super::animation as animations;
+
+/// What the surface reports about how a document is being read, beyond the box
+/// it is laid out in: how it is pointed at, and whether less motion was asked
+/// for.
+///
+/// No window system this engine runs on answers all of it, and none answers
+/// any of it the same way, so it is stated once here and every canvas reads
+/// the same answer. The defaults are the ones CSS states for a surface that
+/// says nothing: a fine pointer that can hover, and motion as authored.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct UiMediaPreferences {
+    /// What the reader points with.
+    pub pointer: PointerKind,
+    /// Whether the reader can hover.
+    pub hover: HoverKind,
+    /// Whether the reader asked for less motion.
+    pub reduced_motion: bool,
 }
 
-impl Resource for UiTransitionScratch {}
+impl Resource for UiMediaPreferences {}
 
 fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
     let mut drained = Vec::with_capacity(source.len());
@@ -142,9 +168,8 @@ pub fn ui_css_restyle_system(world: &mut World) {
                     .iter()
                     .filter_map(|sheet| sheet.as_ref().cloned()),
             );
-            state
-                .dom
-                .mark_dirty(state.dom.root, DirtyFlags::STYLE_DIRTY);
+            let root = state.root();
+            state.mark_dirty(root, DirtyFlags::STYLE_DIRTY);
         }
     }
 }
@@ -155,168 +180,303 @@ pub fn ui_css_restyle_system(world: &mut World) {
 
 pub fn ui_style_resolution_system(world: &mut World) {
     let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
+    let preferences = world
+        .get_resource::<UiMediaPreferences>()
+        .map_or_else(UiMediaPreferences::default, |preferences| *preferences);
+    let frame_context = super::ui_frame_context(world);
 
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+    let resources = world.resources();
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
     for (_entity, state) in store.iter_mut() {
-        resolve_styles_for_canvas(state, time_secs);
+        // A canvas whose viewport is not known yet is laid out in nothing, and
+        // hundredths of nothing are nothing. The size is recorded either way,
+        // so the values that read it are resolved again once it is known.
+        let media = media_for_canvas(state, &frame_context, preferences);
+        resolve_styles_for_canvas(state, media, time_secs);
     }
 }
 
-pub(super) fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f64) {
-    let node_count = state.dom.nodes.len();
+/// The surface a canvas's conditions and viewport units are answered against.
+///
+/// A canvas whose viewport is not known yet is laid out in nothing, and
+/// hundredths of nothing are nothing. The size is recorded either way, so the
+/// values that read it are resolved again once it is known.
+pub(crate) fn media_for_canvas(
+    state: &MountedUiInstance,
+    frame_context: &super::UiFrameContext,
+    preferences: UiMediaPreferences,
+) -> MediaEnvironment {
+    let (width, height) = super::layout::canvas_size(state, frame_context).unwrap_or((0.0, 0.0));
+    MediaEnvironment {
+        viewport: Viewport { width, height },
+        // What the platform draws over is a fact about the window, so a canvas
+        // is answered with the insets of the one it is drawn on.
+        safe_area: frame_context.window_safe_area(state.target_window),
+        // A window's scale factor is how many physical pixels it draws per
+        // layout pixel, which is what `resolution` asks for.
+        resolution: frame_context.window_scale(state.target_window),
+        pointer: preferences.pointer,
+        hover: preferences.hover,
+        reduced_motion: preferences.reduced_motion,
+    }
+}
+
+pub(crate) fn resolve_styles_for_canvas(
+    state: &mut MountedUiInstance,
+    media: MediaEnvironment,
+    time_secs: f64,
+) {
+    if state.last_style_environment != Some(media) {
+        let previous = state.last_style_environment.replace(media);
+        restyle_surface_readers(state, previous, media);
+    }
+    let node_count = state.node_count();
+    // Resolving a fragment costs a cascade of its own, so a document nobody
+    // wrote a `::selection` rule in is asked this once rather than paying for
+    // a resolve per element that could only ever answer with nothing.
+    let selection_authored = any_rule_targets(&state.stylesheets, PseudoElement::Selection);
+    // The same question for the two slots that are boxes, asked once each so a
+    // document that derives no box never resolves one.
+    let boxes_authored =
+        PseudoElement::BOXES.map(|slot| any_rule_targets(&state.stylesheets, slot));
     for i in 0..node_count {
         let idx = i as u32;
-        if !state.dom.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
+        if !state.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
             continue;
         }
 
-        let old_style = state.dom.nodes[i].computed_style.clone();
+        let old_style = state.nodes[i].computed_style.clone();
 
-        let parent_style = state.dom.nodes[i]
+        let parent_style = state.dom().nodes[i]
             .parent
-            .map(|pi| state.dom.nodes[pi as usize].computed_style.clone());
+            .map(|pi| state.nodes[pi as usize].computed_style.clone());
 
-        let computed = if state.dom.nodes[i].is_text() {
+        let mut computed = if state.dom().nodes[i].is_text() {
             parent_style
                 .as_ref()
                 .map(acacia_ui_style::ComputedStyle::inherited_from)
                 .unwrap_or_default()
         } else {
-            StyleResolver::resolve(&state.dom, idx, parent_style.as_ref(), &state.stylesheets)
+            let (computed, refused) = {
+                let containers = Containers::stored(state.dom(), &state.nodes);
+                StyleResolver::resolve_with_diagnostics(
+                    &state.view(),
+                    idx,
+                    parent_style.as_ref(),
+                    &state.stylesheets,
+                    StyleContext {
+                        media,
+                        containers: &containers,
+                    },
+                )
+            };
+            // A winning declaration the cascade cannot read leaves its longhand
+            // at the value it inherited. Say so: a runtime override that never
+            // takes effect is otherwise indistinguishable from one that did.
+            for diagnostic in &refused {
+                tracing::warn!(
+                    target: "acacia_ui::css",
+                    node = idx,
+                    "refused style value: {diagnostic}"
+                );
+            }
+            computed
         };
 
-        // Detect transitions before overwriting the style.
-        if !computed.transition.is_empty() {
-            let existing = state.transitions.entry(idx).or_default();
-            transition::detect_transitions(&old_style, &computed, existing, time_secs);
+        crate::systems::controls::split::style(state.view(), idx, &mut computed);
+
+        // A closed runtime gate is not a style anyone wrote: it is the
+        // instance's own answer to whether the element is showing, and it wins
+        // over what the cascade resolved. Saying it as `display: none` is what
+        // makes one gate enough -- layout, paint, hit-testing and semantics
+        // already read `display`, so none of them learns about the gate -- and
+        // it is what the damage below costs the frame.
+        if !crate::systems::controls::panels::shown(state.view(), idx)
+            || !state.nodes[i].visible
+            || (crate::popup::authored::tag(state.view(), i as u32).is_some()
+                && !state.popups.is_open(i as u32))
+        {
+            computed.display = Display::None;
         }
 
-        state.dom.nodes[i].computed_style = computed;
-        state.dom.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
-        state.dom.nodes[i]
-            .dirty
-            .insert(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        // A popup is shown out of the flow it was written in, so while it is
+        // open its box is positioned rather than laid out among its siblings:
+        // it takes no space where it stands, it is sized by what it holds, and
+        // the layer states where it goes. Saying it as `position: absolute` is
+        // what keeps one answer enough, the same way the gate above says a
+        // closed element as `display: none`.
+        if state.popups.is_open(idx) {
+            computed.position = Position::Absolute;
+        }
 
-        let taffy_style = computed_to_taffy(&state.dom.nodes[i].computed_style);
-        if let Some(taffy_id) = state.dom.nodes[i].taffy_node {
+        // Detect transitions before overwriting the style. A style that
+        // declares no movement is still asked about a node that is moving,
+        // because what a restyle stops declaring is what stops.
+        if acacia_ui_style::declares_movement(&computed) || state.transitions.contains_key(&idx) {
+            let mut active = state.transitions.remove(&idx).unwrap_or_default();
+            transition::detect_transitions(
+                &old_style,
+                &computed,
+                &mut active,
+                time_secs,
+                media.reduced_motion,
+            );
+            if !active.is_empty() {
+                state.transitions.insert(idx, active);
+            }
+        }
+
+        // The animations the element declares are mounted from the style the
+        // cascade settled, so what they move from is what it says.
+        animations::mount_for_node(state, idx, &computed, media, time_secs);
+
+        // A custom property that stands for something new reaches an element
+        // only through the environment it inherits, so restyle the descendants
+        // whose own declarations read it and leave the rest of the subtree
+        // alone.
+        let changed = old_style
+            .custom_properties
+            .difference(&computed.custom_properties);
+        if !changed.is_empty() {
+            let (dom, nodes) = state.split_mut();
+            restyle_custom_property_readers(dom, nodes, idx, &changed);
+        }
+
+        // A box that became a query container, stopped being one, or answers
+        // to a different name is a different answer to every query written
+        // under it, so the subtree is asked again. What it answers with is the
+        // box a layout measures, which the damage of these longhands asks for.
+        if old_style.container_type != computed.container_type
+            || old_style.container_name != computed.container_name
+        {
+            state.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+        }
+
+        // A font size that changed is inherited by the elements under it, and
+        // is what their `em` lengths measure against, so they are read again.
+        // How far the change carries is their own answer to the same question:
+        // an element that pins its font size ends the walk there.
+        if old_style.font_size != computed.font_size {
+            let (dom, nodes) = state.split_mut();
+            restyle_inherited_font_size(dom, nodes, idx);
+        }
+        // The root's font size is what every `rem` in the document stands for.
+        // It reaches an element by inheritance rather than by its own
+        // declarations, so it is carried down as it is and only the elements
+        // that wrote `rem` have anything to recompute.
+        if old_style.root_font_size != computed.root_font_size {
+            let root_font_size = computed.root_font_size;
+            let (dom, nodes) = state.split_mut();
+            restyle_root_font_size_readers(dom, nodes, idx, root_font_size);
+        }
+
+        // Rebuild only what the change actually costs: every longhand states
+        // its own damage on its registry row.
+        let damage = damage_between(&old_style, &computed);
+        state.nodes[i].computed_style = computed;
+        state.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
+        state.nodes[i].mark(DirtyFlags::from(damage));
+
+        let taffy_style = computed_to_taffy(&state.nodes[i].computed_style);
+        if let Some(taffy_id) = state.nodes[i].taffy_node {
             state.layout_tree.set_style(taffy_id, taffy_style);
         }
+
+        // An element's derived boxes inherit from the style just stored, so
+        // they are resolved exactly when it is and never on their own.
+        for (slot, authored) in PseudoElement::BOXES.into_iter().zip(boxes_authored) {
+            let generated = generated_style(state, idx, slot, media, authored);
+            state.reconcile_generated_box(idx, slot, generated);
+        }
+
+        // `::selection` is derived the same way and is not a box: it says what
+        // the selected run of this element's text is drawn in, so it changes
+        // what the element paints and nothing about where anything sits.
+        let selection_style = selection_fragment_style(state, idx, media, selection_authored);
+        if state.nodes[i].selection_style != selection_style {
+            state.nodes[i].selection_style = selection_style;
+            state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+        }
     }
 }
 
-// ---------------------------------------------------------------------------
-// Transition tick: advance active CSS transitions each frame
-// ---------------------------------------------------------------------------
-
-pub fn ui_transition_system(world: &mut World) {
-    let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
-    let mut scratch = world
-        .remove_resource::<UiTransitionScratch>()
-        .unwrap_or_default();
-
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
-        world.insert_resource(scratch);
-        return;
-    };
-
-    for (_entity, state) in store.iter_mut() {
-        scratch.empty_nodes.clear();
-        tick_transitions_for_canvas(state, time_secs, &mut scratch.empty_nodes);
+/// What a `::selection` rule says the selected run of one element's text is
+/// drawn in, or `None` when no rule says anything about it.
+///
+/// The fragment inherits from the element it belongs to, so only what an
+/// author actually declared is kept: a fill nobody wrote is transparent, which
+/// is the absence of a highlight rather than an invisible one, and a colour
+/// nobody wrote is the colour the rest of the text is already drawn in.
+fn selection_fragment_style(
+    state: &MountedUiInstance,
+    node: u32,
+    media: MediaEnvironment,
+    authored: bool,
+) -> Option<SelectionStyle> {
+    if !authored || !state.dom().nodes[node as usize].is_element() {
+        return None;
     }
-
-    world.insert_resource(scratch);
+    let element_style = &state.nodes[node as usize].computed_style;
+    let containers = Containers::stored(state.dom(), &state.nodes);
+    let fragment = StyleResolver::resolve_pseudo_element(
+        &state.view(),
+        node,
+        PseudoElement::Selection,
+        element_style,
+        &state.stylesheets,
+        StyleContext {
+            media,
+            containers: &containers,
+        },
+    )?;
+    Some(SelectionStyle {
+        background: (fragment.background_color.a > 0.0).then_some(fragment.background_color),
+        color: (fragment.color != element_style.color).then_some(fragment.color),
+    })
 }
 
-pub(super) fn tick_transitions_for_canvas(
-    state: &mut UICanvasState,
-    time_secs: f64,
-    empty_nodes: &mut Vec<u32>,
-) {
-    empty_nodes.clear();
-    for (&node_idx, transitions) in state.transitions.iter_mut() {
-        let node = match state.dom.nodes.get_mut(node_idx as usize) {
-            Some(node) => node,
-            None => {
-                empty_nodes.push(node_idx);
-                continue;
-            }
-        };
-
-        let mut any_layout = false;
-        let mut any_paint = false;
-        // Track whether a compositor-promoted opacity transition completed
-        // this frame so we can bake the final value back into the cache.
-        let mut compositor_opacity_completed = false;
-
-        transitions.retain(|ts| {
-            let elapsed = (time_secs - ts.start_time_secs) as f32;
-            let raw_t = (elapsed / ts.duration_secs).clamp(0.0, 1.0);
-            let eased_t = transition::apply_easing(ts.timing_function, raw_t);
-            let value = transition::interpolate(&ts.start_value, &ts.end_value, eased_t);
-
-            // Compositor layer promotion: opacity transitions update a
-            // separate multiplier instead of dirtying the paint cache.
-            if transition::is_compositor_promoted(&ts.property) {
-                if let transition::AnimatableValue::Float(v) = &value {
-                    if raw_t < 1.0 {
-                        // Mid-transition: store the interpolated opacity
-                        // without marking the node dirty.
-                        state.compositor_opacity.insert(node_idx, *v);
-                        // Still apply to computed_style so reads reflect
-                        // the current value, but do NOT mark paint dirty.
-                        transition::apply_animatable(
-                            &mut node.computed_style,
-                            &ts.property,
-                            &value,
-                        );
-                        return true; // keep transition alive
-                    }
-                    // Transition complete: apply final value and schedule
-                    // a repaint so the geometry cache bakes the final
-                    // opacity into the instances.
-                    transition::apply_animatable(&mut node.computed_style, &ts.property, &value);
-                    compositor_opacity_completed = true;
-                    return false; // remove transition
-                }
-            }
-
-            transition::apply_animatable(&mut node.computed_style, &ts.property, &value);
-
-            if transition::is_layout_affecting(&ts.property) {
-                any_layout = true;
-            }
-            any_paint = true;
-
-            // Keep the transition if not yet complete.
-            raw_t < 1.0
-        });
-
-        if compositor_opacity_completed {
-            state.compositor_opacity.remove(&node_idx);
-            any_paint = true;
-        }
-
-        if any_paint {
-            node.dirty.insert(DirtyFlags::PAINT_DIRTY);
-        }
-        if any_layout {
-            node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
-            // Also update the taffy style so layout reflects the
-            // interpolated value.
-            let taffy_style = computed_to_taffy(&node.computed_style);
-            if let Some(taffy_id) = node.taffy_node {
-                state.layout_tree.set_style(taffy_id, taffy_style);
-            }
-        }
-
-        if transitions.is_empty() {
-            empty_nodes.push(node_idx);
-        }
+/// The computed style of one derived box of `node`, or `None` when no rule
+/// derives a box there.
+///
+/// The box inherits from the element it hangs off, so it is resolved against
+/// the style just stored on that element and against nothing else. Three
+/// things answer `None` before any rule is weighed: a document where no rule
+/// names this slot at all, a text node, which is content rather than a box
+/// that could hold any, and an element whose boxes the inline layout formats.
+///
+/// That last one is a limit rather than a rule of CSS. An element with text
+/// children hands its content to an anonymous inline formatting context and an
+/// element inside one contributes fragments, so in neither is there a place
+/// among the owner's layout children for a derived box to take -- and putting
+/// one beside the whole context would draw a block where CSS asks for a piece
+/// of the line. Deriving one into the line is the inline formatter's work and
+/// is not done here.
+fn generated_style(
+    state: &MountedUiInstance,
+    node: u32,
+    slot: PseudoElement,
+    media: MediaEnvironment,
+    authored: bool,
+) -> Option<ComputedStyle> {
+    if !authored
+        || !state.dom().nodes[node as usize].is_element()
+        || state.inline_layout.formats(node)
+    {
+        return None;
     }
-
-    for idx in empty_nodes.drain(..) {
-        state.transitions.remove(&idx);
-    }
+    let element_style = &state.nodes[node as usize].computed_style;
+    let containers = Containers::stored(state.dom(), &state.nodes);
+    StyleResolver::resolve_pseudo_element(
+        &state.view(),
+        node,
+        slot,
+        element_style,
+        &state.stylesheets,
+        StyleContext {
+            media,
+            containers: &containers,
+        },
+    )
 }

@@ -130,7 +130,7 @@ dotView.setInt32(outLenPtr, 777, true);
 
 let status = bridge.invoke(
   "acacia_ui_element_get_attribute",
-  dotHeap,
+  () => dotHeap,
   dotMalloc,
   dotFree,
   [14n, namePtr, nameBytes.length, outPtrPtr, outLenPtr],
@@ -150,7 +150,7 @@ dotView.setUint32(outPtrPtr, 0xbbbbbbbb, true);
 dotView.setInt32(outLenPtr, 777, true);
 status = bridge.invoke(
   "acacia_ui_element_get_attribute",
-  dotHeap,
+  () => dotHeap,
   dotMalloc,
   dotFree,
   [14n, missingPtr, missingBytes.length, outPtrPtr, outLenPtr],
@@ -162,7 +162,7 @@ assert(dotView.getInt32(outLenPtr, true) === 0, "missing attribute length was no
 const hitOutPtr = 160;
 status = bridge.invoke(
   "acacia_ui_hit_test_window",
-  dotHeap,
+  () => dotHeap,
   dotMalloc,
   dotFree,
   [1n, 24, 32, hitOutPtr],

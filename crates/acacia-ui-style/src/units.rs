@@ -1,0 +1,397 @@
+//! Units whose length is decided by the element a declaration wins on.
+//!
+//! A length written in `px` says the same thing wherever it is written. `em`
+//! and `rem` do not: they are multiples of the element's own computed font
+//! size and of the document root's, so a value that uses one has no reading
+//! until the cascade knows which element took it. Neither do `vw`, `vh`,
+//! `vmin` and `vmax`, which are hundredths of the box the document is laid
+//! out in.
+//!
+//! They are resolved on the token stream, before any grammar reads it: the
+//! unit becomes the pixel length it stands for on that element. Every place a
+//! length may be written takes these units without knowing they exist,
+//! `calc()` included, because by the time the grammar runs there is nothing
+//! left but pixels.
+
+use std::borrow::Cow;
+use std::ops::Range;
+
+use cssparser::{ParseError, Parser, ParserInput, Token};
+
+/// The font size an element has before any declaration sets one.
+pub const INITIAL_FONT_SIZE: f32 = 16.0;
+
+/// The box `vw`, `vh`, `vmin` and `vmax` are hundredths of: what the document
+/// is laid out in, which is also what a percentage on the root element covers.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Viewport {
+    /// Its width in pixels.
+    pub width: f32,
+    /// Its height in pixels.
+    pub height: f32,
+}
+
+impl Viewport {
+    /// The viewport of a document that is laid out in nothing: a canvas with
+    /// no window covers no pixels, and a `vw` on it is worth none.
+    pub const ZERO: Self = Self {
+        width: 0.0,
+        height: 0.0,
+    };
+
+    /// The shorter of its axes, which `vmin` is a hundredth of.
+    fn shorter(self) -> f32 {
+        self.width.min(self.height)
+    }
+
+    /// The longer of its axes, which `vmax` is a hundredth of.
+    fn longer(self) -> f32 {
+        self.width.max(self.height)
+    }
+}
+
+/// How far in from each edge of the surface the document is free to be read.
+///
+/// A notch, a rounded corner or a system bar covers part of the box a document
+/// is laid out in without taking it away, so the box keeps its size and the
+/// covered strips are reported separately. `env(safe-area-inset-top)` and its
+/// three siblings are those strips, in layout pixels; a surface that covers
+/// nothing reports zero on all four sides, which is what every desktop window
+/// does.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SafeArea {
+    /// The strip along the top edge.
+    pub top: f32,
+    /// The strip along the right edge.
+    pub right: f32,
+    /// The strip along the bottom edge.
+    pub bottom: f32,
+    /// The strip along the left edge.
+    pub left: f32,
+}
+
+impl SafeArea {
+    /// The insets of a surface that covers nothing.
+    pub const ZERO: Self = Self {
+        top: 0.0,
+        right: 0.0,
+        bottom: 0.0,
+        left: 0.0,
+    };
+
+    /// The strip along `side`.
+    pub fn inset(self, side: Side) -> f32 {
+        match side {
+            Side::Top => self.top,
+            Side::Right => self.right,
+            Side::Bottom => self.bottom,
+            Side::Left => self.left,
+        }
+    }
+}
+
+/// One edge of the surface, which one safe-area inset is measured in from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Side {
+    Top,
+    Right,
+    Bottom,
+    Left,
+}
+
+impl Side {
+    /// The word this side is written as.
+    pub fn keyword(self) -> &'static str {
+        match self {
+            Side::Top => "top",
+            Side::Right => "right",
+            Side::Bottom => "bottom",
+            Side::Left => "left",
+        }
+    }
+
+    /// The side `name` asks about when it names a safe-area inset, in the one
+    /// spelling both an `env()` and a media feature use.
+    pub fn inset_named(name: &str) -> Option<Self> {
+        match name.strip_prefix("safe-area-inset-")? {
+            "top" => Some(Side::Top),
+            "right" => Some(Side::Right),
+            "bottom" => Some(Side::Bottom),
+            "left" => Some(Side::Left),
+            _ => None,
+        }
+    }
+}
+
+/// What the element-dependent units are worth on one element.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Context {
+    /// The element's own computed font size, which `em` is a multiple of.
+    pub font_size: f32,
+    /// The document root's computed font size, which `rem` is a multiple of.
+    pub root_font_size: f32,
+    /// The box the document is laid out in, which the viewport units are
+    /// hundredths of.
+    pub viewport: Viewport,
+    /// The strips of that box the surface covers, which the safe-area
+    /// environment values are worth.
+    pub safe_area: SafeArea,
+}
+
+impl Default for Context {
+    /// The context of an element whose font size, and the root's, are still
+    /// the initial one.
+    fn default() -> Self {
+        Self {
+            font_size: INITIAL_FONT_SIZE,
+            root_font_size: INITIAL_FONT_SIZE,
+            viewport: Viewport::ZERO,
+            safe_area: SafeArea::ZERO,
+        }
+    }
+}
+
+/// The element-dependent units a token stream uses.
+///
+/// A computed value records what it was resolved against, so a change to that
+/// restyles the elements whose values used it and leaves the rest alone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Dependencies {
+    font: bool,
+    root_font: bool,
+    viewport_width: bool,
+    viewport_height: bool,
+    safe_area: bool,
+}
+
+impl Dependencies {
+    /// Whether the value depends on anything outside itself at all.
+    pub fn any(self) -> bool {
+        self.font || self.root_font || self.viewport_width || self.viewport_height || self.safe_area
+    }
+
+    /// Whether it used `em`, which the element's own font size decides.
+    pub fn font(self) -> bool {
+        self.font
+    }
+
+    /// Whether it used `rem`, which the root element's font size decides.
+    pub fn root_font(self) -> bool {
+        self.root_font
+    }
+
+    /// Whether it used a unit the viewport's width decides.
+    pub fn viewport_width(self) -> bool {
+        self.viewport_width
+    }
+
+    /// Whether it used a unit the viewport's height decides.
+    pub fn viewport_height(self) -> bool {
+        self.viewport_height
+    }
+
+    /// Whether it read a safe-area inset, which the surface decides.
+    pub fn safe_area(self) -> bool {
+        self.safe_area
+    }
+
+    /// These dependencies, with the safe area added when `read` says one of
+    /// its insets was read.
+    pub(crate) fn with_safe_area(self, read: bool) -> Self {
+        Self {
+            safe_area: self.safe_area || read,
+            ..self
+        }
+    }
+
+    /// Everything either side depends on.
+    pub fn union(self, other: Self) -> Self {
+        Self {
+            font: self.font || other.font,
+            root_font: self.root_font || other.root_font,
+            viewport_width: self.viewport_width || other.viewport_width,
+            viewport_height: self.viewport_height || other.viewport_height,
+            safe_area: self.safe_area || other.safe_area,
+        }
+    }
+
+    fn with(self, unit: Unit) -> Self {
+        match unit {
+            Unit::Em => Self { font: true, ..self },
+            Unit::Rem => Self {
+                root_font: true,
+                ..self
+            },
+            Unit::ViewportWidth => Self {
+                viewport_width: true,
+                ..self
+            },
+            Unit::ViewportHeight => Self {
+                viewport_height: true,
+                ..self
+            },
+            // Which axis is the shorter one is decided by both of them, so a
+            // change to either can change what these units are worth.
+            Unit::ViewportShorter | Unit::ViewportLonger => Self {
+                viewport_width: true,
+                viewport_height: true,
+                ..self
+            },
+        }
+    }
+}
+
+/// A unit the element decides the length of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Unit {
+    /// The element's own computed font size.
+    Em,
+    /// The root element's computed font size.
+    Rem,
+    /// A hundredth of the viewport's width.
+    ViewportWidth,
+    /// A hundredth of the viewport's height.
+    ViewportHeight,
+    /// A hundredth of the viewport's shorter axis.
+    ViewportShorter,
+    /// A hundredth of the viewport's longer axis.
+    ViewportLonger,
+}
+
+impl Unit {
+    /// The unit `written` names, when it is one of these. Unit identifiers are
+    /// ASCII case-insensitive.
+    fn named(written: &str) -> Option<Self> {
+        if written.eq_ignore_ascii_case("em") {
+            Some(Self::Em)
+        } else if written.eq_ignore_ascii_case("rem") {
+            Some(Self::Rem)
+        } else if written.eq_ignore_ascii_case("vw") {
+            Some(Self::ViewportWidth)
+        } else if written.eq_ignore_ascii_case("vh") {
+            Some(Self::ViewportHeight)
+        } else if written.eq_ignore_ascii_case("vmin") {
+            Some(Self::ViewportShorter)
+        } else if written.eq_ignore_ascii_case("vmax") {
+            Some(Self::ViewportLonger)
+        } else {
+            None
+        }
+    }
+
+    /// What `value` of this unit is worth in pixels on an element.
+    fn pixels(self, value: f32, context: &Context) -> f32 {
+        match self {
+            Self::Em => value * context.font_size,
+            Self::Rem => value * context.root_font_size,
+            Self::ViewportWidth => value * context.viewport.width / 100.0,
+            Self::ViewportHeight => value * context.viewport.height / 100.0,
+            Self::ViewportShorter => value * context.viewport.shorter() / 100.0,
+            Self::ViewportLonger => value * context.viewport.longer() / 100.0,
+        }
+    }
+}
+
+/// Why a token stream could not be resolved against an element.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnitError {
+    /// A length worked out to something that is not a finite pixel count.
+    NotFinite,
+}
+
+/// The element-dependent units `css` uses, at any depth.
+///
+/// This is what a declaration is checked with where it is written: a value
+/// that depends on the element cannot be read there.
+pub(crate) fn dependencies(css: &str) -> Dependencies {
+    lengths(css)
+        .into_iter()
+        .fold(Dependencies::default(), |found, length| {
+            found.with(length.unit)
+        })
+}
+
+/// `css` with every element-dependent unit rewritten as the pixel length it
+/// stands for in `context`, and what that reading depended on.
+pub(crate) fn resolve<'a>(
+    css: &'a str,
+    context: &Context,
+) -> Result<(Cow<'a, str>, Dependencies), UnitError> {
+    let found = lengths(css);
+    if found.is_empty() {
+        return Ok((Cow::Borrowed(css), Dependencies::default()));
+    }
+    let mut dependencies = Dependencies::default();
+    let mut resolved = String::with_capacity(css.len());
+    let mut written = 0;
+    for length in found {
+        let pixels = length.unit.pixels(length.value, context);
+        if !pixels.is_finite() {
+            return Err(UnitError::NotFinite);
+        }
+        dependencies = dependencies.with(length.unit);
+        resolved.push_str(&css[written..length.span.start]);
+        // A float writes itself as the shortest text that reads back as the
+        // same number, so the rewritten stream says exactly what was measured.
+        resolved.push_str(&pixels.to_string());
+        resolved.push_str("px");
+        written = length.span.end;
+    }
+    resolved.push_str(&css[written..]);
+    Ok((Cow::Owned(resolved), dependencies))
+}
+
+/// One element-dependent length written in a token stream.
+struct Length {
+    /// The bytes the dimension token occupies.
+    span: Range<usize>,
+    /// The number written in front of the unit.
+    value: f32,
+    /// The unit it was written in.
+    unit: Unit,
+}
+
+/// Every element-dependent length in `css`, at any depth, in source order.
+fn lengths(css: &str) -> Vec<Length> {
+    let mut input = ParserInput::new(css);
+    let mut parser = Parser::new(&mut input);
+    let mut found = Vec::new();
+    scan_block(&mut parser, &mut found);
+    found
+}
+
+fn scan_block(input: &mut Parser<'_, '_>, found: &mut Vec<Length>) {
+    loop {
+        let start = input.position().byte_index();
+        let Ok(token) = input.next_including_whitespace_and_comments().cloned() else {
+            return;
+        };
+        match token {
+            Token::Dimension {
+                value, ref unit, ..
+            } => {
+                if let Some(unit) = Unit::named(unit) {
+                    found.push(Length {
+                        span: start..input.position().byte_index(),
+                        value,
+                        unit,
+                    });
+                }
+            }
+            Token::Function(_)
+            | Token::ParenthesisBlock
+            | Token::SquareBracketBlock
+            | Token::CurlyBracketBlock => {
+                let _ = input.parse_nested_block(|nested| -> Result<(), ParseError<'_, ()>> {
+                    scan_block(nested, found);
+                    Ok(())
+                });
+            }
+            _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/units/mod.rs"]
+mod tests;

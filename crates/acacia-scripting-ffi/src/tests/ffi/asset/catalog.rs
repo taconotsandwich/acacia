@@ -114,3 +114,62 @@ fn unload_label_no_world_returns_negative() {
     let count = unsafe { acacia_asset_unload_label(label.as_ptr(), label.len() as i32) };
     assert_eq!(count, -1);
 }
+
+#[test]
+fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure() {
+    use crate::ffi::asset::acacia_asset_resolve_key;
+    use acacia_loader::binary_catalog::BinaryCatalog;
+    use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+    let id = AssetId::new();
+    let key = "project://assets/hero.png#sprite/idle.acaciadata";
+    let entry = CatalogEntry {
+        asset_id: id,
+        type_name: "acacia.render2d.sprite".to_owned(),
+        content_group: GroupId(1),
+        offset: 0,
+        compressed_size: 0,
+        uncompressed_size: 0,
+        dependencies: Vec::new(),
+        keys: vec![key.to_owned()],
+        labels: Vec::new(),
+    };
+    let group = GroupDescriptor {
+        id: GroupId(1),
+        file: "unavailable.bin".to_owned(),
+        compression: Compression::None,
+        always_loaded: false,
+    };
+    let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&[entry], &[group])).unwrap();
+    let mut world = World::new();
+    let mut server = AssetServer::new();
+    server.add_catalog(catalog);
+    world.insert_resource(server);
+    let _guard = WorldPtrTestGuard::new(&mut world);
+    let mut output = [0xA5; 18];
+    let status = unsafe {
+        acacia_asset_resolve_key(key.as_ptr(), key.len() as i32, output[1..].as_mut_ptr())
+    };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(&output[1..17], id.uuid().as_bytes());
+    assert_eq!((output[0], output[17]), (0xA5, 0xA5));
+    assert_eq!(resident_count("acacia.render2d.sprite"), 0);
+    let before = output;
+    let missing = "project://assets/missing.png";
+    let status = unsafe {
+        acacia_asset_resolve_key(missing.as_ptr(), missing.len() as i32, output.as_mut_ptr())
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(output, before);
+    assert_eq!(
+        unsafe { acacia_asset_resolve_key(std::ptr::null(), 0, output.as_mut_ptr()) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        unsafe { acacia_asset_resolve_key(key.as_ptr(), -1, output.as_mut_ptr()) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        unsafe { acacia_asset_resolve_key(key.as_ptr(), key.len() as i32, std::ptr::null_mut()) },
+        StatusCode::InvalidArgument
+    );
+}

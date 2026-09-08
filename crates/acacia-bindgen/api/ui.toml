@@ -46,18 +46,17 @@ fields = [
 ]
 
 [[types]]
-name = "FfiUiActionEvent"
-kind = "struct"
-generate_ffi = true
-fields = [
-    { name = "action_id", type = "u64" },
-    { name = "event_type", type = "u8" },
-    { name = "x", type = "f32" },
-    { name = "y", type = "f32" },
-    { name = "dx", type = "f32" },
-    { name = "dy", type = "f32" },
-    { name = "button", type = "u8" },
-]
+name = "UiActionKind"
+kind = "enum"
+repr = "u32"
+public = true
+doc = "Every semantic UI action. Mirrors acacia_ui_api::UiActionKind."
+variants = ["Mounted", "Unmounted", "PointerEnter", "PointerExit", "PointerMove",
+    "PointerDown", "PointerUp", "PointerCancel", "Click", "Tap", "Scroll", "PanStart", "Pan",
+    "PanEnd", "PanCancel", "PinchStart", "Pinch", "PinchEnd", "PinchCancel", "Focus", "Blur",
+    "ValueChanged", "TextChanged", "SelectionChanged", "Submit", "Cancel", "Command",
+    "DragStart", "Drag", "DragEnter", "DragLeave", "DragEnd", "DragCancel", "Drop",
+    "PopupOpened", "PopupClosed"]
 
 [[functions]]
 name = "acacia_ui_canvas_get"
@@ -95,69 +94,98 @@ params = [
 doc = "Remove the UICanvas component from an entity."
 
 [[functions]]
-name = "acacia_ui_presentation_is_mounted"
-returns = "u8"
-params = [
-    { name = "canvas_entity", type = "Entity" },
-]
-doc = "Return whether a UICanvas has a mounted runtime document instance."
-
-[[functions]]
-name = "acacia_ui_presentation_set_text"
-returns = "StatusCode"
-params = [
-    { name = "canvas_entity", type = "Entity" },
-    { name = "element_id_ptr", type = "*const u8" },
-    { name = "element_id_len", type = "i32" },
-    { name = "value_ptr", type = "*const u8" },
-    { name = "value_len", type = "i32" },
-]
-doc = "Set runtime text on a stable authored UI element id."
-
-[[functions]]
-name = "acacia_ui_presentation_set_style"
-returns = "StatusCode"
-params = [
-    { name = "canvas_entity", type = "Entity" },
-    { name = "element_id_ptr", type = "*const u8" },
-    { name = "element_id_len", type = "i32" },
-    { name = "property", type = "u8" },
-    { name = "value_ptr", type = "*const u8" },
-    { name = "value_len", type = "i32" },
-]
-doc = "Set an approved runtime presentation style on a stable authored UI element id."
-
-[[functions]]
-name = "acacia_ui_presentation_set_class"
-returns = "StatusCode"
-params = [
-    { name = "canvas_entity", type = "Entity" },
-    { name = "element_id_ptr", type = "*const u8" },
-    { name = "element_id_len", type = "i32" },
-    { name = "class_ptr", type = "*const u8" },
-    { name = "class_len", type = "i32" },
-    { name = "enabled", type = "u8" },
-]
-doc = "Toggle an authored CSS class on a stable authored UI element id."
-
-[[functions]]
 name = "acacia_ui_presentation_actions_read"
 returns = "i32"
 params = [
     { name = "canvas_entity", type = "Entity" },
-    { name = "out_events", type = "*mut FfiUiActionEvent" },
+    { name = "cursor", type = "u64" },
+    { name = "out_message", type = "*mut u8" },
     { name = "out_capacity", type = "i32" },
 ]
-doc = "Read semantic data-action events for one mounted UICanvas."
+doc = """Read one UICanvas's retained semantic actions from a cursor as an ActionBatch wire message. \
+Returns the bytes written, -(required length) when the buffer is too small, or -1 on failure."""
+
 
 [[functions]]
-name = "acacia_ui_presentation_hit_test_window"
+name = "acacia_ui_presentation_execute"
 returns = "StatusCode"
 params = [
-    { name = "canvas_entity", type = "Entity" },
-    { name = "x", type = "f32" },
-    { name = "y", type = "f32" },
-    { name = "out_hit", type = "*mut u8", web_single_value = true },
-    { name = "out_action_id", type = "*mut u64", web_single_value = true },
+    { name = "input", type = "*const u8" },
+    { name = "input_len", type = "i32" },
+    { name = "out_message", type = "*mut *mut u8", web_buffer_release = "acacia_ui_presentation_result_release" },
+    { name = "out_len", type = "*mut i32", web_single_value = true },
 ]
-doc = "Hit-test a mounted UICanvas in logical window coordinates and return its semantic action id."
+doc = "Execute one canonical command message exactly once and return an owned DirectResult buffer."
+
+[[functions]]
+name = "acacia_ui_presentation_result_release"
+web_release_buffer = true
+returns = "void"
+params = [
+    { name = "message", type = "*mut u8" },
+    { name = "len", type = "i32" },
+]
+doc = "Release the unchanged pointer and length pair returned by execute, exactly once."
+
+[[types]]
+name = "FfiTextRenderer"
+kind = "struct"
+fields = [
+    { name = "font_id", type = "[u8; 16]" },
+    { name = "font_size", type = "f32" },
+    { name = "color", type = "FfiColor" },
+    { name = "sorting_order", type = "i32" },
+    { name = "visible", type = "u8" },
+    { name = "pixels_per_unit", type = "f32" },
+    { name = "max_width", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_ui_text_renderer_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut FfiTextRenderer", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_ui_text_renderer_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiTextRenderer" },
+]
+
+[[functions]]
+name = "acacia_ui_text_renderer_add"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiTextRenderer" },
+    { name = "text", type = "*const u8" },
+    { name = "text_len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_ui_text_renderer_remove"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }]
+
+[[functions]]
+name = "acacia_ui_text_renderer_text_read"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_text", type = "*mut u8" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Read UTF-8 text. Returns the required byte length; copies only when capacity is sufficient, or -1 on error."
+
+[[functions]]
+name = "acacia_ui_text_renderer_text_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "text", type = "*const u8" },
+    { name = "text_len", type = "i32" },
+]

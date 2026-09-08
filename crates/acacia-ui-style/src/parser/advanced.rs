@@ -1,116 +1,118 @@
 use super::*;
 
-pub(super) fn parse_track_list<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<TrackSize>, ()> {
-    let mut tracks = Vec::new();
-    loop {
-        let result = input.try_parse(|i| {
-            let token = i.next().map_err(|_| ())?;
-            match *token {
-                Token::Dimension {
-                    value, ref unit, ..
-                } => {
-                    if unit.eq_ignore_ascii_case("px") {
-                        Ok(TrackSize::Px(value))
-                    } else if unit.eq_ignore_ascii_case("fr") {
-                        Ok(TrackSize::Fr(value))
-                    } else {
-                        Err(())
-                    }
-                }
-                Token::Percentage { unit_value, .. } => Ok(TrackSize::Percent(unit_value * 100.0)),
-                Token::Ident(ref name) => match name.as_ref() {
-                    "auto" => Ok(TrackSize::Auto),
-                    "min-content" => Ok(TrackSize::MinContent),
-                    "max-content" => Ok(TrackSize::MaxContent),
-                    _ => Err(()),
-                },
-                _ => Err(()),
-            }
-        });
-        match result {
-            Ok(track) => tracks.push(track),
-            Err(()) => break,
-        }
-    }
-    if tracks.is_empty() {
-        Err(())
-    } else {
-        Ok(tracks)
-    }
-}
-
-pub(super) fn parse_grid_line<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GridLine, ()> {
+/// `<grid-line> [ / <grid-line> ]?`, one grid item's area on one axis.
+///
+/// Omitting the second line leaves the end edge `auto`, which CSS reads as one
+/// track from the start edge, and lets `grid-column: auto` say the whole axis
+/// is up to automatic placement.
+pub(crate) fn parse_grid_line<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GridLine, ()> {
     let start = parse_grid_line_value(input)?;
     let end = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
         parse_grid_line_value(input)?
     } else {
-        start + 1
+        None
     };
     Ok(GridLine { start, end })
 }
 
-pub(super) fn parse_grid_line_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<i16, ()> {
-    let n = input.expect_number().map_err(|_| ())?;
-    Ok(n as i16)
-}
-
-pub(super) fn parse_timing_function<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<TimingFunction, ()> {
-    let ident = input.expect_ident().map_err(|_| ())?;
-    match ident.as_ref() {
-        "ease" => Ok(TimingFunction::Ease),
-        "linear" => Ok(TimingFunction::Linear),
-        "ease-in" => Ok(TimingFunction::EaseIn),
-        "ease-out" => Ok(TimingFunction::EaseOut),
-        "ease-in-out" => Ok(TimingFunction::EaseInOut),
-        _ => Err(()),
+/// `auto | <integer>`, one edge of a grid item's area. `auto` is [`None`].
+///
+/// Grid lines are numbered from 1 at the start of the explicit grid and -1 at
+/// its end, so there is no line 0 and no fractional line: both are refused
+/// rather than silently rounded into a line the author did not write.
+pub(crate) fn parse_grid_line_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Option<i16>, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(None);
     }
+    let line = input.expect_integer().map_err(|_| ())?;
+    i16::try_from(line)
+        .ok()
+        .filter(|line| *line != 0)
+        .map(Some)
+        .ok_or(())
 }
 
-pub(super) fn parse_transition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<Transition>, ()> {
-    let mut transitions = Vec::new();
-    loop {
-        let property = input.expect_ident().map_err(|_| ())?.as_ref().to_owned();
-        let duration_secs = parse_duration(input)?;
-        let timing_function = input
-            .try_parse(parse_timing_function)
-            .unwrap_or(TimingFunction::Ease);
-        transitions.push(Transition {
-            property,
-            duration_secs,
-            timing_function,
-        });
-        if input.try_parse(|i| i.expect_comma()).is_err() {
-            break;
+/// `row | column | dense | row dense | column dense`.
+///
+/// `dense` alone is row-dense: CSS states the axis and the packing separately,
+/// and an omitted axis is the initial `row`.
+pub(crate) fn parse_grid_auto_flow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GridAutoFlow, ()> {
+    let column = {
+        let ident = input.expect_ident().map_err(|_| ())?;
+        match ident.as_ref() {
+            "row" => false,
+            "column" => true,
+            "dense" => return Ok(GridAutoFlow::RowDense),
+            _ => return Err(()),
         }
-    }
-    if transitions.is_empty() {
-        Err(())
-    } else {
-        Ok(transitions)
-    }
+    };
+    let dense = input
+        .try_parse(|i| i.expect_ident_matching("dense"))
+        .is_ok();
+    Ok(match (column, dense) {
+        (false, false) => GridAutoFlow::Row,
+        (false, true) => GridAutoFlow::RowDense,
+        (true, false) => GridAutoFlow::Column,
+        (true, true) => GridAutoFlow::ColumnDense,
+    })
 }
 
-pub(super) fn parse_duration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
-    let token = input.next().map_err(|_| ())?;
-    match *token {
-        Token::Dimension {
-            value, ref unit, ..
-        } => {
-            if unit.eq_ignore_ascii_case("s") {
-                Ok(value)
-            } else if unit.eq_ignore_ascii_case("ms") {
-                Ok(value / 1000.0)
-            } else {
-                Err(())
-            }
+/// `touch-action`: `auto`, `none`, `manipulation`, or the single permissions
+/// `pan-x`, `pan-y` and `pinch-zoom` in that order. The order is what makes
+/// the accepted set exactly the ten spellings the row publishes: `pan-y pan-x`
+/// names the same permissions as `pan-x pan-y` and is refused rather than
+/// silently normalized into it.
+pub(crate) fn parse_touch_action<'i, 't>(input: &mut Parser<'i, 't>) -> Result<TouchAction, ()> {
+    let mut next = {
+        let ident = input.expect_ident().map_err(|_| ())?;
+        match ident.as_ref() {
+            "auto" => return Ok(TouchAction::Auto),
+            "none" => return Ok(TouchAction::None),
+            "manipulation" => return Ok(TouchAction::Manipulation),
+            other => Some(other.to_owned()),
         }
-        _ => Err(()),
+    };
+    let (mut pan_x, mut pan_y, mut pinch) = (false, false, false);
+    let mut previous: Option<u8> = None;
+    while let Some(name) = next {
+        let rank = match name.as_str() {
+            "pan-x" => 0,
+            "pan-y" => 1,
+            "pinch-zoom" => 2,
+            _ => return Err(()),
+        };
+        if previous.is_some_and(|seen| rank <= seen) {
+            return Err(());
+        }
+        previous = Some(rank);
+        match rank {
+            0 => pan_x = true,
+            1 => pan_y = true,
+            _ => pinch = true,
+        }
+        next = input
+            .try_parse(|input| input.expect_ident().map(|ident| ident.as_ref().to_owned()))
+            .ok();
     }
+    Ok(match (pan_x, pan_y, pinch) {
+        (true, false, false) => TouchAction::PanX,
+        (false, true, false) => TouchAction::PanY,
+        (false, false, true) => TouchAction::PinchZoom,
+        (true, true, false) => TouchAction::PanXPanY,
+        (true, false, true) => TouchAction::PanXPinchZoom,
+        (false, true, true) => TouchAction::PanYPinchZoom,
+        _ => TouchAction::PanXPanYPinchZoom,
+    })
 }
 
-pub(super) fn parse_background_image<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+/// `none | <url>`: an image named by a catalog key, with `none` as the key no
+/// catalog holds.
+///
+/// This is the whole of `border-image-source`, and the url half of
+/// `background-image`. It is deliberately not the whole of `background-image`:
+/// a border image cannot be a gradient here, so offering it the gradient
+/// grammar would accept CSS the paint path has nowhere to draw.
+pub(crate) fn parse_image_url<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(String::new());
     }
@@ -128,7 +130,40 @@ pub(super) fn parse_background_image<'i, 't>(input: &mut Parser<'i, 't>) -> Resu
         .map_err(|_: ParseError<'i, ()>| ())
 }
 
-pub(super) fn parse_background_size<'i, 't>(
+/// `none | <string> | attr(<ident>)`: what a derived box holds.
+///
+/// The three answers are the three a box can be given: no box, a box holding
+/// the text the author wrote, and a box holding what the document gave one
+/// attribute of the owner. `attr()` names the attribute here and is read
+/// later, against the element the rule was written on, because the parser has
+/// no element. Anything else -- a counter, an image, a list of pieces -- is
+/// refused, so a rule asking for one is dropped with a diagnostic instead of
+/// deriving a box that shows something other than what was asked for.
+pub(crate) fn parse_content<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GeneratedContent, ()> {
+    if let Ok(text) = input.try_parse(|i| i.expect_string().map(|text| text.as_ref().to_owned())) {
+        return Ok(GeneratedContent::Text(text));
+    }
+    if input
+        .try_parse(|i| i.expect_function_matching("attr"))
+        .is_ok()
+    {
+        let name = input
+            .parse_nested_block(|inner| {
+                inner
+                    .expect_ident()
+                    .map(|name| name.as_ref().to_owned())
+                    .map_err(|error| error.into())
+            })
+            .map_err(|_: ParseError<'i, ()>| ())?;
+        return Ok(GeneratedContent::Attr(name));
+    }
+    input
+        .expect_ident_matching("none")
+        .map(|()| GeneratedContent::None)
+        .map_err(|_| ())
+}
+
+pub(crate) fn parse_background_size<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<BackgroundSize, ()> {
     let size = if input
@@ -184,18 +219,28 @@ impl BackgroundPositionToken {
     }
 }
 
-pub(super) fn parse_background_position<'i, 't>(
+pub(crate) fn parse_background_position<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<BackgroundPosition, ()> {
+    let position = parse_position(input)?;
+    background_value_complete(input)
+        .then_some(position)
+        .ok_or(())
+}
+
+/// `<position>`: the same grammar `background-position` is, read as one value
+/// inside a larger one.
+///
+/// The property stands alone and so may check that nothing follows it; a
+/// radial gradient's `at <position>` is followed by the rest of the gradient,
+/// so the check is the property's rather than the grammar's.
+pub(crate) fn parse_position<'i, 't>(input: &mut Parser<'i, 't>) -> Result<BackgroundPosition, ()> {
     let mut tokens = Vec::with_capacity(4);
     while tokens.len() < 5 {
         let Ok(token) = input.try_parse(parse_background_position_token) else {
             break;
         };
         tokens.push(token);
-    }
-    if !background_value_complete(input) {
-        return Err(());
     }
     match tokens.as_slice() {
         [] => Err(()),
@@ -356,7 +401,7 @@ fn parse_edge_offset_background_position(
     })
 }
 
-pub(super) fn parse_background_repeat<'i, 't>(
+pub(crate) fn parse_background_repeat<'i, 't>(
     input: &mut Parser<'i, 't>,
 ) -> Result<BackgroundRepeat, ()> {
     let repeat = if input
@@ -407,7 +452,7 @@ fn background_value_complete<'i, 't>(input: &mut Parser<'i, 't>) -> bool {
     only_important
 }
 
-pub(super) fn parse_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<BoxShadow>, ()> {
+pub(crate) fn parse_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<BoxShadow>, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(Vec::new());
     }
@@ -422,7 +467,7 @@ pub(super) fn parse_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec
     Ok(shadows)
 }
 
-pub(super) fn parse_single_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<BoxShadow, ()> {
+pub(crate) fn parse_single_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<BoxShadow, ()> {
     let inset = input
         .try_parse(|i| i.expect_ident_matching("inset"))
         .is_ok();
@@ -443,7 +488,7 @@ pub(super) fn parse_single_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Res
     })
 }
 
-pub(super) fn parse_px_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn parse_px_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
         Token::Dimension {

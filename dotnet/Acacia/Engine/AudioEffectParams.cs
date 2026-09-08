@@ -1,0 +1,196 @@
+namespace Acacia.Engine;
+
+public enum AudioEffectType : byte
+{
+    LowPass = 0,
+    HighPass = 1,
+    BandPass = 2,
+    Notch = 3,
+    LowShelf = 4,
+    HighShelf = 5,
+    Peaking = 6,
+    Gain = 7,
+    Pan = 8,
+    Delay = 9,
+    Compressor = 10,
+    Limiter = 11,
+    Gate = 12,
+    Reverb = 13,
+    ConvolutionReverb = 14,
+    Eq = 15,
+    Chorus = 16,
+    Flanger = 17,
+    Phaser = 18,
+    Tremolo = 19,
+    Distortion = 20,
+    Bitcrusher = 21,
+    PitchShift = 22,
+}
+
+public enum AudioLowPassParam
+{
+    Cutoff = 0,
+    Q = 1,
+}
+
+public enum AudioHighPassParam
+{
+    Cutoff = 0,
+    Q = 1,
+}
+
+public enum AudioBandPassParam
+{
+    Cutoff = 0,
+    Q = 1,
+}
+
+public enum AudioNotchParam
+{
+    Cutoff = 0,
+    Q = 1,
+}
+
+public enum AudioLowShelfParam
+{
+    Cutoff = 0,
+    GainDb = 1,
+}
+
+public enum AudioHighShelfParam
+{
+    Cutoff = 0,
+    GainDb = 1,
+}
+
+public enum AudioPeakingParam
+{
+    Cutoff = 0,
+    Q = 1,
+    GainDb = 2,
+}
+
+public enum AudioGainParam
+{
+    GainDb = 0,
+}
+
+public enum AudioPanParam
+{
+    Pan = 0,
+}
+
+public enum AudioDelayParam
+{
+    TimeMs = 0,
+    Feedback = 1,
+    Mix = 2,
+}
+
+public enum AudioCompressorParam
+{
+    ThresholdDb = 0,
+    Ratio = 1,
+    AttackMs = 2,
+    ReleaseMs = 3,
+    MakeupDb = 4,
+}
+
+public enum AudioLimiterParam
+{
+    CeilingDb = 0,
+    LookaheadMs = 1,
+    ReleaseMs = 2,
+}
+
+public enum AudioGateParam
+{
+    ThresholdDb = 0,
+    AttackMs = 1,
+    ReleaseMs = 2,
+    HoldMs = 3,
+}
+
+public enum AudioReverbParam
+{
+    RoomSize = 0,
+    Damping = 1,
+    PreDelayMs = 2,
+    Mix = 3,
+    DecaySeconds = 4,
+}
+
+public enum AudioConvolutionReverbParam
+{
+    Mix = 0,
+    GainDb = 1,
+}
+
+public enum AudioEqParam
+{
+    LowFrequency = 0,
+    LowQ = 1,
+    LowGainDb = 2,
+    LowMidFrequency = 3,
+    LowMidQ = 4,
+    LowMidGainDb = 5,
+    HighMidFrequency = 6,
+    HighMidQ = 7,
+    HighMidGainDb = 8,
+    HighFrequency = 9,
+    HighQ = 10,
+    HighGainDb = 11,
+}
+
+public enum AudioChorusParam
+{
+    RateHz = 0,
+    DepthMs = 1,
+    DelayMs = 2,
+    Feedback = 3,
+    Mix = 4,
+}
+
+public enum AudioFlangerParam
+{
+    RateHz = 0,
+    DepthMs = 1,
+    DelayMs = 2,
+    Feedback = 3,
+    Mix = 4,
+}
+
+public enum AudioPhaserParam
+{
+    RateHz = 0,
+    LowHz = 1,
+    HighHz = 2,
+    Feedback = 3,
+    Mix = 4,
+}
+
+public enum AudioTremoloParam
+{
+    RateHz = 0,
+    Depth = 1,
+}
+
+public enum AudioDistortionParam
+{
+    DriveDb = 0,
+    Mix = 1,
+    OutputDb = 2,
+}
+
+public enum AudioBitcrusherParam
+{
+    Bits = 0,
+    Downsample = 1,
+    Mix = 2,
+}
+
+public enum AudioPitchShiftParam
+{
+    Semitones = 0,
+    Mix = 1,
+}

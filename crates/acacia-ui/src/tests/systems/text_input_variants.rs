@@ -1,0 +1,136 @@
+fn variant_document(field: &str) -> String {
+    format!(
+        r#"<html><head><style>
+html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }}
+#f {{ width: 240px; height: 80px; color: #ff0000; }}
+</style></head><body>{field}</body></html>"#
+    )
+}
+
+fn action_count(world: &World, cursor: u64, kind: UiActionKind) -> usize {
+    world
+        .resource::<UiActionStream>()
+        .iter()
+        .filter(|record| record.event.sequence >= cursor && record.event.kind == kind)
+        .count()
+}
+
+#[test]
+fn password_concealment_keeps_source_caret_and_semantic_value_separate() {
+    let doc = variant_document(r#"<input id="f" type="password" placeholder="Password">"#);
+    let (mut world, entity, input) = field_holding(&doc, "a世e\u{301}");
+    assert_eq!(field_text(&world, entity, input), "a世e\u{301}");
+    assert_eq!(canvas(&world, entity).shaped_text_keys[&input].text, "•••");
+    let semantics = canvas(&world, entity).derive_semantics();
+    let field = semantics
+        .nodes
+        .iter()
+        .find(|node| node.node == input)
+        .unwrap();
+    assert_eq!(
+        field.value,
+        crate::semantics::UiSemanticValue::Text("•••".into())
+    );
+    tap_keys(&mut world, &[], &["Home"]);
+    tap_keys(&mut world, &[], &["ArrowRight"]);
+    tap_keys(&mut world, &[], &["ArrowRight"]);
+    placeholder_frame(&mut world);
+    let x = control_rects(&world, entity, input)
+        .last()
+        .unwrap()
+        .position[0];
+    tap_keys(&mut world, &[], &["End"]);
+    pointer_frame(&mut world, [x, 14.0], &["LeftButton"]);
+    assert_eq!(canvas(&world, entity).selection().caret(), 4);
+    assert_eq!(field_text(&world, entity, input), "a世e\u{301}");
+}
+
+#[test]
+fn textarea_enter_edits_and_control_enter_submits_the_multiline_value() {
+    let doc = variant_document(r#"<textarea id="f" data-action="save"></textarea>"#);
+    let (mut world, entity, input) = field_holding(&doc, "first");
+    let cursor = world.resource::<UiActionStream>().next_cursor();
+    tap_keys(&mut world, &[], &["Enter"]);
+    type_key(&mut world, "second");
+    assert_eq!(field_text(&world, entity, input), "first\nsecond");
+    assert_eq!(action_count(&world, cursor, UiActionKind::Submit), 0);
+    placeholder_frame(&mut world);
+    let first_line = canvas(&world, entity).shaped_text[&input].lines[0].top;
+    let caret = control_rects(&world, entity, input)
+        .last()
+        .unwrap()
+        .position;
+    assert!(caret[1] > first_line);
+    tap_keys(&mut world, &[], &["ArrowUp"]);
+    assert_eq!(canvas(&world, entity).selection().caret(), 5);
+    tap_keys(&mut world, &["LeftCtrl"], &["Enter"]);
+    assert_eq!(action_count(&world, cursor, UiActionKind::Submit), 1);
+    assert_eq!(field_text(&world, entity, input), "first\nsecond");
+}
+
+#[test]
+fn multiline_caret_hit_testing_uses_each_visual_lines_alignment() {
+    let doc = variant_document(r#"<textarea id="f" style="text-align: center"></textarea>"#);
+    let (mut world, entity, input) = field_holding(&doc, "MMMM\nx");
+    let caret = control_rects(&world, entity, input)
+        .last()
+        .unwrap()
+        .position;
+    tap_keys(&mut world, &[], &["Home"]);
+    pointer_frame(&mut world, [caret[0], caret[1] + 3.0], &["LeftButton"]);
+    assert_eq!(canvas(&world, entity).selection().caret(), "MMMM\nx".len());
+}
+
+#[test]
+fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface() {
+    let doc =
+        variant_document(r#"<input id="f" type="number" min="-2" max="10" step="0.5" value="2">"#);
+    let (mut world, entity, input) = field_holding(&doc, "");
+    assert_eq!(field_text(&world, entity, input), "2");
+    tap_keys(&mut world, &[], &["End"]);
+    type_key(&mut world, "junk");
+    assert_eq!(field_text(&world, entity, input), "2");
+    let cursor = world.resource::<UiActionStream>().next_cursor();
+    tap_keys(&mut world, &[], &["ArrowUp"]);
+    assert_eq!(field_text(&world, entity, input), "2.5");
+    assert_eq!(action_count(&world, cursor, UiActionKind::ValueChanged), 1);
+    undo(&mut world);
+    assert_eq!(field_text(&world, entity, input), "2");
+    redo(&mut world);
+    assert_eq!(field_text(&world, entity, input), "2.5");
+    tap_keys(&mut world, &[EDIT_ACCELERATOR], &["A"]);
+    type_key(&mut world, "99");
+    assert_eq!(field_text(&world, entity, input), "99");
+    tap_keys(&mut world, &[], &["Enter"]);
+    assert_eq!(field_text(&world, entity, input), "10");
+    assert_eq!(action_count(&world, cursor, UiActionKind::Submit), 1);
+    let handle = canvas(&world, entity).identify(input);
+    let state = world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap();
+    assert_eq!(
+        crate::set_presentation_number(state, handle, -99.0),
+        Ok(true)
+    );
+    assert_eq!(state.direct_text_content(input).as_deref(), Some("-2"));
+    assert_eq!(crate::presentation_number(state, handle), Ok(-2.0));
+}
+
+#[test]
+fn search_clears_by_escape_or_its_derived_button_and_undo_restores_text() {
+    let doc = variant_document(r#"<input id="f" type="search" data-action="search">"#);
+    let (mut world, entity, input) = field_holding(&doc, "needle");
+    let cursor = world.resource::<UiActionStream>().next_cursor();
+    tap_keys(&mut world, &[], &["Enter"]);
+    assert_eq!(action_count(&world, cursor, UiActionKind::Submit), 1);
+    tap_keys(&mut world, &[], &["Escape"]);
+    assert_eq!(field_text(&world, entity, input), "");
+    undo(&mut world);
+    assert_eq!(field_text(&world, entity, input), "needle");
+    pointer_frame(&mut world, [230.0, 40.0], &["LeftButton"]);
+    pointer_frame(&mut world, [230.0, 40.0], &[]);
+    assert_eq!(field_text(&world, entity, input), "");
+    assert_eq!(action_count(&world, cursor, UiActionKind::TextChanged), 3);
+    assert_eq!(action_count(&world, cursor, UiActionKind::Command), 0);
+}

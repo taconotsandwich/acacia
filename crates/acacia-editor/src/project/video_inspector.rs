@@ -36,7 +36,7 @@ pub(super) fn video_inspector_fields(
             "Source file missing",
         )];
     };
-    let clip = acacia_video::VideoClip::probe_path(&source_file);
+    let clip = acacia_video_ffmpeg::probe_path(&source_file);
 
     match clip {
         Ok(clip) => {
@@ -45,7 +45,7 @@ pub(super) fn video_inspector_fields(
                 |track| {
                     format!(
                         "Yes, {}, {} Hz, {} channel{}",
-                        track.codec,
+                        track.codec.as_str(),
                         track.sample_rate,
                         track.channels,
                         if track.channels == 1 { "" } else { "s" }
@@ -54,8 +54,8 @@ pub(super) fn video_inspector_fields(
             );
             vec![
                 InspectorField::new("Video Preview", "Status", "Ready"),
-                InspectorField::new("Video Preview", "Codec", clip.codec),
-                InspectorField::new("Video Preview", "Container", clip.container),
+                InspectorField::new("Video Preview", "Codec", clip.codec.to_string()),
+                InspectorField::new("Video Preview", "Container", clip.container.to_string()),
                 InspectorField::new(
                     "Video Preview",
                     "Resolution",

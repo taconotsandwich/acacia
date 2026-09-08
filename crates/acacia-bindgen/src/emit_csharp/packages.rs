@@ -1,0 +1,278 @@
+use crate::schema::{FunctionDesc, ManagedComponentDesc};
+
+pub(super) fn csharp_function_package(function: &FunctionDesc) -> Option<&str> {
+    // The render-pipeline natives are compiled under either renderer package
+    // (see `emit_rust::ffi_retention_cfg`), so their managed declarations must
+    // not be gated on the 3D package alone.
+    if function.name.starts_with("acacia_render_pipeline") {
+        return Some("internal-render-pipeline");
+    }
+    let package = function.package.trim();
+    if !package.is_empty() {
+        return Some(package);
+    }
+    crate::emit_rust::inferred_ffi_package(function.name.as_str())
+}
+
+pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
+    match package {
+        "acacia-behavior" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR",
+        ),
+        "acacia-animation3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D",
+        ),
+        "acacia-animation2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D",
+        ),
+        "acacia-audio" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO")
+        }
+        "acacia-cloth" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH")
+        }
+        "acacia-physics2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D",
+        ),
+        "acacia-physics3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D",
+        ),
+        "acacia-lighting2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D",
+        ),
+        "acacia-rendering2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D",
+        ),
+        "acacia-tilemap" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP",
+        ),
+        "acacia-rendering3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D",
+        ),
+        "acacia-ui" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI")
+        }
+        "acacia-navigation2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D",
+        ),
+        "acacia-navigation3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D",
+        ),
+        "acacia-particles" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D",
+        ),
+        "acacia-particles2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D",
+        ),
+        "acacia-particles3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D",
+        ),
+        "acacia-video" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO")
+        }
+        "acacia-rendering" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING")
+        }
+        "acacia-compute" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE")
+        }
+        "acacia-terrain3d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D")
+        }
+        "acacia-cameras" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS")
+        }
+        "acacia-tweening" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING")
+        }
+        "acacia-networking" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING")
+        }
+        "acacia-persistence" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE")
+        }
+        "acacia-collections" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS")
+        }
+        "acacia-window" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW")
+        }
+        "internal-physics" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D",
+        ),
+        "internal-navigation" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D",
+        ),
+        "internal-particles" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D",
+        ),
+        "internal-render-pipeline" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D",
+        ),
+        "acacia-core" => None,
+        "engine" | "editor-core" | "internal-window" | "dimension-2d" | "dimension-3d" => {
+            None
+        }
+        _ => None,
+    }
+}
+
+pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'static str> {
+    match component.name.as_str() {
+        "Animator3D" => Some("acacia-animation3d"),
+        "AudioSource3D" | "AudioListener3D" | "AudioSource2D" | "AudioListener2D" => {
+            Some("acacia-audio")
+        }
+        "BoxCollider3D"
+        | "SphereCollider3D"
+        | "CapsuleCollider3D"
+        | "CylinderCollider3D"
+        | "ConeCollider3D"
+        | "MeshCollider3D"
+        | "HeightfieldCollider3D"
+        | "CharacterController3D"
+        | "Rigidbody3D"
+        | "FixedJoint3D"
+        | "RevoluteJoint3D"
+        | "PrismaticJoint3D"
+        | "SphericalJoint3D"
+        | "RopeJoint3D"
+        | "SpringJoint3D" => Some("acacia-physics3d"),
+        "Cloth" => Some("acacia-cloth"),
+        "Camera3D"
+        | "DirectionalLight3D"
+        | "PointLight3D"
+        | "SpotLight3D"
+        | "LineRenderer3D"
+        | "TrailRenderer3D"
+        | "MeshRenderer3D"
+        | "MeshFilter3D"
+        | "Decal"
+        | "SkinnedMeshRenderer3D"
+        | "BillboardRenderer" => Some("acacia-rendering3d"),
+        "SpriteRenderer" | "Camera2D" => Some("acacia-rendering2d"),
+        "Animator2D" => Some("acacia-animation2d"),
+        "Tilemap2D" => Some("acacia-tilemap"),
+        "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
+            Some("acacia-lighting2d")
+        }
+        "ParticleSystem3D" | "ParticleSystemRenderer3D" => Some("acacia-particles3d"),
+        "ParticleSystem2D" => Some("acacia-particles2d"),
+        "Rigidbody2D"
+        | "CharacterController2D"
+        | "Layers2D"
+        | "CircleCollider2D"
+        | "BoxCollider2D"
+        | "CapsuleCollider2D"
+        | "PolygonCollider2D"
+        | "EdgeCollider2D"
+        | "FixedJoint2D"
+        | "RevoluteJoint2D"
+        | "PrismaticJoint2D"
+        | "DistanceJoint2D"
+        | "SpringJoint2D" => Some("acacia-physics2d"),
+        "UICanvas" | "TextRenderer" => Some("acacia-ui"),
+        "NavMeshAgent3D" | "NavMeshSurface3D" | "NavMeshObstacle3D" => Some("acacia-navigation3d"),
+        "NavMeshAgent2D" | "NavMeshSurface2D" | "NavMeshObstacle2D" => Some("acacia-navigation2d"),
+        "Transform2D" | "Transform3D" => Some("acacia-core"),
+        _ => None,
+    }
+}
+
+pub(super) fn native_component_category_package(category: &str) -> Option<&'static str> {
+    match category {
+        "Collider2D" | "Joint2D" => Some("acacia-physics2d"),
+        "Collider3D" | "Joint3D" => Some("acacia-physics3d"),
+        "Renderer2D" => Some("acacia-rendering2d"),
+        "Renderer3D" => Some("acacia-rendering3d"),
+        "Renderer" => Some("acacia-rendering"),
+        "Component" => Some("acacia-core"),
+        _ => None,
+    }
+}
+
+pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
+    let name = if ty.csharp_name.is_empty() {
+        ty.name.as_str()
+    } else {
+        ty.csharp_name.as_str()
+    };
+
+    match name {
+        "FfiBehaviorYield" | "FfiBehaviorState" => Some("acacia-behavior"),
+        "FfiAudioSource" | "FfiAudioBusInfo" | "FfiAudioBusMeter" | "FfiAudioSidechain"
+        | "FfiAudioCone" | "FfiAudioNotice" => Some("acacia-audio"),
+        "CameraClearMode" => Some("acacia-rendering"),
+        "ProjectionType"
+        | "CameraRenderType"
+        | "FfiCamera3D"
+        | "LightType"
+        | "FfiLight"
+        | "FfiMeshFilter"
+        | "FfiMeshRenderer"
+        | "FfiSkinInfluence"
+        | "FfiDecal"
+        | "FfiBillboardRenderer" => Some("acacia-rendering3d"),
+        "FfiCamera2D" => Some("acacia-rendering2d"),
+        "FfiAabb3D" | "FfiSpatialHandle" | "FfiBvhHandle" | "FfiNearestResult" | "FfiRayHit" => {
+            Some("acacia-collections")
+        }
+        "ColliderProps"
+        | "FfiBoxCollider"
+        | "FfiSphereCollider"
+        | "FfiCapsuleCollider"
+        | "FfiCylinderCollider"
+        | "FfiConeCollider"
+        | "JointType3D"
+        | "FfiJoint"
+        | "FfiPhysicsQuery"
+        | "FfiRaycastHit"
+        | "BVec3"
+        | "BodyType3D"
+        | "FfiRigidbody3D" => Some("acacia-physics3d"),
+        "FfiLayers2D"
+        | "FfiColliderProps2D"
+        | "FfiCircleCollider2D"
+        | "FfiBoxCollider2D"
+        | "FfiCapsuleCollider2D"
+        | "FfiEdgeCollider2D"
+        | "JointType2D"
+        | "FfiJoint2D"
+        | "FfiPhysicsQuery2D"
+        | "FfiRaycastHit2D"
+        | "BVec2"
+        | "BodyType2D"
+        | "FfiRigidbody2D" => Some("acacia-physics2d"),
+        "ActionPhase" | "GamepadModel" | "ActionEvent" | "IntentEntry" | "ControlValue" => {
+            Some("acacia-input")
+        }
+        "FfiNavMeshHit" | "FfiNavMeshBakeSettings" | "FfiNavMeshStats" => {
+            Some("internal-navigation")
+        }
+        "FfiOffMeshLinkData" => Some("acacia-navigation3d"),
+        "FfiParticleEmitter" => Some("acacia-particles"),
+        "FfiTweenCompleted" | "FfiTweenDebugInfo" => Some("acacia-tweening"),
+        "FfiTextRenderer" | "FfiRenderMode" | "FfiCanvasScaleMode" => Some("acacia-ui"),
+        "FfiCanvasScreenMatchMode" | "FfiUiCanvas" | "UiActionKind" => Some("acacia-ui"),
+        "UiBindingValueKind" | "FfiUiBindingWrite" | "FfiUiBindingValue" => Some("acacia-ui"),
+        "UiCollectionKeyEncoding" | "UiCollectionDiffKind" => Some("acacia-ui"),
+        "FfiUiCollectionKey" | "FfiUiCollectionField" | "FfiUiCollectionChange" => {
+            Some("acacia-ui")
+        }
+        "FfiVideoEvent" => Some("acacia-video"),
+        "HandleState"
+        | "Entity"
+        | "Vec2"
+        | "Vec3"
+        | "Quat"
+        | "FfiTransform3D"
+        | "FfiTransform2D"
+        | "ComponentTypeId"
+        | "ScriptTypeId"
+        | "GCHandle"
+        | "StatusCode"
+        | "FfiColor"
+        | "FfiWindowDescriptor" => Some("acacia-core"),
+        _ => None,
+    }
+}

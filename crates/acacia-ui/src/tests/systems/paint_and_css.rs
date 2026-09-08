@@ -1,6 +1,6 @@
 #[test]
 fn ui_paint_preserves_image_then_child_text_order() {
-    let doc = crate::parse_ui_document(
+    let doc = crate::tests::document(
         r##"
             <html>
               <head>
@@ -100,24 +100,20 @@ fn ui_paint_preserves_image_then_child_text_order() {
     );
 }
 
+/// Write one longhand onto a mounted element the way a script does, and mark
+/// what a test that skips the restyle pass needs marked.
 fn set_inline_style_property(
-    state: &mut UICanvasState,
+    state: &mut MountedUiInstance,
     node_index: u32,
     property: &str,
-    value: &str,
+    value: &crate::UiStyleValue,
 ) {
-    let attr_name = format!("style:{property}");
-    let node = state.dom.node_mut(node_index);
-    if let Some((_, existing)) = node
-        .attributes
-        .iter_mut()
-        .find(|(key, _)| key == &attr_name)
-    {
-        *existing = value.to_owned();
-    } else {
-        node.attributes.push((attr_name, value.to_owned()));
-    }
-    state.dom.mark_dirty(
+    let longhand =
+        crate::longhand_id(property).expect("test property must be a canonical longhand");
+    state
+        .write_style_at(node_index, longhand, value, &[])
+        .expect("test value must be one the runtime honors");
+    state.mark_dirty(
         node_index,
         DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
     );
@@ -170,7 +166,7 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
     let doc = empty_doc(Vec::new());
     let mut state = build_test_state(&doc, None);
     // Start with no dirty flags so the restyle dirtying is observable.
-    for node in &mut state.dom.nodes {
+    for node in &mut state.nodes {
         node.dirty = DirtyFlags::empty();
     }
     let inline_count = state.stylesheets.len();
@@ -195,9 +191,7 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
         "loaded handle should remain bound for external stylesheet hot reload"
     );
     assert!(
-        state
-            .dom
-            .node(state.dom.root)
+        state.nodes[state.root() as usize]
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY),
         "root should be marked STYLE_DIRTY so styles re-resolve"
@@ -241,16 +235,17 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
 
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
-    assert_eq!(state.stylesheets.len(), 1);
+    assert_eq!(state.stylesheets.len(), state.inline_stylesheet_count + 1);
     assert_eq!(
         state.external_stylesheets[mounted_order],
         Some(replacement.clone())
     );
-    assert_eq!(state.stylesheets[0], replacement);
+    assert_eq!(
+        state.stylesheets[state.inline_stylesheet_count],
+        replacement
+    );
     assert!(
-        state
-            .dom
-            .node(state.dom.root)
+        state.nodes[state.root() as usize]
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY),
         "replacing an external sheet should restyle the mounted canvas"
@@ -282,13 +277,12 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
             .unwrap()
             .stylesheets
             .len(),
-        1
+        2
     );
     for node in &mut world
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .unwrap()
-        .dom
         .nodes
     {
         node.dirty = DirtyFlags::empty();
@@ -299,13 +293,11 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
 
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
-    assert!(state.stylesheets.is_empty());
+    assert_eq!(state.stylesheets.len(), state.inline_stylesheet_count);
     assert!(state.external_stylesheets.iter().all(Option::is_none));
     assert!(state.css_handles.is_empty());
     assert!(
-        state
-            .dom
-            .node(state.dom.root)
+        state.nodes[state.root() as usize]
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY),
         "removing a mounted external sheet must restyle the canvas"
@@ -346,7 +338,7 @@ fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
             .resource::<UiDocumentStore>()
             .get(entity)
             .unwrap()
-            .stylesheets,
+            .stylesheets[1..],
         vec![second_sheet.clone()],
         "the later sheet may render progressively while the first is loading"
     );
@@ -359,7 +351,7 @@ fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(
-        state.stylesheets,
+        state.stylesheets[state.inline_stylesheet_count..],
         vec![first_sheet, second_sheet],
         "loaded sheets must be rebuilt in authored link order, not completion order"
     );
@@ -373,7 +365,21 @@ fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
 /// input/window resources native controls need, then resolve styles, lay out,
 /// and shape text so hit-testing and control geometry are ready.
 pub(super) fn input_canvas(html: &str, width: u32, height: u32) -> (World, acacia_core::Entity) {
-    let doc = crate::parse_ui_document(html);
+    input_canvas_scaled(html, width, height, 1.0)
+}
+
+/// [`input_canvas`] on a window with a display scale factor: `width`/`height`
+/// are physical pixels, so the canvas lays out across `width / scale_factor` by
+/// `height / scale_factor` logical pixels.
+pub(super) fn input_canvas_scaled(
+    html: &str,
+    width: u32,
+    height: u32,
+    scale_factor: f64,
+) -> (World, acacia_core::Entity) {
+    let logical_width = width as f32 / scale_factor as f32;
+    let logical_height = height as f32 / scale_factor as f32;
+    let doc = crate::tests::document(html);
     let state = build_canvas_state_from_doc(
         &doc,
         None,
@@ -384,7 +390,7 @@ pub(super) fn input_canvas(html: &str, width: u32, height: u32) -> (World, acaci
             sort_order: 0,
             target_camera: None,
             world_placement: None,
-            reference_resolution: [width as f32, height as f32],
+            reference_resolution: [logical_width, logical_height],
             screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
@@ -398,14 +404,15 @@ pub(super) fn input_canvas(html: &str, width: u32, height: u32) -> (World, acaci
     world.insert_resource(WindowState {
         width,
         height,
-        scale_factor: 1.0,
+        scale_factor,
         ..WindowState::default()
     });
     world.insert_resource(acacia_window::WindowCommands::default());
+    world.insert_resource(acacia_window::WindowInputFrames::default());
     world.insert_resource(UiFrameContext::default());
     world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiEventQueue::new());
-    world.insert_resource(acacia_input::InputResource::new());
+    world.insert_resource(UiActionStream::new());
+    world.insert_resource(acacia_window::WindowInputFrames::default());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UiDrawList::new());
@@ -424,13 +431,40 @@ pub(super) fn input_canvas(html: &str, width: u32, height: u32) -> (World, acaci
     (world, entity)
 }
 
+/// Report one pointer frame on the primary window the way a backend does: the
+/// cursor sits at `position` and exactly `buttons` are held. Routing reads the
+/// window's own pointer set, so this is what a test drives.
+pub(super) fn drive_window_pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
+    // A world with no window frames has no pointer to report: the clipboard
+    // tests take the resource away to prove a field keeps text it cannot hand
+    // over, and routing reads the frames the same way, through an option.
+    let Some(frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() else {
+        return;
+    };
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
+}
+
+/// [`drive_window_pointer`] plus wheel movement inside the same frame.
+pub(super) fn drive_window_wheel(
+    world: &mut World,
+    position: [f32; 2],
+    buttons: &[&str],
+    wheel: [f32; 2],
+) {
+    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
+    frames.drive_wheel(PRIMARY_WINDOW_ID, wheel);
+}
+
 pub(super) fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> u32 {
     world
         .get_resource::<UiDocumentStore>()
         .unwrap()
         .get(entity)
         .unwrap()
-        .dom
+        .dom()
         .query_selector(selector)
         .unwrap_or_else(|| panic!("selector {selector} should resolve"))
 }

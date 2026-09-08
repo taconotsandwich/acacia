@@ -1,35 +1,13 @@
 use super::*;
 
 impl UiGpuBuffers {
-    #[allow(clippy::too_many_arguments)]
-    pub fn load_image_texture(
+    /// Upload `image` as the pixels `source` names, replacing whatever was
+    /// resident under it.
+    pub fn load_image_source_texture(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
         pipeline_res: &UiPipelineRes,
-        path: &str,
-        data: &[u8],
-        width: u32,
-        height: u32,
-    ) -> Result<(), acacia_gpu::GpuError> {
-        if width == 0 || height == 0 || data.is_empty() {
-            return Ok(());
-        }
-
-        let image = Texture {
-            width,
-            height,
-            format: ImageFormat::Rgba8,
-            data: data.to_vec(),
-            mips: Vec::new(),
-        };
-        self.load_image_asset_texture(gpu, pipeline_res, path, &image)
-    }
-
-    pub fn load_image_asset_texture(
-        &mut self,
-        gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
-        key: &str,
+        source: &UiImageSource,
         image: &Texture,
     ) -> Result<(), acacia_gpu::GpuError> {
         if !image.is_data_complete() {
@@ -83,76 +61,132 @@ impl UiGpuBuffers {
         }
 
         let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
+        let bind_groups =
+            image_source_bind_groups(gpu, pipeline_res, &view, "ui_image_texture_bg")?;
 
-        let bind_group = image_texture_bind_group(gpu, pipeline_res, &view)?;
-
-        self.image_textures.insert(
-            key.to_string(),
+        self.sources.insert(
+            source.clone(),
             ImageTextureEntry {
                 texture,
                 view,
-                bind_group,
+                bind_groups,
+                revision: None,
+                planar: None,
             },
         );
         Ok(())
     }
 
-    pub fn ensure_image_texture(
+    /// Make `source`'s pixels resident if they are not already, reporting
+    /// whether they are resident afterwards.
+    pub fn ensure_image_source_texture(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
         pipeline_res: &UiPipelineRes,
-        key: &str,
+        source: &UiImageSource,
         image: &Texture,
     ) -> Result<bool, acacia_gpu::GpuError> {
-        if self.image_textures.contains_key(key) {
+        if self.sources.contains_key(source) {
             return Ok(true);
         }
         if !image.is_data_complete() {
             return Ok(false);
         }
 
-        self.load_image_asset_texture(gpu, pipeline_res, key, image)?;
-        Ok(self.image_textures.contains_key(key))
+        self.load_image_source_texture(gpu, pipeline_res, source, image)?;
+        Ok(self.sources.contains_key(source))
     }
 
-    /// Recreate every loaded image texture's bind group from `pipeline_res`'s
-    /// current layout. The textures and their views are untouched, so no image
-    /// is decoded or uploaded again.
+    /// Recreate every image's bind groups from `pipeline_res`'s current layout.
+    /// The textures and their views are untouched, so no image is decoded or
+    /// uploaded again.
     pub(super) fn rebuild_image_texture_bind_groups(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
         pipeline_res: &UiPipelineRes,
     ) -> Result<(), acacia_gpu::GpuError> {
-        for entry in self.image_textures.values_mut() {
-            entry.bind_group = image_texture_bind_group(gpu, pipeline_res, &entry.view)?;
+        for entry in self.sources.values_mut() {
+            if entry.planar.is_some() {
+                continue;
+            }
+            entry.bind_groups =
+                image_source_bind_groups(gpu, pipeline_res, &entry.view, "ui_image_texture_bg")?;
         }
         Ok(())
     }
 
-    /// Resolve the image bind group for a draw-list `image_key`.
+    /// The bind group an image batch samples from: whichever kind of source it
+    /// names, filtered however the batch asks.
+    pub fn image_bind_group(
+        &self,
+        source: &UiImageSource,
+        sampler: UiImageSampler,
+    ) -> Option<&acacia_gpu::api::BindGroup> {
+        self.sources
+            .get(source)
+            .map(|entry| &entry.bind_groups[sampler.index()])
+    }
+
+    /// The pixel size of the texture `source`'s pixels live in, when they are
+    /// resident. For a dynamic source this is the size of the last frame its
+    /// owner had admitted, which is the only place that size survives.
+    pub fn image_source_size(&self, source: &UiImageSource) -> Option<[u32; 2]> {
+        self.sources
+            .get(source)
+            .map(|entry| [entry.texture.width(), entry.texture.height()])
+    }
+
+    /// The view a mask reads `source` through.
     ///
-    /// Static background images are stored in `image_textures` keyed by path.
-    /// A `<Video>` surface uses a `video:<n>` sentinel (see `video_surfaces`),
-    /// in which case its per-frame texture is looked up in `image_bind_groups`
-    /// by the parsed surface key.
-    pub fn image_bind_group(&self, key: &str) -> Option<&acacia_gpu::api::BindGroup> {
-        if let Some(surface_key) = key
-            .strip_prefix("video:")
-            .and_then(|n| n.parse::<u32>().ok())
-        {
-            return self.image_bind_groups.get(&surface_key);
-        }
-        self.image_textures.get(key).map(|entry| &entry.bind_group)
+    /// A mask is bound beside a layer's surface rather than in a group of its
+    /// own, so it is the view that is wanted here and not the bind group an
+    /// image batch would sample.
+    pub fn image_source_view(
+        &self,
+        source: &UiImageSource,
+    ) -> Option<&acacia_gpu::api::TextureView> {
+        self.sources.get(source).map(|entry| &entry.view)
+    }
+
+    /// Whether `source`'s pixels are resident on the device.
+    pub fn has_image_source(&self, source: &UiImageSource) -> bool {
+        self.sources.contains_key(source)
     }
 }
 
-fn image_texture_bind_group(
+/// One bind group per sampler policy over the same view, in
+/// [`UiImageSampler::index`] order.
+///
+/// Both are built up front rather than on demand: a bind group is a descriptor
+/// over a texture that already exists, so the second one costs nothing worth
+/// deferring, and building it here keeps every read of a source's bind group an
+/// immutable lookup.
+pub(crate) fn image_source_bind_groups(
     gpu: &acacia_gpu::GpuDevice,
     pipeline_res: &UiPipelineRes,
     view: &acacia_gpu::api::TextureView,
+    label: &'static str,
+) -> Result<[acacia_gpu::api::BindGroup; 2], acacia_gpu::GpuError> {
+    let smooth = image_source_bind_group(gpu, pipeline_res, view, label, &pipeline_res.sampler)?;
+    let pixelated = image_source_bind_group(
+        gpu,
+        pipeline_res,
+        view,
+        label,
+        &pipeline_res.sampler_pixelated,
+    )?;
+    Ok([smooth, pixelated])
+}
+
+fn image_source_bind_group(
+    gpu: &acacia_gpu::GpuDevice,
+    pipeline_res: &UiPipelineRes,
+    view: &acacia_gpu::api::TextureView,
+    label: &'static str,
+    sampler: &acacia_gpu::api::Sampler,
 ) -> Result<acacia_gpu::api::BindGroup, acacia_gpu::GpuError> {
     gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-        label: Some("ui_image_texture_bg"),
+        label: Some(label),
         layout: &pipeline_res.text_bg_layout,
         entries: &[
             acacia_gpu::api::BindGroupEntry {
@@ -161,7 +195,7 @@ fn image_texture_bind_group(
             },
             acacia_gpu::api::BindGroupEntry {
                 binding: 1,
-                resource: acacia_gpu::api::BindingResource::Sampler(&pipeline_res.sampler),
+                resource: acacia_gpu::api::BindingResource::Sampler(sampler),
             },
         ],
     })

@@ -1,0 +1,90 @@
+use super::*;
+use crate::spatial::voice::SpatialVoiceState;
+
+pub(super) fn apply_voice_gains(
+    voice: &mut ActiveVoice,
+    shape: RenderCallbackShape,
+    listener: &ListenerState,
+    scratch: &mut RenderScratch,
+    spatial_state: &mut SpatialVoiceState,
+) {
+    if let Some(spatial) = &voice.spatial {
+        spatial_state.configure(spatial, listener, shape.sample_rate);
+        let toward_listener = listener.position - spatial.position;
+        let attenuation = spatial.attenuation_model.evaluate(
+            toward_listener.length(),
+            spatial.min_distance,
+            spatial.max_distance,
+        ) * spatial.cone.map_or(1.0, |cone| cone.gain(toward_listener));
+        let (pan_left, pan_right) = pan_balance_gains(voice.pan);
+        for frame in 0..shape.frames {
+            let gain = voice.volume_fade.advance() * attenuation * voice.fade.advance();
+            let start = frame * shape.channels;
+            if shape.channels == 2 {
+                let input = std::array::from_fn(|channel| {
+                    spatial_state.filter.process(
+                        scratch
+                            .channel_matched
+                            .get(start + channel)
+                            .copied()
+                            .unwrap_or(0.0),
+                        channel,
+                    )
+                });
+                let stereo = spatial_state.renderer.process(input);
+                scratch.processed[start] = stereo[0] * gain * pan_left;
+                scratch.processed[start + 1] = stereo[1] * gain * pan_right;
+            } else {
+                for channel in 0..shape.channels {
+                    let input = scratch
+                        .channel_matched
+                        .get(start + channel)
+                        .copied()
+                        .unwrap_or(0.0);
+                    scratch.processed[start + channel] =
+                        spatial_state.filter.process(input, channel) * gain;
+                }
+            }
+        }
+        return;
+    }
+
+    if shape.channels == 2 {
+        let (left_gain, right_gain) = constant_power_pan(voice.pan * std::f32::consts::FRAC_PI_2);
+        for frame in 0..shape.frames {
+            let gain = voice.volume_fade.advance() * voice.fade.advance();
+            scratch.processed[frame * 2] = scratch
+                .channel_matched
+                .get(frame * 2)
+                .copied()
+                .unwrap_or(0.0)
+                * gain
+                * left_gain;
+            scratch.processed[frame * 2 + 1] = scratch
+                .channel_matched
+                .get(frame * 2 + 1)
+                .copied()
+                .unwrap_or(0.0)
+                * gain
+                * right_gain;
+        }
+    } else {
+        for frame in 0..shape.frames {
+            let gain = voice.volume_fade.advance() * voice.fade.advance();
+            let start = frame * shape.channels;
+            for sample in start..start + shape.channels {
+                scratch.processed[sample] =
+                    scratch.channel_matched.get(sample).copied().unwrap_or(0.0) * gain;
+            }
+        }
+    }
+}
+
+fn pan_balance_gains(pan: f32) -> (f32, f32) {
+    let pan = pan.clamp(-1.0, 1.0);
+    if pan < 0.0 {
+        (1.0, 1.0 + pan)
+    } else {
+        (1.0 - pan, 1.0)
+    }
+}

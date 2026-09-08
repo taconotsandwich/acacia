@@ -12,13 +12,17 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine;
 
 /// <summary>Provides static methods for loading and managing assets.</summary>
-public static class Assets
+public static partial class Assets
 {
     static Assets()
     {
         RegisterDataAssetType<AcaciaData>("AcaciaData");
         RegisterLoader(new NodeAssetLoader());
+        AssetSlot<NodeAsset>.CatalogTypeName = "acacia.node.nodeasset";
         RegisterAssetServerAsset<BytesAsset>("acacia.loader.bytes", static (id, handle) => new BytesAsset(id, handle));
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+        RegisterAssetServerAsset<FontAsset>("acacia.uitext.font", static (id, handle) => new FontAsset(id, handle));
+#endif
         RegisterAssetServerAsset<TextAsset>("acacia.loader.text", static (id, handle) => new TextAsset(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
         RegisterAssetServerAsset<ComputeShader>("acacia.shader.shader", static (id, handle) => new ComputeShader(id, handle));
@@ -32,6 +36,8 @@ public static class Assets
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
         RegisterAssetServerAsset<AudioClipAsset>("acacia.audio.audioclip", static (id, handle) => new AudioClipAsset(id, handle));
+        RegisterAssetServerAsset<AudioEventAsset>("acacia.audio.audioevent", static (id, handle) => new AudioEventAsset(id, handle));
+        RegisterAssetServerAsset<AudioSnapshotAsset>("acacia.audio.audiosnapshot", static (id, handle) => new AudioSnapshotAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
         RegisterAssetServerAsset<VideoClipAsset>("acacia.video.videoclip", static (id, handle) => new VideoClipAsset(id, handle));

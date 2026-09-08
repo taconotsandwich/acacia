@@ -1,0 +1,243 @@
+//! How a row becomes a descriptor.
+//!
+//! A row states each fact about a longhand once, in the shortest form that
+//! says it, and these macros are what turn that shorthand into the fields of
+//! a [`super::UiPropertyDescriptor`]. They are here rather than beside the
+//! table so the table file holds rows and nothing else, and they are declared
+//! before it so every group can use them.
+
+/// A grammar that accepts a closed keyword set, listed once: the same list is
+/// what the parser matches, what the editor offers, and what the manifest
+/// publishes.
+macro_rules! keywords {
+    ($wrap:path { $($css:literal => $value:expr),+ $(,)? }) => {
+        $crate::property::registry::UiGrammar {
+            parse: |input| {
+                let ident = input.expect_ident().map_err(|_| ())?;
+                match ident.as_ref() {
+                    $($css => Ok($wrap($value)),)+
+                    _ => Err(()),
+                }
+            },
+            keywords: &[$($css),+],
+            from_value: |value| {
+                $(
+                    if value.is_keyword($css) {
+                        return Some($wrap($value));
+                    }
+                )+
+                None
+            },
+        }
+    };
+    ({ $($css:literal => $value:expr),+ $(,)? }) => {
+        $crate::property::registry::UiGrammar {
+            parse: |input| {
+                let ident = input.expect_ident().map_err(|_| ())?;
+                match ident.as_ref() {
+                    $($css => Ok($value),)+
+                    _ => Err(()),
+                }
+            },
+            keywords: &[$($css),+],
+            from_value: |value| {
+                $(
+                    if value.is_keyword($css) {
+                        return Some($value);
+                    }
+                )+
+                None
+            },
+        }
+    };
+}
+
+/// A grammar parsed by `$parse`, whose result becomes `$wrap`'s declaration.
+///
+/// The `values` form states the closed set of authored spellings the grammar
+/// accepts where that set is not one identifier per value (`row dense`). The
+/// list is published exactly like a [`keywords!`] one, so such a property still
+/// edits as a choice instead of free text.
+macro_rules! grammar {
+    ($parse:path => $wrap:path) => {
+        $crate::property::registry::UiGrammar {
+            parse: |input| $parse(input).map($wrap),
+            keywords: &[],
+            from_value: |value| {
+                Some($wrap(
+                    $crate::property::from_value::FromStyleValue::from_typed_value(value)?,
+                ))
+            },
+        }
+    };
+    ($parse:path => $wrap:path, values [$($css:literal),+ $(,)?]) => {
+        $crate::property::registry::UiGrammar {
+            parse: |input| $parse(input).map($wrap),
+            keywords: &[$($css),+],
+            from_value: |value| {
+                Some($wrap(
+                    $crate::property::from_value::FromStyleValue::from_typed_value(value)?,
+                ))
+            },
+        }
+    };
+}
+
+/// The write half of a row: assign the declaration's payload to its field,
+/// unless the row states how to write it.
+macro_rules! apply_fn {
+    ([$variant:ident, $($field:ident).+]) => {
+        |style, declaration| {
+            if let $crate::property::CssProperty::$variant(value) = declaration {
+                style.$($field).+ = ::core::clone::Clone::clone(value);
+            }
+        }
+    };
+    ([$variant:ident, $($field:ident).+] $custom:expr) => {
+        $custom
+    };
+}
+
+/// The change half of a row: compare the field the row names, unless the row
+/// states how to compare it.
+macro_rules! changed_fn {
+    ([$($field:ident).+]) => {
+        |old: &$crate::computed::ComputedStyle, new: &$crate::computed::ComputedStyle| {
+            old.$($field).+ != new.$($field).+
+        }
+    };
+    ([$($field:ident).+] $custom:expr) => {
+        $custom
+    };
+}
+
+/// The inheritance half of a row: absent unless the row says `inherit yes`.
+macro_rules! inherit_fn {
+    ([$($field:ident).+]) => {
+        None
+    };
+    ([$($field:ident).+] yes) => {
+        Some(
+            (|child: &mut $crate::computed::ComputedStyle,
+              parent: &$crate::computed::ComputedStyle| {
+                child.$($field).+ = ::core::clone::Clone::clone(&parent.$($field).+);
+            }) as fn(&mut $crate::computed::ComputedStyle, &$crate::computed::ComputedStyle),
+        )
+    };
+}
+
+/// The interpolation half of a row: absent unless the row names an
+/// interpolation kind, in which case the row's own field is what moves.
+macro_rules! animation_fn {
+    ([$($field:ident).+]) => {
+        None
+    };
+    ([$($field:ident).+] $kind:tt) => {
+        Some($crate::property::registry::UiAnimation {
+            kind: $crate::property::registry::UiInterpolation::$kind,
+            read: |style: &$crate::computed::ComputedStyle| {
+                $crate::animation::Animatable::to_animatable(style.$($field).+)
+            },
+            write: |style: &mut $crate::computed::ComputedStyle, value| {
+                style.$($field).+ =
+                    $crate::animation::Animatable::from_animatable(style.$($field).+, value);
+            },
+        })
+    };
+}
+
+/// The canonical longhand table.
+///
+/// One row per longhand, one longhand per row: the row is the only place its
+/// identifier, grammar, initial value, inheritance, damage, interpolation, and
+/// editor control are written down. A row reads
+///
+/// ```text
+/// <id>, "<css name>", <CssProperty variant> -> <ComputedStyle field>,
+///     grammar <grammar>,
+///     initial "<initial value>",
+///     [inherit yes,] [animate <kind>,] [apply <fn>,] [changed <fn>,]
+///     kinds [<UiStyleValueKind>...], editor <control>, damage <flags>;
+/// ```
+///
+/// The field the row names is what inheritance copies, what interpolation
+/// moves, what a declaration writes, and what a restyle compares; a row states
+/// `apply` or `changed` only where the value is not one plain field.
+///
+/// The rows themselves live one module per reserved identifier range, so this
+/// is invoked with the list of those groups rather than with the rows:
+///
+/// ```text
+/// properties! { [rows_flex, rows_grid, ...] }
+/// ```
+///
+/// Each group is a macro of the shape
+///
+/// ```text
+/// macro_rules! rows_flex {
+///     ($cb:ident [$($rest:ident),*] $($rows:tt)*) => {
+///         $cb! { [$($rest),*] $($rows)* <its own rows> }
+///     };
+/// }
+/// ```
+///
+/// so the groups are asked for their rows one after another, each appending to
+/// what the ones before it gathered. Only when the list runs out are the rows
+/// expanded, as one array and one match: splitting the rows across files
+/// therefore costs neither the identifier order nor the compile-time
+/// exhaustiveness of `CssProperty::id`.
+macro_rules! properties {
+    // Hand the rows gathered so far to the next group, which appends its own.
+    ([$head:ident $(, $tail:ident)* $(,)?] $($rows:tt)*) => {
+        $head! { properties [$($tail),*] $($rows)* }
+    };
+
+    // Every group has spoken: expand what they gathered.
+    ([] $($rows:tt)*) => {
+        properties! { @table $($rows)* }
+    };
+
+    (@table $(
+        $id:literal, $css:literal, $variant:ident -> $($field:ident).+,
+            grammar $grammar:expr,
+            initial $initial:literal,
+            $(inherit $inherit:tt,)?
+            $(animate $animate:tt,)?
+            $(apply $apply:expr,)?
+            $(changed $changed:expr,)?
+            kinds [ $($kind:ident),* ],
+            editor $editor:expr,
+            damage $($damage:ident)|+ ;
+    )*) => {
+        /// Every canonical longhand, ordered by identifier.
+        pub(crate) static DESCRIPTORS: &[UiPropertyDescriptor] = &[
+            $(UiPropertyDescriptor {
+                id: ::acacia_ui_api::UiPropertyId::new($id),
+                name: $css,
+                grammar: $grammar,
+                initial: $initial,
+                kinds: &[$(::acacia_ui_api::UiStyleValueKind::$kind),*],
+                editor: $editor,
+                damage: $crate::property::registry::UiDamage::from_bits_truncate(
+                    $($crate::property::registry::UiDamage::$damage.bits())|+
+                ),
+                inherit: inherit_fn!([$($field).+] $($inherit)?),
+                animation: animation_fn!([$($field).+] $($animate)?),
+                apply: apply_fn!([$variant, $($field).+] $($apply)?),
+                changed: changed_fn!([$($field).+] $($changed)?),
+            },)*
+        ];
+
+        impl $crate::property::CssProperty {
+            /// The stable identifier of this longhand.
+            ///
+            /// Every parsed declaration is a longhand, so every declaration
+            /// has an identifier.
+            pub fn id(&self) -> ::acacia_ui_api::UiPropertyId {
+                match self {
+                    $(Self::$variant { .. } => ::acacia_ui_api::UiPropertyId::new($id),)*
+                }
+            }
+        }
+    };
+}

@@ -1,22 +1,35 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Mutex;
 
 use acacia_ecs::Resource;
 use acacia_image::{ImageFormat, Texture};
 
-use crate::instance::{UiImageGpuInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
+use crate::clip::{ClipTree, UiClipMaskUniform};
+use crate::dynamic_source::UiDynamicSourceId;
+use crate::instance::{
+    UiCompositeUniform, UiGradientGpuInstance, UiImageGpuInstance, UiImageSampler, UiImageSource,
+    UiRectInstance, UiShadowInstance, UiTextInstance,
+};
 use crate::pipeline::UiPipelineRes;
 
 mod allocation;
-mod images;
+mod dynamic;
+mod gradients;
+pub(crate) mod images;
+mod planar;
 mod uploads;
 
 const INSTANCE_SIZE: usize = 48;
 const IMAGE_INSTANCE_SIZE: usize = std::mem::size_of::<UiImageGpuInstance>();
+/// A gradient instance carries a colour line and a ramp row on top of the
+/// rounded box every background shares, so it has a stride of its own.
+const GRADIENT_INSTANCE_SIZE: usize = std::mem::size_of::<UiGradientGpuInstance>();
 /// Rect instances carry per-corner radii and per-side border widths, so they
 /// are wider than the shared 48-byte text/shadow/image instance stride.
 const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UiRectInstance>();
 const VIEW_MATRIX_SIZE: u64 = 64;
+const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as u64;
+const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UiClipMaskUniform>() as u64;
 
 fn block_aligned_copy_extent(
     format: ImageFormat,
@@ -43,7 +56,7 @@ fn image_wgpu_format(format: ImageFormat) -> acacia_gpu::api::TextureFormat {
     }
 }
 
-fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
+pub(crate) fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
     [
         2.0 / width,
         0.0,
@@ -64,7 +77,7 @@ fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
     ]
 }
 
-fn screen_rect_orthographic_2d(
+pub(crate) fn screen_rect_orthographic_2d(
     [x, y, width, height]: [i32; 4],
     target_width: u32,
     target_height: u32,
@@ -111,17 +124,21 @@ fn cache_bytes_changed(cache: &mut Vec<u8>, bytes: &[u8]) -> bool {
     true
 }
 
+/// One image's GPU residency: the texture its pixels live in, the bind groups
+/// that sample it, and -- for a dynamic source -- the frame revision that was
+/// last uploaded into it. A catalog image has no revisions and leaves that at
+/// zero.
+///
+/// There is one bind group per sampler policy over the *same* texture and view,
+/// indexed by [`UiImageSampler::index`]. Two elements that sample one image
+/// differently therefore share its single upload; nothing about the pixels, the
+/// residency or a dynamic source's revision depends on how they are filtered.
 pub struct ImageTextureEntry {
     pub texture: acacia_gpu::api::Texture,
     pub view: acacia_gpu::api::TextureView,
-    pub bind_group: acacia_gpu::api::BindGroup,
-}
-
-pub struct UiSurfaceRgbaUpload<'a> {
-    pub key: u32,
-    pub width: u32,
-    pub height: u32,
-    pub rgba: &'a [u8],
+    pub bind_groups: [acacia_gpu::api::BindGroup; 2],
+    pub revision: Option<u64>,
+    pub(crate) planar: Option<planar::PlanarImage>,
 }
 
 pub struct UiGpuBuffers {
@@ -130,6 +147,17 @@ pub struct UiGpuBuffers {
     pub text_buffer: Option<acacia_gpu::api::Buffer>,
     pub shadow_buffer: Option<acacia_gpu::api::Buffer>,
     pub image_buffer: Option<acacia_gpu::api::Buffer>,
+    pub gradient_buffer: Option<acacia_gpu::api::Buffer>,
+    /// The uniforms every isolated layer of the frame is resolved through --
+    /// its composite, and the two halves of the blur that may precede it --
+    /// spaced by the device's uniform offset alignment. A pass binds one slice
+    /// of this, not the whole of it.
+    pub composite_buffer: Option<acacia_gpu::api::Buffer>,
+    /// Every shape the frame's clips are cut with, one to a slot, spaced by the
+    /// device's uniform offset alignment. A shape that a scissor rectangle
+    /// already cuts exactly is not among them.
+    pub clip_mask_buffer: Option<acacia_gpu::api::Buffer>,
+    pub clip_point_buffer: Option<acacia_gpu::api::Buffer>,
 
     pub atlas_texture: Option<acacia_gpu::api::Texture>,
     pub atlas_view: Option<acacia_gpu::api::TextureView>,
@@ -140,24 +168,30 @@ pub struct UiGpuBuffers {
     pub text_atlas_bg: Option<acacia_gpu::api::BindGroup>,
     pub shadow_bg: Option<acacia_gpu::api::BindGroup>,
     pub image_bg: Option<acacia_gpu::api::BindGroup>,
-    /// Per-surface-key bind groups for per-frame image surfaces (e.g. several
-    /// `<Video>` elements), so each can sample its own texture. Keyed by the
-    /// `video:<n>` surface key; static background images use `image_textures`.
-    pub image_bind_groups: HashMap<u32, acacia_gpu::api::BindGroup>,
+    pub gradient_bg: Option<acacia_gpu::api::BindGroup>,
+    /// The view and the shape, both bound dynamically, so one group draws every
+    /// mask of the frame.
+    pub clip_mask_bg: Option<acacia_gpu::api::BindGroup>,
 
     pub rect_capacity: usize,
     pub text_capacity: usize,
     pub shadow_capacity: usize,
     pub image_capacity: usize,
+    pub gradient_capacity: usize,
     pub view_capacity: usize,
     pub view_stride: u32,
+    pub composite_capacity: usize,
+    pub composite_stride: u32,
+    pub clip_mask_capacity: usize,
+    pub clip_point_capacity: usize,
+    pub clip_mask_stride: u32,
 
-    pub image_textures: HashMap<String, ImageTextureEntry>,
-
-    /// Persistent textures for per-frame-updated background images (e.g. video),
-    /// keyed by texture key. Reused across frames; a texture is reallocated only
-    /// when its dimensions change.
-    pub video_surfaces: HashMap<u32, (acacia_gpu::api::Texture, acacia_gpu::api::TextureView)>,
+    /// Every image the UI samples, under the one identity a batch names it by:
+    /// a catalog key, or the dynamic source a mounted element owns. Each entry
+    /// owns its own texture, so several images are presented in the same frame;
+    /// a dynamic source's texture is reallocated only when its dimensions
+    /// change, and a catalog image's is never reallocated at all.
+    sources: HashMap<UiImageSource, ImageTextureEntry>,
 
     /// The layouts the cached bind groups above were created from.
     /// `UiPipelineRes` is rebuilt whenever the render target format changes,
@@ -165,6 +199,7 @@ pub struct UiGpuBuffers {
     /// every group is rebuilt when its layout is replaced.
     bound_view_layout: Option<acacia_gpu::api::BindGroupLayout>,
     bound_text_layout: Option<acacia_gpu::api::BindGroupLayout>,
+    bound_clip_mask_layout: Option<acacia_gpu::api::BindGroupLayout>,
 
     upload_cache: Mutex<UiUploadCache>,
 }
@@ -176,6 +211,8 @@ struct UiUploadCache {
     text_bytes: Vec<u8>,
     shadow_bytes: Vec<u8>,
     image_bytes: Vec<u8>,
+    gradient_bytes: Vec<u8>,
+    clip_mask_bytes: Vec<u8>,
 }
 
 impl UiUploadCache {
@@ -185,6 +222,8 @@ impl UiUploadCache {
         self.text_bytes.clear();
         self.shadow_bytes.clear();
         self.image_bytes.clear();
+        self.gradient_bytes.clear();
+        self.clip_mask_bytes.clear();
     }
 }
 

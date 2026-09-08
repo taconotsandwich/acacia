@@ -1,5 +1,137 @@
 # FFI surface for lifecycle events produced by UI video playback.
 
+# Mirrors `acacia_video::VideoErrorCategory`. `None` occupies the zero the Rust
+# enum deliberately leaves unused, so a non-error event reads as `None` rather
+# than as a real category, and the variant order matches
+# `VideoErrorCategory::code`. Generated public enums live in `Acacia.Engine`
+# alongside `HandleState` and `ProjectionType`; the schema has no say in that.
+[[types]]
+name = "VideoErrorCategory"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["None", "Source", "Unsupported", "Decode", "Empty", "Presentation", "Capacity"]
+
+# Mirrors `acacia_video::BackendId`, with zero for a failure that happened
+# before any backend was chosen. Order matches `BackendId::code`.
+[[types]]
+name = "VideoBackend"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Unknown", "Av1Software", "Vulkan", "VideoToolbox", "WebCodecs"]
+
+# Mirrors `acacia_video::Readiness`. Order matches `Readiness::code`.
+[[types]]
+name = "VideoReadiness"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Loading", "Ready", "Failed"]
+
+# Mirrors `acacia_video::PlaybackState`. Order matches `PlaybackState::code`.
+[[types]]
+name = "VideoPlaybackState"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Stopped", "Playing", "Paused"]
+
+# Mirrors `acacia_video::VideoFit`. The names are `object-fit`'s, and the order
+# matches `VideoFit::code`.
+[[types]]
+name = "VideoFit"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Contain", "Cover", "Stretch", "Native"]
+
+# Everything a game can ask about one surface, read at a single instant --
+# `acacia_video::VideoSnapshot` flattened for the ABI. Reading the fields one
+# call at a time can pair a position from before a seek with a state from after
+# it, which describes a moment the engine was never in.
+#
+# The failure's text is the one field that cannot travel in a fixed-layout
+# record, so it is parked per read and fetched by
+# `acacia_video_snapshot_message`, the shape the event drain already uses.
+[[types]]
+name = "VideoSnapshot"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiVideoSnapshot"
+fields = [
+    { name = "surface", type = "u64" },
+    { name = "position", type = "f64" },
+    { name = "duration", type = "f64" },
+    { name = "speed", type = "f32" },
+    { name = "width", type = "u32" },
+    { name = "height", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "readiness", type = "VideoReadiness" },
+    { name = "state", type = "VideoPlaybackState" },
+    { name = "looping", type = "u8" },
+    { name = "has_audio", type = "u8" },
+    { name = "surface_stable", type = "u8" },
+    { name = "backend", type = "VideoBackend" },
+    { name = "error_category", type = "VideoErrorCategory" },
+    { name = "error_backend", type = "VideoBackend" },
+    { name = "error_retryable", type = "u8" },
+    # What the surface asks of the mixer. Appended rather than grouped with
+    # `has_audio`, so every offset already asserted stays put: the three bytes
+    # land in tail padding the record already had, and the two wider fields
+    # follow.
+    { name = "audio_muted", type = "u8" },
+    { name = "audio_enabled", type = "u8" },
+    { name = "audio_priority", type = "u8" },
+    { name = "audio_volume", type = "f32" },
+    { name = "audio_bus", type = "u32" },
+    # How the picture is placed in the box. Appended for the same reason the
+    # audio settings were: the record was 64 bytes with nothing after
+    # `audio_bus`, so these three take fresh space and move no offset already
+    # asserted.
+    { name = "fit", type = "VideoFit" },
+    { name = "align_x", type = "f32" },
+    { name = "align_y", type = "f32" },
+    # Whether a stop returns the surface to its poster. A byte appended after
+    # the two floats above, which the record had no room for without growing --
+    # so it grows at the end, where nothing already asserted can move. The
+    # record is 8-aligned, so it sits at 72 and the two fields after it fill the
+    # padding that byte would otherwise have left: the ABI version at 76 and the
+    # underrun count at 80, where a u64 has to start anyway.
+    { name = "poster_when_stopped", type = "u8" },
+    { name = "abi_version", type = "u32" },
+    { name = "audio_underrun_frames", type = "u64" },
+]
+
+# Mirrors `acacia_video::VideoEventKind`. The order here is the ABI order, which
+# is the order the kinds were added rather than the lifecycle order the Rust enum
+# is declared in -- see `VideoEventKind::code`, which every value below is
+# asserted against.
+[[types]]
+name = "VideoEventType"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = [
+    "Started",
+    "Ended",
+    "Looped",
+    "Error",
+    "SourceLoading",
+    "SourceReplaced",
+    "Ready",
+    "Paused",
+    "Stopped",
+    "SeekCompleted",
+    "Stalled",
+]
+
 [[types]]
 name = "VideoEvent"
 kind = "struct"
@@ -7,8 +139,18 @@ generate_ffi = true
 csharp_name = "FfiVideoEvent"
 fields = [
     { name = "entity", type = "u64" },
-    { name = "dom_index", type = "u32" },
-    { name = "event_type", type = "u8" },
+    { name = "surface", type = "u64" },
+    { name = "event_type", type = "VideoEventType" },
+    { name = "error_category", type = "VideoErrorCategory" },
+    { name = "error_backend", type = "VideoBackend" },
+    { name = "error_retryable", type = "u8" },
+    { name = "surface_stable", type = "u8" },
+    # Which of the surface's sources the event is about. Appended rather than
+    # placed beside the other identity fields so that every offset already
+    # asserted stays put; the generation and ABI version together consume the
+    # record's former tail padding without growing it beyond 32 bytes.
+    { name = "generation", type = "u32" },
+    { name = "abi_version", type = "u32" },
 ]
 
 [[functions]]
@@ -16,7 +158,250 @@ name = "acacia_video_events_read"
 returns = "i32"
 skip_csharp = true
 params = [
+    { name = "abi_version", type = "u32" },
     { name = "out_events", type = "*mut VideoEvent" },
     { name = "out_capacity", type = "i32" },
 ]
 doc = "Drain queued UI video lifecycle events into a caller-provided buffer."
+
+[[functions]]
+name = "acacia_video_event_message"
+returns = "i32"
+skip_csharp = true
+params = [
+    { name = "index", type = "i32" },
+    { name = "buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy the message of one event from the most recent drain into a caller-provided buffer."
+
+[[functions]]
+name = "acacia_video_surface_token"
+returns = "u64"
+skip_csharp = true
+params = [
+    { name = "entity", type = "u64" },
+    { name = "id", type = "*const u8" },
+    { name = "id_len", type = "i32" },
+]
+doc = "The surface token for the element carrying this authored id on this canvas."
+
+# ---------------------------------------------------------------------------
+# Transport
+#
+# One function per command rather than one command function with an argument,
+# because the arguments are of different types and a single entry point would
+# have to erase them. Each takes the surface token an event carries or
+# `acacia_video_surface_token` resolves, and reports `InvalidHandle` for a
+# surface the document no longer holds.
+#
+# A command on a surface with no clip is accepted and does nothing: the snapshot
+# already says why it is not playing, and a status that only ever means "read
+# the snapshot" is worse than reading the snapshot.
+# ---------------------------------------------------------------------------
+
+# Named `read_snapshot` rather than `snapshot`: a C struct typedef and a
+# function share one namespace, and the generated header already carries an
+# `acacia_video_snapshot` type.
+[[functions]]
+name = "acacia_video_read_snapshot"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "abi_version", type = "u32" },
+    { name = "surface", type = "u64" },
+    { name = "out_snapshot", type = "*mut VideoSnapshot" },
+]
+doc = "Read everything known about one surface at a single instant."
+
+[[functions]]
+name = "acacia_video_snapshot_message"
+returns = "i32"
+skip_csharp = true
+params = [
+    { name = "buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy the failure message from the most recent snapshot into a caller-provided buffer."
+
+[[functions]]
+name = "acacia_video_play"
+returns = "StatusCode"
+skip_csharp = true
+params = [{ name = "surface", type = "u64" }]
+doc = "Play the surface, restarting from zero when it had ended."
+
+[[functions]]
+name = "acacia_video_pause"
+returns = "StatusCode"
+skip_csharp = true
+params = [{ name = "surface", type = "u64" }]
+doc = "Hold the surface on the frame it is showing."
+
+[[functions]]
+name = "acacia_video_stop"
+returns = "StatusCode"
+skip_csharp = true
+params = [{ name = "surface", type = "u64" }]
+doc = "Stop the surface and reset its position to zero."
+
+[[functions]]
+name = "acacia_video_seek"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "seconds", type = "f64" },
+]
+doc = "Ask the surface to move to a position; successive asks before the next update collapse to the last."
+
+[[functions]]
+name = "acacia_video_set_looping"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "looping", type = "u8" },
+]
+doc = "Set whether the surface restarts when it reaches the end (0 = false, non-zero = true)."
+
+[[functions]]
+name = "acacia_video_set_speed"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "speed", type = "f32" },
+]
+doc = "Set the rate the surface plays at."
+
+# The audio settings belong to the surface rather than to the clip on it, so
+# unlike the transport they apply to a surface with no session and survive a
+# source change. They are recorded here and reach the mixer on the next update,
+# when the tick sends whatever the running voice does not already match.
+
+[[functions]]
+name = "acacia_video_set_volume"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "volume", type = "f32" },
+]
+doc = "Set the surface's linear gain; one is the clip as authored, and it is not capped there."
+
+[[functions]]
+name = "acacia_video_set_muted"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "muted", type = "u8" },
+]
+doc = "Silence the surface without giving up its mixer voice (0 = false, non-zero = true)."
+
+[[functions]]
+name = "acacia_video_set_audio_enabled"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "enabled", type = "u8" },
+]
+doc = "Set whether the surface routes audio at all; switching it off releases the voice (0 = false, non-zero = true)."
+
+[[functions]]
+name = "acacia_video_set_audio_bus"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "bus", type = "u32" },
+]
+doc = "Set the mixer bus the surface's voice plays on; zero is the master bus. Restarts a running voice."
+
+[[functions]]
+name = "acacia_video_set_audio_priority"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "priority", type = "u8" },
+]
+doc = "Set what the surface's voice is worth when the mixer runs out of them. Restarts a running voice."
+
+# Presentation belongs to the box rather than to the clip, so like the audio
+# settings it applies to a surface with no session and survives a source change.
+# It is read by the next frame drawn rather than by the next tick, since nothing
+# in the session consults it.
+
+[[functions]]
+name = "acacia_video_set_fit"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "fit", type = "u8" },
+]
+doc = "Set how the surface scales its picture into the box, as a `VideoFit` code; an unknown code is rejected."
+
+[[functions]]
+name = "acacia_video_set_alignment"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+]
+doc = "Set where the picture sits on each axis when the fit leaves slack, from zero at the left and top edge to one at the right and bottom."
+
+[[functions]]
+name = "acacia_video_set_poster_when_stopped"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "poster_when_stopped", type = "u8" },
+]
+doc = "Set whether stopping returns the surface to its poster rather than leaving a picture on it."
+
+[[functions]]
+name = "acacia_video_set_poster"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "path", type = "*const u8" },
+    { name = "path_len", type = "i32" },
+]
+doc = "Show this still whenever the surface has no picture. An empty path shows whatever the element's own style says."
+
+[[functions]]
+name = "acacia_video_set_error_poster"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "path", type = "*const u8" },
+    { name = "path_len", type = "i32" },
+]
+doc = "Show this still instead when the surface's source failed. An empty path falls back to the ordinary poster."
+
+[[functions]]
+name = "acacia_video_set_source"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "surface", type = "u64" },
+    { name = "src", type = "*const u8" },
+    { name = "src_len", type = "i32" },
+]
+doc = "Play this source on the surface instead of the one its markup names, from the next update."
+
+[[functions]]
+name = "acacia_video_clear_source"
+returns = "StatusCode"
+skip_csharp = true
+params = [{ name = "surface", type = "u64" }]
+doc = "Show nothing on the surface, whatever its markup says."

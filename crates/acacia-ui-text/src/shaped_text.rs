@@ -1,5 +1,8 @@
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::atlas::GlyphKey;
+use crate::decoration::DecorationRun;
+
 #[derive(Debug, Clone)]
 pub struct ShapedText {
     pub lines: Vec<ShapedLine>,
@@ -10,6 +13,11 @@ pub struct ShapedText {
 #[derive(Debug, Clone)]
 pub struct ShapedLine {
     pub glyphs: Vec<ShapedGlyph>,
+    /// Where the rules of `text-decoration` go for the runs on this line, in
+    /// this shape's own coordinates. They are placed from the fonts the line
+    /// shaped in whether or not anything asked for a rule, so drawing one is a
+    /// paint decision that never reshapes the text.
+    pub decorations: Vec<DecorationRun>,
     /// Original hard-line index in the shaped source text.
     pub source_line: usize,
     /// Paragraph base direction reported by the shaper.
@@ -25,21 +33,38 @@ pub struct ShapedLine {
 pub struct ShapedGlyph {
     pub glyph_id: u16,
     pub font_id: cosmic_text::fontdb::ID,
-    pub cache_key: cosmic_text::CacheKey,
+    /// Logical CSS font size this glyph was shaped at. Rasterization multiplies
+    /// it by the target scale; shaping and layout never do.
+    pub font_size: f32,
+    /// Requested weight. Part of the rasterizer key because a face can be
+    /// synthetically emboldened towards it.
+    pub font_weight: cosmic_text::fontdb::Weight,
+    /// Rasterizer flags carried through from shaping.
+    pub cache_key_flags: cosmic_text::CacheKeyFlags,
     /// Caller-provided rich-text span identifier.
     pub metadata: usize,
-    /// Byte range of this shaping cluster within [`ShapedLine::source_line`].
-    pub cluster_start: usize,
-    pub cluster_end: usize,
+    /// Byte range of the source text this shaping cluster came from, resolved
+    /// through the preparation mapping. Preparation rewrites text before it is
+    /// shaped, so this is deliberately not an offset into the shaped string:
+    /// selection, caret placement, and diagnostics all address source bytes.
+    pub source_start: usize,
+    pub source_end: usize,
     /// Unicode bidirectional embedding level. Odd levels are right-to-left.
     pub bidi_level: u8,
     /// Logical layout position before raster bearings are applied.
     pub layout_x: f32,
-    /// Logical cluster advance before raster bounds replace `width`.
+    /// Logical cluster advance, independent of the rasterized bounds.
     pub advance_width: f32,
-    /// Raster-space glyph bounds used for painting.
+    /// Logical raster origin: the pen this glyph's bitmap is drawn from, before
+    /// the atlas bearing. Inline layout translates it alongside `layout_x`.
     pub x: f32,
     pub y: f32,
+    /// Atlas bearing in logical pixels, from the raster origin to the top-left
+    /// of the painted quad. Zero until the glyph has an atlas region.
+    pub raster_offset: [f32; 2],
+    /// Logical size of the painted quad: the physical atlas region divided by
+    /// the target scale. Zero until the glyph has an atlas region, and zero for
+    /// a glyph that rasterizes empty.
     pub width: f32,
     pub height: f32,
     pub uv_min: [f32; 2],
@@ -50,46 +75,114 @@ impl ShapedGlyph {
     pub const fn is_rtl(&self) -> bool {
         self.bidi_level % 2 == 1
     }
+
+    /// Atlas key plus the rasterizer key it stands for, at `target_scale`
+    /// physical pixels per logical pixel. Both carry the same physical size, so
+    /// one atlas key always names one bitmap.
+    ///
+    /// The bitmap is requested at the pixel-grid origin rather than at this
+    /// glyph's subpixel position: the atlas holds one entry per rasterization
+    /// of a glyph, so a pen between pixels reuses that entry instead of
+    /// depending on whichever subpixel bin was rasterized into it first. Every
+    /// other input the rasterizer reads -- the weight it instances a variable
+    /// face to, and the flags that synthesize a slant -- is in the atlas key,
+    /// so nothing else two glyphs disagree about can collide there.
+    pub fn raster_keys(&self, target_scale: f32) -> (GlyphKey, cosmic_text::CacheKey) {
+        let key = GlyphKey::new(
+            self.font_id,
+            self.glyph_id,
+            self.font_size,
+            target_scale,
+            self.font_weight,
+            self.cache_key_flags,
+        );
+        let (cache_key, _, _) = cosmic_text::CacheKey::new(
+            self.font_id,
+            self.glyph_id,
+            key.raster_size(),
+            (0.0, 0.0),
+            self.font_weight,
+            self.cache_key_flags,
+        );
+        (key, cache_key)
+    }
 }
 
 impl ShapedLine {
-    /// Return the visual x position for a UTF-8 byte caret in this source line.
-    /// Carets inside a ligature are distributed over its grapheme clusters, and
-    /// odd bidi levels reverse the cluster's logical leading/trailing edges.
-    pub fn caret_offset_x(&self, text: &str, caret: usize) -> f32 {
-        let caret = caret.min(text.len());
+    /// Return the visual x position for a caret at a UTF-8 byte offset in the
+    /// source text this line was prepared from. Carets inside one cluster --
+    /// a ligature, or a white-space run that preparation collapsed into a
+    /// single space -- are distributed over the source grapheme clusters it
+    /// covers, and odd bidi levels reverse the cluster's logical
+    /// leading/trailing edges.
+    pub fn caret_offset_x(&self, source: &str, caret: usize) -> f32 {
+        let caret = caret.min(source.len());
 
         for glyph in &self.glyphs {
-            if caret == glyph.cluster_start {
-                return glyph_caret_x(glyph, 0.0);
-            }
-            if caret > glyph.cluster_start && caret < glyph.cluster_end {
-                let Some(cluster) = text.get(glyph.cluster_start..glyph.cluster_end) else {
-                    continue;
-                };
-                let mut before = 0;
-                let mut total = 0;
-                for (offset, _) in cluster.grapheme_indices(true) {
-                    if glyph.cluster_start + offset < caret {
-                        before += 1;
-                    }
-                    total += 1;
-                }
-                let offset = glyph.advance_width * before as f32 / total.max(1) as f32;
-                return glyph_caret_x(glyph, offset);
+            if caret == glyph.source_start
+                || (caret > glyph.source_start && caret < glyph.source_end)
+            {
+                return cluster_edge_x(glyph, source, caret);
             }
         }
 
         // In mixed-direction text, the last logical cluster may not be the
         // last glyph in visual order, so resolve trailing edges separately.
         for glyph in &self.glyphs {
-            if caret == glyph.cluster_end {
-                return glyph_caret_x(glyph, glyph.advance_width);
+            if caret == glyph.source_end {
+                return cluster_edge_x(glyph, source, caret);
             }
         }
 
         0.0
     }
+}
+
+/// The visual x of one cluster edge: where a caret at source offset `caret`
+/// sits inside `glyph`. Offsets before the cluster answer its leading edge and
+/// offsets past it its trailing edge, so a caller that already knows which
+/// cluster owns an offset never has to clamp first.
+pub(crate) fn cluster_edge_x(glyph: &ShapedGlyph, source: &str, caret: usize) -> f32 {
+    if caret <= glyph.source_start {
+        return glyph_caret_x(glyph, 0.0);
+    }
+    if caret >= glyph.source_end {
+        return glyph_caret_x(glyph, glyph.advance_width);
+    }
+    let Some(cluster) = source.get(glyph.source_start..glyph.source_end) else {
+        return glyph_caret_x(glyph, 0.0);
+    };
+    let mut before = 0;
+    let mut total = 0;
+    for (offset, _) in cluster.grapheme_indices(true) {
+        if glyph.source_start + offset < caret {
+            before += 1;
+        }
+        total += 1;
+    }
+    glyph_caret_x(
+        glyph,
+        glyph.advance_width * before as f32 / total.max(1) as f32,
+    )
+}
+
+/// Every source offset a caret can occupy inside one cluster: its leading edge,
+/// each grapheme boundary preparation left inside it, and its trailing edge.
+pub(crate) fn cluster_edges<'a>(
+    glyph: &'a ShapedGlyph,
+    source: &'a str,
+) -> impl Iterator<Item = usize> + 'a {
+    let interior = source
+        .get(glyph.source_start..glyph.source_end)
+        .unwrap_or_default();
+    std::iter::once(glyph.source_start)
+        .chain(
+            interior
+                .grapheme_indices(true)
+                .skip(1)
+                .map(move |(offset, _)| glyph.source_start + offset),
+        )
+        .chain(std::iter::once(glyph.source_end))
 }
 
 fn glyph_caret_x(glyph: &ShapedGlyph, offset: f32) -> f32 {

@@ -1,0 +1,469 @@
+//! The property registry: one descriptor per canonical longhand.
+//!
+//! Every fact about a longhand is written down exactly once, in one row of
+//! [`table`]: its stable identifier, its CSS name, the grammar that parses its
+//! value, the canonical [`UiStyleValueKind`]s that value takes, its initial
+//! value, whether it inherits, what it damages, how it interpolates, and which
+//! editor control edits it. A row's existence is also what makes a property
+//! writable at runtime: the presentation surface accepts exactly the longhands
+//! this table declares, and checks a written value against that row's own
+//! grammar. Parsing, the cascade, inheritance, invalidation, transitions, the
+//! presentation surface, and the editor all read those rows; none of them keeps
+//! a table of its own and none of them re-parses a CSS string to recover a
+//! value the cascade already normalized.
+//!
+//! Identifiers are explicit numbers, never declaration positions, so inserting
+//! a property adds one row and renumbers nothing. They are grouped into
+//! reserved ranges by concern, each with spare numbers:
+//!
+//! | range     | concern            | range     | concern              |
+//! |-----------|--------------------|-----------|----------------------|
+//! | 1-19      | box and stacking   | 110-119   | border width         |
+//! | 20-39     | flex               | 120-129   | border color         |
+//! | 40-59     | grid               | 130-139   | border radius        |
+//! | 60-79     | sizing             | 140-149   | border image         |
+//! | 80-89     | inset              | 150-169   | background           |
+//! | 90-99     | margin             | 170-189   | text and font        |
+//! | 100-109   | padding            | 190-209   | effects and animation|
+//! |           |                    | 210-219   | image presentation   |
+//! |           |                    | 220-229   | generated content    |
+//! |           |                    | 230-239   | transform            |
+//! |           |                    | 240-249   | outline              |
+//! |           |                    | 250-259   | clip                 |
+//! |           |                    | 260-269   | mask                 |
+//! |           |                    | 270-279   | filter               |
+//!
+//! Shorthands are absent on purpose. A shorthand is expanded into longhands
+//! before the cascade sees it, so it has no identifier and can never be a
+//! runtime mutation target. Some CSS shorthands are single longhands here
+//! because the engine stores exactly one computed value for them: `overflow`
+//! and `transition` have no per-axis or per-part longhands.
+
+use acacia_ui_api::{UiKeywordId, UiPropertyId, UiStyleValue, UiStyleValueKind};
+use cssparser::Parser;
+
+use crate::animation::AnimatableValue;
+use crate::computed::ComputedStyle;
+use crate::property::from_value::TypedValue;
+use crate::property::CssProperty;
+
+bitflags::bitflags! {
+    /// What must be redone when a property's computed value changes.
+    ///
+    /// A property that damages nothing is still cascaded and stored; it simply
+    /// has no cached result to rebuild, because every consumer reads it live
+    /// (`cursor` and `pointer-events` are read during hit testing).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct UiDamage: u8 {
+        /// Box geometry must be recomputed.
+        const LAYOUT = 0x01;
+        /// Painted output must be rebuilt.
+        const PAINT = 0x02;
+        /// A change may be handed to the compositor instead of a repaint while
+        /// it is interpolating. Always accompanied by `PAINT`, which is what a
+        /// change outside a transition costs.
+        const COMPOSITE = 0x04;
+    }
+}
+
+impl UiDamage {
+    /// Nothing cached depends on this property.
+    pub const NONE: Self = Self::empty();
+}
+
+/// How a property's value moves between two computed values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiInterpolation {
+    /// The new value applies at once; nothing is blended.
+    Discrete,
+    /// A unitless number is blended.
+    Number,
+    /// A pixel length is blended. Values with no pixel form for the current
+    /// frame (`auto`, a percentage) do not start a transition.
+    Length,
+    /// RGBA channels are blended.
+    Color,
+}
+
+/// The control an editor offers for a property's value.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum UiEditorControl {
+    /// One of [`UiPropertyDescriptor::keywords`].
+    Keyword,
+    /// A CSS length or percentage.
+    Length,
+    /// A number within an inclusive range.
+    Number { min: f32, max: f32 },
+    /// A signed integer, or `auto`.
+    Integer,
+    /// An RGBA color.
+    Color,
+    /// Free CSS text: a value this grammar accepts but no simpler control
+    /// covers (font stacks, urls, lists, positions, shadows, transitions).
+    Text,
+}
+
+/// The editor controls the rows name, so a range is written down once.
+pub mod control {
+    use super::UiEditorControl;
+
+    pub const KEYWORD: UiEditorControl = UiEditorControl::Keyword;
+    pub const LENGTH: UiEditorControl = UiEditorControl::Length;
+    pub const COLOR: UiEditorControl = UiEditorControl::Color;
+    pub const TEXT: UiEditorControl = UiEditorControl::Text;
+    pub const INTEGER: UiEditorControl = UiEditorControl::Integer;
+    /// A fraction of one, such as `opacity`.
+    pub const UNIT: UiEditorControl = UiEditorControl::Number { min: 0.0, max: 1.0 };
+    /// A non-negative multiplier, such as `flex-grow`.
+    pub const FACTOR: UiEditorControl = UiEditorControl::Number {
+        min: 0.0,
+        max: f32::MAX,
+    };
+    /// CSS `font-weight`'s numeric range.
+    pub const FONT_WEIGHT: UiEditorControl = UiEditorControl::Number {
+        min: 1.0,
+        max: 1000.0,
+    };
+}
+
+/// One longhand's value grammar.
+pub struct UiGrammar {
+    /// Parses this longhand's value into the canonical typed declaration.
+    parse: for<'i, 't> fn(&mut Parser<'i, 't>) -> Result<CssProperty, ()>,
+    /// The closed keyword set this grammar accepts, in declaration order, or
+    /// empty when the grammar is not a keyword set.
+    keywords: &'static [&'static str],
+    /// Builds this longhand's declaration from a canonical typed value, which
+    /// is how a runtime surface writes it without composing CSS text.
+    from_value: fn(&TypedValue<'_>) -> Option<CssProperty>,
+}
+
+impl UiGrammar {
+    /// A grammar that is not a closed keyword set and has no typed form.
+    ///
+    /// The one row that builds its grammar this way stores a declaration no
+    /// canonical value describes, so it declares no value kinds either and the
+    /// kind gate refuses a typed write before reaching the conversion.
+    pub const fn new(
+        parse: for<'i, 't> fn(&mut Parser<'i, 't>) -> Result<CssProperty, ()>,
+    ) -> Self {
+        Self {
+            parse,
+            keywords: &[],
+            from_value: |_| None,
+        }
+    }
+}
+
+/// Why a canonical typed value is not a declaration of some longhand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiValueRefusal {
+    /// The longhand does not take this payload kind at all.
+    WrongKind,
+    /// The longhand takes this kind, but not this value: a keyword it does not
+    /// accept, a unit the cascade cannot store, or a payload out of range.
+    UnsupportedValue,
+}
+
+/// How one longhand interpolates, and how a transition reads and writes it.
+pub struct UiAnimation {
+    kind: UiInterpolation,
+    read: fn(&ComputedStyle) -> Option<AnimatableValue>,
+    write: fn(&mut ComputedStyle, &AnimatableValue),
+}
+
+/// Everything the engine knows about one canonical longhand.
+pub struct UiPropertyDescriptor {
+    id: UiPropertyId,
+    name: &'static str,
+    grammar: UiGrammar,
+    initial: &'static str,
+    kinds: &'static [UiStyleValueKind],
+    editor: UiEditorControl,
+    damage: UiDamage,
+    inherit: Option<fn(&mut ComputedStyle, &ComputedStyle)>,
+    animation: Option<UiAnimation>,
+    apply: fn(&mut ComputedStyle, &CssProperty),
+    changed: fn(&ComputedStyle, &ComputedStyle) -> bool,
+}
+
+impl UiPropertyDescriptor {
+    /// This longhand's stable identifier.
+    pub fn id(&self) -> UiPropertyId {
+        self.id
+    }
+
+    /// This longhand's CSS name.
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// Parse a value for this longhand into the canonical typed declaration.
+    pub fn parse<'i, 't>(&self, input: &mut Parser<'i, 't>) -> Result<CssProperty, ()> {
+        (self.grammar.parse)(input)
+    }
+
+    /// Parse a complete authored value, rejecting trailing junk.
+    pub fn parse_value(&self, value: &str) -> Result<CssProperty, ()> {
+        let mut input = cssparser::ParserInput::new(value);
+        let mut parser = Parser::new(&mut input);
+        let parsed = self.parse(&mut parser)?;
+        parser.expect_exhausted().map_err(|_| ())?;
+        Ok(parsed)
+    }
+
+    /// The keywords this longhand accepts, in declaration order. Empty when
+    /// its grammar is not a closed keyword set.
+    pub fn keywords(&self) -> &'static [&'static str] {
+        self.grammar.keywords
+    }
+
+    /// The identifier of `spelling`, when this longhand accepts that keyword.
+    pub fn keyword_id(&self, spelling: &str) -> Option<UiKeywordId> {
+        self.keywords()
+            .contains(&spelling)
+            .then(|| UiKeywordId::from_spelling(spelling))
+    }
+
+    /// Whether this longhand accepts `keyword`.
+    ///
+    /// A keyword identifier is derived from its spelling and shared by every
+    /// property that accepts that spelling, so this -- not the identifier
+    /// itself -- is what says `flex-start` is a `justify-content` value and
+    /// not a `width` one.
+    pub fn accepts_keyword(&self, keyword: UiKeywordId) -> bool {
+        self.keywords()
+            .iter()
+            .any(|spelling| UiKeywordId::from_spelling(spelling) == keyword)
+    }
+
+    /// Build this longhand's declaration from a canonical typed value.
+    ///
+    /// `arena` holds the bytes a string payload refers to; a value with no
+    /// arena-backed payload ignores it. Nothing here parses CSS: the row's
+    /// declared kinds decide which payloads are admissible, its keyword list
+    /// decides which keywords are, and its grammar's typed conversion turns
+    /// the payload into the declaration the cascade stores.
+    pub fn declaration_from_value(
+        &self,
+        value: &UiStyleValue,
+        arena: &[u8],
+    ) -> Result<CssProperty, UiValueRefusal> {
+        if !self.kinds.contains(&value.kind()) {
+            return Err(UiValueRefusal::WrongKind);
+        }
+        let typed = TypedValue::resolve(value, arena).ok_or(UiValueRefusal::UnsupportedValue)?;
+        if let TypedValue::Keyword(keyword) = typed {
+            if !self.accepts_keyword(keyword) {
+                return Err(UiValueRefusal::UnsupportedValue);
+            }
+        }
+        let declaration =
+            (self.grammar.from_value)(&typed).ok_or(UiValueRefusal::UnsupportedValue)?;
+        if matches!(&declaration,
+            CssProperty::TransitionDuration(values) | CssProperty::AnimationDuration(values)
+                if values.iter().any(|seconds| *seconds < 0.0))
+        {
+            return Err(UiValueRefusal::UnsupportedValue);
+        }
+        Ok(declaration)
+    }
+
+    /// This longhand's initial value, in the syntax its own grammar accepts.
+    pub fn initial(&self) -> &'static str {
+        self.initial
+    }
+
+    /// The canonical typed payloads this longhand's value takes.
+    ///
+    /// Empty for the few longhands whose computed value has no
+    /// [`UiStyleValueKind`] yet; those are pinned by test so the set can only
+    /// shrink.
+    pub fn value_kinds(&self) -> &'static [UiStyleValueKind] {
+        self.kinds
+    }
+
+    /// The control an editor offers for this longhand.
+    pub fn editor_control(&self) -> UiEditorControl {
+        self.editor
+    }
+
+    /// Whether this longhand inherits from the parent element.
+    pub fn is_inherited(&self) -> bool {
+        self.inherit.is_some()
+    }
+
+    /// What must be redone when this longhand's computed value changes.
+    pub fn damage(&self) -> UiDamage {
+        self.damage
+    }
+
+    /// How this longhand's value moves between two computed values.
+    pub fn interpolation(&self) -> UiInterpolation {
+        match &self.animation {
+            Some(animation) => animation.kind,
+            None => UiInterpolation::Discrete,
+        }
+    }
+
+    /// Apply one parsed declaration of this longhand to a computed style.
+    pub fn apply(&self, style: &mut ComputedStyle, value: &CssProperty) {
+        (self.apply)(style, value);
+    }
+
+    /// Whether this longhand's computed value differs between two styles.
+    pub fn changed(&self, old: &ComputedStyle, new: &ComputedStyle) -> bool {
+        (self.changed)(old, new)
+    }
+
+    /// Copy this longhand from `parent` when it inherits; otherwise leave
+    /// `child` holding its initial value.
+    pub fn inherit(&self, child: &mut ComputedStyle, parent: &ComputedStyle) {
+        if let Some(inherit) = self.inherit {
+            inherit(child, parent);
+        }
+    }
+
+    /// This longhand's current value as something a transition can move, when
+    /// it interpolates and has a value to move this frame.
+    pub fn animatable_value(&self, style: &ComputedStyle) -> Option<AnimatableValue> {
+        (self.animation.as_ref()?.read)(style)
+    }
+
+    /// Write an interpolated value back onto a computed style.
+    pub fn set_animatable_value(&self, style: &mut ComputedStyle, value: &AnimatableValue) {
+        if let Some(animation) = &self.animation {
+            (animation.write)(style, value);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Row expansion
+// ---------------------------------------------------------------------------
+
+#[macro_use]
+mod rows;
+
+mod table;
+
+// ---------------------------------------------------------------------------
+// Lookup
+// ---------------------------------------------------------------------------
+
+/// Every canonical longhand's descriptor, ordered by identifier.
+pub fn longhands() -> &'static [UiPropertyDescriptor] {
+    table::DESCRIPTORS
+}
+
+/// The descriptor `id` names, or `None` when no longhand carries it.
+pub fn descriptor(id: UiPropertyId) -> Option<&'static UiPropertyDescriptor> {
+    table::DESCRIPTORS
+        .binary_search_by_key(&id.get(), |descriptor| descriptor.id.get())
+        .ok()
+        .map(|index| &table::DESCRIPTORS[index])
+}
+
+/// The descriptor for the longhand named `css_name`, or `None` when the name
+/// is a shorthand or is not implemented.
+pub fn descriptor_by_name(css_name: &str) -> Option<&'static UiPropertyDescriptor> {
+    table::DESCRIPTORS
+        .iter()
+        .find(|descriptor| descriptor.name == css_name)
+}
+
+/// The descriptor of the longhand `declaration` sets.
+pub fn descriptor_of(declaration: &CssProperty) -> &'static UiPropertyDescriptor {
+    descriptor(declaration.id()).expect("every longhand declaration has a descriptor")
+}
+
+/// The stable identifier of the canonical longhand named `css_name`.
+///
+/// Shorthand and unknown names have no identifier.
+pub fn longhand_id(css_name: &str) -> Option<UiPropertyId> {
+    descriptor_by_name(css_name).map(UiPropertyDescriptor::id)
+}
+
+/// The CSS name of the canonical longhand `id` identifies, or `None` when no
+/// longhand carries that identifier.
+pub fn longhand_css_name(id: UiPropertyId) -> Option<&'static str> {
+    descriptor(id).map(UiPropertyDescriptor::name)
+}
+
+/// Whether `css_name` names a shorthand the parser expands into longhands.
+///
+/// A shorthand never reaches the cascade and never receives an identifier.
+pub fn is_shorthand(css_name: &str) -> bool {
+    crate::parser::shorthand::shorthand_expander(css_name).is_some()
+}
+
+/// Every shorthand the parser expands into longhands.
+pub fn shorthand_css_names() -> impl Iterator<Item = &'static str> {
+    crate::parser::shorthand::SHORTHANDS
+        .iter()
+        .map(|shorthand| shorthand.name)
+}
+
+/// The longhands a shorthand writes, in the order the cascade applies them.
+///
+/// A name that is no shorthand writes nothing.
+pub fn shorthand_longhands(css_name: &str) -> Vec<UiPropertyId> {
+    crate::parser::shorthand::SHORTHANDS
+        .iter()
+        .find(|shorthand| shorthand.name == css_name)
+        .map(|shorthand| {
+            shorthand
+                .longhands
+                .iter()
+                .map(|name| longhand_id(name).expect("a shorthand writes canonical longhands"))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+// ---------------------------------------------------------------------------
+// Services
+// ---------------------------------------------------------------------------
+
+/// Apply one canonical longhand declaration to a computed style.
+///
+/// Shorthands are expanded during parsing, so the cascade only ever sees
+/// longhands and every declaration writes exactly the fields its own
+/// identifier names.
+pub fn apply(style: &mut ComputedStyle, declaration: &CssProperty) {
+    descriptor_of(declaration).apply(style, declaration);
+}
+
+/// Initial values with only the inheriting longhands copied from `parent`.
+pub fn inherited_from(parent: &ComputedStyle) -> ComputedStyle {
+    let mut style = ComputedStyle::default();
+    for descriptor in longhands() {
+        descriptor.inherit(&mut style, parent);
+    }
+    // Custom properties inherit as one environment rather than a row at a
+    // time, and the child shares its parent's until it declares one itself.
+    style.custom_properties = parent.custom_properties.clone();
+    // The root's font size is settled for the whole document: `rem` is worth
+    // the same on every element under it, however deep.
+    style.root_font_size = parent.root_font_size;
+    style
+}
+
+/// Everything that must be redone because `new` differs from `old`.
+pub fn damage_between(old: &ComputedStyle, new: &ComputedStyle) -> UiDamage {
+    let mut damage = UiDamage::NONE;
+    for descriptor in longhands() {
+        if descriptor.changed(old, new) {
+            damage |= descriptor.damage;
+        }
+    }
+    damage
+}
+
+#[cfg(test)]
+#[path = "../tests/property/registry/ids.rs"]
+mod id_tests;
+
+#[cfg(test)]
+#[path = "../tests/property/registry/descriptors.rs"]
+mod descriptor_tests;

@@ -1,0 +1,101 @@
+---
+source: crates/acacia-audio/src/tests/event/definition/mod.rs
+expression: round_tripped
+---
+AudioEventDefinition {
+    name: "Footstep",
+    bus: "SFX/Footsteps",
+    priority: 128,
+    max_instances: 4,
+    stealing: Oldest,
+    instrument: Multi {
+        clips: [
+            "audio://footstep_concrete_01",
+            "audio://footstep_concrete_02",
+            "audio://footstep_concrete_03",
+            "audio://footstep_wood_01",
+            "audio://footstep_wood_02",
+            "audio://footstep_metal_01",
+            "audio://footstep_metal_02",
+            "audio://footstep_grass_01",
+            "audio://footstep_grass_02",
+            "audio://footstep_grass_03",
+            "audio://footstep_gravel_01",
+            "audio://footstep_gravel_02",
+        ],
+        selection: RandomNoRepeat,
+    },
+    parameters: [
+        ParameterDefinition {
+            name: "Surface",
+            kind: Labeled {
+                labels: [
+                    "Concrete",
+                    "Wood",
+                    "Metal",
+                    "Grass",
+                    "Gravel",
+                ],
+                default: 0,
+            },
+            flags: ParameterFlags(
+                0x0,
+            ),
+        },
+        ParameterDefinition {
+            name: "Speed",
+            kind: Continuous {
+                min: 0.0,
+                max: 1.0,
+                default: 0.5,
+            },
+            flags: ParameterFlags(
+                VELOCITY,
+            ),
+        },
+    ],
+    automation: [
+        Automation {
+            parameter: "Speed",
+            target: Volume,
+            points: [
+                (
+                    0.0,
+                    0.5,
+                ),
+                (
+                    0.5,
+                    0.8,
+                ),
+                (
+                    1.0,
+                    1.0,
+                ),
+            ],
+        },
+    ],
+    timeline: Timeline {
+        markers: [
+            Marker {
+                name: "Contact",
+                position_seconds: 0.05,
+            },
+        ],
+        regions: [
+            Region {
+                name: "Tail",
+                start: 0.2,
+                end: 0.6,
+            },
+        ],
+        loop_region: None,
+    },
+    fade_in: Fade {
+        seconds: 0.0,
+        shape: Linear,
+    },
+    fade_out: Fade {
+        seconds: 0.1,
+        shape: EaseOut,
+    },
+}

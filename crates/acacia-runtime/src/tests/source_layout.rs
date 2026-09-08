@@ -129,7 +129,7 @@ fn coreclr_managed_hosting_is_split_from_managed_scripts_root() {
     for token in [
         "load_coreclr_scripts",
         "ManagedCoreClrRuntimeResource",
-        "first_coreclr_runtime_config",
+        "coreclr_runtime_config",
         "shared_coreclr_host",
     ] {
         assert!(

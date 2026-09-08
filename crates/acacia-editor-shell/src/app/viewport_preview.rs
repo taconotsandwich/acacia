@@ -209,7 +209,8 @@ fn is_node_preview_asset(asset: &AssetEntry) -> bool {
 
 #[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn is_ui_document_preview_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.uicore.uidocument" || ui_document_source_path(&asset.path).is_some()
+    asset.kind == "acacia.uicore.compileduidocument"
+        || ui_document_source_path(&asset.path).is_some()
 }
 
 #[cfg(not(feature = "editor-package-acacia-ui"))]

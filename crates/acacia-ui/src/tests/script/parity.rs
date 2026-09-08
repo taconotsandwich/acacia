@@ -1,0 +1,101 @@
+#[test]
+fn bindings_and_lookup_are_scoped_to_the_requested_document_instance() {
+    let (mut world, first) = world(BOUND);
+    let second = add_canvas(&mut world, BOUND, 1);
+    let instance = collection_instance(&world, second);
+    let (write, lookup) = queue(&mut world, |commands| {
+        let value = commands.text_value("only second");
+        (
+            commands.set_binding(instance, UiBindingId::from_name("score"), value),
+            commands.find_element(instance, "score"),
+        )
+    });
+    frame(&mut world);
+    served(&world, write);
+    assert_eq!(
+        served(&world, lookup),
+        UiCommandResultValueData::Element(element(&world, second, "score"))
+    );
+    let store = world.resource::<UiDocumentStore>();
+    assert_eq!(
+        crate::presentation_text(store.get(first).unwrap(), element(&world, first, "score"))
+            .unwrap(),
+        "0"
+    );
+    assert_eq!(
+        crate::presentation_text(store.get(second).unwrap(), element(&world, second, "score"))
+            .unwrap(),
+        "only second"
+    );
+}
+
+#[test]
+fn script_compound_style_payload_lives_in_the_command_queue_arena() {
+    use acacia_ui_api::{
+        UiStyleValue, UiStyleValueData, UiTransformList, UiTransformOp, UiTransformOpData,
+    };
+    let (mut world, canvas) = world("<div id=panel></div>");
+    let panel = element(&world, canvas, "panel");
+    let write = queue(&mut world, |commands| {
+        commands.text_value("preceding unrelated bytes");
+        let value = commands.style_value(|arena| {
+            UiStyleValue::new(UiStyleValueData::TransformList(UiTransformList {
+                operations: arena.push_slice(&[UiTransformOp::new(UiTransformOpData::Rotate(0.5))]),
+            }))
+        });
+        commands.set_style(panel, crate::longhand_id("transform").unwrap(), value)
+    });
+    frame(&mut world);
+    served(&world, write);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    assert_eq!(
+        state
+            .view()
+            .style(state.resolve(panel).unwrap())
+            .transform
+            .ops()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn projected_select_popup_paints_projected_option_backgrounds() {
+    use acacia_ui_paint::{
+        UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    };
+    let markup = r#"<html><head><style>
+    select { width: 100px; height: 20px; }
+    select > context-menu { display: flex; flex-direction: column; width: 100px; height: 40px; }
+    option { width: 100px; height: 20px; background-color: red; }
+    </style><ui-template name="choice"><option id="option" data-item-key="$key" data-bind-text="$item.label"></option></ui-template></head>
+    <body><select id="pick" data-items="choices" data-item-template="choice"></select></body></html>"#;
+    let (mut world, canvas) = world(markup);
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+    let instance = collection_instance(&world, canvas);
+    let pick = element(&world, canvas, "pick");
+    let replaced = queue(&mut world, |commands| {
+        let record = wire_record(commands, 7, "visible option");
+        commands.replace_collection(
+            instance,
+            acacia_ui_api::UiCollectionId::from_name("choices"),
+            &[record],
+        )
+    });
+    frame(&mut world);
+    served(&world, replaced);
+    crate::systems::ui_paint_system(&mut world);
+    let closed = world.resource::<UiDrawList>().rect_instances.len();
+    let opened = queue(&mut world, |commands| commands.open_popup(pick, None));
+    frame(&mut world);
+    served(&world, opened);
+    crate::systems::ui_paint_system(&mut world);
+    assert!(
+        world.resource::<UiDrawList>().rect_instances.len() > closed,
+        "the open projected option contributes its background"
+    );
+}

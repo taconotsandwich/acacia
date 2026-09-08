@@ -1,61 +1,151 @@
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::LazyLock;
 
-use selectors::context::SelectorCaches;
+use acacia_ui_api::UiPropertyId;
 
 use crate::computed::ComputedStyle;
-use crate::parser::{parse_inline_declaration, parse_inline_style, Stylesheet};
+use crate::custom::{self, CustomDependencies, CustomProperties};
+use crate::media::container::QueryContainers;
+use crate::media::MediaEnvironment;
+use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
-use crate::selector::{selector_specificity_if_matches, DomAccess, UiElement};
+use crate::selector::{DomAccess, PseudoElement};
+use crate::specified::{Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
+use crate::units;
 
+/// Where a declaration came from, in the order the cascade weighs them.
+///
+/// A presentation mutation is what a runtime surface says this element looks
+/// like now, so it outranks everything the document said about it: an author
+/// rule it would otherwise lose to, `!important` included, was written without
+/// knowing what the runtime would decide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum CascadeOrigin {
     UserAgent = 0,
     Author = 1,
+    Presentation = 2,
 }
 
 const UA_CSS: &str = r#"
 html, body, div, section, article, nav, aside, header, footer, main { display: block; }
 head, style, script, link, meta, title { display: none; }
 body { margin: 8px; }
+slider, input { touch-action: none; }
+list-view, tree-view, table-view { display: block; overflow-y: auto; }
+table-header, table-row { display: flex; flex-direction: row; }
+table-header { min-height: 24px; flex-shrink: 0; }
+table-column, table-cell { display: block; overflow: hidden; }
+table-column[sortable] { cursor: pointer; }
 "#;
+
+/// The longhand `em` measures against, by the name its registry row states.
+static FONT_SIZE: LazyLock<UiPropertyId> =
+    LazyLock::new(|| registry::longhand_id("font-size").expect("`font-size` is a longhand"));
 
 static UA_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_CSS).expect("UA stylesheet must parse"));
 
 pub struct StyleResolver;
 
+/// What a rule's conditions are answered against: the surface the document is
+/// shown on, and the boxes inside it that a `@container` rule may ask about.
+///
+/// The two travel together because the cascade asks both before it matches a
+/// selector, and neither is anything the cascade can know by itself. A caller
+/// with no query containers passes [`StyleContext::on`], which answers no
+/// container question and so drops every rule written under one.
+#[derive(Clone, Copy)]
+pub struct StyleContext<'a> {
+    /// The surface the document is shown on.
+    pub media: MediaEnvironment,
+    /// The boxes a `@container` rule reads, found from the element being
+    /// styled.
+    pub containers: &'a dyn QueryContainers,
+}
+
+impl StyleContext<'_> {
+    /// A surface with no query containers on it.
+    pub fn on(media: MediaEnvironment) -> Self {
+        StyleContext {
+            media,
+            containers: &(),
+        }
+    }
+}
+
+/// One declaration that reached the cascade, with everything the cascade
+/// orders it by. It borrows its specified value: the cascade decides which
+/// declaration wins before any value is read, so a value that loses is never
+/// copied and never read.
 struct MatchedDeclaration<'a> {
-    property: CssProperty,
+    value: &'a SpecifiedValue,
     important: bool,
     specificity: u32,
     source_order: usize,
     origin: CascadeOrigin,
-    _marker: std::marker::PhantomData<&'a ()>,
+}
+
+impl MatchedDeclaration<'_> {
+    /// What the cascade orders this declaration by, weakest first.
+    ///
+    /// A runtime override is what a surface says this element looks like now,
+    /// so it is weighed above everything the document said, `!important`
+    /// included: a rule the author wrote could not have known what the runtime
+    /// would decide. Everything the document said is ordered the way CSS orders
+    /// it.
+    fn weight(&self) -> (u8, u8, CascadeOrigin, u32, usize) {
+        (
+            u8::from(self.origin == CascadeOrigin::Presentation),
+            u8::from(self.important),
+            self.origin,
+            self.specificity,
+            self.source_order,
+        )
+    }
 }
 
 impl StyleResolver {
+    /// The computed style of one element.
+    ///
+    /// `scope` is what the cascade cannot know by itself: the surface the
+    /// document is shown on, which decides which authored media conditions
+    /// hold and carries the box the viewport units are hundredths of, and the
+    /// query containers, which decide the same for the container conditions.
     pub fn resolve(
         dom: &dyn DomAccess,
         node_index: u32,
         parent_style: Option<&ComputedStyle>,
         stylesheets: &[Stylesheet],
+        scope: StyleContext<'_>,
     ) -> ComputedStyle {
+        Self::resolve_with_diagnostics(dom, node_index, parent_style, stylesheets, scope).0
+    }
+
+    /// Resolve, also returning a diagnostic for every longhand whose winning
+    /// declaration the cascade could not read.
+    ///
+    /// The returned [`ComputedStyle`] is identical to what [`Self::resolve`]
+    /// produces: a refused value leaves its longhand at the value it inherited
+    /// or its initial one, exactly as if the declaration had never been
+    /// written, and the diagnostic only says so out loud.
+    pub fn resolve_with_diagnostics(
+        dom: &dyn DomAccess,
+        node_index: u32,
+        parent_style: Option<&ComputedStyle>,
+        stylesheets: &[Stylesheet],
+        scope: StyleContext<'_>,
+    ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
-
-        let element = UiElement {
-            dom,
-            index: node_index,
-        };
-
-        let mut caches = SelectorCaches::default();
 
         // Collect UA stylesheet matches first.
         Self::collect_matches(
             &UA_STYLESHEET,
             CascadeOrigin::UserAgent,
-            &element,
-            &mut caches,
+            dom,
+            node_index,
+            None,
+            scope,
             &mut matched,
             &mut order,
         );
@@ -65,84 +155,121 @@ impl StyleResolver {
             Self::collect_matches(
                 stylesheet,
                 CascadeOrigin::Author,
-                &element,
-                &mut caches,
+                dom,
+                node_index,
+                None,
+                scope,
                 &mut matched,
                 &mut order,
             );
         }
 
-        if let Some(style) = dom.inline_style(node_index) {
-            for decl in parse_inline_style(style) {
-                matched.push(MatchedDeclaration {
-                    property: decl.property,
-                    important: decl.important,
-                    specificity: u32::MAX,
-                    source_order: order,
-                    origin: CascadeOrigin::Author,
-                    _marker: std::marker::PhantomData,
-                });
-                order += 1;
-            }
-        }
+        Self::collect_declarations(
+            dom.inline_declarations(node_index),
+            CascadeOrigin::Author,
+            &mut matched,
+            &mut order,
+        );
+        Self::collect_declarations(
+            dom.presentation_declarations(node_index),
+            CascadeOrigin::Presentation,
+            &mut matched,
+            &mut order,
+        );
 
-        for (property, value) in dom.inline_style_properties(node_index) {
-            if value.trim().is_empty() {
-                continue;
-            }
-            if let Some(decl) = parse_inline_declaration(&property, &value) {
-                matched.push(MatchedDeclaration {
-                    property: decl.property,
-                    important: decl.important,
-                    specificity: u32::MAX,
-                    source_order: order,
-                    origin: CascadeOrigin::Author,
-                    _marker: std::marker::PhantomData,
-                });
-                order += 1;
-            }
-        }
-
-        matched.sort_by(|a, b| {
-            let a_imp = a.important as u8;
-            let b_imp = b.important as u8;
-            a_imp
-                .cmp(&b_imp)
-                .then_with(|| a.origin.cmp(&b.origin))
-                .then_with(|| a.specificity.cmp(&b.specificity))
-                .then_with(|| a.source_order.cmp(&b.source_order))
-        });
-
-        let mut style = parent_style
-            .map(ComputedStyle::inherited_from)
-            .unwrap_or_default();
-
-        for m in &matched {
-            apply_property(&mut style, &m.property);
-        }
-
-        style
+        let (mut style, diagnostics) = cascade(matched, parent_style, scope);
+        // `content` belongs to a derived box, not to the element the box hangs
+        // off. A rule that declares it on the element itself is read like any
+        // other and then dropped here, so an element's own style always says
+        // there is no box -- which is what the runtime asks it.
+        style.content = GeneratedContent::None;
+        (style, diagnostics)
     }
 
+    /// The computed style of one pseudo-element of `node_index`, or `None`
+    /// when no rule gives it one.
+    ///
+    /// A pseudo-element is styled through the element it hangs off, so its
+    /// style inherits from `element_style` and nothing else: it is not in the
+    /// tree, so it has no parent of its own, and the element it belongs to is
+    /// the only thing above it. Only authored rules reach it -- the UA sheet
+    /// says nothing about pseudo-elements, and the element's inline style and
+    /// its runtime overrides are declarations about the element itself. A slot
+    /// no rule names has no style rather than an initial one, so a document
+    /// nobody wrote a `::selection` rule in carries no selection style at all.
+    pub fn resolve_pseudo_element(
+        dom: &dyn DomAccess,
+        node_index: u32,
+        slot: PseudoElement,
+        element_style: &ComputedStyle,
+        stylesheets: &[Stylesheet],
+        scope: StyleContext<'_>,
+    ) -> Option<ComputedStyle> {
+        let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
+        let mut order = 0usize;
+
+        for stylesheet in stylesheets {
+            Self::collect_matches(
+                stylesheet,
+                CascadeOrigin::Author,
+                dom,
+                node_index,
+                Some(slot),
+                scope,
+                &mut matched,
+                &mut order,
+            );
+        }
+        if matched.is_empty() {
+            return None;
+        }
+        let mut style = cascade(matched, Some(element_style), scope).0;
+        // An authored `attr(name)` is read once, here, against the element the
+        // rule was written on: the parser had no element and everything
+        // downstream is handed a box rather than a document, so this is the
+        // one place that knows both. What it reads is what the document gave
+        // the element, never what a runtime surface wrote over it, so a
+        // derived box is settled by the document alone and no value written at
+        // runtime can change what one holds.
+        style.content = style
+            .content
+            .resolve_attr(|name| dom.authored_attribute(node_index, name).map(str::to_owned));
+        Some(style)
+    }
+
+    /// Collect every declaration in one stylesheet that reaches what is being
+    /// styled: the element itself when `slot` is `None`, and one of its
+    /// pseudo-elements when it names one.
+    #[allow(clippy::too_many_arguments)]
     fn collect_matches<'a>(
         stylesheet: &'a Stylesheet,
         origin: CascadeOrigin,
-        element: &UiElement<'_>,
-        caches: &mut SelectorCaches,
+        dom: &dyn DomAccess,
+        node_index: u32,
+        slot: Option<PseudoElement>,
+        scope: StyleContext<'_>,
         matched: &mut Vec<MatchedDeclaration<'a>>,
         order: &mut usize,
     ) {
         for rule in &stylesheet.rules {
-            for selector in rule.selectors.slice() {
-                if let Some(spec) = selector_specificity_if_matches(selector, element, caches) {
-                    for decl in &rule.declarations {
+            // A rule written under a condition reaches the cascade only while
+            // that condition holds, so a block that is not in force matches
+            // nothing rather than losing to something later.
+            if !rule.applies_in(scope.media) || !rule.applies_to(scope.containers, node_index) {
+                continue;
+            }
+            for selector in &rule.selectors {
+                let matched_here = selector
+                    .matches_pseudo(dom, node_index, slot)
+                    .then(|| selector.specificity());
+                if let Some(spec) = matched_here {
+                    for declaration in &rule.declarations {
                         matched.push(MatchedDeclaration {
-                            property: decl.property.clone(),
-                            important: decl.important,
+                            value: &declaration.value,
+                            important: declaration.important,
                             specificity: spec,
                             source_order: *order,
                             origin,
-                            _marker: std::marker::PhantomData,
                         });
                         *order += 1;
                     }
@@ -150,138 +277,263 @@ impl StyleResolver {
             }
         }
     }
+
+    /// Collect declarations written on the element itself: its `style`
+    /// attribute and its runtime style overrides. Both outweigh every selector,
+    /// so both carry the highest specificity; what separates them is their
+    /// origin, which is what a runtime override beats an authored one with.
+    fn collect_declarations<'a>(
+        declarations: &'a [Declaration],
+        origin: CascadeOrigin,
+        matched: &mut Vec<MatchedDeclaration<'a>>,
+        order: &mut usize,
+    ) {
+        for declaration in declarations {
+            matched.push(MatchedDeclaration {
+                value: &declaration.value,
+                important: declaration.important,
+                specificity: u32::MAX,
+                source_order: *order,
+                origin,
+            });
+            *order += 1;
+        }
+    }
 }
 
-fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
-    match prop {
-        CssProperty::Display(v) => style.display = *v,
-        CssProperty::FlexDirection(v) => style.flex_direction = *v,
-        CssProperty::JustifyContent(v) => style.justify_content = *v,
-        CssProperty::AlignItems(v) => style.align_items = *v,
-        CssProperty::AlignSelf(v) => style.align_self = *v,
-        CssProperty::Flex(grow, shrink, basis) => {
-            style.flex_grow = *grow;
-            style.flex_shrink = *shrink;
-            style.flex_basis = *basis;
+/// Weigh every declaration that reached the cascade and read the winners into
+/// one computed style.
+///
+/// This is the half of resolving that does not depend on what is being styled:
+/// an element and one of its pseudo-elements collect different declarations
+/// and then settle them in exactly the same order, against whatever they
+/// inherit from.
+fn cascade(
+    mut matched: Vec<MatchedDeclaration<'_>>,
+    parent_style: Option<&ComputedStyle>,
+    scope: StyleContext<'_>,
+) -> (ComputedStyle, Vec<StyleDiagnostic>) {
+    matched.sort_by_key(MatchedDeclaration::weight);
+
+    let mut style = parent_style
+        .map(ComputedStyle::inherited_from)
+        .unwrap_or_default();
+    let mut diagnostics = Vec::new();
+    let winners = winning_declarations(&matched);
+
+    // Custom properties are resolved before anything reads them: a
+    // longhand's value can name one, and one can name another.
+    let mut declared: BTreeMap<&str, &SpecifiedValue> = BTreeMap::new();
+    let mut reads: BTreeSet<String> = BTreeSet::new();
+    for &index in &winners {
+        let value = matched[index].value;
+        reads.extend(value.references().iter().cloned());
+        if let Some(name) = value.custom_property() {
+            declared.insert(name, value);
         }
-        CssProperty::FlexGrow(v) => style.flex_grow = *v,
-        CssProperty::FlexShrink(v) => style.flex_shrink = *v,
-        CssProperty::FlexBasis(v) => style.flex_basis = *v,
-        CssProperty::FlexWrap(v) => style.flex_wrap = *v,
-        CssProperty::Gap(v) => style.gap = *v,
-
-        CssProperty::Width(v) => style.width = *v,
-        CssProperty::Height(v) => style.height = *v,
-        CssProperty::MinWidth(v) => style.min_width = *v,
-        CssProperty::MaxWidth(v) => style.max_width = *v,
-        CssProperty::MinHeight(v) => style.min_height = *v,
-        CssProperty::MaxHeight(v) => style.max_height = *v,
-
-        CssProperty::MarginTop(v) => style.margin.top = *v,
-        CssProperty::MarginRight(v) => style.margin.right = *v,
-        CssProperty::MarginBottom(v) => style.margin.bottom = *v,
-        CssProperty::MarginLeft(v) => style.margin.left = *v,
-        CssProperty::Margin(t, r, b, l) => {
-            style.margin.top = *t;
-            style.margin.right = *r;
-            style.margin.bottom = *b;
-            style.margin.left = *l;
-        }
-
-        CssProperty::PaddingTop(v) => style.padding.top = *v,
-        CssProperty::PaddingRight(v) => style.padding.right = *v,
-        CssProperty::PaddingBottom(v) => style.padding.bottom = *v,
-        CssProperty::PaddingLeft(v) => style.padding.left = *v,
-        CssProperty::Padding(t, r, b, l) => {
-            style.padding.top = *t;
-            style.padding.right = *r;
-            style.padding.bottom = *b;
-            style.padding.left = *l;
-        }
-
-        CssProperty::BorderTopWidth(v) => style.border_width.top = *v,
-        CssProperty::BorderRightWidth(v) => style.border_width.right = *v,
-        CssProperty::BorderBottomWidth(v) => style.border_width.bottom = *v,
-        CssProperty::BorderLeftWidth(v) => style.border_width.left = *v,
-        CssProperty::BorderWidth(t, r, b, l) => {
-            style.border_width.top = *t;
-            style.border_width.right = *r;
-            style.border_width.bottom = *b;
-            style.border_width.left = *l;
-        }
-
-        CssProperty::Color(v) => style.color = *v,
-        CssProperty::BackgroundColor(v) => style.background_color = *v,
-
-        CssProperty::BorderTopColor(v) => style.border_color.top = *v,
-        CssProperty::BorderRightColor(v) => style.border_color.right = *v,
-        CssProperty::BorderBottomColor(v) => style.border_color.bottom = *v,
-        CssProperty::BorderLeftColor(v) => style.border_color.left = *v,
-        CssProperty::BorderColor(t, r, b, l) => {
-            style.border_color.top = *t;
-            style.border_color.right = *r;
-            style.border_color.bottom = *b;
-            style.border_color.left = *l;
-        }
-
-        CssProperty::BorderTopLeftRadius(v) => style.border_radius.top_left = *v,
-        CssProperty::BorderTopRightRadius(v) => style.border_radius.top_right = *v,
-        CssProperty::BorderBottomRightRadius(v) => style.border_radius.bottom_right = *v,
-        CssProperty::BorderBottomLeftRadius(v) => style.border_radius.bottom_left = *v,
-        CssProperty::BorderRadius(tl, tr, br, bl) => {
-            style.border_radius.top_left = *tl;
-            style.border_radius.top_right = *tr;
-            style.border_radius.bottom_right = *br;
-            style.border_radius.bottom_left = *bl;
-        }
-
-        CssProperty::Opacity(v) => style.opacity = *v,
-
-        CssProperty::FontFamily(v) => style.font_family = v.clone(),
-        CssProperty::FontSize(v) => {
-            style.font_size = match *v {
-                LengthPercentage::Px(px) => px,
-                LengthPercentage::Percent(pct) => style.font_size * pct / 100.0,
-            };
-        }
-        CssProperty::FontWeight(v) => style.font_weight = *v,
-        CssProperty::LineHeight(v) => style.line_height = *v,
-
-        CssProperty::TextAlign(v) => style.text_align = *v,
-        CssProperty::Overflow(v) => style.overflow = *v,
-        CssProperty::PointerEvents(v) => style.pointer_events = *v,
-        CssProperty::Visibility(v) => style.visibility = *v,
-        CssProperty::Cursor(v) => style.cursor = *v,
-
-        CssProperty::GridTemplateColumns(v) => style.grid_template_columns = v.clone(),
-        CssProperty::GridTemplateRows(v) => style.grid_template_rows = v.clone(),
-        CssProperty::GridColumn(v) => style.grid_column = *v,
-        CssProperty::GridRow(v) => style.grid_row = *v,
-
-        CssProperty::Position(v) => style.position = *v,
-        CssProperty::ZIndex(v) => style.z_index = *v,
-        CssProperty::Top(v) => style.inset.top = *v,
-        CssProperty::Right(v) => style.inset.right = *v,
-        CssProperty::Bottom(v) => style.inset.bottom = *v,
-        CssProperty::Left(v) => style.inset.left = *v,
-
-        CssProperty::Transition(v) => style.transition = v.clone(),
-        CssProperty::BackgroundImage(v) => style.background_image = v.clone(),
-        CssProperty::BackgroundSize(v) => style.background_size = *v,
-        CssProperty::BackgroundPosition(v) => style.background_position = *v,
-        CssProperty::BackgroundRepeat(v) => style.background_repeat = *v,
-        CssProperty::BoxShadow(v) => style.box_shadow = v.clone(),
-
-        CssProperty::BorderImageSource(v) => style.border_image.source = v.clone(),
-        CssProperty::BorderImageSlice(sides, fill) => {
-            style.border_image.slice = sides.clone();
-            style.border_image.fill = *fill;
-        }
-        CssProperty::BorderImageWidth(sides) => style.border_image.width = sides.clone(),
-        // `stretch` is V1's only repeat mode and the computed-style default.
-        CssProperty::BorderImageRepeat => {}
-        CssProperty::BorderImage(v) => style.border_image = v.clone(),
     }
+    let environment = custom::environment(&style.custom_properties, &declared);
+    let declares = declared.keys().map(|name| (*name).to_owned()).collect();
+
+    // `em` is the element's own font size, so the winning `font-size` is
+    // read first, against the font size the element inherited, and every
+    // other declaration is read against what it settled on. `rem` is the
+    // root's font size, which the root element settles for its whole
+    // subtree; in the root's own `font-size` it is still the initial font
+    // size, because that declaration is what decides it.
+    let mut context = units::Context {
+        font_size: style.font_size,
+        root_font_size: match parent_style {
+            Some(parent) => parent.root_font_size,
+            None => units::INITIAL_FONT_SIZE,
+        },
+        viewport: scope.media.viewport,
+        safe_area: scope.media.safe_area,
+    };
+    let mut dependencies = units::Dependencies::default();
+    let font_size = winners
+        .iter()
+        .copied()
+        .find(|&index| matched[index].value.longhand() == Some(*FONT_SIZE));
+    if let Some(index) = font_size {
+        apply_declaration(
+            matched[index].value,
+            &environment,
+            &context,
+            &mut style,
+            &mut dependencies,
+            &mut diagnostics,
+        );
+    }
+    context.font_size = style.font_size;
+    if parent_style.is_none() {
+        style.root_font_size = style.font_size;
+    }
+    context.root_font_size = style.root_font_size;
+
+    for &index in &winners {
+        if Some(index) == font_size {
+            continue;
+        }
+        let value = matched[index].value;
+        if value.custom_property().is_some() {
+            continue;
+        }
+        apply_declaration(
+            value,
+            &environment,
+            &context,
+            &mut style,
+            &mut dependencies,
+            &mut diagnostics,
+        );
+    }
+
+    style.custom_properties = environment;
+    style.custom_dependencies = CustomDependencies::new(reads, declares);
+    style.unit_dependencies = dependencies;
+    (style, diagnostics)
+}
+
+/// Whether any rule in these stylesheets is written for one pseudo-element.
+///
+/// Resolving a pseudo-element costs a cascade of its own, so a document that
+/// authors none answers this once rather than paying for a resolve per
+/// element that turns up nothing.
+pub fn any_rule_targets(stylesheets: &[Stylesheet], slot: PseudoElement) -> bool {
+    stylesheets.iter().any(|stylesheet| {
+        stylesheet.rules.iter().any(|rule| {
+            rule.selectors
+                .iter()
+                .any(|selector| selector.pseudo_element() == Some(slot))
+        })
+    })
+}
+
+/// Read one winning declaration and give its longhand what it says, keeping
+/// what the reading depended on and reporting a value the grammar refused.
+fn apply_declaration(
+    value: &SpecifiedValue,
+    environment: &CustomProperties,
+    context: &units::Context,
+    style: &mut ComputedStyle,
+    dependencies: &mut units::Dependencies,
+    diagnostics: &mut Vec<StyleDiagnostic>,
+) {
+    match value.compute(environment, context) {
+        Ok(computed) => {
+            *dependencies = dependencies.union(computed.dependencies);
+            registry::apply(style, &computed.value);
+        }
+        Err(diagnostic) => diagnostics.push(diagnostic),
+    }
+}
+
+/// Every element whose winning declarations can differ because the surface
+/// moved from `previous` to `current`.
+///
+/// A media condition is a function of the surface alone, so this is answered
+/// without holding any state from the last resolution: the facts that moved
+/// name the conditions that could answer differently, evaluating those on both
+/// surfaces says which ones actually did, and only the rules that flipped are
+/// matched against the document. A resize that no condition reads, or that
+/// leaves every answer where it was, matches nothing.
+pub fn condition_flip_readers(
+    dom: &dyn DomAccess,
+    node_count: u32,
+    stylesheets: &[Stylesheet],
+    previous: MediaEnvironment,
+    current: MediaEnvironment,
+) -> Vec<u32> {
+    let changed = previous.changed(current);
+    if changed.is_empty() {
+        return Vec::new();
+    }
+    let flipped: Vec<&StyleRule> = stylesheets
+        .iter()
+        .flat_map(|sheet| &sheet.rules)
+        .filter(|rule| match &rule.condition {
+            Some(condition) => {
+                condition.facts().intersects(changed)
+                    && condition.matches(previous) != condition.matches(current)
+            }
+            None => false,
+        })
+        .collect();
+    if flipped.is_empty() {
+        return Vec::new();
+    }
+
+    let mut readers = Vec::new();
+    for index in 0..node_count {
+        let matched = flipped.iter().any(|rule| {
+            rule.selectors
+                .iter()
+                .any(|selector| selector.matches(dom, index))
+        });
+        if matched {
+            readers.push(index);
+        }
+    }
+    readers
+}
+
+/// Every element whose winning declarations can differ because the boxes the
+/// `@container` rules read moved from `previous` to `current`.
+///
+/// A container condition is asked of a box found from the element it is asked
+/// for, so unlike a media condition it can answer differently for two elements
+/// under the same rule: the flip is decided per element rather than once per
+/// stylesheet. A layout pass that moves no box a rule reads, or that leaves
+/// every answer where it was, matches nothing and settles there.
+pub fn container_flip_readers(
+    dom: &dyn DomAccess,
+    node_count: u32,
+    stylesheets: &[Stylesheet],
+    media: MediaEnvironment,
+    previous: &dyn QueryContainers,
+    current: &dyn QueryContainers,
+) -> Vec<u32> {
+    let conditional: Vec<&StyleRule> = stylesheets
+        .iter()
+        .flat_map(|sheet| &sheet.rules)
+        .filter(|rule| !rule.containers.is_empty() && rule.applies_in(media))
+        .collect();
+    if conditional.is_empty() {
+        return Vec::new();
+    }
+
+    let mut readers = Vec::new();
+    for index in 0..node_count {
+        let flipped = conditional.iter().any(|rule| {
+            rule.applies_to(previous, index) != rule.applies_to(current, index)
+                && rule
+                    .selectors
+                    .iter()
+                    .any(|selector| selector.matches(dom, index))
+        });
+        if flipped {
+            readers.push(index);
+        }
+    }
+    readers
+}
+
+/// The index of every declaration that wins its longhand, in cascade order.
+///
+/// A declaration a weightier one beats gives its longhand nothing, so the
+/// cascade never reads its value: only the declaration an element actually
+/// takes is turned into a computed value.
+fn winning_declarations(matched: &[MatchedDeclaration<'_>]) -> Vec<usize> {
+    let mut won: HashSet<&DeclarationTarget> = HashSet::with_capacity(matched.len());
+    let mut winners = Vec::new();
+    for (index, declaration) in matched.iter().enumerate().rev() {
+        if won.insert(declaration.value.target()) {
+            winners.push(index);
+        }
+    }
+    winners.reverse();
+    winners
 }
 
 #[cfg(test)]

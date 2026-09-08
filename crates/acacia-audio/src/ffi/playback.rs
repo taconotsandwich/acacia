@@ -1,3 +1,6 @@
+use crate::AudioState;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::Placement;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 #[cfg(feature = "dimension-2d")]
@@ -5,11 +8,9 @@ use acacia_scripting_core::FfiVec2;
 #[cfg(feature = "dimension-3d")]
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::StatusCode;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use glam::Vec3;
 
 use super::{
-    play_resolved_voice, resolve_audio_clip_handle, resolve_play_options, FfiAudioPlayOptions,
+    resolve_audio_clip_handle, resolve_play_options, status_from_audio_error, FfiAudioPlayOptions,
 };
 
 /// Play a non-spatial audio asset and return a voice id.
@@ -35,13 +36,16 @@ pub unsafe extern "C" fn acacia_audio_play(
     };
 
     match with_world_mut(|world| {
-        let resolved = unsafe { resolve_play_options(options, None, false) };
-        match play_resolved_voice(world, clip, resolved, None, None) {
+        let resolved = match unsafe { resolve_play_options(options, None, false) } {
+            Ok(options) => options,
+            Err(error) => return status_from_audio_error(error),
+        };
+        match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {
                 unsafe { *out_voice_id = voice_id.0 };
                 StatusCode::Ok
             }
-            Err(status) => status,
+            Err(error) => status_from_audio_error(error),
         }
     }) {
         Some(status) => status,
@@ -55,7 +59,7 @@ pub unsafe extern "C" fn acacia_audio_play(
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn play_spatial_audio_at(
     asset_handle: u64,
-    position: Vec3,
+    placement: Placement,
     options: *const FfiAudioPlayOptions,
     out_voice_id: *mut u32,
 ) -> StatusCode {
@@ -69,13 +73,17 @@ fn play_spatial_audio_at(
     };
 
     match with_world_mut(|world| {
-        let resolved = unsafe { resolve_play_options(options, None, true) };
-        match play_resolved_voice(world, clip, resolved, Some(position), None) {
+        let mut resolved = match unsafe { resolve_play_options(options, None, true) } {
+            Ok(options) => options,
+            Err(error) => return status_from_audio_error(error),
+        };
+        resolved.placement = Some(placement);
+        match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {
                 unsafe { *out_voice_id = voice_id.0 };
                 StatusCode::Ok
             }
-            Err(status) => status,
+            Err(error) => status_from_audio_error(error),
         }
     }) {
         Some(status) => status,
@@ -101,8 +109,12 @@ pub unsafe extern "C" fn acacia_audio_play_at(
     options: *const FfiAudioPlayOptions,
     out_voice_id: *mut u32,
 ) -> StatusCode {
-    let pos = Vec3::new(position.x, position.y, position.z);
-    play_spatial_audio_at(asset_handle, pos, options, out_voice_id)
+    play_spatial_audio_at(
+        asset_handle,
+        Placement::At3D(glam::Vec3::new(position.x, position.y, position.z)),
+        options,
+        out_voice_id,
+    )
 }
 
 /// Play a 2D spatial audio asset at a world position and return a voice id.
@@ -120,6 +132,10 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
     options: *const FfiAudioPlayOptions,
     out_voice_id: *mut u32,
 ) -> StatusCode {
-    let pos = Vec3::new(position.x, position.y, 0.0);
-    play_spatial_audio_at(asset_handle, pos, options, out_voice_id)
+    play_spatial_audio_at(
+        asset_handle,
+        Placement::At2D(glam::Vec2::new(position.x, position.y)),
+        options,
+        out_voice_id,
+    )
 }

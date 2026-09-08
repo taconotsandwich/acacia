@@ -1,11 +1,16 @@
 use std::sync::Arc;
+use std::task::{Poll, Waker};
 
 use acacia_rhi::{
     CompositeAlphaMode, MemoryIntent, PresentMode, RhiError, RhiResult, SurfaceCapabilities,
     SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle,
     SurfaceIssue, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
 };
-use objc2::{runtime::ProtocolObject, MainThreadMarker};
+use objc2::{
+    rc::{autoreleasepool, Retained},
+    runtime::ProtocolObject,
+    MainThreadMarker,
+};
 use objc2_app_kit::NSView;
 use objc2_core_foundation::CGSize;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDrawable};
@@ -17,10 +22,61 @@ use super::{
     device::MetalDevice,
     formats::metal_pixel_format,
     resources::{
-        DeferredObject, DeferredResource, NativeSurface, NativeSurfaceFrame, NativeSurfaceState,
+        AcquiredDrawable, DeferredObject, DeferredResource, NativeSurface, NativeSurfaceFrame,
         NativeTexture,
     },
 };
+
+struct DrawableSource {
+    layer: Retained<CAMetalLayer>,
+    _target: acacia_rhi::SharedSurfaceTarget,
+    configuration: Option<SurfaceConfiguration>,
+}
+
+// The layer is installed on its AppKit view on the main thread, then all
+// configuration and nextDrawable calls belong exclusively to this worker.
+// The retained window target is never messaged by the worker.
+unsafe impl Send for DrawableSource {}
+
+impl DrawableSource {
+    fn acquire(&mut self, configuration: SurfaceConfiguration) -> RhiResult<AcquiredDrawable> {
+        autoreleasepool(|_| {
+            if self.configuration.as_ref() != Some(&configuration) {
+                self.layer
+                    .setPixelFormat(metal_pixel_format(configuration.format));
+                self.layer.setWantsExtendedDynamicRangeContent(
+                    configuration.format == TextureFormat::Rgba16Float,
+                );
+                self.layer.setDrawableSize(CGSize {
+                    width: f64::from(configuration.width),
+                    height: f64::from(configuration.height),
+                });
+                self.layer.setMaximumDrawableCount(
+                    configuration.desired_maximum_frame_latency as usize + 1,
+                );
+                self.layer
+                    .setDisplaySyncEnabled(configuration.present_mode == PresentMode::Fifo);
+                self.layer
+                    .setFramebufferOnly(configuration.usage == TextureUsages::RENDER_ATTACHMENT);
+                self.layer
+                    .setOpaque(configuration.alpha_mode == CompositeAlphaMode::Opaque);
+                self.configuration = Some(configuration);
+            }
+            let started =
+                tracing::enabled!(target: "acacia_rhi_metal::surface", tracing::Level::TRACE)
+                    .then(std::time::Instant::now);
+            let drawable = self.layer.nextDrawable();
+            if let Some(started) = started {
+                tracing::trace!(target: "acacia_rhi_metal::surface",
+                    elapsed_us = started.elapsed().as_micros() as u64,
+                    available = drawable.is_some(), "worker acquire end");
+            }
+            drawable
+                .map(AcquiredDrawable)
+                .ok_or(RhiError::Surface(SurfaceIssue::Timeout))
+        })
+    }
+}
 
 impl MetalDevice {
     pub(crate) fn create_surface_impl(
@@ -50,14 +106,20 @@ impl MetalDevice {
         layer.setPixelFormat(metal_pixel_format(TextureFormat::Bgra8UnormSrgb));
         layer.setFramebufferOnly(true);
         layer.setMaximumDrawableCount(3);
+        layer.setAllowsNextDrawableTimeout(true);
         view.setWantsLayer(true);
         view.setLayer(Some(&layer));
-        Ok(self.surfaces.lock().insert(Arc::new(NativeSurface {
-            state: Mutex::new(NativeSurfaceState {
-                layer,
-                configuration: None,
-            }),
+        let mut source = DrawableSource {
+            layer,
             _target: descriptor.target,
+            configuration: None,
+        };
+        let acquisition = crate::acquisition::Acquisition::new(move |configuration| {
+            source.acquire(configuration)
+        })?;
+        Ok(self.surfaces.lock().insert(Arc::new(NativeSurface {
+            configuration: Mutex::new(None),
+            acquisition,
         })))
     }
 
@@ -88,7 +150,7 @@ impl MetalDevice {
         configuration: &SurfaceConfiguration,
     ) -> RhiResult<()> {
         let native = self.surfaces.lock().get(surface)?.clone();
-        let mut state = native.state.lock();
+        let mut desired = native.configuration.lock();
         if self
             .surface_frames
             .lock()
@@ -127,46 +189,37 @@ impl MetalDevice {
                 reason: "view format is unsupported".to_string(),
             });
         }
-        state
-            .layer
-            .setPixelFormat(metal_pixel_format(configuration.format));
-        state.layer.setWantsExtendedDynamicRangeContent(
-            configuration.format == TextureFormat::Rgba16Float,
-        );
-        state.layer.setDrawableSize(CGSize {
-            width: f64::from(configuration.width),
-            height: f64::from(configuration.height),
-        });
-        state
-            .layer
-            .setMaximumDrawableCount(configuration.desired_maximum_frame_latency as usize + 1);
-        state
-            .layer
-            .setDisplaySyncEnabled(configuration.present_mode == PresentMode::Fifo);
-        state
-            .layer
-            .setFramebufferOnly(configuration.usage == TextureUsages::RENDER_ATTACHMENT);
-        state
-            .layer
-            .setOpaque(configuration.alpha_mode == CompositeAlphaMode::Opaque);
-        state.configuration = Some(configuration.clone());
+        native.acquisition.invalidate();
+        *desired = Some(configuration.clone());
         Ok(())
     }
 
     pub(crate) fn acquire_surface_frame_impl(
         &self,
         surface: SurfaceHandle,
-    ) -> RhiResult<SurfaceFrame> {
+        waker: &Waker,
+    ) -> RhiResult<Poll<SurfaceFrame>> {
         let native = self.surfaces.lock().get(surface)?.clone();
-        let state = native.state.lock();
-        let configuration = state
+        if self
+            .surface_frames
+            .lock()
+            .any(|frame| frame.surface == surface)
+        {
+            return Err(RhiError::InvalidDescriptor {
+                object: "surface",
+                reason: "surface already has an acquired frame".into(),
+            });
+        }
+        let configuration = native
             .configuration
+            .lock()
             .clone()
             .ok_or(RhiError::Surface(SurfaceIssue::Outdated))?;
-        let drawable = state
-            .layer
-            .nextDrawable()
-            .ok_or(RhiError::Surface(SurfaceIssue::Timeout))?;
+        let Poll::Ready(AcquiredDrawable(drawable)) =
+            native.acquisition.poll(configuration.clone(), waker)?
+        else {
+            return Ok(Poll::Pending);
+        };
         let value = drawable.texture();
         let texture_descriptor = TextureDescriptor {
             label: Some("Metal surface frame".to_string()),
@@ -195,8 +248,7 @@ impl MetalDevice {
             presentation_scheduled: false,
         });
         self.textures.lock().get_mut(texture)?.surface_frame = Some(token);
-        drop(state);
-        Ok(SurfaceFrame {
+        Ok(Poll::Ready(SurfaceFrame {
             surface,
             token,
             texture,
@@ -206,7 +258,7 @@ impl MetalDevice {
                 format: configuration.format,
                 suboptimal: false,
             },
-        })
+        }))
     }
 
     pub(crate) fn finish_surface_frame(&self, frame: SurfaceFrame, present: bool) -> RhiResult<()> {
@@ -221,6 +273,9 @@ impl MetalDevice {
             }
             frames.remove(frame.token)?
         };
+        tracing::trace!(target: "acacia_rhi_metal::surface", surface = ?frame.surface,
+            token = ?frame.token, present, scheduled = stored.presentation_scheduled,
+            "release frame");
         let texture = self.textures.lock().remove(frame.texture)?;
         if texture.surface_frame != Some(frame.token) {
             return Err(RhiError::InvalidDescriptor {

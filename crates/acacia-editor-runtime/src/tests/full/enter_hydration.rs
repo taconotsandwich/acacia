@@ -15,6 +15,16 @@ fn enter_loads_world_and_reports_logs() {
     assert!((body_y(&readback) - 10.0).abs() < 1e-4);
 }
 
+/// The bytes an import writes for `markup`. Play mounts the compiled document
+/// the importer staged, so the fixture stages exactly that.
+fn compiled_ui_document(markup: &str) -> Vec<u8> {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
+        .expect("the engine's own authoring surface merges");
+    acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
+        .to_bytes()
+}
+
 #[test]
 fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     let project = tempfile::tempdir().unwrap();
@@ -22,20 +32,17 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     let asset_id = AssetId::new();
     let ui_dir = project.path().join("assets/ui");
     std::fs::create_dir_all(&ui_dir).unwrap();
-    std::fs::write(
-        ui_dir.join("hud.html"),
-        "<!doctype html><html><body><div id=\"probe\">Ready</div></body></html>",
-    )
-    .unwrap();
+    let markup = "<!doctype html><html><body><div id=\"probe\">Ready</div></body></html>";
+    std::fs::write(ui_dir.join("hud.html"), markup).unwrap();
     let target = acacia_asset::ImportTarget::default();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
-        "schema = 2\n\n[[assets]]\nid = \"{asset_id}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"acacia.uicore.uidocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
+        "schema = 2\n\n[[assets]]\nid = \"{asset_id}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"acacia.uicore.compileduidocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join(format!("{asset_id}.uidocdata"));
-    std::fs::copy(ui_dir.join("hud.html"), &staged).unwrap();
+    std::fs::write(&staged, compiled_ui_document(markup)).unwrap();
     let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
     let output = prepared.outputs().next().unwrap();
     let object_sha256 = output.object_sha256().clone();
@@ -67,7 +74,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id,
                 subasset: None,
-                type_name: "acacia.uicore.uidocument".to_string(),
+                type_name: "acacia.uicore.compileduidocument".to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
             }],
@@ -83,7 +90,17 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
 
     let snapshots = backend.ui_canvas_snapshots().unwrap();
     assert_eq!(snapshots.len(), 1);
-    assert!(snapshots[0].document.node_by_id("probe").is_some());
+    let mut mirrored = acacia_ui::MountedUiInstance::new(
+        std::sync::Arc::new(
+            acacia_ui::CompiledUiDocument::from_bytes(&compiled_ui_document(
+                "<html><body></body></html>",
+            ))
+            .unwrap(),
+        ),
+        None,
+    );
+    acacia_ui::snapshot::restore(&mut mirrored, &snapshots[0].presentation).unwrap();
+    assert!(mirrored.element_handle("probe").is_some());
 }
 
 #[cfg(feature = "editor-package-acacia-rendering3d")]

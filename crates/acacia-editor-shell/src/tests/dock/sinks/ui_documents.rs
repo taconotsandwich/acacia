@@ -26,7 +26,7 @@ fn ui_canvas_node_appends_ui_document_rows() {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "acacia.uicore.uidocument",
+        "acacia.uicore.compileduidocument",
         "assets/ui/hud.html",
     )]);
     state.select_node("node-1");
@@ -105,7 +105,7 @@ fn ui_document_inspector_appends_linked_stylesheet_rows() {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "acacia.uicore.uidocument",
+        "acacia.uicore.compileduidocument",
         "assets/ui/hud.html",
     )]);
     state.select_asset("ui-asset");
@@ -138,6 +138,8 @@ fn ui_document_inspector_appends_linked_stylesheet_rows() {
             "Visual",
             "Typography",
             "Interaction",
+            "Content",
+            "Motion",
             "CSS Source"
         ]
     );
@@ -308,7 +310,7 @@ fn ui_document_missing_authoring_ids_is_explicit_prepare_guidance() {
     let asset = AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "acacia.uicore.uidocument",
+        "acacia.uicore.compileduidocument",
         "assets/ui/hud.html",
     );
     let action = ui_document_prepare_authoring_row(&asset);
@@ -333,7 +335,7 @@ fn ui_document_asset_without_authoring_ids_shows_guidance_rows() {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "acacia.uicore.uidocument",
+        "acacia.uicore.compileduidocument",
         "assets/ui/hud.html",
     )]);
     state.select_asset("ui-asset");
@@ -561,11 +563,10 @@ Power = 9
 
 #[test]
 fn asset_structure_collapses_and_filters_html_elements() {
-    let root = acacia_editor::ui_document::parse_ui_document(
-            "<html><body><panel data-acacia-id=\"panel\"><label data-acacia-id=\"title\">Title</label><button data-acacia-id=\"button\">Play</button></panel></body></html>",
-        )
-        .unwrap();
-    let outline = acacia_editor::ui_document::outline_rows(&root);
+    let source = acacia_editor::ui_document::ui_source(
+        "<html><body><panel data-acacia-id=\"panel\"><label data-acacia-id=\"title\">Title</label><button data-acacia-id=\"button\">Play</button></panel></body></html>",
+    );
+    let outline = acacia_editor::ui_document::outline_rows(&source);
     let collapsed = HashSet::from(["panel".to_string()]);
 
     let collapsed_rows = flatten_ui_structure(&outline, "panel", &collapsed, "");

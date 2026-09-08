@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_app::App;
 use acacia_render::CameraViewportProviders;
-use acacia_ui::{ResolvedUiImage, UiImageResolveContext, UiImageResolvers};
+use acacia_ui_paint::{ResolvedUiImage, UiImageResolveContext, UiImageResolvers};
 
 use crate::{Camera2D, Sprite, TextureAtlas};
 
@@ -42,24 +42,30 @@ pub fn is_camera2d_target(world: &acacia_ecs::World, target: acacia_core::Entity
     world.get_component::<Camera2D>(target).is_some()
 }
 
-pub fn resolve_sprite_ui_image(
-    context: &mut UiImageResolveContext<'_>,
-    key: &str,
-) -> Option<ResolvedUiImage> {
-    let handle = context.asset_server.load_key::<Sprite>(key).ok()?;
+pub fn resolve_sprite_ui_image(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
+    let handle = context
+        .asset_server
+        .load_key::<Sprite>(context.key())
+        .ok()?;
     let sprite = handle.get()?;
-    let atlas_handle = &sprite.atlas;
-    let atlas = atlas_handle.get()?;
-    let texture = atlas.texture.as_ref()?;
-    let image = texture.get()?;
-    if context.gpu_buffers.image_bind_group(key).is_none() {
-        context
-            .gpu_buffers
-            .ensure_image_texture(context.gpu, context.pipeline_res, key, &image)
-            .ok()?;
+    let (atlas, image) = resolve_sprite_dependencies(context.asset_server, &sprite)?;
+    if !context.is_uploaded() && !context.upload_texture(&image) {
+        return None;
     }
-    context.gpu_buffers.image_bind_group(key)?;
     Some(sprite_ui_image_uv(&sprite, &atlas))
+}
+
+fn resolve_sprite_dependencies(
+    server: &acacia_loader::AssetServer,
+    sprite: &Sprite,
+) -> Option<(
+    std::sync::Arc<TextureAtlas>,
+    std::sync::Arc<acacia_image::Texture>,
+)> {
+    let atlas = server.load::<TextureAtlas>(sprite.atlas.id()).get()?;
+    let texture = atlas.texture.as_ref()?;
+    let image = server.load::<acacia_image::Texture>(texture.id()).get()?;
+    Some((atlas, image))
 }
 
 fn sprite_ui_image_uv(sprite: &Sprite, atlas: &TextureAtlas) -> ResolvedUiImage {

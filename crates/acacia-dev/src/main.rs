@@ -14,9 +14,11 @@ mod acceptance_catalog;
 mod actions;
 mod bench;
 mod complexity;
+mod copyleft;
 mod coverage;
 mod deny;
 mod engine_packages;
+mod external_texture;
 mod formal;
 mod git_source_files;
 mod import_artifacts;
@@ -29,6 +31,7 @@ mod mutants;
 mod nativeaot_link;
 mod nostd_host_probe;
 mod process_helpers;
+mod serve_web;
 #[cfg(test)]
 #[path = "tests/source_text_ratchet/mod.rs"]
 mod source_text_ratchet;
@@ -92,6 +95,8 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
         "coverage" => coverage::coverage(args),
         "packages" => tasks::packages(args),
+        "copyleft" => copyleft::copyleft(args),
+        "external-texture" => external_texture::external_texture(args),
         "formal-materialize" => formal::materialize(args),
         "inspect" => inspect::inspect(
             args,
@@ -103,6 +108,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "mutants" => mutants::mutants(args),
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
         "plan" => verify::plan(args),
+        "serve-web" => serve_web::serve_web(args),
         "help" | "-h" | "--help" => {
             print_help();
             Ok(())

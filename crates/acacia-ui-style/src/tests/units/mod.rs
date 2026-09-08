@@ -1,0 +1,214 @@
+use super::*;
+
+/// The context of an element whose font size is `font_size` in a document
+/// whose root font size is `root_font_size`, laid out in no viewport.
+fn context(font_size: f32, root_font_size: f32) -> Context {
+    Context {
+        font_size,
+        root_font_size,
+        viewport: Viewport::ZERO,
+        safe_area: SafeArea::ZERO,
+    }
+}
+
+/// The context of an element in a document laid out in a `width` by `height`
+/// viewport, whose font sizes are the initial one.
+fn viewport_context(width: f32, height: f32) -> Context {
+    Context {
+        viewport: Viewport { width, height },
+        ..Context::default()
+    }
+}
+
+/// `css` with its element-dependent units resolved on such an element.
+fn resolved(css: &str, font_size: f32, root_font_size: f32) -> String {
+    resolved_in(css, &context(font_size, root_font_size))
+}
+
+/// `css` with its element-dependent units resolved in `context`.
+fn resolved_in(css: &str, context: &Context) -> String {
+    resolve(css, context)
+        .expect("the lengths must resolve")
+        .0
+        .into_owned()
+}
+
+#[test]
+fn an_em_is_a_multiple_of_the_elements_own_font_size() {
+    assert_eq!(resolved("2em", 20.0, 16.0), "40px");
+}
+
+#[test]
+fn a_rem_is_a_multiple_of_the_root_font_size() {
+    assert_eq!(resolved("2rem", 20.0, 10.0), "20px");
+}
+
+#[test]
+fn unit_identifiers_are_case_insensitive() {
+    assert_eq!(resolved("1EM 1Rem", 20.0, 10.0), "20px 10px");
+    assert_eq!(
+        resolved_in("1VW 1Vh", &viewport_context(800.0, 600.0)),
+        "8px 6px"
+    );
+}
+
+#[test]
+fn a_vw_is_a_hundredth_of_the_viewport_width() {
+    assert_eq!(
+        resolved_in("100vw", &viewport_context(800.0, 600.0)),
+        "800px"
+    );
+    assert_eq!(
+        resolved_in("25vw", &viewport_context(800.0, 600.0)),
+        "200px"
+    );
+}
+
+#[test]
+fn a_vh_is_a_hundredth_of_the_viewport_height() {
+    assert_eq!(
+        resolved_in("100vh", &viewport_context(800.0, 600.0)),
+        "600px"
+    );
+    assert_eq!(
+        resolved_in("50vh", &viewport_context(800.0, 600.0)),
+        "300px"
+    );
+}
+
+#[test]
+fn vmin_and_vmax_are_hundredths_of_the_shorter_and_the_longer_side() {
+    let landscape = viewport_context(800.0, 600.0);
+    assert_eq!(resolved_in("10vmin 10vmax", &landscape), "60px 80px");
+
+    let portrait = viewport_context(600.0, 800.0);
+    assert_eq!(
+        resolved_in("10vmin 10vmax", &portrait),
+        "60px 80px",
+        "which side is shorter is what decides, not which one is the width"
+    );
+
+    let square = viewport_context(500.0, 500.0);
+    assert_eq!(resolved_in("10vmin 10vmax", &square), "50px 50px");
+}
+
+#[test]
+fn a_viewport_unit_written_inside_a_function_is_resolved_too() {
+    assert_eq!(
+        resolved_in(
+            "min(50vw, calc(100vh - 2rem))",
+            &viewport_context(800.0, 600.0)
+        ),
+        "min(400px, calc(600px - 32px))"
+    );
+}
+
+#[test]
+fn a_reading_says_which_viewport_axis_it_measured() {
+    assert!(dependencies("100vw").viewport_width());
+    assert!(!dependencies("100vw").viewport_height());
+    assert!(dependencies("100vh").viewport_height());
+    assert!(!dependencies("100vh").viewport_width());
+
+    for both_axes in ["100vmin", "100vmax"] {
+        let dependencies = dependencies(both_axes);
+        assert!(
+            dependencies.viewport_width() && dependencies.viewport_height(),
+            "`{both_axes}` is worth whichever side wins, so either one changing changes it"
+        );
+    }
+}
+
+#[test]
+fn a_viewport_unit_is_no_font_dependency_and_a_font_unit_is_no_viewport_one() {
+    let viewport = dependencies("1vw + 1vh");
+    assert!(!viewport.font() && !viewport.root_font());
+    let font = dependencies("calc(1em + 1rem)");
+    assert!(!font.viewport_width() && !font.viewport_height());
+}
+
+#[test]
+fn a_document_laid_out_in_no_viewport_measures_viewport_units_at_nothing() {
+    let context = Context::default();
+    assert_eq!(context.viewport, Viewport::ZERO);
+    assert_eq!(resolved_in("100vw 100vh", &context), "0px 0px");
+}
+
+#[test]
+fn a_length_keeps_the_stream_it_was_written_in() {
+    assert_eq!(resolved("1px 2em 3px", 16.0, 16.0), "1px 32px 3px");
+}
+
+#[test]
+fn a_unit_written_inside_a_function_is_resolved_too() {
+    assert_eq!(
+        resolved("clamp(1em, 50%, calc(2em + 4px))", 10.0, 16.0),
+        "clamp(10px, 50%, calc(20px + 4px))"
+    );
+}
+
+#[test]
+fn a_stream_with_nothing_element_dependent_is_left_as_it_was() {
+    let (css, dependencies) = resolve("calc(100% - 4px)", &context(20.0, 20.0)).unwrap();
+    assert!(
+        matches!(css, std::borrow::Cow::Borrowed(_)),
+        "a stream that needs no rewriting is not rewritten"
+    );
+    assert!(!dependencies.any());
+}
+
+#[test]
+fn a_unit_that_is_not_font_relative_is_left_alone() {
+    assert_eq!(resolved("2ex 3px 4%", 20.0, 20.0), "2ex 3px 4%");
+    assert!(!dependencies("2ex").any());
+}
+
+#[test]
+fn a_reading_says_which_units_it_used() {
+    assert!(dependencies("2em").font());
+    assert!(!dependencies("2em").root_font());
+    assert!(dependencies("2rem").root_font());
+    assert!(!dependencies("2rem").font());
+
+    let both = dependencies("calc(1em + 1rem)");
+    assert!(both.font() && both.root_font() && both.any());
+
+    assert!(dependencies("100vw").any());
+}
+
+#[test]
+fn a_unit_written_in_a_var_fallback_is_a_dependency_too() {
+    assert!(
+        dependencies("var(--gap, 2em)").font(),
+        "a fallback is part of what the value depends on"
+    );
+}
+
+#[test]
+fn dependencies_are_the_union_of_what_each_value_used() {
+    let font = dependencies("2em");
+    let root = dependencies("2rem");
+    let both = font.union(root).union(dependencies("100vh"));
+    assert!(both.font() && both.root_font() && both.viewport_height());
+    assert!(!both.viewport_width());
+    let both = font.union(root);
+    assert!(both.font() && both.root_font());
+    assert_eq!(both, root.union(font), "the union does not depend on order");
+    assert!(!Dependencies::default().any());
+}
+
+#[test]
+fn a_length_that_is_no_finite_pixel_count_is_refused() {
+    assert_eq!(
+        resolve("1e30em", &context(f32::MAX, 16.0)),
+        Err(UnitError::NotFinite)
+    );
+}
+
+#[test]
+fn an_element_whose_font_size_is_the_initial_one_measures_em_at_that_size() {
+    let context = Context::default();
+    assert_eq!(context.font_size, INITIAL_FONT_SIZE);
+    assert_eq!(context.root_font_size, INITIAL_FONT_SIZE);
+    assert_eq!(resolve("1em", &context).unwrap().0, "16px");
+}

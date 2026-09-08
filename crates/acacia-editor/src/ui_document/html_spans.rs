@@ -1,34 +1,30 @@
-//! Surgical HTML span scanner and splice engine for UI documents.
+//! Editing an authored document by the identities its elements carry.
 //!
-//! This is the HTML sibling of `super::style::css_spans`. It locates byte
-//! ranges in the *original* markup for a given `data-acacia-id` and edits the
-//! file with targeted [`String::replace_range`] splices, never a full-file
-//! regenerate. Everything outside a touched span — doctype, comments, inline
-//! `<style>` blocks, formatting, quote styles — survives byte-for-byte.
+//! This is where an edit becomes meaningful: it resolves the `data-acacia-id`
+//! an author's selection names, decides that a document's content goes in its
+//! `<body>`, that text is a leaf's property, and what a duplicated subtree's
+//! fresh identities are. The bytes themselves are somebody else's work: the
+//! rewriter beside this module performs every splice and knows nothing about
+//! any of this, so there is exactly one place that decides what an edit means
+//! and exactly one that decides where it lands.
 //!
-//! Every splice is validated by reparsing the result with the crate authoring
-//! parser ([`super::parse_ui_document`]); a splice that would produce markup the
-//! parser rejects returns an error carrying the operation and the reason rather
-//! than letting a corrupt file escape.
+//! Every edit ends the same way: the rewritten markup is compiled the way the
+//! importer will ([`super::check`]), and accepted only if it still compiles.
+//! That compile is the only judgement of the result -- there is no second
+//! opinion here about what a document may say. An edit that fails, at either
+//! step, returns an error and no bytes: the caller still holds the source it
+//! passed in, whole.
 
 use std::collections::HashSet;
-use std::ops::Range;
 
-use quick_xml::events::{BytesStart, Event};
-use quick_xml::Reader;
+use acacia_ui_compiler::authored_element_is_void;
 
-use super::{parse_ui_document, UI_ELEMENT_ID_ATTR};
+use super::rewrite::{self, Element, RewriteError, SourceTree};
+use super::{authoring::check, LOCAL_ID_ATTRIBUTE};
 
-/// Where a new element sits relative to a target element.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum InsertPosition {
-    /// Immediately before the target, as a preceding sibling.
-    Before,
-    /// Immediately after the target, as a following sibling.
-    After,
-    /// As the last child of the target.
-    Into,
-}
+/// Where an insertion sits relative to its target: the same three places the
+/// rewriter splices into, named once.
+pub use super::rewrite::InsertPosition;
 
 #[derive(Debug, thiserror::Error)]
 pub enum HtmlSpanError {
@@ -44,7 +40,7 @@ pub enum HtmlSpanError {
     MoveIntoOwnSubtree(String),
     #[error("'{0}' is not a valid HTML attribute name")]
     InvalidAttributeName(String),
-    #[error("{op} produced markup the authoring parser rejects: {reason}")]
+    #[error("{op} produced a document the importer rejects: {reason}")]
     Validation { op: String, reason: String },
 }
 
@@ -58,42 +54,10 @@ pub fn set_attribute(
     name: &str,
     value: &str,
 ) -> Result<String, HtmlSpanError> {
-    if !is_valid_attr_name(name) {
-        return Err(HtmlSpanError::InvalidAttributeName(name.to_string()));
-    }
-    let tree = scan_elements(original)?;
+    let tree = scan(original)?;
     let element = require_element(&tree, element_id)?;
-    let bytes = original.as_bytes();
-    let attrs = scan_attributes(bytes, &element.open_span)?;
-
-    let result = if let Some(attr) = attrs
-        .iter()
-        .find(|attr| original[attr.name_range.clone()].eq_ignore_ascii_case(name))
-    {
-        let mut result = original.to_string();
-        match (attr.quote, attr.value_range.clone()) {
-            (Some(quote), Some(value_range)) => {
-                result.replace_range(value_range, &escape_attr_value(value, quote));
-            }
-            _ => {
-                let existing_name = original[attr.name_range.clone()].to_string();
-                result.replace_range(
-                    attr.full_range.clone(),
-                    &format!("{existing_name}=\"{}\"", escape_attr_value(value, b'"')),
-                );
-            }
-        }
-        result
-    } else {
-        let offset = attribute_insert_offset(bytes, &element.open_span)?;
-        let mut result = original.to_string();
-        result.insert_str(
-            offset,
-            &format!(" {name}=\"{}\"", escape_attr_value(value, b'"')),
-        );
-        result
-    };
-
+    let result = rewrite::set_attribute(original, element, name, value)
+        .map_err(|err| on_element(err, element_id))?;
     validate(result, "set_attribute")
 }
 
@@ -104,45 +68,23 @@ pub fn remove_attribute(
     element_id: &str,
     name: &str,
 ) -> Result<String, HtmlSpanError> {
-    let tree = scan_elements(original)?;
+    let tree = scan(original)?;
     let element = require_element(&tree, element_id)?;
-    let bytes = original.as_bytes();
-    let attrs = scan_attributes(bytes, &element.open_span)?;
-
-    let Some(attr) = attrs
-        .iter()
-        .find(|attr| original[attr.name_range.clone()].eq_ignore_ascii_case(name))
-    else {
-        return Ok(original.to_string());
-    };
-
-    // Consume one run of whitespace before the attribute so no double space is
-    // left behind between the surviving neighbours.
-    let mut start = attr.full_range.start;
-    while start > element.open_span.start + 1 && bytes[start - 1].is_ascii_whitespace() {
-        start -= 1;
-    }
-    let mut result = original.to_string();
-    result.replace_range(start..attr.full_range.end, "");
+    let result = rewrite::remove_attribute(original, element, name)
+        .map_err(|err| on_element(err, element_id))?;
     validate(result, "remove_attribute")
 }
 
 /// Replace the text content of a leaf element. Elements with child elements are
 /// rejected: text is a leaf property in this document model.
 pub fn set_text(original: &str, element_id: &str, text: &str) -> Result<String, HtmlSpanError> {
-    let tree = scan_elements(original)?;
+    let tree = scan(original)?;
     let element = require_element(&tree, element_id)?;
-    if element.has_element_children {
+    if element.holds_elements() {
         return Err(HtmlSpanError::TextWithChildren(element_id.to_string()));
     }
-    if element.is_empty {
-        return Err(HtmlSpanError::UnlocatableSpan {
-            element: element_id.to_string(),
-            span: "text",
-        });
-    }
-    let mut result = original.to_string();
-    result.replace_range(element.inner_span.clone(), &escape_text(text));
+    let result =
+        rewrite::set_content(original, element, text).map_err(|err| on_element(err, element_id))?;
     validate(result, "set_text")
 }
 
@@ -155,11 +97,10 @@ pub fn insert_element(
     position: InsertPosition,
     fragment: &str,
 ) -> Result<String, HtmlSpanError> {
-    let tree = scan_elements(original)?;
+    let tree = scan(original)?;
     let target = require_element(&tree, target_id)?;
-    let (offset, text) = build_insertion(original, target, position, fragment)?;
-    let mut result = original.to_string();
-    result.insert_str(offset, &text);
+    let result = rewrite::insert(original, target, position, fragment)
+        .map_err(|err| on_element(err, target_id))?;
     validate(result, "insert_element")
 }
 
@@ -168,24 +109,21 @@ pub fn insert_element(
 /// no parent element to anchor against; the `<body>` itself carries no
 /// `data-acacia-id`, so it cannot be targeted by id.
 pub fn insert_into_body(original: &str, fragment: &str) -> Result<String, HtmlSpanError> {
-    let tree = scan_elements(original)?;
-    let body = find_body(&tree).ok_or_else(|| HtmlSpanError::MissingElement("body".to_string()))?;
-    let (offset, text) = build_insertion(original, body, InsertPosition::Into, fragment)?;
-    let mut result = original.to_string();
-    result.insert_str(offset, &text);
+    let tree = scan(original)?;
+    let body = tree
+        .find_by_tag(BODY_ELEMENT)
+        .ok_or_else(|| HtmlSpanError::MissingElement(BODY_ELEMENT.to_string()))?;
+    let result = rewrite::insert(original, body, InsertPosition::Into, fragment)
+        .map_err(|err| on_element(err, BODY_ELEMENT))?;
     validate(result, "insert_into_body")
 }
 
 /// Delete the element identified by `element_id`, including the leading
 /// whitespace and trailing newline of its own line when it owns a line.
 pub fn delete_element(original: &str, element_id: &str) -> Result<String, HtmlSpanError> {
-    let tree = scan_elements(original)?;
+    let tree = scan(original)?;
     let element = require_element(&tree, element_id)?;
-    let bytes = original.as_bytes();
-    let removal = line_removal_range(bytes, &element.open_span, element.full_span.end);
-    let mut result = original.to_string();
-    result.replace_range(removal, "");
-    validate(result, "delete_element")
+    validate(rewrite::remove(original, element), "delete_element")
 }
 
 /// Move an element to a new position relative to `target_id`, re-indenting the
@@ -197,29 +135,11 @@ pub fn move_element(
     target_id: &str,
     position: InsertPosition,
 ) -> Result<String, HtmlSpanError> {
-    let tree = scan_elements(original)?;
+    let tree = scan(original)?;
     let source = require_element(&tree, element_id)?;
-    if subtree_contains(source, target_id) {
-        return Err(HtmlSpanError::MoveIntoOwnSubtree(element_id.to_string()));
-    }
     let target = require_element(&tree, target_id)?;
-    let bytes = original.as_bytes();
-
-    // Reconstruct the source block with its original leading indent so the block
-    // dedents cleanly before being re-indented at the destination.
-    let source_indent = line_indent(original, &source.open_span);
-    let source_block = format!(
-        "{source_indent}{}",
-        &original[source.open_span.start..source.full_span.end]
-    );
-    let (insert_at, insert_text) = build_insertion(original, target, position, &source_block)?;
-    let removal = line_removal_range(bytes, &source.open_span, source.full_span.end);
-
-    let edits = vec![
-        (removal.start, removal.end, String::new()),
-        (insert_at, insert_at, insert_text),
-    ];
-    let result = apply_disjoint_edits(original, edits);
+    let result = rewrite::relocate(original, source, target, position)
+        .map_err(|err| on_element(err, element_id))?;
     validate(result, "move_element")
 }
 
@@ -233,78 +153,79 @@ pub fn duplicate_element(
     original: &str,
     element_id: &str,
 ) -> Result<(String, String), HtmlSpanError> {
-    let tree = scan_elements(original)?;
+    let tree = scan(original)?;
     let source = require_element(&tree, element_id)?;
 
-    // Re-anchor the source block with its own line's indent so the copy dedents
-    // cleanly before being re-indented at the insertion point, exactly as a move
-    // does; then re-stamp its ids before it re-enters the document.
-    let source_indent = line_indent(original, &source.open_span);
-    let source_block = format!(
-        "{source_indent}{}",
-        &original[source.open_span.start..source.full_span.end]
-    );
-    let mut taken = HashSet::new();
-    collect_element_ids(&tree, &mut taken);
-    let (copy_block, new_root_id) = restamp_authoring_ids(&source_block, &mut taken)?;
+    // The copy is the source block re-stamped before it re-enters the
+    // document: an identity names one element, so a second copy of one is not
+    // a document the project can import.
+    let block = rewrite::block_of(original, source);
+    let mut taken: HashSet<String> = tree
+        .attribute_values(LOCAL_ID_ATTRIBUTE)
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let mut root_id = None;
+    let copy = scan(&block)?
+        .rewrite_attribute_values(&block, LOCAL_ID_ATTRIBUTE, &mut |current| {
+            let fresh = fresh_copy_id(current, &mut taken);
+            root_id.get_or_insert_with(|| fresh.clone());
+            fresh
+        })
+        .map_err(|err| on_element(err, element_id))?;
+    let root_id = root_id.ok_or_else(|| HtmlSpanError::UnlocatableSpan {
+        element: element_id.to_string(),
+        span: LOCAL_ID_ATTRIBUTE,
+    })?;
 
-    let (offset, text) = build_insertion(original, source, InsertPosition::After, &copy_block)?;
-    let mut result = original.to_string();
-    result.insert_str(offset, &text);
-    let result = validate(result, "duplicate_element")?;
-    Ok((result, new_root_id))
+    let result = rewrite::insert(original, source, InsertPosition::After, &copy)
+        .map_err(|err| on_element(err, element_id))?;
+    Ok((validate(result, "duplicate_element")?, root_id))
 }
 
-mod attributes;
-mod ids;
-mod insertion;
-mod scanner;
+/// The element holding what a document shows.
+const BODY_ELEMENT: &str = "body";
 
-use attributes::*;
-use ids::*;
-use insertion::*;
-use scanner::*;
-
-/// A located element: byte spans over the original markup plus the structural
-/// facts the splice operations need.
-struct RawElement {
-    id: Option<String>,
-    tag: String,
-    /// `<tag ...>` (or `<tag .../>` for the self-closing form).
-    open_span: Range<usize>,
-    /// Open tag through matching close tag (equals `open_span` when empty).
-    full_span: Range<usize>,
-    /// Content between the open tag's `>` and the closing tag's `<`.
-    inner_span: Range<usize>,
-    /// True for the self-closing `<tag/>` form.
-    is_empty: bool,
-    has_element_children: bool,
-    children: Vec<RawElement>,
+/// Locate every element in `markup`, closing the tags the engine says HTML
+/// closes at their own tag.
+fn scan(markup: &str) -> Result<SourceTree, HtmlSpanError> {
+    // A scan failure is about the document, not about any one element: nothing
+    // has been located yet to name.
+    SourceTree::scan(markup, authored_element_is_void).map_err(|err| on_element(err, ""))
 }
 
-struct AttrSpan {
-    name_range: Range<usize>,
-    /// The characters inside the quotes, or the raw unquoted token.
-    value_range: Option<Range<usize>>,
-    quote: Option<u8>,
-    /// `name`, or `name="value"` including the quotes.
-    full_range: Range<usize>,
+fn require_element<'a>(
+    tree: &'a SourceTree,
+    element_id: &str,
+) -> Result<&'a Element, HtmlSpanError> {
+    tree.find_by_attribute(LOCAL_ID_ATTRIBUTE, element_id)
+        .ok_or_else(|| HtmlSpanError::MissingElement(element_id.to_string()))
 }
 
-fn apply_disjoint_edits(original: &str, mut edits: Vec<(usize, usize, String)>) -> String {
-    edits.sort_by(|a, b| b.0.cmp(&a.0));
-    let mut result = original.to_string();
-    for (start, end, replacement) in edits {
-        result.replace_range(start..end, &replacement);
+/// What a rewrite failure means for the element the editor was asked about.
+fn on_element(err: RewriteError, element_id: &str) -> HtmlSpanError {
+    match err {
+        RewriteError::Scan(reason) => HtmlSpanError::Scan(reason),
+        RewriteError::UnlocatableSpan { span, .. } => HtmlSpanError::UnlocatableSpan {
+            element: element_id.to_string(),
+            span,
+        },
+        RewriteError::InvalidAttributeName(name) => HtmlSpanError::InvalidAttributeName(name),
+        RewriteError::NestedDestination => {
+            HtmlSpanError::MoveIntoOwnSubtree(element_id.to_string())
+        }
     }
-    result
 }
 
-// --- validation + escaping ----------------------------------------------
-
+/// Accept the rewritten markup only if it still compiles.
+///
+/// This is the whole of what makes an edit legal, and it is the compiler's
+/// answer, not the editor's: a splice that would produce a document the project
+/// cannot import returns the operation and the reason instead of letting a
+/// corrupt file escape.
 fn validate(result: String, op: &str) -> Result<String, HtmlSpanError> {
-    match parse_ui_document(&result) {
-        Ok(_) => Ok(result),
+    match check(&result) {
+        Ok(()) => Ok(result),
         Err(err) => Err(HtmlSpanError::Validation {
             op: op.to_string(),
             reason: err.to_string(),
@@ -312,39 +233,20 @@ fn validate(result: String, op: &str) -> Result<String, HtmlSpanError> {
     }
 }
 
-fn is_valid_attr_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b':' | b'.'))
-}
-
-fn escape_attr_value(value: &str, quote: u8) -> String {
-    let mut out = String::with_capacity(value.len());
-    for ch in value.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' if quote == b'"' => out.push_str("&quot;"),
-            '\'' if quote == b'\'' => out.push_str("&#39;"),
-            _ => out.push(ch),
+/// A copy's name: the original's, marked as a copy, and numbered until it is
+/// one no element in the document already answers to.
+fn fresh_copy_id(base: &str, taken: &mut HashSet<String>) -> String {
+    let candidate = format!("{base}-copy");
+    if taken.insert(candidate.clone()) {
+        return candidate;
+    }
+    for index in 2.. {
+        let candidate = format!("{base}-copy-{index}");
+        if taken.insert(candidate.clone()) {
+            return candidate;
         }
     }
-    out
-}
-
-fn escape_text(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for ch in text.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            _ => out.push(ch),
-        }
-    }
-    out
+    unreachable!("unbounded id suffix search should always find a free id")
 }
 
 #[cfg(test)]

@@ -31,7 +31,7 @@ render = [
 ]
 shader-authoring = ["render", "acacia-shader/authoring"]
 lighting-2d = ["render", "dep:acacia-light2d"]
-ui-integration = ["render", "dep:acacia-ui"]
+ui-integration = ["render", "dep:acacia-ui-paint"]
 # The sprite renderer domain's C ABI for the managed bridge. Off for the plain
 # rlib consumers; acacia-runtime turns it on with the acacia-rendering2d package so
 # the exports reach the program image the managed side resolves `acacia_ffi`
@@ -60,7 +60,7 @@ acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
-acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 glam.workspace = true
 serde.workspace = true
 tracing = { workspace = true, optional = true }
@@ -71,6 +71,7 @@ uuid = { workspace = true, optional = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "development"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 proptest.workspace = true

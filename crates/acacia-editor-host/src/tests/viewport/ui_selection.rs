@@ -88,17 +88,17 @@ fn preview_click_selects_authored_element_in_screen_camera_mode() {
 /// Absolute layout rect `[x, y, width, height]` of an element, accumulated from
 /// taffy origins root -> element, mirroring the production highlight derivation.
 #[cfg(feature = "editor-package-acacia-ui")]
-fn preview_element_rect(state: &acacia_ui::UICanvasState, acacia_id: &str) -> [f32; 4] {
+fn preview_element_rect(state: &acacia_ui::MountedUiInstance, acacia_id: &str) -> [f32; 4] {
     let dom_index = preview_dom_index(state, acacia_id);
     let mut path = Vec::new();
     let mut cursor = Some(dom_index);
     while let Some(idx) = cursor {
         path.push(idx);
-        cursor = state.dom.nodes[idx as usize].parent;
+        cursor = state.dom().nodes[idx as usize].parent;
     }
     let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
     for &idx in path.iter().rev() {
-        if let Some(taffy_id) = state.dom.nodes[idx as usize].taffy_node {
+        if let Some(taffy_id) = state.nodes[idx as usize].taffy_node {
             let layout = state.layout_tree.layout(taffy_id);
             x += layout.x;
             y += layout.y;

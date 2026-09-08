@@ -1,25 +1,33 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
-use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{CameraViewportProviders, RenderPipeline};
 use acacia_ui_paint::{
-    UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiOverlayTargetFeature, UiScreenCameraDrawList,
-    UiWorldSpaceDrawList,
+    ensure_ui_camera_viewports, insert_ui_features, install_authored_feature_constructors,
+    register_ui_image_loader, ui_gpu_upload_system, UiDrawList, UiDynamicFramePumps,
+    UiDynamicImageSources, UiGpuBuffers, UiImageResolvers, UiOverlayDrawList,
+    UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
+use acacia_window::WindowAccessibility;
 
-use crate::canvas_state::{UiDocumentAssets, UiDocumentStore, UiEventQueue, UiFontAssets};
+use crate::action_stream::UiActionStream;
+use crate::canvas_state::{UiDocumentAssets, UiFontAssets};
 use crate::css_loader::CssLoader;
-use crate::document_loader::UIDocumentLoader;
-use crate::integration::UiImageResolvers;
-use crate::systems::{
-    ui_canvas_sync_system, ui_css_load_system, ui_css_restyle_system,
-    ui_event_queue_begin_frame_system, ui_font_asset_sync_system, ui_frame_context_system,
-    ui_gpu_upload_system, ui_input_system, ui_layout_system, ui_paint_system,
-    ui_style_resolution_system, ui_text_shaping_system, ui_transition_system, UiFrameContext,
-    UiTransitionScratch,
+use crate::extension::{ui_extension_system, UiExtensionAttachments, UiMountedExtensions};
+use crate::mounted::UiDocumentStore;
+use crate::script::{
+    ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
+    UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
 };
+use crate::systems::{
+    ui_accessibility_action_system, ui_accessibility_publish_system,
+    ui_action_stream_begin_frame_system, ui_animation_system, ui_canvas_sync_system,
+    ui_css_load_system, ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system,
+    ui_input_system, ui_layout_system, ui_paint_system, ui_popup_placement_system,
+    ui_popup_state_system, ui_semantics_system, ui_style_resolution_system, ui_text_shaping_system,
+    ui_transition_system, UiFrameContext, UiPointerCapture, UiTransitionScratch,
+};
+use acacia_ui_core::CompiledUiDocumentLoader;
 
 pub struct UiPlugin;
 
@@ -57,7 +65,18 @@ impl Plugin for UiPluginWithOverlayTarget {
 
 fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UiDocumentStore::new());
-    app.add_resource(UiEventQueue::new());
+    app.add_resource(UiActionStream::new());
+    app.add_resource(UiPointerCapture::new());
+    // The script-facing presentation surface: a queue commands are written
+    // into, the snapshot the frame publishes back, and one consumer's position
+    // in the action stream. They exist whether or not a script host is
+    // assembled, so a direct Rust caller reaches the same surface a script
+    // does and the two are never two different things.
+    app.add_resource(UiPresentationCommands::new());
+    app.add_resource(UiPresentationSnapshot::new());
+    app.add_resource(UiScriptActionCursor::new());
+    app.add_resource(UiScriptCommandResults::default());
+    app.world.register_event::<crate::script::UiActionEvent>();
     if app.world.get_resource::<UiDocumentAssets>().is_none() {
         app.add_resource(UiDocumentAssets::new());
     }
@@ -70,38 +89,115 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UiScreenCameraDrawList::new());
     app.add_resource(UiWorldSpaceDrawList::new());
     app.add_resource(UiFrameContext::default());
-    app.add_resource(UiTransitionScratch::default());
+    // Routing reads the pointers a window reports. A host assembled without a
+    // window backend still owns the frame, so an injected pointer -- the
+    // editor's play viewport, an agent, a test -- takes the same path a
+    // platform event does.
     if app
         .world
-        .get_resource::<CameraViewportProviders>()
+        .get_resource::<acacia_window::WindowInputFrames>()
         .is_none()
     {
-        app.add_resource(CameraViewportProviders::new());
+        app.add_resource(acacia_window::WindowInputFrames::default());
     }
+    app.add_resource(UiTransitionScratch::default());
+    // The window backend owns this exchange where there is one; a headless or
+    // editor runtime still derives and publishes into it.
+    if app.world.get_resource::<WindowAccessibility>().is_none() {
+        app.add_resource(WindowAccessibility::default());
+    }
+    ensure_ui_camera_viewports(&mut app.world);
     if app.world.get_resource::<UiImageResolvers>().is_none() {
         app.add_resource(UiImageResolvers::new());
     }
+    // Packages hand paint frames through this registry rather than through the
+    // asset catalog; it is CPU-only, so a world assembled without a device
+    // still attaches, paints and retires sources.
+    if app.world.get_resource::<UiDynamicImageSources>().is_none() {
+        app.add_resource(UiDynamicImageSources::new());
+    }
+    // Where those packages hand the frames over: upload runs each pump once
+    // per frame, holding the device the package never has to name.
+    if app.world.get_resource::<UiDynamicFramePumps>().is_none() {
+        app.add_resource(UiDynamicFramePumps::new());
+    }
+    // Engine packages register the behaviour of the elements they own here;
+    // the driver below attaches those elements at mount and runs them.
+    if app.world.get_resource::<UiMountedExtensions>().is_none() {
+        app.add_resource(UiMountedExtensions::new());
+    }
+    if app.world.get_resource::<UiExtensionAttachments>().is_none() {
+        app.add_resource(UiExtensionAttachments::new());
+    }
+    // Engine packages register their descriptors here; a canvas refuses to
+    // mount a document that needs a package this runtime was not assembled
+    // with.
+    if app
+        .world
+        .get_resource::<crate::packages::UiPackageRegistry>()
+        .is_none()
+    {
+        app.add_resource(crate::packages::UiPackageRegistry::new());
+    }
 
-    // Ensure AssetServer exists and register the UIDocument loader so
-    // `.html` cache files imported with `type_name = "acacia.uicore.uidocument"` can be
-    // hydrated into `UIDocument` handles at runtime.
+    // Ensure AssetServer exists and register the CompiledUiDocument loader so the
+    // compiled documents an import writes with
+    // `type_name = "acacia.uicore.compileduidocument"` hydrate into `CompiledUiDocument`
+    // handles at runtime.
     if app.world.get_resource::<AssetServer>().is_none() {
         app.add_resource(AssetServer::new());
     }
     {
         let server = app.world.resource_mut::<AssetServer>();
-        server.register_loader(acacia_image::ImageLoader);
-        server.register_loader(UIDocumentLoader);
+        register_ui_image_loader(server);
+        server.register_loader(CompiledUiDocumentLoader);
         server.register_loader(CssLoader);
+        server.register_loader(acacia_ui_text::FontLoader);
     }
 
     app.world.register_component::<crate::UICanvas>("UICanvas");
+    app.world
+        .register_component::<crate::TextRenderer>("TextRenderer");
 
-    app.add_exclusive_system(Phase::LateUpdate, ui_event_queue_begin_frame_system);
+    // Input routes in EarlyUpdate: the action stream opens a new frame once, at
+    // the start of the input frame, and the semantic actions this frame's input
+    // produces are published before gameplay, scripts, and C# run their
+    // `Update`. Hit testing consumes the layout the player saw last frame, and
+    // the LateUpdate style/layout/text passes below consume the state this pass
+    // just changed. Opening the frame does not drop what the previous frames
+    // published: a reader holding a cursor still sees the LateUpdate actions of
+    // the frame before, which is how a mount published after `Update` reaches
+    // the next frame's `Update`.
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_action_stream_begin_frame_system);
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_frame_context_system);
+    // What a platform accessibility client asked for happened while the
+    // previous frame was on screen, so it is applied before this frame's
+    // pointer and keys, through the same reducers they use.
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_accessibility_action_system);
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_input_system);
+    // Straight after routing, so the actions this frame's input produced are in
+    // front of every reader before any `Update` runs.
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_script_action_publish_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_canvas_sync_system);
+    // Straight after the mount, so a package element runs on the frame it
+    // appeared and whatever its extension writes is styled, laid out and
+    // painted by the passes below rather than a frame later.
+    app.add_exclusive_system(Phase::LateUpdate, ui_extension_system);
+    // The commands `Update` wrote are applied once the mount has settled and
+    // before anything reads the frame's style: a script's write is part of the
+    // frame it was written on, not of the frame after it.
+    app.add_exclusive_system(Phase::LateUpdate, ui_script_command_system);
+    // What a document says is open is what is open. It is settled before the
+    // frame's style resolves, so a popup that opened is laid out and drawn on
+    // the frame that opened it and a closed one leaves the flow at once.
+    app.add_exclusive_system(Phase::LateUpdate, ui_popup_state_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_load_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_restyle_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_style_resolution_system);
+    // Animations write over what the cascade settled and transitions write
+    // over what the animations produced, which is the order CSS states them
+    // in and the order they run in here.
+    app.add_exclusive_system(Phase::LateUpdate, ui_animation_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_transition_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_font_asset_sync_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_frame_context_system);
@@ -109,7 +205,18 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // then text shaping consumes those final shapes.
     app.add_exclusive_system(Phase::LateUpdate, ui_layout_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_text_shaping_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_input_system);
+    // Placement needs the boxes layout settled and everything that reads a box
+    // afterwards needs the placement, so the popup layer is put where it goes
+    // between the two: what semantics derives, what the platform is told, and
+    // what the snapshot publishes all describe a popup where it is drawn.
+    app.add_exclusive_system(Phase::LateUpdate, ui_popup_placement_system);
+    // Semantics reads the settled boxes, so it runs after layout and shaping,
+    // and the platform is told what they mean once they are current.
+    app.add_exclusive_system(Phase::LateUpdate, ui_semantics_system);
+    app.add_exclusive_system(Phase::LateUpdate, ui_accessibility_publish_system);
+    // Last of the frame's passes, so the boxes and values it publishes are the
+    // settled ones.
+    app.add_exclusive_system(Phase::LateUpdate, ui_script_snapshot_system);
     app.add_exclusive_system(Phase::PreRender, ui_frame_context_system);
     app.add_exclusive_system(Phase::PreRender, ui_paint_system);
     app.add_exclusive_system(Phase::PreRender, ui_gpu_upload_system);
@@ -119,41 +226,15 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         .get_resource_mut::<acacia_node::NodeComponentRegistry>()
     {
         crate::canvas_serde::register_ui_canvas_descriptor(registry);
+        crate::register_text_renderer_descriptor(registry);
     }
 
     // Register the three UI overlay constructors this package owns. Hosted in
     // acacia-ui-paint (which owns the concrete feature types) and called from the
     // shared build path so both UiPlugin variants register the same set.
-    acacia_ui_paint::register_authored_feature_constructors(
-        RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
-    );
+    install_authored_feature_constructors(&mut app.world);
 
-    if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-        insert_ui_overlay_feature(pipeline, overlay_target);
-    }
-}
-
-fn insert_ui_overlay_feature(pipeline: &mut RenderPipeline, overlay_target: &'static str) {
-    if pipeline.has_feature("acacia::ui_overlay") {
-        return;
-    }
-
-    let idx = pipeline
-        .feature_index("acacia::composite")
-        .map(|index| {
-            if overlay_target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-                index + 1
-            } else {
-                index
-            }
-        })
-        .or_else(|| {
-            pipeline
-                .feature_index("acacia::tonemap")
-                .map(|index| index + 1)
-        })
-        .unwrap_or(pipeline.feature_count());
-    pipeline.insert_feature(idx, Box::new(UiOverlayTargetFeature::new(overlay_target)));
+    insert_ui_features(&mut app.world, overlay_target);
 }
 
 #[cfg(test)]

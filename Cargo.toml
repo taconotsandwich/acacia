@@ -88,10 +88,12 @@ members = [
     "crates/acacia-dev-bundle",
     "crates/acacia-validation",
     "crates/acacia-benchmark-support",
+    "crates/acacia-ui-api",
     "crates/acacia-ui-style",
     "crates/acacia-ui-layout",
     "crates/acacia-ui-text",
     "crates/acacia-ui-core",
+    "crates/acacia-ui-compiler",
     "crates/acacia-ui-controls",
     "crates/acacia-ui-paint",
     "crates/acacia-ui",
@@ -119,6 +121,10 @@ members = [
     "crates/acacia-terrain",
     "crates/acacia-terrain-import",
     "crates/acacia-video",
+    "crates/acacia-video-fixtures",
+    "crates/acacia-video-vulkan",
+    "crates/acacia-video-ffmpeg",
+    "crates/acacia-video-videotoolbox",
     "crates/acacia-http",
     "crates/acacia-http-cdylib",
     "crates/acacia-net",
@@ -158,6 +164,7 @@ hashbrown = "=0.17.1"
 # fixed-seed builder and the default one stay interchangeable.
 foldhash = "=0.2.0"
 proptest = "=1.11.0"
+rustfft = "=6.4.1"
 xxhash-rust = { version = "=0.8.18", features = ["xxh3", "xxh64"] }
 linkme = "=0.3.37"
 bytemuck = { version = "=1.25.2", features = ["derive"] }
@@ -194,6 +201,12 @@ plist = "=1.10.0"
 cpal = "=0.18.1"
 lewton = "=0.10.2"
 hound = "=3.5.1"
+symphonia = { version = "=0.6.1", default-features = false }
+symphonia-bundle-mp3 = { version = "=0.6.1", default-features = false }
+# The Ogg reader lewton already resolves; the standalone Opus decoder demuxes
+# with the same version so the graph carries one copy of the crate.
+ogg = "=0.8.0"
+ropus = "=0.12.18"
 rtrb = "=0.3.5"
 crossbeam-channel = "=0.5.16"
 ctrlc = { version = "=3.5.2", features = ["termination"] }
@@ -234,6 +247,10 @@ taffy = { version = "=0.14.0", default-features = false, features = [
 ] }
 cosmic-text = "=0.19.0"
 unicode-segmentation = "=1.13.3"
+# The same UAX #14 implementation Cosmic Text breaks lines with, pinned to the
+# version it resolves to, so a tailoring computed here agrees with the breaker
+# it is computed for.
+unicode-linebreak = "=0.1.5"
 criterion = { version = "=0.8.2", features = ["html_reports"] }
 reqwest = { version = "=0.13.4", default-features = false, features = ["rustls"] }
 webpki-root-certs = "=1.0.9"
@@ -256,6 +273,11 @@ web-sys = "=0.3.104"
 cucumber = "=0.23.0"
 futures = "=0.3.33"
 
+# The released decoder strands one empty picture reference on both failed
+# output and picture teardown; keep the ownership repair local and locked.
+[patch.crates-io]
+re_rav1d = { path = "third_party/re_rav1d" }
+
 [profile.dev]
 debug = 1
 opt-level = 1
@@ -265,6 +287,8 @@ opt-level = 2
 
 # Hot-path crates: full optimization even in dev
 [profile.dev.package.acacia-ecs]
+opt-level = 3
+[profile.dev.package.acacia-audio]
 opt-level = 3
 [profile.dev.package.acacia-render]
 opt-level = 3

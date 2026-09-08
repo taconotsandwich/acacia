@@ -85,6 +85,7 @@ editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
     "dep:acacia-video",
+    "dep:acacia-video-ffmpeg",
     "acacia-import/acacia-video",
 ]
 editor-package-acacia-physics2d = ["acacia-import/acacia-physics2d"]
@@ -201,8 +202,13 @@ acacia-project = { path = "../acacia-project" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
+# The inspector previews whatever is in the project, including media no engine
+# backend plays. Editor-only, and no game reaches it.
+acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 quick-xml = "=0.41.0"
 dirs.workspace = true
 glam.workspace = true

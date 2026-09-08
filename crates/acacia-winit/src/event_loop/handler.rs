@@ -7,6 +7,9 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             // the one-time setup below has already run. Desktop never re-enters
             // here — `resumed` fires once at launch.
             self.ensure_surface_for(PRIMARY_WINDOW_ID);
+            let work = self.surface_work.entry(PRIMARY_WINDOW_ID).or_default();
+            work.suspended = false;
+            work.reconfigured();
             self.update_window_state(PRIMARY_WINDOW_ID, |state| {
                 state.focused = true;
                 state.resized = true;
@@ -78,6 +81,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         // the no-surface branch of `redraw` runs harmlessly until `resumed`
         // rebuilds it from the same window. Never delivered on desktop.
         self.surfaces.remove(&PRIMARY_WINDOW_ID);
+        self.surface_work
+            .entry(PRIMARY_WINDOW_ID)
+            .or_default()
+            .suspended = true;
         self.update_window_state(PRIMARY_WINDOW_ID, |state| state.focused = false);
     }
 
@@ -91,8 +98,18 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             return;
         };
 
+        // The platform adapter reads every window event before the application
+        // does: focus and geometry are facts it reports on too.
+        let native = self.windows.get(&id).cloned();
+        if let (Some(adapter), Some(native)) = (self.accessibility.get_mut(&id), native) {
+            adapter.process_event(&native, &event);
+        }
+
         match event {
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
+                let work = self.surface_work.entry(id).or_default();
+                work.minimized = false;
+                work.reconfigured();
                 #[cfg(target_arch = "wasm32")]
                 let (size, scale_factor) = {
                     let config = self.player_config();
@@ -139,6 +156,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::Resized(_) => {
+                self.surface_work.entry(id).or_default().minimized = true;
                 self.update_window_state(id, |ws| {
                     ws.minimized = true;
                     ws.resized = true;
@@ -178,6 +196,12 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     ws.minimized = false;
                     ws.resized = true;
                 });
+                if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
+                    if let Some(surface) = self.surfaces.get_mut(&id) {
+                        surface.resize(&gpu, size.width.max(1), size.height.max(1));
+                        self.surface_work.entry(id).or_default().reconfigured();
+                    }
+                }
                 self.push_window_event(
                     id,
                     WindowEventKind::Resized {
@@ -200,94 +224,100 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::Focused(focused) => {
+                tracing::trace!(target: "acacia_winit::frame", ?id, focused, "window focus");
                 self.update_window_state(id, |ws| {
                     ws.focused = focused;
                 });
                 self.push_window_event(id, WindowEventKind::Focused(focused));
+                self.apply_text_capture(id);
+            }
+
+            WindowEvent::Occluded(occluded) => {
+                self.surface_work.entry(id).or_default().occluded = occluded;
+                tracing::trace!(target: "acacia_winit::frame", ?id, occluded, "window occlusion");
             }
 
             WindowEvent::KeyboardInput { event, .. } => {
                 if event.state == ElementState::Pressed {
                     if let Some(text) = event.text.as_ref() {
-                        self.push_committed_text_input(id, text.as_str());
+                        self.push_committed_text(id, text.as_str());
                     }
                 }
                 if let PhysicalKey::Code(key_code) = event.physical_key {
                     let name = keycode_to_control_name(key_code);
                     if name != "Unknown" {
-                        let control_path = format!("Keyboard/{name}");
-                        let pressed = event.state == ElementState::Pressed;
                         self.push_window_event(
                             id,
                             WindowEventKind::KeyboardInput {
-                                control_path: control_path.clone(),
-                                pressed,
+                                control_path: format!("Keyboard/{name}"),
+                                pressed: event.state == ElementState::Pressed,
                             },
                         );
-                        if id == PRIMARY_WINDOW_ID {
-                            self.push_input(control_path, ActionValue::Bool(pressed));
-                        }
                         #[cfg(target_arch = "wasm32")]
                         self.request_web_redraw();
                     }
                 }
             }
 
-            WindowEvent::Ime(ime) => {
-                if id == PRIMARY_WINDOW_ID {
-                    match ime {
-                        Ime::Enabled if self.window_text_input_enabled(id) => {
-                            self.push_text_input_event(TextInputEvent::CompositionEnabled);
-                        }
-                        Ime::Preedit(text, selection) if self.window_text_input_enabled(id) => {
-                            self.push_text_input_event(TextInputEvent::Preedit { text, selection });
-                        }
-                        Ime::Commit(text) => {
-                            self.push_committed_text_input(id, &text);
-                        }
-                        Ime::Disabled => {
-                            self.push_text_input_event(TextInputEvent::CompositionDisabled);
-                        }
-                        Ime::Enabled | Ime::Preedit(_, _) => {}
-                    }
+            // Composition belongs to the window the platform reported it for.
+            // An end is never suppressed: it can only clear state, so a window
+            // whose capture was withdrawn mid-composition still hears it close.
+            WindowEvent::Ime(ime) => match ime {
+                Ime::Enabled if self.window_text_input_enabled(id) => {
+                    self.push_window_event(
+                        id,
+                        WindowEventKind::Text(WindowTextEvent::CompositionStarted),
+                    );
                 }
-            }
+                Ime::Preedit(text, selection) if self.window_text_input_enabled(id) => {
+                    self.push_window_event(
+                        id,
+                        WindowEventKind::Text(WindowTextEvent::CompositionUpdated {
+                            text,
+                            selection,
+                        }),
+                    );
+                }
+                Ime::Commit(text) => self.push_committed_text(id, &text),
+                Ime::Disabled => {
+                    self.push_window_event(
+                        id,
+                        WindowEventKind::Text(WindowTextEvent::CompositionEnded),
+                    );
+                }
+                Ime::Enabled | Ime::Preedit(_, _) => {}
+            },
 
             WindowEvent::MouseInput { button, state, .. } => {
-                let pressed = state == ElementState::Pressed;
-                let window_button = match button {
-                    WinitMouseButton::Left => WindowMouseButton::Left,
-                    WinitMouseButton::Right => WindowMouseButton::Right,
-                    WinitMouseButton::Middle => WindowMouseButton::Middle,
-                    _ => WindowMouseButton::Other,
-                };
                 self.push_window_event(
                     id,
-                    WindowEventKind::MouseInput {
-                        button: window_button,
-                        pressed,
+                    WindowEventKind::PointerButton {
+                        pointer: WindowPointerId::MOUSE,
+                        kind: WindowPointerKind::Mouse,
+                        button: match button {
+                            WinitMouseButton::Left => WindowMouseButton::Left,
+                            WinitMouseButton::Right => WindowMouseButton::Right,
+                            WinitMouseButton::Middle => WindowMouseButton::Middle,
+                            _ => WindowMouseButton::Other,
+                        },
+                        pressed: state == ElementState::Pressed,
                     },
                 );
-                if id == PRIMARY_WINDOW_ID {
-                    let name = match button {
-                        WinitMouseButton::Left => "LeftButton",
-                        WinitMouseButton::Right => "RightButton",
-                        WinitMouseButton::Middle => "MiddleButton",
-                        _ => return,
-                    };
-                    self.push_input(format!("Mouse/{name}"), ActionValue::Bool(pressed));
-                }
                 #[cfg(target_arch = "wasm32")]
                 self.request_web_redraw();
             }
 
             WindowEvent::CursorMoved { position, .. } => {
-                let x = position.x as f32;
-                let y = position.y as f32;
-                self.push_window_event(id, WindowEventKind::CursorMoved { x, y });
-                if id == PRIMARY_WINDOW_ID {
-                    self.push_input("Mouse/Position".to_string(), ActionValue::Vector2([x, y]));
-                }
+                self.push_window_event(
+                    id,
+                    WindowEventKind::PointerMoved {
+                        pointer: WindowPointerId::MOUSE,
+                        kind: WindowPointerKind::Mouse,
+                        x: position.x as f32,
+                        y: position.y as f32,
+                        pressure: None,
+                    },
+                );
                 #[cfg(target_arch = "wasm32")]
                 self.request_web_redraw();
             }
@@ -297,13 +327,15 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     winit::event::MouseScrollDelta::LineDelta(x, y) => (x, y),
                     winit::event::MouseScrollDelta::PixelDelta(pos) => (pos.x as f32, pos.y as f32),
                 };
-                self.push_window_event(id, WindowEventKind::MouseWheel { delta_x, delta_y });
-                if id == PRIMARY_WINDOW_ID {
-                    self.push_input(
-                        "Mouse/ScrollWheel".to_string(),
-                        ActionValue::Vector2([delta_x, delta_y]),
-                    );
-                }
+                self.push_window_event(
+                    id,
+                    WindowEventKind::PointerWheel {
+                        pointer: WindowPointerId::MOUSE,
+                        kind: WindowPointerKind::Mouse,
+                        delta_x,
+                        delta_y,
+                    },
+                );
                 #[cfg(target_arch = "wasm32")]
                 self.request_web_redraw();
             }
@@ -329,6 +361,12 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 emit_touch_control_events(slot, kind, position, pressure, |control_path, value| {
                     self.push_input(control_path.to_string(), value);
                 });
+                // The same contact is a pointer on this window: UI routing
+                // reads the window's own pointer set, where a finger keeps its
+                // identity instead of arriving as the mouse.
+                for event in touch_window_events(slot, kind, position, pressure) {
+                    self.push_window_event(id, event);
+                }
                 if kind.is_terminal() {
                     self.touch_slots[slot] = None;
                 }
@@ -349,6 +387,18 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AcaciaEvent) {
         match event {
             AcaciaEvent::Redraw => self.redraw(event_loop),
+            #[cfg(not(target_arch = "wasm32"))]
+            AcaciaEvent::SurfaceReady(id) => {
+                if let Some(work) = self.surface_work.get_mut(&id) {
+                    work.waiting = false;
+                    if work.runnable() {
+                        if let Some(window) = self.windows.get(&id) {
+                            window.request_redraw();
+                        }
+                    }
+                }
+            }
+            AcaciaEvent::Accessibility(event) => self.on_accessibility_event(event),
         }
     }
 
@@ -360,33 +410,50 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
 
         #[cfg(not(target_arch = "wasm32"))]
         {
-            if self.primary_window_minimized() {
-                _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
-                return;
+            // A hidden or pending primary surface must not stop simulation.
+            // Native redraw delivery is not guaranteed for minimized windows.
+            if self.native_frame_due() {
+                self.redraw(_event_loop);
             }
 
-            if let Some(target) = self.native_frame_interval() {
-                if let Some(last_frame_start) = self.last_frame_start {
-                    let elapsed = last_frame_start.elapsed();
-                    if elapsed < target {
-                        _event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
-                            Instant::now() + (target - elapsed),
-                        ));
-                        return;
+            for (id, work) in &self.surface_work {
+                if work.runnable() {
+                    if let Some(window) = self.windows.get(id) {
+                        window.request_redraw();
                     }
                 }
-                _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
-            } else {
-                _event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
             }
+            let demand = self.app.world.resource::<FrameDemand>();
+            let timed_work = demand.has_update_work()
+                || (demand.has_render_work()
+                    && self
+                        .surface_work
+                        .values()
+                        .any(|work| work.available() && !work.waiting));
+            let flow = if timed_work {
+                if let Some(target) = self.native_frame_interval() {
+                    winit::event_loop::ControlFlow::WaitUntil(
+                        self.last_frame_start.unwrap_or_else(Instant::now) + target,
+                    )
+                } else {
+                    winit::event_loop::ControlFlow::Poll
+                }
+            } else {
+                winit::event_loop::ControlFlow::Wait
+            };
+            _event_loop.set_control_flow(flow);
+            return;
         }
-        if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
-            window.request_redraw();
-        }
-        if self.has_render_work() {
-            for (id, window) in &self.windows {
-                if *id != PRIMARY_WINDOW_ID {
-                    window.request_redraw();
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
+                window.request_redraw();
+            }
+            if self.has_render_work() {
+                for (id, window) in &self.windows {
+                    if *id != PRIMARY_WINDOW_ID {
+                        window.request_redraw();
+                    }
                 }
             }
         }

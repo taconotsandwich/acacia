@@ -183,6 +183,10 @@ tracing = { workspace = true }
 
 [dev-dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["authoring"] }
+# Tests author UI documents the way a project does: markup compiled to the
+# bytes an import writes.
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-window = { path = "../acacia-window" }
 image = { workspace = true }

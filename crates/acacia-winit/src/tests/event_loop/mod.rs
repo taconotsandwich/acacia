@@ -2,6 +2,9 @@ use super::*;
 use acacia_app::{ApplicationSignal, ApplicationSignalCursor};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::{DeviceInfo, InputProvider};
+use acacia_input_core::raw::TextInputEvent;
+
+use super::input::{touch_pointer_id, touch_window_events};
 
 #[test]
 fn frame_work_maps_to_independent_schedule_execution() {
@@ -576,4 +579,57 @@ fn prepare_app_queues_input_only_for_a_registered_consumer() {
         .world
         .get_resource::<CursorState>()
         .is_some());
+}
+
+#[test]
+fn a_touch_contact_is_its_own_window_pointer() {
+    // Slot 0 is contact one: the mouse keeps identity zero, so a finger never
+    // arrives as the cursor.
+    assert_eq!(touch_pointer_id(0), acacia_window::WindowPointerId(1));
+    assert_ne!(
+        touch_pointer_id(0),
+        acacia_window::WindowPointerId::MOUSE,
+        "a contact must never take the mouse identity"
+    );
+
+    let began = touch_window_events(1, TouchKind::Began, [12.0, 34.0], Some(0.5));
+    assert_eq!(
+        began,
+        vec![
+            acacia_window::WindowEventKind::PointerMoved {
+                pointer: acacia_window::WindowPointerId(2),
+                kind: acacia_window::WindowPointerKind::Touch,
+                x: 12.0,
+                y: 34.0,
+                pressure: Some(0.5),
+            },
+            acacia_window::WindowEventKind::PointerButton {
+                pointer: acacia_window::WindowPointerId(2),
+                kind: acacia_window::WindowPointerKind::Touch,
+                button: acacia_window::WindowMouseButton::Left,
+                pressed: true,
+            },
+        ]
+    );
+
+    // A move only relocates the contact; the press it already reported stands.
+    assert_eq!(
+        touch_window_events(1, TouchKind::Moved, [13.0, 35.0], None).len(),
+        1
+    );
+
+    // Ending reports the last position and releases; a cancel only releases,
+    // because a canceled contact's location says nothing.
+    let ended = touch_window_events(1, TouchKind::Ended, [13.0, 35.0], Some(0.25));
+    assert_eq!(ended.len(), 2);
+    let canceled = touch_window_events(1, TouchKind::Canceled, [13.0, 35.0], Some(0.25));
+    assert_eq!(
+        canceled,
+        vec![acacia_window::WindowEventKind::PointerButton {
+            pointer: acacia_window::WindowPointerId(2),
+            kind: acacia_window::WindowPointerKind::Touch,
+            button: acacia_window::WindowMouseButton::Left,
+            pressed: false,
+        }]
+    );
 }

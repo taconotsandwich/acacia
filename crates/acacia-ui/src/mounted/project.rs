@@ -1,0 +1,480 @@
+//! Projecting a collection's records through an item template.
+//!
+//! The engine owns the recycling. A record is projected through one copy of
+//! the template, a copy is kept by the record that holds it for as long as the
+//! record is there, and a copy a record left behind is taken again by the next
+//! record that needs one rather than being torn down. Copies are appended to
+//! the instance's own tree. A surviving key keeps its identity; releasing a
+//! copy advances its generation before another record can occupy it.
+//!
+//! Nothing here decides whether a change is allowed. A projection runs after a
+//! write was accepted, and it runs in the same call, so there is no interval in
+//! which a collection holds records the tree is not showing.
+
+use std::sync::Arc;
+
+use crate::mounted::compiled::{UiItemBinding, UiItemTemplate, UiTextSlot};
+use acacia_ui_api::UiCollectionId;
+use acacia_ui_core::{CompiledBindingTarget, CompiledItemSource};
+use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree, VisualOrder};
+
+use super::collection::{ProjectedItem, UiCollectionRecord, UiProjection};
+use super::{MountedDom, MountedNode, MountedUiInstance, UiSelectionKey};
+use crate::presentation::binding::drive;
+use crate::presentation::UiBindingValue;
+
+/// Geometry already measured by the source world of a presentation snapshot.
+pub(crate) struct ProjectionGeometry {
+    pub(crate) viewport: [f32; 2],
+    pub(crate) gap: f32,
+    pub(crate) origin: f32,
+}
+use crate::systems::inline_layout::build_inline_layout_state;
+
+impl MountedUiInstance {
+    /// The writable text slot of `element`, whether it is a node the document
+    /// holds or one a projection made.
+    ///
+    /// A projected element's slot is its template's, moved onto the copy: the
+    /// copy is the template's tree with every index shifted by where the copy
+    /// starts, so the slot moves the same way.
+    pub(crate) fn text_slot_of(&self, element: u32) -> Option<UiTextSlot> {
+        if let Some(slot) = self.text_slot(element) {
+            return Some(slot);
+        }
+        let (view, item) = self.projected_item(element)?;
+        let template = self.item_template(self.collection_views[view].template)?;
+        let root = self.collections.projection(view)?.items[item].root;
+        let slot = template.text_slot(element - root)?;
+        Some(UiTextSlot {
+            element,
+            text: slot.text.map(|text| text + root),
+        })
+    }
+
+    /// Which view's copy `node` belongs to, and which copy of it, or `None`
+    /// when `node` is a node the document holds.
+    pub(crate) fn projected_item(&self, node: u32) -> Option<(usize, usize)> {
+        if (node as usize) < self.authored_children.len() {
+            return None;
+        }
+        for view in 0..self.collection_views.len() {
+            let Some(projection) = self.collections.projection(view) else {
+                continue;
+            };
+            if let Some(item) = projection
+                .mounted
+                .iter()
+                .map(|(_, item)| *item)
+                .find(|&item| projection.items[item].holds(node))
+            {
+                return Some((view, item));
+            }
+        }
+        None
+    }
+
+    /// Project what the collection `collection` now holds into every view of
+    /// it, reporting whether anything the canvas shows changed.
+    pub(crate) fn project_collection(&mut self, collection: UiCollectionId) -> bool {
+        let views = Arc::clone(&self.collection_views);
+        let templates = Arc::clone(&self.item_templates);
+        let records = views
+            .iter()
+            .any(|view| view.collection == collection)
+            .then(|| {
+                self.collections
+                    .get(collection)
+                    .map(|state| state.records.clone())
+                    .unwrap_or_default()
+            });
+        let Some(records) = records else {
+            return false;
+        };
+        let topology_changes = views
+            .iter()
+            .enumerate()
+            .filter(|(_, view)| view.collection == collection)
+            .any(|(index, _)| {
+                self.collections
+                    .projection(index)
+                    .is_some_and(|projection| {
+                        projection
+                            .mounted
+                            .iter()
+                            .map(|(key, _)| key)
+                            .ne(records.iter().map(|record| &record.key))
+                    })
+            });
+        if topology_changes && self.pending_scroll_anchors.is_none() {
+            self.pending_scroll_anchors = Some(crate::systems::scroll::anchor::capture(self));
+        }
+        let mut moved = false;
+        let mut wrote = false;
+        for (index, view) in views.iter().enumerate() {
+            if view.collection != collection {
+                continue;
+            }
+            let Some(template) = templates.get(view.template as usize) else {
+                continue;
+            };
+            let (attached, driven) =
+                self.project_view(index, view.element, template, &records, None);
+            moved |= attached;
+            wrote |= driven;
+        }
+        if moved {
+            self.rebuild_layout_scaffold();
+        }
+        moved || wrote
+    }
+
+    /// Project `records` into the view at `index`, reporting whether the tree
+    /// changed shape and whether any binding wrote.
+    pub(crate) fn project_view(
+        &mut self,
+        index: usize,
+        element: u32,
+        template: &UiItemTemplate,
+        records: &[UiCollectionRecord],
+        geometry: Option<ProjectionGeometry>,
+    ) -> (bool, bool) {
+        self.remember_collection_focus();
+        let Some(slot) = self.collections.projection_mut(index) else {
+            return (false, false);
+        };
+        let mut projection = std::mem::take(slot);
+        if projection
+            .selection_anchor
+            .as_ref()
+            .is_some_and(|key| !records.iter().any(|record| &record.key == key))
+        {
+            projection.selection_anchor = None;
+        }
+        let tree = self.view().node(element).tag == "tree-view";
+        let branches: Vec<_> = records
+            .iter()
+            .filter_map(|record| record.parent.clone())
+            .collect();
+        projection.expanded.retain(|key| {
+            records.iter().any(|record| &record.key == key) && branches.contains(key)
+        });
+        let logical = if tree {
+            super::tree::order(records, &projection.expanded)
+        } else {
+            super::table::order(records, projection.sort)
+        };
+        let source = records;
+        let records: Vec<_> = logical
+            .iter()
+            .map(|&(index, _)| records[index].clone())
+            .collect();
+        let previous_offsets = projection.rows.offsets.clone();
+        let indices = if let Some(layout) = self.collection_views[index].layout {
+            let node = &self.nodes[element as usize];
+            let viewport = node
+                .taffy_node
+                .map(|id| {
+                    let layout = self.layout_tree.layout(id);
+                    [layout.width, layout.height]
+                })
+                .unwrap_or([0.0, 0.0]);
+            let gap = match node.computed_style.row_gap {
+                acacia_ui_style::LengthPercentage::Px(px) => px.max(0.0),
+                acacia_ui_style::LengthPercentage::Percent(value) => {
+                    (value * viewport[1] / 100.0).max(0.0)
+                }
+            };
+            let origin = self
+                .tables
+                .iter()
+                .find(|table| table.view == element)
+                .and_then(|table| self.nodes[table.header as usize].taffy_node)
+                .map(|header| self.layout_tree.layout(header).height + gap)
+                .unwrap_or(0.0);
+            let (viewport, gap, origin) = geometry
+                .map(|value| (value.viewport, value.gap, value.origin))
+                .unwrap_or((viewport, gap, origin));
+            let offset = projection.rows.sync(
+                &records,
+                source,
+                layout,
+                gap,
+                origin,
+                node.scroll_offset[1],
+                viewport,
+            );
+            self.nodes[element as usize].scroll_offset[1] = offset;
+            self.nodes[element as usize].virtual_extent = Some(projection.rows.total());
+            projection.rows.indices.clone()
+        } else {
+            (0..records.len()).collect()
+        };
+        let visible: Vec<_> = indices
+            .iter()
+            .map(|&index| records[index].clone())
+            .collect();
+        let geometry_changed = previous_offsets != projection.rows.offsets;
+        if geometry_changed {
+            self.nodes[element as usize].mark(DirtyFlags::LAYOUT_DIRTY);
+        }
+        let records = visible.as_slice();
+        let reassigned = projection
+            .mounted
+            .iter()
+            .map(|(key, _)| key)
+            .ne(records.iter().map(|record| &record.key));
+        self.assign(&mut projection, template, records);
+        for ((_, item), &index) in projection.mounted.iter().zip(&indices) {
+            let node = &mut self.nodes[projection.items[*item].root as usize];
+            node.item_depth = tree.then_some(logical[index].1);
+            node.item_expanded = node
+                .item_key
+                .as_ref()
+                .filter(|key| tree && branches.contains(key))
+                .map(|key| projection.expanded.contains(key));
+        }
+        let moved = self.attach(element, &projection) || reassigned;
+        if let Some(slot) = self.collections.projection_mut(index) {
+            *slot = projection;
+        }
+        self.refresh_collection_selection(element);
+        self.restore_collection_focus(index);
+        let wrote = self.write_items(index, template, records, &indices);
+        (moved, wrote || geometry_changed)
+    }
+
+    /// Decide which copy each record is projected through.
+    ///
+    /// A record that already had one keeps it, whatever it moved past; a copy
+    /// whose record is gone is freed before any is taken, so a record removed
+    /// and one inserted in the same write reuse the one copy between them.
+    fn assign(
+        &mut self,
+        projection: &mut UiProjection,
+        template: &UiItemTemplate,
+        records: &[UiCollectionRecord],
+    ) {
+        let mut taken: Vec<Option<usize>> = records
+            .iter()
+            .map(|record| projection.item_of(&record.key))
+            .collect();
+        let mut held = vec![false; projection.items.len()];
+        for item in taken.iter().flatten() {
+            held[*item] = true;
+        }
+        for (_, item) in &projection.mounted {
+            if !held[*item] {
+                self.release_item(&mut projection.items[*item]);
+                projection.free.push(*item);
+            }
+        }
+        for entry in taken.iter_mut() {
+            if entry.is_some() {
+                continue;
+            }
+            let item = match projection.free.pop() {
+                Some(item) => {
+                    let copy = &projection.items[item];
+                    for node in copy.root..copy.root + copy.length {
+                        self.nodes[node as usize].visible = true;
+                    }
+                    item
+                }
+                None => {
+                    projection.items.push(self.materialize(template));
+                    projection.items.len() - 1
+                }
+            };
+            let copy = &projection.items[item];
+            for node in copy.root..copy.root + copy.length {
+                if crate::systems::controls::select::is_select(self.view(), node) {
+                    crate::systems::controls::select::initialize_one(self, node);
+                }
+            }
+            *entry = Some(item);
+        }
+        projection.mounted = records
+            .iter()
+            .zip(taken)
+            .filter_map(|(record, item)| Some((record.key.clone(), item?)))
+            .collect();
+        for (key, item) in &projection.mounted {
+            self.nodes[projection.items[*item].root as usize].item_key = Some(key.clone());
+        }
+    }
+
+    /// Append one copy of `template` to this instance's tree.
+    ///
+    /// The copy is the template's own tree with every index shifted to where
+    /// it landed. Its root has no parent until the view takes it, which is
+    /// also what a freed copy goes back to.
+    fn materialize(&mut self, template: &UiItemTemplate) -> ProjectedItem {
+        let base = self.dom.nodes.len() as u32;
+        for node in &template.dom.nodes {
+            let mut copy = node.clone();
+            copy.parent = copy.parent.map(|parent| parent + base);
+            for child in &mut copy.children {
+                *child += base;
+            }
+            self.dom.nodes.push(copy);
+            self.nodes.push(MountedNode::new());
+        }
+        self.reserve_slots(self.dom.nodes.len());
+        ProjectedItem {
+            generation: self.generation,
+            root: base + template.dom.root,
+            length: template.dom.nodes.len() as u32,
+            bound: vec![None; template.bindings.len()],
+        }
+    }
+
+    /// Make the view's children be what it was authored with followed by the
+    /// projected copies in record order, reporting whether that changed.
+    fn attach(&mut self, element: u32, projection: &UiProjection) -> bool {
+        let mut children = self.authored_children[element as usize].clone();
+        for (_, item) in &projection.mounted {
+            children.push(projection.items[*item].root);
+        }
+        if self.dom.nodes[element as usize].children == children {
+            return false;
+        }
+        for item in &projection.free {
+            let root = projection.items[*item].root;
+            self.dom.nodes[root as usize].parent = None;
+        }
+        for &child in &children {
+            self.dom.nodes[child as usize].parent = Some(element);
+        }
+        self.dom.nodes[element as usize].children = children;
+        true
+    }
+
+    /// Drive every binding of every projected copy, reporting whether any of
+    /// them changed what its element shows.
+    fn write_items(
+        &mut self,
+        view: usize,
+        template: &UiItemTemplate,
+        records: &[UiCollectionRecord],
+        indices: &[usize],
+    ) -> bool {
+        let mut wrote = false;
+        for (position, record) in records.iter().enumerate() {
+            let projection = self
+                .collections
+                .projection(view)
+                .expect("compiled collection view");
+            let Some(item) = projection.mounted.get(position).map(|(_, item)| *item) else {
+                continue;
+            };
+            let root = projection.items[item].root;
+            for (index, binding) in template.bindings.iter().enumerate() {
+                let Some(value) = item_value(binding, record, indices[position]) else {
+                    continue;
+                };
+                let previous = self
+                    .collections
+                    .projection(view)
+                    .expect("compiled collection view")
+                    .items[item]
+                    .bound[index]
+                    .clone();
+                if previous.as_ref() == Some(&value) {
+                    continue;
+                }
+                wrote |= drive(
+                    self,
+                    root + binding.element,
+                    binding.target,
+                    &value,
+                    previous.as_ref(),
+                );
+                self.collections
+                    .projection_mut(view)
+                    .expect("compiled collection view")
+                    .items[item]
+                    .bound[index] = Some(value);
+            }
+        }
+        wrote
+    }
+
+    /// Rebuild the layout scaffold for the tree this instance now holds.
+    ///
+    /// Layout nodes and the anonymous contexts around them are built once from
+    /// a tree's shape, so a projection that changed that shape rebuilds them
+    /// rather than patching them. Everything derived from the old scaffold --
+    /// derived boxes, the visual order, the shaping and geometry caches --
+    /// goes with it, and every node is left to be resolved, laid out and
+    /// painted again.
+    pub(crate) fn rebuild_layout_scaffold(&mut self) {
+        for index in 0..self.collection_views.len() {
+            if let Some(projection) = self.collections.projection_mut(index) {
+                projection.rows.spacer = None;
+            }
+        }
+        self.generated.clear();
+        self.layout_tree = LayoutTree::new();
+        for index in 0..self.nodes.len() {
+            let style = computed_to_taffy(&self.nodes[index].computed_style);
+            let node = self.layout_tree.add_node(style, index as u32);
+            self.nodes[index].taffy_node = Some(node);
+        }
+        let root = self.dom.root;
+        if let Some(node) = self.nodes[root as usize].taffy_node {
+            self.layout_tree.set_root(node);
+        }
+        self.visual_order = VisualOrder::default();
+        self.inline_layout = build_inline_layout_state(
+            MountedDom {
+                dom: &self.dom,
+                nodes: &self.nodes,
+                visual_order: &self.visual_order,
+                popups: &self.popups,
+                text_fields: &self.text_fields,
+            },
+            &mut self.layout_tree,
+        );
+        self.measure_cache.clear();
+        self.shaped_text.clear();
+        self.shaped_text_keys.clear();
+        self.shaped_text_atlas_keys.clear();
+        self.geometry_cache.clear();
+        for node in &mut self.nodes {
+            node.dirty = DirtyFlags::all();
+        }
+    }
+}
+
+/// What one binding of one projected copy carries for `record`.
+///
+/// A field is the value the record holds under it. A key and an index are
+/// facts of the projection rather than of the record, and each is spelled the
+/// way the target it drives reads it -- the compiler already refused every
+/// other pairing.
+fn item_value(
+    binding: &UiItemBinding,
+    record: &UiCollectionRecord,
+    position: usize,
+) -> Option<UiBindingValue> {
+    match binding.source {
+        CompiledItemSource::Field(field) => record.field(field).cloned(),
+        CompiledItemSource::Key => Some(match binding.target {
+            CompiledBindingTarget::SelectedKey => UiBindingValue::CollectionKey(record.key.clone()),
+            _ => UiBindingValue::Text(key_text(&record.key)),
+        }),
+        CompiledItemSource::Index => Some(match binding.target {
+            CompiledBindingTarget::SelectedIndex => UiBindingValue::Integer(position as i64),
+            _ => UiBindingValue::Text(position.to_string()),
+        }),
+    }
+}
+
+/// How a key reads as text.
+fn key_text(key: &UiSelectionKey) -> String {
+    match key {
+        UiSelectionKey::Integer(number) => number.to_string(),
+        UiSelectionKey::Text(text) => text.clone(),
+    }
+}

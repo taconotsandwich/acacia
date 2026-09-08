@@ -1,0 +1,351 @@
+//! What compilation rejects, and where.
+
+use std::fmt;
+
+use acacia_ui_core::compiled::CompiledUiDocumentError;
+use acacia_ui_style::CssDiagnostic;
+
+use crate::source::UiSourceRange;
+
+/// One reason a document does not compile.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UiCompileError {
+    /// The authored lines the problem covers: the element it is about, from
+    /// its opening tag through its closing one, so a reader is pointed at the
+    /// whole of what was rejected rather than at where it started.
+    pub range: UiSourceRange,
+    /// What is wrong.
+    pub kind: UiCompileErrorKind,
+}
+
+impl UiCompileError {
+    /// A problem on `line` alone.
+    pub fn at(line: u32, kind: UiCompileErrorKind) -> Self {
+        Self::over(UiSourceRange::line(line), kind)
+    }
+
+    /// A problem covering `range`.
+    pub fn over(range: UiSourceRange, kind: UiCompileErrorKind) -> Self {
+        Self { range, kind }
+    }
+
+    /// The first authored line the problem is on, or zero when it belongs to
+    /// the document as a whole.
+    pub fn line(&self) -> u32 {
+        self.range.start
+    }
+}
+
+impl fmt::Display for UiCompileError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.range.is_document() {
+            return write!(f, "{}", self.kind);
+        }
+        write!(f, "{}: {}", self.range, self.kind)
+    }
+}
+
+/// Every way an authored document can be wrong.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum UiCompileErrorKind {
+    #[error("virtual collection requires one positive finite row height or estimate, and nonnegative integer overscan")]
+    InvalidListLayout,
+    #[error("invalid table: {reason}")]
+    InvalidTable { reason: String },
+    #[error("no selected package declares the element <{tag}>")]
+    UnknownElement { tag: String },
+    #[error("invalid select options: {reason}")]
+    InvalidSelectOptions { reason: String },
+    #[error("invalid <{tag}>: {reason}")]
+    InvalidPanel { tag: String, reason: String },
+    #[error("data-acacia-id is empty")]
+    EmptyLocalId,
+    #[error(
+        "data-acacia-id '{value}' is not an identity: \
+         start with a letter, then letters, digits, '-' or '_'"
+    )]
+    InvalidLocalId { value: String },
+    #[error("data-acacia-id '{value}' is declared twice")]
+    DuplicateLocalId { value: String },
+    #[error("{attribute} names no binding")]
+    EmptyBindingName { attribute: String },
+    #[error("{attribute} binding name '{value}' contains whitespace")]
+    InvalidBindingName { attribute: String, value: String },
+    #[error("{attribute} needs a writable text slot: <{tag}> holds mixed content")]
+    TextSlotRequired { attribute: String, tag: String },
+    #[error("{attribute} is declared twice on one element")]
+    DuplicateBinding { attribute: String },
+    #[error("<{tag}> has nothing for {attribute} to drive")]
+    UnbindableTarget { attribute: String, tag: String },
+    #[error("{attribute} needs an element with selection-mode=\"{mode}\"")]
+    SelectionModeRequired {
+        attribute: String,
+        mode: &'static str,
+    },
+    #[error("the binding '{name}' carries {carries}: it cannot also be bound to {bound}")]
+    ConflictingBindingKind {
+        name: String,
+        carries: &'static str,
+        bound: &'static str,
+    },
+    #[error("the binding names '{name}' and '{other}' cannot be told apart")]
+    BindingNameCollision { name: String, other: String },
+    #[error("<{tag}> needs a {attribute}")]
+    MissingComponentName { tag: String, attribute: String },
+    #[error(
+        "{attribute} '{value}' is not an identity: \
+         start with a letter, then letters, digits, '-' or '_'"
+    )]
+    InvalidComponentName { attribute: String, value: String },
+    #[error("the component '{name}' is declared twice")]
+    DuplicateComponent { name: String },
+    #[error("no component named '{name}' is declared")]
+    UnknownComponent { name: String },
+    #[error("the component '{name}' uses itself")]
+    RecursiveComponent { name: String },
+    #[error("<ui-param> is only read inside a <ui-component>")]
+    ParamOutsideComponent,
+    #[error("<ui-param> holds content: close it with </ui-param>, it is not a void element")]
+    ParamHoldsContent,
+    #[error("the parameter '{name}' is declared twice")]
+    DuplicateComponentParam { name: String },
+    #[error(
+        "'{value}' is not a parameter name: start with a letter, then letters, \
+         digits or '_'; a parameter has no '-' because $name ends where its name does"
+    )]
+    InvalidComponentParamName { value: String },
+    #[error("'{name}' is not a parameter of this component")]
+    UnknownComponentParam { name: String },
+    #[error("the parameter '{name}' has no type '{value}'; write one of: {available}")]
+    UnknownComponentParamType {
+        name: String,
+        value: String,
+        available: &'static str,
+    },
+    #[error("'{name}' is not a parameter of the component '{component}'")]
+    UnknownComponentArgument { component: String, name: String },
+    #[error("the component '{component}' has no default for '{name}'")]
+    MissingComponentArgument { component: String, name: String },
+    #[error("'{name}' takes a {expected}, not '{value}'")]
+    InvalidComponentArgument {
+        name: String,
+        expected: &'static str,
+        value: String,
+    },
+    #[error("{} is declared twice by the component '{component}'", slot(.name))]
+    DuplicateSlot {
+        component: String,
+        name: Option<String>,
+    },
+    #[error("<ui-slot> is only read inside a <ui-component>")]
+    SlotOutsideComponent,
+    #[error("<ui-fill> is only read directly inside a <ui-use>")]
+    FillOutsideInstance,
+    #[error("{} is filled twice", slot(.name))]
+    DuplicateFill { name: Option<String> },
+    #[error("the component '{component}' declares no {}", slot(.name))]
+    UnknownSlot {
+        component: String,
+        name: Option<String>,
+    },
+    #[error("the item template '{name}' is declared twice")]
+    DuplicateItemTemplate { name: String },
+    #[error("the item template '{name}' holds no element: a record is projected as one")]
+    EmptyItemTemplate { name: String },
+    #[error("the item template '{name}' holds {count} elements: a record is projected as one")]
+    ItemTemplateHoldsMany { name: String, count: usize },
+    #[error("no item template named '{name}' is declared")]
+    UnknownItemTemplate { name: String },
+    #[error("data-items needs a data-item-template naming what one record looks like")]
+    MissingItemTemplate,
+    #[error("data-item-template needs a data-items naming the collection it repeats")]
+    MissingItems,
+    #[error(
+        "data-items '{value}' is not an identity: \
+             start with a letter, then letters, digits, '-' or '_'"
+    )]
+    InvalidCollectionName { value: String },
+    #[error("the collection names '{name}' and '{other}' cannot be told apart")]
+    CollectionNameCollision { name: String, other: String },
+    #[error("a collection is not projected inside an item template")]
+    CollectionInsideTemplate,
+    #[error("the item template '{name}' needs data-item-key=\"$key\" on its root")]
+    MissingItemKey { name: String },
+    #[error("data-item-key is written '$key', not '{value}'")]
+    InvalidItemKey { value: String },
+    #[error("data-item-key is only read on the root of a <ui-template>")]
+    ItemKeyOutsideTemplate,
+    #[error("{attribute} reads '{value}', which only an item template holds")]
+    ItemReferenceOutsideTemplate { attribute: String, value: String },
+    #[error(
+        "{attribute} names the binding '{value}': inside an item template, write \
+             $item.<field>, $key or $index"
+    )]
+    BindingNameInsideTemplate { attribute: String, value: String },
+    #[error("{attribute} reads '{value}': write $item.<field>, $key or $index")]
+    UnknownItemReference { attribute: String, value: String },
+    #[error("{attribute} reads no field: write $item.<field>")]
+    EmptyItemField { attribute: String },
+    #[error(
+        "{attribute} reads the field '{value}', which is not a name: \
+             start with a letter, then letters, digits, '-' or '_'"
+    )]
+    InvalidItemField { attribute: String, value: String },
+    #[error("the field '{name}' carries {carries}: it cannot also be read as {bound}")]
+    ConflictingItemFieldKind {
+        name: String,
+        carries: &'static str,
+        bound: &'static str,
+    },
+    #[error("the field names '{name}' and '{other}' cannot be told apart")]
+    ItemFieldNameCollision { name: String, other: String },
+    #[error("{attribute} carries {carries}, which '{value}' does not hold")]
+    UnreadableItemSource {
+        attribute: String,
+        value: String,
+        carries: &'static str,
+    },
+    #[error("dropped CSS: {diagnostic}")]
+    DroppedCss { diagnostic: CssDiagnostic },
+    #[error("{0}")]
+    InvalidDocument(CompiledUiDocumentError),
+}
+
+impl UiCompileErrorKind {
+    /// The value compilation refused, when one was written.
+    ///
+    /// The message already says it, but a reader that means to put the value
+    /// back in front of the author -- a field to correct, a name to rename --
+    /// needs the value itself rather than the sentence it appears in.
+    pub fn rejected_value(&self) -> Option<&str> {
+        match self {
+            Self::UnknownElement { tag } | Self::UnbindableTarget { tag, .. } => Some(tag),
+            Self::InvalidLocalId { value }
+            | Self::DuplicateLocalId { value }
+            | Self::InvalidBindingName { value, .. }
+            | Self::InvalidComponentName { value, .. }
+            | Self::InvalidComponentParamName { value }
+            | Self::UnknownComponentParamType { value, .. }
+            | Self::InvalidComponentArgument { value, .. } => Some(value),
+            Self::DuplicateComponent { name }
+            | Self::UnknownComponent { name }
+            | Self::RecursiveComponent { name }
+            | Self::DuplicateComponentParam { name }
+            | Self::UnknownComponentParam { name }
+            | Self::UnknownComponentArgument { name, .. }
+            | Self::MissingComponentArgument { name, .. }
+            | Self::BindingNameCollision { name, .. }
+            | Self::ConflictingBindingKind { name, .. }
+            | Self::DuplicateItemTemplate { name }
+            | Self::EmptyItemTemplate { name }
+            | Self::ItemTemplateHoldsMany { name, .. }
+            | Self::UnknownItemTemplate { name }
+            | Self::MissingItemKey { name }
+            | Self::CollectionNameCollision { name, .. }
+            | Self::ConflictingItemFieldKind { name, .. }
+            | Self::ItemFieldNameCollision { name, .. } => Some(name),
+            Self::InvalidCollectionName { value }
+            | Self::InvalidItemKey { value }
+            | Self::ItemReferenceOutsideTemplate { value, .. }
+            | Self::BindingNameInsideTemplate { value, .. }
+            | Self::UnknownItemReference { value, .. }
+            | Self::InvalidItemField { value, .. }
+            | Self::UnreadableItemSource { value, .. } => Some(value),
+            Self::DuplicateSlot { name, .. }
+            | Self::DuplicateFill { name }
+            | Self::UnknownSlot { name, .. } => name.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// What would have been accepted in place of the rejected value.
+    ///
+    /// Stated as the authored words themselves -- a type name, a mode, the
+    /// list of what a parameter may be -- so a reader can offer them as
+    /// choices without reading the message back.
+    pub fn expected(&self) -> Option<&str> {
+        match self {
+            Self::SelectionModeRequired { mode, .. } => Some(mode),
+            Self::UnknownComponentParamType { available, .. } => Some(available),
+            Self::InvalidComponentArgument { expected, .. } => Some(expected),
+            Self::ConflictingBindingKind { carries, .. }
+            | Self::ConflictingItemFieldKind { carries, .. }
+            | Self::UnreadableItemSource { carries, .. } => Some(carries),
+            _ => None,
+        }
+    }
+
+    /// The authored attribute the problem is about, when one names it.
+    pub fn attribute(&self) -> Option<&str> {
+        match self {
+            Self::EmptyBindingName { attribute }
+            | Self::InvalidBindingName { attribute, .. }
+            | Self::TextSlotRequired { attribute, .. }
+            | Self::DuplicateBinding { attribute }
+            | Self::UnbindableTarget { attribute, .. }
+            | Self::SelectionModeRequired { attribute, .. }
+            | Self::MissingComponentName { attribute, .. }
+            | Self::InvalidComponentName { attribute, .. }
+            | Self::ItemReferenceOutsideTemplate { attribute, .. }
+            | Self::BindingNameInsideTemplate { attribute, .. }
+            | Self::UnknownItemReference { attribute, .. }
+            | Self::EmptyItemField { attribute }
+            | Self::InvalidItemField { attribute, .. }
+            | Self::UnreadableItemSource { attribute, .. } => Some(attribute),
+            Self::EmptyLocalId | Self::InvalidLocalId { .. } | Self::DuplicateLocalId { .. } => {
+                Some(crate::compile::LOCAL_ID_ATTRIBUTE)
+            }
+            _ => None,
+        }
+    }
+}
+
+/// How a slot is named in a message.
+fn slot(name: &Option<String>) -> String {
+    match name {
+        Some(name) => format!("the slot '{name}'"),
+        None => "the default slot".to_owned(),
+    }
+}
+
+/// Everything wrong with one document.
+///
+/// Compilation reports every problem it finds rather than the first, so an
+/// author fixes a document in one pass.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UiCompileErrors {
+    document: String,
+    errors: Vec<UiCompileError>,
+}
+
+impl UiCompileErrors {
+    /// The errors found in `document`.
+    pub fn new(document: impl Into<String>, errors: Vec<UiCompileError>) -> Self {
+        Self {
+            document: document.into(),
+            errors,
+        }
+    }
+
+    /// The document these errors belong to.
+    pub fn document(&self) -> &str {
+        &self.document
+    }
+
+    /// Every error, in the order they were found.
+    pub fn errors(&self) -> &[UiCompileError] {
+        &self.errors
+    }
+}
+
+impl fmt::Display for UiCompileErrors {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {} error(s)", self.document, self.errors.len())?;
+        for error in &self.errors {
+            write!(f, "\n  {error}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for UiCompileErrors {}

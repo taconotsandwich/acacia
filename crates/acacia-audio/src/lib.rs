@@ -3,7 +3,9 @@ pub mod clock;
 pub mod command;
 pub mod components;
 pub mod config;
+pub mod dsp;
 pub mod error;
+pub mod event;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 pub mod mixer;
@@ -11,9 +13,11 @@ pub mod mixer;
 pub mod node_descriptors;
 pub mod output;
 pub mod plugin;
+mod resample;
 pub mod spatial;
 pub mod state;
 pub mod stream;
+mod transport;
 pub mod voice;
 
 use serde::{Deserialize, Serialize};
@@ -23,11 +27,24 @@ use std::fmt;
 #[path = "tests/test_allocation/mod.rs"]
 mod test_allocation;
 
+#[cfg(all(
+    test,
+    not(target_arch = "wasm32"),
+    feature = "opus",
+    feature = "flac",
+    feature = "wav"
+))]
+#[path = "tests/codec_reference.rs"]
+mod codec_reference;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct VoiceId(pub u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BusId(pub u32);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct VcaId(pub u32);
 
 impl fmt::Display for VoiceId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -42,15 +59,28 @@ impl fmt::Display for BusId {
 }
 
 pub use clip::{AudioClip, AudioClipData, AudioClipLoadType, AudioCodec};
-pub use clock::DspClock;
-pub use command::{AudioCommand, SpatialParams};
+pub use clock::{BeatClock, DspClock, Quantization};
+pub use command::{AudioCommand, SpatialParams, VoiceStart};
 pub use components::{
     AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,
     AudioSourceSettings,
 };
+pub use config::SendTap;
 pub use config::{AudioConfig, BusConfig};
+pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam};
 pub use error::AudioError;
-pub use mixer::{ActiveVoice, AudioMixerState, Bus};
+pub use event::{
+    blend, ActiveSnapshot, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice,
+    Automation, AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, EffectParamMix,
+    EventInstance, EventState, Instrument, Marker, ParameterDefinition, ParameterFlags,
+    ParameterKind, Region, SelectionMode, SnapshotData, StealingMode, Timeline,
+};
+pub use mixer::control::Sidechain;
+pub use mixer::control::{BusInfo, EffectSlot, VcaInfo};
+pub use mixer::meter::BusMeterSnapshot;
+#[cfg(test)]
+use mixer::MixerEngine;
+pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, RenderLimits};
 #[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{
     register_audio_listener2d_descriptor, register_audio_source2d_descriptor,
@@ -59,23 +89,47 @@ pub use node_descriptors::{
 pub use node_descriptors::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
-pub use output::{audio_has_error, AudioOutputStream};
+pub use output::{
+    audio_has_error, probe_default_audio_output_device, AudioOutputStream,
+    AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
+};
 pub use plugin::{refresh_audio_mixer_state, stop_active_audio_voices, AudioPlugin};
 pub use spatial::{
-    attenuation::AttenuationModel,
+    attenuation::{Attenuation, AttenuationModel},
     doppler::doppler_pitch,
     panning::{compute_pan_angle, constant_power_pan},
     ListenerState,
 };
-pub use state::{AudioClock, AudioSourceDomain, AudioSourceKey, AudioState};
+pub use state::{
+    AudioClock, AudioSourceDomain, AudioSourceKey, AudioState, Placement, PlayOptions,
+};
 pub use stream::decoder::AudioDecoder;
 pub use voice::{
-    fade::FadeState,
+    fade::{Fade, FadeShape},
     pool::VoicePool,
     scoring::{compute_voice_score, VirtualVoice},
     source::{VoiceSource, VoiceState},
+    stream::{
+        streaming_voice, streaming_voice_with_latency, StreamingVoiceConsumer,
+        StreamingVoiceCursor, StreamingVoiceProducer, STREAMING_VOICE_LATENCY_MS,
+    },
 };
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
+
+pub use spatial::{cone::DirectionalCone, hrtf::Spatializer, occlusion::OcclusionParams};
+pub use voice::monitor::{PlaybackState, VoiceMarker, VoiceMonitor, VoiceStatus};
+
+#[cfg(test)]
+use voice::fade::FadeState;
+
+#[cfg(test)]
+#[path = "../tests/integration/main.rs"]
+mod integration;
+
+#[cfg(feature = "test-support")]
+pub mod testing {
+    pub use crate::mixer::state::MixerEngine;
+}

@@ -1,0 +1,259 @@
+use super::bus::Bus;
+use super::limits::RenderLimits;
+use super::topology::GraphLayout;
+use crate::config::{db_to_linear, AudioConfig, SendTap};
+use crate::dsp::chain::EffectChain;
+use crate::voice::fade::FadeState;
+use crate::{AudioError, BusId};
+
+#[derive(Debug)]
+pub struct Vca {
+    pub name: String,
+    pub volume: f32,
+    pub(crate) fade: FadeState,
+    gains: Box<[f32]>,
+}
+
+#[derive(Debug)]
+pub struct BusGraph {
+    pub buses: Box<[Bus]>,
+    pub vcas: Box<[Vca]>,
+    pub(crate) layout: GraphLayout,
+    default_layout: GraphLayout,
+    defaults: Box<[f32]>,
+    vca_defaults: Box<[f32]>,
+    effect_configs: Box<[Vec<crate::dsp::DspEffectConfig>]>,
+    pub(crate) limits: RenderLimits,
+    pub(crate) sample_rate: u32,
+}
+
+impl BusGraph {
+    pub fn from_config(config: &AudioConfig, limits: &RenderLimits) -> Result<Self, AudioError> {
+        let limits = limits.normalized();
+        let layout = GraphLayout::from_config(config)?;
+        let mut buses = Vec::with_capacity(layout.routes.len());
+        for (index, route) in layout.routes.iter().enumerate() {
+            let (name, volume_db, effects) = if index == 0 {
+                (
+                    "Master",
+                    config.master.volume_db,
+                    config.master.effects.as_slice(),
+                )
+            } else {
+                let bus = &config.buses[index - 1];
+                (bus.name.as_str(), bus.volume_db, bus.effects.as_slice())
+            };
+            let mut bus = Bus::new(
+                route.id,
+                name.into(),
+                route.parent.map(|p| layout.routes[p as usize].id),
+                limits.sample_capacity(),
+            );
+            bus.volume = db_to_linear(volume_db);
+            bus.fade = FadeState::new_instant(bus.volume);
+            bus.effects = EffectChain::from_config(effects, limits, config.sample_rate);
+            bus.children = layout
+                .routes
+                .iter()
+                .filter(|r| r.parent == Some(index as u16))
+                .map(|r| r.id)
+                .collect();
+            buses.push(bus);
+        }
+        let vcas: Vec<Vca> = config
+            .vcas
+            .iter()
+            .map(|vca| {
+                let volume = db_to_linear(vca.volume_db);
+                Vca {
+                    name: vca.name.clone(),
+                    volume,
+                    fade: FadeState::new_instant(volume),
+                    gains: vec![volume; limits.max_frames].into_boxed_slice(),
+                }
+            })
+            .collect();
+        Ok(Self {
+            effect_configs: std::iter::once(config.master.effects.clone())
+                .chain(config.buses.iter().map(|bus| bus.effects.clone()))
+                .collect(),
+            limits,
+            sample_rate: config.sample_rate,
+            defaults: buses.iter().map(|bus| bus.volume).collect(),
+            vca_defaults: vcas.iter().map(|vca| vca.volume).collect(),
+            default_layout: layout.clone(),
+            layout,
+            buses: buses.into_boxed_slice(),
+            vcas: vcas.into_boxed_slice(),
+        })
+    }
+
+    pub(crate) fn prepare(&mut self, limits: RenderLimits, sample_rate: u32) {
+        if limits != self.limits || sample_rate != self.sample_rate {
+            for (bus, config) in self.buses.iter_mut().zip(&self.effect_configs) {
+                bus.effects = EffectChain::from_config(config, limits, sample_rate);
+            }
+            self.limits = limits;
+            self.sample_rate = sample_rate;
+        }
+        for bus in &mut self.buses {
+            bus.mix_buffer.resize(limits.sample_capacity(), 0.0);
+        }
+        for vca in &mut self.vcas {
+            vca.gains = vec![vca.volume; limits.max_frames].into_boxed_slice();
+        }
+    }
+
+    pub fn find_bus_mut(&mut self, id: BusId) -> Option<&mut Bus> {
+        self.layout.index(id).map(|index| &mut self.buses[index])
+    }
+
+    pub(crate) fn paused(&self, id: BusId) -> bool {
+        let mut index = self.layout.index(id).unwrap_or(0);
+        loop {
+            if self.buses[index].paused {
+                return true;
+            }
+            let Some(parent) = self.layout.routes[index].parent else {
+                return false;
+            };
+            index = parent as usize;
+        }
+    }
+
+    pub(crate) fn process(&mut self, frames: usize, channels: usize, rate: u32, start_sample: u64) {
+        let samples = frames * channels;
+        for vca in &mut self.vcas {
+            for gain in &mut vca.gains[..frames] {
+                *gain = vca.fade.advance();
+            }
+        }
+        for position in 0..self.buses.len() {
+            let index = self.layout.order[position] as usize;
+            let route = self.layout.routes[index];
+            let paused = self.paused(route.id);
+            if paused {
+                self.buses[index].mix_buffer[..samples].fill(0.0);
+                self.buses[index].meter.update(
+                    &self.buses[index].mix_buffer[..samples],
+                    channels,
+                    rate,
+                );
+                continue;
+            }
+            let duck = route.sidechain.map(|duck| {
+                let key = self
+                    .layout
+                    .index(duck.key_bus)
+                    .expect("validated sidechain key");
+                let meter = self.buses[key].meter.read();
+                let rms = meter.rms_level();
+                let over = (20.0 * rms.max(1e-10).log10() - duck.threshold_db).max(0.0);
+                (10.0_f32.powf(-over * (1.0 - 1.0 / duck.ratio) / 20.0), duck)
+            });
+            {
+                let bus = &mut self.buses[index];
+                bus.effects
+                    .process(&mut bus.mix_buffer[..samples], frames, channels, rate);
+            }
+            self.route_sends(index, samples, SendTap::PreFader);
+            {
+                let bus = &mut self.buses[index];
+                let (duck_target, coefficient) = duck.map_or((1.0, 0.0), |(target, duck)| {
+                    let time = if target < bus.duck_gain {
+                        duck.attack_ms
+                    } else {
+                        duck.release_ms
+                    };
+                    (target, crate::dsp::smoothing_coefficient(time, rate))
+                });
+                for (frame_index, frame) in bus.mix_buffer[..samples]
+                    .chunks_exact_mut(channels)
+                    .enumerate()
+                {
+                    bus.duck_gain = duck_target + coefficient * (bus.duck_gain - duck_target);
+                    let vca_gain = route
+                        .vca
+                        .map_or(1.0, |vca| self.vcas[vca as usize].gains[frame_index]);
+                    let gain = bus.fade.advance()
+                        * bus
+                            .snapshot
+                            .gain_at(start_sample.saturating_add(frame_index as u64))
+                        * vca_gain
+                        * bus.duck_gain
+                        * if bus.muted { 0.0 } else { 1.0 };
+                    for sample in frame {
+                        *sample *= gain;
+                        if !sample.is_finite() {
+                            *sample = 0.0;
+                        }
+                    }
+                }
+                bus.meter.update(&bus.mix_buffer[..samples], channels, rate);
+            }
+            self.route_sends(index, samples, SendTap::PostFader);
+            if let Some(parent) = route.parent {
+                add_bus(&mut self.buses, index, parent as usize, samples, 1.0);
+            }
+        }
+    }
+
+    fn route_sends(&mut self, source: usize, samples: usize, tap: SendTap) {
+        for send in self.layout.sends.iter().flatten() {
+            if send.source as usize == source && send.tap == tap && send.level > 0.0 {
+                add_bus(
+                    &mut self.buses,
+                    source,
+                    send.target as usize,
+                    samples,
+                    send.level,
+                );
+            }
+        }
+    }
+
+    pub(crate) fn reset(&mut self) {
+        self.layout
+            .routes
+            .copy_from_slice(&self.default_layout.routes);
+        self.layout
+            .sends
+            .copy_from_slice(&self.default_layout.sends);
+        self.layout.order = self.default_layout.order;
+        for (bus, volume) in self.buses.iter_mut().zip(&self.defaults) {
+            bus.volume = *volume;
+            bus.fade = FadeState::new_instant(*volume);
+            bus.snapshot = Default::default();
+            bus.muted = false;
+            bus.paused = false;
+            bus.duck_gain = 1.0;
+            bus.effects.reset();
+            bus.effects.bypass.fill(false);
+            bus.meter.reset();
+            bus.clear_buffer();
+        }
+        for (vca, volume) in self.vcas.iter_mut().zip(&self.vca_defaults) {
+            vca.volume = *volume;
+            vca.fade = FadeState::new_instant(*volume);
+        }
+    }
+}
+
+fn add_bus(buses: &mut [Bus], source: usize, target: usize, samples: usize, gain: f32) {
+    let (source, target) = if source < target {
+        let (left, right) = buses.split_at_mut(target);
+        (&left[source].mix_buffer, &mut right[0].mix_buffer)
+    } else if source > target {
+        let (left, right) = buses.split_at_mut(source);
+        (&right[0].mix_buffer, &mut left[target].mix_buffer)
+    } else {
+        return;
+    };
+    for (target, source) in target[..samples].iter_mut().zip(&source[..samples]) {
+        *target += source * gain;
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/mixer/graph.rs"]
+mod tests;

@@ -1,0 +1,171 @@
+use super::{definition, Harness};
+use crate::ffi::{acacia_audio_event_get_marker_name, acacia_audio_poll_notices};
+use crate::{AudioEventId, AudioEvents, AudioNotice, Instrument, Marker, Quantization};
+use acacia_ecs::World;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::FfiAudioNotice;
+use std::sync::Arc;
+
+fn finished_world(release: bool) -> (World, AudioEventId) {
+    let mut h = Harness::new(32);
+    h.clip("tone", 48_000);
+    let mut definition = definition(Instrument::Single {
+        clip: "tone".into(),
+    });
+    definition.timeline.markers = vec![
+        Marker {
+            name: "開頭".into(),
+            position_seconds: 0.0,
+        },
+        Marker {
+            name: "middle".into(),
+            position_seconds: 0.5,
+        },
+    ];
+    let id = h.events.create(Arc::new(definition)).unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    h.render(96_000);
+    h.tick();
+    if release {
+        h.events.release(id).unwrap();
+    }
+    let mut world = World::new();
+    world.insert_resource(h.events);
+    world.insert_resource(h.beat);
+    (world, id)
+}
+
+fn empty() -> FfiAudioNotice {
+    FfiAudioNotice {
+        kind: 0,
+        instance: 0,
+        index: 0,
+        bar: 0,
+        beat: 0.0,
+        dsp_sample: 0,
+        sample_rate: 0,
+        position: 0.0,
+    }
+}
+
+#[test]
+fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rust_events() {
+    let (mut world, id) = finished_world(false);
+    set_world_ptr(&mut world);
+    assert_eq!(std::mem::size_of::<FfiAudioNotice>(), 40);
+    assert_eq!(std::mem::offset_of!(FfiAudioNotice, dsp_sample), 24);
+    let mut all = Vec::new();
+    unsafe {
+        assert_eq!(acacia_audio_poll_notices(std::ptr::null_mut(), 1), -1);
+        assert_eq!(acacia_audio_poll_notices(std::ptr::null_mut(), 0), 0);
+        let mut batch = [empty(); 2];
+        loop {
+            let count = acacia_audio_poll_notices(batch.as_mut_ptr(), 2);
+            assert!((0..=2).contains(&count));
+            if count == 0 {
+                break;
+            }
+            all.extend_from_slice(&batch[..count as usize]);
+        }
+        let length = acacia_audio_event_get_marker_name(id.0, 0, std::ptr::null_mut(), 0);
+        assert_eq!(length, 6);
+        let mut short = [0x7f; 2];
+        assert_eq!(
+            acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), 2),
+            length
+        );
+        assert_eq!(short, [0x7f; 2]);
+        let mut name = [0; 6];
+        assert_eq!(
+            acacia_audio_event_get_marker_name(id.0, 0, name.as_mut_ptr(), 6),
+            length
+        );
+        assert_eq!(std::str::from_utf8(&name).unwrap(), "開頭");
+    }
+    clear_world_ptr();
+    let rust: Vec<_> = world
+        .resource_mut::<AudioEvents>()
+        .drain_notices()
+        .collect();
+    assert_eq!(all.len(), rust.len());
+    assert!(all
+        .iter()
+        .any(|notice| notice.kind == 0 && notice.position == 0.5 && notice.dsp_sample == 24_000));
+    assert!(all.iter().any(|notice| notice.kind == 1));
+    assert!(all.iter().any(|notice| notice.kind == 2));
+    for (native, rust) in all.iter().zip(rust) {
+        assert_eq!(native.sample_rate, 48_000);
+        match rust {
+            AudioNotice::Marker {
+                event,
+                marker,
+                dsp_sample,
+            } => {
+                assert_eq!(
+                    (
+                        native.kind,
+                        native.instance,
+                        native.index,
+                        native.dsp_sample
+                    ),
+                    (0, event.0, marker, dsp_sample)
+                );
+            }
+            AudioNotice::Beat {
+                beat,
+                bar,
+                beat_in_bar,
+                dsp_sample,
+            } => {
+                assert_eq!(
+                    (
+                        native.kind,
+                        native.beat,
+                        native.bar,
+                        native.index,
+                        native.dsp_sample
+                    ),
+                    (1, beat, bar, u32::from(beat_in_bar), dsp_sample)
+                );
+            }
+            AudioNotice::Bar { bar, dsp_sample } => assert_eq!(
+                (native.kind, native.bar, native.dsp_sample),
+                (2, bar, dsp_sample)
+            ),
+            AudioNotice::EventStopped { event } => assert_eq!(
+                (native.kind, native.instance, native.index),
+                (4, event.0, 0)
+            ),
+            AudioNotice::ProgrammerRequest { .. } => {
+                panic!("single clip emitted a programmer request")
+            }
+        }
+    }
+    assert!(world
+        .resource_mut::<AudioEvents>()
+        .poll_managed_notice()
+        .is_none());
+}
+
+#[test]
+fn released_events_discard_undelivered_managed_markers_and_mark_the_terminal_notice() {
+    let (mut world, id) = finished_world(true);
+    set_world_ptr(&mut world);
+    let mut output = [empty(); 32];
+    let count = unsafe { acacia_audio_poll_notices(output.as_mut_ptr(), 32) };
+    clear_world_ptr();
+    assert!(world
+        .resource_mut::<AudioEvents>()
+        .drain_notices()
+        .any(|notice| matches!(notice, AudioNotice::Marker { .. })));
+    let notices = &output[..count as usize];
+    assert!(notices.iter().all(|notice| notice.kind != 0));
+    assert!(notices
+        .iter()
+        .any(|notice| notice.kind == 4 && notice.instance == id.0 && notice.index == 1));
+    assert_eq!(
+        unsafe { acacia_audio_poll_notices(output.as_mut_ptr(), 32) },
+        0
+    );
+}

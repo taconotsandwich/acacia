@@ -341,7 +341,9 @@ type_name = "acacia.node.nodeasset"
         project.to_string_lossy().to_string(),
     )
     .expect("build import request");
-    let result = importer.execute(&request).expect("import wall.fbx");
+    let result = importer
+        .execute(&request, &mut ())
+        .expect("import wall.fbx");
     assert!(
         result
             .outputs

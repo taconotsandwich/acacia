@@ -271,7 +271,6 @@ pub fn run_build_scripts_blocking(
         .arg("-o")
         .arg(&output_dir)
         .arg("-p:UseSharedCompilation=false")
-        .arg("-p:GenerateRuntimeConfigurationFiles=true")
         .arg(msbuild_property_arg(
             "AcaciaEnginePackageDefines",
             &package_defines,
@@ -299,10 +298,9 @@ pub fn run_build_scripts_blocking(
         )));
     }
 
-    let runtime_config = output_dir.join(format!(
-        "{}.runtimeconfig.json",
-        scaffold::csproj_assembly_name(&csproj)
-    ));
+    let entry_assembly = scaffold::csproj_assembly_name(&csproj);
+    acacia_scripting_build::retain_coreclr_runtime_config(&output_dir, Some(&entry_assembly))?;
+    let runtime_config = output_dir.join(format!("{entry_assembly}.runtimeconfig.json"));
     dotnet
         .write_hostfxr_marker(&runtime_config)
         .map_err(|error| EditorProjectError::DotnetUnavailable(error.to_string()))?;

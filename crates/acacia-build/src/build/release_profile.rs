@@ -72,6 +72,7 @@ pub(super) fn cargo_uses_host_default_layout(
 /// `core` refuse to compile. It still needs `build_std` because `core` has to
 /// be rebuilt for the strategy to take effect.
 const IMMEDIATE_ABORT_RUSTFLAGS: [&str; 2] = ["-Zunstable-options", "-Cpanic=immediate-abort"];
+const WEB_WORKLET_RUSTFLAG: &str = "-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base";
 
 /// Cargo build-std flags and Rust toolchain override requested by
 /// `[build.release]`. Immediate-abort panics are not among them: they travel
@@ -132,40 +133,52 @@ fn release_encoded_rustflags(
 
 /// Apply the project's release rustflags to a cargo invocation.
 ///
-/// A target-specific `CARGO_TARGET_<TRIPLE>_RUSTFLAGS` replaces the global
-/// flags rather than merging with them, so when the cross toolchain wiring has
-/// already set one for this target, the flags are appended there too.
+/// Cargo prioritizes global encoded or plain rustflags over target-specific
+/// rustflags rather than merging them. A worklet build moves the winning
+/// globals into the WASM target value before adding atomics, keeping the flags
+/// target-only without discarding inherited configuration.
 pub(super) fn apply_release_rustflags(
     release: &BuildReleaseSection,
     target: &ResolvedBuildTarget,
+    audio_web_worklet: bool,
     command: &mut Command,
 ) {
+    let inherited_encoded = resolved_command_env(command, "CARGO_ENCODED_RUSTFLAGS");
+    let inherited_plain = resolved_command_env(command, "RUSTFLAGS");
     let encoded = release_encoded_rustflags(
         release,
-        std::env::var("CARGO_ENCODED_RUSTFLAGS").ok().as_deref(),
-        std::env::var("RUSTFLAGS").ok().as_deref(),
+        inherited_encoded.as_deref(),
+        inherited_plain.as_deref(),
     );
+    let web_worklet_target = audio_web_worklet && target.platform == TargetPlatform::Web;
 
-    if let Some(encoded) = encoded.as_deref() {
+    if web_worklet_target {
+        apply_worklet_cflags(&target.triple, command);
+        command.env_remove("CARGO_ENCODED_RUSTFLAGS");
+        command.env_remove("RUSTFLAGS");
+    } else if let Some(encoded) = encoded.as_deref() {
         command.env("CARGO_ENCODED_RUSTFLAGS", encoded);
         command.env_remove("RUSTFLAGS");
     }
 
     let target_key = target_rustflags_key(&target.triple);
-    let configured_target_value = command
-        .get_envs()
-        .find(|(key, _)| *key == OsStr::new(target_key.as_str()))
-        .map(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()));
-    let target_value = match configured_target_value {
-        Some(value) => value,
-        None => std::env::var(&target_key).ok(),
-    };
+    let target_value = resolved_command_env(command, &target_key);
     let mut appended_flags = Vec::new();
     if target.platform == TargetPlatform::Bare {
-        appended_flags.push("-C link-arg=-znostart-stop-gc");
+        appended_flags.push("-C link-arg=-znostart-stop-gc".to_string());
+    }
+    if web_worklet_target {
+        let inherited_global = match inherited_encoded.as_deref() {
+            Some(flags) => Some(flags.replace('\x1f', " ")),
+            None => inherited_plain,
+        };
+        if let Some(flags) = inherited_global.filter(|flags| !flags.is_empty()) {
+            appended_flags.push(flags);
+        }
+        appended_flags.push(WEB_WORKLET_RUSTFLAG.to_string());
     }
     if encoded.is_some() && (target_value.is_some() || !appended_flags.is_empty()) {
-        appended_flags.extend(IMMEDIATE_ABORT_RUSTFLAGS);
+        appended_flags.extend(IMMEDIATE_ABORT_RUSTFLAGS.map(|flag| flag.to_string()));
     }
     if !appended_flags.is_empty() {
         let appended_flags = appended_flags.join(" ");
@@ -176,6 +189,20 @@ pub(super) fn apply_release_rustflags(
     }
 }
 
+fn apply_worklet_cflags(target_triple: &str, command: &mut Command) {
+    // C dependencies share the worklet's linear memory too. cc merges global
+    // and target flags, so append only to its highest-priority target key.
+    for variable in ["CFLAGS", "CXXFLAGS"] {
+        let key = format!("{variable}_{target_triple}");
+        let mut flags = resolved_command_env(command, &key).unwrap_or_default();
+        if !flags.is_empty() {
+            flags.push(' ');
+        }
+        flags.push_str("-matomics -mbulk-memory");
+        command.env(key, flags);
+    }
+}
+
 fn target_rustflags_key(target_triple: &str) -> String {
     format!(
         "CARGO_TARGET_{}_RUSTFLAGS",
@@ -183,15 +210,27 @@ fn target_rustflags_key(target_triple: &str) -> String {
     )
 }
 
+fn resolved_command_env(command: &Command, key: &str) -> Option<String> {
+    match command
+        .get_envs()
+        .find(|(name, _)| *name == OsStr::new(key))
+    {
+        Some((_, value)) => value.map(|value| value.to_string_lossy().into_owned()),
+        None => std::env::var(key).ok(),
+    }
+}
+
 /// Reject release build-std configurations that cannot produce the requested
 /// runtime before any cargo build is started.
 pub(super) fn validate_release_build_config(
     release: &BuildReleaseSection,
+    audio_web_worklet: bool,
     host_kind: BuildHostKind,
     host_profile_name: &str,
 ) -> Result<(), CliError> {
     validate_release_build_config_with_probe(
         release,
+        audio_web_worklet,
         host_kind,
         host_profile_name,
         rustc_accepts_unstable_flags,
@@ -200,6 +239,7 @@ pub(super) fn validate_release_build_config(
 
 fn validate_release_build_config_with_probe<F>(
     release: &BuildReleaseSection,
+    audio_web_worklet: bool,
     host_kind: BuildHostKind,
     host_profile_name: &str,
     probe: F,
@@ -211,6 +251,9 @@ where
         return Err(CliError::Other(format!(
             "host profile '{host_profile_name}' is no-std and requires [build.release] panic = \"abort\" (or leaving panic unset); no_std hosts cannot unwind"
         )));
+    }
+    if audio_web_worklet && (!release.build_std || release.toolchain.is_none()) {
+        return Err(web_worklet_build_config_error(None));
     }
     if (release.panic_immediate_abort || release.optimize_for_size) && !release.build_std {
         return Err(CliError::Other(
@@ -232,9 +275,20 @@ where
 
     match probe(release.toolchain.as_deref()) {
         Ok(true) => Ok(()),
+        Ok(false) if audio_web_worklet => Err(web_worklet_build_config_error(None)),
+        Err(error) if audio_web_worklet => Err(web_worklet_build_config_error(Some(&error))),
         Ok(false) => Err(build_std_toolchain_error(release, None)),
         Err(error) => Err(build_std_toolchain_error(release, Some(&error))),
     }
+}
+
+fn web_worklet_build_config_error(probe_error: Option<&std::io::Error>) -> CliError {
+    let probe_detail = probe_error
+        .map(|error| format!(" The `rustc -Z help` probe failed to run: {error}."))
+        .unwrap_or_default();
+    CliError::Other(format!(
+        "`audio_web_worklet = true` requires both `build_std = true` and `toolchain = \"nightly\"` in `[build.release]`; configure both settings for the Web AudioWorklet build.{probe_detail}"
+    ))
 }
 
 fn rustc_accepts_unstable_flags(toolchain: Option<&str>) -> std::io::Result<bool> {

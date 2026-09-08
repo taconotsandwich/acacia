@@ -1,0 +1,223 @@
+//! The authored source tree: what the markup says, and nothing else.
+//!
+//! This is the only HTML parse in the engine. It produces authored facts -
+//! tags, attributes, text, and the line each came from - with no runtime state
+//! attached, so the same tree serves compilation, diagnostics, and the editor.
+
+mod sink;
+
+use std::fmt;
+
+use crate::source::sink::parse_source;
+
+/// One authored document, as written.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UiSourceDocument {
+    nodes: Vec<UiSourceNode>,
+    root: u32,
+}
+
+impl UiSourceDocument {
+    /// Every node, in document order.
+    pub fn nodes(&self) -> &[UiSourceNode] {
+        &self.nodes
+    }
+
+    /// The node at `index`.
+    pub fn node(&self, index: u32) -> Option<&UiSourceNode> {
+        self.nodes.get(index as usize)
+    }
+
+    /// The document element the parser produced.
+    pub fn root(&self) -> u32 {
+        self.root
+    }
+
+    /// The `<body>` element, or the document element when the markup has none.
+    pub fn body(&self) -> u32 {
+        self.element_by_tag("body").unwrap_or(self.root)
+    }
+
+    /// The first element with tag `tag`, in document order.
+    pub fn element_by_tag(&self, tag: &str) -> Option<u32> {
+        self.nodes
+            .iter()
+            .position(|node| node.element().is_some_and(|element| element.tag == tag))
+            .map(|index| index as u32)
+    }
+
+    /// Every element with tag `tag`, in document order.
+    pub fn elements_by_tag<'a>(&'a self, tag: &'a str) -> impl Iterator<Item = u32> + 'a {
+        self.nodes
+            .iter()
+            .enumerate()
+            .filter(move |(_, node)| node.element().is_some_and(|element| element.tag == tag))
+            .map(|(index, _)| index as u32)
+    }
+
+    /// The text children of `index`, concatenated, or `None` when the element
+    /// has none.
+    pub fn direct_text(&self, index: u32) -> Option<String> {
+        let node = self.node(index)?;
+        let mut text = String::new();
+        for child in &node.children {
+            if let Some(run) = self.node(*child).and_then(UiSourceNode::text) {
+                text.push_str(run);
+            }
+        }
+        (!text.is_empty()).then_some(text)
+    }
+
+    /// The `href` of every `<link rel="stylesheet">`, in document order.
+    pub fn stylesheet_links(&self) -> Vec<&str> {
+        self.elements_by_tag("link")
+            .filter(|index| {
+                self.attribute(*index, "rel")
+                    .is_some_and(|rel| rel.eq_ignore_ascii_case("stylesheet"))
+            })
+            .filter_map(|index| self.attribute(index, "href"))
+            .map(str::trim)
+            .filter(|href| !href.is_empty())
+            .collect()
+    }
+
+    /// The value of `name` on the element at `index`.
+    pub fn attribute(&self, index: u32, name: &str) -> Option<&str> {
+        self.node(index)?.element()?.attribute(name)
+    }
+
+    /// The authored lines the node at `index` covers.
+    pub fn range(&self, index: u32) -> Option<UiSourceRange> {
+        self.node(index).map(UiSourceNode::range)
+    }
+}
+
+/// The authored lines something covers, counting from one.
+///
+/// A range is the source a reader is being pointed at: one line for a void
+/// element or a run of text written on one, and from where an element opens
+/// through the last line of what it holds otherwise. Line zero is the document
+/// as a whole, which is what a problem with no place in the markup is reported
+/// against.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct UiSourceRange {
+    /// The first line covered.
+    pub start: u32,
+    /// The last line covered, never before `start`.
+    pub end: u32,
+}
+
+impl UiSourceRange {
+    /// The range covering `line` alone.
+    pub const fn line(line: u32) -> Self {
+        Self {
+            start: line,
+            end: line,
+        }
+    }
+
+    /// The range from `start` through `end`, or `start` alone when the two
+    /// arrive out of order.
+    pub const fn new(start: u32, end: u32) -> Self {
+        Self {
+            start,
+            end: if end > start { end } else { start },
+        }
+    }
+
+    /// Whether this range covers one line.
+    pub const fn is_single_line(self) -> bool {
+        self.start == self.end
+    }
+
+    /// Whether this range names a place in the markup at all.
+    pub const fn is_document(self) -> bool {
+        self.start == 0
+    }
+}
+
+impl fmt::Display for UiSourceRange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_single_line() {
+            return write!(f, "line {}", self.start);
+        }
+        write!(f, "lines {}-{}", self.start, self.end)
+    }
+}
+
+/// One node of an authored document.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UiSourceNode {
+    /// The node's parent, or `None` for the document element.
+    pub parent: Option<u32>,
+    /// The node's children, in source order.
+    pub children: Vec<u32>,
+    /// The source line the node was authored on, counting from one.
+    pub line: u32,
+    /// The last source line the node covers: the last line of what it holds,
+    /// or `line` again for a void element and a run of text written on one.
+    pub end_line: u32,
+    /// What the author wrote.
+    pub kind: UiSourceNodeKind,
+}
+
+impl UiSourceNode {
+    /// The authored lines this node covers.
+    pub fn range(&self) -> UiSourceRange {
+        UiSourceRange::new(self.line, self.end_line)
+    }
+
+    /// This node's element, or `None` when it is text.
+    pub fn element(&self) -> Option<&UiSourceElement> {
+        match &self.kind {
+            UiSourceNodeKind::Element(element) => Some(element),
+            UiSourceNodeKind::Text(_) => None,
+        }
+    }
+
+    /// This node's text, or `None` when it is an element.
+    pub fn text(&self) -> Option<&str> {
+        match &self.kind {
+            UiSourceNodeKind::Text(text) => Some(text),
+            UiSourceNodeKind::Element(_) => None,
+        }
+    }
+}
+
+/// The two things an author writes.
+#[derive(Clone, Debug, PartialEq)]
+pub enum UiSourceNodeKind {
+    /// An element with its attributes.
+    Element(UiSourceElement),
+    /// A run of text.
+    Text(String),
+}
+
+/// One authored element.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UiSourceElement {
+    /// The tag name, lowercased by the HTML parser.
+    pub tag: String,
+    /// The authored attributes, in source order.
+    pub attributes: Vec<(String, String)>,
+}
+
+impl UiSourceElement {
+    /// The value of the attribute named `name`.
+    pub fn attribute(&self, name: &str) -> Option<&str> {
+        self.attributes
+            .iter()
+            .find(|(attribute, _)| attribute == name)
+            .map(|(_, value)| value.as_str())
+    }
+}
+
+/// Parse `markup` into its authored source tree.
+pub fn parse_ui_source(markup: &str) -> UiSourceDocument {
+    let (nodes, root) = parse_source(markup);
+    UiSourceDocument { nodes, root }
+}
+
+#[cfg(test)]
+#[path = "tests/source/mod.rs"]
+mod tests;

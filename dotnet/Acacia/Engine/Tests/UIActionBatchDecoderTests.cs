@@ -1,0 +1,228 @@
+using System.Buffers.Binary;
+using System.Numerics;
+using System.Text;
+using Acacia.Engine.UI;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// The managed decoder reads the engine's own ActionBatch wire message. These
+/// build messages byte by byte from the ABI manifest's layout, so the managed
+/// side cannot drift from the engine without a test naming the field that moved.
+/// </summary>
+public class UIActionBatchDecoderTests
+{
+    private const int HeaderBytes = 32;
+    private const int BatchBytes = 56;
+    private const int EventBytes = 168;
+    private const int ArenaStart = HeaderBytes + BatchBytes;
+
+    [Fact]
+    public void ActionBatchesDecodeTheEventsTheyCarry()
+    {
+        byte[] text = Encoding.UTF8.GetBytes("hello");
+        byte[] moved = ActionRecord(4, 9, UiActionKind.PointerMove, UiActionPayloadKind.Pointer, data =>
+        {
+            WriteU64(data, 0, 1);
+            WriteF32(data, 20, 12.5f);
+            WriteF32(data, 24, 20.25f);
+            WriteF32(data, 28, 2.5f);
+            WriteF32(data, 32, -1.0f);
+            WriteF32(data, 36, 1.0f);
+        });
+        byte[] changed = ActionRecord(4, 10, UiActionKind.TextChanged, UiActionPayloadKind.Text, data =>
+        {
+            WriteU32(data, 0, (uint)(ArenaStart + (2 * EventBytes)));
+            WriteU32(data, 4, (uint)text.Length);
+        });
+        byte[] message = Message(9, 11, new[] { moved, changed }, text);
+
+        UiActionBatch batch = UiActionBatch.Decode(message);
+
+        Assert.Null(batch.Error);
+        Assert.Equal(new UiActionCursor(9), batch.FirstCursor);
+        Assert.Equal(new UiActionCursor(11), batch.NextCursor);
+        Assert.Equal(2, batch.Events.Length);
+        Assert.Equal(new UiElementId(3, 1), batch.Events[0].Source);
+        Assert.Equal(9ul, batch.Events[0].Sequence);
+        UiActionPayload.Pointer pointer = Assert.IsType<UiActionPayload.Pointer>(batch.Events[0].Payload);
+        Assert.Equal(new Vector2(12.5f, 20.25f), pointer.Facts.Window);
+        Assert.Equal(new Vector2(2.5f, -1.0f), pointer.Facts.Delta);
+        UiActionPayload.Text edited = Assert.IsType<UiActionPayload.Text>(batch.Events[1].Payload);
+        Assert.Equal("hello", edited.Data);
+    }
+
+    [Fact]
+    public void ChangedValuesDecodeTheirTypedNumber()
+    {
+        byte[] changed = ActionRecord(2, 5, UiActionKind.ValueChanged, UiActionPayloadKind.Value, data =>
+        {
+            WriteU32(data, 0, (uint)UiValueKind.Number);
+            BinaryPrimitives.WriteDoubleLittleEndian(data.AsSpan(8, 8), 0.75);
+        });
+
+        UiActionBatch batch = UiActionBatch.Decode(Message(4, 6, new[] { changed }, Array.Empty<byte>()));
+
+        UiActionPayload.Value payload = Assert.IsType<UiActionPayload.Value>(batch.Events[0].Payload);
+        UiValue.Number number = Assert.IsType<UiValue.Number>(payload.Data);
+        Assert.Equal(0.75, number.Value);
+    }
+
+    [Fact]
+    public void StaleCursorsAreAnsweredWithAnOverrunRatherThanSilence()
+    {
+        byte[] error = new byte[24];
+        WriteU32(error, 0, (uint)UiActionReadErrorKind.CursorOverrun);
+        WriteU64(error, 8, 12);
+        WriteU64(error, 16, 3);
+
+        UiActionBatch batch = UiActionBatch.Decode(
+            Message(2, 12, Array.Empty<byte[]>(), Array.Empty<byte>(), error));
+
+        UiActionReadError.CursorOverrun overrun =
+            Assert.IsType<UiActionReadError.CursorOverrun>(batch.Error);
+        Assert.Equal(new UiActionCursor(12), overrun.OldestAvailable);
+        Assert.Equal(3ul, overrun.OldestFrame);
+        Assert.Empty(batch.Events);
+    }
+
+    [Fact]
+    public void PayloadsThatDoNotBelongToTheirActionAreRejected()
+    {
+        byte[] mounted = ActionRecord(1, 1, UiActionKind.Mounted, UiActionPayloadKind.Pointer,
+            data => WriteF32(data, 36, 1.0f));
+
+        Assert.Throws<InvalidDataException>(
+            () => UiActionBatch.Decode(Message(0, 2, new[] { mounted }, Array.Empty<byte>())));
+    }
+
+    [Fact]
+    public void TextThatIsNotUtf8IsRejected()
+    {
+        byte[] text = new byte[] { 0xff, 0xfe };
+        byte[] changed = ActionRecord(1, 1, UiActionKind.TextChanged, UiActionPayloadKind.Text, data =>
+        {
+            WriteU32(data, 0, (uint)(ArenaStart + EventBytes));
+            WriteU32(data, 4, (uint)text.Length);
+        });
+
+        Assert.Throws<InvalidDataException>(
+            () => UiActionBatch.Decode(Message(0, 2, new[] { changed }, text)));
+    }
+
+    [Fact]
+    public void ReferencesOutsideTheArenaAreRejected()
+    {
+        byte[] changed = ActionRecord(1, 1, UiActionKind.TextChanged, UiActionPayloadKind.Text, data =>
+        {
+            WriteU32(data, 0, 4096);
+            WriteU32(data, 4, 4);
+        });
+
+        Assert.Throws<InvalidDataException>(
+            () => UiActionBatch.Decode(Message(0, 2, new[] { changed }, Array.Empty<byte>())));
+    }
+
+    [Fact]
+    public void PanStartsThatReportMovementOfTheirOwnAreRejected()
+    {
+        byte[] pan = ActionRecord(1, 1, UiActionKind.PanStart, UiActionPayloadKind.Pan, data =>
+        {
+            WriteF32(data, 28, 1.0f);
+            WriteF32(data, 36, 1.0f);
+        });
+
+        Assert.Throws<InvalidDataException>(
+            () => UiActionBatch.Decode(Message(0, 2, new[] { pan }, Array.Empty<byte>())));
+    }
+
+    [Fact]
+    public void InactiveUnionFieldsThatAreNotZeroAreRejected()
+    {
+        byte[] mounted = ActionRecord(1, 1, UiActionKind.Mounted, UiActionPayloadKind.Mount, data =>
+        {
+            WriteU32(data, 0, 2);
+            data[111] = 1;
+        });
+
+        Assert.Throws<InvalidDataException>(
+            () => UiActionBatch.Decode(Message(0, 2, new[] { mounted }, Array.Empty<byte>())));
+    }
+
+    [Fact]
+    public void MessagesThatAreNotActionBatchesAreRejected()
+    {
+        byte[] message = Message(0, 0, Array.Empty<byte[]>(), Array.Empty<byte>());
+        WriteU32(message, 4, 1);
+
+        Assert.Throws<InvalidDataException>(() => UiActionBatch.Decode(message));
+    }
+
+    /// <summary>One 168-byte action record addressed to element 3, generation 1.</summary>
+    private static byte[] ActionRecord(
+        ulong frame,
+        ulong sequence,
+        UiActionKind kind,
+        UiActionPayloadKind payloadKind,
+        Action<byte[]> writePayload)
+    {
+        byte[] record = new byte[EventBytes];
+        WriteU64(record, 0, frame);
+        WriteU64(record, 8, sequence);
+        WriteU64(record, 16, 7);
+        WriteU64(record, 24, 3);
+        WriteU32(record, 32, 1);
+        WriteU32(record, 40, (uint)kind);
+        WriteU32(record, 48, (uint)payloadKind);
+        byte[] payload = new byte[112];
+        writePayload(payload);
+        payload.CopyTo(record, 56);
+        return record;
+    }
+
+    /// <summary>
+    /// One ActionBatch message: the header, the batch record, then an arena
+    /// holding the action list followed by whatever the actions point at.
+    /// </summary>
+    private static byte[] Message(
+        ulong firstCursor,
+        ulong nextCursor,
+        IReadOnlyList<byte[]> events,
+        byte[] arenaTail,
+        byte[]? error = null)
+    {
+        int listBytes = events.Count * EventBytes;
+        int arenaBytes = listBytes + arenaTail.Length;
+        byte[] message = new byte[ArenaStart + arenaBytes];
+        WriteU32(message, 0, UiAbi.Schema);
+        WriteU32(message, 4, 2);
+        WriteU32(message, 8, (uint)message.Length);
+        WriteU32(message, 12, HeaderBytes);
+        WriteU32(message, 16, BatchBytes);
+        WriteU32(message, 20, arenaBytes == 0 ? 0u : ArenaStart);
+        WriteU32(message, 24, (uint)arenaBytes);
+        WriteU64(message, 32, firstCursor);
+        WriteU64(message, 40, nextCursor);
+        if (error is not null)
+        {
+            WriteU32(message, 48, 1);
+            error.CopyTo(message, 56);
+        }
+        WriteU32(message, 80, events.Count == 0 ? 0u : ArenaStart);
+        WriteU32(message, 84, (uint)events.Count);
+        for (int index = 0; index < events.Count; index++)
+            events[index].CopyTo(message, ArenaStart + (index * EventBytes));
+        arenaTail.CopyTo(message, ArenaStart + listBytes);
+        return message;
+    }
+
+    private static void WriteU32(byte[] target, int offset, uint value) =>
+        BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(offset, 4), value);
+
+    private static void WriteU64(byte[] target, int offset, ulong value) =>
+        BinaryPrimitives.WriteUInt64LittleEndian(target.AsSpan(offset, 8), value);
+
+    private static void WriteF32(byte[] target, int offset, float value) =>
+        BinaryPrimitives.WriteSingleLittleEndian(target.AsSpan(offset, 4), value);
+}

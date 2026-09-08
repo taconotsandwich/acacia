@@ -1,0 +1,124 @@
+use super::instance::AudioEventId;
+use super::parameter_value::{invalid, label_index};
+use super::runtime::AudioEvents;
+use super::{BuiltinParameter, ParameterFlags, ParameterKind};
+use crate::AudioError;
+
+impl AudioEvents {
+    pub fn set_parameter(
+        &mut self,
+        id: AudioEventId,
+        name: &str,
+        value: f32,
+    ) -> Result<(), AudioError> {
+        let instance = self.instance_mut(id)?;
+        let (index, definition) = instance
+            .parameter_definition(name)
+            .ok_or_else(|| invalid("unknown or read-only parameter"))?;
+        if definition.flags.contains(ParameterFlags::GLOBAL) {
+            return self.set_global_parameter(name, value);
+        }
+        let definition = &instance.definition.parameters[index];
+        instance.parameters[index].set(definition, value)
+    }
+
+    pub fn parameter(&self, id: AudioEventId, name: &str) -> Option<f32> {
+        let instance = self.instance(id)?;
+        if let Some((index, definition)) = instance.parameter_definition(name) {
+            if definition.flags.contains(ParameterFlags::GLOBAL) {
+                return self.global_parameter(name);
+            }
+            return Some(instance.parameters[index].read(&definition.kind));
+        }
+        BuiltinParameter::ALL
+            .iter()
+            .position(|p| p.name() == name)
+            .map(|index| instance.builtins[index])
+    }
+
+    pub fn set_parameter_label(
+        &mut self,
+        id: AudioEventId,
+        name: &str,
+        label: &str,
+    ) -> Result<(), AudioError> {
+        let instance = self.instance_mut(id)?;
+        let (_, definition) = instance
+            .parameter_definition(name)
+            .ok_or_else(|| invalid("unknown parameter"))?;
+        let index = label_index(&definition.kind, label)?;
+        self.set_parameter(id, name, index)
+    }
+
+    pub fn parameter_label(&self, id: AudioEventId, name: &str) -> Option<&str> {
+        let instance = self.instance(id)?;
+        let (_, definition) = instance.parameter_definition(name)?;
+        let ParameterKind::Labeled { labels, .. } = &definition.kind else {
+            return None;
+        };
+        labels
+            .get(self.parameter(id, name)? as usize)
+            .map(String::as_str)
+    }
+
+    pub fn set_parameter_velocity(
+        &mut self,
+        id: AudioEventId,
+        name: &str,
+        units_per_second: f32,
+    ) -> Result<(), AudioError> {
+        validate_velocity(units_per_second)?;
+        let instance = self.instance_mut(id)?;
+        let (index, definition) = instance
+            .parameter_definition(name)
+            .ok_or_else(|| invalid("unknown parameter"))?;
+        if !definition.flags.contains(ParameterFlags::VELOCITY)
+            || definition.flags.contains(ParameterFlags::READ_ONLY)
+        {
+            return Err(invalid("parameter velocity is not writable"));
+        }
+        if definition.flags.contains(ParameterFlags::GLOBAL) {
+            return self.set_global_parameter_velocity(name, units_per_second);
+        }
+        instance.parameters[index].velocity = units_per_second;
+        Ok(())
+    }
+
+    pub fn set_global_parameter(&mut self, name: &str, value: f32) -> Result<(), AudioError> {
+        let global = self
+            .globals
+            .get_mut(name)
+            .ok_or_else(|| invalid("unknown global parameter"))?;
+        global.value.set(&global.definition, value)
+    }
+    pub fn global_parameter(&self, name: &str) -> Option<f32> {
+        let global = self.globals.get(name)?;
+        Some(global.value.read(&global.definition.kind))
+    }
+    pub fn set_global_parameter_velocity(
+        &mut self,
+        name: &str,
+        units_per_second: f32,
+    ) -> Result<(), AudioError> {
+        validate_velocity(units_per_second)?;
+        let global = self
+            .globals
+            .get_mut(name)
+            .ok_or_else(|| invalid("unknown global parameter"))?;
+        if !global.definition.flags.contains(ParameterFlags::VELOCITY)
+            || global.definition.flags.contains(ParameterFlags::READ_ONLY)
+        {
+            return Err(invalid("parameter velocity is not writable"));
+        }
+        global.value.velocity = units_per_second;
+        Ok(())
+    }
+}
+
+fn validate_velocity(value: f32) -> Result<(), AudioError> {
+    if value.is_finite() && value > 0.0 {
+        Ok(())
+    } else {
+        Err(invalid("velocity must be finite and positive"))
+    }
+}

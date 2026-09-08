@@ -1,0 +1,16 @@
+[package]
+name = "acacia-ui-compiler"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-core = { path = "../acacia-core" }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
+acacia-ui-style = { path = "../acacia-ui-style" }
+html5ever = { workspace = true }
+markup5ever = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }

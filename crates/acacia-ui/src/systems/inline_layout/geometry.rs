@@ -4,12 +4,12 @@ use acacia_ui_layout::LayoutResult;
 use acacia_ui_style::{ComputedStyle, LengthPercentage, LengthPercentageAuto};
 use acacia_ui_text::ShapedText;
 
-use crate::canvas_state::UICanvasState;
+use crate::mounted::MountedUiInstance;
 
 pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Option<f32> {
     match value {
         LengthPercentageAuto::Px(value) => Some(value),
-        LengthPercentageAuto::Percent(value) => Some(basis * value / 100.0),
+        LengthPercentageAuto::Percent(value) => basis.is_finite().then_some(basis * value / 100.0),
         LengthPercentageAuto::Auto => None,
     }
 }
@@ -17,7 +17,13 @@ pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Opti
 fn resolve_length(value: LengthPercentage, basis: f32) -> f32 {
     match value {
         LengthPercentage::Px(value) => value,
-        LengthPercentage::Percent(value) => basis * value / 100.0,
+        LengthPercentage::Percent(value) => {
+            if basis.is_finite() {
+                basis * value / 100.0
+            } else {
+                0.0
+            }
+        }
     }
 }
 
@@ -85,12 +91,12 @@ fn union(left: LayoutResult, right: LayoutResult) -> LayoutResult {
 }
 
 pub(super) fn inline_parent_origin(
-    state: &UICanvasState,
+    state: &MountedUiInstance,
     root: u32,
     node: u32,
     global_boxes: &HashMap<u32, LayoutResult>,
 ) -> [f32; 2] {
-    let Some(parent) = state.dom.node(node).parent else {
+    let Some(parent) = state.dom().node(node).parent else {
         return [0.0, 0.0];
     };
     if parent != root && state.inline_layout.context_root(parent) == Some(root) {
@@ -110,6 +116,14 @@ pub(super) fn translate_shape(shape: &mut ShapedText, x: f32, y: f32) {
             glyph.layout_x += x;
             glyph.x += x;
             glyph.y += y;
+        }
+        // The rules are placed against the same origin as the glyphs they
+        // mark, so a shape that moves takes them with it.
+        for rule in &mut line.decorations {
+            rule.x += x;
+            rule.underline_top += y;
+            rule.line_through_top += y;
+            rule.overline_top += y;
         }
     }
 }

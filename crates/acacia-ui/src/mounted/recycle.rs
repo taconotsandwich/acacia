@@ -1,0 +1,87 @@
+use super::collection::ProjectedItem;
+use super::{MountedNode, MountedUiInstance};
+use crate::popup::UiPopupAnchor;
+use crate::systems::{seat_focus, DragState, UiFocusModality};
+
+impl MountedUiInstance {
+    pub(super) fn release_item(&mut self, item: &mut ProjectedItem) {
+        let holds = |node| item.holds(node);
+        let popups: Vec<_> = self
+            .popups
+            .iter()
+            .filter(|popup| {
+                holds(popup.node)
+                    || popup.owner.is_some_and(holds)
+                    || matches!(popup.anchor, UiPopupAnchor::Element(node) if holds(node))
+            })
+            .map(|popup| popup.node)
+            .collect();
+        for popup in popups {
+            self.close_popup_tree(popup);
+        }
+        let restore = self
+            .focus_scopes
+            .iter()
+            .find(|frame| holds(frame.scope))
+            .and_then(|frame| frame.restore)
+            .filter(|&node| !holds(node));
+        if self.focused_node.is_some_and(holds) {
+            let logical = self.logical_focus.clone();
+            let modality = self.focus_modality;
+            seat_focus(self, restore, UiFocusModality::Programmatic);
+            if restore.is_none() {
+                self.logical_focus = logical;
+                self.focus_modality = modality;
+            }
+        }
+        self.focus_scopes.retain(|frame| !holds(frame.scope));
+        for frame in &mut self.focus_scopes {
+            if frame.restore.is_some_and(holds) {
+                frame.restore = None;
+            }
+        }
+        if self.hovered_node.is_some_and(holds) {
+            self.hovered_node = None;
+        }
+        if self
+            .pending_paste
+            .as_ref()
+            .is_some_and(|paste| holds(paste.control))
+        {
+            self.pending_paste = None;
+        }
+        if self
+            .scrollbar_grab
+            .as_ref()
+            .is_some_and(|grab| holds(grab.node))
+        {
+            self.scrollbar_grab = None;
+        }
+        if self.tooltip_hover.is_some_and(|hover| holds(hover.tooltip)) {
+            self.tooltip_hover = None;
+        }
+        if match self.drag {
+            DragState::Resting => false,
+            DragState::Pressed { source, .. } => holds(source),
+            DragState::Dragging { source, target, .. } => {
+                holds(source) || target.is_some_and(holds)
+            }
+        } {
+            self.drag = DragState::Resting;
+        }
+        self.gestures.forget_nodes(holds);
+        for node in item.root..item.root + item.length {
+            self.nodes[node as usize] = MountedNode::new();
+            self.nodes[node as usize].visible = false;
+            self.text_fields.remove(&node);
+            self.transitions.remove(&node);
+            self.animations.remove(&node);
+            self.compositor_opacity.remove(&node);
+        }
+        item.bound.fill(None);
+        item.generation = item
+            .generation
+            .checked_add(1)
+            .expect("UI identity generation exhausted");
+    }
+}

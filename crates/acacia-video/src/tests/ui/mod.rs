@@ -1,11 +1,20 @@
 use super::*;
-use crate::clip::VideoClipLoader;
+use crate::clip::{VideoClip, VideoClipLoader};
+use crate::events::VideoEventKind;
+use crate::format::VideoCodec;
+use crate::presentation::VideoFit;
+use crate::session::{PlaybackSession, PlaybackState, Readiness};
+use acacia_loader::AssetServer;
+use acacia_ui::UiDocumentStore;
+use acacia_ui_paint::UiImageSource;
+const VIDEO_TAG: &str = "video";
 use acacia_ecs::World;
 use acacia_loader::{MemoryProvider, TomlCatalog};
 use acacia_ui::systems::{build_canvas_state_from_doc, UICanvasBuildConfig};
-use acacia_ui::{parse_ui_document, RenderMode};
+use acacia_ui::RenderMode;
 
-const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
+const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
+const FULL_RANGE: &[u8] = include_bytes!("../../decode/fixtures/full_range.webm");
 
 fn write_temp_video(tag: &str) -> std::path::PathBuf {
     let path = std::env::temp_dir().join(format!(
@@ -18,15 +27,83 @@ fn write_temp_video(tag: &str) -> std::path::PathBuf {
 
 fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     let mut world = World::new();
-    world.insert_resource(VideoState::new());
-    world.insert_resource(UiVideoStreams::new());
+    let mut state = VideoState::new();
+    // These worlds stand in for a development host, and the fixtures they read
+    // are written to the system temporary directory. Naming it here is the
+    // policy working rather than being worked around: nothing outside it is
+    // readable, and a test that wants a refusal simply names a path elsewhere.
+    state.allow_filesystem_root(std::env::temp_dir());
+    world.insert_resource(state);
     let mut server = AssetServer::new();
     server.register_loader(VideoClipLoader);
     world.insert_resource(server);
     world.insert_resource(UiDocumentStore::new());
+    let mut extensions = acacia_ui::UiMountedExtensions::new();
+    extensions.register(Box::new(crate::VideoUiExtension));
+    world.insert_resource(extensions);
 
-    let doc = parse_ui_document(markup);
-    let canvas = build_canvas_state_from_doc(
+    let entity = world.spawn();
+    let canvas = build_canvas(markup);
+    world
+        .get_resource_mut::<UiDocumentStore>()
+        .expect("document store")
+        .insert(entity, canvas);
+    acacia_ui::systems::ui_style_resolution_system(&mut world);
+    (world, entity)
+}
+
+fn video_index(canvas: &acacia_ui::MountedUiInstance) -> u32 {
+    canvas
+        .dom()
+        .nodes
+        .iter()
+        .position(|node| node.tag == VIDEO_TAG)
+        .expect("video node") as u32
+}
+
+fn set_video_value(world: &mut World, entity: acacia_core::Entity, key: &str, value: &str) {
+    let canvas = world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .expect("canvas");
+    canvas.set_value_at(video_index(canvas), key, value);
+}
+
+fn set_video_src(world: &mut World, entity: acacia_core::Entity, src: &str) {
+    set_video_value(world, entity, "src", src);
+}
+
+fn control(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    action: impl FnOnce(&mut crate::VideoSurface<'_>),
+) {
+    let state = world.resource_mut::<VideoState>();
+    let token = state
+        .surface_ids()
+        .find(|id| id.entity() == entity)
+        .expect("surface")
+        .token();
+    action(&mut state.surface(token).expect("observed surface"));
+}
+
+/// Swap the canvas under an entity, the way a hot reload does.
+fn reload_document(world: &mut World, entity: acacia_core::Entity, markup: &str) {
+    let canvas = build_canvas(markup);
+    world
+        .get_resource_mut::<UiDocumentStore>()
+        .expect("document store")
+        .insert(entity, canvas);
+    acacia_ui::systems::ui_style_resolution_system(world);
+}
+
+fn build_canvas(markup: &str) -> acacia_ui::MountedUiInstance {
+    let manifest =
+        acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
+            .expect("video authoring manifest");
+    let doc = acacia_ui_compiler::compile_ui_document("test/video.html", markup, &manifest)
+        .expect("video document compiles");
+    build_canvas_state_from_doc(
         &doc,
         None,
         UICanvasBuildConfig {
@@ -44,20 +121,24 @@ fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
             depth_test: false,
             face_camera: false,
         },
-    );
-    let entity = world.spawn();
+    )
+}
+
+/// How many surfaces currently hold a decoder.
+fn streaming_count(world: &World) -> usize {
     world
-        .get_resource_mut::<UiDocumentStore>()
-        .expect("document store")
-        .insert(entity, canvas);
-    (world, entity)
+        .resource::<VideoState>()
+        .sessions
+        .values()
+        .filter(|session| session.stream().is_some())
+        .count()
 }
 
 fn update_until(world: &mut World, condition: impl Fn(&World) -> bool) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
         world.resource::<AssetServer>().process_dependencies();
-        ui_video_system(world);
+        acacia_ui::ui_extension_system(world);
         if condition(world) {
             return;
         }
@@ -114,22 +195,23 @@ fn creates_streaming_playback_and_marks_node() {
     install_catalog_video(&mut world, key, asset_id, WEBM);
 
     update_until(&mut world, |world| {
-        let streams = world.resource::<UiVideoStreams>();
-        streams
-            .map
-            .keys()
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
             .next()
-            .is_some_and(|id| streams.current_for(*id).is_some())
+            .is_some_and(|session| session.presented().is_some())
     });
 
     let (id, handle) = {
         let state = world.resource::<VideoState>();
-        let (&id, playback) = state.playbacks.iter().next().expect("playback");
-        assert_eq!(playback.clip.id(), asset_id);
-        assert_eq!(playback.state, PlaybackState::Playing);
-        let clip = playback.clip.get().expect("clip loaded");
+        let (id, session) = state.sessions.iter().next().expect("session");
+        let id = id.clone();
+        assert_eq!(session.clip().id(), asset_id);
+        assert_eq!(session.state(), PlaybackState::Playing);
+        let clip = session.clip().get().expect("clip loaded");
         assert_eq!((clip.width, clip.height), (64, 64));
-        assert_eq!(clip.codec, "av1");
+        assert_eq!(clip.codec, VideoCodec::Av1);
         assert_eq!(
             state
                 .events
@@ -138,61 +220,42 @@ fn creates_streaming_playback_and_marks_node() {
                 .count(),
             1
         );
-        (id, playback.clip.clone())
+        (id, session.clip().clone())
     };
-    assert!(world.resource::<UiVideoStreams>().current_for(id).is_some());
+    assert!(world
+        .resource::<VideoState>()
+        .sessions
+        .get(&id)
+        .and_then(|session| session.presented())
+        .is_some());
 
     let store = world.resource::<UiDocumentStore>();
-    let node = store
-        .get(entity)
-        .expect("canvas")
-        .dom
-        .nodes
-        .iter()
-        .find(|node| node.tag == VIDEO_TAG)
-        .expect("video node");
-    assert!(node
-        .attributes
-        .iter()
-        .any(|(key, value)| key == "style:background-image" && value.starts_with("url(\"video:")));
+    let canvas = store.get(entity).expect("canvas");
+    assert!(canvas.dynamic_image_at(video_index(canvas)).is_some());
     drop(store);
 
     assert!(handle.reload_with(VideoClip::from_bytes(WEBM).expect("replacement clip")));
     let replacement = handle.get().expect("replacement loaded");
     update_until(&mut world, |world| {
-        let streams = world.resource::<UiVideoStreams>();
-        streams
-            .map
+        world
+            .resource::<VideoState>()
+            .sessions
             .get(&id)
+            .and_then(|session| session.stream())
             .is_some_and(|stream| stream.matches_clip(&replacement) && stream.current().is_some())
     });
     assert!(world
-        .resource::<UiVideoStreams>()
-        .map
+        .resource::<VideoState>()
+        .sessions
         .get(&id)
+        .and_then(|session| session.stream())
         .expect("replacement stream")
         .matches_clip(&replacement));
 
     drop(replacement);
     drop(handle);
-    {
-        let node = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas")
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes
-            .iter_mut()
-            .find(|(key, _)| key == "src")
-            .expect("src")
-            .1
-            .clear();
-    }
-    ui_video_system(&mut world);
+    set_video_src(&mut world, entity, "");
+    acacia_ui::ui_extension_system(&mut world);
     assert!(world
         .resource::<AssetServer>()
         .get_handle::<VideoClip>(asset_id)
@@ -203,163 +266,71 @@ fn creates_streaming_playback_and_marks_node() {
 fn supports_multiple_video_surfaces() {
     let first = write_temp_video("multiple-first");
     let second = write_temp_video("multiple-second");
+    let first_src = first.to_string_lossy().into_owned();
+    let second_src = second.to_string_lossy().into_owned();
     let markup = format!(
         "<Panel><Video src=\"{}\" autoplay=\"true\"/><Video src=\"{}\" autoplay=\"true\"/></Panel>",
-        first.to_string_lossy(),
-        second.to_string_lossy()
+        first_src, second_src
     );
     let (mut world, _) = world_with_video(&markup);
 
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
-    let state = world.resource::<VideoState>();
-    assert_eq!(state.playbacks.len(), 2);
-    assert_eq!(world.resource::<UiVideoStreams>().len(), 2);
-    let ids: Vec<_> = state.playbacks.keys().copied().collect();
-    let scratch = world.resource::<VideoUiScratch>();
-    let keys: HashSet<_> = ids.iter().map(|id| scratch.surface_keys[id]).collect();
-    assert_eq!(keys.len(), 2);
-    let asset_ids: HashSet<_> = state
-        .playbacks
-        .values()
-        .map(|playback| playback.clip.id())
-        .collect();
-    assert_eq!(
-        asset_ids.len(),
-        1,
-        "identical content shares one clip asset"
-    );
-
-    std::fs::remove_file(first).ok();
-    std::fs::remove_file(second).ok();
-}
-
-#[test]
-fn seek_repositions_stream_and_publishes_status() {
-    let video = write_temp_video("seek");
-    let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
-        video.to_string_lossy()
-    );
-    let (mut world, entity) = world_with_video(&markup);
+    assert_eq!(streaming_count(&world), 2);
+    {
+        let state = world.resource::<VideoState>();
+        assert_eq!(state.sessions.len(), 2);
+        let ids: Vec<_> = state.sessions.keys().cloned().collect();
+        let scratch = world.resource::<VideoUiScratch>();
+        let keys: std::collections::HashSet<_> =
+            ids.iter().map(|id| scratch.surface_keys[id]).collect();
+        assert_eq!(keys.len(), 2);
+        let asset_ids: std::collections::HashSet<_> = state
+            .sessions
+            .values()
+            .map(|session| session.clip().id())
+            .collect();
+        assert_eq!(
+            asset_ids.len(),
+            2,
+            "distinct source paths own independent hot-reload identities"
+        );
+    }
     update_until(&mut world, |world| {
         world
             .resource::<VideoState>()
-            .playbacks
-            .keys()
-            .next()
-            .is_some_and(|id| {
-                world
-                    .resource::<UiVideoStreams>()
-                    .current_for(*id)
-                    .is_some()
+            .sessions
+            .values()
+            .all(|session| session.presented().is_some())
+    });
+
+    std::fs::write(&first, FULL_RANGE).expect("replace only the first source");
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .any(|session| {
+                session.src() == first_src
+                    && session.presented().is_some_and(|presented| {
+                        presented.frame.color.range == crate::decode::ColorRange::Full
+                    })
             })
     });
-
-    let duration = world
+    let second_range = world
         .resource::<VideoState>()
-        .playbacks
+        .sessions
         .values()
-        .next()
-        .expect("playback")
-        .clip
-        .get()
-        .expect("clip")
-        .duration;
-    let target = duration * 0.5;
-    {
-        let canvas = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas");
-        let node = canvas
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes
-            .push(("data-seek".to_string(), target.to_string()));
-    }
+        .find(|session| session.src() == second_src)
+        .and_then(|session| session.presented())
+        .expect("second source remains presented")
+        .frame
+        .color
+        .range;
+    assert_eq!(second_range, crate::decode::ColorRange::Limited);
 
-    update_until(&mut world, |world| {
-        let state = world.resource::<VideoState>();
-        let Some(id) = state.playbacks.keys().next() else {
-            return false;
-        };
-        world
-            .resource::<UiVideoStreams>()
-            .current_for(*id)
-            .is_some_and(|frame| frame.pts <= target + 1e-6)
-    });
-
-    let state = world.resource::<VideoState>();
-    let (&id, playback) = state.playbacks.iter().next().expect("playback");
-    assert!((playback.clock - target).abs() < 1e-6);
-    let streams = world.resource::<UiVideoStreams>();
-    let frame = streams.current_for(id).expect("frame after seek");
-    assert!(frame.pts <= target + 1e-6);
-
-    let store = world.resource::<UiDocumentStore>();
-    let node = store
-        .get(entity)
-        .expect("canvas")
-        .dom
-        .nodes
-        .iter()
-        .find(|node| node.tag == VIDEO_TAG)
-        .expect("video node");
-    assert!(!node.attributes.iter().any(|(key, _)| key == "data-seek"));
-    assert!(node
-        .attributes
-        .iter()
-        .any(|(key, _)| key == "data-duration"));
-
-    std::fs::remove_file(video).ok();
-}
-
-#[test]
-fn playing_again_after_end_restarts_from_zero() {
-    let video = write_temp_video("restart-ended");
-    let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
-        video.to_string_lossy()
-    );
-    let (mut world, entity) = world_with_video(&markup);
-    ui_video_system(&mut world);
-
-    {
-        let playback = world
-            .resource_mut::<VideoState>()
-            .playbacks
-            .values_mut()
-            .next()
-            .expect("playback");
-        let duration = playback.clip.get().expect("clip").duration;
-        playback.clock = duration;
-        playback.state = PlaybackState::Stopped;
-        playback.started_emitted = false;
-    }
-    {
-        let node = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas")
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        set_node_attr(node, "data-playing", "true".to_string());
-    }
-
-    ui_video_system(&mut world);
-    let state = world.resource::<VideoState>();
-    let playback = state.playbacks.values().next().expect("playback");
-    assert_eq!(playback.state, PlaybackState::Playing);
-    assert_eq!(playback.clock, 0.0);
-
-    std::fs::remove_file(video).ok();
+    std::fs::remove_file(first).ok();
+    std::fs::remove_file(second).ok();
 }
 
 #[test]
@@ -374,10 +345,10 @@ fn missing_source_reports_error() {
         video.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
 
     let state = world.resource::<VideoState>();
-    assert!(state.playbacks.is_empty());
+    assert!(state.sessions.is_empty());
     let error_count = state
         .events
         .iter()
@@ -386,7 +357,7 @@ fn missing_source_reports_error() {
     assert_eq!(error_count, 1);
     drop(state);
 
-    ui_video_system(&mut world);
+    acacia_ui::ui_extension_system(&mut world);
     let repeated_count = {
         let state = world.resource::<VideoState>();
         state
@@ -406,9 +377,9 @@ fn missing_source_reports_error() {
             .any(|event| matches!(event.kind, VideoEventKind::Started))
     });
     let state = world.resource::<VideoState>();
-    assert_eq!(state.playbacks.len(), 1);
+    assert_eq!(state.sessions.len(), 1);
     assert_eq!(
-        state.playbacks.values().next().expect("playback").state,
+        state.sessions.values().next().expect("session").state(),
         PlaybackState::Playing
     );
     assert_eq!(
@@ -426,98 +397,130 @@ fn missing_source_reports_error() {
 #[test]
 fn disappearing_or_empty_node_releases_stream() {
     let video = write_temp_video("cleanup");
-    let markup = format!(
-        "<Panel><Video src=\"{}\"/></Panel>",
-        video.to_string_lossy()
-    );
+    let markup = format!("<Panel><Video id=\"clip\" src=\"{}\" style=\"background-image: url(poster.png)\"/></Panel>", video.to_string_lossy());
     let (mut world, entity) = world_with_video(&markup);
-    {
-        let node = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas")
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes.push((
-            "style:background-image".to_string(),
-            "url(\"poster.png\")".to_string(),
-        ));
-    }
-    ui_video_system(&mut world);
-    assert_eq!(world.resource::<UiVideoStreams>().len(), 1);
+    acacia_ui::ui_extension_system(&mut world);
+    assert_eq!(streaming_count(&world), 1);
     let asset_id = world
         .resource::<VideoState>()
-        .playbacks
+        .sessions
         .values()
         .next()
-        .expect("playback")
-        .clip
+        .expect("session")
+        .clip()
         .id();
-
-    {
-        let node = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas")
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        set_node_attr(
-            node,
-            "style:background-image",
-            "url(\"replacement.png\")".to_string(),
-        );
-    }
-    ui_video_system(&mut world);
-
-    {
-        let canvas = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .expect("canvas");
-        let node = canvas
-            .dom
-            .nodes
-            .iter_mut()
-            .find(|node| node.tag == VIDEO_TAG)
-            .expect("video node");
-        node.attributes
-            .iter_mut()
-            .find(|(key, _)| key == "src")
-            .expect("src")
-            .1
-            .clear();
-    }
-    ui_video_system(&mut world);
-    assert!(world.resource::<VideoState>().playbacks.is_empty());
-    assert!(world.resource::<UiVideoStreams>().is_empty());
+    let replacement = format!("<Panel><Video id=\"clip\" src=\"{}\" style=\"background-image: url(replacement.png)\"/></Panel>", video.to_string_lossy());
+    reload_document(&mut world, entity, &replacement);
+    acacia_ui::ui_extension_system(&mut world);
+    set_video_src(&mut world, entity, "");
+    acacia_ui::ui_extension_system(&mut world);
+    assert!(world.resource::<VideoState>().sessions.is_empty());
+    assert_eq!(streaming_count(&world), 0);
     assert!(world
         .resource::<AssetServer>()
         .get_handle::<VideoClip>(asset_id)
         .is_none());
     let store = world.resource::<UiDocumentStore>();
-    let node = store
-        .get(entity)
-        .expect("canvas")
-        .dom
-        .nodes
-        .iter()
-        .find(|node| node.tag == VIDEO_TAG)
-        .expect("video node");
+    let canvas = store.get(entity).expect("canvas");
+    assert!(canvas.view().image_source(video_index(canvas)).is_none());
     assert_eq!(
-        attr(&node.attributes, "style:background-image"),
-        Some("url(\"replacement.png\")")
+        canvas.style(video_index(canvas)).background_image,
+        acacia_ui_style::BackgroundImage::Url("replacement.png".to_owned())
     );
-    assert!(attr(&node.attributes, "data-position").is_none());
-    assert!(attr(&node.attributes, "data-duration").is_none());
-
     std::fs::remove_file(video).ok();
 }
 
+include!("transport.rs");
+
+include!("lifecycle.rs");
+
+include!("presentation.rs");
+
+include!("visibility.rs");
+
+include!("reload.rs");
+
+include!("sandbox.rs");
+
+mod stress_soak;
+
 #[cfg(feature = "audio")]
 include!("audio_sync.rs");
+
+#[cfg(feature = "audio")]
+#[path = "audio_sync_device.rs"]
+mod audio_sync_device;
+
+/// Mark a live playback, reload a document in which the `<Video>` has moved
+/// down one DOM index, and report whether the marked playback survived.
+///
+/// The mark is written straight onto the clock because these tests carry no
+/// `Time` resource, so `dt` is zero and nothing advances on its own.
+fn playback_survives_reorder(tag: &str, video_attrs: &str) -> (bool, u32) {
+    const MARK: f64 = 0.037;
+
+    let video = write_temp_video(tag);
+    let element = format!(
+        "<Video src=\"{}\" autoplay=\"true\" {video_attrs}/>",
+        video.to_string_lossy()
+    );
+    let before = format!("<Panel>{element}</Panel>");
+    let after = format!("<Panel><Panel/>{element}</Panel>");
+
+    let (mut world, entity) = world_with_video(&before);
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .is_some_and(|session| session.clip().get().is_some())
+    });
+    world
+        .resource_mut::<VideoState>()
+        .sessions
+        .values_mut()
+        .next()
+        .expect("session")
+        .park_at(MARK);
+
+    reload_document(&mut world, entity, &after);
+    acacia_ui::ui_extension_system(&mut world);
+
+    let dom_index = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .expect("canvas")
+        .dom()
+        .nodes
+        .iter()
+        .position(|node| node.tag == VIDEO_TAG)
+        .expect("video node") as u32;
+    let survived = world
+        .resource::<VideoState>()
+        .sessions
+        .values()
+        .any(|session| session.position() == MARK);
+    std::fs::remove_file(&video).ok();
+    (survived, dom_index)
+}
+
+#[test]
+fn an_authored_id_keeps_the_playback_when_the_document_is_reordered() {
+    let (survived, dom_index) = playback_survives_reorder("reorder-id", "id=\"intro\"");
+    assert_eq!(dom_index, 3, "the reload was supposed to move the element");
+    assert!(
+        survived,
+        "the playback should follow the element, not its index"
+    );
+}
+
+#[test]
+fn without_an_authored_id_the_playback_follows_the_index() {
+    let (survived, dom_index) = playback_survives_reorder("reorder-noid", "");
+    assert_eq!(dom_index, 3, "the reload was supposed to move the element");
+    assert!(
+        !survived,
+        "a positional surface is rebuilt when its index moves"
+    );
+}

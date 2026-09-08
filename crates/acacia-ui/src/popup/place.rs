@@ -1,0 +1,159 @@
+//! Where one popup lands.
+//!
+//! Placement is arithmetic over four rectangles and nothing else: the anchor
+//! box, the popup's own box, the viewport, and the answer. It is stated here as
+//! a free function over those numbers so that the frame pass has no geometry of
+//! its own and a test can ask the question without a canvas.
+//!
+//! The order is the one the plan fixes and every popup follows: the preferred
+//! side first, then a flip to the opposite side when the preferred one does not
+//! fit and the opposite one does, then a shift along both axes to bring what is
+//! left of the box inside the viewport. Flipping is a choice between two whole
+//! sides and shifting is a slide that keeps the side it was given, so doing
+//! them in this order is what makes a popup that fits somewhere land there
+//! rather than half-off an edge it could have avoided.
+
+use acacia_ui_api::{
+    UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment, UiPopupPlacement, UiPopupSide,
+};
+
+/// One popup's settled position.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlacedPopup {
+    /// The popup box's top-left corner, in the canvas coordinates every other
+    /// box is measured in.
+    pub origin: [f32; 2],
+    /// The side the popup actually opened on, which is the preferred side
+    /// unless collision handling flipped it. A caller that draws a tail or
+    /// reports the placement reads this rather than what was asked for.
+    pub side: UiPopupSide,
+}
+
+/// Whether a side runs along x. `Left` and `Right` open across the box, so
+/// their main axis is the horizontal one and their alignment runs vertically.
+fn main_axis(side: UiPopupSide) -> usize {
+    match side {
+        UiPopupSide::Left | UiPopupSide::Right => 0,
+        UiPopupSide::Top | UiPopupSide::Bottom => 1,
+    }
+}
+
+/// The side across the anchor from `side`.
+fn opposite(side: UiPopupSide) -> UiPopupSide {
+    match side {
+        UiPopupSide::Top => UiPopupSide::Bottom,
+        UiPopupSide::Bottom => UiPopupSide::Top,
+        UiPopupSide::Left => UiPopupSide::Right,
+        UiPopupSide::Right => UiPopupSide::Left,
+    }
+}
+
+/// Whether `side` opens towards the low end of its axis.
+fn leading(side: UiPopupSide) -> bool {
+    matches!(side, UiPopupSide::Top | UiPopupSide::Left)
+}
+
+/// The gap between the anchor and the popup, in pixels.
+///
+/// A percentage is a percentage of the anchor's own extent along the side the
+/// popup opens on, so an offset stated once carries the same meaning against
+/// anchors of different sizes. Only pixels and percentages resolve: the other
+/// units need a font or a viewport, neither of which a placement is measured
+/// against, so a length in one of them is no gap at all.
+fn offset_px(offset: UiLengthPercentage, anchor_extent: f32) -> f32 {
+    let value = match offset.unit {
+        UiLengthPercentageUnit::Px => offset.value,
+        UiLengthPercentageUnit::Percent => offset.value / 100.0 * anchor_extent,
+        _ => 0.0,
+    };
+    if value.is_finite() {
+        value
+    } else {
+        0.0
+    }
+}
+
+/// The popup's leading edge along the axis `side` opens on.
+fn main_position(side: UiPopupSide, anchor: [f32; 4], size: [f32; 2], gap: f32) -> f32 {
+    let axis = main_axis(side);
+    let (start, extent) = (anchor[axis], anchor[axis + 2]);
+    if leading(side) {
+        start - size[axis] - gap
+    } else {
+        start + extent + gap
+    }
+}
+
+/// The popup's leading edge along the axis it lines up on.
+fn cross_position(
+    side: UiPopupSide,
+    alignment: UiPopupAlignment,
+    anchor: [f32; 4],
+    size: [f32; 2],
+) -> f32 {
+    let axis = 1 - main_axis(side);
+    let (start, extent) = (anchor[axis], anchor[axis + 2]);
+    match alignment {
+        UiPopupAlignment::Start => start,
+        UiPopupAlignment::Center => start + (extent - size[axis]) / 2.0,
+        UiPopupAlignment::End => start + extent - size[axis],
+    }
+}
+
+/// Whether the popup opened on `side` lies inside the viewport along the axis
+/// that side opens on.
+fn fits(side: UiPopupSide, anchor: [f32; 4], size: [f32; 2], viewport: [f32; 2], gap: f32) -> bool {
+    let axis = main_axis(side);
+    let start = main_position(side, anchor, size, gap);
+    start >= 0.0 && start + size[axis] <= viewport[axis]
+}
+
+/// `value` moved the shortest distance that puts a run of `extent` inside
+/// `0..=limit`.
+///
+/// A box longer than the space it is being fitted into cannot be inside it, so
+/// it is pinned to the low edge and overruns the far one: showing its start is
+/// what a reader can use, and showing its end is not.
+fn shift(value: f32, extent: f32, limit: f32) -> f32 {
+    value.min(limit - extent).max(0.0)
+}
+
+/// Where `size` lands against `anchor` inside a `viewport`-sized canvas.
+///
+/// `anchor` is `[x, y, width, height]` in canvas coordinates; a popup anchored
+/// to a point rather than a box passes a zero-sized one, which every rule below
+/// reads without a case of its own.
+pub fn place_popup(
+    anchor: [f32; 4],
+    size: [f32; 2],
+    viewport: [f32; 2],
+    placement: UiPopupPlacement,
+) -> PlacedPopup {
+    let preferred = placement.side;
+    let gap = offset_px(placement.offset, anchor[main_axis(preferred) + 2]);
+    // The flip is a choice between two sides and not a search: the opposite
+    // side is taken only when it is the one that fits, so a popup that fits
+    // nowhere stays where the author asked for it and is shifted into view.
+    let side = if fits(preferred, anchor, size, viewport, gap) {
+        preferred
+    } else {
+        let other = opposite(preferred);
+        if fits(other, anchor, size, viewport, gap) {
+            other
+        } else {
+            preferred
+        }
+    };
+
+    let axis = main_axis(side);
+    let mut origin = [0.0f32; 2];
+    origin[axis] = main_position(side, anchor, size, gap);
+    origin[1 - axis] = cross_position(side, placement.alignment, anchor, size);
+    PlacedPopup {
+        origin: [
+            shift(origin[0], size[0], viewport[0]),
+            shift(origin[1], size[1], viewport[1]),
+        ],
+        side,
+    }
+}

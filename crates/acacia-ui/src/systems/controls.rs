@@ -2,26 +2,40 @@
 //! decoration for `<toggle>`, `<slider>`, `<input>`, and `<button>` controls.
 //!
 //! This module is deliberately scripting-free. Control state lives on the
-//! runtime DOM instance -- `checked`/`value`/`min`/`max` as attributes, the
-//! input's text as an ordered text child, focus/caret as canvas-level runtime state --
-//! and is never written back to the authored `.html`. The authored markup only
-//! seeds the *initial* state; interaction mutates the in-memory canvas, and a
-//! document reload rebuilds from the authored document, resetting everything to
-//! the authored baseline (see `replace_canvas_state_document`).
+//! mounted instance -- `checked`/`value`/`min`/`max` as mounted values, the
+//! input's text as an ordered text child, focus/caret as canvas-level runtime
+//! state -- and is never written back to the authored document. The authored
+//! markup only seeds the *initial* state; interaction mutates the mounted
+//! instance, and a document reload mounts the authored document again,
+//! resetting everything to the authored baseline (see
+//! `replace_canvas_state_document`).
 //!
-//! The `is_checked`/`is_disabled` accessors this module reads from live on
-//! `DomNode`; they also expose control state to `:checked`/`:disabled` style
-//! matching. Native decoration supplies fixed accent colours for plain authored
-//! control templates, while pseudo-class rules can customize those states.
+//! The `is_checked`/`is_disabled` accessors this module reads answer from the
+//! mounted values; they also expose control state to `:checked`/`:disabled`
+//! style matching. Native decoration supplies fixed accent colours for plain
+//! authored control templates, while pseudo-class rules can customize those
+//! states.
 
+pub(crate) mod field;
+pub(crate) mod field_variant;
+pub(crate) use field::*;
+mod number;
+pub(crate) mod progress;
+pub(crate) mod select;
+pub(crate) use number::{control_range, control_value, set_control_value};
+pub(super) use number::{set_slider_value_from_pointer, slider_fraction, step_slider_value};
+pub(crate) mod panels;
+pub(crate) mod radio;
+pub(crate) mod split;
+
+use acacia_ui_controls::{TextFieldPolicy, TextFieldState, TextSelection};
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;
-use acacia_ui_style::TextAlign;
-use acacia_ui_text::{ShapedLine, ShapedText};
+use acacia_ui_style::{Color, ComputedStyle, TextAlign};
+use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 
-use crate::canvas_state::UICanvasState;
-use crate::dom::{DomNode, DomTree};
 use crate::geometry_cache::NodeGeometry;
+use crate::mounted::{MountedDom, MountedUiInstance};
 
 /// Accent fill for a checked toggle and the played portion of a slider track.
 /// Matches the authoring button accent (`#2f6fed`).
@@ -30,6 +44,12 @@ const CONTROL_ACCENT: [f32; 4] = [0.184, 0.435, 0.929, 1.0];
 const CONTROL_KNOB: [f32; 4] = [0.95, 0.95, 0.97, 1.0];
 /// Rendered caret thickness in layout pixels.
 const CARET_WIDTH: f32 = 1.5;
+/// Fill behind selected text: the control accent, translucent enough that the
+/// glyphs it covers keep their own colour.
+const SELECTION_FILL: [f32; 4] = [0.184, 0.435, 0.929, 0.35];
+/// Alpha multiplier applied to a text input's own colour when it paints a
+/// derived placeholder, so the hint reads as muted next to committed text.
+const PLACEHOLDER_ALPHA: f32 = 0.5;
 
 #[derive(Clone)]
 pub(super) struct TextInputPaintState<'a> {
@@ -37,43 +57,90 @@ pub(super) struct TextInputPaintState<'a> {
     pub(super) text: &'a str,
     pub(super) focused: bool,
     pub(super) caret: usize,
+    /// Selected bytes of the displayed text, empty for a plain caret.
+    pub(super) selection: std::ops::Range<usize>,
     pub(super) composition_range: Option<std::ops::Range<usize>>,
 }
 
 /// The interactive control kinds recognised by the native input path. The tag
-/// vocabulary matches the authoring templates (`toggle`/`slider`/`input`) and
-/// the runtime `<button>` element.
+/// vocabulary matches the authoring templates (`toggle`/`slider`/`input`/
+/// `radio`) and the runtime `<button>` element.
+///
+/// `<radio-group>` and `<progress>` are control elements an author writes but
+/// not kinds: a group arranges the radios it contains and takes no input of its
+/// own, and a bar only reports. Neither is something a press can land on, which
+/// is what this classification decides.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum ControlKind {
+pub(crate) enum ControlKind {
     Button,
     Toggle,
+    Radio,
     Slider,
     TextInput,
+    Select,
+    Option,
+    Tab,
+    FoldoutHeader,
+    SplitView,
 }
 
-/// Classify a DOM node as an interactive control, or `None` for a plain
+impl ControlKind {
+    /// Whether this control is on or off. The two differ in what turning one on
+    /// does to its neighbours, not in what it holds.
+    pub(crate) fn is_two_state(self) -> bool {
+        matches!(self, Self::Toggle | Self::Radio)
+    }
+}
+
+/// Classify a mounted node as an interactive control, or `None` for a plain
 /// element.
-pub(super) fn control_kind(node: &DomNode) -> Option<ControlKind> {
-    match node.tag.as_str() {
+pub(crate) fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
+    match view.node(idx).tag.as_str() {
+        "tab" if panels::tabs_owner(view, idx).is_some() => Some(ControlKind::Tab),
+        "header" if panels::foldout_owner(view, idx).is_some() => Some(ControlKind::FoldoutHeader),
         "button" => Some(ControlKind::Button),
         "toggle" => Some(ControlKind::Toggle),
+        "radio" => Some(ControlKind::Radio),
         "slider" => Some(ControlKind::Slider),
-        "input" => Some(ControlKind::TextInput),
+        "input" | "textarea" => Some(ControlKind::TextInput),
+        "select" => Some(ControlKind::Select),
+        "option" => Some(ControlKind::Option),
+        "split-view" => Some(ControlKind::SplitView),
         _ => None,
+    }
+}
+
+/// What a text input's authored attributes let an edit do to it.
+///
+/// `readonly` follows the same rule as `disabled` and `checked`: any value but
+/// an explicit `"false"` turns it on, so bare `readonly` and `readonly="true"`
+/// both hold. A `type="password"` field is a secret, and a secret is never
+/// handed to the clipboard.
+///
+/// A control the document gives no text slot is read-only for the same reason:
+/// there is nowhere to put a new value. Saying so here is what keeps a cut from
+/// handing text over that the field then fails to remove.
+pub(super) fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy {
+    let view = state.view();
+    TextFieldPolicy {
+        read_only: state.text_slot_of(idx).is_none()
+            || matches!(view.value(idx, "readonly"), Some(value) if value != "false"),
+        secret: field_variant::is_password(view, idx),
+        multiline: field_variant::is_multiline(view, idx),
+        numeric: field_variant::is_numeric(view, idx),
     }
 }
 
 /// Walk from `start` up through ancestors to the nearest enabled interactive
 /// control (self included). A disabled control is skipped so it does not
 /// respond to input; an enabled control ancestor may still handle the event.
-pub(super) fn nearest_interactive_control(dom: &DomTree, start: u32) -> Option<u32> {
+pub(super) fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> Option<u32> {
     let mut current = Some(start);
     while let Some(idx) = current {
-        let node = &dom.nodes[idx as usize];
-        if control_kind(node).is_some() && !node.is_disabled() {
+        if control_kind(view, idx).is_some() && !view.is_disabled(idx) {
             return Some(idx);
         }
-        current = node.parent;
+        current = view.parent(idx);
     }
     None
 }
@@ -82,21 +149,26 @@ pub(super) fn nearest_interactive_control(dom: &DomTree, start: u32) -> Option<u
 /// Events targeted at descendants of disabled controls are suppressed as a
 /// unit; otherwise a nested decorative element could still activate the
 /// disabled control's enabled ancestor or leak pointer events to consumers.
-pub(super) fn is_within_disabled_control(dom: &DomTree, start: u32) -> bool {
+pub(crate) fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
-        let node = &dom.nodes[idx as usize];
-        if control_kind(node).is_some() && node.is_disabled() {
+        if (control_kind(view, idx).is_some()
+            || matches!(
+                view.node(idx).tag.as_str(),
+                "radio-group" | "tabs" | "foldout"
+            ))
+            && view.is_disabled(idx)
+        {
             return true;
         }
-        current = node.parent;
+        current = view.parent(idx);
     }
     false
 }
 
 /// Absolute layout rect of a node in canvas space, including every ancestor's
 /// child scroll offset through the shared paint/hit-test coordinate path.
-pub(super) fn absolute_layout_rect(state: &UICanvasState, idx: u32) -> Option<LayoutResult> {
+pub(super) fn absolute_layout_rect(state: &MountedUiInstance, idx: u32) -> Option<LayoutResult> {
     state.layout_rect(idx)
 }
 
@@ -104,83 +176,62 @@ pub(super) fn absolute_layout_rect(state: &UICanvasState, idx: u32) -> Option<La
 // Slider
 // ---------------------------------------------------------------------------
 
-fn parse_attr_f32(node: &DomNode, name: &str, default: f32) -> f32 {
-    node.attribute(name)
-        .and_then(acacia_ui_controls::parse_value)
-        .unwrap_or(default)
+// ---------------------------------------------------------------------------
+// Two-state controls
+// ---------------------------------------------------------------------------
+
+/// Flip a two-state control, reporting what it now holds.
+///
+/// `STYLE_DIRTY` alongside the repaint re-resolves styles so a
+/// `.toggle:checked` rule applies immediately, and it fans out to descendants so
+/// a `:checked` rule targeting inner parts restyles too. The write is
+/// runtime-only: the authored markup is never rewritten.
+pub(crate) fn toggle_checked(state: &mut MountedUiInstance, control: u32) -> bool {
+    let checked = !state.is_checked(control);
+    set_checked(state, control, checked);
+    checked
 }
 
-/// The slider's `(min, max)` range, defaulting to `0.0..=1.0` to match the C#
-/// `Slider` control. A `max` below `min` collapses to a zero-width range.
-pub(super) fn slider_range(node: &DomNode) -> (f32, f32) {
-    let min = parse_attr_f32(node, "min", 0.0);
-    let max = parse_attr_f32(node, "max", 1.0);
-    acacia_ui_controls::normalize(min, max)
-}
-
-/// The slider's current value, clamped into its range. Absent `value` reads as
-/// `min`.
-pub(super) fn slider_value(node: &DomNode) -> f32 {
-    let (min, max) = slider_range(node);
-    parse_attr_f32(node, "value", min).clamp(min, max)
-}
-
-/// The slider's fill fraction in `0.0..=1.0`.
-pub(super) fn slider_fraction(node: &DomNode) -> f32 {
-    let (min, max) = slider_range(node);
-    acacia_ui_controls::fraction_of_value(min, max, slider_value(node))
-}
-
-/// Stream a computed slider value into the `value` attribute in canonical form,
-/// repainting only when the byte-identical text actually changes. The single
-/// write path shared by the pointer and keyboard drivers.
-fn write_slider_value(state: &mut UICanvasState, idx: u32, value: f32) {
-    let formatted = acacia_ui_controls::format_canonical(value);
-    let node = &mut state.dom.nodes[idx as usize];
-    if node.attribute("value") != Some(formatted.as_str()) {
-        node.set_attribute("value", &formatted);
-        state.dom.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+/// Put a two-state control into `checked`, reporting whether it changed. The
+/// write a flip, a press on a radio and a presentation write all end in.
+///
+/// Turning a radio on is what turns its group off, so the same write clears
+/// every other member of the group it belongs to. Doing it here rather than in
+/// the press path is what keeps a group with one answer whichever surface wrote
+/// it -- a click, a script, or a bound property.
+pub(crate) fn set_checked(state: &mut MountedUiInstance, control: u32, checked: bool) -> bool {
+    let mut changed = state.is_checked(control) != checked;
+    if changed {
+        write_checked(state, control, checked);
     }
+    if checked && control_kind(state.view(), control) == Some(ControlKind::Radio) {
+        for member in radio::members(state.view(), control) {
+            if member != control && state.is_checked(member) {
+                write_checked(state, member, false);
+                changed = true;
+            }
+        }
+    }
+    changed
 }
 
-/// Map a pointer x (canvas space) onto the slider track and write the resulting
-/// clamped value back to the `value` attribute. Pointer positions outside the
-/// track clamp to `min`/`max`, which is what gives click-on-track and
-/// drag-past-the-edge their expected behaviour.
-pub(super) fn set_slider_value_from_pointer(state: &mut UICanvasState, idx: u32, pointer_x: f32) {
-    let Some(rect) = absolute_layout_rect(state, idx) else {
-        return;
-    };
-    let (min, max) = slider_range(&state.dom.nodes[idx as usize]);
-    let value =
-        acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max);
-    write_slider_value(state, idx, value);
+/// Write one control's checked state and mark what it costs. `:checked`
+/// decides which rules match it, so the change restyles as well as repaints.
+fn write_checked(state: &mut MountedUiInstance, control: u32, checked: bool) {
+    state.set_value_at(control, "checked", if checked { "true" } else { "false" });
+    state.mark_dirty(control, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
 }
 
-/// Nudge a focused slider's value by a keyboard step and write the clamped
-/// result back through the same streaming path as the pointer driver.
-pub(super) fn step_slider_value(
-    state: &mut UICanvasState,
-    idx: u32,
-    op: acacia_ui_controls::StepOp,
-) {
-    let node = &state.dom.nodes[idx as usize];
-    let (min, max) = slider_range(node);
-    let stepped = acacia_ui_controls::step_value(slider_value(node), min, max, op);
-    write_slider_value(state, idx, stepped);
+/// Select `radio` in the group the author wrote it into, reporting the element
+/// the change is addressed to and the value the group now holds. `None` when
+/// the press changes nothing.
+pub(crate) fn select_radio(state: &mut MountedUiInstance, radio: u32) -> Option<(u32, String)> {
+    radio::select(state, radio)
 }
 
 // ---------------------------------------------------------------------------
 // Text editing
 // ---------------------------------------------------------------------------
-
-/// The caret's x offset from the text origin for a UTF-8 byte position.
-pub(super) fn caret_offset_x(shaped: Option<&ShapedText>, text: &str, caret: usize) -> f32 {
-    let Some(line) = shaped.and_then(|shaped| shaped.lines.first()) else {
-        return 0.0;
-    };
-    line.caret_offset_x(text, caret)
-}
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -207,19 +258,87 @@ fn text_align_offset_x(align: TextAlign, layout_width: f32, line_width: f32) -> 
 }
 
 /// Append a control's state-dependent decoration to its cached node geometry:
-/// the checkmark fill for a checked toggle, the played fill and knob for a
-/// slider, and the caret for a focused text input. `opacity` multiplies the
-/// appended alpha so the decoration inherits the node's opacity exactly as the
-/// base geometry does.
+/// the accent fill a checked toggle or radio shows, the played fill and knob
+/// for a slider, the caret for a focused text input, and the track a progress
+/// bar reports with. `opacity` multiplies the appended alpha so the decoration
+/// inherits the node's opacity exactly as the base geometry does.
 pub(super) fn append_control_parts(
     geo: &mut NodeGeometry,
-    node: &DomNode,
+    view: MountedDom<'_>,
+    idx: u32,
     layout: &LayoutResult,
+    text_layout: &LayoutResult,
     text_input: TextInputPaintState<'_>,
     opacity: f32,
 ) {
-    match control_kind(node) {
-        Some(ControlKind::Toggle) if node.is_checked() => {
+    let style = view.style(idx);
+    if let Some(ascending) = view.nodes[idx as usize].table_sort {
+        let color = paint_color(
+            [style.color.r, style.color.g, style.color.b, style.color.a],
+            opacity,
+        );
+        for step in 0..4 {
+            let width = 1.0 + step as f32 * 2.0;
+            let y = layout.y
+                + layout.height * 0.5
+                + if ascending {
+                    step as f32 - 2.0
+                } else {
+                    2.0 - step as f32
+                };
+            geo.control_rects.push(fill_rect(
+                layout.x + layout.width - 9.0 - width * 0.5,
+                y,
+                width,
+                1.0,
+                color,
+            ));
+        }
+    }
+    if let Some(expanded) = view.nodes[idx as usize].item_expanded {
+        let color = paint_color(
+            [style.color.r, style.color.g, style.color.b, style.color.a],
+            opacity,
+        );
+        geo.control_rects.push(fill_rect(
+            layout.x + 4.0,
+            layout.y + layout.height * 0.5 - 1.0,
+            8.0,
+            2.0,
+            color,
+        ));
+        if !expanded {
+            geo.control_rects.push(fill_rect(
+                layout.x + 7.0,
+                layout.y + layout.height * 0.5 - 4.0,
+                2.0,
+                8.0,
+                color,
+            ));
+        }
+    }
+    if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
+        let color = paint_color(
+            [style.color.r, style.color.g, style.color.b, style.color.a],
+            opacity,
+        );
+        let size = clear.width * 0.4;
+        for position in 0..7 {
+            let offset = (position as f32 / 6.0 - 0.5) * size;
+            for direction in [-1.0, 1.0] {
+                geo.control_rects.push(fill_rect(
+                    clear.x + clear.width * 0.5 + offset - 1.0,
+                    clear.y + clear.height * 0.5 + offset * direction - 1.0,
+                    2.0,
+                    2.0,
+                    color,
+                ));
+            }
+        }
+    }
+    match control_kind(view, idx) {
+        Some(ControlKind::Select) => select::append_parts(geo, view, idx, layout, opacity),
+        Some(kind) if kind.is_two_state() && view.is_checked(idx) => {
             let inset = (layout.width.min(layout.height) * 0.3).max(0.0);
             let width = (layout.width - 2.0 * inset).max(0.0);
             let height = (layout.height - 2.0 * inset).max(0.0);
@@ -229,12 +348,12 @@ pub(super) fn append_control_parts(
                     layout.y + inset,
                     width,
                     height,
-                    scale_alpha(CONTROL_ACCENT, opacity),
+                    paint_color(CONTROL_ACCENT, opacity),
                 ));
             }
         }
         Some(ControlKind::Slider) => {
-            let fraction = slider_fraction(node);
+            let fraction = slider_fraction(view, idx);
             let fill_width = layout.width * fraction;
             if fill_width > 0.0 && layout.height > 0.0 {
                 geo.control_rects.push(fill_rect(
@@ -242,7 +361,7 @@ pub(super) fn append_control_parts(
                     layout.y,
                     fill_width,
                     layout.height,
-                    scale_alpha(CONTROL_ACCENT, opacity),
+                    paint_color(CONTROL_ACCENT, opacity),
                 ));
             }
             let knob = (layout.height * 2.0).max(12.0);
@@ -251,58 +370,70 @@ pub(super) fn append_control_parts(
                 layout.y + layout.height * 0.5 - knob * 0.5,
                 knob,
                 knob,
-                scale_alpha(CONTROL_KNOB, opacity),
+                paint_color(CONTROL_KNOB, opacity),
             ));
         }
         Some(ControlKind::TextInput) if text_input.focused => {
+            let layout = text_layout;
             let shaped = text_input.shaped;
-            let line_width = shaped
-                .and_then(|shaped| shaped.lines.first())
-                .map(shaped_line_width)
-                .unwrap_or(0.0);
-            let offset =
-                text_align_offset_x(node.computed_style.text_align, layout.width, line_width);
-            let caret_x =
-                layout.x + offset + caret_offset_x(shaped, text_input.text, text_input.caret);
-            let (caret_y, caret_h) = match shaped.and_then(|shaped| shaped.lines.first()) {
-                Some(line) => (layout.y + line.y, line.line_height.max(1.0)),
-                None => {
-                    let height = node.computed_style.font_size.max(1.0);
-                    (layout.y + ((layout.height - height) * 0.5).max(0.0), height)
-                }
-            };
-            let color = node.computed_style.color;
+            let line = text_input_line(layout, style.text_align, style.font_size, shaped);
+            let color = style.color;
             let alpha = if color.a > 0.0 { color.a } else { 1.0 };
-            if let (Some(line), Some(range)) = (
-                shaped.and_then(|shaped| shaped.lines.first()),
-                text_input.composition_range,
-            ) {
-                let start = caret_offset_x(shaped, text_input.text, range.start);
-                let end = caret_offset_x(shaped, text_input.text, range.end);
-                let underline_y = layout.y + line.y + line.line_height.max(1.0) - 2.0;
-                geo.control_rects.push(fill_rect(
-                    layout.x + offset + start.min(end),
-                    underline_y,
-                    (end - start).abs().max(CARET_WIDTH),
-                    1.0,
-                    scale_alpha([color.r, color.g, color.b, alpha * 0.65], opacity),
-                ));
+            // Selected text reads through a translucent fill drawn before the
+            // glyphs. It shares the caret's line box rather than the shape's own
+            // line tops, so highlight and caret stand in one place. While an
+            // input method is composing, what is highlighted is the clause it
+            // has selected inside its own preedit. A `::selection` rule that
+            // declared a background replaces the runtime's own; one that did
+            // not leaves it, because a fill nobody wrote is no fill at all.
+            let highlight = view.nodes[idx as usize]
+                .selection_style
+                .and_then(|selection| selection.background)
+                .map_or(SELECTION_FILL, |fill| [fill.r, fill.g, fill.b, fill.a]);
+            if let Some(shaped) = shaped {
+                for rect in shaped.selection_rects(text_input.text, text_input.selection.clone()) {
+                    geo.control_rects.push(fill_rect(
+                        text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
+                        layout.y + rect.top,
+                        rect.width,
+                        rect.height,
+                        paint_color(highlight, opacity),
+                    ));
+                }
             }
+            // Uncommitted text is underlined for its whole length, which is how
+            // a preedit reads as text the input method still holds.
+            if let Some(range) = text_input.composition_range {
+                if let Some(shaped) = shaped {
+                    for rect in shaped.selection_rects(text_input.text, range) {
+                        geo.control_rects.push(fill_rect(
+                            text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
+                            layout.y + rect.top + rect.height - 2.0,
+                            rect.width.max(CARET_WIDTH),
+                            1.0,
+                            paint_color([color.r, color.g, color.b, alpha * 0.65], opacity),
+                        ));
+                    }
+                }
+            }
+            let caret = text_input_caret(&line, shaped, text_input.text, text_input.caret);
             geo.control_rects.push(fill_rect(
-                caret_x,
-                caret_y,
-                CARET_WIDTH,
-                caret_h,
-                scale_alpha([color.r, color.g, color.b, alpha], opacity),
+                caret.x,
+                caret.y,
+                caret.width,
+                caret.height,
+                paint_color([color.r, color.g, color.b, alpha], opacity),
             ));
         }
-        _ => {}
+        // A progress bar is no control kind -- nothing presses one -- so its
+        // parts are appended beside the kinds rather than among them.
+        _ => progress::append_parts(geo, view, idx, layout, opacity),
     }
 }
 
-fn scale_alpha(mut color: [f32; 4], opacity: f32) -> [f32; 4] {
+fn paint_color(mut color: [f32; 4], opacity: f32) -> [f32; 4] {
     color[3] *= opacity;
-    color
+    acacia_ui_paint::srgb_to_linear(color)
 }
 
 #[cfg(test)]

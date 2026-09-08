@@ -1,17 +1,17 @@
-use crate::{AudioCommand, AudioConfig, AudioMixerState, AudioState, DspClock};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 
-use super::FFI_ERROR_BOOL;
+use crate::{AudioClock, AudioConfig, AudioState};
 
-/// Get the master volume (0.0 to 1.0).
+use super::{status_from_audio_error, FFI_ERROR_BOOL};
+
 #[no_mangle]
 pub extern "C" fn acacia_audio_get_master_volume() -> f32 {
-    match read_resource_optional::<AudioMixerState, _>(|mixer| mixer.master_volume) {
+    match read_resource_optional::<AudioState, _>(AudioState::master_volume) {
         Some(Some(volume)) => volume,
         Some(None) => {
-            set_last_error("AudioMixerState resource not found");
+            set_last_error("AudioState resource not found");
             f32::NAN
         }
         None => {
@@ -21,41 +21,17 @@ pub extern "C" fn acacia_audio_get_master_volume() -> f32 {
     }
 }
 
-/// Set the master volume.
 #[no_mangle]
 pub extern "C" fn acacia_audio_set_master_volume(volume: f32) -> StatusCode {
-    if !volume.is_finite() || !(0.0..=1.0).contains(&volume) {
-        set_last_error("master volume must be finite and in the range 0..=1");
-        return StatusCode::InvalidArgument;
-    }
-    match with_world_mut(|world| {
-        let state = world.resource_mut::<AudioState>();
-        if state
-            .command_tx
-            .send(AudioCommand::SetMasterVolume { volume })
-            .is_err()
-        {
-            set_last_error("audio command channel closed");
-            return StatusCode::InternalError;
-        }
-        world.resource_mut::<AudioMixerState>().master_volume = volume;
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    with_state_update(|state| state.set_master_volume(volume))
 }
 
-/// Check if the audio DSP clock is paused.
 #[no_mangle]
 pub extern "C" fn acacia_audio_get_paused() -> u8 {
-    match read_resource_optional::<DspClock, _>(|clock| if clock.is_paused() { 1u8 } else { 0u8 }) {
+    match read_resource_optional::<AudioState, _>(|state| u8::from(state.paused())) {
         Some(Some(paused)) => paused,
         Some(None) => {
-            set_last_error("DspClock resource not found");
+            set_last_error("AudioState resource not found");
             FFI_ERROR_BOOL
         }
         None => {
@@ -65,42 +41,21 @@ pub extern "C" fn acacia_audio_get_paused() -> u8 {
     }
 }
 
-/// Pause or resume the audio DSP clock.
 #[no_mangle]
 pub extern "C" fn acacia_audio_set_paused(paused: u8) -> StatusCode {
     if paused > 1 {
         set_last_error("paused must be 0 or 1");
         return StatusCode::InvalidArgument;
     }
-    match with_world_mut(|world| {
-        let is_paused = paused != 0;
-        let state = world.resource_mut::<AudioState>();
-        if state
-            .command_tx
-            .send(AudioCommand::SetDspClockPause { paused: is_paused })
-            .is_err()
-        {
-            set_last_error("audio command channel closed");
-            return StatusCode::InternalError;
-        }
-        world.resource::<DspClock>().set_paused(is_paused);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    with_state_update(|state| state.set_paused(paused != 0))
 }
 
-/// Get the speed of sound in m/s.
 #[no_mangle]
 pub extern "C" fn acacia_audio_get_speed_of_sound() -> f32 {
-    match read_resource_optional::<AudioConfig, _>(|config| config.speed_of_sound) {
+    match read_resource_optional::<AudioState, _>(AudioState::speed_of_sound) {
         Some(Some(speed)) => speed,
         Some(None) => {
-            set_last_error("AudioConfig resource not found");
+            set_last_error("AudioState resource not found");
             f32::NAN
         }
         None => {
@@ -110,26 +65,13 @@ pub extern "C" fn acacia_audio_get_speed_of_sound() -> f32 {
     }
 }
 
-/// Set the speed of sound.
 #[no_mangle]
 pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
-    if !speed.is_finite() || speed <= 0.0 {
-        set_last_error("speed of sound must be positive and finite");
-        return StatusCode::InvalidArgument;
-    }
     match with_world_mut(|world| {
-        // Persist on the config (read back by get_speed_of_sound and settings)
-        // and forward to the running mixer so the doppler shift uses the value.
-        world.resource_mut::<AudioConfig>().speed_of_sound = speed;
-        if world
-            .resource::<AudioState>()
-            .command_tx
-            .send(AudioCommand::SetSpeedOfSound { speed })
-            .is_err()
-        {
-            set_last_error("audio command channel closed");
-            return StatusCode::InternalError;
+        if let Err(error) = world.resource_mut::<AudioState>().set_speed_of_sound(speed) {
+            return status_from_audio_error(error);
         }
+        world.resource_mut::<AudioConfig>().speed_of_sound = speed;
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -140,18 +82,32 @@ pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
     }
 }
 
-/// Get the current DSP time in seconds.
 #[no_mangle]
 pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
-    match read_resource_optional::<DspClock, _>(DspClock::current_seconds) {
+    match read_resource_optional::<AudioClock, _>(|clock| clock.0.current_seconds()) {
         Some(Some(time)) => time,
         Some(None) => {
-            set_last_error("DspClock resource not found");
+            set_last_error("AudioClock resource not found");
             f64::NAN
         }
         None => {
             set_last_error("no world pointer set");
             f64::NAN
+        }
+    }
+}
+
+fn with_state_update(
+    update: impl FnOnce(&mut AudioState) -> Result<(), crate::AudioError>,
+) -> StatusCode {
+    match with_world_mut(|world| match update(world.resource_mut::<AudioState>()) {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => status_from_audio_error(error),
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
         }
     }
 }

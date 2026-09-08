@@ -45,6 +45,22 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         target: CargoTestTarget::IntegrationTest("downlevel_storage_buffers"),
     },
     GpuGateExpectation {
+        id: "gpu.render2d-frame",
+        target: CargoTestTarget::IntegrationTest("render2d_frame"),
+    },
+    GpuGateExpectation {
+        id: "gpu.ui-pixels",
+        target: CargoTestTarget::IntegrationTest("ui_pixels"),
+    },
+    GpuGateExpectation {
+        id: "gpu.ui-layer-graph",
+        target: CargoTestTarget::IntegrationTest("layer_graph"),
+    },
+    GpuGateExpectation {
+        id: "gpu.window-frame-capture",
+        target: CargoTestTarget::Lib,
+    },
+    GpuGateExpectation {
         id: "gpu.ordered-backend-recording",
         target: CargoTestTarget::IntegrationTest("ordered_backend_recording"),
     },
@@ -130,6 +146,10 @@ fn gpu_gate_groups_have_stable_machine_identities() {
             "gpu.shader-variant-cache",
             "gpu.tilemap-frame-upload",
             "gpu.downlevel-storage-buffer-contract",
+            "gpu.render2d-frame",
+            "gpu.ui-pixels",
+            "gpu.ui-layer-graph",
+            "gpu.window-frame-capture",
         ]
     );
     let inventory_ids = gpu_inventory_steps()
@@ -398,7 +418,7 @@ fn heavy_and_ui_steps_use_cargo_with_explicit_timeouts() {
 #[test]
 fn gpu_subtiers_match_combined_gpu_tier() {
     assert_eq!(gpu_runtime_steps().len(), 1);
-    assert_eq!(gpu_readback_steps().len(), 2);
+    assert_eq!(gpu_readback_steps().len(), 3);
     assert_eq!(gpu_shell_steps().len(), 4);
 
     let expected = [
@@ -430,6 +450,18 @@ fn gpu_subtiers_match_combined_gpu_tier() {
     assert!(data_path.args.contains(&"--exact"));
     assert!(!data_path.args.contains(&"--test-threads=1"));
     assert!(data_path.no_cache);
+    let video_presentation = gpu_readback_steps()
+        .into_iter()
+        .find(|step| step.id.as_str() == "gpu.video-presentation")
+        .expect("GPU readback tier must exercise decoded video presentation");
+    assert!(video_presentation.args.contains(&"--nocapture"));
+    assert_eq!(
+        video_presentation.workspace_env,
+        vec![(
+            "ACACIA_VIDEO_PRESENTATION_ARTIFACT_DIR",
+            "target/acacia-dev/video-presentation-readback",
+        )]
+    );
     assert_eq!(VerifyTier::GpuRuntime.steps(), gpu_runtime_steps());
     assert_eq!(VerifyTier::GpuReadback.steps(), gpu_readback_steps());
     assert_eq!(VerifyTier::GpuShell.steps(), gpu_shell_steps());

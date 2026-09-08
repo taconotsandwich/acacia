@@ -78,6 +78,9 @@ pub struct FunctionDesc {
     pub namespace: String,
     #[serde(default)]
     pub skip_csharp: bool,
+    /// Release a buffer copied into the managed heap by the web bridge.
+    #[serde(default)]
+    pub web_release_buffer: bool,
     #[serde(default)]
     pub ffi_group: String,
     #[serde(default)]
@@ -113,6 +116,9 @@ pub struct ParamDesc {
     pub ty: String,
     #[serde(default)]
     pub web_single_value: bool,
+    /// Rust function that releases an owned byte-buffer output after copying.
+    #[serde(default)]
+    pub web_buffer_release: Option<String>,
 }
 
 /// A native engine component exposed to C# as a managed wrapper.

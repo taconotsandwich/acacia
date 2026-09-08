@@ -96,7 +96,7 @@ pub(crate) fn load_managed_scripts(
     // when a runtime config is present, host via CoreCLR and skip the native
     // library scan entirely. NativeAOT targets (Android `.so`, iOS static link)
     // stage no runtime config and fall through to the native loader.
-    if coreclr::first_coreclr_runtime_config(&scripts_dir).is_some() {
+    if coreclr::coreclr_runtime_config(&scripts_dir)?.is_some() {
         return coreclr::load_coreclr_scripts(app, &scripts_dir);
     }
     if nativeaot::load_native_scripts(app, &scripts_dir)? {

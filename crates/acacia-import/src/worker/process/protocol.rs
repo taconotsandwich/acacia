@@ -1,10 +1,13 @@
 use std::{
+    io::{Read, Write},
     path::{Path, PathBuf},
-    process::{ChildStdin, ChildStdout},
-    sync::mpsc,
+    process::ChildStdout,
+    sync::{mpsc, Mutex},
 };
 
-use acacia_asset::{ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
+use acacia_asset::{
+    ImportProgressUpdate, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
+};
 use acacia_import_protocol::{
     read_worker_frame, read_worker_hello, validate_failure_match, validate_operation_match,
     write_coordinator_frame, CoordinatorFrame, ImporterInvocation, ImporterInvocationOutcome,
@@ -12,17 +15,24 @@ use acacia_import_protocol::{
 };
 
 use super::super::process_error::{InvocationError, WorkerStartupError, WorkerTransportError};
+use super::SharedStdin;
 
 pub(super) enum DriverCommand {
     Invoke {
         importer_id: String,
         request: Box<ImporterRequest>,
         target: ImportTarget,
-        reply: mpsc::SyncSender<Result<ImporterResponse, InvocationError>>,
+        reply: mpsc::SyncSender<InvocationEvent>,
     },
     Shutdown {
         reply: mpsc::SyncSender<()>,
     },
+}
+
+pub(super) enum InvocationEvent {
+    Started(u64),
+    Progress(ImportProgressUpdate),
+    Finished(Result<ImporterResponse, InvocationError>),
 }
 
 #[expect(
@@ -30,7 +40,7 @@ pub(super) enum DriverCommand {
     reason = "driver ownership is explicit at its spawn boundary"
 )]
 pub(super) fn run_driver(
-    mut stdin: ChildStdin,
+    stdin: SharedStdin,
     mut stdout: ChildStdout,
     commands: mpsc::Receiver<DriverCommand>,
     startup: mpsc::SyncSender<Result<ImporterCatalog, WorkerStartupError>>,
@@ -41,7 +51,7 @@ pub(super) fn run_driver(
     expected_build_identity: String,
 ) {
     let catalog = startup_handshake(
-        &mut stdin,
+        &stdin,
         &mut stdout,
         &executable,
         process_id,
@@ -62,20 +72,20 @@ pub(super) fn run_driver(
                 reply,
             } => {
                 let result = invoke_protocol(
-                    &mut stdin,
+                    &stdin,
                     &mut stdout,
                     &mut next_request_id,
                     &importer_id,
                     request.as_ref(),
                     &target,
+                    &reply,
                 );
-                if reply.send(result).is_err() {
+                if reply.send(InvocationEvent::Finished(result)).is_err() {
                     return;
                 }
             }
             DriverCommand::Shutdown { reply } => {
-                let _ = write_coordinator_frame(&mut stdin, &CoordinatorFrame::Shutdown);
-                drop(stdin);
+                let _ = write_shared_frame(&stdin, &CoordinatorFrame::Shutdown);
                 let _ = reply.send(());
                 return;
             }
@@ -83,13 +93,14 @@ pub(super) fn run_driver(
     }
 }
 
-fn invoke_protocol(
-    stdin: &mut ChildStdin,
-    stdout: &mut ChildStdout,
+pub(super) fn invoke_protocol(
+    stdin: &Mutex<impl Write>,
+    stdout: &mut impl Read,
     next_request_id: &mut u64,
     importer_id: &str,
     request: &ImporterRequest,
     target: &ImportTarget,
+    events: &mpsc::SyncSender<InvocationEvent>,
 ) -> Result<ImporterResponse, InvocationError> {
     let request_id = *next_request_id;
     *next_request_id = (*next_request_id).checked_add(1).ok_or_else(|| {
@@ -102,27 +113,47 @@ fn invoke_protocol(
             InvocationError::Transport(WorkerTransportError::Protocol(error.to_string()))
         })?;
     let invoke_frame = CoordinatorFrame::Invoke(Box::new(invocation));
-    write_coordinator_frame(stdin, &invoke_frame).map_err(|error| {
+    write_shared_frame(stdin, &invoke_frame).map_err(|error| {
         InvocationError::Transport(WorkerTransportError::Protocol(format!(
             "failed to send import worker request: {error}"
         )))
     })?;
-    let frame = read_worker_frame(stdout).map_err(|error| {
-        InvocationError::Transport(WorkerTransportError::Protocol(format!(
-            "failed to read import worker response: {error}"
-        )))
-    })?;
-    let completion = match frame {
-        WorkerFrame::Completed(completion) => completion,
-        WorkerFrame::Fatal(fatal) => {
-            return Err(InvocationError::Transport(WorkerTransportError::Protocol(
-                format!("import worker terminated the session: {}", fatal.message),
-            )));
-        }
-        WorkerFrame::Ready(_) => {
-            return Err(InvocationError::Transport(WorkerTransportError::Protocol(
-                "import worker sent a second readiness frame".to_string(),
-            )));
+    events
+        .send(InvocationEvent::Started(request_id))
+        .map_err(|_| InvocationError::Transport(WorkerTransportError::DriverStopped))?;
+    let completion = loop {
+        let frame = read_worker_frame(stdout).map_err(|error| {
+            InvocationError::Transport(WorkerTransportError::Protocol(format!(
+                "failed to read import worker response: {error}"
+            )))
+        })?;
+        match frame {
+            WorkerFrame::Progress {
+                request_id: progress_request_id,
+                update,
+            } => {
+                if progress_request_id != request_id {
+                    return Err(InvocationError::Transport(WorkerTransportError::Protocol(
+                        format!(
+                            "import worker reported progress for request {progress_request_id} while request {request_id} was active"
+                        ),
+                    )));
+                }
+                events
+                    .send(InvocationEvent::Progress(update))
+                    .map_err(|_| InvocationError::Transport(WorkerTransportError::DriverStopped))?;
+            }
+            WorkerFrame::Completed(completion) => break completion,
+            WorkerFrame::Fatal(fatal) => {
+                return Err(InvocationError::Transport(WorkerTransportError::Protocol(
+                    format!("import worker terminated the session: {}", fatal.message),
+                )));
+            }
+            WorkerFrame::Ready(_) => {
+                return Err(InvocationError::Transport(WorkerTransportError::Protocol(
+                    "import worker sent a second readiness frame".to_string(),
+                )));
+            }
         }
     };
     if completion.request_id != request_id {
@@ -153,8 +184,19 @@ fn invoke_protocol(
     }
 }
 
+pub(super) fn cancel_protocol(
+    stdin: &Mutex<impl Write>,
+    request_id: u64,
+) -> Result<(), InvocationError> {
+    write_shared_frame(stdin, &CoordinatorFrame::Cancel { request_id }).map_err(|error| {
+        InvocationError::Transport(WorkerTransportError::Protocol(format!(
+            "failed to cancel import worker request {request_id}: {error}"
+        )))
+    })
+}
+
 fn startup_handshake(
-    stdin: &mut ChildStdin,
+    stdin: &Mutex<impl Write>,
     stdout: &mut ChildStdout,
     executable: &Path,
     process_id: u32,
@@ -172,7 +214,7 @@ fn startup_handshake(
             path: executable.to_path_buf(),
             source,
         })?;
-    write_coordinator_frame(stdin, &CoordinatorFrame::Initialize(initialization.clone())).map_err(
+    write_shared_frame(stdin, &CoordinatorFrame::Initialize(initialization.clone())).map_err(
         |source| WorkerStartupError::WriteInitialization {
             path: executable.to_path_buf(),
             source,
@@ -195,6 +237,12 @@ fn startup_handshake(
                 frame: "completed",
             });
         }
+        WorkerFrame::Progress { .. } => {
+            return Err(WorkerStartupError::UnexpectedReadyFrame {
+                path: executable.to_path_buf(),
+                frame: "progress",
+            });
+        }
     };
     if ready.worker_build_identity() != expected_build_identity {
         return Err(WorkerStartupError::BuildIdentity {
@@ -210,4 +258,14 @@ fn startup_handshake(
             source,
         })?;
     Ok(ready.catalog().clone())
+}
+
+fn write_shared_frame(
+    stdin: &Mutex<impl Write>,
+    frame: &CoordinatorFrame,
+) -> Result<(), acacia_import_protocol::FrameError> {
+    let mut stdin = stdin.lock().map_err(|_| {
+        std::io::Error::other("import worker stdin lock was poisoned before a frame write")
+    })?;
+    write_coordinator_frame(&mut *stdin, frame)
 }

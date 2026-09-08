@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use acacia_ui_paint::{
-    NineSliceSource, UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance,
+    NineSliceSource, UiGradientQuad, UiImageInstance, UiImageSampler, UiRectInstance,
+    UiShadowInstance, UiTextInstance,
 };
 
 /// A nine-slice (`border-image`) draw: nine destination quads in row-major order
@@ -12,6 +13,9 @@ use acacia_ui_paint::{
 pub struct NineSliceGeometry {
     pub key: String,
     pub source: NineSliceSource,
+    /// How the source's texels are filtered, cached alongside the quads so a
+    /// replayed border image is sampled the way its element asked for.
+    pub sampler: UiImageSampler,
     pub quads: [UiTextInstance; 9],
 }
 
@@ -23,22 +27,37 @@ pub struct NineSliceGeometry {
 pub struct NodeGeometry {
     pub shadows: Vec<UiShadowInstance>,
     pub rects: Vec<UiRectInstance>,
+    /// Authored gradient backgrounds, drawn after the background colour and
+    /// before any image, which is the order CSS paints an element's background
+    /// layers in.
+    pub gradients: Vec<UiGradientQuad>,
     pub images: Vec<UiImageInstance>,
     pub nine_slices: Vec<NineSliceGeometry>,
     /// Native control chrome painted after image-backed box art but before
     /// text, so toggles/sliders/carets stay visible over backgrounds.
     pub control_rects: Vec<UiRectInstance>,
     pub text: Vec<UiTextInstance>,
+    /// Rules drawn over the glyphs. CSS paints `line-through` after the text it
+    /// strikes, while `underline` and `overline` go behind it with the other
+    /// rects, so this is the one bucket that replays last.
+    pub over_text_rects: Vec<UiRectInstance>,
+    /// The outline, which is the one part of a box drawn outside the box. It
+    /// replays before the box pushes its own overflow clip, so a box that clips
+    /// its content still shows the ring around it.
+    pub outline_rects: Vec<UiRectInstance>,
 }
 
 impl NodeGeometry {
     pub(crate) fn append(&mut self, mut other: NodeGeometry) {
         self.shadows.append(&mut other.shadows);
         self.rects.append(&mut other.rects);
+        self.gradients.append(&mut other.gradients);
         self.images.append(&mut other.images);
         self.nine_slices.append(&mut other.nine_slices);
         self.control_rects.append(&mut other.control_rects);
         self.text.append(&mut other.text);
+        self.over_text_rects.append(&mut other.over_text_rects);
+        self.outline_rects.append(&mut other.outline_rects);
     }
 
     /// Return a clone of this geometry with every instance's colour alpha
@@ -61,6 +80,15 @@ impl NodeGeometry {
                 let mut r = *r;
                 r.color[3] *= opacity;
                 r
+            })
+            .collect();
+        let gradients = self
+            .gradients
+            .iter()
+            .map(|g| {
+                let mut g = g.clone();
+                g.color[3] *= opacity;
+                g
             })
             .collect();
         let images = self
@@ -101,13 +129,34 @@ impl NodeGeometry {
                 t
             })
             .collect();
+        let over_text_rects = self
+            .over_text_rects
+            .iter()
+            .map(|r| {
+                let mut r = *r;
+                r.color[3] *= opacity;
+                r
+            })
+            .collect();
+        let outline_rects = self
+            .outline_rects
+            .iter()
+            .map(|r| {
+                let mut r = *r;
+                r.color[3] *= opacity;
+                r
+            })
+            .collect();
         NodeGeometry {
             shadows,
             rects,
+            gradients,
             images,
             nine_slices,
             control_rects,
             text,
+            over_text_rects,
+            outline_rects,
         }
     }
 }

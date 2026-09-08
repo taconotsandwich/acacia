@@ -110,12 +110,14 @@ acacia-animation3d = [
 acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
-    "dep:hound",
-    "dep:lewton",
 ]
 acacia-ui = [
     "acacia-input",
     "acacia-window",
+    "dep:acacia-ui-api",
+    "dep:acacia-ui-compiler",
+    "dep:acacia-ui-core",
+    "dep:acacia-ui-text",
 ]
 acacia-graph = [
     "acacia-ui",
@@ -129,6 +131,8 @@ acacia-video = [
     "acacia-ui",
     "acacia-audio",
     "dep:acacia-video",
+    "acacia-video/authoring",
+    "dep:acacia-video-ffmpeg",
 ]
 acacia-physics2d = ["acacia-core"]
 acacia-physics3d = ["acacia-core"]
@@ -223,6 +227,7 @@ acacia-animation2d = [
 ]
 
 [dependencies]
+acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"], optional = true }
@@ -247,6 +252,17 @@ acacia-import-protocol = { path = "../acacia-import-protocol" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
+# The UI compiler and the authoring vocabulary it merges: build-time only.
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
+# Writing compiled documents is what an import does, so it takes the writer
+# half of the schema.
+acacia-ui-core = { path = "../acacia-ui-core", features = [
+    "authoring",
+], optional = true }
+# Import faces whatever a person dropped into a project, which is the one job
+# FFmpeg is still here for. Nothing a game ships depends on this crate.
+acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
@@ -277,8 +293,6 @@ glob = { workspace = true, optional = true }
 flume.workspace = true
 image = { workspace = true, optional = true }
 notify.workspace = true
-hound = { workspace = true, optional = true }
-lewton = { workspace = true, optional = true }
 serde.workspace = true
 sha2.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }

@@ -1,0 +1,239 @@
+//! One parsed CSS declaration.
+//!
+//! [`CssProperty`] is the canonical typed form of a declaration's value: what
+//! a grammar produces, what the cascade stores, and what a registry row writes
+//! onto a [`crate::computed::ComputedStyle`]. One variant per longhand, named
+//! after it, so a declaration can never name a property the registry lacks.
+
+use serde::{Deserialize, Serialize};
+
+use super::*;
+use crate::dimension::Angle;
+use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
+use crate::transition::TransitionTarget;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum CssProperty {
+    Display(Display),
+    FlexDirection(FlexDirection),
+    JustifyContent(JustifyContent),
+    AlignItems(AlignItems),
+    AlignSelf(Option<AlignItems>),
+    FlexGrow(f32),
+    FlexShrink(f32),
+    FlexBasis(LengthPercentageAuto),
+    FlexWrap(FlexWrap),
+    AlignContent(AlignContent),
+    RowGap(LengthPercentage),
+    ColumnGap(LengthPercentage),
+    /// `order`: where a flex or grid item sits in the visual order its
+    /// container lays out, paints and hit-tests in. The document keeps the
+    /// order the item was authored in.
+    Order(i32),
+
+    Width(LengthPercentageAuto),
+    Height(LengthPercentageAuto),
+    MinWidth(LengthPercentageAuto),
+    MaxWidth(LengthPercentageAuto),
+    MinHeight(LengthPercentageAuto),
+    MaxHeight(LengthPercentageAuto),
+    BoxSizing(BoxSizing),
+    /// `aspect-ratio`. `None` is `auto`: the box takes no ratio of its own.
+    /// A value is the finite, positive width-to-height ratio a `<ratio>`
+    /// reduces to, so `16 / 9` and `1.7778` are one computed value.
+    AspectRatio(Option<f32>),
+
+    MarginTop(LengthPercentageAuto),
+    MarginRight(LengthPercentageAuto),
+    MarginBottom(LengthPercentageAuto),
+    MarginLeft(LengthPercentageAuto),
+
+    PaddingTop(LengthPercentage),
+    PaddingRight(LengthPercentage),
+    PaddingBottom(LengthPercentage),
+    PaddingLeft(LengthPercentage),
+
+    BorderTopWidth(LengthPercentage),
+    BorderRightWidth(LengthPercentage),
+    BorderBottomWidth(LengthPercentage),
+    BorderLeftWidth(LengthPercentage),
+
+    Color(Color),
+    BackgroundColor(Color),
+
+    BorderTopColor(Color),
+    BorderRightColor(Color),
+    BorderBottomColor(Color),
+    BorderLeftColor(Color),
+
+    BorderTopLeftRadius(LengthPercentage),
+    BorderTopRightRadius(LengthPercentage),
+    BorderBottomRightRadius(LengthPercentage),
+    BorderBottomLeftRadius(LengthPercentage),
+
+    Opacity(f32),
+
+    FontFamily(String),
+    FontSize(LengthPercentage),
+    FontWeight(u16),
+    LineHeight(LineHeight),
+    LetterSpacing(TextSpacing),
+    WordSpacing(TextSpacing),
+
+    TextAlign(TextAlign),
+    WhiteSpace(WhiteSpace),
+    OverflowWrap(OverflowWrap),
+    WordBreak(WordBreak),
+    TextOverflow(TextOverflow),
+    TextDecorationLine(TextDecorationLine),
+    TextDecorationColor(ColorOrCurrent),
+    TextDecorationThickness(TextDecorationThickness),
+    TextDecorationStyle(TextDecorationStyle),
+    Direction(Direction),
+    TextTransform(TextTransform),
+    FontStyle(FontStyle),
+    /// `overflow-x` and `overflow-y`: what the box does with the content that
+    /// overflows it along each axis. The pair is read together, so an axis
+    /// written `visible` beside a contained one scrolls instead of spilling.
+    OverflowX(Overflow),
+    OverflowY(Overflow),
+    /// `overscroll-behavior-x` and `overscroll-behavior-y`: what a scroll does
+    /// once the box has no more room along each axis. Read only where a scroll
+    /// is routed, and only on a box that scrolls at all.
+    OverscrollBehaviorX(Overscroll),
+    OverscrollBehaviorY(Overscroll),
+    /// `scrollbar-visibility`: when a box that scrolls draws a scrollbar for
+    /// an axis. Read where the bars are derived, which is the only place a
+    /// scrollbar exists at all.
+    ScrollbarVisibility(ScrollbarVisibility),
+    /// `container-type`: what a `@container` rule may ask this box about.
+    ContainerType(ContainerType),
+    /// `container-name`: the name a `@container` rule may call this box by.
+    /// `None` is `none`, which leaves the box answering only to the queries
+    /// that name no container at all.
+    ContainerName(Option<String>),
+    PointerEvents(PointerEvents),
+    UserSelect(UserSelect),
+    Visibility(Visibility),
+    Cursor(Cursor),
+    TouchAction(TouchAction),
+
+    GridTemplateColumns(Vec<TrackComponent>),
+    GridTemplateRows(Vec<TrackComponent>),
+    GridColumn(GridLine),
+    GridRow(GridLine),
+    /// `grid-auto-columns` / `grid-auto-rows`: the sizing functions the tracks
+    /// a grid creates outside its template take, cycled once the list runs out.
+    /// `auto` is that list with one entry rather than a keyword, so every value
+    /// this property holds has the same shape.
+    GridAutoColumns(Vec<TrackSize>),
+    GridAutoRows(Vec<TrackSize>),
+    GridAutoFlow(GridAutoFlow),
+
+    Position(Position),
+    ZIndex(ZIndex),
+    Top(LengthPercentageAuto),
+    Right(LengthPercentageAuto),
+    Bottom(LengthPercentageAuto),
+    Left(LengthPercentageAuto),
+
+    /// `transition-property`: what each declared transition moves. Empty is
+    /// `none`; the initial value is the one-entry list `all`.
+    TransitionProperty(Vec<TransitionTarget>),
+    /// `transition-duration`, `transition-delay`: seconds, one per declared
+    /// transition, cycled once the list runs out.
+    TransitionDuration(Vec<f32>),
+    TransitionDelay(Vec<f32>),
+    /// `transition-timing-function`: how each declared transition is paced,
+    /// cycled the same way.
+    TransitionTimingFunction(Vec<TimingFunction>),
+
+    /// `animation-name`: the `@keyframes` rule each declared animation runs.
+    /// `None` is the `none` keyword, which holds the entry's place in the eight
+    /// lists without running anything. This is the list that says how many
+    /// animations an element declares.
+    AnimationName(Vec<Option<String>>),
+    /// `animation-duration`, `animation-delay`: seconds, one per declared
+    /// animation, cycled once the list runs out.
+    AnimationDuration(Vec<f32>),
+    AnimationDelay(Vec<f32>),
+    /// `animation-iteration-count`, `animation-direction`,
+    /// `animation-fill-mode`, `animation-play-state`: how many runs each
+    /// animation has, which way round they play, what it writes outside them,
+    /// and whether its clock is moving. All cycled the same way.
+    AnimationIterationCount(Vec<IterationCount>),
+    AnimationDirection(Vec<PlaybackDirection>),
+    AnimationFillMode(Vec<FillMode>),
+    AnimationPlayState(Vec<PlayState>),
+    /// `animation-timing-function`: the pacing each animation gives a key that
+    /// states none of its own.
+    AnimationTimingFunction(Vec<TimingFunction>),
+    BackgroundImage(BackgroundImage),
+    BackgroundSize(BackgroundSize),
+    BackgroundPosition(BackgroundPosition),
+    BackgroundRepeat(BackgroundRepeat),
+    /// `background-clip`: which of the element's three boxes its background
+    /// colour and background image are painted inside.
+    BackgroundClip(BackgroundBox),
+    /// `object-fit`: how a replaced element's image is sized inside the box
+    /// layout gave it.
+    ObjectFit(ObjectFit),
+    /// `object-position`: where that sized image sits in the box, in the same
+    /// two-axis syntax `background-position` uses.
+    ObjectPosition(BackgroundPosition),
+    /// `image-rendering`: how every image this element paints is filtered.
+    ImageRendering(ImageRendering),
+    BoxShadow(Vec<BoxShadow>),
+
+    /// `content`: what a derived box holds, and so whether there is one at
+    /// all. An authored `attr(name)` reaches the cascade as
+    /// [`GeneratedContent::Attr`] and is read against the owner as the style
+    /// is stored.
+    Content(GeneratedContent),
+
+    /// `transform`: the operations this box's whole subtree is mapped by.
+    /// They never move the box in the layout tree; the subtree is mapped after
+    /// it has been laid out where its ancestors put it.
+    Transform(TransformList),
+    /// `transform-origin`: the point every one of this box's transforms
+    /// happens about, as a fraction of the box's own border box.
+    TransformOrigin(TransformOrigin),
+    /// `translate`, `scale` and `rotate`: the same three operations
+    /// [`CssProperty::Transform`] writes as a list, each as a property of its
+    /// own so a rule can set one without restating the others. They compose
+    /// ahead of the list, in this order.
+    Translate(Translate),
+    Scale(Scale),
+    Rotate(Angle),
+
+    BorderImageSource(String),
+    /// Sides plus the `fill` keyword.
+    BorderImageSlice(Sides<BorderImageSliceValue>, bool),
+    BorderImageWidth(Sides<BorderImageWidthValue>),
+    /// V1's supported `border-image-repeat` value, `stretch`.
+    BorderImageRepeat,
+
+    /// `outline-width`: how thick the outline is drawn, in pixels.
+    OutlineWidth(f32),
+    /// `outline-color`: what colour it is drawn in.
+    OutlineColor(ColorOrCurrent),
+    /// `outline-style`: how it is drawn, and whether it is drawn at all.
+    OutlineStyle(OutlineStyle),
+    /// `outline-offset`: how far outside the border box it sits, in pixels.
+    OutlineOffset(f32),
+
+    /// `clip-path`: the shape the box and its descendants are cut to.
+    ClipPath(ClipPath),
+
+    /// `mask-image`: the image whose channel says how much of the box and its
+    /// descendants survives. Empty when the box is unmasked, exactly as
+    /// [`CssProperty::BackgroundImage`] is empty when there is no backdrop.
+    MaskImage(String),
+    /// `mask-mode`: which channel of that image is read.
+    MaskMode(MaskMode),
+
+    /// `filter`: what the box's drawn subtree is passed through, in the order
+    /// the operations were written.
+    Filter(FilterList),
+    BackdropFilter(FilterList),
+}

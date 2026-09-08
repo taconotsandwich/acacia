@@ -1,0 +1,500 @@
+//! The check every compiled document passes before it exists.
+
+use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
+
+use crate::compiled::binding::{
+    CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget,
+};
+use crate::compiled::collection::CompiledItemSource;
+use crate::compiled::component::CompiledInstanceId;
+use crate::compiled::error::CompiledUiDocumentError;
+use crate::compiled::node::{CompiledNodeId, CompiledNodeKind};
+use crate::compiled::strings::{CompiledStringId, CompiledStrings};
+use crate::compiled::CompiledUiDocumentParts;
+
+type Checked = Result<(), CompiledUiDocumentError>;
+
+/// Prove `parts` describes a document: every index resolves, the tree is a
+/// tree, and every table agrees with the nodes it points at.
+pub(crate) fn validate(parts: &CompiledUiDocumentParts) -> Checked {
+    if parts.nodes.is_empty() {
+        return Err(CompiledUiDocumentError::EmptyDocument);
+    }
+    let checker = Checker { parts };
+    checker.instances()?;
+    checker.root()?;
+    checker.nodes()?;
+    checker.reachability()?;
+    checker.local_ids()?;
+    checker.text_slots()?;
+    checker.bindings()?;
+    checker.collections()?;
+    checker.tables()?;
+    checker.packages()?;
+    checker.styles()?;
+    checker.source()
+}
+
+struct Checker<'a> {
+    parts: &'a CompiledUiDocumentParts,
+}
+
+impl Checker<'_> {
+    fn tables(&self) -> Checked {
+        for (index, table) in self.parts.tables.iter().enumerate() {
+            let invalid = || CompiledUiDocumentError::InvalidTable {
+                node: table.view.index(),
+            };
+            self.element(table.view)?;
+            self.element(table.header)?;
+            let view = self
+                .parts
+                .collection_views
+                .iter()
+                .find(|view| view.element == table.view)
+                .ok_or_else(invalid)?;
+            let root = self.parts.item_templates[view.template as usize].root;
+            if table.columns.is_empty()
+                || view.layout.is_none()
+                || self.parts.nodes[table.header.index() as usize].parent != Some(table.view)
+                || self.parts.tables[..index]
+                    .iter()
+                    .any(|earlier| earlier.view == table.view)
+            {
+                return Err(invalid());
+            }
+            for (position, column) in table.columns.iter().enumerate() {
+                self.string(column.name)?;
+                self.element(column.header)?;
+                self.element(column.cell)?;
+                if !column.width.is_valid()
+                    || self.parts.nodes[column.header.index() as usize].parent != Some(table.header)
+                    || self.parts.nodes[column.cell.index() as usize].parent != Some(root)
+                    || !self
+                        .parts
+                        .collection_fields
+                        .iter()
+                        .any(|field| field.id == column.field)
+                    || table.columns[..position].iter().any(|earlier| {
+                        earlier.name == column.name
+                            || earlier.header == column.header
+                            || earlier.cell == column.cell
+                    })
+                {
+                    return Err(invalid());
+                }
+            }
+        }
+        Ok(())
+    }
+    fn strings(&self) -> &CompiledStrings {
+        &self.parts.strings
+    }
+
+    fn string(&self, id: CompiledStringId) -> Checked {
+        if self.strings().contains(id) {
+            return Ok(());
+        }
+        Err(CompiledUiDocumentError::StringOutOfRange { id: id.index() })
+    }
+
+    fn node(&self, id: CompiledNodeId) -> Checked {
+        if (id.index() as usize) < self.parts.nodes.len() {
+            return Ok(());
+        }
+        Err(CompiledUiDocumentError::NodeOutOfRange { id: id.index() })
+    }
+
+    fn element(&self, id: CompiledNodeId) -> Checked {
+        self.node(id)?;
+        match self.parts.nodes[id.index() as usize].kind {
+            CompiledNodeKind::Element(_) => Ok(()),
+            CompiledNodeKind::Text(_) => {
+                Err(CompiledUiDocumentError::NotAnElement { node: id.index() })
+            }
+        }
+    }
+
+    fn instance(&self, id: CompiledInstanceId) -> Checked {
+        if (id.index() as usize) < self.parts.instances.len() {
+            return Ok(());
+        }
+        Err(CompiledUiDocumentError::InstanceOutOfRange { id: id.index() })
+    }
+
+    /// Every instance nests inside an earlier one, so a projection path is
+    /// finite without anyone walking it to find out.
+    fn instances(&self) -> Checked {
+        for (index, instance) in self.parts.instances.iter().enumerate() {
+            self.string(instance.component)?;
+            let Some(parent) = instance.parent else {
+                continue;
+            };
+            self.instance(parent)?;
+            if parent.index() as usize >= index {
+                return Err(CompiledUiDocumentError::InstanceNotNested { id: index as u32 });
+            }
+        }
+        Ok(())
+    }
+
+    fn root(&self) -> Checked {
+        let root = self.parts.root;
+        self.node(root)?;
+        let node = &self.parts.nodes[root.index() as usize];
+        if node.parent.is_some() {
+            return Err(CompiledUiDocumentError::RootHasParent { node: root.index() });
+        }
+        if !matches!(node.kind, CompiledNodeKind::Element(_)) {
+            return Err(CompiledUiDocumentError::RootNotAnElement { node: root.index() });
+        }
+        Ok(())
+    }
+
+    fn nodes(&self) -> Checked {
+        for (index, node) in self.parts.nodes.iter().enumerate() {
+            let id = CompiledNodeId::new(index as u32);
+            if let Some(parent) = node.parent {
+                self.node(parent)?;
+            }
+            if let Some(instance) = node.instance {
+                self.instance(instance)?;
+            }
+            match &node.kind {
+                CompiledNodeKind::Text(text) => self.string(*text)?,
+                CompiledNodeKind::Element(element) => {
+                    self.string(element.tag)?;
+                    if let Some(dom_id) = element.dom_id {
+                        self.string(dom_id)?;
+                    }
+                    if let Some(local_id) = element.local_id {
+                        self.string(local_id)?;
+                    }
+                    for class in &element.classes {
+                        self.string(*class)?;
+                    }
+                    for attribute in &element.attributes {
+                        self.string(attribute.name)?;
+                        self.string(attribute.value)?;
+                    }
+                    for child in &element.children {
+                        self.node(*child)?;
+                        if self.parts.nodes[child.index() as usize].parent != Some(id) {
+                            return Err(CompiledUiDocumentError::ParentMismatch {
+                                node: child.index(),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Every node hangs off the root, or off one item template's root,
+    /// exactly once.
+    ///
+    /// A template is a subgraph nothing in the document reaches: it is not a
+    /// child of the element that projects it, because the element projects it
+    /// once per record rather than holding it once. So a template root is a
+    /// root here as much as the document's own is, and every node still has
+    /// exactly one owner.
+    fn reachability(&self) -> Checked {
+        let mut visited = vec![false; self.parts.nodes.len()];
+        let mut stack = vec![self.parts.root];
+        for template in &self.parts.item_templates {
+            self.node(template.root)?;
+            stack.push(template.root);
+        }
+        while let Some(id) = stack.pop() {
+            let slot = &mut visited[id.index() as usize];
+            if *slot {
+                return Err(CompiledUiDocumentError::ParentMismatch { node: id.index() });
+            }
+            *slot = true;
+            if let CompiledNodeKind::Element(element) = &self.parts.nodes[id.index() as usize].kind
+            {
+                stack.extend(element.children.iter().copied());
+            }
+        }
+        match visited.iter().position(|seen| !seen) {
+            Some(index) => Err(CompiledUiDocumentError::UnreachableNode { node: index as u32 }),
+            None => Ok(()),
+        }
+    }
+
+    /// One identity names one element in one scope.
+    ///
+    /// The scope is the element's component instance, so a body expanded twice
+    /// declares its identities twice, once in each expansion. Only a name
+    /// repeated inside a single scope leaves an element no one can address.
+    fn local_ids(&self) -> Checked {
+        let mut seen: Vec<(CompiledStringId, Option<CompiledInstanceId>, CompiledNodeId)> =
+            Vec::with_capacity(self.parts.local_ids.len());
+        for local_id in &self.parts.local_ids {
+            self.string(local_id.name)?;
+            self.element(local_id.element)?;
+            let scope = self.parts.nodes[local_id.element.index() as usize].instance;
+            let root = self.tree_root(local_id.element);
+            if seen.contains(&(local_id.name, scope, root)) {
+                let name = self
+                    .strings()
+                    .get(local_id.name)
+                    .unwrap_or_default()
+                    .to_owned();
+                return Err(CompiledUiDocumentError::DuplicateLocalId { name });
+            }
+            seen.push((local_id.name, scope, root));
+        }
+        Ok(())
+    }
+
+    fn tree_root(&self, mut node: CompiledNodeId) -> CompiledNodeId {
+        while let Some(parent) = self.parts.nodes[node.index() as usize].parent {
+            node = parent;
+        }
+        node
+    }
+
+    /// Every collection table names something that exists, and every name in
+    /// them is the identity it derives.
+    fn collections(&self) -> Checked {
+        for template in &self.parts.item_templates {
+            self.string(template.name)?;
+            self.element(template.root)?;
+            if self.parts.nodes[template.root.index() as usize]
+                .parent
+                .is_some()
+            {
+                return Err(CompiledUiDocumentError::ItemTemplateRootHasParent {
+                    node: template.root.index(),
+                });
+            }
+        }
+        self.collection_fields()?;
+        for binding in &self.parts.item_bindings {
+            self.template(binding.template)?;
+            self.element(binding.element)?;
+            let kind = self.binding_kind(binding.element, binding.target)?;
+            let supplied = match binding.source {
+                CompiledItemSource::Field(id) => {
+                    self.parts
+                        .collection_fields
+                        .iter()
+                        .find(|field| field.id == id)
+                        .ok_or(CompiledUiDocumentError::CollectionFieldOutOfRange { id: id.get() })?
+                        .kind
+                        == kind
+                }
+                source => source.supplies(kind),
+            };
+            if !supplied {
+                return Err(Self::invalid_binding(binding.element, binding.target));
+            }
+        }
+        for view in &self.parts.collection_views {
+            if view.layout.is_some_and(|layout| !layout.is_valid()) {
+                return Err(CompiledUiDocumentError::InvalidCollectionLayout {
+                    node: view.element.index(),
+                });
+            }
+            self.element(view.element)?;
+            self.string(view.name)?;
+            self.template(view.template)?;
+            let name = self.strings().get(view.name).unwrap_or_default();
+            if view.collection != UiCollectionId::from_name(name) {
+                return Err(CompiledUiDocumentError::CollectionNotDerived {
+                    name: name.to_owned(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// One field name is one identity carrying one kind.
+    fn collection_fields(&self) -> Checked {
+        for (index, field) in self.parts.collection_fields.iter().enumerate() {
+            self.string(field.name)?;
+            let name = self.strings().get(field.name).unwrap_or_default();
+            if field.id != UiCollectionFieldId::from_name(name) {
+                return Err(CompiledUiDocumentError::CollectionFieldNotDerived {
+                    name: name.to_owned(),
+                });
+            }
+            if self.parts.collection_fields[..index]
+                .iter()
+                .any(|earlier| earlier.id == field.id)
+            {
+                return Err(CompiledUiDocumentError::DuplicateCollectionField {
+                    name: name.to_owned(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn template(&self, index: u32) -> Checked {
+        if (index as usize) < self.parts.item_templates.len() {
+            return Ok(());
+        }
+        Err(CompiledUiDocumentError::ItemTemplateOutOfRange { index })
+    }
+
+    fn text_slots(&self) -> Checked {
+        let mut seen: Vec<CompiledNodeId> = Vec::with_capacity(self.parts.text_slots.len());
+        for slot in &self.parts.text_slots {
+            self.element(slot.element)?;
+            if seen.contains(&slot.element) {
+                return Err(CompiledUiDocumentError::DuplicateTextSlot {
+                    element: slot.element.index(),
+                });
+            }
+            seen.push(slot.element);
+            let Some(text) = slot.text else {
+                continue;
+            };
+            self.node(text)?;
+            let is_text_child = matches!(
+                self.parts.nodes[text.index() as usize].kind,
+                CompiledNodeKind::Text(_)
+            ) && self.parts.nodes[text.index() as usize].parent
+                == Some(slot.element);
+            if !is_text_child {
+                return Err(CompiledUiDocumentError::TextSlotNotAChild {
+                    element: slot.element.index(),
+                    text: text.index(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// One name is one slot, and every binding draws from a slot the document
+    /// declares.
+    ///
+    /// A slot's identity is derived from its name, so the check is that the
+    /// table says what its own names say: a consumer that derives an identity
+    /// from a name reaches the slot the compiler recorded, or nothing.
+    fn bindings(&self) -> Checked {
+        let mut seen: Vec<UiBindingId> = Vec::with_capacity(self.parts.binding_slots.len());
+        for slot in &self.parts.binding_slots {
+            self.string(slot.name)?;
+            let name = self.strings().get(slot.name).unwrap_or_default();
+            if name.is_empty() || slot.id != UiBindingId::from_name(name) {
+                return Err(CompiledUiDocumentError::BindingSlotNotDerived {
+                    name: name.to_owned(),
+                });
+            }
+            if seen.contains(&slot.id) {
+                return Err(CompiledUiDocumentError::DuplicateBindingSlot {
+                    name: name.to_owned(),
+                });
+            }
+            seen.push(slot.id);
+        }
+        for binding in &self.parts.bindings {
+            self.element(binding.element)?;
+            if binding.slot as usize >= self.parts.binding_slots.len() {
+                return Err(CompiledUiDocumentError::BindingSlotOutOfRange {
+                    index: binding.slot,
+                });
+            }
+            if self.binding_kind(binding.element, binding.target)?
+                != self.parts.binding_slots[binding.slot as usize].kind
+            {
+                return Err(Self::invalid_binding(binding.element, binding.target));
+            }
+        }
+        Ok(())
+    }
+
+    fn invalid_binding(
+        node: CompiledNodeId,
+        target: CompiledBindingTarget,
+    ) -> CompiledUiDocumentError {
+        CompiledUiDocumentError::InvalidBindingTarget {
+            node: node.index(),
+            target: target.attribute().to_owned(),
+        }
+    }
+
+    fn binding_kind(
+        &self,
+        node: CompiledNodeId,
+        target: CompiledBindingTarget,
+    ) -> Result<CompiledBindingKind, CompiledUiDocumentError> {
+        let CompiledNodeKind::Element(element) = &self.parts.nodes[node.index() as usize].kind
+        else {
+            return Err(CompiledUiDocumentError::NotAnElement { node: node.index() });
+        };
+        let tag = self.strings().get(element.tag).unwrap_or_default();
+        let attribute = |name| {
+            element
+                .attributes
+                .iter()
+                .find(|attribute| self.strings().get(attribute.name) == Some(name))
+                .and_then(|attribute| self.strings().get(attribute.value))
+        };
+        let surface = CompiledBindingSurface {
+            tag,
+            input_type: attribute("type"),
+            selection_mode: acacia_ui_api::UiSelectionMode::for_element(
+                tag,
+                attribute("selection-mode"),
+                attribute("multiple"),
+            ),
+        };
+        let kind = target
+            .kind_on(&surface)
+            .ok_or_else(|| Self::invalid_binding(node, target))?;
+        if target == CompiledBindingTarget::Text
+            && !self
+                .parts
+                .text_slots
+                .iter()
+                .any(|slot| slot.element == node)
+        {
+            return Err(Self::invalid_binding(node, target));
+        }
+        Ok(kind)
+    }
+
+    fn packages(&self) -> Checked {
+        for package in &self.parts.packages {
+            self.string(package.owner)?;
+            if let Some(extension) = package.runtime_extension {
+                self.string(extension)?;
+            }
+        }
+        for element in &self.parts.package_elements {
+            self.element(element.element)?;
+            if element.package as usize >= self.parts.packages.len() {
+                return Err(CompiledUiDocumentError::PackageOutOfRange {
+                    index: element.package,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn styles(&self) -> Checked {
+        for keyframes in &self.parts.keyframes {
+            self.string(keyframes.name)?;
+        }
+        for link in &self.parts.stylesheet_links {
+            self.string(*link)?;
+        }
+        Ok(())
+    }
+
+    fn source(&self) -> Checked {
+        self.string(self.parts.source.document)?;
+        if self.parts.source.lines.len() != self.parts.nodes.len() {
+            return Err(CompiledUiDocumentError::SourceLineCountMismatch {
+                nodes: self.parts.nodes.len(),
+                lines: self.parts.source.lines.len(),
+            });
+        }
+        Ok(())
+    }
+}

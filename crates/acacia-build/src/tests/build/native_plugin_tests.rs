@@ -173,34 +173,32 @@ version = "0.1.0"
 
 #[test]
 fn native_plugin_artifact_paths_include_target_triple() {
-    let crate_dir = PathBuf::from("/project/plugins/my-plugin");
+    let target_dir = PathBuf::from("/project/target");
 
     assert_eq!(
         native_plugin_dylib_output_path(
-            &crate_dir,
+            &target_dir,
             "my-plugin",
             TargetPlatform::Linux,
             "x86_64-unknown-linux-gnu",
             "debug",
         )
         .unwrap(),
-        crate_dir
-            .join("target")
+        target_dir
             .join("x86_64-unknown-linux-gnu")
             .join("debug")
             .join("libmy_plugin.so")
     );
     assert_eq!(
         native_plugin_dylib_output_path(
-            &crate_dir,
+            &target_dir,
             "my-plugin",
             TargetPlatform::Windows,
             "x86_64-pc-windows-gnu",
             "release"
         )
         .unwrap(),
-        crate_dir
-            .join("target")
+        target_dir
             .join(TargetPlatform::Windows.fixed_rust_target().unwrap())
             .join("release")
             .join("my_plugin.dll")
@@ -227,9 +225,8 @@ fn native_plugin_snapshots_isolate_client_and_server_artifacts() {
 #[test]
 fn native_plugin_build_lock_covers_shared_target_artifact() {
     let dir = tempfile::tempdir().unwrap();
-    let first =
-        acquire_native_plugin_build_lock(dir.path(), "x86_64-unknown-linux-gnu", "release")
-            .unwrap();
+    let first = acquire_native_plugin_build_lock(dir.path(), "x86_64-unknown-linux-gnu", "release")
+        .unwrap();
     let second = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -237,7 +234,7 @@ fn native_plugin_build_lock_covers_shared_target_artifact() {
         .write(true)
         .open(
             dir.path()
-                .join("target/.acacia-native-plugin-x86_64-unknown-linux-gnu-release.lock"),
+                .join(".acacia-native-plugin-x86_64-unknown-linux-gnu-release.lock"),
         )
         .unwrap();
 
@@ -423,7 +420,8 @@ fn a_plugin_anchored_to_another_checkout_names_both_checkouts() {
         ],
     );
 
-    let raw = "failed to resolve native plugin 'game-scripts' dependency graph with cargo metadata:\n\
+    let raw =
+        "failed to resolve native plugin 'game-scripts' dependency graph with cargo metadata:\n\
                error: package collision in the lockfile";
     let explained =
         native_plugins::explain_engine_checkout(&plugin, CliError::Other(raw.to_string()))

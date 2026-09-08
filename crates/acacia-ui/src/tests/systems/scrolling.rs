@@ -27,20 +27,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     // Populate the absolute-coordinate geometry cache before scrolling.
     ui_paint_system(&mut world);
 
-    {
-        let input = world.resource_mut::<acacia_input::InputResource>();
-        input.drive_pointer([20.0, 20.0], &[] as &[&str]);
-        input.raw_state.mouse.scroll_delta = [0.0, 1.0];
-    }
+    drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, 1.0]);
     ui_input_system(&mut world);
 
     {
         let state = canvas(&world, entity);
-        assert_eq!(state.dom.node(viewport).scroll_offset, [0.0, 20.0]);
+        assert_eq!(state.nodes[viewport as usize].scroll_offset, [0.0, 20.0]);
         assert!(
-            state
-                .dom
-                .node(target)
+            state.nodes[target as usize]
                 .dirty
                 .contains(DirtyFlags::PAINT_DIRTY),
             "scrolling must invalidate cached descendant geometry"
@@ -65,7 +59,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         draw_list
             .batches
             .iter()
-            .any(|batch| batch.scissor == Some([10, 10, 100, 50])),
+            .any(|batch| draw_list.scissor(batch) == Some([10, 10, 100, 50])),
         "overflow: scroll must paint through the viewport's stationary clip"
     );
 }
@@ -86,10 +80,291 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let rect = {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).expect("canvas");
-        state.dom.node_mut(outer).scroll_offset = [3.0, 5.0];
-        state.dom.node_mut(inner).scroll_offset = [7.0, 11.0];
+        state.nodes[outer as usize].scroll_offset = [3.0, 5.0];
+        state.nodes[inner as usize].scroll_offset = [7.0, 11.0];
         super::controls::absolute_layout_rect(state, target).expect("target layout")
     };
 
     assert_eq!([rect.x, rect.y], [43.0, 61.0]);
+}
+
+// -----------------------------------------------------------------------
+// Canonical viewport, extent and routing.
+//
+// A box that scrolls holds a viewport, a content extent and an offset within
+// the two, and one seam derives all three. These cover what the extent is
+// measured from, how far an offset may go, which box a movement reaches, and
+// what `overscroll-behavior` does to a movement the box has no room for.
+// -----------------------------------------------------------------------
+
+/// A 100x50 scroll container holding whatever `content` says, on a 200x200
+/// canvas, so a wheel at `[20, 20]` lands inside it.
+fn scroll_canvas(viewport_css: &str, content: &str) -> (World, acacia_core::Entity) {
+    let doc = format!(
+        r#"<html><head><style>
+html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
+#viewport {{ position: absolute; left: 0; top: 0; width: 100px; height: 50px;
+             overflow: scroll; {viewport_css} }}
+div {{ position: absolute; left: 0; }}
+</style></head><body><div id="viewport">{content}</div></body></html>"#
+    );
+    input_canvas(&doc, 200, 200)
+}
+
+/// The boxes this frame published a scroll for, with the pixels each took.
+fn frame_scrolls(world: &World) -> Vec<(u32, [f32; 2])> {
+    world
+        .resource::<UiActionStream>()
+        .current_frame_actions()
+        .iter()
+        .filter(|record| record.event.kind == UiActionKind::Scroll)
+        .map(|record| match record.event.payload.data() {
+            Ok(UiActionPayloadData::Scroll(scroll)) => {
+                (record.node, [scroll.delta_x, scroll.delta_y])
+            }
+            other => panic!("a scroll action must carry a scroll, got {other:?}"),
+        })
+        .collect()
+}
+
+/// Turn the wheel by `delta` over `position` and route the frame on its own.
+fn wheel_at(world: &mut World, position: [f32; 2], delta: [f32; 2]) {
+    drive_window_wheel(world, position, &[], delta);
+    route_frame(world);
+}
+
+/// The offset `selector` holds.
+fn offset_of(world: &World, entity: acacia_core::Entity, selector: &str) -> [f32; 2] {
+    let node = node_index(world, entity, selector);
+    canvas(world, entity).nodes[node as usize].scroll_offset
+}
+
+#[test]
+fn a_wheel_line_is_the_pixels_it_moves_and_the_action_reports_them() {
+    let (mut world, entity) = scroll_canvas(
+        "",
+        r#"<div id="content" style="top: 0; width: 100px; height: 250px;"></div>"#,
+    );
+    let viewport = node_index(&world, entity, "#viewport");
+
+    wheel_at(&mut world, [20.0, 20.0], [0.0, 1.0]);
+
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 20.0],
+        "one wheel line is one line's worth of pixels"
+    );
+    assert_eq!(
+        frame_scrolls(&world),
+        vec![(viewport, [0.0, 20.0])],
+        "the action names the box that moved and the pixels it took"
+    );
+}
+
+#[test]
+fn a_box_scrolls_no_further_than_its_content_reaches_past_it() {
+    // 80px of content in a 50px viewport leaves 30px to scroll through.
+    let (mut world, entity) = scroll_canvas(
+        "",
+        r#"<div id="content" style="top: 0; width: 100px; height: 80px;"></div>"#,
+    );
+
+    wheel_at(&mut world, [20.0, 20.0], [0.0, 1.0]);
+    wheel_at(&mut world, [20.0, 20.0], [0.0, 1.0]);
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 30.0],
+        "the offset stops where the content ends"
+    );
+
+    wheel_at(&mut world, [20.0, 20.0], [0.0, 1.0]);
+    assert_eq!(
+        frame_scrolls(&world),
+        vec![],
+        "a box with no room left publishes no scroll"
+    );
+}
+
+#[test]
+fn content_reaches_as_far_as_the_descendants_that_cut_nothing_off() {
+    // The child is 20px tall and holds a box that hangs 80px down out of it.
+    let hanging = r#"<div id="child" style="top: 0; width: 100px; height: 20px;">
+        <div id="deep" style="top: 60px; width: 100px; height: 20px;"></div>
+      </div>"#;
+    let (mut world, entity) = scroll_canvas("", hanging);
+    wheel_at(&mut world, [20.0, 20.0], [0.0, 2.0]);
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 30.0],
+        "content spilling out of a child is still content to scroll to"
+    );
+
+    let cut = r#"<div id="child" style="top: 0; width: 100px; height: 20px; overflow: hidden;">
+        <div id="deep" style="top: 60px; width: 100px; height: 20px;"></div>
+      </div>"#;
+    let (mut world, entity) = scroll_canvas("", cut);
+    wheel_at(&mut world, [20.0, 20.0], [0.0, 2.0]);
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 0.0],
+        "what a child cuts off is the child's own, and reaches no further"
+    );
+}
+
+/// Two nested scroll containers where only the outer one has room: the inner
+/// box holds 20px of content in 50px, the outer 360px in 100px.
+fn nested_scroll_canvas(inner_css: &str) -> (World, acacia_core::Entity) {
+    let doc = format!(
+        r#"<html><head><style>
+html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
+div {{ position: absolute; left: 0; }}
+#outer {{ top: 0; width: 100px; height: 100px; overflow-y: scroll; }}
+#inner {{ top: 0; width: 100px; height: 50px; overflow-y: scroll; {inner_css} }}
+#short {{ top: 0; width: 100px; height: 20px; }}
+#tall {{ top: 60px; width: 100px; height: 300px; }}
+</style></head><body>
+  <div id="outer"><div id="inner"><div id="short"></div></div><div id="tall"></div></div>
+</body></html>"#
+    );
+    input_canvas(&doc, 200, 200)
+}
+
+#[test]
+fn a_scroll_the_nearest_box_has_no_room_for_carries_on_to_the_box_above() {
+    let (mut world, entity) = nested_scroll_canvas("");
+    let outer = node_index(&world, entity, "#outer");
+
+    wheel_at(&mut world, [20.0, 10.0], [0.0, 1.0]);
+
+    assert_eq!(
+        offset_of(&world, entity, "#inner"),
+        [0.0, 0.0],
+        "the box the wheel is over has nothing to scroll to"
+    );
+    assert_eq!(
+        offset_of(&world, entity, "#outer"),
+        [0.0, 20.0],
+        "so the box that holds it takes the movement"
+    );
+    assert_eq!(frame_scrolls(&world), vec![(outer, [0.0, 20.0])]);
+}
+
+#[test]
+fn a_box_that_contains_its_overscroll_ends_the_scroll_at_itself() {
+    for behavior in ["contain", "none"] {
+        let (mut world, entity) =
+            nested_scroll_canvas(&format!("overscroll-behavior-y: {behavior};"));
+
+        wheel_at(&mut world, [20.0, 10.0], [0.0, 1.0]);
+
+        assert_eq!(
+            offset_of(&world, entity, "#inner"),
+            [0.0, 0.0],
+            "`overscroll-behavior-y: {behavior}` still leaves the box nothing to scroll to"
+        );
+        assert_eq!(
+            offset_of(&world, entity, "#outer"),
+            [0.0, 0.0],
+            "`overscroll-behavior-y: {behavior}` keeps the movement off the box above"
+        );
+        assert_eq!(
+            frame_scrolls(&world),
+            vec![],
+            "`overscroll-behavior-y: {behavior}` leaves nothing scrolled to publish"
+        );
+    }
+}
+
+#[test]
+fn an_axis_a_box_contains_leaves_the_other_axis_alone() {
+    let (mut world, entity) = nested_scroll_canvas("overscroll-behavior-x: contain;");
+
+    wheel_at(&mut world, [20.0, 10.0], [0.0, 1.0]);
+
+    assert_eq!(
+        offset_of(&world, entity, "#outer"),
+        [0.0, 20.0],
+        "containing the horizontal axis says nothing about the vertical one"
+    );
+}
+
+#[test]
+fn each_axis_reaches_the_nearest_box_that_scrolls_it_and_reports_its_own() {
+    let document = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+div { position: absolute; left: 0; top: 0; }
+#outer { width: 100px; height: 100px; overflow-y: scroll; }
+#inner { width: 80px; height: 160px; overflow-x: scroll; overflow-y: hidden; }
+#wide { width: 300px; height: 50px; }
+</style></head><body><div id="outer"><div id="inner"><div id="wide"></div></div></div></body></html>"#;
+    let (mut world, entity) = input_canvas(document, 200, 200);
+    let outer = node_index(&world, entity, "#outer");
+    let inner = node_index(&world, entity, "#inner");
+
+    wheel_at(&mut world, [20.0, 20.0], [1.0, 1.0]);
+
+    assert_eq!(offset_of(&world, entity, "#inner"), [20.0, 0.0]);
+    assert_eq!(offset_of(&world, entity, "#outer"), [0.0, 20.0]);
+    assert_eq!(
+        frame_scrolls(&world),
+        vec![(inner, [20.0, 0.0]), (outer, [0.0, 20.0])],
+        "each box reports the axis it took and no other"
+    );
+}
+
+#[test]
+fn a_box_governs_only_the_axis_it_actually_scrolls() {
+    // `#inner` scrolls across and not down, so what it says about scrolling
+    // down is not its to say and the wheel passes it by.
+    let document = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+div { position: absolute; left: 0; top: 0; }
+#outer { width: 100px; height: 100px; overflow-y: scroll; }
+#inner { width: 80px; height: 160px; overflow-x: scroll; overflow-y: hidden;
+         overscroll-behavior-y: contain; }
+#wide { width: 300px; height: 50px; }
+</style></head><body><div id="outer"><div id="inner"><div id="wide"></div></div></div></body></html>"#;
+    let (mut world, entity) = input_canvas(document, 200, 200);
+
+    wheel_at(&mut world, [20.0, 20.0], [0.0, 1.0]);
+
+    assert_eq!(
+        offset_of(&world, entity, "#outer"),
+        [0.0, 20.0],
+        "a box that does not scroll the axis does not contain it either"
+    );
+}
+
+#[test]
+fn a_pan_scrolls_the_box_it_travels_over_against_the_travel() {
+    let document = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+div { position: absolute; left: 0; top: 0; }
+#viewport { width: 100px; height: 100px; overflow: scroll; }
+#content { width: 100px; height: 300px; }
+</style></head><body><div id="viewport"><div id="content"></div></div></body></html>"#;
+    let (mut world, entity) = input_canvas(document, 200, 200);
+    let viewport = node_index(&world, entity, "#viewport");
+
+    // The contact lands, travels far enough to be a pan, and then travels
+    // again: the frame that recognizes a pan has not moved it yet.
+    drive_contacts(&mut world, &[(1, [40.0, 90.0], true)]);
+    route_frame(&mut world);
+    drive_contacts(&mut world, &[(1, [40.0, 40.0], true)]);
+    route_frame(&mut world);
+    assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 0.0]);
+
+    drive_contacts(&mut world, &[(1, [40.0, 20.0], true)]);
+    route_frame(&mut world);
+
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 20.0],
+        "dragging the content up brings what is below it into view"
+    );
+    assert_eq!(
+        frame_scrolls(&world),
+        vec![(viewport, [0.0, 20.0])],
+        "a pan reports what it scrolled the same way a wheel does"
+    );
 }

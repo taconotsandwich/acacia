@@ -1,40 +1,49 @@
-use crate::instance::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
+use crate::clip::{ClipId, ClipTree};
+use crate::instance::{
+    UiImageInstance, UiImagePlacement, UiImageSampler, UiImageSource, UiRectInstance,
+    UiShadowInstance, UiTextInstance,
+};
 use crate::paint_list::PaintList;
 
+/// The clips a [`PaintList`] is emitted under.
+///
+/// The nesting itself lives in the [`ClipTree`]; what the painter adds is the
+/// path down it that the walk is currently on.
 pub struct UiPainter {
-    clip_stack: Vec<[f32; 4]>,
+    clips: ClipTree,
+    open: Vec<ClipId>,
 }
 
 impl UiPainter {
     pub fn new() -> Self {
         Self {
-            clip_stack: Vec::new(),
+            clips: ClipTree::new(),
+            open: Vec::new(),
         }
     }
 
     pub fn push_clip(&mut self, x: f32, y: f32, w: f32, h: f32) {
-        let new_clip = [x, y, w, h];
-        let effective = if let Some(&parent) = self.clip_stack.last() {
-            intersect_rect(parent, new_clip).unwrap_or([0.0, 0.0, 0.0, 0.0])
-        } else {
-            new_clip
-        };
-        self.clip_stack.push(effective);
+        let clip = self.clips.push_rect(self.current_clip(), [x, y, w, h]);
+        self.open.push(clip);
     }
 
     pub fn pop_clip(&mut self) {
-        self.clip_stack.pop();
+        self.open.pop();
+    }
+
+    /// The clip the walk is under, which is the root when it is under none.
+    pub fn current_clip(&self) -> ClipId {
+        self.open.last().copied().unwrap_or(ClipId::ROOT)
+    }
+
+    /// Every clip stated so far, to be handed to the draw list the batches
+    /// referring to them end up in.
+    pub fn clips(&self) -> &ClipTree {
+        &self.clips
     }
 
     pub fn current_scissor(&self) -> Option<[u32; 4]> {
-        self.clip_stack.last().map(|clip| {
-            [
-                clip[0].max(0.0) as u32,
-                clip[1].max(0.0) as u32,
-                clip[2].max(0.0) as u32,
-                clip[3].max(0.0) as u32,
-            ]
-        })
+        self.clips.scissor(self.current_clip())
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -51,10 +60,8 @@ impl UiPainter {
         if color[3] <= 0.0 || w <= 0.0 || h <= 0.0 {
             return;
         }
-        if let Some(clip) = self.clip_stack.last() {
-            if intersect_rect(*clip, [x, y, w, h]).is_none() {
-                return;
-            }
+        if self.clipped_out([x, y, w, h]) {
+            return;
         }
         list.rects.push(UiRectInstance::fill(
             [x, y],
@@ -80,10 +87,8 @@ impl UiPainter {
         if color[3] <= 0.0 || w <= 0.0 || h <= 0.0 {
             return;
         }
-        if let Some(clip) = self.clip_stack.last() {
-            if intersect_rect(*clip, [x, y, w, h]).is_none() {
-                return;
-            }
+        if self.clipped_out([x, y, w, h]) {
+            return;
         }
         list.shadows.push(UiShadowInstance {
             position: [x, y],
@@ -111,10 +116,8 @@ impl UiPainter {
         if color[3] <= 0.0 || w <= 0.0 || h <= 0.0 {
             return;
         }
-        if let Some(clip) = self.clip_stack.last() {
-            if intersect_rect(*clip, [x, y, w, h]).is_none() {
-                return;
-            }
+        if self.clipped_out([x, y, w, h]) {
+            return;
         }
         list.text.push(UiTextInstance {
             position: [x, y],
@@ -141,13 +144,11 @@ impl UiPainter {
         if color[3] <= 0.0 || w <= 0.0 || h <= 0.0 {
             return;
         }
-        if let Some(clip) = self.clip_stack.last() {
-            if intersect_rect(*clip, [x, y, w, h]).is_none() {
-                return;
-            }
+        if self.clipped_out([x, y, w, h]) {
+            return;
         }
         list.images.push(UiImageInstance {
-            key: key.into(),
+            source: UiImageSource::Asset(key.into()),
             instance: UiTextInstance {
                 position: [x, y],
                 size: [w, h],
@@ -155,12 +156,24 @@ impl UiPainter {
                 uv_max,
                 color,
             },
-            background: None,
+            placement: UiImagePlacement::Authored,
+            // An immediate-mode caller hands paint a quad and its UVs, not a
+            // style, so it gets the initial policy.
+            sampler: UiImageSampler::default(),
         });
     }
 
     pub fn reset(&mut self) {
-        self.clip_stack.clear();
+        self.clips.clear();
+        self.open.clear();
+    }
+
+    /// Whether the current clip leaves none of `rect` visible.
+    fn clipped_out(&self, rect: [f32; 4]) -> bool {
+        match self.clips.rect(self.current_clip()) {
+            Some(clip) => intersect_rect(clip, rect).is_none(),
+            None => false,
+        }
     }
 }
 

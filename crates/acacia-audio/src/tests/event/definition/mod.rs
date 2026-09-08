@@ -1,0 +1,211 @@
+use super::*;
+use acacia_binary::to_value;
+use acacia_core::AssetId;
+
+use crate::event::automation::AutomationTarget;
+use crate::event::instrument::SelectionMode;
+use crate::event::parameter::{ParameterFlags, ParameterKind};
+use crate::event::timeline::{Marker, Region};
+
+/// The "Footstep" example from the event asset format section of 6a, with
+/// the per-surface clip lists flattened into one multi instrument.
+fn footstep_event() -> AudioEventDefinition {
+    let surfaces = [
+        ("concrete", 3),
+        ("wood", 2),
+        ("metal", 2),
+        ("grass", 3),
+        ("gravel", 2),
+    ];
+    let clips = surfaces
+        .iter()
+        .flat_map(|(surface, count)| {
+            (1..=*count).map(move |index| format!("audio://footstep_{surface}_{index:02}"))
+        })
+        .collect();
+    AudioEventDefinition {
+        name: "Footstep".to_string(),
+        bus: "SFX/Footsteps".to_string(),
+        priority: 128,
+        max_instances: 4,
+        stealing: StealingMode::Oldest,
+        instrument: Instrument::Multi {
+            clips,
+            selection: SelectionMode::RandomNoRepeat,
+        },
+        parameters: vec![
+            ParameterDefinition {
+                name: "Surface".to_string(),
+                kind: ParameterKind::Labeled {
+                    labels: ["Concrete", "Wood", "Metal", "Grass", "Gravel"]
+                        .map(String::from)
+                        .to_vec(),
+                    default: 0,
+                },
+                flags: ParameterFlags::empty(),
+            },
+            ParameterDefinition {
+                name: "Speed".to_string(),
+                kind: ParameterKind::Continuous {
+                    min: 0.0,
+                    max: 1.0,
+                    default: 0.5,
+                },
+                flags: ParameterFlags::VELOCITY,
+            },
+        ],
+        automation: vec![Automation::new(
+            "Speed",
+            AutomationTarget::Volume,
+            vec![(0.0, 0.5), (0.5, 0.8), (1.0, 1.0)],
+        )
+        .expect("points are sorted")],
+        timeline: Timeline {
+            markers: vec![Marker {
+                name: "Contact".to_string(),
+                position_seconds: 0.05,
+            }],
+            regions: vec![Region {
+                name: "Tail".to_string(),
+                start: 0.2,
+                end: 0.6,
+            }],
+            loop_region: None,
+        },
+        fade_in: crate::Fade::default(),
+        fade_out: crate::Fade {
+            seconds: 0.1,
+            shape: crate::FadeShape::EaseOut,
+        },
+    }
+}
+
+fn invalid_event_text(error: AudioError) -> String {
+    assert!(matches!(error, AudioError::InvalidEvent(_)), "{error:?}");
+    error.to_string()
+}
+
+#[test]
+fn footstep_event_round_trips_through_the_binary_value_form() {
+    let definition = footstep_event();
+    let value = to_value(&definition).expect("definition serializes");
+    let round_tripped = AudioEventDefinition::from_value(value).expect("value decodes");
+    assert_eq!(round_tripped, definition);
+    insta::assert_debug_snapshot!("footstep_event", round_tripped);
+}
+
+#[test]
+fn optional_sections_default_when_absent() {
+    let mut value = to_value(footstep_event()).expect("definition serializes");
+    let table = value.as_table_mut().expect("definition is a table");
+    for key in [
+        "parameters",
+        "automation",
+        "timeline",
+        "fade_in",
+        "fade_out",
+    ] {
+        table.remove(key);
+    }
+    let definition = AudioEventDefinition::from_value(value).expect("defaults fill in");
+    assert!(definition.parameters.is_empty());
+    assert!(definition.automation.is_empty());
+    assert_eq!(definition.timeline, Timeline::default());
+    assert_eq!(definition.fade_in, crate::Fade::default());
+    assert_eq!(definition.fade_out, crate::Fade::default());
+}
+
+#[test]
+fn event_loader_decodes_a_binary_value_blob() {
+    let definition = footstep_event();
+    let bytes = binary_value::encode(&to_value(&definition).expect("definition serializes"));
+    let mut ctx = LoadContext::new(AssetId::new());
+    let loaded = AudioEventLoader
+        .load(&bytes, &mut ctx)
+        .expect("should load AudioEventDefinition");
+    assert_eq!(loaded, definition);
+    assert_eq!(AudioEventLoader.extensions(), &["audioevent"]);
+    assert_eq!(AudioEventDefinition::TYPE_NAME, "acacia.audio.audioevent");
+}
+
+#[test]
+fn event_loader_rejects_bytes_that_are_not_a_binary_value() {
+    let mut ctx = LoadContext::new(AssetId::new());
+    assert!(AudioEventLoader.load(b"not a value", &mut ctx).is_err());
+}
+
+#[test]
+fn unknown_instrument_type_names_the_field() {
+    let mut value = to_value(footstep_event()).expect("definition serializes");
+    value["instrument"]["type"] = Value::from("granular");
+    let text = invalid_event_text(AudioEventDefinition::from_value(value).unwrap_err());
+    assert!(text.contains("instrument.type"), "{text}");
+    assert!(text.contains("granular"), "{text}");
+}
+
+#[test]
+fn automation_of_an_unknown_parameter_names_the_field() {
+    let mut definition = footstep_event();
+    definition.automation.push(
+        Automation::new("Altitude", AutomationTarget::Pitch, vec![(0.0, 1.0)])
+            .expect("one point is valid"),
+    );
+    let text = invalid_event_text(definition.validate().unwrap_err());
+    assert!(text.contains("automation[1].parameter"), "{text}");
+    assert!(text.contains("Altitude"), "{text}");
+}
+
+#[test]
+fn automation_may_drive_a_built_in_parameter() {
+    let mut definition = footstep_event();
+    definition.automation.push(
+        Automation::new(
+            "Distance",
+            AutomationTarget::Volume,
+            vec![(0.0, 1.0), (30.0, 0.0)],
+        )
+        .expect("points are sorted"),
+    );
+    definition.validate().expect("built-ins need no definition");
+}
+
+#[test]
+fn nested_errors_are_prefixed_with_their_section() {
+    let mut definition = footstep_event();
+    definition.timeline.regions[0].end = 0.1;
+    let text = invalid_event_text(definition.validate().unwrap_err());
+    assert!(text.contains("timeline.regions[0].end"), "{text}");
+
+    let mut definition = footstep_event();
+    definition.parameters[1].kind = ParameterKind::Continuous {
+        min: 0.0,
+        max: 1.0,
+        default: 2.0,
+    };
+    let text = invalid_event_text(definition.validate().unwrap_err());
+    assert!(text.contains("parameters[1].kind.default"), "{text}");
+
+    let mut definition = footstep_event();
+    definition.instrument = Instrument::Multi {
+        clips: vec![],
+        selection: SelectionMode::Random,
+    };
+    let text = invalid_event_text(definition.validate().unwrap_err());
+    assert!(text.contains("instrument.clips"), "{text}");
+}
+
+#[test]
+fn duplicate_parameter_names_are_rejected() {
+    let mut definition = footstep_event();
+    definition.parameters[1].name = "Surface".to_string();
+    let text = invalid_event_text(definition.validate().unwrap_err());
+    assert!(text.contains("parameters[1].name"), "{text}");
+}
+
+#[test]
+fn zero_max_instances_is_rejected() {
+    let mut definition = footstep_event();
+    definition.max_instances = 0;
+    let text = invalid_event_text(definition.validate().unwrap_err());
+    assert!(text.contains("max_instances"), "{text}");
+}

@@ -37,5 +37,6 @@ public sealed class AcaciaRenderPipelineDefaultTests
         _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.Render2D);
         _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.Composite);
         _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.UiOverlay);
+        _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.UiWorldSpace);
     }
 }

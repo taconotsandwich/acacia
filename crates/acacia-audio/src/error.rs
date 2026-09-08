@@ -19,4 +19,24 @@ pub enum AudioError {
 
     #[error("invalid bus: {0}")]
     InvalidBus(String),
+
+    #[error("audio clip has invalid format metadata")]
+    InvalidClipMetadata,
+
+    #[error("audio clip has {channels} channels; the render limit is {max_channels}")]
+    TooManyChannels { channels: u16, max_channels: u16 },
+
+    #[error("audio clip sample-rate ratio {ratio:.3} exceeds the render limit {max_ratio:.3}")]
+    SampleRateRatioExceeded { ratio: f64, max_ratio: f32 },
+
+    #[error("audio command queue full")]
+    CommandQueueFull,
+
+    #[error("invalid audio parameter {name}: {reason}")]
+    InvalidParameter {
+        name: &'static str,
+        reason: &'static str,
+    },
+    #[error("invalid audio event: {0}")]
+    InvalidEvent(String),
 }

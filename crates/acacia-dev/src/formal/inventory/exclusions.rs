@@ -70,6 +70,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-shell build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
+        package: "acacia-graph-view-ui",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-graph-view-ui build script compiles the embedded HTML and CSS into graph-view.uic during Cargo package builds; it has no independent target selector and is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
         package: "acacia-launcher",
         target: "build-script-build",
         target_kind: "custom-build",
@@ -311,11 +318,25 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-tilemap benchmark `collision_regeneration` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-ui",
+        target: "platform_conformance",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-ui example `platform_conformance` is excluded until a qualified verifier step executes its synthetic UI assertions and binds the executable transcript; Cargo test does not execute this example main and cannot establish platform conformance.",
+    },
+    ExclusionRow {
         package: "acacia-winit",
         target: "multi_window",
         target_kind: "example",
         target_class: "example",
         rationale: "acacia-winit example `multi_window` is excluded from correctness evidence because an interactive example executable is not a qualifying test oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-winit",
+        target: "native_lifecycle",
+        target_kind: "test",
+        target_class: "custom-harness",
+        rationale: "acacia-winit custom harness `native_lifecycle` is excluded until a qualified verifier step passes --native-window-qa in a desktop session (an app bundle on macOS) and binds its lifecycle output; its default invocation executes no assertions.",
     },
 ];
 

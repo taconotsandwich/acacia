@@ -28,6 +28,8 @@ mod paths;
 mod planning;
 #[path = "pipeline/progress.rs"]
 mod progress;
+#[path = "pipeline/pruning.rs"]
+mod pruning;
 #[path = "pipeline/publication.rs"]
 mod publication;
 #[path = "pipeline/published_graph.rs"]
@@ -196,9 +198,22 @@ impl ImportPipeline {
         }
         let project_root = self.project_root.canonicalize()?;
         let asset_dir = project_root.join("assets");
+        let mut write = ProjectImportStore::begin_write(&project_root)?;
         match asset_dir.symlink_metadata() {
             Ok(_) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let has_project_sources = write.registry().all_entries().iter().any(|entry| {
+                    entry.key().scheme() == "project"
+                        && std::path::Path::new(entry.key().path_without_scheme())
+                            .starts_with("assets")
+                });
+                if has_project_sources {
+                    return Err(AssetRegistryError::Import(format!(
+                        "project asset root `{}` is missing but its registry still contains project sources; \
+                         restore the directory before importing",
+                        asset_dir.display()
+                    )));
+                }
                 std::fs::create_dir(&asset_dir)?;
             }
             Err(error) => return Err(error.into()),
@@ -220,7 +235,6 @@ impl ImportPipeline {
         }
         self.project_root = project_root;
         self.asset_dir = canonical_asset_dir;
-        let mut write = ProjectImportStore::begin_write(&self.project_root)?;
         write.collect_unreferenced_objects()?;
         self.registry = write.registry().clone();
         self.manifest = write

@@ -6,8 +6,10 @@ namespace Acacia.Engine.Tests;
 
 public partial class ProjectSettingsTests
 {
-    [Fact]
-    public void AcaciaRendererAsset2D_ValidateRejectsWorldUiWithoutDepth()
+    [Theory]
+    [InlineData("AcaciaUiWorldSpaceFeature", false)]
+    [InlineData("AcaciaUiScreenCameraFeature", true)]
+    public void AcaciaRendererAsset2D_ValidateUiDepthRequirements(string featureType, bool requiresDepth)
     {
         DataBridge.ClearCache();
         var render2dId = AssetId.New();
@@ -18,7 +20,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaRenderFeature2D\"");
         LoadDataAsset(
             worldUiId.ToString(),
-            "type = \"AcaciaUiWorldSpaceFeature\"\norder = 1");
+            $"type = \"{featureType}\"\norder = 1");
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 2");
@@ -27,7 +29,11 @@ public partial class ProjectSettingsTests
             feature_assets = new[] { render2dId.ToString(), worldUiId.ToString(), compositeId.ToString() },
         };
 
-        Assert.Contains(s.Validate(), d => d.Code == "ACRP109" && d.Message.Contains("depth:depth", StringComparison.Ordinal));
+        var diagnostics = s.Validate();
+        if (requiresDepth)
+            Assert.Contains(diagnostics, d => d.Code == "ACRP109" && d.Message.Contains("depth:depth", StringComparison.Ordinal));
+        else
+            Assert.Empty(diagnostics);
     }
     [Fact]
     public void AcaciaRendererAsset3D_ValidateRejects2DOnlyFeature()

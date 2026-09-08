@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use acacia_asset::Sha256Digest;
+use acacia_asset::{ImportProgressSink, ImportProgressUpdate, Sha256Digest};
 use acacia_core::AssetId;
 
 use super::ImportOutcome;
@@ -60,6 +60,13 @@ pub enum ImportBatchProgress {
     ActionStarted {
         action: ImportBatchAction,
     },
+    /// Reports importer-defined progress for an action that is still running.
+    ActionAdvanced {
+        /// Identifies the running action that produced the update.
+        action: ImportBatchAction,
+        /// Describes the importer's current stage and position within it.
+        update: ImportProgressUpdate,
+    },
     ActionCompleted {
         action: ImportBatchAction,
         completed: usize,
@@ -106,8 +113,40 @@ impl<'a> ImportBatchProgressReporter<'a> {
         (self.progress)(event);
     }
 
+    pub(crate) fn action_sink<'reporter>(
+        &'reporter mut self,
+        action: &'reporter ImportBatchAction,
+    ) -> ImportBatchActionProgressSink<'reporter, 'a> {
+        ImportBatchActionProgressSink {
+            reporter: self,
+            action,
+        }
+    }
+
     pub(crate) fn is_cancelled(&self) -> bool {
         self.cancellation.is_cancelled()
+    }
+
+    pub(crate) fn cancellation(&self) -> ImportBatchCancellation {
+        self.cancellation.clone()
+    }
+}
+
+pub(crate) struct ImportBatchActionProgressSink<'reporter, 'callback> {
+    reporter: &'reporter mut ImportBatchProgressReporter<'callback>,
+    action: &'reporter ImportBatchAction,
+}
+
+impl ImportProgressSink for ImportBatchActionProgressSink<'_, '_> {
+    fn report(&mut self, update: ImportProgressUpdate) {
+        self.reporter.emit(ImportBatchProgress::ActionAdvanced {
+            action: self.action.clone(),
+            update,
+        });
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.reporter.is_cancelled()
     }
 }
 

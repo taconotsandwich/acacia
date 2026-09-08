@@ -2,7 +2,7 @@ use super::{
     delete_element, duplicate_element, insert_element, insert_into_body, move_element,
     remove_attribute, set_attribute, set_text, HtmlSpanError, InsertPosition,
 };
-use crate::ui_document::{parse_ui_document, UiDocumentElement};
+use crate::ui_document::{check, element_children, element_with_local_id, local_id, ui_source};
 
 // --- helpers -------------------------------------------------------------
 
@@ -33,20 +33,23 @@ fn diff_region<'a>(a: &'a str, b: &'a str) -> (&'a str, &'a str) {
     (&a[prefix..a_end], &b[prefix..b_end])
 }
 
-fn collect_ids(element: &UiDocumentElement, out: &mut Vec<String>) {
-    if !element.id.is_empty() {
-        out.push(element.id.clone());
-    }
-    for child in element.element_children() {
-        collect_ids(child, out);
-    }
+/// Every authoring identity in the document, in source order.
+fn document_ids(markup: &str) -> Vec<String> {
+    let source = ui_source(markup);
+    (0..source.nodes().len() as u32)
+        .filter_map(|index| local_id(&source, index).map(str::to_owned))
+        .collect()
 }
 
-fn document_ids(markup: &str) -> Vec<String> {
-    let root = parse_ui_document(markup).expect("fixture parses");
-    let mut ids = Vec::new();
-    collect_ids(&root, &mut ids);
-    ids
+/// The authoring identities of `element_id`'s element children, in order.
+fn child_ids(markup: &str, element_id: &str) -> Vec<String> {
+    let source = ui_source(markup);
+    let Some(element) = element_with_local_id(&source, element_id) else {
+        panic!("document has no element `{element_id}`");
+    };
+    element_children(&source, element)
+        .filter_map(|child| local_id(&source, child).map(str::to_owned))
+        .collect()
 }
 
 /// A small, self-contained authoring document used for the focused op tests.
@@ -75,18 +78,6 @@ mod attributes_text;
 mod fixtures_fuzz;
 mod insertion_deletion;
 mod movement_duplication;
-
-fn find_child<'a>(element: &'a UiDocumentElement, id: &str) -> Option<&'a UiDocumentElement> {
-    if element.id == id {
-        return Some(element);
-    }
-    for child in element.element_children() {
-        if let Some(found) = find_child(child, id) {
-            return Some(found);
-        }
-    }
-    None
-}
 
 // --- large fixture + randomized round trip ------------------------------
 

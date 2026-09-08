@@ -1,0 +1,156 @@
+use acacia_input::{
+    mapping::{ActionDef, ActionMap, Binding, BindingSource},
+    provider::{ControlInfo, DeviceInfo, MockProvider},
+    ActionId, ActionPhase, ActionType, ActionValue, ActionValueType, ControlBindingKind, DeviceId,
+    InputContextDescriptor, InputResource, RawInputEvent,
+};
+use acacia_ui::{
+    move_presentation_focus, UiActionKind, UiActionStream, UiDocumentStore, UiFocusDirection,
+};
+
+use super::fixture::Fixture;
+
+const NAVIGATE_UP: ActionId = ActionId(1);
+const GAMEPAD: DeviceId = DeviceId(17);
+
+pub fn conformance(fixture: &mut Fixture) {
+    fixture.app.add_resource(InputResource::new());
+    fixture.ask("second", acacia_window::WindowAccessibilityRequest::Focus);
+    mapped_navigation(fixture);
+    fixture.frame(&[]);
+    assert_eq!(
+        fixture.platform().focus,
+        Some(acacia_window::WindowAccessibilityNodeId(
+            fixture.handle("first").slot
+        ))
+    );
+}
+
+fn mapped_navigation(fixture: &mut Fixture) {
+    let input = fixture.app.world.resource_mut::<InputResource>();
+    let mut map = ActionMap::new("ui");
+    map.actions.insert(
+        "navigate_up".into(),
+        ActionDef {
+            name: "navigate_up".into(),
+            action_type: ActionType::Button,
+            value_type: ActionValueType::Button,
+            action_id: NAVIGATE_UP,
+        },
+    );
+    map.bindings.insert(
+        NAVIGATE_UP,
+        vec![Binding {
+            source: BindingSource::Simple {
+                path: "Gamepad/DpadUp".into(),
+            },
+            scheme: String::new(),
+            processors: Vec::new(),
+            interaction: None,
+        }],
+    );
+    input.action_maps.maps.insert("ui".into(), map);
+    let context = input.context_stack.push(InputContextDescriptor {
+        name: "secondary_ui".into(),
+        priority: 10,
+        maps: vec!["ui".into()],
+        consume_all: false,
+        modal: false,
+    });
+
+    assert_eq!(poll_and_route(fixture, Some(true)), ActionPhase::Started);
+    let first = fixture.handle("first");
+    assert_eq!(
+        fixture.state().focused_node,
+        Some(fixture.state().resolve(first).unwrap())
+    );
+    assert_eq!(
+        fixture
+            .actions()
+            .iter()
+            .filter(
+                |record| record.event.kind == UiActionKind::Focus && record.event.source == first
+            )
+            .count(),
+        1
+    );
+    fixture.frame(&[]);
+    assert_eq!(poll_and_route(fixture, None), ActionPhase::Performed);
+    assert_eq!(
+        fixture.state().focused_node,
+        Some(fixture.state().resolve(first).unwrap())
+    );
+    assert!(!fixture
+        .actions()
+        .iter()
+        .any(|record| record.event.kind == UiActionKind::Focus));
+    assert_eq!(poll_and_route(fixture, Some(false)), ActionPhase::Canceled);
+    assert_eq!(
+        fixture.state().focused_node,
+        Some(fixture.state().resolve(first).unwrap())
+    );
+    assert!(!fixture
+        .actions()
+        .iter()
+        .any(|record| record.event.kind == UiActionKind::Focus));
+    fixture
+        .app
+        .world
+        .resource_mut::<InputResource>()
+        .context_stack
+        .pop(context.id)
+        .unwrap();
+    fixture.assert_primary_untouched();
+}
+
+fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> ActionPhase {
+    let input = fixture.app.world.resource_mut::<InputResource>();
+    let mut provider = MockProvider::with_devices(vec![DeviceInfo {
+        id: GAMEPAD,
+        device_type: "Gamepad",
+        name: "Synthetic UI controller".into(),
+        controls: vec![ControlInfo::new("DpadUp", ControlBindingKind::Button)],
+    }]);
+    if let Some(pressed) = pressed {
+        provider.enqueue(RawInputEvent {
+            device_id: GAMEPAD,
+            control_path: "Gamepad/DpadUp".into(),
+            value: ActionValue::Bool(pressed),
+        });
+    }
+    input.set_provider(Box::new(provider));
+    input.poll_tick().unwrap();
+    assert_eq!(input.active_scheme.as_deref(), Some("gamepad"));
+    let action = input
+        .pending_action_events
+        .iter()
+        .find(|event| event.action_id == NAVIGATE_UP)
+        .unwrap();
+    let phase = action.phase;
+    assert_eq!(
+        action.value,
+        ActionValue::Bool(phase != ActionPhase::Canceled)
+    );
+    if phase == ActionPhase::Started {
+        let mut stream = fixture
+            .app
+            .world
+            .remove_resource::<UiActionStream>()
+            .unwrap();
+        let state = fixture
+            .app
+            .world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(fixture.secondary)
+            .unwrap();
+        let moved = move_presentation_focus(
+            state,
+            Some(&mut stream),
+            fixture.secondary,
+            UiFocusDirection::Up,
+        );
+        assert_eq!(moved, Some(state.element_handle("first").unwrap()));
+        fixture.app.world.insert_resource(stream);
+    }
+    phase
+}

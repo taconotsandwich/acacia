@@ -3,7 +3,7 @@ use std::{collections::VecDeque, sync::Arc};
 use acacia_rhi::{
     collect_access_plan, validation::ValidationResolver, FrameOperation, GraphicsCapabilities,
     OrderedSubmission, PollMode, RenderCommand, RhiError, RhiResult, SubmissionId,
-    SubmissionProgress,
+    SubmissionProgress, SurfaceFrameHandle,
 };
 use ash::vk;
 
@@ -13,6 +13,7 @@ use super::{
     error::backend_error,
     recording::record_submission,
     submission_lifetime::{OwnedFence, RecordedSubmission},
+    surface_submission::SurfaceSubmission,
 };
 
 pub(super) struct InflightSubmission {
@@ -68,7 +69,11 @@ pub(super) struct SubmissionState {
 }
 
 impl VulkanDevice {
-    pub(super) fn submit_impl(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
+    pub(super) fn submit_impl(
+        &self,
+        submission: OrderedSubmission,
+        surface_frames: &[SurfaceFrameHandle],
+    ) -> RhiResult<SubmissionId> {
         validate_supported(&submission)?;
         validate_submission(&submission, || (&self.adapter().capabilities, self))?;
         let plan = collect_access_plan(&submission, self)?;
@@ -77,11 +82,20 @@ impl VulkanDevice {
         // RhiDevice::submit acquires api_gate before entering this method. Holding that lock across
         // both lowering and vkQueueSubmit serializes concurrent callers, so barrier state updates
         // are committed in exactly the total order observed by the single Vulkan queue.
-        let lowering = self.barrier_state.lower(&plan, self)?;
+        let surfaces = SurfaceSubmission::for_access_plan(self, &plan, surface_frames)?;
+        let mut lowering = self.barrier_state.lower(&plan, self)?;
+        for synchronization in &surfaces.presentations {
+            lowering.finish_surface(*synchronization, self)?;
+        }
         let recording = record_submission(self, &submission, &lowering.schedule)?;
         let fence = OwnedFence::new(Arc::clone(&self.owner))?;
         let command_buffers = [recording.command_buffer()];
-        let submit_info = vk::SubmitInfo::default().command_buffers(&command_buffers);
+        let wait_stages = vec![vk::PipelineStageFlags::ALL_COMMANDS; surfaces.waits.len()];
+        let submit_info = vk::SubmitInfo::default()
+            .command_buffers(&command_buffers)
+            .wait_semaphores(&surfaces.waits)
+            .wait_dst_stage_mask(&wait_stages)
+            .signal_semaphores(&surfaces.signals);
         let submit_infos = [submit_info];
         let mut submissions = lock(&self.submissions);
         let id = submissions.ids.current()?;
@@ -94,6 +108,7 @@ impl VulkanDevice {
         }
         .map_err(|error| backend_error("failed to submit Vulkan command buffer", error))?;
         drop(self.barrier_state.commit(lowering));
+        surfaces.commit(&self.surface_frames, id);
         submissions.ids.advance();
         submissions.latest_submitted = Some(id);
         submissions.inflight.push_back(InflightSubmission {

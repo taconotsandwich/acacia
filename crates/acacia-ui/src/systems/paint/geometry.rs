@@ -6,17 +6,59 @@ pub(super) enum TextPositioning {
     Positioned,
 }
 
+/// The run of an element's text that is selected, and the colour a
+/// `::selection` rule said to draw it in.
+///
+/// The range is in the bytes of the text that was shaped, which for a field is
+/// the text it displays rather than the text it holds. Only a rule that
+/// declared a `color` produces one of these: with nothing declared the
+/// selected glyphs are the same colour as the rest, so there is no second run
+/// to draw.
+#[derive(Clone)]
+pub(super) struct SelectedRun {
+    pub(super) range: std::ops::Range<usize>,
+    pub(super) color: Color,
+}
+
+/// The pixels an element presents as its own content, rather than as a
+/// backdrop behind its children.
+///
+/// Two things reach paint this way and are the same thing to it: the surface a
+/// package attached to the element, and the catalog image an `<img>` names in
+/// `src`. Both are replaced content, so both are fitted by `object-fit` and
+/// `object-position` and both paint over whatever the element's background
+/// longhands drew.
+#[derive(Clone, Copy, Default)]
+pub(super) enum ReplacedImage<'a> {
+    /// The surface a package attached to this element.
+    Package(&'a UiImageSource, Option<UiImagePlacement>),
+    /// The catalog image key an `<img>` element names.
+    Asset(&'a str),
+    /// The element presents no pixels of its own.
+    #[default]
+    None,
+}
+
 /// Emit geometry for a single DOM node with an explicit opacity override.
 ///
 /// Used by compositor layer promotion to emit geometry at opacity=1.0 so the
 /// cache stores opacity-neutral instances that can be cheaply adjusted each
 /// frame.
+///
+/// `text_color` overrides the computed `color` for this node's glyphs only. It
+/// carries the muted colour of a control's derived placeholder, which paints
+/// through this one text path rather than a parallel one.
+/// `replaced` is the element's own content, painted over its background.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn emit_node_geometry_with_opacity(
     style: &ComputedStyle,
     layout: &acacia_ui_layout::LayoutResult,
     shaped: Option<&ShapedText>,
     opacity: f32,
     text_positioning: TextPositioning,
+    text_color: Option<Color>,
+    replaced: ReplacedImage<'_>,
+    selected: Option<&SelectedRun>,
 ) -> NodeGeometry {
     let mut geo = NodeGeometry::default();
     // Per-corner radii (px), resolved and constrained by the CSS border-radius
@@ -41,7 +83,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.shadows.push(UiShadowInstance {
             position: [sx, sy],
             size: [sw, sh],
-            color: [sc.r, sc.g, sc.b, sc.a * opacity],
+            color: linear_rgba(sc, opacity),
             corner_radius: shadow_corner_radius,
             blur_radius: shadow.blur_radius,
             inset: 0.0,
@@ -49,29 +91,51 @@ pub(super) fn emit_node_geometry_with_opacity(
         });
     }
 
-    // Background
+    // Background. `background-clip` names the box the colour and the image are
+    // both painted inside, so both are emitted at that box rather than at the
+    // border box; the reduced radii keep a clipped background flush against the
+    // inside of the border painted over it.
+    let background = background_paint_box(style, layout, corner_radii);
+    let background_paints = background.rect.width > 0.0 && background.rect.height > 0.0;
     let bg = style.background_color;
-    if bg.a > 0.0 && layout.width > 0.0 && layout.height > 0.0 {
+    if bg.a > 0.0 && background_paints {
         geo.rects.push(UiRectInstance::fill(
-            [layout.x, layout.y],
-            [layout.width, layout.height],
-            [bg.r, bg.g, bg.b, bg.a * opacity],
-            corner_radii,
+            [background.rect.x, background.rect.y],
+            [background.rect.width, background.rect.height],
+            linear_rgba(bg, opacity),
+            background.corner_radii,
         ));
     }
 
-    // Background image
-    if !style.background_image.is_empty() && layout.width > 0.0 && layout.height > 0.0 {
+    // Background image: a backdrop behind the element's own content, sized and
+    // tiled by the background longhands inside the same clipped box, which is
+    // what makes `background-size: cover` cover the clip rather than the border
+    // box it no longer reaches.
+    let sampler = ui_image_sampler(style.image_rendering);
+    if background_paints {
+        emit_background_image(&mut geo, style, &background, opacity, sampler);
+    }
+
+    let paints = layout.width > 0.0 && layout.height > 0.0;
+
+    // The element's own pixels, over that backdrop. A package's attached
+    // surface and an `<img>`'s catalog image are the same kind of content and
+    // are fitted the same way, so a video and a photograph letterbox alike
+    // rather than one stretching because it arrived down a different path.
+    let replaced_source = match replaced {
+        ReplacedImage::Package(source, _) => Some(source.clone()),
+        ReplacedImage::Asset(key) if !key.is_empty() => Some(UiImageSource::Asset(key.to_owned())),
+        ReplacedImage::Asset(_) | ReplacedImage::None => None,
+    };
+    if let (true, Some(source)) = (paints, replaced_source) {
         geo.images.push(UiImageInstance {
-            key: style.background_image.clone(),
-            instance: UiTextInstance {
-                position: [layout.x, layout.y],
-                size: [layout.width, layout.height],
-                uv_min: [0.0, 0.0],
-                uv_max: [1.0, 1.0],
-                color: [1.0, 1.0, 1.0, opacity],
+            source,
+            instance: image_quad(layout, opacity),
+            placement: match replaced {
+                ReplacedImage::Package(_, Some(placement)) => placement,
+                _ => UiImagePlacement::Object(ui_object_image_layout(style)),
             },
-            background: Some(ui_background_image_layout(style)),
+            sampler,
         });
     }
 
@@ -104,6 +168,11 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.nine_slices.push(ns);
     }
 
+    // The outline, which is the one thing a box paints outside itself, so it
+    // travels in its own bucket and is replayed before the box's own overflow
+    // clip is pushed.
+    push_outline(style, layout, opacity, corner_radii, &mut geo.outline_rects);
+
     // Inset box shadows (rendered inside the element, after background/borders)
     for shadow in &style.box_shadow {
         if !shadow.inset {
@@ -117,7 +186,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         geo.shadows.push(UiShadowInstance {
             position: [sx, sy],
             size: [sw, sh],
-            color: [sc.r, sc.g, sc.b, sc.a * opacity],
+            color: linear_rgba(sc, opacity),
             corner_radius: shadow_corner_radius,
             blur_radius: shadow.blur_radius,
             inset: 1.0,
@@ -126,21 +195,32 @@ pub(super) fn emit_node_geometry_with_opacity(
     }
 
     if let Some(shaped) = shaped {
-        append_shaped_text(&mut geo, style, layout, shaped, opacity, text_positioning);
+        append_shaped_text(
+            &mut geo,
+            style,
+            layout,
+            shaped,
+            opacity,
+            text_positioning,
+            text_color.unwrap_or(style.color),
+            selected,
+        );
     }
 
     geo
 }
 
-fn append_shaped_text(
+#[allow(clippy::too_many_arguments)]
+pub(super) fn append_shaped_text(
     geo: &mut NodeGeometry,
     style: &ComputedStyle,
     layout: &acacia_ui_layout::LayoutResult,
     shaped: &ShapedText,
     opacity: f32,
     positioning: TextPositioning,
+    color: Color,
+    selected: Option<&SelectedRun>,
 ) {
-    let color = style.color;
     for line in &shaped.lines {
         let text_offset_x = match positioning {
             TextPositioning::Flow => {
@@ -148,74 +228,84 @@ fn append_shaped_text(
             }
             TextPositioning::Positioned => 0.0,
         };
+        append_decorations(geo, style, layout, line, text_offset_x, opacity, color);
         for glyph in &line.glyphs {
+            // A glyph is drawn in the selection's colour only while the whole
+            // cluster it came from is selected: a cluster the selection ends
+            // inside is one glyph and cannot be two colours.
+            let color = match selected {
+                Some(run)
+                    if glyph.source_start >= run.range.start
+                        && glyph.source_end <= run.range.end =>
+                {
+                    run.color
+                }
+                _ => color,
+            };
             if glyph.width > 0.0 && glyph.height > 0.0 {
+                // The pen position is logical and the atlas bearing has already
+                // been converted back to logical pixels, so the quad stays the
+                // same size whatever scale it was rasterized at.
                 geo.text.push(UiTextInstance {
-                    position: [layout.x + text_offset_x + glyph.x, layout.y + glyph.y],
+                    position: [
+                        layout.x + text_offset_x + glyph.x + glyph.raster_offset[0],
+                        layout.y + glyph.y + glyph.raster_offset[1],
+                    ],
                     size: [glyph.width, glyph.height],
                     uv_min: glyph.uv_min,
                     uv_max: glyph.uv_max,
-                    color: [color.r, color.g, color.b, color.a * opacity],
+                    color: linear_rgba(color, opacity),
                 });
             }
         }
     }
 }
 
-fn ui_image_length(value: LengthPercentage) -> UiImageLength {
-    match value {
-        LengthPercentage::Px(value) => UiImageLength::Px(value),
-        LengthPercentage::Percent(value) => UiImageLength::Percent(value),
+/// Emit the rules `text-decoration` asks for on one shaped line.
+///
+/// The rules come from the shape, which placed them from the fonts its runs
+/// shaped in; the style decides which of them are drawn, in what colour, how
+/// thick, and in which of the drawn styles. Underline and overline go in with
+/// the other rects, behind the glyphs; line-through goes over them, which is
+/// the painting order CSS Text Decoration states.
+#[allow(clippy::too_many_arguments)]
+fn append_decorations(
+    geo: &mut NodeGeometry,
+    style: &ComputedStyle,
+    layout: &acacia_ui_layout::LayoutResult,
+    line: &acacia_ui_text::ShapedLine,
+    text_offset_x: f32,
+    opacity: f32,
+    color: Color,
+) {
+    let lines = style.text_decoration_line;
+    if lines.is_none() {
+        return;
     }
-}
-
-fn ui_background_size_value(value: BackgroundSizeValue) -> UiBackgroundSizeValue {
-    match value {
-        BackgroundSizeValue::Auto => UiBackgroundSizeValue::Auto,
-        BackgroundSizeValue::Length(value) => UiBackgroundSizeValue::Length(ui_image_length(value)),
-    }
-}
-
-fn ui_background_position_axis(value: BackgroundPositionAxis) -> UiBackgroundPositionAxis {
-    match value {
-        BackgroundPositionAxis::Offset(value) => {
-            UiBackgroundPositionAxis::Offset(ui_image_length(value))
+    let color = style.text_decoration_color.resolve(color);
+    let color = linear_rgba(color, opacity);
+    let thickness = style.text_decoration_thickness;
+    let drawn = style.text_decoration_style;
+    for run in &line.decorations {
+        let x = layout.x + text_offset_x + run.x;
+        let mut rule = |top: f32, from_font: f32, over_text: bool| {
+            let height = thickness.resolve(from_font);
+            let bucket = if over_text {
+                &mut geo.over_text_rects
+            } else {
+                &mut geo.rects
+            };
+            decoration::push_rule(bucket, drawn, x, layout.y + top, run.width, height, color);
+        };
+        if lines.underline {
+            rule(run.underline_top, run.underline_thickness, false);
         }
-        BackgroundPositionAxis::Start(value) => {
-            UiBackgroundPositionAxis::Start(ui_image_length(value))
+        if lines.overline {
+            rule(run.overline_top, run.underline_thickness, false);
         }
-        BackgroundPositionAxis::End(value) => UiBackgroundPositionAxis::End(ui_image_length(value)),
-    }
-}
-
-fn ui_background_repeat_style(value: BackgroundRepeatStyle) -> UiBackgroundRepeatStyle {
-    match value {
-        BackgroundRepeatStyle::Repeat => UiBackgroundRepeatStyle::Repeat,
-        BackgroundRepeatStyle::NoRepeat => UiBackgroundRepeatStyle::NoRepeat,
-        BackgroundRepeatStyle::Space => UiBackgroundRepeatStyle::Space,
-        BackgroundRepeatStyle::Round => UiBackgroundRepeatStyle::Round,
-    }
-}
-
-fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
-    let size = match style.background_size {
-        BackgroundSize::Explicit { width, height } => UiBackgroundSize::Explicit {
-            width: ui_background_size_value(width),
-            height: ui_background_size_value(height),
-        },
-        BackgroundSize::Cover => UiBackgroundSize::Cover,
-        BackgroundSize::Contain => UiBackgroundSize::Contain,
-    };
-    UiBackgroundImageLayout {
-        size,
-        position: [
-            ui_background_position_axis(style.background_position.x),
-            ui_background_position_axis(style.background_position.y),
-        ],
-        repeat: [
-            ui_background_repeat_style(style.background_repeat.x),
-            ui_background_repeat_style(style.background_repeat.y),
-        ],
+        if lines.line_through {
+            rule(run.line_through_top, run.line_through_thickness, true);
+        }
     }
 }
 
@@ -239,9 +329,22 @@ pub(in crate::systems) fn line_text_offset_x(
     }
 }
 
-/// Push all instances from a [`NodeGeometry`] into the draw-list builder.
-pub(super) fn replay_geometry(geo: &NodeGeometry, builder: &mut DrawListBuilder) {
-    replay_geometry_with_opacity(geo, builder, 1.0);
+/// Push the instances of a node's outline, which is drawn outside the box and
+/// so is replayed before the box's own overflow clip is pushed: what clipped
+/// the box clips its outline, and the box's own clip does not.
+pub(super) fn replay_outline_with_opacity(
+    geo: &NodeGeometry,
+    builder: &mut DrawListBuilder,
+    opacity: f32,
+) {
+    let apply = (opacity - 1.0).abs() > f32::EPSILON;
+    for r in &geo.outline_rects {
+        let mut r = *r;
+        if apply {
+            r.color[3] *= opacity;
+        }
+        builder.push_rect(r);
+    }
 }
 
 /// Push all instances from a [`NodeGeometry`] into the draw-list builder,
@@ -267,6 +370,13 @@ pub(super) fn replay_geometry_with_opacity(
         }
         builder.push_rect(r);
     }
+    for g in &geo.gradients {
+        let mut g = g.clone();
+        if apply {
+            g.color[3] *= opacity;
+        }
+        builder.push_gradient(g);
+    }
     for i in &geo.images {
         let mut i = i.clone();
         if apply {
@@ -280,9 +390,9 @@ pub(super) fn replay_geometry_with_opacity(
             for q in &mut quads {
                 q.color[3] *= opacity;
             }
-            builder.push_nine_slice(&ns.key, ns.source, &quads);
+            builder.push_nine_slice(&ns.key, ns.source, ns.sampler, &quads);
         } else {
-            builder.push_nine_slice(&ns.key, ns.source, &ns.quads);
+            builder.push_nine_slice(&ns.key, ns.source, ns.sampler, &ns.quads);
         }
     }
     for r in &geo.control_rects {
@@ -299,6 +409,13 @@ pub(super) fn replay_geometry_with_opacity(
         }
         builder.push_text(t);
     }
+    for r in &geo.over_text_rects {
+        let mut r = *r;
+        if apply {
+            r.color[3] *= opacity;
+        }
+        builder.push_rect(r);
+    }
 }
 
 /// Resolve the four corner radii to pixels and apply the CSS border-radius
@@ -311,25 +428,28 @@ pub(super) fn replay_geometry_with_opacity(
 /// edges. The shader additionally clamps each radius to half the box, so the
 /// output is always paint-safe.
 pub(super) fn constrained_corner_radii(style: &ComputedStyle, w: f32, h: f32) -> [f32; 4] {
-    let tl = resolve_lp(&style.border_radius.top_left, w).max(0.0);
-    let tr = resolve_lp(&style.border_radius.top_right, w).max(0.0);
-    let br = resolve_lp(&style.border_radius.bottom_right, w).max(0.0);
-    let bl = resolve_lp(&style.border_radius.bottom_left, w).max(0.0);
+    constrain_corner_radii(
+        [
+            resolve_lp(&style.border_radius.top_left, w),
+            resolve_lp(&style.border_radius.top_right, w),
+            resolve_lp(&style.border_radius.bottom_right, w),
+            resolve_lp(&style.border_radius.bottom_left, w),
+        ],
+        w,
+        h,
+    )
+}
 
-    let ratio = |sum: f32, len: f32| {
-        if sum > len && sum > 0.0 {
-            len / sum
-        } else {
-            1.0
-        }
-    };
-    let f = 1.0f32
-        .min(ratio(tl + tr, w)) // top edge
-        .min(ratio(bl + br, w)) // bottom edge
-        .min(ratio(tl + bl, h)) // left edge
-        .min(ratio(tr + br, h)); // right edge
-
-    [tl * f, tr * f, br * f, bl * f]
+/// CSS's corner overlap rule: shrink `radii` (`[top_left, top_right,
+/// bottom_right, bottom_left]`) by the one factor that stops any pair of
+/// corners from claiming more than the edge they share is long.
+///
+/// The outline runs it again on its own contour, which is the border box's
+/// contour grown outwards, so both follow the same rule instead of two
+/// spellings of it.
+pub(super) fn constrain_corner_radii(radii: [f32; 4], w: f32, h: f32) -> [f32; 4] {
+    acacia_ui_paint::clip::constrain_corner_radii(radii.map(|radius| [radius; 2]), w, h)
+        .map(|radius| radius[0])
 }
 
 /// Emit border geometry into `rects`.
@@ -354,16 +474,13 @@ pub(super) fn emit_borders_to_geo(
     corner_radii: [f32; 4],
     rects: &mut Vec<UiRectInstance>,
 ) {
-    let top = resolve_lp(&style.border_width.top, h).max(0.0);
-    let right = resolve_lp(&style.border_width.right, w).max(0.0);
-    let bottom = resolve_lp(&style.border_width.bottom, h).max(0.0);
-    let left = resolve_lp(&style.border_width.left, w).max(0.0);
+    let [top, right, bottom, left] = sides_px(&style.border_width, w, h);
     if top <= 0.0 && right <= 0.0 && bottom <= 0.0 && left <= 0.0 {
         return;
     }
 
     let bc = &style.border_color;
-    let side_color = |c: acacia_ui_style::Color| [c.r, c.g, c.b, c.a * opacity];
+    let side_color = |c: acacia_ui_style::Color| linear_rgba(c, opacity);
     let ct = side_color(bc.top);
     let cr = side_color(bc.right);
     let cb = side_color(bc.bottom);

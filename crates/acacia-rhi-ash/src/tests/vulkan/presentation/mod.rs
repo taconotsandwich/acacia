@@ -1,0 +1,267 @@
+mod window;
+
+use std::{
+    future::Future,
+    sync::Arc,
+    task::{Context, Poll, Waker},
+};
+
+use acacia_rhi::{
+    AttachmentOps, BufferDataLayout, BufferDescriptor, BufferHandle, BufferReadback,
+    BufferTextureCopyView, BufferUsages, Color, ColorAttachment, CommandPacket, CompositeAlphaMode,
+    Extent3d, FrameOperation, GraphicsFeatures, LoadOp, MemoryIntent, ObjectHandle,
+    OrderedSubmission, Origin3d, PresentMode, RenderPassDescriptor, RenderPassPacket, RhiDevice,
+    SharedSurfaceTarget, StoreOp, SubmissionId, SurfaceConfiguration, SurfaceDescriptor,
+    SurfaceFrame, SurfaceHandle, TextureAspect, TextureCopyView, TextureFormat, TextureUsages,
+    TextureViewDescriptor, TransferCommand, TransferPacket,
+};
+
+use super::{device::VulkanDevice, live_device::live_adapter};
+use window::XWindow;
+
+fn acquire(device: &VulkanDevice, surface: SurfaceHandle) -> SurfaceFrame {
+    match device
+        .acquire_surface_frame(surface, Waker::noop())
+        .unwrap()
+    {
+        Poll::Ready(frame) => frame,
+        Poll::Pending => panic!("Vulkan acquisition is synchronous"),
+    }
+}
+
+fn configured_surface(
+    device: &VulkanDevice,
+    window: XWindow,
+) -> (SurfaceHandle, SurfaceConfiguration) {
+    let surface = device
+        .create_surface(SurfaceDescriptor {
+            label: Some("live Vulkan presentation regression".into()),
+            target: SharedSurfaceTarget::new(Arc::new(window)),
+        })
+        .unwrap();
+    let capabilities = device.surface_capabilities(surface).unwrap();
+    let format = [
+        TextureFormat::Bgra8Unorm,
+        TextureFormat::Rgba8Unorm,
+        TextureFormat::Bgra8UnormSrgb,
+        TextureFormat::Rgba8UnormSrgb,
+    ]
+    .into_iter()
+    .find(|format| capabilities.formats.contains(format))
+    .unwrap();
+    let configuration = SurfaceConfiguration {
+        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        format,
+        width: 64,
+        height: 48,
+        present_mode: PresentMode::Fifo,
+        alpha_mode: CompositeAlphaMode::Opaque,
+        desired_maximum_frame_latency: 2,
+        view_formats: Vec::new(),
+    };
+    device.configure_surface(surface, &configuration).unwrap();
+    (surface, configuration)
+}
+
+fn submission(operations: Vec<FrameOperation>) -> OrderedSubmission {
+    OrderedSubmission {
+        label: None,
+        packets: vec![CommandPacket {
+            label: None,
+            operations,
+        }],
+    }
+}
+
+fn clear(device: &VulkanDevice, frame: &SurfaceFrame, color: Color) -> FrameOperation {
+    let view = device
+        .create_texture_view(frame.texture, &TextureViewDescriptor::default())
+        .unwrap();
+    FrameOperation::Render(RenderPassPacket {
+        descriptor: RenderPassDescriptor {
+            label: None,
+            color_attachments: vec![Some(ColorAttachment {
+                view,
+                resolve_target: None,
+                ops: AttachmentOps {
+                    load: LoadOp::Clear(color),
+                    store: StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        },
+        commands: Vec::new(),
+    })
+}
+
+fn copy(frame: &SurfaceFrame, destination: BufferHandle) -> FrameOperation {
+    FrameOperation::Transfer(TransferPacket {
+        label: None,
+        commands: vec![TransferCommand::CopyTextureToBuffer {
+            source: TextureCopyView {
+                texture: frame.texture,
+                mip_level: 0,
+                origin: Origin3d::default(),
+                aspect: TextureAspect::All,
+            },
+            destination: BufferTextureCopyView {
+                buffer: destination,
+                layout: BufferDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(256),
+                    rows_per_image: Some(48),
+                },
+            },
+            size: Extent3d {
+                width: 64,
+                height: 48,
+                depth_or_array_layers: 1,
+            },
+        }],
+    })
+}
+
+fn assert_capture(
+    device: &VulkanDevice,
+    buffer: BufferHandle,
+    after: SubmissionId,
+    format: TextureFormat,
+    red: bool,
+) {
+    let mut future = device.read_buffer(BufferReadback {
+        buffer,
+        range: 0..64 * 48 * 4,
+        after,
+    });
+    let mut context = Context::from_waker(Waker::noop());
+    let Poll::Ready(bytes) = Future::poll(future.as_mut(), &mut context) else {
+        panic!("Vulkan readback completes in one poll");
+    };
+    let bytes = bytes.unwrap();
+    let bgra = matches!(
+        format,
+        TextureFormat::Bgra8Unorm | TextureFormat::Bgra8UnormSrgb
+    );
+    let expected = if !red {
+        [0, 255, 0, 255]
+    } else if bgra {
+        [0, 0, 255, 255]
+    } else {
+        [255, 0, 0, 255]
+    };
+    assert_eq!(bytes.len(), 64 * 48 * 4);
+    assert!(
+        bytes.chunks_exact(4).all(|pixel| pixel == expected),
+        "capture reads the rendered frame before its final presentation transition: {:?}",
+        &bytes[..4]
+    );
+}
+
+#[test]
+fn live_surface_renders_captures_presents_and_reuses_acquired_images() {
+    let Some(window) = XWindow::open() else {
+        return;
+    };
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let (surface, configuration) = configured_surface(&device, window);
+    let readback = device
+        .create_buffer(&BufferDescriptor {
+            label: None,
+            size: 64 * 48 * 4,
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+            memory: MemoryIntent::CpuReadback,
+        })
+        .unwrap();
+    for index in 0..18 {
+        let frame = acquire(&device, surface);
+        let texture = frame.texture;
+        let red = index % 2 == 0;
+        let render = clear(
+            &device,
+            &frame,
+            Color {
+                r: if red { 1.0 } else { 0.0 },
+                g: if red { 0.0 } else { 1.0 },
+                b: 0.0,
+                a: 1.0,
+            },
+        );
+        match index % 3 {
+            0 => {
+                device
+                    .submit_with_present(submission(vec![render]), &[frame.token])
+                    .unwrap();
+                assert!(device
+                    .submit(submission(vec![copy(&frame, readback)]))
+                    .is_err());
+            }
+            1 => {
+                device.submit(submission(vec![render])).unwrap();
+                let after = device
+                    .submit_with_present(submission(vec![copy(&frame, readback)]), &[frame.token])
+                    .unwrap();
+                assert_capture(&device, readback, after, configuration.format, red);
+            }
+            _ => {
+                device.submit(submission(vec![render])).unwrap();
+            }
+        }
+        device.present_surface_frame(frame).unwrap();
+        assert!(
+            device
+                .create_texture_view(texture, &TextureViewDescriptor::default())
+                .is_err(),
+            "present retires the acquired texture and its transient views"
+        );
+    }
+    // Empty presentation and discard must also consume acquisition without leaving a semaphore
+    // wait or a retired image behind. Discard requires swapchain recreation in core Vulkan.
+    device
+        .present_surface_frame(acquire(&device, surface))
+        .unwrap();
+    device
+        .discard_surface_frame(acquire(&device, surface))
+        .unwrap();
+    assert!(device
+        .acquire_surface_frame(surface, Waker::noop())
+        .is_err());
+    device.configure_surface(surface, &configuration).unwrap();
+    device
+        .present_surface_frame(acquire(&device, surface))
+        .unwrap();
+    device.destroy(ObjectHandle::Buffer(readback)).unwrap();
+    device.destroy(ObjectHandle::Surface(surface)).unwrap();
+}
+
+#[test]
+fn live_two_surfaces_share_a_final_submission_and_retire_independently() {
+    let Some(first_window) = XWindow::open() else {
+        return;
+    };
+    let second_window = XWindow::open().unwrap();
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let (first, _) = configured_surface(&device, first_window);
+    let (second, _) = configured_surface(&device, second_window);
+    for _ in 0..4 {
+        let left = acquire(&device, first);
+        let right = acquire(&device, second);
+        let operations = vec![
+            clear(&device, &left, Color::BLACK),
+            clear(&device, &right, Color::BLACK),
+        ];
+        device
+            .submit_with_present(submission(operations), &[left.token, right.token])
+            .unwrap();
+        device.present_surface_frame(left).unwrap();
+        device.present_surface_frame(right).unwrap();
+    }
+    device.destroy(ObjectHandle::Surface(first)).unwrap();
+    device.destroy(ObjectHandle::Surface(second)).unwrap();
+}

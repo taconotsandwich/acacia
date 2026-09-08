@@ -1,0 +1,162 @@
+//! The committed presentation state one frame publishes to a script.
+
+use acacia_core::Entity;
+use acacia_ecs::Resource;
+use acacia_ui_api::{
+    UiBindingReadback, UiCollectionKey, UiCommandId, UiCommandResult, UiCustomStateEntry,
+    UiDocumentInstanceId, UiElementId, UiElementSnapshot, UiOptionElementId,
+};
+
+use super::arena::{arena_slice, UiMessageArena};
+
+/// One mounted document instance's published state.
+///
+/// The record set is the declared one: an element nobody declared is absent,
+/// which is what keeps a snapshot a statement about what a consumer is reading
+/// rather than a copy of the document.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UiDocumentSnapshot {
+    /// Canvas that holds the instance.
+    pub canvas: Entity,
+    /// Identity of the mounted instance.
+    pub document_instance: UiDocumentInstanceId,
+    /// Element holding keyboard focus, when one does.
+    pub focused: UiOptionElementId,
+    /// One record per declared element, in declaration order.
+    pub elements: Vec<UiElementSnapshot>,
+}
+
+/// The frame's committed presentation state, as a script reads it.
+///
+/// The schema is closed: the producing frame, one entry per mounted document
+/// instance carrying its identity, its focused element and its declared element
+/// records, and the results of the commands the frame retired. Nothing about
+/// how a box was styled or laid out is copied here -- an element publishes what
+/// it holds and where it ended up, not how it got there -- and the document
+/// tree is not reachable from any of it.
+///
+/// Variable-length parts of a record (selected keys, custom states, bindings,
+/// text values) name bytes in this snapshot's own arena, so a record is read
+/// back through the accessors below rather than dereferenced directly.
+#[derive(Default, Debug)]
+pub struct UiPresentationSnapshot {
+    frame: u64,
+    documents: Vec<UiDocumentSnapshot>,
+    results: Vec<UiCommandResult>,
+    arena: UiMessageArena,
+}
+
+impl Resource for UiPresentationSnapshot {}
+
+impl UiPresentationSnapshot {
+    /// An empty snapshot, before any frame has published one.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The frame that produced this snapshot.
+    pub fn frame(&self) -> u64 {
+        self.frame
+    }
+
+    /// The mounted document instances this snapshot covers.
+    pub fn documents(&self) -> &[UiDocumentSnapshot] {
+        &self.documents
+    }
+
+    /// The results of the commands the producing frame retired.
+    pub fn command_results(&self) -> &[UiCommandResult] {
+        &self.results
+    }
+
+    /// The bytes every reference in this snapshot names.
+    pub fn arena(&self) -> &[u8] {
+        self.arena.bytes()
+    }
+
+    /// The record published for `element`, if it was declared and mounted.
+    pub fn element(&self, element: UiElementId) -> Option<&UiElementSnapshot> {
+        self.documents.iter().find_map(|document| {
+            document
+                .elements
+                .iter()
+                .find(|record| record.element == element)
+        })
+    }
+
+    /// The result the frame published for `command`, if it retired it.
+    pub fn result(&self, command: UiCommandId) -> Option<&UiCommandResult> {
+        self.results.iter().find(|result| result.command == command)
+    }
+
+    /// The keys `record` has selected.
+    pub fn selected_keys(&self, record: &UiElementSnapshot) -> Vec<UiCollectionKey> {
+        arena_slice(self.arena.bytes(), record.selected_keys).unwrap_or_default()
+    }
+
+    /// The custom presentation states `record` publishes.
+    pub fn custom_states(&self, record: &UiElementSnapshot) -> Vec<UiCustomStateEntry> {
+        arena_slice(self.arena.bytes(), record.custom_states).unwrap_or_default()
+    }
+
+    /// The binding slots `record` reads, with what they currently hold.
+    pub fn bindings(&self, record: &UiElementSnapshot) -> Vec<UiBindingReadback> {
+        arena_slice(self.arena.bytes(), record.bindings).unwrap_or_default()
+    }
+
+    /// Replace everything this snapshot publishes.
+    ///
+    /// Publishing is a whole-snapshot swap rather than an edit: a reader either
+    /// sees the frame before or the frame after, never half of each.
+    pub(crate) fn publish(
+        &mut self,
+        frame: u64,
+        documents: Vec<UiDocumentSnapshot>,
+        results: Vec<UiCommandResult>,
+        arena: UiMessageArena,
+    ) {
+        self.frame = frame;
+        self.documents = documents;
+        self.results = results;
+        self.arena = arena;
+    }
+}
+
+/// The results of the commands one frame retired, held between the pass that
+/// applies them and the pass that publishes them.
+///
+/// The two are separated by the whole style, layout and paint sequence: the
+/// commands have to be applied before it so the frame shows them, and the
+/// snapshot has to be published after it so the rectangles it carries are the
+/// ones the elements were laid out at. This is what the results wait in
+/// meanwhile, and it holds the arena their values name so nothing is copied
+/// twice.
+///
+/// It is public because it is part of the assembly, not of the reading surface:
+/// a host that schedules the two passes by hand has to be able to install the
+/// resource that carries results between them. Nothing outside this module can
+/// put results into it or take them out.
+#[derive(Default, Debug)]
+pub struct UiScriptCommandResults {
+    results: Vec<UiCommandResult>,
+    arena: UiMessageArena,
+}
+
+impl Resource for UiScriptCommandResults {}
+
+impl UiScriptCommandResults {
+    /// Hold this frame's results until the snapshot is published.
+    pub(crate) fn hold(&mut self, results: Vec<UiCommandResult>, arena: UiMessageArena) {
+        self.results = results;
+        self.arena = arena;
+    }
+
+    /// Take what is held, leaving nothing behind. A frame that queued no
+    /// commands publishes no results, rather than the previous frame's.
+    pub(crate) fn take(&mut self) -> (Vec<UiCommandResult>, UiMessageArena) {
+        (
+            core::mem::take(&mut self.results),
+            core::mem::take(&mut self.arena),
+        )
+    }
+}

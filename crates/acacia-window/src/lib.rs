@@ -3,6 +3,26 @@ use std::collections::BTreeMap;
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::Resource;
 
+mod accessibility;
+mod clipboard;
+mod cursor;
+mod input;
+mod text;
+
+pub use accessibility::{
+    WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityActions,
+    WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityOrientation,
+    WindowAccessibilityRequest, WindowAccessibilityRole, WindowAccessibilityTableInfo,
+    WindowAccessibilityTree, WindowAccessibilityUpdate, WindowAccessibilityValue,
+};
+pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
+pub use cursor::WindowCursorIcon;
+pub use input::{
+    WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyTransition,
+    WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
+};
+pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};
+
 // W7: demonstrator for the workspace-wide `server` Cargo feature
 // (the design notes Build and Deployment). acacia-window is
 // on the `ServerPlugins` exclusion list -- a real server build will
@@ -56,9 +76,9 @@ pub enum WindowMouseButton {
 
 /// Low-level event emitted by the window backend with its originating window.
 ///
-/// Gameplay input still flows through `acacia-input`; this queue is the
-/// windowing foundation for APIs that need to distinguish focus, close, resize,
-/// and raw pointer/key events per window before UI targeting is finalized.
+/// This is the platform exchange: the backend reports it, and the frame
+/// boundary folds it into the originating window's [`WindowInputFrame`].
+/// Pointer coordinates are physical window pixels.
 #[derive(Debug, Clone, PartialEq)]
 pub enum WindowEventKind {
     Resized {
@@ -72,18 +92,32 @@ pub enum WindowEventKind {
         control_path: String,
         pressed: bool,
     },
-    MouseInput {
+    PointerButton {
+        pointer: WindowPointerId,
+        kind: WindowPointerKind,
         button: WindowMouseButton,
         pressed: bool,
     },
-    CursorMoved {
+    PointerMoved {
+        pointer: WindowPointerId,
+        kind: WindowPointerKind,
         x: f32,
         y: f32,
+        /// Contact pressure in `[0, 1]` when the device reports one. A device
+        /// without a force sensor reports `None`; the pointer then derives its
+        /// pressure from its held buttons.
+        pressure: Option<f32>,
     },
-    MouseWheel {
+    PointerWheel {
+        pointer: WindowPointerId,
+        kind: WindowPointerKind,
         delta_x: f32,
         delta_y: f32,
     },
+    /// Committed text or a composition change reported for this window.
+    Text(WindowTextEvent),
+    /// The platform's answer to one clipboard exchange this window asked for.
+    Clipboard(WindowClipboardResult),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -92,6 +126,12 @@ pub struct WindowEvent {
     pub kind: WindowEventKind,
 }
 
+/// Backend events waiting for the next frame boundary.
+///
+/// The backend appends as the platform reports; the frame boundary drains the
+/// queue into [`WindowInputFrames`] before the schedule runs, so an event that
+/// arrives mid-frame is retained for the next frame instead of being folded
+/// into a frame nobody will read.
 #[derive(Debug, Default, Clone)]
 pub struct WindowEvents {
     pub queue: Vec<WindowEvent>,
@@ -151,6 +191,35 @@ impl Default for WindowDescriptor {
     }
 }
 
+/// The edges of a window that the platform draws its own furniture over.
+///
+/// A notch, a rounded corner, a home indicator or a system bar covers part of
+/// the surface the application is given, and the platform reports how far in
+/// from each edge the part it is free to use starts. A window with nothing
+/// over it reports zero on all four sides, which is every desktop window and
+/// every window a platform says nothing about.
+///
+/// The insets are physical pixels, the space every other measurement on
+/// [`WindowState`] is stated in; a reader that works in layout pixels divides
+/// them by the window's scale factor, exactly as it does its size.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct WindowSafeArea {
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub left: f32,
+}
+
+impl WindowSafeArea {
+    /// A window nothing is drawn over.
+    pub const NONE: Self = Self {
+        top: 0.0,
+        right: 0.0,
+        bottom: 0.0,
+        left: 0.0,
+    };
+}
+
 /// Runtime window state, updated by the backend each frame.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowState {
@@ -161,6 +230,10 @@ pub struct WindowState {
     pub scale_factor: f64,
     pub focused: bool,
     pub minimized: bool,
+    /// Seconds the oldest outstanding render request has waited for a frame
+    /// to be submitted for presentation. Zero when idle or just presented;
+    /// this is not a display scan-out timestamp or an OS overview detector.
+    pub presentation_wait_seconds: f64,
     pub close_requested: bool,
     pub resized: bool,
     pub fullscreen: FullscreenMode,
@@ -173,7 +246,19 @@ pub struct WindowState {
     pub vsync: bool,
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
+    /// The shape the pointer takes over this window, last asked for by
+    /// [`WindowCommand::SetCursorIcon`].
+    pub cursor_icon: WindowCursorIcon,
     pub text_input_enabled: bool,
+    /// Where this window's platform candidate window currently stands, in
+    /// physical pixels, or `None` while it has been told nothing. The backend
+    /// writes back what it applied, so a consumer that positions the candidate
+    /// window knows whether it has anything new to say.
+    pub ime_candidate_area: Option<WindowCandidateArea>,
+    /// How far in from each edge the platform leaves this window free to
+    /// draw. Reported by the backend; zero on every surface that covers
+    /// nothing.
+    pub safe_area: WindowSafeArea,
 }
 
 impl Resource for WindowState {}
@@ -188,6 +273,7 @@ impl Default for WindowState {
             scale_factor: 1.0,
             focused: true,
             minimized: false,
+            presentation_wait_seconds: 0.0,
             close_requested: false,
             resized: false,
             fullscreen: FullscreenMode::Windowed,
@@ -200,7 +286,10 @@ impl Default for WindowState {
             vsync: true,
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
+            cursor_icon: WindowCursorIcon::Default,
             text_input_enabled: false,
+            ime_candidate_area: None,
+            safe_area: WindowSafeArea::NONE,
         }
     }
 }
@@ -219,6 +308,7 @@ impl WindowState {
             scale_factor: 1.0,
             focused: true,
             minimized: false,
+            presentation_wait_seconds: 0.0,
             close_requested: false,
             resized: false,
             fullscreen: descriptor.fullscreen,
@@ -231,7 +321,10 @@ impl WindowState {
             vsync: descriptor.vsync,
             cursor_visible: descriptor.cursor_visible,
             cursor_grab: descriptor.cursor_grab,
+            cursor_icon: WindowCursorIcon::Default,
             text_input_enabled: false,
+            ime_candidate_area: None,
+            safe_area: WindowSafeArea::NONE,
         }
     }
 }
@@ -381,9 +474,35 @@ pub enum WindowCommand {
         id: WindowId,
         mode: CursorLockMode,
     },
+    /// Draw this window's pointer as `icon`. Queued by whoever resolves what
+    /// the pointer is over, and only when the answer changes.
+    SetCursorIcon {
+        id: WindowId,
+        icon: WindowCursorIcon,
+    },
     SetTextInputEnabled {
         id: WindowId,
         enabled: bool,
+    },
+    /// Where this window's platform candidate window belongs, or `None` to
+    /// forget the last position.
+    SetImeCandidateArea {
+        id: WindowId,
+        area: Option<WindowCandidateArea>,
+    },
+    /// Read this window's clipboard as text. Queued by
+    /// [`WindowInputFrames::read_clipboard_text`], which also retains the
+    /// request so the answer has somewhere to land.
+    ReadClipboardText {
+        id: WindowId,
+        request: WindowClipboardRequestId,
+    },
+    /// Put `text` on this window's clipboard. Queued by
+    /// [`WindowInputFrames::write_clipboard_text`].
+    WriteClipboardText {
+        id: WindowId,
+        request: WindowClipboardRequestId,
+        text: String,
     },
     RequestClose {
         id: WindowId,
@@ -465,6 +584,14 @@ impl WindowCommands {
         self.queue.push(WindowCommand::SetCursorGrab { id, mode });
     }
 
+    pub fn set_cursor_icon(&mut self, icon: WindowCursorIcon) {
+        self.set_cursor_icon_for(PRIMARY_WINDOW_ID, icon);
+    }
+
+    pub fn set_cursor_icon_for(&mut self, id: WindowId, icon: WindowCursorIcon) {
+        self.queue.push(WindowCommand::SetCursorIcon { id, icon });
+    }
+
     pub fn set_text_input_enabled(&mut self, enabled: bool) {
         self.set_text_input_enabled_for(PRIMARY_WINDOW_ID, enabled);
     }
@@ -472,6 +599,15 @@ impl WindowCommands {
     pub fn set_text_input_enabled_for(&mut self, id: WindowId, enabled: bool) {
         self.queue
             .push(WindowCommand::SetTextInputEnabled { id, enabled });
+    }
+
+    pub fn set_ime_candidate_area(&mut self, area: Option<WindowCandidateArea>) {
+        self.set_ime_candidate_area_for(PRIMARY_WINDOW_ID, area);
+    }
+
+    pub fn set_ime_candidate_area_for(&mut self, id: WindowId, area: Option<WindowCandidateArea>) {
+        self.queue
+            .push(WindowCommand::SetImeCandidateArea { id, area });
     }
 
     pub fn close(&mut self) {

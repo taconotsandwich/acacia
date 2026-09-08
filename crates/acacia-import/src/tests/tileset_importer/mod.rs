@@ -51,7 +51,7 @@ fn grid_tileset_pixels_per_unit(texture_body: &str) -> Result<f32, AssetRegistry
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let outcome = TilesetImporter.execute(&ctx).map(|result| {
+    let outcome = TilesetImporter.execute(&ctx, &mut ()).map(|result| {
         let sprite = result
             .outputs
             .iter()
@@ -120,7 +120,7 @@ cell_size = [16, 16]
     );
 
     let result = TilesetImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("import should succeed");
 
     // Count by type_name: 1 Texture + 16 Sprite + 1 TextureAtlas + 1 Tileset = 19
@@ -207,7 +207,7 @@ walkable = false
     );
 
     let result = TilesetImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("import should succeed");
 
     let tileset_output = result
@@ -279,7 +279,7 @@ anchor = [32.0, 176.0]
     );
 
     let result = TilesetImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("import should succeed");
 
     let tileset_output = result
@@ -331,7 +331,7 @@ rect = [0, 0, 16, 16]
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let err = match TilesetImporter.execute(&ctx) {
+    let err = match TilesetImporter.execute(&ctx, &mut ()) {
         Ok(_) => panic!("import must fail without cell_size"),
         Err(err) => err,
     };
@@ -436,7 +436,7 @@ fn missing_mode_returns_required_error() {
         acacia_asset::ImporterSettings::empty(),
     );
     let err = TilesetImporter
-        .execute(&request)
+        .execute(&request, &mut ())
         .expect_err("expected mode-required error");
 
     let msg = err.to_string();
@@ -476,7 +476,7 @@ fn missing_source_image_returns_error() {
     );
 
     let err = TilesetImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect_err("missing image should return error");
     match err {
         AssetRegistryError::Import(msg) => {
@@ -522,10 +522,14 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     };
 
     let ctx1 = make_ctx();
-    let result1 = TilesetImporter.execute(&ctx1).expect("first import");
+    let result1 = TilesetImporter
+        .execute(&ctx1, &mut ())
+        .expect("first import");
 
     let ctx2 = make_ctx();
-    let result2 = TilesetImporter.execute(&ctx2).expect("second import");
+    let result2 = TilesetImporter
+        .execute(&ctx2, &mut ())
+        .expect("second import");
 
     assert_eq!(
         acacia_asset::hash_file(Path::new(&result1.outputs[0].output_path)).unwrap(),

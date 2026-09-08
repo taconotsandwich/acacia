@@ -1,509 +1,619 @@
+use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerType};
+
+use super::frame::{read_pointer_frames, RoutedFrame};
+use super::publish::{invoke, pointer_facts, push_focus_change, push_number_changed};
+use super::reduce;
+use super::scrolling::Scrolling;
+use super::system::WindowAnswer;
 use super::*;
+use super::{drag, focus, gesture, navigate, popup, shortcut, window};
 
-pub fn ui_input_system(world: &mut World) {
-    let time_secs = world
-        .get_resource::<acacia_app::Time>()
-        .map_or(0.0, |time| time.total_secs());
-    let frame_context = ui_frame_context(world);
-    let scale = frame_context
-        .window_scales
-        .get(&PRIMARY_WINDOW_ID)
-        .copied()
-        .unwrap_or(1.0);
-    let (
-        window_mx,
-        window_my,
-        any_held,
-        pointer_down,
-        pointer_up,
-        scroll_delta,
-        text_events,
-        text_composition,
-        edit_keys,
-        slider_step,
-    ) = {
-        let Some(input) = world.get_resource::<acacia_input::InputResource>() else {
-            return;
-        };
-        let [raw_mx, raw_my] = input.raw_state.mouse.position;
-        let mx = raw_mx / scale;
-        let my = raw_my / scale;
-        let held = !input.raw_state.mouse.held.is_empty();
-        let pointer_down = input
-            .raw_state
-            .mouse
-            .down_this_frame
+/// Route one frame of `window`'s own input through the canvases mounted on it,
+/// reporting what the window is left to be told. `None` where the window
+/// reported no input this frame, or where the world holds no document store.
+pub(super) fn route_window(
+    world: &World,
+    frame_context: &UiFrameContext,
+    window: WindowId,
+    canvases: &[acacia_core::Entity],
+    now: f64,
+) -> Option<WindowAnswer> {
+    let keyboard = &super::keyboard::read_keyboard_frame(world, window)?;
+    let scale = frame_context.window_scale(window);
+    let pointers = read_pointer_frames(world, window, scale)?;
+    let pointer = pointers.primary();
+    if super::cancel::required(world, window) {
+        return super::cancel::window(world, window, canvases, keyboard.modifiers, &pointer, now);
+    }
+
+    // A world-space canvas is placed in the scene, so every pointer's canvas
+    // position is a raycast through the placement. The cast reads the world,
+    // which the document store is borrowed out of below, so it happens here.
+    let world_space_pointer_positions =
+        world_space_pointer_positions(world, frame_context, &pointers, canvases);
+
+    let mut answer = WindowAnswer {
+        window,
+        held: pointers
+            .all()
             .iter()
-            .next()
-            .map(|id| id.0.min(u8::MAX as u32) as u8);
-        let pointer_up = input
-            .raw_state
-            .mouse
-            .up_this_frame
-            .iter()
-            .next()
-            .map(|id| id.0.min(u8::MAX as u32) as u8);
-        let scroll = input.raw_state.mouse.scroll_delta;
-        // Native text-editing facts, reused from the shared keyboard routing
-        // (not the C#-facing event queue): committed printable text plus the
-        // edit keys that fired this frame.
-        let text_events = input.raw_state.keyboard.text_events_this_frame().to_vec();
-        let text_composition = input.raw_state.keyboard.composition().clone();
-        let key_down = |path: &str| {
-            input
-                .interner
-                .lookup(path)
-                .map(|id| {
-                    input
-                        .raw_state
-                        .keyboard
-                        .is_down(acacia_input::ControlId(id))
-                })
-                .unwrap_or(false)
-        };
-        let edit_keys = TextEditKeys {
-            backspace: key_down("Keyboard/Backspace"),
-            delete: key_down("Keyboard/Delete"),
-            left: key_down("Keyboard/ArrowLeft"),
-            right: key_down("Keyboard/ArrowRight"),
-            home: key_down("Keyboard/Home"),
-            end: key_down("Keyboard/End"),
-        };
-        // Slider stepping shares the arrow/home/end keys with text editing; they
-        // route by focused control kind, so at most one consumer acts per frame.
-        let slider_step = if key_down("Keyboard/ArrowUp") || key_down("Keyboard/ArrowRight") {
-            Some(StepOp::Increment)
-        } else if key_down("Keyboard/ArrowDown") || key_down("Keyboard/ArrowLeft") {
-            Some(StepOp::Decrement)
-        } else if key_down("Keyboard/PageUp") {
-            Some(StepOp::PageIncrement)
-        } else if key_down("Keyboard/PageDown") {
-            Some(StepOp::PageDecrement)
-        } else if key_down("Keyboard/Home") {
-            Some(StepOp::Home)
-        } else if key_down("Keyboard/End") {
-            Some(StepOp::End)
-        } else {
-            None
-        };
-        (
-            mx,
-            my,
-            held,
-            pointer_down,
-            pointer_up,
-            scroll,
-            text_events,
-            text_composition,
-            edit_keys,
-            slider_step,
-        )
+            .filter(|frame| frame.any_held)
+            .map(|frame| frame.pointer)
+            .collect(),
+        any_focused_input: false,
+        candidate_area: None,
+        cursor: acacia_window::WindowCursorIcon::default(),
+        focus_took: None,
     };
-
-    let world_space_pointer_positions = {
-        let mut positions = HashMap::new();
-        if let Some(store) = world.get_resource::<UiDocumentStore>() {
-            for (&entity, state) in store.iter() {
-                if state.render_mode == crate::canvas::RenderMode::WorldSpace {
-                    positions.insert(
-                        entity,
-                        world_space_canvas_position(
-                            world,
-                            state,
-                            [window_mx, window_my],
-                            &frame_context.window_sizes,
-                        ),
-                    );
-                }
-            }
-        }
-        positions
-    };
-
-    // Whether any primary-window canvas ends the frame with a focused text
-    // input. Drives the window's text-input (IME) enable state after the loop.
-    let mut any_focused_input = false;
-    let mut transition_empty_nodes = Vec::new();
+    // Whether a canvas nearer the front has already stated the window's cursor.
+    let mut cursor_stated = false;
+    // The canvas that took the window's focus this frame, if one did.
+    let mut focus_holder: Option<acacia_core::Entity> = None;
 
     {
         let resources = world.resources();
-        let mut event_queue = resources.borrow_mut::<UiEventQueue>();
-        let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
-            return;
-        };
+        let mut stream = resources.borrow_mut::<UiActionStream>();
+        // Both halves of the clipboard exchange, or neither: a field must never
+        // let go of text it could not hand over.
+        let mut input_frames = resources.borrow_mut::<acacia_window::WindowInputFrames>();
+        let mut window_commands = resources.borrow_mut::<acacia_window::WindowCommands>();
+        let mut store = resources.borrow_mut::<UiDocumentStore>()?;
+        let mut captures = resources.borrow_mut::<UiPointerCapture>()?;
 
-        for (&entity, state) in store.iter_mut() {
-            if state.target_window != PRIMARY_WINDOW_ID {
+        // Focus navigation is the window's, not a canvas's, so exactly one
+        // canvas answers for it however many are mounted.
+        let navigating = keyboard
+            .navigation
+            .zip(navigate::answering_canvas(&store, canvases));
+        // A chord means one command however many canvases the window holds, so
+        // exactly one of them answers for it, the same way.
+        let commanding = shortcut::answering_canvas(&store, canvases, keyboard);
+        // What the window has open over it. A modal popup owns the pointer
+        // while it is up, and a press away from every popup closes the ones
+        // that dismiss that way -- both are the window's answer rather than a
+        // canvas's, so both are read from the window's canvases at once.
+        let popups = popup::stack(&store, canvases);
+        let mut presses = popup::PressWitness::default();
+        let mut field_escape_consumed = false;
+
+        for &entity in canvases {
+            let Some(state) = store.get_mut(entity) else {
                 continue;
-            }
-            if let Some(focused) = state.focused_node {
-                if is_within_disabled_control(&state.dom, focused) {
-                    text_edit::clear_text_composition(state);
-                    state.focused_node = None;
-                    state.caret = 0;
-                    state.dom.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
+            };
+            let modifiers = keyboard.modifiers;
+            focus::drop_disabled(state, stream.as_deref_mut(), entity, window, modifiers);
+            let canvas_positions: Vec<Option<[f32; 2]>> =
+                if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+                    world_space_pointer_positions
+                        .get(&entity)
+                        .cloned()
+                        .unwrap_or_default()
+                } else {
+                    let viewport =
+                        screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+                    pointers
+                        .all()
+                        .iter()
+                        .map(|pointer| {
+                            canvas_pointer_position(
+                                state,
+                                pointer.position,
+                                &frame_context.window_sizes,
+                                frame_context.authoring_preview.as_ref(),
+                                viewport,
+                            )
+                        })
+                        .collect()
+                };
+            // What every pointer on this canvas is over. Depth-first order
+            // means the deepest node under a pointer is the one it is over.
+            // A pointer another canvas has captured is over nothing here: it
+            // belongs to the element holding it until it lifts, and a canvas
+            // it merely travels across may not take it away.
+            // A pointer a scrollbar has taken is over nothing here either: a
+            // bar is drawn over the box's content and is no part of the
+            // document, so its pointer presses nothing, focuses nothing,
+            // clicks nothing and drags nothing.
+            let mut scrolling = Scrolling::read(state, &canvas_positions);
+            let targets: Vec<Option<u32>> = canvas_positions
+                .iter()
+                .zip(pointers.all())
+                .enumerate()
+                .map(|(index, (position, frame))| {
+                    if captures.is_bound_elsewhere(window, frame.pointer, entity) {
+                        return None;
+                    }
+                    if scrolling.takes(state, index, frame.pointer) {
+                        return None;
+                    }
+                    let target = position.and_then(|position| hit_test_canvas_at(state, position));
+                    popups.reached(state.view(), entity, target)
+                })
+                .collect();
+            popups.note_press(&mut presses, state.view(), entity, pointers.all(), &targets);
+
+            // What every pointer on this canvas is over, in the shape the
+            // readings of pointer travel -- drag routing and gesture
+            // recognition -- both consume.
+            let routed = RoutedFrame {
+                canvas: entity,
+                window,
+                modifiers,
+                pointers: pointers.all(),
+                targets: &targets,
+            };
+            let canvas_position = canvas_positions
+                .get(pointers.primary_index())
+                .copied()
+                .flatten();
+            let hovered_node = targets.get(pointers.primary_index()).copied().flatten();
+            let disabled_target = hovered_node
+                .map(|target| is_within_disabled_control(state.view(), target))
+                .unwrap_or(false);
+
+            // What the primary pointer does to a bar. A wheel, a pan, a
+            // scrollbar and a stepping key all move a box through the one
+            // seam, so all four are collected in `scrolling` and published
+            // once, below, in the same terms.
+            scrolling.bar(state, &pointer, pointers.primary_index(), canvas_position);
+
+            // A press binds the pointer to the element it landed on, and from
+            // here until it lifts the pointer is that element's wherever it
+            // travels. Every pointer binds, not only the one the
+            // single-pointer route follows, so a second contact holds its own
+            // element rather than borrowing the first one's.
+            for (frame, target) in pointers.all().iter().zip(&targets) {
+                let (Some(_), Some(target)) = (frame.down, *target) else {
+                    continue;
+                };
+                if !is_within_disabled_control(state.view(), target) {
+                    captures.take(
+                        window,
+                        frame.pointer,
+                        entity,
+                        target,
+                        state.identify(target),
+                    );
                 }
             }
-            let canvas_position = if state.render_mode == crate::canvas::RenderMode::WorldSpace {
-                world_space_pointer_positions
-                    .get(&entity)
-                    .copied()
-                    .flatten()
-            } else {
-                canvas_pointer_position(
-                    state,
-                    [window_mx, window_my],
-                    &frame_context.window_sizes,
-                    frame_context.authoring_preview.as_ref(),
-                    screen_camera_viewport_for_state(state, &frame_context.camera_viewports),
-                )
-            };
-            let event_position = canvas_position.unwrap_or([window_mx, window_my]);
-
-            // Hit-test: depth-first order means later (deeper) nodes overwrite earlier ones
-            let hovered_node =
-                canvas_position.and_then(|position| hit_test_canvas_at(state, position));
-            let disabled_target = hovered_node
-                .map(|target| is_within_disabled_control(&state.dom, target))
-                .unwrap_or(false);
+            // The element the primary pointer is bound to on this canvas.
+            let pressed_node = captures.node_on(window, pointer.pointer, entity);
+            // Where that pointer's movement is addressed: the element holding
+            // it while a button is down, wherever the pointer has travelled
+            // to, and the element it is over once it has let go.
+            let bound_node = pressed_node.filter(|_| pointer.any_held).or(hovered_node);
             if state.hovered_node != hovered_node {
                 if let Some(previous) = state.hovered_node {
-                    push_ui_event(
-                        event_queue.as_deref_mut(),
-                        UiEventType::PointerExit,
+                    push_ui_action(
+                        stream.as_deref_mut(),
                         entity,
-                        previous,
-                        event_position,
-                        [0.0, 0.0],
-                        0,
+                        UiActionSource::new(state, previous),
+                        window,
+                        UiActionKind::PointerExit,
+                        modifiers,
+                        UiActionPayloadData::Pointer(pointer_facts(
+                            &pointer,
+                            UiPointerButton::None,
+                            [0.0, 0.0],
+                        )),
                     );
                 }
                 if let Some(current) = hovered_node {
-                    push_ui_event(
-                        event_queue.as_deref_mut(),
-                        UiEventType::PointerEnter,
+                    push_ui_action(
+                        stream.as_deref_mut(),
                         entity,
-                        current,
-                        event_position,
-                        [0.0, 0.0],
-                        0,
+                        UiActionSource::new(state, current),
+                        window,
+                        UiActionKind::PointerEnter,
+                        modifiers,
+                        UiActionPayloadData::Pointer(pointer_facts(
+                            &pointer,
+                            UiPointerButton::None,
+                            [0.0, 0.0],
+                        )),
                     );
                 }
                 state.hovered_node = hovered_node;
             }
 
-            if !disabled_target {
-                if let (Some(button), Some(target)) = (pointer_down, hovered_node) {
-                    state.pressed_node = Some(target);
-                    push_ui_event(
-                        event_queue.as_deref_mut(),
-                        UiEventType::PointerDown,
+            // What the pointer itself raises: the tooltip of what it is
+            // resting on, and the context menu of what it pressed. Both open
+            // through the manager every other popup opens through, so what
+            // they own and what closes them is decided in one place.
+            popup::triggers(
+                state,
+                stream.as_deref_mut(),
+                &mut presses,
+                entity,
+                popup::Pointing {
+                    hovered: hovered_node,
+                    position: canvas_position,
+                    down: pointer.down,
+                },
+                modifiers,
+                now,
+            );
+
+            // Motion the pointer reports, addressed to the element it is
+            // bound to: the hover pair above reports crossing a boundary, this
+            // reports movement a held element is entitled to hear about even
+            // once the pointer has left it.
+            if let Some(current) = bound_node {
+                if pointer.delta != [0.0, 0.0] {
+                    push_ui_action(
+                        stream.as_deref_mut(),
                         entity,
-                        target,
-                        event_position,
-                        [0.0, 0.0],
-                        button,
+                        UiActionSource::new(state, current),
+                        window,
+                        UiActionKind::PointerMove,
+                        modifiers,
+                        UiActionPayloadData::Pointer(pointer_facts(
+                            &pointer,
+                            UiPointerButton::None,
+                            pointer.delta,
+                        )),
                     );
                 }
             }
 
-            // Native control focus: a pointer press focuses a text input or slider,
-            // and a press anywhere else (another control, or empty space) blurs.
-            // Focus is canvas-level runtime state, mirrored onto `PseudoState::FOCUS`
-            // in the pseudo pass below so `:focus` keeps resolving.
-            if pointer_down.is_some() && !disabled_target {
-                let focus_target = hovered_node
-                    .and_then(|hovered| nearest_interactive_control(&state.dom, hovered))
-                    .filter(|&idx| {
-                        matches!(
-                            control_kind(&state.dom.nodes[idx as usize]),
-                            Some(ControlKind::TextInput | ControlKind::Slider)
-                        )
-                    });
-                if state.focused_node != focus_target {
-                    text_edit::clear_text_composition(state);
-                    if let Some(previous) = state.focused_node {
-                        state.dom.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
+            if !disabled_target {
+                if let (Some(button), Some(target)) = (pointer.down, hovered_node) {
+                    push_ui_action(
+                        stream.as_deref_mut(),
+                        entity,
+                        UiActionSource::new(state, target),
+                        window,
+                        UiActionKind::PointerDown,
+                        modifiers,
+                        UiActionPayloadData::Pointer(pointer_facts(&pointer, button, [0.0, 0.0])),
+                    );
+                }
+            }
+
+            // Native control focus: a pointer press focuses the nearest element
+            // able to hold focus, and a press anywhere else blurs. Focus is
+            // mirrored onto `PseudoState::FOCUS` in the pseudo pass below so
+            // `:focus` keeps resolving, and the window it is on takes it from
+            // its other canvases once the frame is routed.
+            if pointer.down.is_some() && !disabled_target {
+                let target =
+                    hovered_node.and_then(|hovered| reduce::focus_target(state.view(), hovered));
+                // A modal scope keeps focus, so a press that lands outside one
+                // moves focus nowhere -- not even to nothing.
+                if focus::may_take(state.view(), target) {
+                    if let Some(previous) =
+                        reduce::seat_focus(state, target, focus::UiFocusModality::Pointer)
+                    {
+                        // Only a canvas that took focus keeps it: one that
+                        // pressed on nothing gave focus up rather than won it.
+                        if target.is_some() {
+                            focus_holder = Some(entity);
+                        }
+                        push_focus_change(
+                            stream.as_deref_mut(),
+                            entity,
+                            window,
+                            modifiers,
+                            previous.map(|node| UiActionSource::new(state, node)),
+                            target.map(|node| UiActionSource::new(state, node)),
+                        );
                     }
-                    if let Some(next) = focus_target {
-                        // Only a text input carries an editable caret; a slider seats
-                        // it at the origin.
-                        state.caret = if control_kind(&state.dom.nodes[next as usize])
-                            == Some(ControlKind::TextInput)
-                        {
-                            state
-                                .dom
-                                .direct_text_content(next)
-                                .as_deref()
-                                .map(|text| text.len())
-                                .unwrap_or(0)
-                        } else {
-                            0
-                        };
-                        state.dom.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
-                    }
-                    state.focused_node = focus_target;
+                }
+            }
+
+            if pointer.down == Some(UiPointerButton::Primary) {
+                if let (Some(target), Some(position)) = (hovered_node, canvas_position) {
+                    super::field_input::pointer_clear(
+                        state,
+                        target,
+                        position,
+                        stream.as_deref_mut(),
+                        entity,
+                        window,
+                        modifiers,
+                    );
+                }
+            }
+            for ((frame, target), position) in
+                pointers.all().iter().zip(&targets).zip(&canvas_positions)
+            {
+                if let Some((owner, value)) =
+                    super::split::pointer(state, frame, *target, *position)
+                {
+                    push_number_changed(
+                        stream.as_deref_mut(),
+                        entity,
+                        UiActionSource::new(state, owner),
+                        window,
+                        modifiers,
+                        value,
+                    );
                 }
             }
 
             // Native slider drag: while the pointer is held after pressing on (or
             // within) a slider, track the pointer across the rail. Because a press
             // frame is also a held frame, this covers click-on-track too.
-            if any_held {
-                if let Some(pressed) = state.pressed_node {
-                    if !is_within_disabled_control(&state.dom, pressed) {
-                        if let Some(slider) = nearest_interactive_control(&state.dom, pressed)
+            if pointer.any_held {
+                if let Some(pressed) = pressed_node {
+                    if !is_within_disabled_control(state.view(), pressed) {
+                        if let Some(slider) = nearest_interactive_control(state.view(), pressed)
                             .filter(|&idx| {
-                                control_kind(&state.dom.nodes[idx as usize])
-                                    == Some(ControlKind::Slider)
+                                control_kind(state.view(), idx) == Some(ControlKind::Slider)
                             })
                         {
                             if let Some(position) = canvas_position {
-                                controls::set_slider_value_from_pointer(state, slider, position[0]);
-                            }
-                        }
-                    }
-                }
-            }
-
-            if let Some(button) = pointer_up {
-                if let Some(target) = state.pressed_node {
-                    if !is_within_disabled_control(&state.dom, target) {
-                        push_ui_event(
-                            event_queue.as_deref_mut(),
-                            UiEventType::PointerUp,
-                            entity,
-                            target,
-                            event_position,
-                            [0.0, 0.0],
-                            button,
-                        );
-                        if hovered_node == Some(target) {
-                            push_ui_event(
-                                event_queue.as_deref_mut(),
-                                UiEventType::Click,
-                                entity,
-                                target,
-                                event_position,
-                                [0.0, 0.0],
-                                button,
-                            );
-                            // Native toggle: a click (press+release on the same node)
-                            // flips the runtime `checked` attribute. Runtime-only -- the
-                            // authored `.html` is never rewritten. Marking STYLE_DIRTY
-                            // (alongside PAINT_DIRTY) re-resolves styles so a
-                            // `.toggle:checked { ... }` rule applies immediately; the
-                            // STYLE_DIRTY flag also fans out to descendants so a
-                            // `:checked` rule targeting inner parts restyles too.
-                            if let Some(control) = nearest_interactive_control(&state.dom, target) {
-                                if control_kind(&state.dom.nodes[control as usize])
-                                    == Some(ControlKind::Toggle)
-                                {
-                                    let checked = state.dom.nodes[control as usize].is_checked();
-                                    state.dom.nodes[control as usize].set_attribute(
-                                        "checked",
-                                        if checked { "false" } else { "true" },
-                                    );
-                                    state.dom.mark_dirty(
-                                        control,
-                                        DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY,
+                                if let Some(value) = controls::set_slider_value_from_pointer(
+                                    state,
+                                    slider,
+                                    position[0],
+                                ) {
+                                    push_number_changed(
+                                        stream.as_deref_mut(),
+                                        entity,
+                                        UiActionSource::new(state, slider),
+                                        window,
+                                        modifiers,
+                                        value,
                                     );
                                 }
                             }
                         }
                     }
                 }
-                state.pressed_node = None;
             }
+
+            // Native text caret placement: the press that lands on a field seats
+            // its caret at the cluster edge it hit, and holding the button after
+            // that drags a selection out from there. Both read the geometry the
+            // caret paints from, so the caret lands where the click looked. A
+            // shifted press extends instead of collapsing, from the caret the
+            // field already had, and the authored `user-select` where the press
+            // landed says what the pointer may do to the selection at all.
+            if pointer.any_held {
+                if let (Some(pressed), Some(position)) = (pressed_node, canvas_position) {
+                    if !is_within_disabled_control(state.view(), pressed) {
+                        if let Some(input) = nearest_interactive_control(state.view(), pressed)
+                            .filter(|&idx| {
+                                control_kind(state.view(), idx) == Some(ControlKind::TextInput)
+                            })
+                        {
+                            // Held shift, the same modifier that turns keyboard
+                            // navigation into selection.
+                            let extend = pointer.down.is_none() || keyboard.edit_keys.extend;
+                            let select = state.style(pressed).user_select;
+                            text_edit::place_caret(state, input, position, extend, select);
+                        }
+                    }
+                }
+            }
+
+            // What a pointer that pressed on a drag source is carrying. It
+            // reads the same travel a click or a gesture would, and decides
+            // first, so a completed drag is not also a click.
+            let dragged = drag::recognize(state, stream.as_deref_mut(), &routed);
+
+            if let Some(button) = pointer.up {
+                if let Some(target) = pressed_node {
+                    if !is_within_disabled_control(state.view(), target) {
+                        push_ui_action(
+                            stream.as_deref_mut(),
+                            entity,
+                            UiActionSource::new(state, target),
+                            window,
+                            UiActionKind::PointerUp,
+                            modifiers,
+                            UiActionPayloadData::Pointer(pointer_facts(
+                                &pointer,
+                                button,
+                                [0.0, 0.0],
+                            )),
+                        );
+                        // A click is what an indirect pointer completes. A
+                        // direct one completes a tap instead, which gesture
+                        // recognition publishes once it knows the contact was
+                        // not the start of a pan or a pinch.
+                        if hovered_node == Some(target)
+                            && pointer.pointer_type == UiPointerType::Mouse
+                            && dragged != Some(pointer.pointer)
+                        {
+                            push_ui_action(
+                                stream.as_deref_mut(),
+                                entity,
+                                UiActionSource::new(state, target),
+                                window,
+                                UiActionKind::Click,
+                                modifiers,
+                                UiActionPayloadData::Pointer(pointer_facts(
+                                    &pointer,
+                                    button,
+                                    [0.0, 0.0],
+                                )),
+                            );
+                            super::publish::invoke_pointer(
+                                state,
+                                stream.as_deref_mut(),
+                                entity,
+                                window,
+                                modifiers,
+                                target,
+                            );
+                        }
+                    }
+                }
+            }
+
+            // What the direct pointers on this canvas are doing: a tap, a pan,
+            // or a pinch. The single-pointer route above reports where each
+            // pointer is; this decides what its travel means.
+            let panned = gesture::recognize(state, stream.as_deref_mut(), &routed);
 
             // Native text editing: apply committed text exactly once, keep IME
             // preedit outside the DOM value, and edit by grapheme boundaries.
+            // Only the window the keys are going to edits: a field left focused
+            // on another window keeps what it holds, caret and all.
             if let Some(focused) = state.focused_node {
-                let is_editable = control_kind(&state.dom.nodes[focused as usize])
+                let is_editable = control_kind(state.view(), focused)
                     == Some(ControlKind::TextInput)
-                    && !state.dom.nodes[focused as usize].is_disabled();
+                    && !state.is_disabled(focused);
                 if is_editable {
-                    text_edit::apply_text_input_frame(
+                    field_escape_consumed |= super::field_input::keyboard(
                         state,
                         focused,
-                        &text_events,
-                        &text_composition,
-                        edit_keys,
+                        keyboard,
+                        stream.as_deref_mut(),
+                        entity,
+                        window,
+                        input_frames.as_deref_mut(),
+                        window_commands.as_deref_mut(),
                     );
                 }
             }
 
+            super::panels::keyboard(state, stream.as_deref_mut(), entity, keyboard);
+            if let Some((owner, value)) = super::split::keyboard(state, keyboard) {
+                push_number_changed(
+                    stream.as_deref_mut(),
+                    entity,
+                    UiActionSource::new(state, owner),
+                    window,
+                    modifiers,
+                    value,
+                );
+            }
+
             // Native slider stepping: arrow/page/home/end keys nudge a focused
             // slider through the shared step math and stream the clamped result via
-            // the same value-attribute write path as a pointer drag.
-            if let (Some(op), Some(focused)) = (slider_step, state.focused_node) {
-                let is_slider = control_kind(&state.dom.nodes[focused as usize])
-                    == Some(ControlKind::Slider)
-                    && !state.dom.nodes[focused as usize].is_disabled();
+            // the same value-attribute write path as a pointer drag. The keys are
+            // the focused window's, so a slider on any other window does not move.
+            if let (Some(op), Some(focused)) = (keyboard.slider_step, state.focused_node) {
+                let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider)
+                    && !state.is_disabled(focused);
                 if is_slider {
-                    controls::step_slider_value(state, focused, op);
-                }
-            }
-
-            for i in 0..state.dom.nodes.len() {
-                let idx = i as u32;
-                let mut new_state = acacia_ui_style::PseudoState::empty();
-
-                if hovered_node == Some(idx) {
-                    new_state |= acacia_ui_style::PseudoState::HOVER;
-                }
-                if any_held && state.pressed_node == Some(idx) {
-                    new_state |= acacia_ui_style::PseudoState::ACTIVE;
-                }
-                if state.focused_node == Some(idx) {
-                    new_state |= acacia_ui_style::PseudoState::FOCUS;
-                }
-
-                let node = &state.dom.nodes[i];
-                if node.pseudo_state != new_state {
-                    let _ = node;
-                    state.dom.nodes[i].pseudo_state = new_state;
-                    state.dom.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
-                }
-            }
-
-            // Scroll handling: find the scrollable ancestor of the hovered node
-            // and apply the mouse wheel delta.
-            if let Some(hovered) = hovered_node {
-                if scroll_delta[0] != 0.0 || scroll_delta[1] != 0.0 {
-                    if let Some(target_idx) = find_scrollable_ancestor(state, hovered) {
-                        apply_scroll(state, target_idx, scroll_delta);
-                        push_ui_event(
-                            event_queue.as_deref_mut(),
-                            UiEventType::Scroll,
+                    if let Some(value) = controls::step_slider_value(state, focused, op) {
+                        push_number_changed(
+                            stream.as_deref_mut(),
                             entity,
-                            target_idx,
-                            event_position,
-                            scroll_delta,
-                            0,
+                            UiActionSource::new(state, focused),
+                            window,
+                            modifiers,
+                            value,
                         );
                     }
                 }
             }
 
-            // Input changes pseudo-classes and native control attributes after the
-            // regular LateUpdate style pass. Resolve just the dirty nodes now so
-            // `:checked`, `:active`, and `:focus` paint with their new style in the
-            // same frame instead of visibly lagging one frame behind interaction.
-            crate::systems::style::resolve_styles_for_canvas(state, time_secs);
-            // The regular transition tick already ran earlier in LateUpdate. Apply
-            // transitions detected by the post-input resolve at this same timestamp
-            // so the frame paints their start value and advances smoothly next frame.
-            crate::systems::style::tick_transitions_for_canvas(
+            super::select::keyboard(state, stream.as_deref_mut(), entity, keyboard, now);
+
+            // Native scrolling by key: the stepping keys a slider did not take
+            // reach the box the focused element sits in.
+            let jumped = super::collection::jump(
                 state,
-                time_secs,
-                &mut transition_empty_nodes,
+                stream.as_deref_mut(),
+                entity,
+                modifiers,
+                keyboard.slider_step,
+            );
+            if !jumped {
+                scrolling.keys(state, keyboard.slider_step);
+            }
+
+            // Keyboard focus navigation. A canvas that navigated has taken the
+            // window's focus exactly as a press would.
+            if let Some((step, _)) = navigating.filter(|&(_, canvas)| canvas == entity) {
+                if navigate::apply(
+                    state,
+                    stream.as_deref_mut(),
+                    entity,
+                    window,
+                    modifiers,
+                    step,
+                ) {
+                    focus_holder = Some(entity);
+                }
+            }
+
+            // An authored chord stands for the same command a press on the
+            // element stands for, so it is invoked rather than published apart.
+            if let Some((_, target)) = commanding.filter(|&(canvas, _)| canvas == entity) {
+                invoke(
+                    state,
+                    stream.as_deref_mut(),
+                    entity,
+                    window,
+                    modifiers,
+                    target,
+                );
+            } else if commanding.is_none() {
+                if let Some(target) = super::publish::keyboard_target(state, keyboard) {
+                    invoke(
+                        state,
+                        stream.as_deref_mut(),
+                        entity,
+                        window,
+                        modifiers,
+                        target,
+                    );
+                }
+            }
+
+            reduce::refresh_pseudo_states(
+                state,
+                hovered_node,
+                pressed_node.filter(|_| pointer.any_held),
             );
 
+            // The wheel and the pan, last, and then the frame's whole answer
+            // about what moved.
+            scrolling.travel(state, hovered_node, pointer.scroll, panned);
+            scrolling.publish(state, stream.as_deref_mut(), entity, window, modifiers);
+
             // Only a focused text input drives the window IME; a focused slider
-            // takes keyboard steps without opening text input.
+            // takes keyboard steps without opening text input. The topmost such
+            // field also names where the platform composes: one window has one
+            // candidate window, and it belongs to the field being typed into.
             if let Some(focused) = state.focused_node {
-                if control_kind(&state.dom.nodes[focused as usize]) == Some(ControlKind::TextInput)
-                {
-                    any_focused_input = true;
+                if control_kind(state.view(), focused) == Some(ControlKind::TextInput) {
+                    answer.any_focused_input = true;
+                    answer.candidate_area = answer.candidate_area.or_else(|| {
+                        text_edit::candidate_area(
+                            state,
+                            focused,
+                            scale,
+                            &frame_context.window_sizes,
+                            frame_context.authoring_preview.as_ref(),
+                            screen_camera_viewport_for_state(
+                                state,
+                                &frame_context.camera_viewports,
+                            ),
+                        )
+                    });
+                }
+            }
+
+            // The element the pointer is bound to states the window's cursor:
+            // the one it pressed while a button is held, so a shape survives a
+            // drag off its own element, and the one it is over otherwise.
+            // Canvases are visited topmost first and the first one holding the
+            // pointer answers, the way a deeper hit answers over a shallower.
+            if !cursor_stated {
+                if let Some(bound) = bound_node {
+                    answer.cursor = window::cursor_icon(state, bound);
+                    cursor_stated = true;
                 }
             }
         }
+
+        popup::dismiss(
+            &mut store,
+            &mut stream.as_deref_mut(),
+            &popups,
+            &presses,
+            keyboard,
+            !field_escape_consumed,
+        );
     }
 
-    drop(frame_context);
-
-    // Reconcile the window's text-input (IME) enable state with focus. This is
-    // what makes committed characters flow to a focused input in a shipped
-    // build; it is a no-op in headless tests that inject text directly. Only
-    // push a command when the desired state actually differs from the current
-    // one so the command queue is not spammed each frame.
-    let current_text_input = {
-        let windows = world.get_resource::<acacia_window::Windows>();
-        let current = windows.as_deref().and_then(|windows| {
-            windows
-                .get(PRIMARY_WINDOW_ID)
-                .map(|state| state.text_input_enabled)
-        });
-        drop(windows);
-        current
-    };
-    let fallback_text_input = {
-        let state = world.get_resource::<acacia_window::WindowState>();
-        let current = state.as_deref().map(|state| state.text_input_enabled);
-        drop(state);
-        current
-    };
-    let current_text_input = current_text_input.or(fallback_text_input).unwrap_or(false);
-    if current_text_input != any_focused_input {
-        if let Some(commands) = world.get_resource_mut::<acacia_window::WindowCommands>() {
-            commands.set_text_input_enabled_for(PRIMARY_WINDOW_ID, any_focused_input);
-        }
-    }
-}
-
-/// Walk from `start` up through ancestors to find the nearest node with
-/// `overflow: scroll`.
-fn find_scrollable_ancestor(state: &UICanvasState, start: u32) -> Option<u32> {
-    let mut current = Some(start);
-    while let Some(idx) = current {
-        if state.dom.nodes[idx as usize].computed_style.overflow == Overflow::Scroll {
-            return Some(idx);
-        }
-        current = state.dom.nodes[idx as usize].parent;
-    }
-    None
-}
-
-/// Apply scroll delta to a scrollable node, clamping within content bounds.
-fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32; 2]) {
-    let node = &state.dom.nodes[node_idx as usize];
-    let Some(layout) = state.inline_layout.node_box(node_idx).or_else(|| {
-        node.taffy_node
-            .map(|taffy_id| state.layout_tree.layout(taffy_id))
-    }) else {
-        return;
-    };
-    let container_w = layout.width;
-    let container_h = layout.height;
-
-    // Sum up children content size to determine scroll bounds
-    let mut content_w: f32 = 0.0;
-    let mut content_h: f32 = 0.0;
-    for &child_idx in &node.children {
-        let child = &state.dom.nodes[child_idx as usize];
-        if let Some(child_layout) = state.inline_layout.node_box(child_idx).or_else(|| {
-            child
-                .taffy_node
-                .map(|taffy_id| state.layout_tree.layout(taffy_id))
-        }) {
-            let right = child_layout.x + child_layout.width;
-            let bottom = child_layout.y + child_layout.height;
-            content_w = content_w.max(right);
-            content_h = content_h.max(bottom);
-        }
-    }
-
-    let max_scroll_x = (content_w - container_w).max(0.0);
-    let max_scroll_y = (content_h - container_h).max(0.0);
-
-    let scroll_speed = 20.0;
-    let old_offset = state.dom.nodes[node_idx as usize].scroll_offset;
-    let new_offset = [
-        (old_offset[0] + delta[0] * scroll_speed).clamp(0.0, max_scroll_x),
-        (old_offset[1] + delta[1] * scroll_speed).clamp(0.0, max_scroll_y),
-    ];
-    if new_offset == old_offset {
-        return;
-    }
-    state.dom.nodes[node_idx as usize].scroll_offset = new_offset;
-
-    // Cached geometry is stored in canvas coordinates. Scrolling moves the
-    // descendants without changing layout, so repaint exactly this subtree.
-    let mut stack = vec![node_idx];
-    while let Some(idx) = stack.pop() {
-        let node = &mut state.dom.nodes[idx as usize];
-        node.dirty.insert(DirtyFlags::PAINT_DIRTY);
-        stack.extend_from_slice(&node.children);
-    }
+    answer.focus_took = focus_holder;
+    Some(answer)
 }

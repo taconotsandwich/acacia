@@ -2,6 +2,7 @@
 //! manifest metadata that crossed the compilation-graph boundary, the shared
 //! id-space claims wiring publishes, and the cross-language collision error.
 
+#[cfg(any(feature = "acacia-input", feature = "scripting"))]
 use acacia_app::App;
 #[cfg(feature = "acacia-input")]
 use acacia_scripting_core::field_tlv::AuthoredValue;
@@ -12,7 +13,9 @@ use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
 
 #[cfg(feature = "acacia-input")]
 use super::TRAIL;
+#[cfg(any(feature = "acacia-input", feature = "scripting"))]
 use super::{build_fixture, TICKER};
+#[cfg(any(feature = "acacia-input", feature = "scripting"))]
 use crate::rust_scripts::wire_native_rust_scripts;
 
 /// The manifest metadata a real plugin dylib ships reaches the host registry

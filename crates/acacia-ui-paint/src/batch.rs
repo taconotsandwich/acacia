@@ -2,7 +2,12 @@ use std::collections::HashMap;
 
 use acacia_ecs::Resource;
 
-use crate::instance::{UiImageDrawInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
+use crate::clip::{ClipId, ClipTree};
+use crate::instance::{
+    UiGradientDrawInstance, UiImageDrawInstance, UiImageSampler, UiImageSource, UiRectInstance,
+    UiShadowInstance, UiTextInstance,
+};
+use crate::layer::UiLayerTree;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BatchKind {
@@ -10,6 +15,10 @@ pub enum BatchKind {
     Text,
     Shadow,
     Image,
+    /// A run of gradient quads, all sampling the one ramp texture the UI
+    /// rasterizes for itself. Its instances are their own list, so a gradient
+    /// never shares a buffer with the images the catalog loaded.
+    Gradient,
 }
 
 /// Source-space slice metadata for a nine-slice (`border-image`) image batch.
@@ -35,25 +44,65 @@ pub struct UiBatch {
     pub kind: BatchKind,
     pub instance_start: u32,
     pub instance_count: u32,
-    pub scissor: Option<[u32; 4]>,
-    /// Source key for `Image` batches. For static background images this is the
-    /// image path; for a `<Video>` surface it is the `video:<n>` sentinel (see
-    /// `UiGpuBuffers::image_bind_group`). `None` for non-image batches.
-    pub image_key: Option<String>,
+    /// The clip this batch is drawn under, naming a node of the owning draw
+    /// list's [`ClipTree`]. The rectangle it comes to is read from there rather
+    /// than carried here, so nested clipping is stated once for the frame.
+    pub clip: ClipId,
+    /// Where an `Image` batch's pixels come from: a catalog key, or the
+    /// dynamic source one mounted element owns. `None` for non-image batches.
+    pub image_source: Option<UiImageSource>,
+    /// How an `Image` batch filters those pixels. The sampler is bound with the
+    /// texture, so two elements sampling one source differently are two
+    /// batches; every other batch kind leaves this at its default and ignores
+    /// it.
+    pub image_sampler: UiImageSampler,
+    /// What maps this batch's instances out of the space they were built in,
+    /// as the column-major `[a, b, c, d, tx, ty]` of a 2x3 affine matrix, or
+    /// `None` when the batch draws exactly where it was built.
+    ///
+    /// The instances stay axis aligned and untransformed, so a box that only
+    /// turns is never tessellated again; the turn is folded into the view
+    /// matrix the batch samples instead, which is what `view_slot` names.
+    pub transform: Option<[f32; 6]>,
+    /// Which of its canvas's view matrices this batch samples, counted from
+    /// the canvas's own first one. Slot zero is the canvas's untransformed
+    /// view and is what every batch carrying no transform samples.
+    pub view_slot: u32,
 }
 
 #[derive(Clone)]
 pub struct UiDrawList {
     pub batches: Vec<UiBatch>,
+    /// Every clip the frame's batches are drawn under, nested once here rather
+    /// than intersected again per batch.
+    pub clips: ClipTree,
+    /// Every subtree the frame isolated into a surface of its own, nested once
+    /// here. A layer names the range of `batches` it holds rather than marking
+    /// each one, because a subtree is painted in one run: the range says both
+    /// what the layer draws and where its surface goes back.
+    pub layers: UiLayerTree,
     pub rect_instances: Vec<UiRectInstance>,
     pub text_instances: Vec<UiTextInstance>,
     pub shadow_instances: Vec<UiShadowInstance>,
     pub image_instances: Vec<UiImageDrawInstance>,
+    /// Gradient quads, each naming the ramp row it samples and the colour line
+    /// it samples along. They are their own list because a gradient carries
+    /// geometry no other primitive has and samples a texture the UI rasterized
+    /// for itself rather than one the catalog loaded.
+    pub gradient_instances: Vec<UiGradientDrawInstance>,
     /// Nine-slice source descriptors, keyed by the index into `batches` of the
     /// owning `Image` batch. Only nine-slice batches appear here; plain image
     /// batches (a single full-image quad) are absent and use the resolved atlas
     /// rect directly.
     pub nine_slice: HashMap<usize, NineSliceSource>,
+}
+
+/// Identity of one canvas or standalone text entry within a painted frame.
+/// An entity may own both, including entries with identical empty batch spans.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UiDrawEntryId {
+    pub entity: acacia_core::Entity,
+    pub view_index: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -63,7 +112,15 @@ pub struct UiCanvasDrawEntry {
     pub sort_order: i32,
     pub target_camera: Option<acacia_core::Entity>,
     pub world_placement: Option<acacia_core::Entity>,
+    /// The view matrix this canvas is drawn through. Every canvas owns one,
+    /// built from `layout_size` -- the size of the window, camera viewport or
+    /// world quad it was measured against -- so a canvas is projected through
+    /// the surface it belongs to and never through another window's.
     pub view_index: u32,
+    /// How many view matrices this canvas owns, starting at `view_index`: one
+    /// for the canvas itself, and one more for each distinct transform its
+    /// batches ask to be drawn through.
+    pub view_count: u32,
     pub layout_size: [f32; 2],
     pub screen_rect: Option<[i32; 4]>,
     pub pixels_per_unit: f32,
@@ -72,6 +129,15 @@ pub struct UiCanvasDrawEntry {
     pub face_camera: bool,
     pub batch_start: usize,
     pub batch_count: usize,
+}
+
+impl UiCanvasDrawEntry {
+    pub fn id(&self) -> UiDrawEntryId {
+        UiDrawEntryId {
+            entity: self.entity,
+            view_index: self.view_index,
+        }
+    }
 }
 
 pub struct UiOverlayDrawList {
@@ -140,21 +206,33 @@ impl UiDrawList {
     pub fn new() -> Self {
         Self {
             batches: Vec::new(),
+            clips: ClipTree::new(),
+            layers: UiLayerTree::new(),
             rect_instances: Vec::new(),
             text_instances: Vec::new(),
             shadow_instances: Vec::new(),
             image_instances: Vec::new(),
+            gradient_instances: Vec::new(),
             nine_slice: HashMap::new(),
         }
     }
 
     pub fn clear(&mut self) {
         self.batches.clear();
+        self.clips.clear();
+        self.layers.clear();
         self.rect_instances.clear();
         self.text_instances.clear();
         self.shadow_instances.clear();
         self.image_instances.clear();
+        self.gradient_instances.clear();
         self.nine_slice.clear();
+    }
+
+    /// The scissor rectangle `batch` is drawn with, or `None` when its clip
+    /// leaves the whole target free.
+    pub fn scissor(&self, batch: &UiBatch) -> Option<[u32; 4]> {
+        self.clips.scissor(batch.clip)
     }
 }
 

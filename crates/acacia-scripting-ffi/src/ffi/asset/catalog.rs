@@ -5,7 +5,7 @@ use acacia_loader::binary_catalog::BinaryCatalog;
 use acacia_material::{PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_scripting_core::assets::{
     add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
-    resident_count, type_name_for_id, unload_label,
+    id_for_key, resident_count, type_name_for_id, unload_label,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
@@ -30,11 +30,15 @@ const MATERIAL_REQUEST: &str = "Material";
 const REQUESTED_TYPE_NAMES: &[&str] = &[
     "acacia.loader.bytes",
     "acacia.loader.text",
+    "acacia.uitext.font",
+    "acacia.node.nodeasset",
     "acacia.mesh.mesh",
     "acacia.image.texture",
     MATERIAL_REQUEST,
     "acacia.shader.shader",
     "acacia.audio.audioclip",
+    "acacia.audio.audioevent",
+    "acacia.audio.audiosnapshot",
     "acacia.video.videoclip",
     "acacia.animation3d.animationclip3d",
     "acacia.animation3d.montage",
@@ -76,6 +80,36 @@ fn material_request_matches(catalog_type: &str) -> bool {
 #[cfg(not(feature = "acacia-rendering3d"))]
 fn material_request_matches(_catalog_type: &str) -> bool {
     false
+}
+
+/// Resolve a catalog key to an asset ID without loading its payload.
+///
+/// # Safety
+///
+/// `key_ptr` must point to `key_len` valid UTF-8 bytes.
+/// `out_asset_id_ptr` must point to 16 writable UUID bytes in RFC 4122 order.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_asset_resolve_key(
+    key_ptr: *const u8,
+    key_len: i32,
+    out_asset_id_ptr: *mut u8,
+) -> StatusCode {
+    if key_ptr.is_null() || key_len < 0 || out_asset_id_ptr.is_null() {
+        set_last_error("invalid asset key lookup arguments");
+        return StatusCode::InvalidArgument;
+    }
+    let Some(key) = (unsafe { required_str(key_ptr, key_len, "asset key") }) else {
+        return StatusCode::InvalidArgument;
+    };
+    match asset_op(|world| id_for_key(world, key)) {
+        Ok(id) => {
+            unsafe {
+                std::ptr::copy_nonoverlapping(id.uuid().as_bytes().as_ptr(), out_asset_id_ptr, 16);
+            }
+            StatusCode::Ok
+        }
+        Err(error) => asset_status(error),
+    }
 }
 
 /// Get the catalog type name for an asset ID.

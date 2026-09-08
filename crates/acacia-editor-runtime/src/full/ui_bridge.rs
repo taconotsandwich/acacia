@@ -3,9 +3,6 @@ use std::path::Path;
 use acacia_ecs::World;
 use acacia_editor_play::{PlayError, PlayUiCanvasSnapshot};
 
-#[cfg(feature = "editor-package-acacia-ui")]
-use acacia_editor_play::{PlayUiDocumentSnapshot, PlayUiNodeSnapshot, PlayUiPseudoState};
-
 use super::session::PlaySession;
 
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -33,40 +30,11 @@ pub(super) fn canvas_snapshots(
         })?;
         snapshots.push(PlayUiCanvasSnapshot {
             node_id,
-            document: snapshot_document(&state.dom),
+            presentation: acacia_ui::snapshot::capture(state)
+                .map_err(|error| PlayError::backend(error.to_string()))?,
         });
     }
     Ok(snapshots)
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
-fn snapshot_document(dom: &acacia_ui::DomTree) -> PlayUiDocumentSnapshot {
-    PlayUiDocumentSnapshot {
-        root: dom.root,
-        nodes: dom
-            .nodes
-            .iter()
-            .map(|node| PlayUiNodeSnapshot {
-                kind: if node.is_element() {
-                    acacia_editor_play::PlayUiNodeKind::Element
-                } else {
-                    acacia_editor_play::PlayUiNodeKind::Text
-                },
-                tag: node.tag.clone(),
-                id: node.id.clone(),
-                classes: node.classes.clone(),
-                attributes: node.attributes.clone(),
-                text_content: node.text().map(str::to_owned),
-                children: node.children.clone(),
-                pseudo_state: PlayUiPseudoState {
-                    hovered: node.pseudo_state.contains(acacia_ui::PseudoState::HOVER),
-                    active: node.pseudo_state.contains(acacia_ui::PseudoState::ACTIVE),
-                    focused: node.pseudo_state.contains(acacia_ui::PseudoState::FOCUS),
-                },
-                scroll_offset: node.scroll_offset,
-            })
-            .collect(),
-    }
 }
 
 #[cfg(not(feature = "editor-package-acacia-ui"))]
@@ -93,7 +61,7 @@ pub(super) fn hydrate_documents_from_project(
         return Ok(0);
     }
 
-    let loader = acacia_ui::UIDocumentLoader;
+    let loader = acacia_ui::CompiledUiDocumentLoader;
     let mut loaded = 0;
     let target = acacia_asset::ImportTarget::default();
     let store = acacia_asset::ProjectImportStore::open(project_root)?;

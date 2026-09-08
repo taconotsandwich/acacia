@@ -122,6 +122,37 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(300))
         .no_cache(),
+        // The one step that sees what a video surface actually puts on screen.
+        // Presentation converts YUV in a fragment shader, so the conversion is
+        // no longer reachable from the decoder's own tests, and nothing about a
+        // wrong matrix, a mistaken stride, or a doubled transfer function fails
+        // to compile.
+        required_libtest_step(
+            "gpu.video-presentation",
+            "video surface presentation readback",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-runtime",
+                "--test",
+                "video_presentation",
+                "--",
+                "--ignored",
+                "--nocapture",
+            ],
+            RequiredCapabilityKind::GpuAdapter,
+            LibtestSelection::new(None, false, true),
+            vec![LibtestSuite::new(
+                "acacia-editor-runtime",
+                CargoTestTarget::IntegrationTest("video_presentation"))],
+        )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_workspace_env(
+            "ACACIA_VIDEO_PRESENTATION_ARTIFACT_DIR",
+            "target/acacia-dev/video-presentation-readback",
+        )
+        .with_timeout(Duration::from_secs(600))
+        .no_cache(),
     ]
 }
 

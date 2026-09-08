@@ -7,7 +7,7 @@ fn insert_element_before_sibling_matches_indentation() {
     assert!(edited.contains(
         "      <button data-acacia-id=\"pause\" class=\"primary\">Pause</button>\n      <button data-acacia-id=\"quit\">Quit</button>"
     ));
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
 }
 
 #[test]
@@ -20,13 +20,8 @@ fn insert_element_before_inline_target_stays_in_parent_and_order() {
         edited,
         r#"<html><body><panel data-acacia-id="parent"><label data-acacia-id="first">First</label><label data-acacia-id="inserted">Inserted</label><button data-acacia-id="target">Target</button></panel></body></html>"#
     );
-    let root = parse_ui_document(&edited).unwrap();
-    let parent = find_child(&root, "parent").expect("parent panel");
     assert_eq!(
-        parent
-            .element_children()
-            .map(|child| child.id.as_str())
-            .collect::<Vec<_>>(),
+        child_ids(&edited, "parent"),
         vec!["first", "inserted", "target"]
     );
 }
@@ -38,7 +33,7 @@ fn insert_element_after_sibling_matches_indentation() {
     assert!(edited.contains(
         "      <button data-acacia-id=\"start\" class=\"primary\">Start</button>\n      <button data-acacia-id=\"pause\">Pause</button>"
     ));
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
 }
 
 #[test]
@@ -48,7 +43,7 @@ fn insert_element_into_parent_appends_child() {
     assert!(edited.contains(
         "      <button data-acacia-id=\"quit\">Quit</button>\n      <label data-acacia-id=\"footer\">Footer</label>\n    </panel>"
     ));
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
 }
 
 #[test]
@@ -58,13 +53,8 @@ fn insert_element_into_empty_element_breaks_it_open() {
   </body></html>"#;
     let fragment = r#"<label data-acacia-id="child">Child</label>"#;
     let edited = insert_element(markup, "p", InsertPosition::Into, fragment).unwrap();
-    let root = parse_ui_document(&edited).unwrap();
-    let ids = {
-        let mut ids = Vec::new();
-        collect_ids(&root, &mut ids);
-        ids
-    };
-    assert!(ids.contains(&"child".to_string()));
+    assert!(document_ids(&edited).contains(&"child".to_string()));
+    check(&edited).unwrap();
 }
 
 #[test]
@@ -76,7 +66,7 @@ fn insert_element_reindents_multiline_fragment() {
     assert!(edited.contains(
         "      <panel data-acacia-id=\"group\">\n        <label data-acacia-id=\"inner\">Inner</label>\n      </panel>\n    </panel>"
     ));
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
 }
 
 #[test]
@@ -90,7 +80,7 @@ fn insert_into_body_appends_top_level_element() {
     );
     assert!(edited.starts_with("<!doctype html>\n<!-- small hud fixture -->\n"));
     assert!(edited.contains("#panel { padding: 8px; }"));
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
 }
 
 #[test]
@@ -100,7 +90,7 @@ fn insert_into_empty_body_breaks_it_open() {
     let edited = insert_into_body(markup, fragment).unwrap();
     let ids = document_ids(&edited);
     assert!(ids.contains(&"root".to_string()));
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
 }
 
 // --- delete_element ------------------------------------------------------
@@ -113,7 +103,7 @@ fn delete_element_removes_its_own_line() {
     assert!(edited.contains(
         "      <label data-acacia-id=\"title\" class=\"primary\">Title</label>\n      <button data-acacia-id=\"quit\">Quit</button>"
     ));
-    parse_ui_document(&edited).unwrap();
+    check(&edited).unwrap();
 }
 
 #[test]

@@ -213,3 +213,42 @@ fn window_events_queue_preserves_window_ids() {
     assert_eq!(drained[1].kind, WindowEventKind::Focused(false));
     assert!(events.queue.is_empty());
 }
+
+/// A window starts drawing the pointer the way the platform does, so nothing
+/// has to state a shape before one is asked for.
+#[test]
+fn a_window_starts_with_the_platform_cursor() {
+    assert_eq!(
+        WindowState::default().cursor_icon,
+        WindowCursorIcon::Default
+    );
+    assert_eq!(
+        WindowState::from_descriptor(&WindowDescriptor::default()).cursor_icon,
+        WindowCursorIcon::Default
+    );
+}
+
+/// The shape is asked for per window, so a second window's pointer is not the
+/// primary one's.
+#[test]
+fn a_cursor_shape_is_asked_of_one_window() {
+    let id = WindowId(7);
+    let mut cmds = WindowCommands::default();
+
+    cmds.set_cursor_icon(WindowCursorIcon::Text);
+    cmds.set_cursor_icon_for(id, WindowCursorIcon::Hidden);
+
+    assert_eq!(
+        cmds.queue,
+        vec![
+            WindowCommand::SetCursorIcon {
+                id: PRIMARY_WINDOW_ID,
+                icon: WindowCursorIcon::Text,
+            },
+            WindowCommand::SetCursorIcon {
+                id,
+                icon: WindowCursorIcon::Hidden,
+            },
+        ]
+    );
+}

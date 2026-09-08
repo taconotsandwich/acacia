@@ -1,0 +1,307 @@
+use acacia_core::Entity;
+use acacia_ui_api::{
+    UiActionBatch, UiActionCursor, UiActionKind, UiActionModifiers, UiActionMount, UiActionPayload,
+    UiActionPayloadData, UiActionReadErrorData, UiActionScroll, UiElementId, UiMessage,
+    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+};
+
+use super::*;
+
+fn canvas_entity() -> Entity {
+    Entity::new(1, 1)
+}
+
+fn other_entity() -> Entity {
+    Entity::new(2, 1)
+}
+
+fn facts(x: f32, y: f32) -> UiPointerFacts {
+    UiPointerFacts {
+        pointer: UiPointerId::new(1),
+        pointer_type: UiPointerType::Mouse,
+        button: UiPointerButton::Primary,
+        buttons: UiPointerButtons::EMPTY,
+        window_x: x,
+        window_y: y,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        pressure: UiUnitScalar::ZERO,
+    }
+}
+
+fn push_click(stream: &mut UiActionStream, canvas: Entity, node: u32) -> bool {
+    stream.push(
+        canvas,
+        node,
+        UiElementId::NONE,
+        0,
+        UiActionKind::Click,
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Pointer(facts(1.0, 2.0))),
+    )
+}
+
+fn push_text(stream: &mut UiActionStream, canvas: Entity, node: u32, text: &str) -> bool {
+    let Some(text) = stream.push_text(text) else {
+        return false;
+    };
+    stream.push(
+        canvas,
+        node,
+        UiElementId::NONE,
+        0,
+        UiActionKind::TextChanged,
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Text(text)),
+    )
+}
+
+/// Decode one batch message into its error and its events.
+fn batch(bytes: &[u8]) -> (Option<UiActionReadErrorData>, Vec<UiActionEvent>, u64) {
+    let message = UiMessage::parse(bytes).expect("a batch read is a well-formed message");
+    let batch = message
+        .root::<UiActionBatch>()
+        .expect("the root decodes as an action batch");
+    let error = batch
+        .error
+        .get()
+        .map(|error| error.data().expect("the read error decodes"));
+    let events = message.list(batch.events).expect("the events decode");
+    (error, events, batch.next_cursor.get())
+}
+
+#[test]
+fn reads_do_not_drain_and_a_cursor_replays_the_same_actions() {
+    let mut stream = UiActionStream::new();
+    assert!(push_click(&mut stream, canvas_entity(), 7));
+    assert!(push_click(&mut stream, canvas_entity(), 8));
+
+    let first = stream.read(UiActionCursor::new(0), None).expect("reads");
+    let again = stream.read(UiActionCursor::new(0), None).expect("reads");
+    assert_eq!(
+        first, again,
+        "a read never drains, so the same cursor answers the same bytes"
+    );
+
+    let (error, events, next) = batch(&first);
+    assert!(error.is_none());
+    assert_eq!(events.len(), 2);
+    assert_eq!(next, 2, "the batch reports where the reader should resume");
+
+    let (error, events, _) = batch(&stream.read(UiActionCursor::new(next), None).expect("reads"));
+    assert!(error.is_none());
+    assert!(
+        events.is_empty(),
+        "resuming at the reported cursor yields nothing new"
+    );
+}
+
+#[test]
+fn a_read_narrows_to_one_canvas_without_hiding_it_from_another_reader() {
+    let mut stream = UiActionStream::new();
+    assert!(push_click(&mut stream, canvas_entity(), 1));
+    assert!(push_click(&mut stream, other_entity(), 2));
+
+    let (_, mine, _) = batch(
+        &stream
+            .read(UiActionCursor::new(0), Some(canvas_entity()))
+            .expect("reads"),
+    );
+    let (_, theirs, _) = batch(
+        &stream
+            .read(UiActionCursor::new(0), Some(other_entity()))
+            .expect("reads"),
+    );
+    let (_, all, _) = batch(&stream.read(UiActionCursor::new(0), None).expect("reads"));
+    assert_eq!(mine.len(), 1);
+    assert_eq!(theirs.len(), 1);
+    assert_eq!(
+        all.len(),
+        2,
+        "narrowing one reader hides nothing from another"
+    );
+}
+
+#[test]
+fn a_cursor_that_fell_out_of_retention_overruns_instead_of_going_silent() {
+    let mut stream = UiActionStream::new();
+    assert!(push_click(&mut stream, canvas_entity(), 1));
+    for _ in 0..(UI_RETAINED_ACTION_FRAMES + 1) {
+        stream.begin_frame();
+        assert!(push_click(&mut stream, canvas_entity(), 2));
+    }
+
+    let (error, events, _) = batch(&stream.read(UiActionCursor::new(0), None).expect("reads"));
+    assert!(
+        events.is_empty(),
+        "an overrun answers no actions, so a reader cannot mistake a gap for a quiet frame"
+    );
+    match error {
+        Some(UiActionReadErrorData::CursorOverrun(overrun)) => {
+            assert_eq!(overrun.oldest_available.get(), stream.oldest_cursor());
+            assert_eq!(overrun.oldest_frame, stream.oldest_frame());
+            assert!(
+                overrun.oldest_available.get() > 0,
+                "the overrun names a cursor ahead of the one that was asked for"
+            );
+        }
+        other => panic!("a retired cursor must overrun, got {other:?}"),
+    }
+
+    let (error, _, _) = batch(
+        &stream
+            .read(UiActionCursor::new(stream.oldest_cursor()), None)
+            .expect("reads"),
+    );
+    assert!(
+        error.is_none(),
+        "the cursor the overrun names is one the stream can serve"
+    );
+}
+
+#[test]
+fn a_cursor_beyond_the_stream_is_an_invalid_cursor() {
+    let mut stream = UiActionStream::new();
+    assert!(push_click(&mut stream, canvas_entity(), 1));
+    let (error, events, _) = batch(&stream.read(UiActionCursor::new(99), None).expect("reads"));
+    assert!(events.is_empty());
+    assert!(matches!(error, Some(UiActionReadErrorData::InvalidCursor)));
+}
+
+#[test]
+fn payload_text_is_copied_into_the_message_and_outlives_its_frame() {
+    let mut stream = UiActionStream::new();
+    assert!(push_text(&mut stream, canvas_entity(), 3, "héllo"));
+
+    let bytes = stream.read(UiActionCursor::new(0), None).expect("reads");
+    // Retire the frame that owns the arena the action was published into.
+    for _ in 0..(UI_RETAINED_ACTION_FRAMES + 1) {
+        stream.begin_frame();
+    }
+
+    let message = UiMessage::parse(&bytes).expect("the message parses");
+    let root = message.root::<UiActionBatch>().expect("the root decodes");
+    let events = message.list(root.events).expect("the events decode");
+    let text = match events[0].payload.data().expect("the payload decodes") {
+        UiActionPayloadData::Text(text) => text,
+        other => panic!("a text change carries text, got {other:?}"),
+    };
+    assert_eq!(
+        message.string(text).expect("the text decodes"),
+        "héllo",
+        "the message owns its bytes, so it stays readable after its frame retires"
+    );
+}
+
+#[test]
+fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
+    let mut stream = UiActionStream::new();
+    assert!(
+        !stream.push(
+            canvas_entity(),
+            1,
+            UiElementId::NONE,
+            0,
+            UiActionKind::Click,
+            UiActionModifiers::EMPTY,
+            UiActionPayload::new(UiActionPayloadData::Scroll(UiActionScroll {
+                delta_x: 0.0,
+                delta_y: 1.0,
+            })),
+        ),
+        "a click does not carry scroll facts"
+    );
+    assert_eq!(stream.iter().count(), 0);
+    assert_eq!(
+        stream.next_cursor(),
+        0,
+        "a refused action consumes no sequence number"
+    );
+}
+
+#[test]
+fn a_payload_that_breaks_a_field_constraint_is_refused() {
+    let mut stream = UiActionStream::new();
+    assert!(
+        !stream.push(
+            canvas_entity(),
+            1,
+            UiElementId::NONE,
+            0,
+            UiActionKind::PointerMove,
+            UiActionModifiers::EMPTY,
+            UiActionPayload::new(UiActionPayloadData::Pointer(facts(f32::NAN, 0.0))),
+        ),
+        "a non-finite coordinate is not a decodable pointer position"
+    );
+    assert!(
+        !stream.push(
+            canvas_entity(),
+            1,
+            UiElementId::NONE,
+            0,
+            UiActionKind::PanStart,
+            UiActionModifiers::EMPTY,
+            UiActionPayload::new(UiActionPayloadData::Pan(UiPointerFacts {
+                delta_x: 4.0,
+                ..facts(1.0, 1.0)
+            })),
+        ),
+        "a still pan may not carry movement"
+    );
+    assert_eq!(stream.iter().count(), 0);
+    assert!(
+        stream.read(UiActionCursor::new(0), None).is_ok(),
+        "nothing malformed was retained, so the read cannot fail on it"
+    );
+}
+
+#[test]
+fn a_full_frame_arena_refuses_the_text_rather_than_publishing_a_dangling_reference() {
+    let mut stream = UiActionStream::new();
+    let chunk = "x".repeat(64 * 1024);
+    let mut published = 0;
+    while push_text(&mut stream, canvas_entity(), 1, &chunk) {
+        published += 1;
+        assert!(published < 1024, "the arena must be bounded");
+    }
+    assert!(published > 0, "the arena holds at least one payload");
+    let (error, events, _) = batch(&stream.read(UiActionCursor::new(0), None).expect("reads"));
+    assert!(error.is_none());
+    assert_eq!(
+        events.len(),
+        published,
+        "every retained action names bytes the arena really holds"
+    );
+}
+
+#[test]
+fn mount_actions_stay_readable_from_a_later_frame() {
+    let mut stream = UiActionStream::new();
+    // The generation is the mounted instance's; the stream only carries it.
+    let generation = 2;
+    assert!(stream.push(
+        canvas_entity(),
+        0,
+        UiElementId::NONE,
+        0,
+        UiActionKind::Mounted,
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Mount(UiActionMount {
+            mounted_generation: generation,
+        })),
+    ));
+
+    stream.begin_frame();
+    let (error, events, _) = batch(&stream.read(UiActionCursor::new(0), None).expect("reads"));
+    assert!(error.is_none());
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].kind, UiActionKind::Mounted);
+    assert_eq!(
+        events[0].payload.data().expect("the payload decodes"),
+        UiActionPayloadData::Mount(UiActionMount {
+            mounted_generation: generation,
+        }),
+        "the next frame reads the mount the previous frame published"
+    );
+}

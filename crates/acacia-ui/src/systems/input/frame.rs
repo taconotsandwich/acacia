@@ -1,0 +1,311 @@
+//! This frame's raw input, read once and in the shape UI routing consumes.
+//!
+//! Pointer facts come from the window they happened on: `acacia-window` retains
+//! one snapshot per window, and routing reads the pointer identities, kinds,
+//! positions, buttons and pressures it holds. Coordinates are logical window
+//! units -- the physical position divided by that window's display scale.
+//! Keyboard and text facts come from the same per-window frame. Gameplay may
+//! adapt its own window into logical actions without becoming a second source
+//! of UI keyboard or composition state.
+//!
+//! Which canvases a window holds, and the order the pointer meets them in, is
+//! read here too: it is a fact about this frame's world rather than a decision
+//! routing makes.
+
+use std::collections::BTreeMap;
+
+use acacia_ui_api::{
+    UiActionModifiers, UiFocusDirection, UiPointerButton, UiPointerButtons, UiPointerId,
+    UiPointerType, UiUnitScalar,
+};
+use acacia_window::{
+    WindowComposition, WindowInputFrames, WindowMouseButton, WindowPointer, WindowPointerId,
+    WindowPointerKind, WindowTextEvent,
+};
+
+use super::*;
+
+/// Everything one frame's pointer contributes to routing.
+#[derive(Clone, Copy)]
+pub(super) struct PointerFrame {
+    /// Identity of the pointer this frame describes.
+    pub(super) pointer: UiPointerId,
+    /// Device kind behind it.
+    pub(super) pointer_type: UiPointerType,
+    /// Contact pressure, as the device reports it.
+    pub(super) pressure: UiUnitScalar,
+    /// Position in logical window units.
+    pub(super) position: [f32; 2],
+    /// Movement since the previous frame, in logical window units.
+    pub(super) delta: [f32; 2],
+    /// Whether any button is held.
+    pub(super) any_held: bool,
+    /// Button pressed this frame.
+    pub(super) down: Option<UiPointerButton>,
+    /// Button released this frame.
+    pub(super) up: Option<UiPointerButton>,
+    /// Buttons held this frame.
+    pub(super) buttons: UiPointerButtons,
+    /// Wheel or trackpad movement this frame.
+    pub(super) scroll: [f32; 2],
+}
+
+impl PointerFrame {
+    /// The state of a window that has reported no pointer at all: a mouse that
+    /// has never moved, holding nothing.
+    fn none_reported() -> Self {
+        Self {
+            pointer: ui_pointer_id(WindowPointerId::MOUSE),
+            pointer_type: UiPointerType::Mouse,
+            pressure: UiUnitScalar::ZERO,
+            position: [0.0, 0.0],
+            delta: [0.0, 0.0],
+            any_held: false,
+            down: None,
+            up: None,
+            buttons: UiPointerButtons::EMPTY,
+            scroll: [0.0, 0.0],
+        }
+    }
+}
+
+/// Everything one frame's keyboard contributes to routing.
+pub(super) struct KeyboardFrame {
+    /// Modifier keys held this frame.
+    pub(super) modifiers: UiActionModifiers,
+    /// Whether the platform editing shortcut selected the entire value.
+    pub(super) select_all: bool,
+    /// Text committed this frame.
+    pub(super) text_events: Vec<WindowTextEvent>,
+    /// Uncommitted composition state.
+    pub(super) composition: WindowComposition,
+    /// Editing keys held this frame.
+    pub(super) edit_keys: TextEditKeys,
+    /// Clipboard exchange asked for this frame.
+    pub(super) clipboard: Option<ClipboardIntent>,
+    /// Step through the edit history asked for this frame.
+    pub(super) history: Option<HistoryStep>,
+    /// Slider step requested this frame.
+    pub(super) slider_step: Option<StepOp>,
+    /// Where the keys asked focus to move this frame.
+    pub(super) navigation: Option<UiFocusDirection>,
+    /// The keys that went down this frame, by the name the device gives them,
+    /// with the modifiers left out. A chord is modifiers plus one of these.
+    pub(super) chords: Vec<String>,
+}
+
+/// This frame's pointers on one window, and which of them a single-pointer
+/// route follows.
+pub(super) struct PointerFrames {
+    /// Every pointer the window reported, plus the state of a window that
+    /// reported nothing when it has no pointer to follow.
+    all: Vec<PointerFrame>,
+    /// Index into `all` of the pointer a single-pointer route follows.
+    primary: usize,
+}
+
+impl PointerFrames {
+    /// The pointer a single-pointer route follows.
+    pub(super) fn primary(&self) -> PointerFrame {
+        self.all[self.primary]
+    }
+
+    /// Every pointer the window reported this frame.
+    pub(super) fn all(&self) -> &[PointerFrame] {
+        &self.all
+    }
+
+    /// Where the primary pointer sits in `all`, so a per-pointer result read
+    /// from the same order names the pointer the single-pointer route follows.
+    pub(super) fn primary_index(&self) -> usize {
+        self.primary
+    }
+}
+
+/// One canvas's view of a routed frame: where every pointer is, what it is
+/// over, and the envelope an action published from it carries.
+///
+/// Drag routing and gesture recognition both decide what a pointer's travel
+/// means, and both decide it against the same facts, so they read the same
+/// view rather than each rebuilding one.
+pub(super) struct RoutedFrame<'a> {
+    pub(super) canvas: acacia_core::Entity,
+    pub(super) window: WindowId,
+    pub(super) modifiers: UiActionModifiers,
+    /// Every pointer the window reported this frame.
+    pub(super) pointers: &'a [PointerFrame],
+    /// The element each pointer is over, in `pointers` order, or `None` where
+    /// the pointer is off this canvas.
+    pub(super) targets: &'a [Option<u32>],
+}
+
+impl RoutedFrame<'_> {
+    /// This frame's facts for `pointer`, while the window still reports it.
+    pub(super) fn pointer(&self, pointer: UiPointerId) -> Option<PointerFrame> {
+        self.pointers
+            .iter()
+            .find(|frame| frame.pointer == pointer)
+            .copied()
+    }
+
+    /// Whether `pointer` is still held down.
+    pub(super) fn is_held(&self, pointer: UiPointerId) -> bool {
+        self.pointer(pointer).is_some_and(|frame| frame.any_held)
+    }
+
+    /// The element `pointer` is over this frame.
+    pub(super) fn target(&self, pointer: UiPointerId) -> Option<u32> {
+        let index = self
+            .pointers
+            .iter()
+            .position(|frame| frame.pointer == pointer)?;
+        self.targets[index]
+    }
+}
+
+/// Read this frame's pointer facts for `window`, or `None` when the platform
+/// has reported no input for it.
+///
+/// A window nothing has been reported for has no pointer on it at all, which
+/// is not the same as a pointer resting at its origin -- an origin is a place
+/// a canvas can be hit. So it routes nothing rather than routing a phantom.
+///
+/// The window may hold several pointers at once, and gesture recognition reads
+/// the whole set. The single-pointer route follows the primary one -- the
+/// cursor when the platform has a cursor, otherwise the lowest-numbered live
+/// contact -- and every action it publishes carries that pointer's own
+/// identity, kind and pressure. A contact is never reported as the mouse.
+pub(super) fn read_pointer_frames(
+    world: &acacia_ecs::World,
+    window: acacia_window::WindowId,
+    scale: f32,
+) -> Option<PointerFrames> {
+    let frames = world.get_resource::<WindowInputFrames>()?;
+    let mut all: Vec<PointerFrame> = frames
+        .get(window)?
+        .pointers()
+        .map(|pointer| pointer_frame(pointer, scale))
+        .collect();
+    // A window with nothing to follow routes as a mouse that has never moved,
+    // holding nothing, rather than following a contact that has already lifted.
+    let primary = primary_pointer(&all).unwrap_or_else(|| {
+        all.push(PointerFrame::none_reported());
+        all.len() - 1
+    });
+    Some(PointerFrames { all, primary })
+}
+
+/// The pointer a single-pointer route follows: the mouse cursor when the window
+/// has one, otherwise the lowest-numbered contact that is touching or moved
+/// this frame.
+fn primary_pointer(pointers: &[PointerFrame]) -> Option<usize> {
+    let mut live: Option<usize> = None;
+    for (index, pointer) in pointers.iter().enumerate() {
+        if pointer.pointer_type == UiPointerType::Mouse {
+            return Some(index);
+        }
+        let active = pointer.any_held
+            || pointer.delta != [0.0, 0.0]
+            || pointer.down.is_some()
+            || pointer.up.is_some();
+        if active && live.is_none_or(|current| pointer.pointer < pointers[current].pointer) {
+            live = Some(index);
+        }
+    }
+    live
+}
+
+/// One window pointer in the shape routing consumes.
+fn pointer_frame(pointer: &WindowPointer, scale: f32) -> PointerFrame {
+    let position = pointer.position();
+    let delta = pointer.delta();
+    let mut buttons = UiPointerButtons::EMPTY;
+    for held in pointer.buttons().iter() {
+        if let Some(bit) = pointer_button_bit(semantic_button(held)) {
+            buttons = buttons.with(bit);
+        }
+    }
+    let edge = |pressed: bool| {
+        pointer
+            .transitions()
+            .iter()
+            .filter(|edge| edge.pressed == pressed)
+            .find_map(|edge| match semantic_button(edge.button) {
+                UiPointerButton::None => None,
+                button => Some(button),
+            })
+    };
+    PointerFrame {
+        pointer: ui_pointer_id(pointer.id()),
+        pointer_type: match pointer.kind() {
+            WindowPointerKind::Mouse => UiPointerType::Mouse,
+            WindowPointerKind::Touch => UiPointerType::Touch,
+            WindowPointerKind::Pen => UiPointerType::Pen,
+        },
+        pressure: UiUnitScalar::new(pointer.pressure()).unwrap_or(UiUnitScalar::ZERO),
+        position: [position[0] / scale, position[1] / scale],
+        delta: [delta[0] / scale, delta[1] / scale],
+        any_held: !pointer.buttons().is_empty(),
+        down: edge(true),
+        up: edge(false),
+        buttons,
+        scroll: pointer.wheel(),
+    }
+}
+
+/// The public identity of one window pointer. Identity zero is the ABI's "no
+/// pointer", so window pointers number from one and the mouse is pointer one.
+fn ui_pointer_id(pointer: WindowPointerId) -> UiPointerId {
+    UiPointerId::new(pointer.0.saturating_add(1))
+}
+
+/// The semantic button one platform button names. A button the platform could
+/// not name has no semantic button.
+fn semantic_button(button: WindowMouseButton) -> UiPointerButton {
+    match button {
+        WindowMouseButton::Left => UiPointerButton::Primary,
+        WindowMouseButton::Right => UiPointerButton::Secondary,
+        WindowMouseButton::Middle => UiPointerButton::Auxiliary,
+        WindowMouseButton::Other => UiPointerButton::None,
+    }
+}
+
+/// The held-buttons bit one semantic button occupies. `None` has no bit.
+fn pointer_button_bit(button: UiPointerButton) -> Option<UiPointerButtons> {
+    match button {
+        UiPointerButton::None => None,
+        UiPointerButton::Primary => Some(UiPointerButtons::PRIMARY),
+        UiPointerButton::Secondary => Some(UiPointerButtons::SECONDARY),
+        UiPointerButton::Auxiliary => Some(UiPointerButtons::AUXILIARY),
+        UiPointerButton::Back => Some(UiPointerButtons::BACK),
+        UiPointerButton::Forward => Some(UiPointerButtons::FORWARD),
+    }
+}
+
+/// Which canvases each window holds, in the order routing visits them.
+///
+/// `sort_order` ascending is the order a window draws its canvases in, and
+/// canvases stating the same order are drawn in the order they were mounted.
+/// Reversing both is the order the pointer meets them in: topmost first, so
+/// the canvas drawn over another answers for the window before it does.
+pub(super) fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::Entity>)> {
+    let Some(store) = world.get_resource::<UiDocumentStore>() else {
+        return Vec::new();
+    };
+    let mut windows: BTreeMap<WindowId, Vec<(i32, acacia_core::Entity)>> = BTreeMap::new();
+    for (&entity, state) in store.iter() {
+        windows
+            .entry(state.target_window)
+            .or_default()
+            .push((state.sort_order, entity));
+    }
+    drop(store);
+    windows
+        .into_iter()
+        .map(|(window, mut canvases)| {
+            canvases.sort_by(|left, right| right.cmp(left));
+            let order = canvases.into_iter().map(|(_, entity)| entity).collect();
+            (window, order)
+        })
+        .collect()
+}

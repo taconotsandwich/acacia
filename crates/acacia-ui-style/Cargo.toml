@@ -11,9 +11,12 @@ default = []
 server = []
 
 [dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-ui-api = { path = "../acacia-ui-api" }
 cssparser = { workspace = true }
 selectors = { workspace = true }
 precomputed-hash = "=0.1.1"
+serde = { workspace = true }
 thiserror = { workspace = true }
 bitflags = { workspace = true }
 

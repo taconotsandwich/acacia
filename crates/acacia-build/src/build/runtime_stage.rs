@@ -19,6 +19,7 @@ pub(super) fn step_link(
     ctx: &BuildContext,
     runtime_dir: &Path,
     scripts_dir: &Path,
+    coreclr_entry_assembly: Option<&str>,
 ) -> Result<PathBuf, CliError> {
     eprintln!("  target: {}", ctx.target.as_str());
 
@@ -65,7 +66,7 @@ pub(super) fn step_link(
 
         copy_payload_dir(&ctx.build_dir.join("data"), &staging_dir.join("data"))?;
         copy_payload_dir(scripts_dir, &staging_dir.join("scripts"))?;
-        prune_non_runtime_script_artifacts(&staging_dir.join("scripts"))?;
+        prune_non_runtime_script_artifacts(&staging_dir.join("scripts"), coreclr_entry_assembly)?;
 
         match ctx.target {
             TargetPlatform::Windows => {
@@ -282,15 +283,12 @@ pub(super) fn copy_payload_dir(src: &Path, dst: &Path) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Remove script-staging artefacts that the CoreCLR runtime should not see:
-///   * Source-generator analyzer assemblies (`Acacia.SourceGenerator.*`) — these
-///     are netstandard2.0 build-time analyzers, never used at runtime.
-///   * Any `*.runtimeconfig.json` whose stem is not the entry assembly. The
-///     runtime's loader picks the first `*.runtimeconfig.json` alphabetically;
-///     if the engine's runtimeconfig is left in place, GameAssembly never loads.
-///     Acacia.Engine.dll itself is fine to leave behind — it's pulled in via
-///     GameAssembly.deps.json.
-pub(super) fn prune_non_runtime_script_artifacts(scripts_dir: &Path) -> Result<(), CliError> {
+/// Keep the resolved CoreCLR entry configuration and runtime script payload.
+/// Referenced assembly configurations and build-time analyzers are not runtime inputs.
+pub(super) fn prune_non_runtime_script_artifacts(
+    scripts_dir: &Path,
+    coreclr_entry_assembly: Option<&str>,
+) -> Result<(), CliError> {
     if !scripts_dir.exists() {
         return Ok(());
     }
@@ -308,22 +306,7 @@ pub(super) fn prune_non_runtime_script_artifacts(scripts_dir: &Path) -> Result<(
             std::fs::remove_file(path)?;
         }
     }
-    let mut entry_stem: Option<String> = None;
-    for entry in std::fs::read_dir(scripts_dir)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        let Some(name) = name.to_str() else { continue };
-        // Identify the project's entry assembly by looking for the runtimeconfig
-        // that is *not* one of the engine's own stems.
-        if name.ends_with(".runtimeconfig.json")
-            && !name.starts_with("Acacia.Engine.")
-            && !name.starts_with("Acacia.SourceGenerator.")
-        {
-            let stem = name.trim_end_matches(".runtimeconfig.json").to_string();
-            entry_stem = Some(stem);
-            break;
-        }
-    }
+    acacia_scripting_build::retain_coreclr_runtime_config(scripts_dir, coreclr_entry_assembly)?;
     for entry in std::fs::read_dir(scripts_dir)? {
         let entry = entry?;
         let path = entry.path();
@@ -334,19 +317,7 @@ pub(super) fn prune_non_runtime_script_artifacts(scripts_dir: &Path) -> Result<(
         // drop `Acacia.SourceGenerator.dll`/`.pdb`/`.runtimeconfig.json`/
         // `.runtimeconfig.dev.json`/`.deps.json` and never an unrelated
         // assembly that happens to share the prefix.
-        let drop = if name.starts_with("Acacia.SourceGenerator.") {
-            true
-        } else if name.ends_with(".runtimeconfig.json") || name.ends_with(".runtimeconfig.dev.json")
-        {
-            if let Some(stem) = entry_stem.as_deref() {
-                !name.starts_with(stem)
-            } else {
-                // No entry runtimeconfig found — keep everything (don't break the build).
-                false
-            }
-        } else {
-            false
-        };
+        let drop = name.starts_with("Acacia.SourceGenerator.");
 
         if drop {
             if path.is_dir() {

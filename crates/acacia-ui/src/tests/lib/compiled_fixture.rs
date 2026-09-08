@@ -1,0 +1,122 @@
+use acacia_ui_core::compiled::*;
+use acacia_ui_core::{DomNodeKind, DomTree};
+use acacia_ui_style::Stylesheet;
+
+pub(crate) fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocument {
+    let mut strings = CompiledStringsBuilder::new();
+    let source = strings.intern("tests/fixture.html");
+    let nodes = dom
+        .nodes
+        .iter()
+        .map(|node| CompiledNode {
+            parent: node.parent.map(CompiledNodeId::new),
+            instance: None,
+            kind: match &node.kind {
+                DomNodeKind::Text(text) => CompiledNodeKind::Text(strings.intern(text)),
+                DomNodeKind::Element => CompiledNodeKind::Element(CompiledElement {
+                    tag: strings.intern(&node.tag),
+                    dom_id: node.id.as_deref().map(|id| strings.intern(id)),
+                    local_id: node.local_id.as_deref().map(|id| strings.intern(id)),
+                    classes: node
+                        .classes
+                        .iter()
+                        .map(|class| strings.intern(class))
+                        .collect(),
+                    attributes: node
+                        .attributes
+                        .iter()
+                        .map(|(name, value)| CompiledAttribute {
+                            name: strings.intern(name),
+                            value: strings.intern(value),
+                        })
+                        .collect(),
+                    inline_style: node.inline_style.clone(),
+                    children: node
+                        .children
+                        .iter()
+                        .copied()
+                        .map(CompiledNodeId::new)
+                        .collect(),
+                }),
+            },
+        })
+        .collect();
+    let text_slots = crate::mounted::compiled::derived_text_slots(&dom)
+        .into_iter()
+        .map(|slot| CompiledTextSlot {
+            element: CompiledNodeId::new(slot.element),
+            text: slot.text.map(CompiledNodeId::new),
+        })
+        .collect();
+    let mut rules = Vec::new();
+    let mut keyframes = Vec::new();
+    for sheet in sheets {
+        for rule in sheet.rules {
+            for selector in rule.selectors {
+                rules.push(CompiledStyleRule {
+                    selector,
+                    order: rules.len() as u32,
+                    condition: rule.condition.clone(),
+                    containers: rule.containers.clone(),
+                    declarations: rule.declarations.clone(),
+                });
+            }
+        }
+        keyframes.extend(sheet.keyframes.into_iter().map(|rule| {
+            CompiledKeyframes {
+                name: strings.intern(&rule.name),
+                blocks: rule
+                    .blocks
+                    .into_iter()
+                    .map(|block| CompiledKeyframeBlock {
+                        offsets: block.offsets,
+                        declarations: block.declarations,
+                    })
+                    .collect(),
+            }
+        }));
+    }
+    let local_ids = dom
+        .nodes
+        .iter()
+        .enumerate()
+        .filter_map(|(index, node)| {
+            Some(CompiledLocalId {
+                name: strings.intern(node.local_id.as_deref()?),
+                element: CompiledNodeId::new(index as u32),
+            })
+        })
+        .collect();
+    CompiledUiDocument::new(CompiledUiDocumentParts {
+        strings: strings.finish(),
+        nodes,
+        root: CompiledNodeId::new(dom.root),
+        rules,
+        keyframes,
+        text_slots,
+        local_ids,
+        instances: Vec::new(),
+        stylesheet_links: Vec::new(),
+        binding_slots: Vec::new(),
+        bindings: Vec::new(),
+        item_templates: Vec::new(),
+        item_bindings: Vec::new(),
+        collection_views: Vec::new(),
+        collection_fields: Vec::new(),
+        tables: Vec::new(),
+        packages: Vec::new(),
+        package_elements: Vec::new(),
+        manifest_digest: acacia_ui_compiler::assemble_authoring_manifest(&[])
+            .unwrap()
+            .digest(),
+        source: CompiledSource {
+            document: source,
+            lines: vec![1; dom.nodes.len()],
+        },
+    })
+    .expect("fixture tables validate")
+}
+
+pub(crate) fn dom(document: &CompiledUiDocument) -> DomTree {
+    crate::mounted::compiled::MountSeed::from_compiled(document).dom
+}

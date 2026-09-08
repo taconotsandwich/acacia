@@ -1,13 +1,19 @@
 use std::{collections::HashMap, ops::Range};
 
-use super::{
-    attr_value, find_element, html_spans, parse_ui_document, UiDocumentElement, UiDocumentError,
-};
+use acacia_ui_compiler::UiSourceDocument;
+
+use super::{element_children, element_with_local_id, html_spans, local_id, UiDocumentError};
 
 #[path = "style/css_spans.rs"]
 mod css_spans;
+#[path = "style/facts.rs"]
+mod facts;
 #[path = "style/selectors.rs"]
 mod selectors;
+
+pub use facts::{
+    ui_style_facts, UiStyleAnimation, UiStyleCondition, UiStyleConditionKind, UiStyleFacts,
+};
 
 use css_spans::{css_rule_spans, find_matching_css_close_brace};
 use selectors::{escape_css_identifier, StyleMatchTree};
@@ -84,12 +90,48 @@ pub fn embedded_style_blocks(markup: &str) -> Vec<UiEmbeddedStyleBlock> {
     blocks
 }
 
+/// Add a `<style>` block carrying `css` to the document, creating the `<head>`
+/// when the markup has none. The insertion is a splice: everything the author
+/// wrote around it survives byte-for-byte.
+pub fn insert_embedded_style_block(markup: &str, css: &str) -> Result<String, UiDocumentError> {
+    let lower = markup.to_ascii_lowercase();
+    if let Some(head_close) = lower.find("</head>") {
+        return Ok(spliced_style_block(markup, head_close, css, false));
+    }
+    if let Some(body_open) = lower.find("<body") {
+        return Ok(spliced_style_block(markup, body_open, css, true));
+    }
+    Err(UiDocumentError::MissingBody)
+}
+
+fn spliced_style_block(markup: &str, at: usize, css: &str, with_head: bool) -> String {
+    let mut next = String::with_capacity(markup.len() + css.len() + 32);
+    next.push_str(&markup[..at]);
+    if !next.is_empty() && !next.ends_with('\n') {
+        next.push('\n');
+    }
+    if with_head {
+        next.push_str("<head>\n");
+    }
+    next.push_str("<style>\n");
+    next.push_str(css);
+    if !css.ends_with('\n') {
+        next.push('\n');
+    }
+    next.push_str("</style>\n");
+    if with_head {
+        next.push_str("</head>\n");
+    }
+    next.push_str(&markup[at..]);
+    next
+}
+
 pub fn resolve_element_style_properties(
-    root: &UiDocumentElement,
+    source: &UiSourceDocument,
     element_id: &str,
     stylesheets: &[UiStylesheetSource<'_>],
 ) -> Result<Vec<UiResolvedStyleProperty>, UiDocumentError> {
-    let match_tree = StyleMatchTree::for_element(root, element_id)
+    let match_tree = StyleMatchTree::for_element(source, element_id)
         .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
     let mut order = 0usize;
     let mut candidates: HashMap<String, StyleCandidate> = HashMap::new();
@@ -162,12 +204,13 @@ pub fn resolve_element_style_properties(
 }
 
 pub fn css_selector_for_element(
-    root: &UiDocumentElement,
+    source: &UiSourceDocument,
     element_id: &str,
 ) -> Result<String, UiDocumentError> {
-    let element = find_element(root, element_id)
+    let element = element_with_local_id(source, element_id)
         .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
-    let id = attr_value(element, "id")
+    let id = source
+        .attribute(element, "id")
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
         .ok_or_else(|| UiDocumentError::MissingCssTargetId {
@@ -240,11 +283,11 @@ pub fn set_inline_style_property(
     if value.is_empty() {
         return Err(UiDocumentError::EmptyStylesheetDeclarationValue);
     }
-    let root = parse_ui_document(markup)?;
-    let element = find_element(&root, element_id)
+    let source = super::ui_source(markup);
+    let element = element_with_local_id(&source, element_id)
         .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
-    let current = attr_value(element, "style").unwrap_or_default();
-    let next = set_inline_style_value(&current, property, value);
+    let current = source.attribute(element, "style").unwrap_or_default();
+    let next = set_inline_style_value(current, property, value);
     // Splice the new `style` attribute in place so the surrounding markup —
     // doctype, comments, and untouched `<style>` blocks — survives verbatim.
     Ok(html_spans::set_attribute(
@@ -459,16 +502,16 @@ fn strip_important(value: &str) -> &str {
         .unwrap_or(trimmed)
 }
 
+/// The editor authors only properties the engine implements. Which names exist,
+/// longhand or shorthand, is stated once by the style property registry; the
+/// editor keeps no list of its own.
 fn validate_stylesheet_property(property: &str) -> Result<&str, UiDocumentError> {
     let property = property.trim();
     if property.is_empty() {
         return Err(UiDocumentError::EmptyStylesheetProperty);
     }
-    if !property
-        .bytes()
-        .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-        || property.starts_with('-')
-        || property.ends_with('-')
+    if acacia_ui_style::descriptor_by_name(property).is_none()
+        && !acacia_ui_style::is_shorthand(property)
     {
         return Err(UiDocumentError::UnsupportedStylesheetField(
             property.to_string(),

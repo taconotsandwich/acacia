@@ -1,3 +1,5 @@
+use taffy::TraversePartialTree as _;
+
 use crate::dirty::DirtyFlags;
 
 #[derive(Debug, Clone, Copy)]
@@ -75,6 +77,37 @@ impl LayoutTree {
         self.inner
             .add_child(parent, child)
             .expect("add_child should not fail");
+    }
+
+    /// Replace `parent`'s children with `children`, in that order.
+    ///
+    /// The order children are attached in is the order the layout algorithms
+    /// lay them out in, so this is how a derived visual order reaches taffy.
+    pub fn set_children(&mut self, parent: taffy::NodeId, children: &[taffy::NodeId]) {
+        self.inner
+            .set_children(parent, children)
+            .expect("set_children should not fail");
+    }
+
+    /// Put `child` at `index` among `parent`'s children, moving the ones at or
+    /// after it along.
+    ///
+    /// This is what a box that is not a document node needs: a derived box
+    /// belongs at one end of its owner's children, and the owner's own
+    /// children keep the order the document gave them. An index past the end
+    /// appends.
+    pub fn insert_child_at(&mut self, parent: taffy::NodeId, index: usize, child: taffy::NodeId) {
+        let count = self.inner.child_count(parent);
+        self.inner
+            .insert_child_at_index(parent, index.min(count), child)
+            .expect("insert_child_at_index should not fail");
+    }
+
+    /// Take `child` out of `parent`'s children, leaving the node itself alive.
+    pub fn remove_child(&mut self, parent: taffy::NodeId, child: taffy::NodeId) {
+        self.inner
+            .remove_child(parent, child)
+            .expect("remove_child should not fail");
     }
 
     pub fn remove_node(&mut self, node: taffy::NodeId) {
@@ -165,6 +198,11 @@ impl LayoutTree {
         }
     }
 
+    /// The children of `node`, in layout order.
+    pub fn children(&self, node: taffy::NodeId) -> Vec<taffy::NodeId> {
+        self.inner.children(node).unwrap_or_default()
+    }
+
     pub fn layout(&self, node: taffy::NodeId) -> LayoutResult {
         let layout = self.inner.layout(node).expect("node should exist");
         LayoutResult {
@@ -173,6 +211,39 @@ impl LayoutTree {
             width: layout.size.width,
             height: layout.size.height,
         }
+    }
+
+    /// The box a node lays its children out in: its border box less the
+    /// border and padding the last layout gave it.
+    ///
+    /// This is what a container query measures, because it is the space a
+    /// child is sized against — a padded box that fits a 400px child is not a
+    /// 400px container.
+    pub fn content_box(&self, node: taffy::NodeId) -> (f32, f32) {
+        let layout = self.inner.layout(node).expect("node should exist");
+        let horizontal =
+            layout.border.left + layout.border.right + layout.padding.left + layout.padding.right;
+        let vertical =
+            layout.border.top + layout.border.bottom + layout.padding.top + layout.padding.bottom;
+        (
+            (layout.size.width - horizontal).max(0.0),
+            (layout.size.height - vertical).max(0.0),
+        )
+    }
+
+    /// How far a node's content box sits inside its border box: the border and
+    /// padding the last layout resolved on the leading edges.
+    ///
+    /// A node's children are positioned by taffy and already carry this. A box
+    /// that holds content of its own instead of children -- a derived box and
+    /// the text its `content` names -- is not, so it is what puts its own
+    /// content inside its padding.
+    pub fn content_origin(&self, node: taffy::NodeId) -> (f32, f32) {
+        let layout = self.inner.layout(node).expect("node should exist");
+        (
+            layout.border.left + layout.padding.left,
+            layout.border.top + layout.padding.top,
+        )
     }
 
     pub fn root(&self) -> Option<taffy::NodeId> {

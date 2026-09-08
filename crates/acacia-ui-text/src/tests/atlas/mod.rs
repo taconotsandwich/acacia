@@ -1,22 +1,93 @@
 use super::*;
 
+/// A key for a glyph of a face that is drawn upright and not instanced to a
+/// weight, which every test here that is not about those inputs wants.
+fn upright(
+    font_id: cosmic_text::fontdb::ID,
+    glyph_id: u16,
+    font_size: f32,
+    target_scale: f32,
+) -> GlyphKey {
+    GlyphKey::new(
+        font_id,
+        glyph_id,
+        font_size,
+        target_scale,
+        cosmic_text::fontdb::Weight::NORMAL,
+        cosmic_text::CacheKeyFlags::empty(),
+    )
+}
+
+#[test]
+fn a_synthesized_slant_does_not_share_the_upright_entry() {
+    let font_id = cosmic_text::fontdb::ID::dummy();
+    let upright_key = upright(font_id, 42, 16.0, 1.0);
+    let slanted = GlyphKey::new(
+        font_id,
+        42,
+        16.0,
+        1.0,
+        cosmic_text::fontdb::Weight::NORMAL,
+        cosmic_text::CacheKeyFlags::FAKE_ITALIC,
+    );
+    assert_ne!(upright_key, slanted);
+}
+
+#[test]
+fn a_weight_a_variable_face_is_instanced_to_is_its_own_entry() {
+    let font_id = cosmic_text::fontdb::ID::dummy();
+    let regular = upright(font_id, 42, 16.0, 1.0);
+    let bold = GlyphKey::new(
+        font_id,
+        42,
+        16.0,
+        1.0,
+        cosmic_text::fontdb::Weight::BOLD,
+        cosmic_text::CacheKeyFlags::empty(),
+    );
+    assert_ne!(regular, bold);
+}
+
 #[test]
 fn glyph_key_quantization() {
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key_a = GlyphKey::new(font_id, 42, 16.0);
-    let key_b = GlyphKey::new(font_id, 42, 16.04);
-    assert_eq!(key_a.size_tenths, 160);
+    let key_a = upright(font_id, 42, 16.0, 1.0);
+    let key_b = upright(font_id, 42, 16.04, 1.0);
+    assert_eq!(key_a.raster_size_tenths, 160);
     assert_eq!(key_a, key_b);
 }
 
 #[test]
 fn glyph_key_different_sizes_differ() {
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key_a = GlyphKey::new(font_id, 42, 16.0);
-    let key_b = GlyphKey::new(font_id, 42, 16.1);
-    assert_eq!(key_a.size_tenths, 160);
-    assert_eq!(key_b.size_tenths, 161);
+    let key_a = upright(font_id, 42, 16.0, 1.0);
+    let key_b = upright(font_id, 42, 16.1, 1.0);
+    assert_eq!(key_a.raster_size_tenths, 160);
+    assert_eq!(key_b.raster_size_tenths, 161);
     assert_ne!(key_a, key_b);
+}
+
+/// The key names a physical bitmap, so one authored `font-size` on a 1x and a
+/// 2x window is two entries -- and a 2x 16px glyph is the same bitmap as a 1x
+/// 32px one, which is exactly what makes it sharp.
+#[test]
+fn glyph_key_separates_target_scales_by_physical_raster_size() {
+    let font_id = cosmic_text::fontdb::ID::dummy();
+    let unscaled = upright(font_id, 42, 16.0, 1.0);
+    let retina = upright(font_id, 42, 16.0, 2.0);
+
+    assert_ne!(
+        unscaled, retina,
+        "the same font size at two display scales must not share one bitmap"
+    );
+    assert_eq!(unscaled.raster_size(), 16.0);
+    assert_eq!(retina.raster_size(), 32.0);
+    assert_eq!(retina, upright(font_id, 42, 32.0, 1.0));
+    assert_eq!(
+        upright(font_id, 42, 16.0, 1.5).raster_size(),
+        24.0,
+        "fractional display scales are quantized like any other raster size"
+    );
 }
 
 #[test]
@@ -32,7 +103,7 @@ fn atlas_initial_dimensions() {
 fn atlas_lookup_missing_returns_none() {
     let atlas = GlyphAtlas::new();
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key = GlyphKey::new(font_id, 1, 12.0);
+    let key = upright(font_id, 1, 12.0, 1.0);
     assert!(atlas.lookup(&key).is_none());
 }
 
@@ -46,6 +117,7 @@ fn test_atlas(width: u32, height: u32) -> GlyphAtlas {
         packer: ShelfPacker::new(width, height),
         swash_cache: SwashCache::new(),
         dirty: false,
+        placement_revision: 0,
     }
 }
 
@@ -76,8 +148,8 @@ fn read_region(atlas: &GlyphAtlas, region: AtlasRegion) -> Vec<u8> {
 #[test]
 fn atlas_growth_relocates_cached_glyph_pixels() {
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key_a = GlyphKey::new(font_id, 10, 12.0);
-    let key_b = GlyphKey::new(font_id, 11, 12.0);
+    let key_a = upright(font_id, 10, 12.0, 1.0);
+    let key_b = upright(font_id, 11, 12.0, 1.0);
     let region_a = AtlasRegion {
         x: 5,
         y: 1,
@@ -122,7 +194,7 @@ fn atlas_growth_relocates_cached_glyph_pixels() {
 #[test]
 fn atlas_growth_drops_uncached_pixels() {
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key = GlyphKey::new(font_id, 10, 12.0);
+    let key = upright(font_id, 10, 12.0, 1.0);
     let region = AtlasRegion {
         x: 1,
         y: 1,
@@ -142,33 +214,85 @@ fn atlas_growth_drops_uncached_pixels() {
     assert!(!atlas.data().contains(&255));
 }
 
+#[test]
+fn atlas_insert_and_growth_preserve_transparent_gutters_and_glyph_metrics() {
+    fn assert_gutter(atlas: &GlyphAtlas, region: AtlasRegion) {
+        let x = u32::from(region.x);
+        let y = u32::from(region.y);
+        let right = x + u32::from(region.width);
+        let bottom = y + u32::from(region.height);
+        assert!(x > 0 && y > 0 && right < atlas.width() && bottom < atlas.height());
+        for row in y - 1..=bottom {
+            for column in x - 1..=right {
+                if row == y - 1 || row == bottom || column == x - 1 || column == right {
+                    assert_eq!(atlas.data()[(row * atlas.width() + column) as usize], 0);
+                }
+            }
+        }
+    }
+
+    let font_id = cosmic_text::fontdb::ID::dummy();
+    let key = upright(font_id, 77, 16.0, 1.0);
+    let (cache_key, _, _) = cosmic_text::CacheKey::new(
+        font_id,
+        77,
+        16.0,
+        (0.0, 0.0),
+        cosmic_text::fontdb::Weight::NORMAL,
+        cosmic_text::CacheKeyFlags::empty(),
+    );
+    let mut fonts = FontSystem::new();
+    let mut atlas = test_atlas(32, 32);
+    let original = atlas.get_or_insert(&mut fonts, key, cache_key).unwrap();
+    let pixels = read_region(&atlas, original);
+    assert_eq!(
+        pixels[0], 255,
+        "the fallback outline touches its bitmap edge"
+    );
+    assert_gutter(&atlas, original);
+    assert_eq!(atlas.placement_revision(), 0);
+
+    atlas.try_grow().unwrap();
+
+    let moved = *atlas.lookup(&key).unwrap();
+    assert_gutter(&atlas, moved);
+    assert_eq!(read_region(&atlas, moved), pixels);
+    assert_eq!(
+        (moved.width, moved.height, moved.left, moved.top),
+        (original.width, original.height, original.left, original.top)
+    );
+    assert_eq!(atlas.placement_revision(), 1);
+}
+
+#[cfg(feature = "embedded-font")]
+fn shape(
+    font_system: &mut FontSystem,
+    text: &str,
+    font_size: f32,
+    line_height: f32,
+) -> crate::shaped_text::ShapedText {
+    let mut shaper = crate::shaper::TextShaper::new(font_system, font_size, line_height);
+    let prepared = crate::prepared_text::PreparedText::verbatim(text);
+    shaper.shape(
+        font_system,
+        &prepared,
+        crate::shaper::TextAttributes::default(),
+        500.0,
+    )
+}
+
 #[cfg(feature = "embedded-font")]
 fn shape_glyphs(
     font_system: &mut FontSystem,
     text: &str,
     font_size: f32,
     line_height: f32,
-) -> Vec<(GlyphKey, cosmic_text::CacheKey)> {
-    let metrics = cosmic_text::Metrics::new(font_size, line_height);
-    let mut buffer = cosmic_text::Buffer::new(font_system.inner_mut(), metrics);
-    buffer.set_size(Some(500.0), None);
-    buffer.set_text(
-        text,
-        &cosmic_text::Attrs::new(),
-        cosmic_text::Shaping::Advanced,
-        None,
-    );
-    buffer.shape_until_scroll(font_system.inner_mut(), false);
-
-    let mut result = Vec::new();
-    for run in buffer.layout_runs() {
-        for glyph in run.glyphs.iter() {
-            let physical = glyph.physical((0.0, 0.0), 1.0);
-            let key = GlyphKey::new(glyph.font_id, glyph.glyph_id, font_size);
-            result.push((key, physical.cache_key));
-        }
-    }
-    result
+) -> Vec<crate::shaped_text::ShapedGlyph> {
+    shape(font_system, text, font_size, line_height)
+        .lines
+        .into_iter()
+        .flat_map(|line| line.glyphs)
+        .collect()
 }
 
 #[cfg(feature = "embedded-font")]
@@ -180,8 +304,9 @@ fn rasterize_glyph_into_atlas() {
     let glyphs = shape_glyphs(&mut font_system, "A", 24.0, 28.0);
 
     let mut inserted = false;
-    for (key, cache_key) in &glyphs {
-        let result = atlas.get_or_insert(&mut font_system, *key, *cache_key);
+    for glyph in &glyphs {
+        let (key, cache_key) = glyph.raster_keys(1.0);
+        let result = atlas.get_or_insert(&mut font_system, key, cache_key);
 
         match result {
             Ok(region) => {
@@ -209,9 +334,10 @@ fn atlas_caches_repeated_lookups() {
 
     let glyphs = shape_glyphs(&mut font_system, "B", 16.0, 20.0);
 
-    for (key, cache_key) in &glyphs {
-        let r1 = atlas.get_or_insert(&mut font_system, *key, *cache_key);
-        let r2 = atlas.get_or_insert(&mut font_system, *key, *cache_key);
+    for glyph in &glyphs {
+        let (key, cache_key) = glyph.raster_keys(1.0);
+        let r1 = atlas.get_or_insert(&mut font_system, key, cache_key);
+        let r2 = atlas.get_or_insert(&mut font_system, key, cache_key);
 
         if let (Ok(a), Ok(b)) = (r1, r2) {
             assert_eq!(a, b);
@@ -224,12 +350,12 @@ fn atlas_caches_repeated_lookups() {
 fn atlas_uses_font_notdef_when_requested_glyph_cannot_rasterize() {
     let mut font_system = FontSystem::new();
     let mut atlas = GlyphAtlas::new();
-    let (_, mut cache_key) = shape_glyphs(&mut font_system, "A", 16.0, 20.0)
+    let mut glyph = shape_glyphs(&mut font_system, "A", 16.0, 20.0)
         .into_iter()
         .next()
         .expect("embedded font should shape A");
-    cache_key.glyph_id = u16::MAX;
-    let key = GlyphKey::new(cache_key.font_id, cache_key.glyph_id, 16.0);
+    glyph.glyph_id = u16::MAX;
+    let (key, cache_key) = glyph.raster_keys(1.0);
 
     let region = atlas
         .get_or_insert(&mut font_system, key, cache_key)
@@ -241,7 +367,7 @@ fn atlas_uses_font_notdef_when_requested_glyph_cannot_rasterize() {
 #[test]
 fn atlas_renders_synthetic_box_when_font_and_notdef_are_unavailable() {
     let font_id = cosmic_text::fontdb::ID::dummy();
-    let key = GlyphKey::new(font_id, 77, 16.0);
+    let key = upright(font_id, 77, 16.0, 1.0);
     let (cache_key, _, _) = cosmic_text::CacheKey::new(
         font_id,
         77,
@@ -259,6 +385,59 @@ fn atlas_renders_synthetic_box_when_font_and_notdef_are_unavailable() {
     assert_eq!(region.fallback, Some(GlyphFallback::Synthetic));
     assert!(region.width > 0 && region.height > 0);
     assert!(read_region(&atlas, region).contains(&u8::MAX));
+}
+
+/// A 2x window rasterizes authored 16px text at 32 physical pixels: the bitmap
+/// and its bearings really are twice the size, and each physical size keeps its
+/// own atlas entry so a mixed-scale frame cannot hand one to the other.
+#[cfg(feature = "embedded-font")]
+#[test]
+fn rasterizing_at_target_scale_produces_a_physically_larger_bitmap() {
+    let mut font_system = FontSystem::new();
+    let mut atlas = GlyphAtlas::new();
+    let glyph = shape_glyphs(&mut font_system, "A", 16.0, 20.0)
+        .into_iter()
+        .next()
+        .expect("embedded font should shape A");
+
+    let (unscaled_key, unscaled_cache_key) = glyph.raster_keys(1.0);
+    let (retina_key, retina_cache_key) = glyph.raster_keys(2.0);
+    let unscaled = atlas
+        .get_or_insert(&mut font_system, unscaled_key, unscaled_cache_key)
+        .expect("1x raster");
+    let retina = atlas
+        .get_or_insert(&mut font_system, retina_key, retina_cache_key)
+        .expect("2x raster");
+
+    assert_eq!(
+        atlas.glyph_count(),
+        2,
+        "each physical raster size keeps its own atlas entry"
+    );
+    assert!(
+        f32::from(retina.width) >= f32::from(unscaled.width) * 1.8
+            && f32::from(retina.height) >= f32::from(unscaled.height) * 1.8,
+        "a 2x raster of 16px text must be about twice the 1x bitmap, \
+         got {}x{} against {}x{}",
+        retina.width,
+        retina.height,
+        unscaled.width,
+        unscaled.height
+    );
+    assert!(
+        retina.top >= unscaled.top * 2 - 1,
+        "bearings are physical too: {} against {}",
+        retina.top,
+        unscaled.top
+    );
+    assert!(
+        f32::from(retina.width) > glyph.advance_width * 1.5,
+        "the physical bitmap outgrows the logical advance it is painted over"
+    );
+    assert_eq!(
+        glyph.font_size, 16.0,
+        "rasterizing at a target scale leaves the shaped font size logical"
+    );
 }
 
 #[test]

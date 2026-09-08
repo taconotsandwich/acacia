@@ -48,7 +48,11 @@ impl Importer for FbxImporter {
         )
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
         acacia_fbx::FbxImporter.import_with_encoder_and_animation(
             ctx,

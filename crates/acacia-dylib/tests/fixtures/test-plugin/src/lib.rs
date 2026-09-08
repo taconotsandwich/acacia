@@ -68,7 +68,11 @@ impl Importer for FixtureImporter {
         )
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let output_path = request.output_path(request.asset_id());
         let source = std::fs::read(request.source_path())?;
         std::fs::write(&output_path, source)?;

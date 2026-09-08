@@ -5,20 +5,35 @@ use acacia_ui::systems::{
     ui_style_resolution_system, UICanvasBuildConfig,
 };
 use acacia_ui::{
-    parse_ui_document, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvasState,
-    UiDocumentStore, UiEvent, UiEventQueue, UiEventType,
+    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, MountedUiInstance, RenderMode,
+    UiActionKind, UiActionRecord, UiActionStream, UiDocumentStore,
 };
-use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
+use acacia_window::{WindowInputFrames, WindowState, PRIMARY_WINDOW_ID};
+
+/// Compile a scenario's authored markup the way an import does, then project
+/// it into the document a canvas mounts.
+fn compile_scenario_document(html: &str) -> CompiledUiDocument {
+    let manifest =
+        assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
+    let compiled = compile_ui_document("scenario.html", html, &manifest)
+        .unwrap_or_else(|errors| panic!("scenario markup must compile:\n{errors}"));
+    compiled
+}
 
 pub struct HeadlessCanvas {
     world: World,
     entity: acacia_core::Entity,
+    /// Where this reviewer last read to. The action stream never drains, so a
+    /// scenario that wants a fresh slate moves its cursor rather than deleting
+    /// what other readers have not seen.
+    cursor: u64,
 }
 
 impl HeadlessCanvas {
     #[must_use]
     pub fn new(html: &str, width: u32, height: u32) -> Self {
-        let document = parse_ui_document(html);
+        let document = compile_scenario_document(html);
         let state = build_canvas_state_from_doc(
             &document,
             None,
@@ -46,8 +61,9 @@ impl HeadlessCanvas {
             ..WindowState::default()
         });
         world.insert_resource(UiDocumentStore::new());
-        world.insert_resource(UiEventQueue::new());
+        world.insert_resource(UiActionStream::new());
         world.insert_resource(InputResource::new());
+        world.insert_resource(WindowInputFrames::default());
         let entity = world.spawn();
         world
             .get_resource_mut::<UiDocumentStore>()
@@ -55,12 +71,16 @@ impl HeadlessCanvas {
             .insert(entity, state);
         ui_style_resolution_system(&mut world);
         ui_layout_system(&mut world);
-        Self { world, entity }
+        Self {
+            world,
+            entity,
+            cursor: 0,
+        }
     }
 
     pub fn node(&self, selector: &str) -> Result<u32, String> {
         self.state()?
-            .dom
+            .dom()
             .query_selector(selector)
             .ok_or_else(|| format!("reviewed selector `{selector}` did not resolve"))
     }
@@ -76,12 +96,12 @@ impl HeadlessCanvas {
     }
 
     pub fn type_text(&mut self, pointer_position: [f32; 2], text: &str) -> Result<(), String> {
+        self.drive_pointer(pointer_position, &[])?;
         {
             let input = self
                 .world
                 .get_resource_mut::<InputResource>()
                 .ok_or_else(|| "headless UI input resource is absent".to_owned())?;
-            input.drive_pointer(pointer_position, &[] as &[&str]);
             input.raw_state.keyboard.begin_frame();
             input.raw_state.keyboard.push_text(text);
         }
@@ -94,39 +114,54 @@ impl HeadlessCanvas {
     }
 
     pub fn node_text(&self, node: u32) -> Result<Option<String>, String> {
-        Ok(self.state()?.dom.direct_text_content(node))
+        Ok(self.state()?.direct_text_content(node))
     }
 
     pub fn click_recipients(&self) -> Result<Vec<u32>, String> {
+        let cursor = self.cursor;
         Ok(self
-            .events()?
+            .actions()?
             .iter()
-            .filter(|event| event.event_type == UiEventType::Click)
-            .map(|event| event.dom_index)
+            .filter(|record| {
+                record.event.sequence >= cursor && record.event.kind == UiActionKind::Click
+            })
+            .map(|record| record.node)
             .collect())
     }
 
     pub fn clear_events(&mut self) -> Result<(), String> {
-        self.world
-            .get_resource_mut::<UiEventQueue>()
-            .ok_or_else(|| "headless UI event queue is absent".to_owned())?
-            .events
-            .clear();
+        self.cursor = self
+            .world
+            .get_resource::<UiActionStream>()
+            .ok_or_else(|| "headless UI action stream is absent".to_owned())?
+            .next_cursor();
         Ok(())
     }
 
     fn pointer_frame(&mut self, position: [f32; 2], buttons: &[&str]) -> Result<(), String> {
+        self.drive_pointer(position, buttons)?;
         let input = self
             .world
             .get_resource_mut::<InputResource>()
             .ok_or_else(|| "headless UI input resource is absent".to_owned())?;
-        input.drive_pointer(position, buttons);
         input.raw_state.keyboard.begin_frame();
         ui_input_system(&mut self.world);
         Ok(())
     }
 
-    fn state(&self) -> Result<acacia_ecs::Borrow<'_, UICanvasState>, String> {
+    /// Report a pointer the way a window backend does, so a reviewed scenario
+    /// exercises the same routing path a running host takes.
+    fn drive_pointer(&mut self, position: [f32; 2], buttons: &[&str]) -> Result<(), String> {
+        let frames = self
+            .world
+            .get_resource_mut::<WindowInputFrames>()
+            .ok_or_else(|| "headless UI window frames are absent".to_owned())?;
+        frames.begin_frame();
+        frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);
+        Ok(())
+    }
+
+    fn state(&self) -> Result<acacia_ecs::Borrow<'_, MountedUiInstance>, String> {
         let store = self
             .world
             .get_resource::<UiDocumentStore>()
@@ -135,13 +170,11 @@ impl HeadlessCanvas {
             .map_err(|_| "headless UI canvas is not mounted".to_owned())
     }
 
-    fn events(&self) -> Result<acacia_ecs::Borrow<'_, [UiEvent]>, String> {
-        let events = self
+    fn actions(&self) -> Result<Vec<UiActionRecord>, String> {
+        let stream = self
             .world
-            .get_resource::<UiEventQueue>()
-            .ok_or_else(|| "headless UI event queue is absent".to_owned())?;
-        Ok(acacia_ecs::Borrow::map(events, |events| {
-            events.events.as_slice()
-        }))
+            .get_resource::<UiActionStream>()
+            .ok_or_else(|| "headless UI action stream is absent".to_owned())?;
+        Ok(stream.iter().cloned().collect())
     }
 }

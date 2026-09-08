@@ -1,0 +1,104 @@
+use super::*;
+
+use crate::preparation::{prepare_inline_fragments, InlineFragment, InlinePreparation};
+
+fn verbatim(text: &str) -> PreparedText {
+    PreparedText::verbatim(text)
+}
+
+/// The marks a directed text opens its paragraphs with.
+fn marks(text: &PreparedText) -> usize {
+    text.as_str()
+        .chars()
+        .filter(|c| is_direction_mark(*c))
+        .count()
+}
+
+/// `auto` is what the text already does, so nothing is written into it.
+#[test]
+fn an_automatic_direction_leaves_the_text_alone() {
+    assert!(directed_text(&verbatim("abc"), Direction::Auto, true).is_none());
+    assert!(directed_text(&verbatim(""), Direction::Rtl, true).is_none());
+    assert!(directed_text(&PreparedText::default(), Direction::Ltr, true).is_none());
+}
+
+/// One mark opens the text, and one opens every further paragraph in it, which
+/// is what the bidirectional algorithm reads the base direction from.
+#[test]
+fn a_mark_opens_every_paragraph() {
+    let one = directed_text(&verbatim("abc"), Direction::Rtl, true).expect("a directed text");
+    assert_eq!(marks(&one), 1);
+    assert!(one.as_str().starts_with('\u{200f}'), "{:?}", one.as_str());
+
+    let three = directed_text(&verbatim("a\nb\nc"), Direction::Ltr, true).expect("a directed text");
+    assert_eq!(marks(&three), 3);
+    assert!(three.as_str().starts_with('\u{200e}'));
+
+    // A text that ends on a line ending opens a paragraph the shaper still
+    // lays out, so that one is marked too.
+    let trailing = directed_text(&verbatim("a\n"), Direction::Ltr, true).expect("a directed text");
+    assert_eq!(marks(&trailing), 2);
+    assert!(trailing.as_str().ends_with('\u{200e}'));
+}
+
+/// A span that continues a paragraph an earlier span opened is not marked at
+/// its head, only where a line ending inside it opens the next one.
+#[test]
+fn a_continuing_span_is_marked_only_where_it_opens_a_paragraph() {
+    let continued = directed_text(&verbatim("a\nb"), Direction::Rtl, false).expect("directed");
+    assert_eq!(marks(&continued), 1);
+    assert!(!continued.as_str().starts_with('\u{200f}'));
+    assert!(continued.as_str().starts_with('a'));
+}
+
+/// The marks stand for no source bytes, so every source offset still reaches
+/// the same text and every prepared offset still reports the same source.
+#[test]
+fn the_marks_move_no_source_position() {
+    let plain = verbatim("abc\ndef");
+    let directed = directed_text(&plain, Direction::Rtl, true).expect("a directed text");
+
+    assert_eq!(directed.source(), plain.source());
+    for source in 0..=plain.source().len() {
+        let prepared = directed.prepared_offset(source);
+        assert_eq!(
+            directed.source_offset(prepared),
+            source,
+            "source offset {source} should survive the marks"
+        );
+        let reached: String = directed.as_str()[prepared..]
+            .chars()
+            .filter(|character| !is_direction_mark(*character))
+            .collect();
+        assert_eq!(
+            reached,
+            plain.as_str()[plain.prepared_offset(source)..],
+            "source offset {source} should reach the same text"
+        );
+    }
+}
+
+/// Preparation's own mapping is kept run for run, so text whose prepared form
+/// is not its source still resolves the way it did before it was directed.
+#[test]
+fn a_collapsed_text_keeps_the_mapping_preparation_gave_it() {
+    let plain = prepare_inline_fragments(
+        &[InlineFragment::normal("  a   b  ")],
+        InlinePreparation::default(),
+    )
+    .pop()
+    .expect("one fragment prepares to one text");
+    let directed = directed_text(&plain, Direction::Ltr, true).expect("a directed text");
+
+    assert_eq!(
+        directed.as_str().trim_start_matches(is_direction_mark),
+        plain.as_str()
+    );
+    for source in 0..=plain.source().len() {
+        assert_eq!(
+            directed.source_offset(directed.prepared_offset(source)),
+            plain.source_offset(plain.prepared_offset(source)),
+            "source offset {source} should resolve as it did"
+        );
+    }
+}

@@ -1,197 +1,208 @@
-use acacia_ui_layout::DirtyFlags;
+//! The typed presentation surface of one mounted instance.
+//!
+//! Every entry point here names an element by the identity the instance handed
+//! out, reads or writes one facet of it, and answers a refusal from the closed
+//! `UiCommandError` set the canonical command manifest fixes. Nothing here
+//! touches the document, so a second canvas mounting the same document is
+//! unaffected by any of it, and nothing here changes topology: an element the
+//! author did not write cannot be reached, created or deleted through this
+//! surface.
 
-use crate::{DomTree, UICanvasState};
+pub(crate) mod binding;
+pub(crate) mod collection;
+mod collection_focus;
+pub use collection_focus::try_presentation_collection_focus;
+mod focus;
+mod geometry;
+mod popup;
+mod scroll;
+mod selection;
+mod tree;
+mod value;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
-pub enum UiPresentationStyleProperty {
-    Display = 0,
-    Opacity = 1,
-    PointerEvents = 2,
-    Left = 3,
-    Top = 4,
-    Width = 5,
-    Height = 6,
-    MinHeight = 7,
-    BackgroundColor = 8,
-    Position = 9,
-    MarginLeft = 10,
-    MarginTop = 11,
-    BackgroundImage = 12,
-    Color = 13,
-    ZIndex = 14,
-}
+use acacia_ui_api::{
+    UiActionId, UiCommandError, UiElementId, UiPropertyId, UiStateId, UiStyleValue,
+};
 
-impl UiPresentationStyleProperty {
-    pub fn from_u8(value: u8) -> Option<Self> {
-        match value {
-            0 => Some(Self::Display),
-            1 => Some(Self::Opacity),
-            2 => Some(Self::PointerEvents),
-            3 => Some(Self::Left),
-            4 => Some(Self::Top),
-            5 => Some(Self::Width),
-            6 => Some(Self::Height),
-            7 => Some(Self::MinHeight),
-            8 => Some(Self::BackgroundColor),
-            9 => Some(Self::Position),
-            10 => Some(Self::MarginLeft),
-            11 => Some(Self::MarginTop),
-            12 => Some(Self::BackgroundImage),
-            13 => Some(Self::Color),
-            14 => Some(Self::ZIndex),
-            _ => None,
+use crate::mounted::UiHandleRefusal;
+use crate::{DomTree, MountedUiInstance};
+
+pub use binding::{
+    apply_presentation_bindings, presentation_binding, set_presentation_binding, UiBindingValue,
+    UiBindingWrite,
+};
+pub use collection::{
+    apply_presentation_collection_diff, presentation_collection, replace_presentation_collection,
+};
+pub use focus::{clear_presentation_focus, move_presentation_focus, try_presentation_focus};
+pub use geometry::{presentation_element_rect, presentation_hit_test};
+pub use popup::{try_presentation_close_popup, try_presentation_open_popup};
+pub use scroll::try_presentation_scroll_into_view;
+pub use selection::{
+    presentation_selected_index, presentation_selected_key, presentation_selected_keys,
+    set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
+};
+pub use tree::{presentation_tree_expanded, set_presentation_tree_expanded};
+pub use value::{
+    presentation_checked, presentation_enabled, presentation_number, presentation_visible,
+    set_presentation_checked, set_presentation_enabled, set_presentation_number,
+    set_presentation_visible,
+};
+
+impl From<UiHandleRefusal> for UiCommandError {
+    /// The mounted layer refuses in its own terms; every caller of this surface
+    /// is answered from the one closed set, so a refusal is always something a
+    /// script can branch on rather than a message it has to read.
+    fn from(refusal: UiHandleRefusal) -> Self {
+        match refusal {
+            UiHandleRefusal::Stale => Self::StaleGeneration,
+            UiHandleRefusal::ForeignInstance => Self::UnknownElement,
+            // Replacing the text of an element that holds element children or
+            // several authored runs would delete what the author wrote, which
+            // is the one thing this surface never does.
+            UiHandleRefusal::NotWritableText => Self::TopologyMutation,
+            UiHandleRefusal::NotALonghand => Self::PropertyNotWritable,
+            UiHandleRefusal::UnsupportedValue => Self::WrongValueKind,
         }
     }
-
-    fn css_name(self) -> &'static str {
-        match self {
-            Self::Display => "display",
-            Self::Opacity => "opacity",
-            Self::PointerEvents => "pointer-events",
-            Self::Left => "left",
-            Self::Top => "top",
-            Self::Width => "width",
-            Self::Height => "height",
-            Self::MinHeight => "min-height",
-            Self::BackgroundColor => "background-color",
-            Self::Position => "position",
-            Self::MarginLeft => "margin-left",
-            Self::MarginTop => "margin-top",
-            Self::BackgroundImage => "background-image",
-            Self::Color => "color",
-            Self::ZIndex => "z-index",
-        }
-    }
 }
 
+/// The node `element` names on this instance, or why it names none.
+pub(crate) fn element_of(
+    state: &MountedUiInstance,
+    element: UiElementId,
+) -> Result<u32, UiCommandError> {
+    state.resolve(element).map_err(Into::into)
+}
+
+/// The text of an element's writable text slot.
+///
+/// An element holds one when the document holds a single run for it, or none
+/// at all; one with element children or several runs holds no slot and has no
+/// text to answer with.
+pub fn presentation_text(
+    state: &MountedUiInstance,
+    element: UiElementId,
+) -> Result<String, UiCommandError> {
+    let node = element_of(state, element)?;
+    if state.text_slot_of(node).is_none() {
+        return Err(UiCommandError::WrongValueKind);
+    }
+    Ok(state.direct_text_content(node).unwrap_or_default())
+}
+
+/// Replace the text of an element's writable text slot.
+///
+/// Returns whether the mutation changed anything.
 pub fn set_presentation_text(
-    state: &mut UICanvasState,
-    authored_id: &str,
+    state: &mut MountedUiInstance,
+    element: UiElementId,
     value: &str,
-) -> Option<bool> {
-    let index = find_authored_node(&state.dom, authored_id)?;
-    let changed = state.dom.direct_text_content(index).as_deref() != Some(value);
-    if changed {
-        let text_node = state.dom.set_text_content(index, value);
-        state.dom.mark_dirty(
-            text_node,
-            DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-        );
-        state.dom.nodes[index as usize]
-            .dirty
-            .insert(DirtyFlags::PAINT_DIRTY);
-    }
-    Some(changed)
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    state.write_text_at(node, value).map_err(Into::into)
 }
 
+/// Write one canonical longhand onto an element, as if the author had written
+/// it inline.
+///
+/// The property is named by its registry identifier and the value is the
+/// canonical typed value, so no CSS is composed here and none is parsed. That
+/// longhand's own row says which payload kinds and which keywords it accepts,
+/// and anything else is refused at the write instead of being stored and
+/// dropped later. `arena` holds the bytes any reference in `value` points
+/// into.
+///
+/// Returns whether the mutation changed anything.
 pub fn set_presentation_style(
-    state: &mut UICanvasState,
-    authored_id: &str,
-    property: UiPresentationStyleProperty,
-    value: &str,
-) -> Option<bool> {
-    let index = find_authored_node(&state.dom, authored_id)?;
-    let attribute = format!("style:{}", property.css_name());
-    let node = &mut state.dom.nodes[index as usize];
-    let existing = node
-        .attributes
-        .iter()
-        .position(|(name, _)| name == &attribute);
-    let changed = match (existing, value.is_empty()) {
-        (None, true) => false,
-        (Some(slot), true) => {
-            node.attributes.remove(slot);
-            true
-        }
-        (Some(slot), false) if node.attributes[slot].1 == value => false,
-        (Some(slot), false) => {
-            node.attributes[slot].1 = value.to_owned();
-            true
-        }
-        (None, false) => {
-            node.attributes.push((attribute, value.to_owned()));
-            true
-        }
-    };
-    if changed {
-        state.dom.mark_dirty(
-            index,
-            DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-        );
-    }
-    Some(changed)
+    state: &mut MountedUiInstance,
+    element: UiElementId,
+    property: UiPropertyId,
+    value: &UiStyleValue,
+    arena: &[u8],
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    state
+        .write_style_at(node, property, value, arena)
+        .map_err(Into::into)
 }
 
+/// Clear one canonical longhand's runtime override on an element, handing that
+/// longhand back to the cascade. What the author wrote is untouched and wins
+/// again, because an override never wrote over it.
+///
+/// Returns whether the mutation changed anything.
+pub fn clear_presentation_style(
+    state: &mut MountedUiInstance,
+    element: UiElementId,
+    property: UiPropertyId,
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    state.clear_style_at(node, property).map_err(Into::into)
+}
+
+/// Add or remove one class on an element.
+///
+/// Returns whether the mutation changed anything.
 pub fn set_presentation_class(
-    state: &mut UICanvasState,
-    authored_id: &str,
+    state: &mut MountedUiInstance,
+    element: UiElementId,
     class_name: &str,
     enabled: bool,
-) -> Option<bool> {
-    let index = find_authored_node(&state.dom, authored_id)?;
-    let node = &mut state.dom.nodes[index as usize];
-    let existing = node.classes.iter().position(|class| class == class_name);
-    let changed = match (existing, enabled) {
-        (None, true) => {
-            node.classes.push(class_name.to_owned());
-            true
-        }
-        (Some(slot), false) => {
-            node.classes.remove(slot);
-            true
-        }
-        _ => false,
-    };
-    if changed {
-        state.dom.mark_dirty(
-            index,
-            DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-        );
-    }
-    Some(changed)
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    Ok(state.write_class_at(node, class_name, enabled))
 }
 
-pub fn ui_action_id(value: &str) -> u64 {
-    if value.is_empty() {
-        return 0;
-    }
-
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in value.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    if hash == 0 {
-        1
-    } else {
-        hash
-    }
+/// Set or clear one custom presentation state on an element.
+///
+/// The name is interned once, so the identifier this writes is the one
+/// `:state(name)` carries and the one the presentation `TrySetState` command
+/// addresses the same state by. Nothing about the name is stored on the
+/// element: what it holds is the identifier.
+///
+/// Returns whether the mutation changed anything.
+pub fn set_presentation_state(
+    state: &mut MountedUiInstance,
+    element: UiElementId,
+    state_name: &str,
+    enabled: bool,
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    let custom_state: UiStateId = acacia_ui_style::intern_custom_state(state_name);
+    Ok(state.write_custom_state_at(node, custom_state, enabled))
 }
 
-pub fn action_id_for_node(dom: &DomTree, node_index: u32) -> Option<u64> {
+/// Whether one custom presentation state is set on an element.
+///
+/// A name nothing has interned yet is a state no element can have, so it
+/// answers `false` without interning it: reading is not how a state comes into
+/// being.
+pub fn presentation_state(
+    state: &MountedUiInstance,
+    element: UiElementId,
+    state_name: &str,
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    Ok(acacia_ui_style::custom_state_id(state_name)
+        .is_some_and(|custom_state| state.custom_state_at(node, custom_state)))
+}
+
+/// The semantic command a click on `node_index` stands for: the nearest
+/// authored `data-action` at or above it.
+pub fn action_id_for_node(dom: &DomTree, node_index: u32) -> Option<UiActionId> {
     let mut current = Some(node_index);
     while let Some(index) = current {
         let node = dom.nodes.get(index as usize)?;
         if let Some(action) = node.attribute("data-action") {
-            let id = ui_action_id(action);
-            if id != 0 {
+            let id = UiActionId::from_name(action);
+            if !id.is_zero() {
                 return Some(id);
             }
         }
         current = node.parent;
     }
     None
-}
-
-fn find_authored_node(dom: &DomTree, authored_id: &str) -> Option<u32> {
-    dom.nodes
-        .iter()
-        .position(|node| {
-            node.attribute("data-acacia-id") == Some(authored_id)
-                || node.id.as_deref() == Some(authored_id)
-        })
-        .map(|index| index as u32)
 }
 
 #[cfg(test)]

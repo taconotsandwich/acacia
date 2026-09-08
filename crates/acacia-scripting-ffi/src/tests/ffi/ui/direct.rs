@@ -1,0 +1,360 @@
+use super::*;
+use acacia_ui_api::*;
+
+fn call(writer: UiMessageWriter, commands: &[UiPresentationCommand]) -> Vec<u8> {
+    let mut writer = writer;
+    let list = writer.push_list(commands).unwrap();
+    let input = writer
+        .finish(&UiPresentationCommands {
+            producing_frame: 0,
+            commands: list,
+        })
+        .unwrap();
+    let mut pointer = std::ptr::null_mut();
+    let mut len = 0;
+    assert_eq!(
+        unsafe {
+            acacia_ui_presentation_execute(
+                input.as_ptr(),
+                input.len() as i32,
+                &mut pointer,
+                &mut len,
+            )
+        },
+        StatusCode::Ok
+    );
+    let bytes = unsafe { std::slice::from_raw_parts(pointer, len as usize) }.to_vec();
+    unsafe {
+        acacia_ui_presentation_result_release(pointer, len);
+    }
+    bytes
+}
+
+fn results(bytes: &[u8]) -> Vec<UiCommandResult> {
+    let message = UiMessage::parse(bytes).unwrap();
+    assert_eq!(message.header().root_kind, UiMessageRootKind::DirectResult);
+    message
+        .list(message.root::<UiDirectResult>().unwrap().results)
+        .unwrap()
+}
+
+#[test]
+fn direct_commands_resolve_handles_and_own_result_text() {
+    let mut world = setup();
+    set_world_ptr(&mut world as *mut World);
+    let (canvas, _, _) = mount_test_document(&mut world);
+    let instance = world
+        .resource::<acacia_ui::UiDocumentStore>()
+        .get(canvas)
+        .unwrap()
+        .document_instance();
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+    let authored_id = writer.push_str("label").unwrap();
+    let lookup = call(
+        writer,
+        &[UiPresentationCommand::new(
+            UiPresentationCommandData::TryFindElement(UiCommandFindElement {
+                command: UiCommandId::new(1),
+                document_instance: instance,
+                authored_id,
+            }),
+        )],
+    );
+    let UiCommandResultValueData::Element(element) = results(&lookup)[0].value.data().unwrap()
+    else {
+        panic!("handle");
+    };
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+    let text = writer.push_str("Hero").unwrap();
+    let response = call(
+        writer,
+        &[
+            UiPresentationCommand::new(UiPresentationCommandData::TrySetText(
+                UiCommandTargetText {
+                    command: UiCommandId::new(1),
+                    element,
+                    text,
+                },
+            )),
+            UiPresentationCommand::new(UiPresentationCommandData::TryGetText(UiCommandTarget {
+                command: UiCommandId::new(2),
+                element,
+            })),
+        ],
+    );
+    let answer = results(&response);
+    assert!(answer.iter().all(|a| a.error.get().is_none()));
+    let UiCommandResultValueData::Value(value) = answer[1].value.data().unwrap() else {
+        panic!("value");
+    };
+    let UiValueData::Text(text) = value.data().unwrap() else {
+        panic!("text");
+    };
+    assert_eq!(
+        UiMessage::parse(&response).unwrap().string(text).unwrap(),
+        "Hero"
+    );
+    world
+        .resource_mut::<acacia_ui::UiDocumentStore>()
+        .remove(canvas);
+    let stale = call(
+        UiMessageWriter::new(UiMessageRootKind::PresentationCommands),
+        &[UiPresentationCommand::new(
+            UiPresentationCommandData::TryGetText(UiCommandTarget {
+                command: UiCommandId::new(1),
+                element,
+            }),
+        )],
+    );
+    assert!(results(&stale)[0].error.is_present());
+    clear_world_ptr();
+}
+
+#[test]
+fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
+    let mut world = setup();
+    set_world_ptr(&mut world as *mut World);
+    let (canvas, _, _) = mount_test_document(&mut world);
+    let element = world
+        .resource::<acacia_ui::UiDocumentStore>()
+        .get(canvas)
+        .unwrap()
+        .element_handle("label")
+        .unwrap();
+    for followup in [
+        UiPresentationCommandData::TrySetStyle(UiCommandTargetStyle {
+            command: UiCommandId::new(2),
+            element,
+            property: UiPropertyId::new(60),
+            value: UiStyleValue::new(UiStyleValueData::AnimationNameList(UiSliceRef::new(8, 1))),
+        }),
+        UiPresentationCommandData::TryFocusCollectionItem(UiCommandCollectionFocus {
+            command: UiCommandId::new(2),
+            element,
+            key: UiCollectionKey::text(UiStringRef {
+                offset: u32::MAX,
+                byte_len: 1,
+            }),
+            local_id: UiStringRef::EMPTY,
+        }),
+        UiPresentationCommandData::TryFocusCollectionItem(UiCommandCollectionFocus {
+            command: UiCommandId::new(2),
+            element,
+            key: UiCollectionKey::integer(0),
+            local_id: UiStringRef {
+                offset: u32::MAX,
+                byte_len: 1,
+            },
+        }),
+    ] {
+        let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+        let text = writer.push_str("must not apply").unwrap();
+        let commands = writer
+            .push_list(&[
+                UiPresentationCommand::new(UiPresentationCommandData::TrySetText(
+                    UiCommandTargetText {
+                        command: UiCommandId::new(1),
+                        element,
+                        text,
+                    },
+                )),
+                UiPresentationCommand::new(followup),
+            ])
+            .unwrap();
+        let input = writer
+            .finish(&UiPresentationCommands {
+                producing_frame: 0,
+                commands,
+            })
+            .unwrap();
+        let mut pointer = std::ptr::null_mut();
+        let mut len = 0;
+        assert_eq!(
+            unsafe {
+                acacia_ui_presentation_execute(
+                    input.as_ptr(),
+                    input.len() as i32,
+                    &mut pointer,
+                    &mut len,
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert!(pointer.is_null());
+        assert_eq!(len, 0);
+        assert_eq!(
+            acacia_ui::presentation_text(
+                world
+                    .resource::<acacia_ui::UiDocumentStore>()
+                    .get(canvas)
+                    .unwrap(),
+                element
+            )
+            .unwrap(),
+            "old"
+        );
+    }
+    clear_world_ptr();
+}
+
+#[test]
+fn direct_transport_checks_buffers_and_world_presence() {
+    clear_world_ptr();
+    assert_eq!(
+        unsafe {
+            acacia_ui_presentation_execute(
+                std::ptr::null(),
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        },
+        StatusCode::InvalidArgument
+    );
+    let mut pointer = std::ptr::null_mut();
+    let mut len = 0;
+    let input = [0u8; 32];
+    assert_eq!(
+        unsafe {
+            acacia_ui_presentation_execute(
+                input.as_ptr(),
+                input.len() as i32,
+                &mut pointer,
+                &mut len,
+            )
+        },
+        StatusCode::InternalError
+    );
+    assert!(pointer.is_null());
+    unsafe {
+        acacia_ui_presentation_result_release(std::ptr::null_mut(), 0);
+    }
+}
+
+#[test]
+fn direct_collection_projection_and_typed_selection_share_document_scoped_bindings() {
+    let mut world = setup();
+    let markup = r#"<html><head><ui-template name="choice"><option id="option" data-item-key="$key" data-bind-text="$item.label"></option></ui-template></head><body><select id="pick" multiple data-bind-selected-keys="chosen" data-items="choices" data-item-template="choice"></select></body></html>"#;
+    let mut mounts = Vec::new();
+    for _ in 0..2 {
+        let mut context = LoadContext::new(acacia_core::AssetId::new());
+        let document = acacia_ui::CompiledUiDocumentLoader
+            .load(&compiled_document(markup), &mut context)
+            .unwrap();
+        let state =
+            acacia_ui::systems::build_canvas_state_from_doc(&document, None, canvas_build_config());
+        let view = state.element_handle("pick").unwrap();
+        let instance = state.document_instance();
+        let canvas = world.spawn();
+        world
+            .resource_mut::<acacia_ui::UiDocumentStore>()
+            .insert(canvas, state);
+        mounts.push((instance, view));
+    }
+    set_world_ptr(&mut world as *mut World);
+    let (document_instance, view) = mounts[1];
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+    let empty = UiCollectionKey::text(writer.push_str("").unwrap());
+    let keys = [UiCollectionKey::integer(0), empty];
+    let mut records = Vec::new();
+    for (key, text) in keys.into_iter().zip(["zero", "empty"]) {
+        let text = writer.push_str(text).unwrap();
+        let fields = writer
+            .push_list(&[UiCollectionFieldValue {
+                field: UiCollectionFieldId::from_name("label"),
+                value: UiValue::new(UiValueData::Text(text)),
+            }])
+            .unwrap();
+        records.push(UiCollectionRecord {
+            key,
+            parent: UiOptionCollectionKey::none(),
+            fields,
+        });
+    }
+    let records = writer.push_list(&records).unwrap();
+    let selected = writer.push_list(&keys).unwrap();
+    let authored_id = writer.push_str("option").unwrap();
+    let response = call(
+        writer,
+        &[
+            UiPresentationCommand::new(UiPresentationCommandData::ReplaceCollection(
+                UiCommandCollectionRecords {
+                    command: UiCommandId::new(1),
+                    document_instance,
+                    collection: UiCollectionId::from_name("choices"),
+                    records,
+                },
+            )),
+            UiPresentationCommand::new(UiPresentationCommandData::TrySetBinding(
+                UiCommandBindingValue {
+                    command: UiCommandId::new(2),
+                    document_instance,
+                    binding: UiBindingId::from_name("chosen"),
+                    value: UiValue::new(UiValueData::CollectionKeys(selected)),
+                },
+            )),
+            UiPresentationCommand::new(UiPresentationCommandData::TryGetSelectedKeys(
+                UiCommandTarget {
+                    command: UiCommandId::new(3),
+                    element: view,
+                },
+            )),
+            UiPresentationCommand::new(UiPresentationCommandData::TryFindCollectionItem(
+                UiCommandFindItem {
+                    command: UiCommandId::new(4),
+                    view,
+                    key: empty,
+                    authored_id,
+                },
+            )),
+            UiPresentationCommand::new(UiPresentationCommandData::TryGetBinding(
+                UiCommandBinding {
+                    command: UiCommandId::new(5),
+                    document_instance: mounts[0].0,
+                    binding: UiBindingId::from_name("chosen"),
+                },
+            )),
+        ],
+    );
+    let answers = results(&response);
+    assert!(
+        answers.iter().all(|answer| answer.error.get().is_none()),
+        "{answers:?}"
+    );
+    let message = UiMessage::parse(&response).unwrap();
+    let UiCommandResultValueData::Value(value) = answers[2].value.data().unwrap() else {
+        panic!("selection value")
+    };
+    let UiValueData::CollectionKeys(selected) = value.data().unwrap() else {
+        panic!("key list")
+    };
+    let selected = message.list(selected).unwrap();
+    assert_eq!(selected, keys);
+    let UiCommandResultValueData::Element(option) = answers[3].value.data().unwrap() else {
+        panic!("projected handle")
+    };
+    let text = call(
+        UiMessageWriter::new(UiMessageRootKind::PresentationCommands),
+        &[UiPresentationCommand::new(
+            UiPresentationCommandData::TryGetText(UiCommandTarget {
+                command: UiCommandId::new(1),
+                element: option,
+            }),
+        )],
+    );
+    let UiCommandResultValueData::Value(value) = results(&text)[0].value.data().unwrap() else {
+        panic!("option text")
+    };
+    let UiValueData::Text(text_ref) = value.data().unwrap() else {
+        panic!("text")
+    };
+    assert_eq!(
+        UiMessage::parse(&text).unwrap().string(text_ref).unwrap(),
+        "empty"
+    );
+    let UiCommandResultValueData::Binding(binding) = answers[4].value.data().unwrap() else {
+        panic!("binding")
+    };
+    assert_eq!(binding.value.data().unwrap(), UiValueData::None);
+    clear_world_ptr();
+}

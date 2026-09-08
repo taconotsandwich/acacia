@@ -4,6 +4,7 @@ use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
 use acacia_input_core::raw::{touch::MAX_FINGERS, TextInputEvent};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
+use acacia_window::{WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind};
 use winit::keyboard::KeyCode;
 
 const KEYBOARD_CONTROLS: &[(KeyCode, &str, &str)] = &[
@@ -18,6 +19,8 @@ const KEYBOARD_CONTROLS: &[(KeyCode, &str, &str)] = &[
     (KeyCode::ControlRight, "ControlRight", "RightCtrl"),
     (KeyCode::AltLeft, "AltLeft", "LeftAlt"),
     (KeyCode::AltRight, "AltRight", "RightAlt"),
+    (KeyCode::SuperLeft, "MetaLeft", "LeftSuper"),
+    (KeyCode::SuperRight, "MetaRight", "RightSuper"),
     (KeyCode::ArrowUp, "ArrowUp", "ArrowUp"),
     (KeyCode::ArrowDown, "ArrowDown", "ArrowDown"),
     (KeyCode::ArrowLeft, "ArrowLeft", "ArrowLeft"),
@@ -150,7 +153,7 @@ impl WinitInputProvider {
                         ControlBindingKind::None,
                         acacia_input_core::ActionValueType::Vector2,
                     ),
-                    ControlInfo::new("ScrollWheel", ControlBindingKind::Vector2),
+                    ControlInfo::new("ScrollDelta", ControlBindingKind::Vector2),
                 ],
             },
         ];
@@ -302,6 +305,50 @@ pub(super) fn emit_touch_control_events(
     );
 }
 
+/// The window pointer identity of one finger slot. Slot 0 is not the mouse:
+/// [`WindowPointerId::MOUSE`] is reserved, so contacts number from one and a
+/// touch never collapses onto the cursor.
+pub(super) fn touch_pointer_id(slot: usize) -> WindowPointerId {
+    WindowPointerId(slot as u64 + 1)
+}
+
+/// Translate one platform touch contact into the per-window pointer events the
+/// window frame retains.
+///
+/// A contact is a pointer with its own identity: it reports where it is and
+/// what force it carries, and its life as a press begins and ends with the
+/// contact. A canceled contact is already gone, so it only releases -- its last
+/// location says nothing about where the finger went.
+pub(super) fn touch_window_events(
+    slot: usize,
+    kind: TouchKind,
+    position: [f32; 2],
+    pressure: Option<f32>,
+) -> Vec<WindowEventKind> {
+    let pointer = touch_pointer_id(slot);
+    let moved = WindowEventKind::PointerMoved {
+        pointer,
+        kind: WindowPointerKind::Touch,
+        x: position[0],
+        y: position[1],
+        // A touch that reports no force still holds the screen: the pointer
+        // derives full pressure from the contact it is holding.
+        pressure,
+    };
+    let contact = |pressed| WindowEventKind::PointerButton {
+        pointer,
+        kind: WindowPointerKind::Touch,
+        button: WindowMouseButton::Left,
+        pressed,
+    };
+    match kind {
+        TouchKind::Began => vec![moved, contact(true)],
+        TouchKind::Moved => vec![moved],
+        TouchKind::Ended => vec![moved, contact(false)],
+        TouchKind::Canceled => vec![contact(false)],
+    }
+}
+
 /// Resolve the finger slot for a platform contact `id`, keeping the assignment
 /// stable for the contact's lifetime. A new contact (`can_allocate`) claims the
 /// lowest free slot; an existing contact returns its prior slot; a move or
@@ -333,4 +380,27 @@ pub(super) fn keycode_to_control_name(key: KeyCode) -> &'static str {
         .iter()
         .find_map(|(mapped_key, _, name)| (*mapped_key == key).then_some(*name))
         .unwrap_or("Unknown")
+}
+
+#[cfg(test)]
+mod keyboard_modifier_tests {
+    use super::*;
+
+    #[test]
+    fn native_and_dom_command_keys_keep_their_normalized_control_names() {
+        for (key, dom, control) in [
+            (KeyCode::SuperLeft, "MetaLeft", "LeftSuper"),
+            (KeyCode::SuperRight, "MetaRight", "RightSuper"),
+        ] {
+            assert_eq!(keycode_to_control_name(key), control);
+            assert!(KEYBOARD_CONTROLS
+                .iter()
+                .any(|&(native, browser, name)| native == key
+                    && browser == dom
+                    && name == control));
+            assert!(keyboard_controls()
+                .iter()
+                .any(|candidate| candidate.name == control));
+        }
+    }
 }

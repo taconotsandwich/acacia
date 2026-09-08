@@ -18,6 +18,7 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
     steps.extend(viewport_steps());
     steps.extend(tilemap_steps());
     steps.extend(physics_steps());
+    steps.extend(video_steps());
     steps.extend(headless_acceptance_steps());
     steps.extend(coreclr_steps());
     steps.extend(dogfood_runtime_steps());
@@ -34,6 +35,8 @@ pub(crate) fn all_steps() -> Vec<Step> {
     steps.extend(quality_steps());
     steps.extend(ui_linux_steps());
     steps.extend(ui_mac_steps());
+    steps.extend(video_linux_steps());
+    steps.extend(video_mac_steps());
     steps.extend(breadth_steps());
     steps.extend(feature_coverage_steps());
     steps.extend(release_steps());
@@ -49,6 +52,7 @@ pub(crate) fn mac_steps() -> Vec<Step> {
     steps.extend(gpu_steps());
     steps.extend(quality_steps());
     steps.extend(ui_mac_steps());
+    steps.extend(video_mac_steps());
     steps.extend(breadth_steps());
     dedup_steps(steps)
 }
@@ -63,6 +67,7 @@ pub(crate) fn linux_steps() -> Vec<Step> {
     steps.extend(net_impairment_steps());
     steps.extend(quality_steps());
     steps.extend(ui_linux_steps());
+    steps.extend(video_linux_steps());
     dedup_steps(steps)
 }
 
@@ -71,7 +76,7 @@ pub(crate) fn windows_steps() -> Vec<Step> {
 }
 
 pub(crate) fn fast_steps() -> Vec<Step> {
-    vec![
+    let mut steps = vec![
         Step::command("fast.rustfmt", "rustfmt check", "cargo", vec!["fmt", "--check"])
             .no_cache()
             .with_timeout(Duration::from_secs(120)),
@@ -91,6 +96,17 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             "source cyclomatic complexity check",
             "cargo",
             vec!["run", "-p", "acacia-dev", "--", "check", "complexity"],
+        )
+        .no_cache()
+        .requiring_host(HostPlatform::UnixDesktop)
+        // Queues on cargo's artifact-directory lock behind concurrent steps;
+        // the check itself is seconds.
+        .with_timeout(Duration::from_secs(900)),
+        Step::command(
+            "fast.external-texture",
+            "wgpu external texture ban",
+            "cargo",
+            vec!["run", "-p", "acacia-dev", "--", "external-texture"],
         )
         .no_cache()
         .requiring_host(HostPlatform::UnixDesktop)
@@ -364,7 +380,9 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         // Same artifact-lock queueing as the bindgen step above.
         .with_timeout(Duration::from_secs(1_200)),
-    ]
+    ];
+    steps.extend(window_steps());
+    steps
 }
 
 pub(crate) fn tilemap_steps() -> Vec<Step> {

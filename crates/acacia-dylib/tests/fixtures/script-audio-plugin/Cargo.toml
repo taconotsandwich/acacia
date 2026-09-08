@@ -1,0 +1,14 @@
+[package]
+name = "script-audio-plugin"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+acacia-dylib = { path = "../../../" }
+acacia-audio = { path = "../../../../acacia-audio", features = ["dimension-2d", "dimension-3d", "convolution"] }
+acacia-script-rs = { path = "../../../../acacia-script-rs", features = ["dimension-2d", "dimension-3d"] }

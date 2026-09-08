@@ -76,19 +76,19 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     let plugins = plugins
         .into_iter()
         .map(|plugin| {
-            let carries_rust_scripts = super::cargo_graph::plugin_directly_depends_on_rust_scripts(
+            let build_info = super::cargo_graph::plugin_build_info(
                 &plugin.crate_dir,
                 &plugin.package_name,
                 &plugin.cargo_manifest,
                 &target_triple,
                 ctx.is_server(),
             )?;
-            Ok((plugin, carries_rust_scripts))
+            Ok((plugin, build_info))
         })
         .collect::<Result<Vec<_>, CliError>>()?;
     let script_host_count = plugins
         .iter()
-        .filter(|(_, carries_rust_scripts)| *carries_rust_scripts)
+        .filter(|(_, build_info)| build_info.carries_rust_scripts)
         .count();
     validate_rust_script_product(
         rust_scripting_product,
@@ -97,7 +97,9 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         script_host_count,
     )?;
 
-    for (plugin, carries_rust_scripts) in plugins {
+    for (plugin, build_info) in plugins {
+        let carries_rust_scripts = build_info.carries_rust_scripts;
+        let target_directory = &build_info.target_directory;
         let key = &plugin.key;
         let crate_dir = &plugin.crate_dir;
         let parsed = &plugin.cargo_manifest;
@@ -129,8 +131,11 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 } else {
                     (ctx.target, target_triple.clone())
                 };
-                let artifact_lock =
-                    acquire_native_plugin_build_lock(crate_dir, &metadata_triple, profile_subdir)?;
+                let artifact_lock = acquire_native_plugin_build_lock(
+                    target_directory,
+                    &metadata_triple,
+                    profile_subdir,
+                )?;
                 let mut command = std::process::Command::new("cargo");
                 command.arg("rustc");
                 if release {
@@ -159,7 +164,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                     )));
                 }
                 let dylib = native_plugin_dylib_output_path(
-                    crate_dir,
+                    target_directory,
                     library_name,
                     metadata_target,
                     &metadata_triple,
@@ -186,7 +191,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         }
 
         let artifact_lock =
-            acquire_native_plugin_build_lock(crate_dir, &target_triple, profile_subdir)?;
+            acquire_native_plugin_build_lock(target_directory, &target_triple, profile_subdir)?;
         let mut command = std::process::Command::new("cargo");
         command
             .arg("build")
@@ -206,7 +211,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         }
 
         let src = native_plugin_dylib_output_path(
-            crate_dir,
+            target_directory,
             library_name,
             ctx.target,
             &target_triple,
@@ -362,12 +367,11 @@ fn merge_script_reference_fields_from_dylib(
 }
 
 pub(super) fn acquire_native_plugin_build_lock(
-    crate_dir: &Path,
+    target_dir: &Path,
     target_triple: &str,
     profile: &str,
 ) -> Result<File, CliError> {
-    let target_dir = crate_dir.join("target");
-    std::fs::create_dir_all(&target_dir)?;
+    std::fs::create_dir_all(target_dir)?;
     let lock_path = target_dir.join(format!(
         ".acacia-native-plugin-{}-{profile}.lock",
         target_triple
@@ -411,14 +415,13 @@ pub(super) fn snapshot_native_plugin_artifact(
 }
 
 pub(super) fn native_plugin_dylib_output_path(
-    crate_dir: &Path,
+    target_dir: &Path,
     crate_name: &str,
     target: TargetPlatform,
     target_triple: &str,
     profile: &str,
 ) -> Result<PathBuf, CliError> {
-    Ok(crate_dir
-        .join("target")
+    Ok(target_dir
         .join(target_triple)
         .join(profile)
         .join(dylib_filename_for_target(crate_name, target)?))

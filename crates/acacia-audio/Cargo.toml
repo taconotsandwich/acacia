@@ -3,13 +3,16 @@ name    = "acacia-audio"
 version = "0.1.0"
 edition = "2021"
 publish = false
+autotests = false
 
 [features]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = []
-# The two sample decoders, each opt-in. On, `stream::wav` / `stream::vorbis`
-# exist, the plugin registers their `AssetLoader`s, and the FFI streaming path
+# Internal renderer access for cross-crate integration tests only.
+test-support = []
+# The sample decoders, each opt-in. On, the matching `stream` module
+# exists, the plugin registers their `AssetLoader`s, and the FFI streaming path
 # decodes that codec. Off, the module is gone, nothing registers, and the FFI
 # arm returns an error naming the feature to rebuild with. `AudioCodec` itself
 # is unconditional either way -- it is the format tag an imported clip carries,
@@ -24,6 +27,13 @@ default = []
 # `default` through feature unification.
 vorbis = ["dep:lewton"]
 wav = ["dep:hound"]
+convolution = ["dep:rustfft"]
+flac = ["symphonia/flac"]
+mp3 = ["symphonia/mp3"]
+opus = ["dep:ropus", "dep:ogg"]
+# In-house decoder; the format is small enough that no crate is needed.
+qoa = []
+hrtf = []
 authoring = [
     "acacia-api-desc?/authoring",
     "acacia-app/authoring",
@@ -55,6 +65,17 @@ ffi = [
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
 ]
+# cpal's AudioWorklet host for the web target: 128-frame quanta on the
+# browser's real-time audio thread instead of the default `webaudio` host,
+# which renders on the main JS thread inside `setTimeout`. cpal compiles the
+# worklet only under `cfg(all(feature = "audioworklet", target_feature =
+# "atomics"))`, so the hosting side must build wasm with
+# `-C target-feature=+atomics,+bulk-memory,+mutable-globals` and
+# `-Zbuild-std=std,panic_abort`, and serve the page cross-origin isolated
+# (COOP `same-origin`, COEP `require-corp`) so `SharedArrayBuffer` exists for
+# the wasm memory the worklet shares. Without the feature, or without
+# atomics, `webaudio` stays selected; native targets ignore it entirely.
+web-worklet = ["cpal/audioworklet"]
 server = []
 
 [dependencies]
@@ -69,9 +90,16 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 glam.workspace              = true
 thiserror.workspace         = true
 serde.workspace             = true
+bitflags.workspace          = true
 lewton                      = { workspace = true, optional = true }
 hound                       = { workspace = true, optional = true }
+symphonia.workspace          = true
+symphonia-bundle-mp3.workspace = true
+ogg                         = { workspace = true, optional = true }
+ropus                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true
+rtrb.workspace = true
+rustfft                     = { workspace = true, optional = true }
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal.workspace = true
@@ -79,7 +107,7 @@ cpal.workspace = true
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 cpal = { workspace = true, features = ["wasm-bindgen"] }
 wasm-bindgen.workspace = true
-web-sys = { workspace = true, features = ["console", "Event", "EventTarget", "Window"] }
+web-sys = { workspace = true, features = ["console", "Event", "EventTarget", "Performance", "Window"] }
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
@@ -88,9 +116,9 @@ serde_json.workspace = true
 proptest.workspace = true
 insta.workspace    = true
 hound.workspace    = true
-rtrb.workspace     = true
 toml = { workspace = true, features = ["parse"] }
 uuid.workspace     = true
+tempfile.workspace = true
 
 [[test]]
 name = "ffi"

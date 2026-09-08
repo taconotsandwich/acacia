@@ -1,0 +1,108 @@
+//! Language-neutral UI identities, values, actions, commands, and snapshots.
+//!
+//! This crate is the single source for every type that crosses a UI language
+//! boundary. It owns no renderer, no platform backend, and no document model:
+//! it describes the bytes that C#, direct Rust, and Rust scripts all exchange
+//! with the running UI, and the codecs that validate them.
+//!
+//! Three rules hold for everything here.
+//!
+//! * Layout is explicit. Every ABI record is `#[repr(C)]` with concretely
+//!   typed fields of explicit integer width, and its field offsets are read
+//!   back from the compiler, so a declaration and the manifest describing it
+//!   cannot drift apart.
+//! * Nothing is implicit. Optionality is a named record, a union is a
+//!   discriminant beside a fixed payload block, and a list or string is an
+//!   offset into the owning message arena. No ABI record contains a pointer,
+//!   a Rust enum layout, or a platform-sized integer.
+//! * Decoding validates. Unknown discriminants, invalid ranges, non-finite
+//!   numbers, invalid UTF-8, non-zero reserved bytes, and payload-kind
+//!   mismatches are rejected before a caller ever sees the record.
+
+#![forbid(unsafe_code)]
+
+pub mod abi;
+
+pub mod action;
+pub mod arena;
+pub mod authoring;
+pub mod binding;
+pub mod command;
+pub mod geometry;
+pub mod ids;
+pub mod input;
+pub mod manifest;
+pub mod message;
+pub mod navigation;
+pub mod option;
+pub mod snapshot;
+pub mod style;
+pub mod value;
+
+pub use abi::{
+    AbiConstraint, AbiEnum, AbiError, AbiFieldDesc, AbiId, AbiMask, AbiRecord, AbiType, AbiUnion,
+    AbiVariantDesc, UiBool, UiBool8, UiExtent, UiReserved32, UiUnitScalar, UI_ABI_SCHEMA_VERSION,
+};
+pub use action::{
+    UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag, UiActionEvent,
+    UiActionKind, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind,
+    UiActionPinch, UiActionPopupClosed, UiActionPopupOpened, UiActionReadError,
+    UiActionReadErrorData, UiActionReadErrorKind, UiActionScroll, UiActionSelection,
+};
+pub use arena::{UiSliceRef, UiStringRef};
+pub use authoring::{
+    merge_authoring_fragments, UiAuthoringDigest, UiAuthoringEntry, UiAuthoringEntryId,
+    UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiAuthoringMergeError,
+    UiAuthoringObligation, UiAuthoringPackage,
+};
+pub use binding::{
+    UiBindingReadback, UiBindingUpdate, UiCollectionChange, UiCollectionChangeData,
+    UiCollectionChangeKind, UiCollectionFieldValue, UiCollectionInsert, UiCollectionMove,
+    UiCollectionRecord, UiCollectionUpdate, UiCustomStateEntry,
+};
+pub use command::{
+    UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCanvas,
+    UiCommandCollection, UiCommandCollectionChanges, UiCommandCollectionFocus, UiCommandCollectionRecords, UiCommandError,
+    UiCommandFindElement, UiCommandFindItem, UiCommandHitTest, UiCommandPopupAnchor,
+    UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiCommandResultValueKind,
+    UiCommandStateName, UiCommandTarget, UiCommandTargetClass, UiCommandTargetFlag,
+    UiCommandTargetIndex, UiCommandTargetKey, UiCommandTargetKeys, UiCommandTargetNumber,
+    UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag,
+    UiCommandTargetStyle, UiCommandTargetText, UiCommandTreeKey, UiCommandTreeKeyFlag,
+    UiCommandWindow, UiCommandWindowDirection, UiDirectResult, UiPresentationCommand,
+    UiPresentationCommandData, UiPresentationCommandKind, UiPresentationCommands,
+};
+pub use geometry::{UiElementRect, UiHitTestResult};
+pub use ids::{
+    UiActionCursor, UiActionId, UiBindingId, UiCollectionFieldId, UiCollectionId, UiCommandId,
+    UiDocumentInstanceId, UiElementId, UiKeywordId, UiPointerId, UiPropertyId, UiStateId,
+};
+pub use input::{
+    UiActionModifiers, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType,
+};
+pub use message::{
+    UiAbiMessageHeader, UiMessage, UiMessageRootKind, UiMessageWriter, UI_ABI_MAX_ACTION_COUNT,
+    UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_COMMAND_COUNT, UI_ABI_MAX_LIST_COUNT,
+    UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN,
+};
+pub use navigation::{
+    UiFocusDirection, UiPopupAlignment, UiPopupCloseReason, UiPopupOpenReason, UiPopupPlacement,
+    UiPopupSide, UiScrollAlignment, UiSelectionMode, SELECTION_MODE_ATTRIBUTE,
+};
+pub use option::{
+    UiOptionActionReadError, UiOptionCollectionKey, UiOptionCommandError, UiOptionElementId,
+    UiOptionElementRect, UiOptionI64, UiOptionLengthPercentage, UiOptionValue,
+};
+pub use snapshot::{UiElementSnapshot, UiPresentationSnapshot};
+pub use style::{
+    UiAngle, UiClipCircle, UiClipEllipse, UiClipInset, UiClipPath, UiClipPathData, UiClipPathKind,
+    UiClipPolygon, UiCornerRadii, UiCubicBezier, UiDuration, UiEdgeSizes, UiFillRule, UiFilterItem,
+    UiFilterItemData, UiFilterItemKind, UiFilterList, UiGradient, UiGradientGeometry,
+    UiGradientGeometryData, UiGradientKind, UiGradientRadial, UiGradientStop, UiLengthPercentage,
+    UiLengthPercentageUnit, UiPosition2, UiRadialGradientShape, UiShadow, UiStepPosition, UiSteps,
+    UiStyleValue, UiStyleValueData, UiStyleValueKind, UiTimingFunction, UiTimingFunctionData,
+    UiTimingFunctionKind, UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData,
+    UiTrackRepeatKind, UiTransformList, UiTransformOp, UiTransformOpData, UiTransformOpKind,
+    UiTransformScale,
+};
+pub use value::{UiCollectionKey, UiCollectionKeyKind, UiValue, UiValueData, UiValueKind};

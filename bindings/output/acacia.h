@@ -5,6 +5,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 typedef struct acacia_asset_ref {
     uint8_t bytes[16];
@@ -14,70 +15,99 @@ typedef struct acacia_asset_ref {
 extern "C" {
 #endif
 
+typedef struct acacia_root_motion_delta acacia_root_motion_delta;
+typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_audio_diagnostics acacia_audio_diagnostics;
+typedef struct acacia_audio_notice acacia_audio_notice;
+typedef struct acacia_audio_source acacia_audio_source;
+typedef struct acacia_audio_bus_info acacia_audio_bus_info;
+typedef struct acacia_audio_bus_meter acacia_audio_bus_meter;
+typedef struct acacia_audio_sidechain acacia_audio_sidechain;
+typedef struct acacia_audio_cone acacia_audio_cone;
+typedef struct acacia_behavior_yield acacia_behavior_yield;
+typedef struct acacia_behavior_state acacia_behavior_state;
+typedef struct acacia_camera3_d acacia_camera3_d;
+typedef struct acacia_cloth_skinning_coefficient acacia_cloth_skinning_coefficient;
+typedef struct acacia_aabb3_d acacia_aabb3_d;
+typedef struct acacia_spatial_handle acacia_spatial_handle;
+typedef struct acacia_bvh_handle acacia_bvh_handle;
+typedef struct acacia_nearest_result acacia_nearest_result;
+typedef struct acacia_ray_hit acacia_ray_hit;
+typedef struct acacia_collider_props acacia_collider_props;
+typedef struct acacia_box_collider acacia_box_collider;
+typedef struct acacia_sphere_collider acacia_sphere_collider;
+typedef struct acacia_capsule_collider acacia_capsule_collider;
+typedef struct acacia_cylinder_collider acacia_cylinder_collider;
+typedef struct acacia_cone_collider acacia_cone_collider;
+typedef struct acacia_collider_props2_d acacia_collider_props2_d;
+typedef struct acacia_circle_collider2_d acacia_circle_collider2_d;
+typedef struct acacia_box_collider2_d acacia_box_collider2_d;
+typedef struct acacia_capsule_collider2_d acacia_capsule_collider2_d;
+typedef struct acacia_edge_collider2_d acacia_edge_collider2_d;
+typedef struct acacia_action_event acacia_action_event;
+typedef struct acacia_intent_entry acacia_intent_entry;
+typedef struct acacia_control_value acacia_control_value;
+typedef struct acacia_joint acacia_joint;
+typedef struct acacia_joint2_d acacia_joint2_d;
+typedef struct acacia_layers2_d acacia_layers2_d;
+typedef struct acacia_light acacia_light;
+typedef struct acacia_audio_play_options acacia_audio_play_options;
+typedef struct acacia_light2_d acacia_light2_d;
+typedef struct acacia_particle_death_event acacia_particle_death_event;
+typedef struct acacia_particle_collision_event acacia_particle_collision_event;
+typedef struct acacia_mesh_filter acacia_mesh_filter;
+typedef struct acacia_mesh_renderer acacia_mesh_renderer;
+typedef struct acacia_skin_influence acacia_skin_influence;
+typedef struct acacia_decal acacia_decal;
+typedef struct acacia_billboard_renderer acacia_billboard_renderer;
+typedef struct acacia_nav_mesh_hit_ffi acacia_nav_mesh_hit_ffi;
+typedef struct acacia_off_mesh_link_data_ffi acacia_off_mesh_link_data_ffi;
+typedef struct acacia_nav_mesh_bake_settings_ffi acacia_nav_mesh_bake_settings_ffi;
+typedef struct acacia_nav_mesh_stats_ffi acacia_nav_mesh_stats_ffi;
+typedef struct acacia_ffi_session_status acacia_ffi_session_status;
+typedef struct acacia_ffi_net_stats acacia_ffi_net_stats;
+typedef struct acacia_ffi_replication_bridge_lease acacia_ffi_replication_bridge_lease;
+typedef struct acacia_ffi_replication_bridge_disconnect_lease acacia_ffi_replication_bridge_disconnect_lease;
+typedef struct acacia_particle_emitter acacia_particle_emitter;
+typedef struct acacia_physics_query_ffi acacia_physics_query_ffi;
+typedef struct acacia_raycast_hit_ffi acacia_raycast_hit_ffi;
+typedef struct acacia_physics_query2_d_ffi acacia_physics_query2_d_ffi;
+typedef struct acacia_raycast_hit2_d_ffi acacia_raycast_hit2_d_ffi;
+typedef struct acacia_b_vec3 acacia_b_vec3;
+typedef struct acacia_rigidbody3_d acacia_rigidbody3_d;
+typedef struct acacia_b_vec2 acacia_b_vec2;
+typedef struct acacia_rigidbody2_d acacia_rigidbody2_d;
+typedef struct acacia_tween_completed_ffi acacia_tween_completed_ffi;
+typedef struct acacia_tween_debug_info_ffi acacia_tween_debug_info_ffi;
+typedef struct acacia_entity acacia_entity;
+typedef struct acacia_vec2 acacia_vec2;
+typedef struct acacia_vec3 acacia_vec3;
+typedef struct acacia_quat acacia_quat;
+typedef struct acacia_transform3_d acacia_transform3_d;
+typedef struct acacia_transform2_d acacia_transform2_d;
+typedef struct acacia_camera2_d acacia_camera2_d;
+typedef struct acacia_component_type_id acacia_component_type_id;
+typedef struct acacia_script_type_id acacia_script_type_id;
+typedef struct acacia_g_c_handle acacia_g_c_handle;
+typedef struct acacia_ffi_color acacia_ffi_color;
+typedef struct acacia_ffi_ui_canvas acacia_ffi_ui_canvas;
+typedef struct acacia_ffi_text_renderer acacia_ffi_text_renderer;
+typedef struct acacia_video_snapshot acacia_video_snapshot;
+typedef struct acacia_video_event acacia_video_event;
+typedef struct acacia_window_descriptor acacia_window_descriptor;
+
 typedef uint8_t acacia_root_motion_mode;
 #define ACACIA_ROOT_MOTION_MODE_NONE 0
 #define ACACIA_ROOT_MOTION_MODE_TRANSFORM 1
 #define ACACIA_ROOT_MOTION_MODE_PHYSICS 2
 #define ACACIA_ROOT_MOTION_MODE_SCRIPT 3
 
-typedef struct acacia_root_motion_delta {
-    acacia_vec3 translation;
-    acacia_quat rotation;
-} acacia_root_motion_delta;
-
-typedef struct acacia_montage_handle {
-    uint64_t id;
-} acacia_montage_handle;
-
-typedef uint8_t acacia_handle_state;
+typedef uint8_t acacia_handle_state_t;
 #define ACACIA_HANDLE_STATE_NOT_LOADED 0
 #define ACACIA_HANDLE_STATE_LOADING 1
 #define ACACIA_HANDLE_STATE_LOADED 2
 #define ACACIA_HANDLE_STATE_FAILED 3
 #define ACACIA_HANDLE_STATE_MISSING 4
-
-typedef struct acacia_audio_source {
-    uint32_t bus_id;
-    float volume;
-    float pitch;
-    float pan;
-    float min_distance;
-    float max_distance;
-    uint8_t falloff_model;
-    uint8_t loop_enabled;
-    uint8_t is_playing;
-} acacia_audio_source;
-
-typedef struct acacia_behavior_yield {
-    uint64_t graph_revision;
-    uint32_t leaf_index;
-    uint32_t region_index;
-    int32_t from_state;
-    uint32_t to_state;
-    int32_t priority;
-    uint8_t kind;
-    uint8_t status;
-    uint8_t leaf_kind;
-    uint8_t just_entered;
-    uint8_t forced;
-    uint8_t reserved0;
-    uint8_t reserved1;
-    uint8_t reserved2;
-} acacia_behavior_yield;
-
-typedef struct acacia_behavior_state {
-    uint64_t graph_revision;
-    int32_t current_state;
-    int32_t previous_state;
-    uint8_t status;
-    uint8_t reserved0;
-    uint8_t reserved1;
-    uint8_t reserved2;
-    uint8_t reserved3;
-    uint8_t reserved4;
-    uint8_t reserved5;
-    uint8_t reserved6;
-} acacia_behavior_state;
 
 typedef uint8_t acacia_projection_type;
 #define ACACIA_PROJECTION_TYPE_PERSPECTIVE 0
@@ -93,121 +123,6 @@ typedef uint8_t acacia_camera_render_type;
 #define ACACIA_CAMERA_RENDER_TYPE_BASE 0
 #define ACACIA_CAMERA_RENDER_TYPE_OVERLAY 1
 
-typedef struct acacia_camera3_d {
-    float fov;
-    float aspect;
-    float orthographic_size;
-    float near;
-    float far;
-    float clear_color_r;
-    float clear_color_g;
-    float clear_color_b;
-    float clear_color_a;
-    float viewport_x;
-    float viewport_y;
-    float viewport_width;
-    float viewport_height;
-    float exposure_ev100;
-    float exposure_compensation;
-    int32_t priority;
-    uint64_t target_texture;
-    uint32_t culling_mask;
-    uint8_t enabled;
-    acacia_projection_type projection_type;
-    acacia_camera_clear_mode clear_mode;
-    acacia_camera_render_type render_type;
-} acacia_camera3_d;
-
-typedef struct acacia_cloth_skinning_coefficient {
-    float max_distance;
-    float collision_sphere_distance;
-} acacia_cloth_skinning_coefficient;
-
-typedef struct acacia_aabb3_d {
-    acacia_vec3 min;
-    acacia_vec3 max;
-} acacia_aabb3_d;
-
-typedef struct acacia_spatial_handle {
-    uint32_t index;
-    uint32_t generation;
-} acacia_spatial_handle;
-
-typedef struct acacia_bvh_handle {
-    uint32_t index;
-    uint32_t generation;
-} acacia_bvh_handle;
-
-typedef struct acacia_nearest_result {
-    uint64_t value;
-    acacia_vec3 position;
-    float distance_sq;
-} acacia_nearest_result;
-
-typedef struct acacia_ray_hit {
-    uint64_t value;
-    float distance;
-} acacia_ray_hit;
-
-typedef struct acacia_collider_props {
-    acacia_vec3 offset;
-    float friction;
-    float restitution;
-    float density;
-    float contact_skin;
-    uint8_t is_trigger;
-    uint8_t friction_combine;
-    uint8_t restitution_combine;
-} acacia_collider_props;
-
-typedef struct acacia_box_collider {
-    acacia_vec3 half_extents;
-} acacia_box_collider;
-
-typedef struct acacia_sphere_collider {
-    float radius;
-} acacia_sphere_collider;
-
-typedef struct acacia_capsule_collider {
-    float half_height;
-    float radius;
-} acacia_capsule_collider;
-
-typedef struct acacia_cylinder_collider {
-    float half_height;
-    float radius;
-} acacia_cylinder_collider;
-
-typedef struct acacia_cone_collider {
-    float half_height;
-    float radius;
-} acacia_cone_collider;
-
-typedef struct acacia_collider_props2_d {
-    acacia_vec2 offset;
-    float density;
-    float contact_skin;
-    uint8_t is_trigger;
-} acacia_collider_props2_d;
-
-typedef struct acacia_circle_collider2_d {
-    float radius;
-} acacia_circle_collider2_d;
-
-typedef struct acacia_box_collider2_d {
-    acacia_vec2 half_extents;
-} acacia_box_collider2_d;
-
-typedef struct acacia_capsule_collider2_d {
-    float half_height;
-    float radius;
-} acacia_capsule_collider2_d;
-
-typedef struct acacia_edge_collider2_d {
-    acacia_vec2 a;
-    acacia_vec2 b;
-} acacia_edge_collider2_d;
-
 typedef uint8_t acacia_action_phase;
 #define ACACIA_ACTION_PHASE_WAITING 0
 #define ACACIA_ACTION_PHASE_STARTED 1
@@ -220,62 +135,6 @@ typedef uint8_t acacia_gamepad_model;
 #define ACACIA_GAMEPAD_MODEL_SWITCH 2
 #define ACACIA_GAMEPAD_MODEL_GENERIC 3
 
-typedef struct acacia_action_event {
-    uint64_t action_id;
-    acacia_action_phase phase;
-    uint8_t value_type;
-    float value_f0;
-    float value_f1;
-    float value_f2;
-    float value_f3;
-    float value_f4;
-    float value_f5;
-    float value_f6;
-    uint64_t custom_type_id;
-    uint64_t custom_schema_hash;
-    uint8_t custom_actuated;
-    int32_t payload_offset;
-    int32_t payload_len;
-    double timestamp;
-    uint64_t frame;
-} acacia_action_event;
-
-typedef struct acacia_intent_entry {
-    uint64_t action_id;
-    acacia_action_phase phase;
-    uint8_t value_type;
-    float value_f0;
-    float value_f1;
-    float value_f2;
-    float value_f3;
-    float value_f4;
-    float value_f5;
-    float value_f6;
-    uint64_t custom_type_id;
-    uint64_t custom_schema_hash;
-    uint8_t custom_actuated;
-    int32_t payload_offset;
-    int32_t payload_len;
-    double timestamp;
-    uint64_t frame;
-    uint64_t consumed;
-} acacia_intent_entry;
-
-typedef struct acacia_control_value {
-    uint8_t value_type;
-    float value_f0;
-    float value_f1;
-    float value_f2;
-    float value_f3;
-    float value_f4;
-    float value_f5;
-    float value_f6;
-    uint64_t custom_type_id;
-    uint64_t custom_schema_hash;
-    uint8_t custom_actuated;
-    int32_t payload_len;
-} acacia_control_value;
-
 typedef uint8_t acacia_joint_type3_d;
 #define ACACIA_JOINT_TYPE3_D_FIXED 0
 #define ACACIA_JOINT_TYPE3_D_REVOLUTE 1
@@ -285,7 +144,264 @@ typedef uint8_t acacia_joint_type3_d;
 #define ACACIA_JOINT_TYPE3_D_ROPE 5
 #define ACACIA_JOINT_TYPE3_D_SPRING 6
 
-typedef struct acacia_joint {
+typedef uint8_t acacia_joint_type2_d;
+#define ACACIA_JOINT_TYPE2_D_FIXED 0
+#define ACACIA_JOINT_TYPE2_D_REVOLUTE 1
+#define ACACIA_JOINT_TYPE2_D_PRISMATIC 2
+#define ACACIA_JOINT_TYPE2_D_DISTANCE 3
+#define ACACIA_JOINT_TYPE2_D_SPRING 4
+
+typedef uint8_t acacia_light_type;
+#define ACACIA_LIGHT_TYPE_DIRECTIONAL 0
+#define ACACIA_LIGHT_TYPE_POINT 1
+#define ACACIA_LIGHT_TYPE_SPOT 2
+
+typedef enum acacia_line_alignment {
+    ACACIA_LINE_ALIGNMENT_VIEW = 0,
+    ACACIA_LINE_ALIGNMENT_TRANSFORM_Z = 1,
+} acacia_line_alignment;
+
+typedef enum acacia_texture_mode {
+    ACACIA_TEXTURE_MODE_STRETCH = 0,
+    ACACIA_TEXTURE_MODE_TILE = 1,
+    ACACIA_TEXTURE_MODE_DISTRIBUTE_PER_SEGMENT = 2,
+} acacia_texture_mode;
+
+struct acacia_mesh_filter {
+    acacia_asset_ref_t mesh;
+};
+
+typedef uint8_t acacia_body_type3_d;
+#define ACACIA_BODY_TYPE3_D_DYNAMIC 0
+#define ACACIA_BODY_TYPE3_D_KINEMATIC 1
+#define ACACIA_BODY_TYPE3_D_STATIC 2
+
+typedef uint8_t acacia_body_type2_d;
+#define ACACIA_BODY_TYPE2_D_DYNAMIC 0
+#define ACACIA_BODY_TYPE2_D_KINEMATIC 1
+#define ACACIA_BODY_TYPE2_D_STATIC 2
+
+struct acacia_audio_sidechain {
+    float threshold_db;
+    float ratio;
+    float attack_seconds;
+    float release_seconds;
+};
+
+struct acacia_audio_cone {
+    float inner_angle;
+    float outer_angle;
+    float outer_gain;
+    float forward_x;
+    float forward_y;
+    float forward_z;
+};
+
+struct acacia_cloth_skinning_coefficient {
+    float max_distance;
+    float collision_sphere_distance;
+};
+
+struct acacia_sphere_collider {
+    float radius;
+};
+
+struct acacia_capsule_collider {
+    float half_height;
+    float radius;
+};
+
+struct acacia_cylinder_collider {
+    float half_height;
+    float radius;
+};
+
+struct acacia_cone_collider {
+    float half_height;
+    float radius;
+};
+
+struct acacia_circle_collider2_d {
+    float radius;
+};
+
+struct acacia_capsule_collider2_d {
+    float half_height;
+    float radius;
+};
+
+struct acacia_light {
+    acacia_light_type light_type;
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float range;
+    float inner_angle;
+    float outer_angle;
+    uint8_t enabled;
+};
+
+struct acacia_b_vec3 {
+    uint8_t x;
+    uint8_t y;
+    uint8_t z;
+};
+
+struct acacia_rigidbody3_d {
+    float gravity_scale;
+    float linear_damping;
+    float angular_damping;
+    float mass_override;
+    acacia_b_vec3 freeze_rotation;
+    acacia_b_vec3 freeze_position;
+    acacia_body_type3_d body_type;
+    uint8_t ccd_enabled;
+    uint8_t has_mass_override;
+};
+
+struct acacia_b_vec2 {
+    uint8_t x;
+    uint8_t y;
+};
+
+struct acacia_mesh_renderer {
+    acacia_asset_ref_t material;
+    uint16_t sort_order;
+    uint8_t enabled;
+    uint8_t sort_layer;
+    uint8_t casts_shadows;
+};
+
+struct acacia_skin_influence {
+    uint16_t joint0;
+    uint16_t joint1;
+    uint16_t joint2;
+    uint16_t joint3;
+    float weight0;
+    float weight1;
+    float weight2;
+    float weight3;
+};
+
+struct acacia_billboard_renderer {
+    acacia_asset_ref_t material;
+    float size_x;
+    float size_y;
+    uint16_t sort_order;
+    uint8_t enabled;
+    uint8_t sort_layer;
+};
+
+struct acacia_audio_source {
+    uint32_t bus_id;
+    float volume;
+    float pitch;
+    float pan;
+    float min_distance;
+    float max_distance;
+    uint8_t falloff_model;
+    uint8_t loop_enabled;
+    uint8_t is_playing;
+    uint8_t cone_enabled;
+    float cone_inner_angle;
+    float cone_outer_angle;
+    float cone_outer_gain;
+    float occlusion;
+    float obstruction;
+};
+
+struct acacia_audio_bus_info {
+    uint32_t id;
+    uint32_t parent;
+    uint32_t vca;
+    uint8_t flags;
+};
+
+struct acacia_audio_bus_meter {
+    uint32_t channels;
+    float peak[8];
+    float rms[8];
+};
+
+struct acacia_spatial_handle {
+    uint32_t index;
+    uint32_t generation;
+};
+
+struct acacia_bvh_handle {
+    uint32_t index;
+    uint32_t generation;
+};
+
+struct acacia_layers2_d {
+    uint32_t bits;
+};
+
+struct acacia_nav_mesh_bake_settings_ffi {
+    float cell_size;
+    float cell_height;
+    uint32_t min_region_area;
+    uint32_t merge_region_area;
+    float max_edge_length;
+    float max_simplification_error;
+    uint8_t max_verts_per_poly;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    uint8_t _pad2;
+    float detail_sample_distance;
+    float detail_sample_max_error;
+    uint8_t two_sided_surfaces;
+    uint8_t _pad3;
+    uint8_t _pad4;
+    uint8_t _pad5;
+};
+
+struct acacia_rigidbody2_d {
+    float gravity_scale;
+    float linear_damping;
+    float angular_damping;
+    float mass_override;
+    uint32_t world_id;
+    acacia_b_vec2 freeze_position;
+    acacia_body_type2_d body_type;
+    uint8_t freeze_rotation;
+    uint8_t ccd_enabled;
+    uint8_t has_mass_override;
+    uint8_t interpolation;
+};
+
+struct acacia_montage_handle {
+    uint64_t id;
+};
+
+struct acacia_audio_diagnostics {
+    uint64_t voices_rejected;
+    uint64_t scheduled_rejected;
+    uint64_t commands_dropped;
+    uint64_t callback_overruns;
+    uint64_t stream_starvations;
+    uint64_t stream_underrun_frames;
+    uint64_t reclaim_overflow;
+};
+
+struct acacia_audio_notice {
+    uint32_t kind;
+    uint32_t instance;
+    uint32_t index;
+    uint32_t bar;
+    double beat;
+    uint64_t dsp_sample;
+    uint32_t sample_rate;
+    float position;
+};
+
+struct acacia_ray_hit {
+    uint64_t value;
+    float distance;
+};
+
+struct acacia_joint {
     uint64_t connected_entity;
     acacia_joint_type3_d joint_type;
     float anchor_a_x;
@@ -307,16 +423,9 @@ typedef struct acacia_joint {
     uint8_t enable_collision;
     uint8_t has_limits;
     uint8_t has_motor;
-} acacia_joint;
+};
 
-typedef uint8_t acacia_joint_type2_d;
-#define ACACIA_JOINT_TYPE2_D_FIXED 0
-#define ACACIA_JOINT_TYPE2_D_REVOLUTE 1
-#define ACACIA_JOINT_TYPE2_D_PRISMATIC 2
-#define ACACIA_JOINT_TYPE2_D_DISTANCE 3
-#define ACACIA_JOINT_TYPE2_D_SPRING 4
-
-typedef struct acacia_joint2_d {
+struct acacia_joint2_d {
     uint64_t connected_entity;
     acacia_joint_type2_d joint_type;
     float anchor_a_x;
@@ -335,41 +444,9 @@ typedef struct acacia_joint2_d {
     uint8_t enable_collision;
     uint8_t has_limits;
     uint8_t has_motor;
-} acacia_joint2_d;
+};
 
-typedef struct acacia_layers2_d {
-    uint32_t bits;
-} acacia_layers2_d;
-
-typedef uint8_t acacia_light_type;
-#define ACACIA_LIGHT_TYPE_DIRECTIONAL 0
-#define ACACIA_LIGHT_TYPE_POINT 1
-#define ACACIA_LIGHT_TYPE_SPOT 2
-
-typedef struct acacia_light {
-    acacia_light_type light_type;
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float range;
-    float inner_angle;
-    float outer_angle;
-    uint8_t enabled;
-} acacia_light;
-
-typedef enum acacia_line_alignment {
-    ACACIA_LINE_ALIGNMENT_VIEW = 0,
-    ACACIA_LINE_ALIGNMENT_TRANSFORM_Z = 1,
-} acacia_line_alignment;
-
-typedef enum acacia_texture_mode {
-    ACACIA_TEXTURE_MODE_STRETCH = 0,
-    ACACIA_TEXTURE_MODE_TILE = 1,
-    ACACIA_TEXTURE_MODE_DISTRIBUTE_PER_SEGMENT = 2,
-} acacia_texture_mode;
-
-typedef struct acacia_audio_play_options {
+struct acacia_audio_play_options {
     uint32_t flags;
     uint32_t bus_id;
     float volume;
@@ -379,125 +456,22 @@ typedef struct acacia_audio_play_options {
     uint8_t loop_enabled;
     uint8_t priority;
     uint8_t attenuation_mode;
+    uint8_t fade_in_shape;
     float fade_in_seconds;
     float attenuation_min_distance;
     float attenuation_max_distance;
-} acacia_audio_play_options;
+    float cone_inner_angle;
+    float cone_outer_angle;
+    float cone_outer_gain;
+    float cone_forward_x;
+    float cone_forward_y;
+    float cone_forward_z;
+    float occlusion;
+    float obstruction;
+    uint64_t start_sample;
+};
 
-typedef struct acacia_light2_d {
-    int32_t light_type;
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float radius;
-    float falloff;
-    float direction_x;
-    float direction_y;
-    uint8_t enabled;
-} acacia_light2_d;
-
-typedef struct acacia_particle_death_event {
-    acacia_vec3 position;
-    acacia_vec3 velocity;
-    float lifetime;
-} acacia_particle_death_event;
-
-typedef struct acacia_particle_collision_event {
-    acacia_vec3 position;
-    acacia_vec3 normal;
-    acacia_entity collided_entity;
-} acacia_particle_collision_event;
-
-typedef struct acacia_mesh_filter {
-    acacia_asset_ref_t mesh;
-} acacia_mesh_filter;
-
-typedef struct acacia_mesh_renderer {
-    acacia_asset_ref_t material;
-    uint16_t sort_order;
-    uint8_t enabled;
-    uint8_t sort_layer;
-    uint8_t casts_shadows;
-} acacia_mesh_renderer;
-
-typedef struct acacia_skin_influence {
-    uint16_t joint0;
-    uint16_t joint1;
-    uint16_t joint2;
-    uint16_t joint3;
-    float weight0;
-    float weight1;
-    float weight2;
-    float weight3;
-} acacia_skin_influence;
-
-typedef struct acacia_decal {
-    acacia_asset_ref_t material;
-    int32_t priority;
-    uint32_t layer_mask;
-    uint8_t channels;
-    uint8_t enabled;
-} acacia_decal;
-
-typedef struct acacia_billboard_renderer {
-    acacia_asset_ref_t material;
-    float size_x;
-    float size_y;
-    uint16_t sort_order;
-    uint8_t enabled;
-    uint8_t sort_layer;
-} acacia_billboard_renderer;
-
-typedef struct acacia_nav_mesh_hit_ffi {
-    acacia_vec3 position;
-    acacia_vec3 normal;
-    float distance;
-    uint32_t polygon_index;
-    uint32_t area;
-} acacia_nav_mesh_hit_ffi;
-
-typedef struct acacia_off_mesh_link_data_ffi {
-    acacia_vec3 start;
-    acacia_vec3 end;
-    uint8_t bidirectional;
-    uint8_t area;
-    uint8_t _pad0;
-    uint8_t _pad1;
-    float width;
-    uint32_t tag_len;
-} acacia_off_mesh_link_data_ffi;
-
-typedef struct acacia_nav_mesh_bake_settings_ffi {
-    float cell_size;
-    float cell_height;
-    uint32_t min_region_area;
-    uint32_t merge_region_area;
-    float max_edge_length;
-    float max_simplification_error;
-    uint8_t max_verts_per_poly;
-    uint8_t _pad0;
-    uint8_t _pad1;
-    uint8_t _pad2;
-    float detail_sample_distance;
-    float detail_sample_max_error;
-    uint8_t two_sided_surfaces;
-    uint8_t _pad3;
-    uint8_t _pad4;
-    uint8_t _pad5;
-} acacia_nav_mesh_bake_settings_ffi;
-
-typedef struct acacia_nav_mesh_stats_ffi {
-    uint64_t estimated_bytes;
-    uint32_t vertex_count;
-    uint32_t polygon_count;
-    uint32_t off_mesh_link_count;
-    uint32_t _padding;
-    acacia_vec3 bounds_min;
-    acacia_vec3 bounds_max;
-} acacia_nav_mesh_stats_ffi;
-
-typedef struct acacia_ffi_session_status {
+struct acacia_ffi_session_status {
     uint8_t role;
     uint8_t state;
     uint8_t _pad0_0;
@@ -509,9 +483,9 @@ typedef struct acacia_ffi_session_status {
     uint64_t generation;
     uint64_t engine_events_dropped;
     uint64_t ffi_events_dropped;
-} acacia_ffi_session_status;
+};
 
-typedef struct acacia_ffi_net_stats {
+struct acacia_ffi_net_stats {
     uint64_t connect_commands;
     uint64_t cancel_connect_commands;
     uint64_t disconnect_commands;
@@ -540,116 +514,47 @@ typedef struct acacia_ffi_net_stats {
     uint64_t typed_decode_errors;
     uint64_t tap_messages_dropped;
     uint64_t tap_bytes_dropped;
-} acacia_ffi_net_stats;
+};
 
-typedef struct acacia_ffi_replication_bridge_lease {
-    uint64_t lease_id;
-    uint64_t peer;
-    int32_t payload_len;
-    uint32_t _reserved;
-} acacia_ffi_replication_bridge_lease;
-
-typedef struct acacia_ffi_replication_bridge_disconnect_lease {
+struct acacia_ffi_replication_bridge_disconnect_lease {
     uint64_t request_id;
     uint64_t peer;
-} acacia_ffi_replication_bridge_disconnect_lease;
+};
 
-typedef struct acacia_particle_emitter {
+struct acacia_particle_emitter {
     acacia_asset_ref_t effect;
     uint64_t seed;
     uint32_t max_particles;
     uint8_t backend;
     uint8_t auto_play;
-} acacia_particle_emitter;
+};
 
-typedef struct acacia_physics_query_ffi {
+struct acacia_physics_query_ffi {
     uint32_t layer_mask;
     uint8_t trigger_mode;
     uint8_t hit_backfaces;
     uint8_t has_ignore;
     uint8_t reserved;
     uint64_t ignore_entity;
-} acacia_physics_query_ffi;
+};
 
-typedef struct acacia_raycast_hit_ffi {
-    acacia_vec3 point;
-    acacia_vec3 normal;
-    float distance;
-    uint64_t entity;
-} acacia_raycast_hit_ffi;
-
-typedef struct acacia_physics_query2_d_ffi {
+struct acacia_physics_query2_d_ffi {
     uint32_t layer_mask;
     uint8_t trigger_mode;
     uint8_t has_ignore;
     uint8_t reserved0;
     uint8_t reserved1;
     uint64_t ignore_entity;
-} acacia_physics_query2_d_ffi;
+};
 
-typedef struct acacia_raycast_hit2_d_ffi {
-    acacia_vec2 point;
-    acacia_vec2 normal;
-    float distance;
-    uint32_t _padding;
-    uint64_t entity;
-} acacia_raycast_hit2_d_ffi;
-
-typedef uint8_t acacia_body_type3_d;
-#define ACACIA_BODY_TYPE3_D_DYNAMIC 0
-#define ACACIA_BODY_TYPE3_D_KINEMATIC 1
-#define ACACIA_BODY_TYPE3_D_STATIC 2
-
-typedef struct acacia_b_vec3 {
-    uint8_t x;
-    uint8_t y;
-    uint8_t z;
-} acacia_b_vec3;
-
-typedef struct acacia_rigidbody3_d {
-    float gravity_scale;
-    float linear_damping;
-    float angular_damping;
-    float mass_override;
-    acacia_b_vec3 freeze_rotation;
-    acacia_b_vec3 freeze_position;
-    acacia_body_type3_d body_type;
-    uint8_t ccd_enabled;
-    uint8_t has_mass_override;
-} acacia_rigidbody3_d;
-
-typedef uint8_t acacia_body_type2_d;
-#define ACACIA_BODY_TYPE2_D_DYNAMIC 0
-#define ACACIA_BODY_TYPE2_D_KINEMATIC 1
-#define ACACIA_BODY_TYPE2_D_STATIC 2
-
-typedef struct acacia_b_vec2 {
-    uint8_t x;
-    uint8_t y;
-} acacia_b_vec2;
-
-typedef struct acacia_rigidbody2_d {
-    float gravity_scale;
-    float linear_damping;
-    float angular_damping;
-    float mass_override;
-    uint32_t world_id;
-    acacia_b_vec2 freeze_position;
-    acacia_body_type2_d body_type;
-    uint8_t freeze_rotation;
-    uint8_t ccd_enabled;
-    uint8_t has_mass_override;
-    uint8_t interpolation;
-} acacia_rigidbody2_d;
-
-typedef struct acacia_tween_completed_ffi {
+struct acacia_tween_completed_ffi {
     uint32_t tween_id_index;
     uint32_t tween_id_generation;
     uint64_t entity;
     uint64_t callback_id;
-} acacia_tween_completed_ffi;
+};
 
-typedef struct acacia_tween_debug_info_ffi {
+struct acacia_tween_debug_info_ffi {
     uint32_t index;
     uint32_t generation;
     uint64_t entity;
@@ -661,43 +566,286 @@ typedef struct acacia_tween_debug_info_ffi {
     float duration;
     float delay;
     float progress;
-} acacia_tween_debug_info_ffi;
+};
 
-typedef struct acacia_entity {
+struct acacia_behavior_yield {
+    uint64_t graph_revision;
+    uint32_t leaf_index;
+    uint32_t region_index;
+    int32_t from_state;
+    uint32_t to_state;
+    int32_t priority;
+    uint8_t kind;
+    uint8_t status;
+    uint8_t leaf_kind;
+    uint8_t just_entered;
+    uint8_t forced;
+    uint8_t reserved0;
+    uint8_t reserved1;
+    uint8_t reserved2;
+};
+
+struct acacia_behavior_state {
+    uint64_t graph_revision;
+    int32_t current_state;
+    int32_t previous_state;
+    uint8_t status;
+    uint8_t reserved0;
+    uint8_t reserved1;
+    uint8_t reserved2;
+    uint8_t reserved3;
+    uint8_t reserved4;
+    uint8_t reserved5;
+    uint8_t reserved6;
+};
+
+struct acacia_camera3_d {
+    float fov;
+    float aspect;
+    float orthographic_size;
+    float near;
+    float far;
+    float clear_color_r;
+    float clear_color_g;
+    float clear_color_b;
+    float clear_color_a;
+    float viewport_x;
+    float viewport_y;
+    float viewport_width;
+    float viewport_height;
+    float exposure_ev100;
+    float exposure_compensation;
+    int32_t priority;
+    uint64_t target_texture;
+    uint32_t culling_mask;
+    uint8_t enabled;
+    acacia_projection_type projection_type;
+    acacia_camera_clear_mode clear_mode;
+    acacia_camera_render_type render_type;
+};
+
+struct acacia_action_event {
+    uint64_t action_id;
+    acacia_action_phase phase;
+    uint8_t value_type;
+    float value_f0;
+    float value_f1;
+    float value_f2;
+    float value_f3;
+    float value_f4;
+    float value_f5;
+    float value_f6;
+    uint64_t custom_type_id;
+    uint64_t custom_schema_hash;
+    uint8_t custom_actuated;
+    int32_t payload_offset;
+    int32_t payload_len;
+    double timestamp;
+    uint64_t frame;
+};
+
+struct acacia_intent_entry {
+    uint64_t action_id;
+    acacia_action_phase phase;
+    uint8_t value_type;
+    float value_f0;
+    float value_f1;
+    float value_f2;
+    float value_f3;
+    float value_f4;
+    float value_f5;
+    float value_f6;
+    uint64_t custom_type_id;
+    uint64_t custom_schema_hash;
+    uint8_t custom_actuated;
+    int32_t payload_offset;
+    int32_t payload_len;
+    double timestamp;
+    uint64_t frame;
+    uint64_t consumed;
+};
+
+struct acacia_control_value {
+    uint8_t value_type;
+    float value_f0;
+    float value_f1;
+    float value_f2;
+    float value_f3;
+    float value_f4;
+    float value_f5;
+    float value_f6;
+    uint64_t custom_type_id;
+    uint64_t custom_schema_hash;
+    uint8_t custom_actuated;
+    int32_t payload_len;
+};
+
+struct acacia_light2_d {
+    int32_t light_type;
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float radius;
+    float falloff;
+    float direction_x;
+    float direction_y;
+    uint8_t enabled;
+};
+
+struct acacia_decal {
+    acacia_asset_ref_t material;
+    int32_t priority;
+    uint32_t layer_mask;
+    uint8_t channels;
+    uint8_t enabled;
+};
+
+struct acacia_ffi_replication_bridge_lease {
+    uint64_t lease_id;
+    uint64_t peer;
+    int32_t payload_len;
+    uint32_t _reserved;
+};
+
+struct acacia_entity {
     uint64_t bits;
-} acacia_entity;
+};
 
-typedef struct acacia_vec2 {
+struct acacia_vec2 {
     float x;
     float y;
-} acacia_vec2;
+};
 
-typedef struct acacia_vec3 {
+struct acacia_collider_props2_d {
+    acacia_vec2 offset;
+    float density;
+    float contact_skin;
+    uint8_t is_trigger;
+};
+
+struct acacia_box_collider2_d {
+    acacia_vec2 half_extents;
+};
+
+struct acacia_edge_collider2_d {
+    acacia_vec2 a;
+    acacia_vec2 b;
+};
+
+struct acacia_raycast_hit2_d_ffi {
+    acacia_vec2 point;
+    acacia_vec2 normal;
+    float distance;
+    uint32_t _padding;
+    uint64_t entity;
+};
+
+struct acacia_vec3 {
     float x;
     float y;
     float z;
-} acacia_vec3;
+};
 
-typedef struct acacia_quat {
+struct acacia_aabb3_d {
+    acacia_vec3 min;
+    acacia_vec3 max;
+};
+
+struct acacia_nearest_result {
+    uint64_t value;
+    acacia_vec3 position;
+    float distance_sq;
+};
+
+struct acacia_collider_props {
+    acacia_vec3 offset;
+    float friction;
+    float restitution;
+    float density;
+    float contact_skin;
+    uint8_t is_trigger;
+    uint8_t friction_combine;
+    uint8_t restitution_combine;
+};
+
+struct acacia_box_collider {
+    acacia_vec3 half_extents;
+};
+
+struct acacia_particle_death_event {
+    acacia_vec3 position;
+    acacia_vec3 velocity;
+    float lifetime;
+};
+
+struct acacia_particle_collision_event {
+    acacia_vec3 position;
+    acacia_vec3 normal;
+    acacia_entity collided_entity;
+};
+
+struct acacia_nav_mesh_hit_ffi {
+    acacia_vec3 position;
+    acacia_vec3 normal;
+    float distance;
+    uint32_t polygon_index;
+    uint32_t area;
+};
+
+struct acacia_off_mesh_link_data_ffi {
+    acacia_vec3 start;
+    acacia_vec3 end;
+    uint8_t bidirectional;
+    uint8_t area;
+    uint8_t _pad0;
+    uint8_t _pad1;
+    float width;
+    uint32_t tag_len;
+};
+
+struct acacia_nav_mesh_stats_ffi {
+    uint64_t estimated_bytes;
+    uint32_t vertex_count;
+    uint32_t polygon_count;
+    uint32_t off_mesh_link_count;
+    uint32_t _padding;
+    acacia_vec3 bounds_min;
+    acacia_vec3 bounds_max;
+};
+
+struct acacia_raycast_hit_ffi {
+    acacia_vec3 point;
+    acacia_vec3 normal;
+    float distance;
+    uint64_t entity;
+};
+
+struct acacia_quat {
     float x;
     float y;
     float z;
     float w;
-} acacia_quat;
+};
 
-typedef struct acacia_transform3_d {
+struct acacia_root_motion_delta {
+    acacia_vec3 translation;
+    acacia_quat rotation;
+};
+
+struct acacia_transform3_d {
     acacia_vec3 position;
     acacia_quat rotation;
     acacia_vec3 scale;
-} acacia_transform3_d;
+};
 
-typedef struct acacia_transform2_d {
+struct acacia_transform2_d {
     acacia_vec2 position;
     float rotation;
     acacia_vec2 scale;
-} acacia_transform2_d;
+};
 
-typedef struct acacia_camera2_d {
+struct acacia_camera2_d {
     float zoom;
     float background_color_r;
     float background_color_g;
@@ -712,19 +860,19 @@ typedef struct acacia_camera2_d {
     int32_t priority;
     uint8_t enabled;
     uint8_t clear_mode;
-} acacia_camera2_d;
+};
 
-typedef struct acacia_component_type_id {
+struct acacia_component_type_id {
     size_t id;
-} acacia_component_type_id;
+};
 
-typedef struct acacia_script_type_id {
+struct acacia_script_type_id {
     uint64_t id;
-} acacia_script_type_id;
+};
 
-typedef struct acacia_g_c_handle {
+struct acacia_g_c_handle {
     uint64_t handle;
-} acacia_g_c_handle;
+};
 
 typedef enum acacia_status_code {
     ACACIA_STATUS_CODE_OK = 0,
@@ -746,12 +894,12 @@ typedef enum acacia_status_code {
     ACACIA_STATUS_CODE_NOT_READY = 16,
 } acacia_status_code;
 
-typedef struct acacia_ffi_color {
+struct acacia_ffi_color {
     float r;
     float g;
     float b;
     float a;
-} acacia_ffi_color;
+};
 
 typedef uint8_t acacia_ffi_render_mode;
 #define ACACIA_FFI_RENDER_MODE_SCREEN_SPACE_OVERLAY 0
@@ -767,8 +915,8 @@ typedef uint8_t acacia_ffi_canvas_screen_match_mode;
 #define ACACIA_FFI_CANVAS_SCREEN_MATCH_MODE_EXPAND 1
 #define ACACIA_FFI_CANVAS_SCREEN_MATCH_MODE_SHRINK 2
 
-typedef struct acacia_ffi_ui_canvas {
-    acacia_[u8; 16] document_id;
+struct acacia_ffi_ui_canvas {
+    uint8_t document_id[16];
     uint8_t render_mode;
     uint8_t scale_mode;
     uint64_t target_window;
@@ -784,25 +932,145 @@ typedef struct acacia_ffi_ui_canvas {
     float world_size_y;
     uint8_t depth_test;
     uint8_t face_camera;
-} acacia_ffi_ui_canvas;
+};
 
-typedef struct acacia_ffi_ui_action_event {
-    uint64_t action_id;
-    uint8_t event_type;
-    float x;
-    float y;
-    float dx;
-    float dy;
-    uint8_t button;
-} acacia_ffi_ui_action_event;
+typedef enum acacia_ui_action_kind {
+    ACACIA_UI_ACTION_KIND_MOUNTED = 0,
+    ACACIA_UI_ACTION_KIND_UNMOUNTED = 1,
+    ACACIA_UI_ACTION_KIND_POINTER_ENTER = 2,
+    ACACIA_UI_ACTION_KIND_POINTER_EXIT = 3,
+    ACACIA_UI_ACTION_KIND_POINTER_MOVE = 4,
+    ACACIA_UI_ACTION_KIND_POINTER_DOWN = 5,
+    ACACIA_UI_ACTION_KIND_POINTER_UP = 6,
+    ACACIA_UI_ACTION_KIND_POINTER_CANCEL = 7,
+    ACACIA_UI_ACTION_KIND_CLICK = 8,
+    ACACIA_UI_ACTION_KIND_TAP = 9,
+    ACACIA_UI_ACTION_KIND_SCROLL = 10,
+    ACACIA_UI_ACTION_KIND_PAN_START = 11,
+    ACACIA_UI_ACTION_KIND_PAN = 12,
+    ACACIA_UI_ACTION_KIND_PAN_END = 13,
+    ACACIA_UI_ACTION_KIND_PAN_CANCEL = 14,
+    ACACIA_UI_ACTION_KIND_PINCH_START = 15,
+    ACACIA_UI_ACTION_KIND_PINCH = 16,
+    ACACIA_UI_ACTION_KIND_PINCH_END = 17,
+    ACACIA_UI_ACTION_KIND_PINCH_CANCEL = 18,
+    ACACIA_UI_ACTION_KIND_FOCUS = 19,
+    ACACIA_UI_ACTION_KIND_BLUR = 20,
+    ACACIA_UI_ACTION_KIND_VALUE_CHANGED = 21,
+    ACACIA_UI_ACTION_KIND_TEXT_CHANGED = 22,
+    ACACIA_UI_ACTION_KIND_SELECTION_CHANGED = 23,
+    ACACIA_UI_ACTION_KIND_SUBMIT = 24,
+    ACACIA_UI_ACTION_KIND_CANCEL = 25,
+    ACACIA_UI_ACTION_KIND_COMMAND = 26,
+    ACACIA_UI_ACTION_KIND_DRAG_START = 27,
+    ACACIA_UI_ACTION_KIND_DRAG = 28,
+    ACACIA_UI_ACTION_KIND_DRAG_ENTER = 29,
+    ACACIA_UI_ACTION_KIND_DRAG_LEAVE = 30,
+    ACACIA_UI_ACTION_KIND_DRAG_END = 31,
+    ACACIA_UI_ACTION_KIND_DRAG_CANCEL = 32,
+    ACACIA_UI_ACTION_KIND_DROP = 33,
+    ACACIA_UI_ACTION_KIND_POPUP_OPENED = 34,
+    ACACIA_UI_ACTION_KIND_POPUP_CLOSED = 35,
+} acacia_ui_action_kind;
 
-typedef struct acacia_video_event {
+struct acacia_ffi_text_renderer {
+    uint8_t font_id[16];
+    float font_size;
+    acacia_ffi_color color;
+    int32_t sorting_order;
+    uint8_t visible;
+    float pixels_per_unit;
+    float max_width;
+};
+
+typedef uint8_t acacia_video_error_category;
+#define ACACIA_VIDEO_ERROR_CATEGORY_NONE 0
+#define ACACIA_VIDEO_ERROR_CATEGORY_SOURCE 1
+#define ACACIA_VIDEO_ERROR_CATEGORY_UNSUPPORTED 2
+#define ACACIA_VIDEO_ERROR_CATEGORY_DECODE 3
+#define ACACIA_VIDEO_ERROR_CATEGORY_EMPTY 4
+#define ACACIA_VIDEO_ERROR_CATEGORY_PRESENTATION 5
+#define ACACIA_VIDEO_ERROR_CATEGORY_CAPACITY 6
+
+typedef uint8_t acacia_video_backend;
+#define ACACIA_VIDEO_BACKEND_UNKNOWN 0
+#define ACACIA_VIDEO_BACKEND_AV1_SOFTWARE 1
+#define ACACIA_VIDEO_BACKEND_VULKAN 2
+#define ACACIA_VIDEO_BACKEND_VIDEO_TOOLBOX 3
+#define ACACIA_VIDEO_BACKEND_WEB_CODECS 4
+
+typedef uint8_t acacia_video_readiness;
+#define ACACIA_VIDEO_READINESS_LOADING 0
+#define ACACIA_VIDEO_READINESS_READY 1
+#define ACACIA_VIDEO_READINESS_FAILED 2
+
+typedef uint8_t acacia_video_playback_state;
+#define ACACIA_VIDEO_PLAYBACK_STATE_STOPPED 0
+#define ACACIA_VIDEO_PLAYBACK_STATE_PLAYING 1
+#define ACACIA_VIDEO_PLAYBACK_STATE_PAUSED 2
+
+typedef uint8_t acacia_video_fit;
+#define ACACIA_VIDEO_FIT_CONTAIN 0
+#define ACACIA_VIDEO_FIT_COVER 1
+#define ACACIA_VIDEO_FIT_STRETCH 2
+#define ACACIA_VIDEO_FIT_NATIVE 3
+
+struct acacia_video_snapshot {
+    uint64_t surface;
+    double position;
+    double duration;
+    float speed;
+    uint32_t width;
+    uint32_t height;
+    uint32_t generation;
+    acacia_video_readiness readiness;
+    acacia_video_playback_state state;
+    uint8_t looping;
+    uint8_t has_audio;
+    uint8_t surface_stable;
+    acacia_video_backend backend;
+    acacia_video_error_category error_category;
+    acacia_video_backend error_backend;
+    uint8_t error_retryable;
+    uint8_t audio_muted;
+    uint8_t audio_enabled;
+    uint8_t audio_priority;
+    float audio_volume;
+    uint32_t audio_bus;
+    acacia_video_fit fit;
+    float align_x;
+    float align_y;
+    uint8_t poster_when_stopped;
+    uint32_t abi_version;
+    uint64_t audio_underrun_frames;
+};
+
+typedef uint8_t acacia_video_event_type;
+#define ACACIA_VIDEO_EVENT_TYPE_STARTED 0
+#define ACACIA_VIDEO_EVENT_TYPE_ENDED 1
+#define ACACIA_VIDEO_EVENT_TYPE_LOOPED 2
+#define ACACIA_VIDEO_EVENT_TYPE_ERROR 3
+#define ACACIA_VIDEO_EVENT_TYPE_SOURCE_LOADING 4
+#define ACACIA_VIDEO_EVENT_TYPE_SOURCE_REPLACED 5
+#define ACACIA_VIDEO_EVENT_TYPE_READY 6
+#define ACACIA_VIDEO_EVENT_TYPE_PAUSED 7
+#define ACACIA_VIDEO_EVENT_TYPE_STOPPED 8
+#define ACACIA_VIDEO_EVENT_TYPE_SEEK_COMPLETED 9
+#define ACACIA_VIDEO_EVENT_TYPE_STALLED 10
+
+struct acacia_video_event {
     uint64_t entity;
-    uint32_t dom_index;
-    uint8_t event_type;
-} acacia_video_event;
+    uint64_t surface;
+    acacia_video_event_type event_type;
+    acacia_video_error_category error_category;
+    acacia_video_backend error_backend;
+    uint8_t error_retryable;
+    uint8_t surface_stable;
+    uint32_t generation;
+    uint32_t abi_version;
+};
 
-typedef struct acacia_window_descriptor {
+struct acacia_window_descriptor {
     const uint8_t* title_ptr;
     int32_t title_len;
     int32_t width;
@@ -817,7 +1085,7 @@ typedef struct acacia_window_descriptor {
     uint8_t vsync;
     uint8_t cursor_visible;
     uint8_t cursor_lock_mode;
-} acacia_window_descriptor;
+};
 
 uint8_t acacia_entity_get_active(acacia_entity entity);
 acacia_status_code acacia_entity_get_active_batch(const acacia_entity* entities, uint8_t* out_values, size_t count);
@@ -866,6 +1134,7 @@ acacia_status_code acacia_application_request_render(void);
 acacia_status_code acacia_application_request_frame(void);
 acacia_status_code acacia_asset_load(const uint8_t* key_ptr, int32_t key_len, uint64_t* out_handle);
 acacia_status_code acacia_asset_load_ref(const uint8_t* asset_id_ptr, uint64_t* out_handle);
+acacia_status_code acacia_asset_resolve_key(const uint8_t* key_ptr, int32_t key_len, uint8_t* out_asset_id_ptr);
 int32_t acacia_asset_type_name_ref(const uint8_t* asset_id_ptr, uint8_t* out_ptr, int32_t out_len);
 int32_t acacia_asset_type_compatible_ref(const uint8_t* asset_id_ptr, const uint8_t* type_name_ptr, int32_t type_name_len);
 int32_t acacia_asset_resident_count(const uint8_t* type_name_ptr, int32_t type_name_len);
@@ -921,6 +1190,10 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_get_diagnostics(acacia_audio_diagnostics* out);
+uint8_t acacia_audio_get_web_autoplay_resumed(void);
+int32_t acacia_audio_poll_notices(acacia_audio_notice* out, int32_t capacity);
+int32_t acacia_audio_event_get_marker_name(uint32_t id, uint32_t marker, uint8_t* out, int32_t capacity);
 float acacia_audio_get_master_volume(void);
 acacia_status_code acacia_audio_set_master_volume(float volume);
 uint8_t acacia_audio_get_paused(void);
@@ -928,15 +1201,15 @@ acacia_status_code acacia_audio_set_paused(uint8_t paused);
 float acacia_audio_get_speed_of_sound(void);
 acacia_status_code acacia_audio_set_speed_of_sound(float speed);
 double acacia_audio_get_dsp_time(void);
-acacia_status_code acacia_audio_voice_stop(uint32_t voice_id, uint32_t fade_ms);
+acacia_status_code acacia_audio_voice_stop(uint32_t voice_id, uint32_t fade_ms, uint8_t shape);
 acacia_status_code acacia_audio_voice_pause(uint32_t voice_id);
 acacia_status_code acacia_audio_voice_resume(uint32_t voice_id);
-acacia_status_code acacia_audio_voice_set_volume(uint32_t voice_id, float volume);
+acacia_status_code acacia_audio_voice_set_volume(uint32_t voice_id, float volume, uint32_t fade_ms, uint8_t shape);
 acacia_status_code acacia_audio_voice_set_pitch(uint32_t voice_id, float pitch);
 float acacia_audio_voice_get_volume(uint32_t voice_id);
 float acacia_audio_voice_get_pitch(uint32_t voice_id);
 uint8_t acacia_audio_voice_is_finished(uint32_t voice_id);
-acacia_status_code acacia_audio_mixer_set_bus_volume(uint32_t bus_id, float volume);
+acacia_status_code acacia_audio_mixer_set_bus_volume(uint32_t bus_id, float volume, uint32_t fade_ms, uint8_t shape);
 float acacia_audio_mixer_get_bus_volume(uint32_t bus_id);
 acacia_status_code acacia_audio_mixer_set_bus_muted(uint32_t bus_id, uint8_t muted);
 uint8_t acacia_audio_mixer_get_bus_muted(uint32_t bus_id);
@@ -950,6 +1223,74 @@ acacia_status_code acacia_audio_source3d_get(acacia_entity entity, acacia_audio_
 acacia_status_code acacia_audio_source3d_set(acacia_entity entity, const acacia_audio_source* data);
 acacia_status_code acacia_audio_source2d_get(acacia_entity entity, acacia_audio_source* out);
 acacia_status_code acacia_audio_source2d_set(acacia_entity entity, const acacia_audio_source* data);
+int32_t acacia_audio_mixer_get_bus_count(void);
+acacia_status_code acacia_audio_mixer_get_bus_at(uint32_t index, uint32_t* out);
+acacia_status_code acacia_audio_mixer_get_bus_info(uint32_t bus_id, acacia_audio_bus_info* out);
+int32_t acacia_audio_mixer_get_bus_path(uint32_t bus_id, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_mixer_find_bus(const uint8_t* path, int32_t len, uint32_t* out);
+acacia_status_code acacia_audio_mixer_get_bus_meter(uint32_t bus_id, acacia_audio_bus_meter* out);
+int32_t acacia_audio_vca_count(void);
+acacia_status_code acacia_audio_vca_find(const uint8_t* name, int32_t len, uint32_t* out);
+int32_t acacia_audio_vca_get_name(uint32_t vca, uint8_t* out, int32_t capacity);
+float acacia_audio_vca_get_volume(uint32_t vca);
+acacia_status_code acacia_audio_vca_set_volume(uint32_t vca, float volume, uint32_t fade_ms, uint8_t shape);
+acacia_status_code acacia_audio_bus_add_effect(uint32_t bus, uint8_t kind, uint32_t* out);
+acacia_status_code acacia_audio_bus_remove_effect(uint32_t bus, uint32_t slot);
+acacia_status_code acacia_audio_bus_set_effect_param(uint32_t bus, uint32_t slot, uint32_t index, float value);
+float acacia_audio_bus_get_effect_param(uint32_t bus, uint32_t slot, uint32_t index);
+acacia_status_code acacia_audio_bus_set_effect_bypass(uint32_t bus, uint32_t slot, uint8_t bypass);
+uint8_t acacia_audio_bus_get_effect_bypass(uint32_t bus, uint32_t slot);
+int32_t acacia_audio_bus_get_effect_count(uint32_t bus);
+int32_t acacia_audio_bus_get_effect_type(uint32_t bus, uint32_t slot);
+acacia_status_code acacia_audio_bus_set_impulse_response(uint32_t bus, uint32_t slot, uint64_t clip_handle);
+int32_t acacia_audio_bus_get_effect_load_state(uint32_t bus, uint32_t slot);
+int32_t acacia_audio_bus_get_effect_error(uint32_t bus, uint32_t slot, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_bus_set_send(uint32_t source, uint32_t target, float level, uint8_t pre_fader);
+float acacia_audio_bus_get_send(uint32_t source, uint32_t target, uint8_t pre_fader);
+acacia_status_code acacia_audio_bus_remove_send(uint32_t source, uint32_t target, uint8_t pre_fader);
+acacia_status_code acacia_audio_bus_set_sidechain(uint32_t bus, uint32_t key, const acacia_audio_sidechain* settings);
+acacia_status_code acacia_audio_bus_clear_sidechain(uint32_t bus);
+acacia_status_code acacia_audio_voice_set_cone(uint32_t voice, const acacia_audio_cone* value);
+acacia_status_code acacia_audio_voice_set_occlusion(uint32_t voice, float occlusion, float obstruction);
+double acacia_audio_clock_get_bpm(void);
+acacia_status_code acacia_audio_clock_set_bpm(double bpm);
+uint16_t acacia_audio_clock_get_signature(void);
+acacia_status_code acacia_audio_clock_set_signature(uint8_t numerator, uint8_t denominator);
+double acacia_audio_clock_get_beat(void);
+uint32_t acacia_audio_clock_get_bar(void);
+acacia_status_code acacia_audio_clock_quantize(uint8_t kind, uint8_t multiple, uint64_t* sample, double* seconds);
+acacia_status_code acacia_audio_event_create(uint64_t asset, uint32_t* out);
+acacia_status_code acacia_audio_event_start(uint32_t id, uint8_t quantization, uint8_t beat_multiple);
+acacia_status_code acacia_audio_event_stop(uint32_t id, uint32_t fade_ms, uint8_t shape);
+acacia_status_code acacia_audio_event_key_off(uint32_t id);
+acacia_status_code acacia_audio_event_pause(uint32_t id);
+acacia_status_code acacia_audio_event_resume(uint32_t id);
+acacia_status_code acacia_audio_event_release(uint32_t id);
+uint8_t acacia_audio_event_is_released(uint32_t id);
+uint8_t acacia_audio_event_get_state(uint32_t id);
+uint8_t acacia_audio_event_get_paused(uint32_t id);
+float acacia_audio_event_get_volume(uint32_t id);
+acacia_status_code acacia_audio_event_set_volume(uint32_t id, float volume);
+float acacia_audio_event_get_pitch(uint32_t id);
+acacia_status_code acacia_audio_event_set_pitch(uint32_t id, float pitch);
+double acacia_audio_event_get_timeline_position(uint32_t id);
+int32_t acacia_audio_event_get_error(uint32_t id, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_event_set_programmer_clip(uint32_t id, uint64_t asset);
+acacia_status_code acacia_audio_event_set_parameter(uint32_t id, const uint8_t* name, int32_t len, float value);
+float acacia_audio_event_get_parameter(uint32_t id, const uint8_t* name, int32_t len);
+acacia_status_code acacia_audio_set_global_parameter(const uint8_t* name, int32_t len, float value);
+float acacia_audio_get_global_parameter(const uint8_t* name, int32_t len);
+acacia_status_code acacia_audio_event_set_parameter_label(uint32_t id, const uint8_t* name, int32_t len, const uint8_t* label, int32_t label_len);
+acacia_status_code acacia_audio_event_set_position2d(uint32_t id, acacia_vec2 position);
+acacia_status_code acacia_audio_event_set_position3d(uint32_t id, acacia_vec3 position);
+acacia_status_code acacia_audio_event_attach(uint32_t id, acacia_entity entity, uint8_t dimension);
+acacia_status_code acacia_audio_snapshot_register(uint64_t asset);
+acacia_status_code acacia_audio_snapshot_activate(const uint8_t* name, int32_t len, uint32_t fade_ms, uint8_t shape);
+acacia_status_code acacia_audio_snapshot_deactivate(const uint8_t* name, int32_t len, uint32_t fade_ms, uint8_t shape);
+uint8_t acacia_audio_snapshot_is_active(const uint8_t* name, int32_t len);
+int32_t acacia_audio_snapshot_get_name(uint64_t asset, uint8_t* out, int32_t capacity);
+float acacia_audio_snapshot_get_fade_in(uint64_t asset);
+float acacia_audio_snapshot_get_fade_out(uint64_t asset);
 acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
 acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
 acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);
@@ -981,6 +1322,7 @@ acacia_status_code acacia_camera2d_get(acacia_entity entity, acacia_camera2_d* o
 acacia_status_code acacia_camera2d_set(acacia_entity entity, const acacia_camera2_d* data);
 acacia_status_code acacia_camera2d_screen_to_world(acacia_entity entity, const acacia_vec2* screen_point, acacia_vec2* out);
 acacia_status_code acacia_camera2d_world_to_screen(acacia_entity entity, const acacia_vec2* world_point, acacia_vec2* out);
+acacia_status_code acacia_camera2d_fit_zoom(acacia_entity entity, const acacia_vec2* world_size, float* out);
 acacia_status_code acacia_character_controller3d_move(acacia_entity entity, float x, float y, float z);
 acacia_status_code acacia_character_controller3d_get_is_grounded(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_character_controller3d_get_ground_normal(acacia_entity entity, acacia_vec3* out);
@@ -1585,6 +1927,10 @@ acacia_status_code acacia_script_set_required_components(acacia_script_type_id t
 acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
 acacia_status_code acacia_render2d_sprite_renderer_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);
+acacia_status_code acacia_render2d_sprite_renderer_set_color(acacia_entity entity, const acacia_ffi_color* color);
+acacia_status_code acacia_render2d_sprite_renderer_get_color(acacia_entity entity, acacia_ffi_color* out_color);
+acacia_status_code acacia_render2d_sprite_renderer_add(acacia_entity entity, const uint8_t* asset_id_ptr);
+acacia_status_code acacia_render2d_sprite_renderer_remove(acacia_entity entity);
 acacia_status_code acacia_terrain_try_sample_height(acacia_entity entity, float world_x, float world_z, float* out_height);
 int32_t acacia_terrain_is_hole(acacia_entity entity, float world_x, float world_z);
 acacia_status_code acacia_terrain_sample_normal(acacia_entity entity, float world_x, float world_z, float* out_nx, float* out_ny, float* out_nz);
@@ -1702,13 +2048,38 @@ acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canv
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
-uint8_t acacia_ui_presentation_is_mounted(acacia_entity canvas_entity);
-acacia_status_code acacia_ui_presentation_set_text(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* value_ptr, int32_t value_len);
-acacia_status_code acacia_ui_presentation_set_style(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint8_t property, const uint8_t* value_ptr, int32_t value_len);
-acacia_status_code acacia_ui_presentation_set_class(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* class_ptr, int32_t class_len, uint8_t enabled);
-int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, acacia_ffi_ui_action_event* out_events, int32_t out_capacity);
-acacia_status_code acacia_ui_presentation_hit_test_window(acacia_entity canvas_entity, float x, float y, uint8_t* out_hit, uint64_t* out_action_id);
-int32_t acacia_video_events_read(acacia_video_event* out_events, int32_t out_capacity);
+int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, uint64_t cursor, uint8_t* out_message, int32_t out_capacity);
+acacia_status_code acacia_ui_presentation_execute(const uint8_t* input, int32_t input_len, uint8_t** out_message, int32_t* out_len);
+void acacia_ui_presentation_result_release(uint8_t* message, int32_t len);
+acacia_status_code acacia_ui_text_renderer_get(acacia_entity entity, acacia_ffi_text_renderer* out_data);
+acacia_status_code acacia_ui_text_renderer_set(acacia_entity entity, const acacia_ffi_text_renderer* data);
+acacia_status_code acacia_ui_text_renderer_add(acacia_entity entity, const acacia_ffi_text_renderer* data, const uint8_t* text, int32_t text_len);
+acacia_status_code acacia_ui_text_renderer_remove(acacia_entity entity);
+int32_t acacia_ui_text_renderer_text_read(acacia_entity entity, uint8_t* out_text, int32_t out_capacity);
+acacia_status_code acacia_ui_text_renderer_text_set(acacia_entity entity, const uint8_t* text, int32_t text_len);
+int32_t acacia_video_events_read(uint32_t abi_version, acacia_video_event* out_events, int32_t out_capacity);
+int32_t acacia_video_event_message(int32_t index, uint8_t* buf, int32_t buf_len);
+uint64_t acacia_video_surface_token(uint64_t entity, const uint8_t* id, int32_t id_len);
+acacia_status_code acacia_video_read_snapshot(uint32_t abi_version, uint64_t surface, acacia_video_snapshot* out_snapshot);
+int32_t acacia_video_snapshot_message(uint8_t* buf, int32_t buf_len);
+acacia_status_code acacia_video_play(uint64_t surface);
+acacia_status_code acacia_video_pause(uint64_t surface);
+acacia_status_code acacia_video_stop(uint64_t surface);
+acacia_status_code acacia_video_seek(uint64_t surface, double seconds);
+acacia_status_code acacia_video_set_looping(uint64_t surface, uint8_t looping);
+acacia_status_code acacia_video_set_speed(uint64_t surface, float speed);
+acacia_status_code acacia_video_set_volume(uint64_t surface, float volume);
+acacia_status_code acacia_video_set_muted(uint64_t surface, uint8_t muted);
+acacia_status_code acacia_video_set_audio_enabled(uint64_t surface, uint8_t enabled);
+acacia_status_code acacia_video_set_audio_bus(uint64_t surface, uint32_t bus);
+acacia_status_code acacia_video_set_audio_priority(uint64_t surface, uint8_t priority);
+acacia_status_code acacia_video_set_fit(uint64_t surface, uint8_t fit);
+acacia_status_code acacia_video_set_alignment(uint64_t surface, float x, float y);
+acacia_status_code acacia_video_set_poster_when_stopped(uint64_t surface, uint8_t poster_when_stopped);
+acacia_status_code acacia_video_set_poster(uint64_t surface, const uint8_t* path, int32_t path_len);
+acacia_status_code acacia_video_set_error_poster(uint64_t surface, const uint8_t* path, int32_t path_len);
+acacia_status_code acacia_video_set_source(uint64_t surface, const uint8_t* src, int32_t src_len);
+acacia_status_code acacia_video_clear_source(uint64_t surface);
 uint64_t acacia_window_primary_id(void);
 uint8_t acacia_window_exists(uint64_t window_id);
 int32_t acacia_windows_count(void);
@@ -1722,6 +2093,7 @@ acacia_status_code acacia_window_set_title_by_id(uint64_t window_id, const uint8
 double acacia_window_get_scale_factor_by_id(uint64_t window_id);
 uint8_t acacia_window_is_focused_by_id(uint64_t window_id);
 uint8_t acacia_window_is_minimized_by_id(uint64_t window_id);
+double acacia_window_get_presentation_wait_seconds_by_id(uint64_t window_id);
 uint8_t acacia_window_is_close_requested_by_id(uint64_t window_id);
 uint8_t acacia_window_is_resized_this_frame_by_id(uint64_t window_id);
 uint8_t acacia_window_get_mode_by_id(uint64_t window_id);

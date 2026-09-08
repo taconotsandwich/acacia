@@ -1,6 +1,40 @@
-
 use super::*;
 use crate::selector::DomAccess;
+use crate::specified::Declaration;
+
+/// Resolve one element of a document shown on an ordinary surface that is laid
+/// out in no viewport: a test that writes no viewport-relative unit and no
+/// media condition does not depend on either.
+fn resolve_style(
+    dom: &dyn DomAccess,
+    node: u32,
+    parent: Option<&ComputedStyle>,
+    stylesheets: &[Stylesheet],
+) -> ComputedStyle {
+    StyleResolver::resolve(
+        dom,
+        node,
+        parent,
+        stylesheets,
+        StyleContext::on(MediaEnvironment::default()),
+    )
+}
+
+/// The same, with every value the cascade refused.
+fn resolve_style_with_diagnostics(
+    dom: &dyn DomAccess,
+    node: u32,
+    parent: Option<&ComputedStyle>,
+    stylesheets: &[Stylesheet],
+) -> (ComputedStyle, Vec<StyleDiagnostic>) {
+    StyleResolver::resolve_with_diagnostics(
+        dom,
+        node,
+        parent,
+        stylesheets,
+        StyleContext::on(MediaEnvironment::default()),
+    )
+}
 
 struct TestDom {
     nodes: Vec<TestDomNode>,
@@ -11,8 +45,8 @@ struct TestDomNode {
     id: Option<String>,
     classes: Vec<String>,
     attributes: Vec<(String, String)>,
-    inline_style: Option<String>,
-    inline_style_properties: Vec<(String, String)>,
+    inline_style: Vec<Declaration>,
+    presentation: Vec<Declaration>,
     pseudo_state: PseudoState,
     checked: bool,
     disabled: bool,
@@ -28,8 +62,8 @@ impl TestDom {
                 id: None,
                 classes: Vec::new(),
                 attributes: Vec::new(),
-                inline_style: None,
-                inline_style_properties: Vec::new(),
+                inline_style: Vec::new(),
+                presentation: Vec::new(),
                 pseudo_state: PseudoState::empty(),
                 checked: false,
                 disabled: false,
@@ -57,14 +91,15 @@ impl TestDom {
     }
 
     fn with_inline_style(mut self, style: &str) -> Self {
-        self.nodes[0].inline_style = Some(style.to_owned());
+        self.nodes[0].inline_style = crate::parser::parse_inline_style(style);
         self
     }
 
-    fn with_inline_style_property(mut self, property: &str, value: &str) -> Self {
-        self.nodes[0]
-            .inline_style_properties
-            .push((property.to_owned(), value.to_owned()));
+    /// Write one longhand the way a runtime style override does.
+    fn with_presentation_property(mut self, property: &str, value: &str) -> Self {
+        let written = crate::specified::presentation_declarations(property, value)
+            .expect("test override must be one the grammar accepts");
+        self.nodes[0].presentation.extend(written);
         self
     }
 
@@ -108,11 +143,16 @@ impl DomAccess for TestDom {
             .find(|(attribute_name, _)| attribute_name == name)
             .map(|(_, value)| value.as_str())
     }
-    fn inline_style(&self, idx: u32) -> Option<&str> {
-        self.nodes[idx as usize].inline_style.as_deref()
+    /// Every attribute a test document carries was written on it, so the two
+    /// answers are the same one. A mounted document is what separates them.
+    fn authored_attribute(&self, idx: u32, name: &str) -> Option<&str> {
+        self.attribute(idx, name)
     }
-    fn inline_style_properties(&self, idx: u32) -> Vec<(String, String)> {
-        self.nodes[idx as usize].inline_style_properties.clone()
+    fn inline_declarations(&self, idx: u32) -> &[Declaration] {
+        &self.nodes[idx as usize].inline_style
+    }
+    fn presentation_declarations(&self, idx: u32) -> &[Declaration] {
+        &self.nodes[idx as usize].presentation
     }
     fn is_checked(&self, idx: u32) -> bool {
         self.nodes[idx as usize].checked
@@ -133,7 +173,7 @@ fn specificity_ordering_id_beats_class_beats_type() {
 
     let dom = TestDom::single("div").with_id("myid").with_class("cls");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert!(
         (style.color.b - 1.0).abs() < 0.01,
         "ID selector should win: color should be blue, got {:?}",
@@ -149,7 +189,7 @@ fn cascade_later_rule_wins() {
         "#;
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("a");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert!(
         (style.color.g - 0.502).abs() < 0.01,
         "Later rule should win: color should be green, got {:?}",
@@ -166,7 +206,7 @@ fn important_overrides_specificity() {
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_id("myid").with_class("cls");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert!(
         (style.color.r - 1.0).abs() < 0.01,
         "!important should override higher specificity: got {:?}",
@@ -182,10 +222,10 @@ fn inherited_properties_from_parent() {
     let sheet = parse_stylesheet(css).unwrap();
 
     let parent_dom = TestDom::single("div").with_class("parent");
-    let parent_style = StyleResolver::resolve(&parent_dom, 0, None, std::slice::from_ref(&sheet));
+    let parent_style = resolve_style(&parent_dom, 0, None, std::slice::from_ref(&sheet));
 
     let child_dom = TestDom::single("span");
-    let child_style = StyleResolver::resolve(
+    let child_style = resolve_style(
         &child_dom,
         0,
         Some(&parent_style),
@@ -210,7 +250,7 @@ fn parses_font_family_fallback_list() {
         "#;
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("text");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert_eq!(style.font_family, "GraphicPixel,monospace");
 }
@@ -220,7 +260,7 @@ fn invalid_css_falls_back_to_initial() {
     let css = ".x { width: banana; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(
         style.width,
         LengthPercentageAuto::Auto,
@@ -233,7 +273,7 @@ fn ua_defaults_apply_when_no_author_rules() {
     // The UA stylesheet sets `body { margin: 8px; }`.
     // With no author rules, a "body" element should get margin 8px.
     let dom = TestDom::single("body");
-    let style = StyleResolver::resolve(&dom, 0, None, &[]);
+    let style = resolve_style(&dom, 0, None, &[]);
     assert_eq!(
         style.margin.top,
         LengthPercentageAuto::Px(8.0),
@@ -247,7 +287,7 @@ fn ua_defaults_apply_when_no_author_rules() {
 fn ua_hides_document_metadata_elements() {
     for tag in ["head", "style", "script", "link", "meta", "title"] {
         let dom = TestDom::single(tag);
-        let style = StyleResolver::resolve(&dom, 0, None, &[]);
+        let style = resolve_style(&dom, 0, None, &[]);
         assert_eq!(
             style.display,
             Display::None,
@@ -264,7 +304,7 @@ fn author_overrides_ua_at_equal_specificity() {
     let css = "body { margin: 0; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("body");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(
         style.margin.top,
         LengthPercentageAuto::Px(0.0),
@@ -283,7 +323,7 @@ fn author_important_overrides_ua_important() {
     let css = "body { margin: 0 !important; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("body");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(
         style.margin.top,
         LengthPercentageAuto::Px(0.0),
@@ -300,7 +340,7 @@ fn inline_style_overrides_author_stylesheet() {
         .with_class("x")
         .with_inline_style("color: blue; width: 32px;");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
 
     assert!(
         (style.color.b - 1.0).abs() < 0.01,
@@ -314,13 +354,66 @@ fn inline_style_overrides_author_stylesheet() {
 fn runtime_inline_style_property_overrides_style_attribute() {
     let dom = TestDom::single("div")
         .with_inline_style("width: 10px; color: red;")
-        .with_inline_style_property("width", "64px");
+        .with_presentation_property("width", "64px");
 
-    let style = StyleResolver::resolve(&dom, 0, None, &[]);
+    let style = resolve_style(&dom, 0, None, &[]);
 
     assert_eq!(style.width, LengthPercentageAuto::Px(64.0));
     assert!(
         (style.color.r - 1.0).abs() < 0.01,
         "other inline style properties should remain active"
     );
+}
+
+#[test]
+fn shorthand_expands_before_the_cascade_so_a_later_longhand_wins() {
+    let sheet = parse_stylesheet(".x { margin: 4px; margin-left: 10px; }").unwrap();
+    let dom = TestDom::single("div").with_class("x");
+
+    let style = resolve_style(&dom, 0, None, &[sheet]);
+
+    assert_eq!(style.margin.left, LengthPercentageAuto::Px(10.0));
+    assert_eq!(style.margin.top, LengthPercentageAuto::Px(4.0));
+}
+
+/// A runtime override is the last word the cascade hears. It outranks an author
+/// rule, an authored inline declaration, and an author declaration marked
+/// `!important` -- otherwise a surface that wrote a value could not say what it
+/// had just been told to say.
+#[test]
+fn a_runtime_override_outranks_author_declarations_important_ones_included() {
+    let sheet =
+        parse_stylesheet(".plain { width: 10px; } .loud { width: 20px !important; }").unwrap();
+
+    let plain = TestDom::single("div")
+        .with_class("plain")
+        .with_inline_style("width: 30px;")
+        .with_presentation_property("width", "64px");
+    assert_eq!(
+        resolve_style(&plain, 0, None, std::slice::from_ref(&sheet)).width,
+        LengthPercentageAuto::Px(64.0)
+    );
+
+    let loud = TestDom::single("div")
+        .with_class("loud")
+        .with_presentation_property("width", "64px");
+    assert_eq!(
+        resolve_style(&loud, 0, None, &[sheet]).width,
+        LengthPercentageAuto::Px(64.0),
+        "an important author declaration does not outrank a runtime override"
+    );
+}
+
+#[test]
+fn runtime_longhand_overrides_a_shorthand_from_the_style_attribute() {
+    // Authors write shorthands; the runtime only ever mutates longhands. The
+    // shorthand is expanded first, so the longhand overrides just its own side.
+    let dom = TestDom::single("div")
+        .with_inline_style("margin: 4px;")
+        .with_presentation_property("margin-left", "10px");
+
+    let style = resolve_style(&dom, 0, None, &[]);
+
+    assert_eq!(style.margin.left, LengthPercentageAuto::Px(10.0));
+    assert_eq!(style.margin.top, LengthPercentageAuto::Px(4.0));
 }

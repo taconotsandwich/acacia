@@ -63,7 +63,7 @@ fn obj_texture_is_compressed_to_atex_through_wrapper() {
         ObjImporter.settings_schema().defaults(),
         acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap(),
     );
-    let result = ObjImporter.execute(&ctx).expect("obj import");
+    let result = ObjImporter.execute(&ctx, &mut ()).expect("obj import");
 
     // The diffuse map is emitted as an ATEX subasset whose fragment selects
     // the baked-data loader rather than retaining the source PNG.

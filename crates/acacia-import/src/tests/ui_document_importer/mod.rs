@@ -1,6 +1,7 @@
 use super::*;
 use acacia_asset::ImportExecuteRequest;
 use acacia_core::AssetId;
+use acacia_ui_core::CompiledUiDocument;
 
 fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
     crate::test_support::execute_request(
@@ -20,27 +21,82 @@ fn temp() -> std::path::PathBuf {
     p
 }
 
-#[test]
-fn passes_through_html_bytes_and_tags_uidocument() {
+/// Import `markup` as `ui.html` and return what the importer produced.
+fn import(markup: &str) -> Result<(CompiledUiDocument, String), String> {
     let asset_dir = temp();
     let cache_dir = temp();
     let source = asset_dir.join("ui.html");
-    let html = b"<html><body><div id=\"root\">hi</div></body></html>";
-    fs::write(&source, html).expect("write source");
+    fs::write(&source, markup).expect("write source");
 
     let ctx = make_ctx(&cache_dir, &source);
-    let result = match UIDocumentImporter.execute(&ctx) {
-        Ok(r) => r,
-        Err(err) => panic!("import failed: {err}"),
-    };
-    let output = &result.outputs[0];
-
-    assert_eq!(output.type_name, "acacia.uicore.uidocument");
-    let cached = fs::read(&output.output_path).expect("read cache");
-    assert_eq!(cached.as_slice(), html);
+    let result = UIDocumentImporter
+        .execute(&ctx, &mut ())
+        .map_err(|err| err.to_string());
+    let imported = result.map(|result| {
+        let output = &result.outputs[0];
+        assert_eq!(output.type_name, "acacia.uicore.compileduidocument");
+        let bytes = fs::read(&output.output_path).expect("read cache");
+        (
+            CompiledUiDocument::from_bytes(&bytes).expect("the import wrote a compiled document"),
+            output.type_name.clone(),
+        )
+    });
 
     let _ = fs::remove_dir_all(&asset_dir);
     let _ = fs::remove_dir_all(&cache_dir);
+    imported
+}
+
+#[test]
+fn writes_the_compiled_document_the_runtime_mounts() {
+    let (document, type_name) = import(
+        "<html><body><div id=\"root\" data-acacia-id=\"root\" style=\"color: red\">hi</div>\
+         <style>.a { width: 8px; }</style></body></html>",
+    )
+    .expect("the document compiles");
+
+    assert_eq!(type_name, "acacia.uicore.compileduidocument");
+    let root = document
+        .element_by_local_id("root")
+        .expect("the authored identity is resolved at import");
+    let element = document
+        .element(root)
+        .expect("the identity names an element");
+    assert_eq!(document.string(element.tag), "div");
+    assert_eq!(
+        element.dom_id.map(|id| document.string(id)),
+        Some("root"),
+        "the id attribute is a typed slot, not an attribute string"
+    );
+    assert_eq!(
+        element.inline_style.len(),
+        1,
+        "the style attribute is parsed at import"
+    );
+    assert_eq!(document.rules().len(), 1);
+    assert_eq!(document.source().line(root), Some(1));
+}
+
+#[test]
+fn an_undeclared_element_fails_the_import_on_its_authored_line() {
+    let error = import("<html><body>\n<div>ok</div>\n<marquee>no</marquee>\n</body></html>")
+        .expect_err("no package declares <marquee>");
+
+    assert!(
+        error.contains("line 3") && error.contains("marquee"),
+        "the diagnostic names the authored line: {error}"
+    );
+}
+
+#[test]
+fn dropped_css_fails_the_import_on_its_authored_line() {
+    let error = import("<html><body>\n<style>\n.a { colour: red; }\n</style>\n</body></html>")
+        .expect_err("a property the engine does not implement is not silently dropped");
+
+    assert!(
+        error.contains("line 3") && error.contains("colour"),
+        "the diagnostic names the authored line: {error}"
+    );
 }
 
 #[test]

@@ -1,9 +1,22 @@
+use std::sync::Arc;
+
+use crate::custom::{CustomDependencies, CustomProperties};
+use crate::dimension::Angle;
 use crate::property::{
-    AlignItems, BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage, BoxShadow,
-    Color, Corners, Cursor, Display, FlexDirection, FlexWrap, GridLine, JustifyContent,
-    LengthPercentage, LengthPercentageAuto, LineHeight, Overflow, PointerEvents, Position, Sides,
-    TextAlign, TrackSize, Transition, Visibility, ZIndex,
+    AlignContent, AlignItems, BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundRepeat,
+    BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent,
+    ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection,
+    FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering, IterationCount,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit,
+    OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection,
+    PointerEvents, Position, ScrollbarVisibility, Sides, TextAlign, TextDecorationLine,
+    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing, TextTransform,
+    TimingFunction, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
+use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
+use crate::transition::TransitionTarget;
+use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComputedStyle {
@@ -16,7 +29,16 @@ pub struct ComputedStyle {
     pub flex_shrink: f32,
     pub flex_basis: LengthPercentageAuto,
     pub flex_wrap: FlexWrap,
-    pub gap: LengthPercentage,
+    pub align_content: AlignContent,
+    /// CSS `row-gap`: the gap between flex lines, or between grid rows.
+    pub row_gap: LengthPercentage,
+    /// CSS `column-gap`: the gap between items within a flex line, or between
+    /// grid columns.
+    pub column_gap: LengthPercentage,
+    /// CSS `order`: where this box sits in its flex or grid container's visual
+    /// order. Layout, paint and hit testing walk that order; the document keeps
+    /// the order the box was authored in.
+    pub order: i32,
 
     pub width: LengthPercentageAuto,
     pub height: LengthPercentageAuto,
@@ -24,6 +46,12 @@ pub struct ComputedStyle {
     pub max_width: LengthPercentageAuto,
     pub min_height: LengthPercentageAuto,
     pub max_height: LengthPercentageAuto,
+    /// CSS `box-sizing`: whether the sizing longhands above name the content
+    /// box or the border box.
+    pub box_sizing: BoxSizing,
+    /// CSS `aspect-ratio`. `None` is `auto`; a value is the width-to-height
+    /// ratio the box keeps when one axis is left to be derived.
+    pub aspect_ratio: Option<f32>,
 
     pub margin: Sides<LengthPercentageAuto>,
     pub padding: Sides<LengthPercentage>,
@@ -39,34 +67,214 @@ pub struct ComputedStyle {
     pub font_family: String,
     pub font_size: f32,
     pub font_weight: u16,
+    pub font_style: FontStyle,
     pub line_height: LineHeight,
+    pub letter_spacing: TextSpacing,
+    pub word_spacing: TextSpacing,
 
     pub text_align: TextAlign,
-    pub overflow: Overflow,
+    pub white_space: WhiteSpace,
+    pub overflow_wrap: OverflowWrap,
+    pub word_break: WordBreak,
+    pub text_overflow: TextOverflow,
+    pub text_decoration_line: TextDecorationLine,
+    pub text_decoration_color: ColorOrCurrent,
+    pub text_decoration_thickness: TextDecorationThickness,
+    pub text_decoration_style: TextDecorationStyle,
+    pub direction: Direction,
+    pub text_transform: TextTransform,
+    /// CSS `overflow-x` and `overflow-y` as authored. What the box actually
+    /// does is [`ComputedStyle::overflow`], which applies the CSS rule that
+    /// pairs the two axes.
+    pub overflow_x: Overflow,
+    pub overflow_y: Overflow,
+    /// CSS `overscroll-behavior-x` and `overscroll-behavior-y`: whether a
+    /// scroll this box has no more room for carries on to the boxes that hold
+    /// it. Not inherited, and read only where a scroll is routed, so a box
+    /// that does not scroll is never asked.
+    pub overscroll_behavior_x: Overscroll,
+    pub overscroll_behavior_y: Overscroll,
+    /// CSS `scrollbar-visibility`: when this box draws a scrollbar for an axis
+    /// it scrolls. Inherited, so one answer at the top of a screen covers
+    /// every list beneath it, and read only where the bars are derived.
+    pub scrollbar_visibility: ScrollbarVisibility,
+    /// CSS `container-type`: what a `@container` rule may ask this box about.
+    /// A box that answers nothing is not a query container, and the queries
+    /// written under it read the nearest box above it that is one.
+    pub container_type: ContainerType,
+    /// CSS `container-name`: the name a `@container` rule may call this box
+    /// by. `None` is `none`; a named box still answers the queries that name
+    /// no container.
+    pub container_name: Option<String>,
+    /// CSS `pointer-events`. Not inherited: the value states what happens to
+    /// this box and to what it contains, and hit testing carries that answer
+    /// down the tree, so a box inside one that lets nothing through is out of
+    /// reach whatever it says for itself.
     pub pointer_events: PointerEvents,
+    /// CSS `user-select`. Inherited, so refusing selection over a panel
+    /// refuses it over everything the panel holds, and the element the pointer
+    /// pressed states the whole answer.
+    pub user_select: UserSelect,
     /// CSS `visibility`. Inherited: a `Hidden` element occupies layout space
     /// but paints nothing and is not hit-testable, while a `Visible` descendant
     /// of a hidden ancestor reveals itself.
     pub visibility: Visibility,
+    /// CSS `cursor`. Inherited, so a shape an element asks for covers what it
+    /// contains, and the element the pointer is over states the whole answer.
     pub cursor: Cursor,
+    /// CSS `touch-action`. Not inherited: a gesture is permitted only where
+    /// this element and every ancestor above it permit it, and routing
+    /// intersects that chain when a gesture starts.
+    pub touch_action: TouchAction,
 
-    pub grid_template_columns: Vec<TrackSize>,
-    pub grid_template_rows: Vec<TrackSize>,
+    pub grid_template_columns: Vec<TrackComponent>,
+    pub grid_template_rows: Vec<TrackComponent>,
+    /// CSS `grid-column` and `grid-row`: where an item sits on each axis. Both
+    /// edges are `auto` initially, which is what leaves an item to automatic
+    /// placement instead of pinning every box into the grid's first cell.
     pub grid_column: GridLine,
     pub grid_row: GridLine,
+    /// CSS `grid-auto-columns` and `grid-auto-rows`: the sizes of the tracks a
+    /// grid creates for items that land outside its template. Never empty — the
+    /// initial is the one-entry list `auto` — and the list cycles when more
+    /// implicit tracks are created than it has entries.
+    pub grid_auto_columns: Vec<TrackSize>,
+    pub grid_auto_rows: Vec<TrackSize>,
+    /// CSS `grid-auto-flow`: the axis automatic placement fills first and
+    /// whether it backfills holes.
+    pub grid_auto_flow: GridAutoFlow,
 
     pub position: Position,
     pub z_index: ZIndex,
     pub inset: Sides<LengthPercentageAuto>,
 
-    pub transition: Vec<Transition>,
-    pub background_image: String,
+    /// CSS `transition-property`: what each transition this element declares
+    /// moves. The list's length is how many transitions there are; empty is
+    /// `none`, and the initial value is the one-entry list `all`.
+    pub transition_property: Vec<TransitionTarget>,
+    /// CSS `transition-duration` and `transition-delay`, in seconds: how long
+    /// each declared movement takes, and how long it waits first. Never empty
+    /// — the initial is the one-entry list `0s` — and both cycle when they are
+    /// shorter than the property list.
+    pub transition_duration: Vec<f32>,
+    pub transition_delay: Vec<f32>,
+    /// CSS `transition-timing-function`: how each declared movement is paced.
+    /// Never empty, and cycled the same way.
+    pub transition_timing_function: Vec<TimingFunction>,
+
+    /// CSS `animation-name`: which `@keyframes` rule each animation this
+    /// element declares runs, with `None` for the `none` keyword. The list's
+    /// length is how many animations there are, and an entry naming nothing
+    /// holds its place in the other seven without running anything - which is
+    /// what the one-entry initial value `none` is.
+    pub animation_name: Vec<Option<String>>,
+    /// CSS `animation-duration` and `animation-delay`, in seconds: how long one
+    /// run of each animation takes, and how long it waits first. Read at the
+    /// index of the `animation-name` entry they belong to, cycling when they
+    /// are shorter.
+    pub animation_duration: Vec<f32>,
+    pub animation_delay: Vec<f32>,
+    /// CSS `animation-iteration-count`, `animation-direction`,
+    /// `animation-fill-mode` and `animation-play-state`, cycled the same way.
+    pub animation_iteration_count: Vec<IterationCount>,
+    pub animation_direction: Vec<PlaybackDirection>,
+    pub animation_fill_mode: Vec<FillMode>,
+    pub animation_play_state: Vec<PlayState>,
+    /// CSS `animation-timing-function`: the pacing each animation gives a key
+    /// that states none of its own.
+    pub animation_timing_function: Vec<TimingFunction>,
+    pub background_image: BackgroundImage,
     pub background_size: BackgroundSize,
     pub background_position: BackgroundPosition,
     pub background_repeat: BackgroundRepeat,
+    /// Which box the background colour and background image paint inside.
+    pub background_clip: BackgroundBox,
+    /// How a replaced element's own image is sized inside its box, and where
+    /// the sized image sits. Meaningless on an element that presents no image
+    /// of its own, exactly as in CSS.
+    pub object_fit: ObjectFit,
+    pub object_position: BackgroundPosition,
+    /// How every image this element paints -- background, replaced content and
+    /// border image alike -- is filtered when it is not drawn at its own pixel
+    /// size.
+    pub image_rendering: ImageRendering,
     pub box_shadow: Vec<BoxShadow>,
     /// CSS `border-image` (nine-slice). `source` empty when unset.
     pub border_image: BorderImage,
+
+    /// What this style's box holds, when the style is a derived box's. An
+    /// element's own style always computes `None`: `content` is a pseudo
+    /// element's property, and a derived box exists exactly while it is not
+    /// `None`.
+    pub content: GeneratedContent,
+    /// CSS `outline-width`, in pixels: how thick the outline is drawn. An
+    /// outline is drawn outside the border box and takes no space, so this is
+    /// the one width in the box model that layout never reads.
+    pub outline_width: f32,
+    /// CSS `outline-color`: what the outline is drawn in, `currentcolor` by
+    /// default so a focus ring follows the text it rings.
+    pub outline_color: ColorOrCurrent,
+    /// CSS `outline-style`: how the outline is drawn, and whether it is.
+    pub outline_style: OutlineStyle,
+    /// CSS `outline-offset`, in pixels: how far outside the border box the
+    /// outline sits. Negative pulls it back over the box's own edge.
+    pub outline_offset: f32,
+
+    /// CSS `transform`: the operations this box's whole subtree is mapped by,
+    /// in the order they were written. A transform never moves a box in the
+    /// layout tree, so nothing here is laid out; the subtree is mapped once it
+    /// has been.
+    pub transform: TransformList,
+
+    /// CSS `transform-origin`: the point this box's transform turns, scales
+    /// and skews about. Percentages are of the box's own border box, so the
+    /// point is only known once the box has been laid out.
+    pub transform_origin: TransformOrigin,
+
+    /// CSS `translate`, `scale` and `rotate`: the three operations
+    /// [`Self::transform`] writes as a list, each as a property of its own.
+    /// They compose ahead of the list, in the order CSS states them.
+    pub translate: Translate,
+    pub scale: Scale,
+    pub rotate: Angle,
+
+    /// CSS `clip-path`: the shape this box and everything inside it is cut to.
+    /// Layout never reads it, so a clipped box takes exactly the room it would
+    /// have taken uncut.
+    pub clip_path: ClipPath,
+
+    /// CSS `mask-image`: the image whose channel says how much of this box and
+    /// everything inside it reaches the screen, empty when it is unmasked.
+    /// Layout never reads it, so a masked box takes exactly the room it would
+    /// have taken unmasked.
+    pub mask_image: String,
+    /// CSS `mask-mode`: which channel of that image is read.
+    pub mask_mode: MaskMode,
+
+    /// CSS `filter`: what this box's drawn subtree is passed through before it
+    /// reaches the screen. Layout never reads it, so a blurred box takes
+    /// exactly the room it would have taken sharp even though its ink spreads
+    /// well outside it.
+    pub filter: FilterList,
+    pub backdrop_filter: FilterList,
+
+    /// The custom properties in scope on this element: what it inherited, with
+    /// the ones it declares itself resolved on top. Its children inherit this
+    /// whole environment, and share the very same one until an element
+    /// declares a custom property of its own.
+    pub custom_properties: Arc<CustomProperties>,
+    /// The custom properties this element's own winning declarations read, and
+    /// the ones it declares. A change to a custom property restyles the
+    /// elements that read it and nothing else.
+    pub custom_dependencies: Arc<CustomDependencies>,
+    /// The document root's computed font size, which every `rem` written under
+    /// it is a multiple of. Inherited whole, so an element resolves `rem`
+    /// without walking up to the root.
+    pub root_font_size: f32,
+    /// The element-dependent units this element's own winning declarations
+    /// were read with. A change to what one of them is worth restyles the
+    /// elements whose values used it and nothing else.
+    pub unit_dependencies: UnitDependencies,
 }
 
 impl Default for ComputedStyle {
@@ -81,7 +289,10 @@ impl Default for ComputedStyle {
             flex_shrink: 1.0,
             flex_basis: LengthPercentageAuto::Auto,
             flex_wrap: FlexWrap::NoWrap,
-            gap: LengthPercentage::Px(0.0),
+            align_content: AlignContent::Stretch,
+            row_gap: LengthPercentage::Px(0.0),
+            column_gap: LengthPercentage::Px(0.0),
+            order: 0,
 
             width: LengthPercentageAuto::Auto,
             height: LengthPercentageAuto::Auto,
@@ -89,6 +300,8 @@ impl Default for ComputedStyle {
             max_width: LengthPercentageAuto::Auto,
             min_height: LengthPercentageAuto::Auto,
             max_height: LengthPercentageAuto::Auto,
+            box_sizing: BoxSizing::ContentBox,
+            aspect_ratio: None,
 
             margin: Sides::all(LengthPercentageAuto::Px(0.0)),
             padding: Sides::all(LengthPercentage::Px(0.0)),
@@ -104,51 +317,116 @@ impl Default for ComputedStyle {
             font_family: String::from("sans-serif"),
             font_size: 16.0,
             font_weight: 400,
+            font_style: FontStyle::Normal,
             line_height: LineHeight::Normal,
+            letter_spacing: TextSpacing::Normal,
+            word_spacing: TextSpacing::Normal,
 
             text_align: TextAlign::Left,
-            overflow: Overflow::Visible,
+            white_space: WhiteSpace::Normal,
+            overflow_wrap: OverflowWrap::Normal,
+            word_break: WordBreak::Normal,
+            text_overflow: TextOverflow::Clip,
+            text_decoration_line: TextDecorationLine::NONE,
+            text_decoration_color: ColorOrCurrent::CurrentColor,
+            text_decoration_thickness: TextDecorationThickness::Auto,
+            text_decoration_style: TextDecorationStyle::Solid,
+            direction: Direction::Auto,
+            text_transform: TextTransform::None,
+            overflow_x: Overflow::Visible,
+            overflow_y: Overflow::Visible,
+            overscroll_behavior_x: Overscroll::Auto,
+            overscroll_behavior_y: Overscroll::Auto,
+            scrollbar_visibility: ScrollbarVisibility::Auto,
+            container_type: ContainerType::Normal,
+            container_name: None,
             pointer_events: PointerEvents::Auto,
+            user_select: UserSelect::Auto,
             visibility: Visibility::Visible,
-            cursor: Cursor::Default,
+            cursor: Cursor::Auto,
+            touch_action: TouchAction::Auto,
 
             grid_template_columns: Vec::new(),
             grid_template_rows: Vec::new(),
-            grid_column: GridLine { start: 1, end: 2 },
-            grid_row: GridLine { start: 1, end: 2 },
+            grid_column: GridLine {
+                start: None,
+                end: None,
+            },
+            grid_row: GridLine {
+                start: None,
+                end: None,
+            },
+            grid_auto_columns: vec![TrackSize::single(TrackBreadth::Auto)],
+            grid_auto_rows: vec![TrackSize::single(TrackBreadth::Auto)],
+            grid_auto_flow: GridAutoFlow::Row,
 
             position: Position::Static,
             z_index: ZIndex::Auto,
             inset: Sides::all(LengthPercentageAuto::Auto),
 
-            transition: Vec::new(),
-            background_image: String::new(),
+            transition_property: vec![TransitionTarget::All],
+            transition_duration: vec![0.0],
+            transition_delay: vec![0.0],
+            transition_timing_function: vec![TimingFunction::Ease],
+            animation_name: vec![None],
+            animation_duration: vec![0.0],
+            animation_delay: vec![0.0],
+            animation_iteration_count: vec![IterationCount::Finite(1.0)],
+            animation_direction: vec![PlaybackDirection::Normal],
+            animation_fill_mode: vec![FillMode::None],
+            animation_play_state: vec![PlayState::Running],
+            animation_timing_function: vec![TimingFunction::Ease],
+            background_image: BackgroundImage::None,
             background_size: BackgroundSize::default(),
             background_position: BackgroundPosition::default(),
             background_repeat: BackgroundRepeat::default(),
+            background_clip: BackgroundBox::default(),
+            object_fit: ObjectFit::default(),
+            object_position: BackgroundPosition::CENTER,
+            image_rendering: ImageRendering::default(),
             box_shadow: Vec::new(),
             border_image: BorderImage::default(),
+
+            content: GeneratedContent::None,
+            outline_width: 0.0,
+            outline_color: ColorOrCurrent::CurrentColor,
+            outline_style: OutlineStyle::None,
+            outline_offset: 0.0,
+            transform: TransformList::NONE,
+            transform_origin: TransformOrigin::default(),
+            translate: Translate::default(),
+            scale: Scale::default(),
+            rotate: Angle::ZERO,
+            clip_path: ClipPath::None,
+            mask_image: String::new(),
+            mask_mode: MaskMode::default(),
+            filter: FilterList::NONE,
+            backdrop_filter: FilterList::NONE,
+            custom_properties: CustomProperties::none(),
+            custom_dependencies: CustomDependencies::none(),
+            root_font_size: INITIAL_FONT_SIZE,
+            unit_dependencies: UnitDependencies::default(),
         }
     }
 }
 
 impl ComputedStyle {
-    /// Initial values with only CSS-inherited properties copied from `parent`.
-    /// Anonymous text nodes use this directly because selectors apply to
-    /// elements, while their text inherits the surrounding element's text and
-    /// interaction values.
+    /// Initial values with only the inheriting longhands copied from `parent`.
+    ///
+    /// Which longhands inherit is stated once, on the registry rows; this is
+    /// the same inheritance the cascade applies to an element. Anonymous text
+    /// nodes use it directly because selectors apply to elements, while their
+    /// text inherits the surrounding element's text and interaction values.
     pub fn inherited_from(parent: &Self) -> Self {
-        Self {
-            color: parent.color,
-            font_family: parent.font_family.clone(),
-            font_size: parent.font_size,
-            font_weight: parent.font_weight,
-            line_height: parent.line_height,
-            text_align: parent.text_align,
-            cursor: parent.cursor,
-            pointer_events: parent.pointer_events,
-            visibility: parent.visibility,
-            ..Self::default()
-        }
+        crate::property::registry::inherited_from(parent)
+    }
+
+    /// What this box does with the content that overflows it, on both axes.
+    ///
+    /// The authored axes pair up before anything reads them, so clipping,
+    /// scroll extents, wheel routing and hit testing all derive from this one
+    /// answer rather than from the two fields separately.
+    pub fn overflow(&self) -> OverflowAxes {
+        OverflowAxes::used(self.overflow_x, self.overflow_y)
     }
 }

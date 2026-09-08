@@ -1,15 +1,12 @@
 //! `.html` importer.
 //!
-//! Source format: a UTF-8 HTML document consumed at runtime by
-//! `acacia_ui::document_loader::UIDocumentLoader`, which parses the markup
-//! with `html5ever` and extracts inline `<style>` stylesheets and external
-//! `<link rel="stylesheet">` hrefs.
-//!
-//! Pre-processing the HTML+CSS at import time would force this crate to
-//! depend on `acacia-ui` (which already depends on `acacia-loader`), so we
-//! keep the importer dumb: copy the source bytes through to the cache and
-//! tag the catalog entry with the `UIDocument` `type_name` so the runtime
-//! catalog routes the file to the right loader.
+//! Source format: a UTF-8 HTML document with its inline `<style>` blocks and
+//! `<link rel="stylesheet">` references. The import compiles it against the
+//! authoring manifest this build selected and writes the compiled document:
+//! interned strings, resolved identities, parsed declarations, and the engine
+//! packages the document needs. The runtime reads exactly those bytes, so a
+//! document that fails to compile never reaches a screen, and every problem is
+//! reported here against the line the author wrote.
 
 use std::fs;
 use std::path::Path;
@@ -17,6 +14,10 @@ use std::path::Path;
 use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
+use acacia_ui_compiler::compile_ui_document;
+use acacia_ui_core::CompiledUiDocument;
+
+use crate::ui_authoring::ui_authoring_manifest;
 
 pub const UI_DOCUMENT_IMPORTER_V1: &str = "v1";
 
@@ -46,19 +47,32 @@ impl Importer for UIDocumentImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(ctx.source_path());
+        let markup = fs::read_to_string(source).map_err(|error| {
+            AssetRegistryError::Import(format!("{}: {error}", source.display()))
+        })?;
+        let manifest = ui_authoring_manifest().map_err(|error| {
+            AssetRegistryError::Import(format!("the authoring manifest does not assemble: {error}"))
+        })?;
+        let document: CompiledUiDocument =
+            compile_ui_document(&source.to_string_lossy(), &markup, &manifest)
+                .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
 
         let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::copy(source, &output_path)?;
+        fs::write(&output_path, document.to_bytes())?;
 
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "acacia.uicore.uidocument",
+            "acacia.uicore.compileduidocument",
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()

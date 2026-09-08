@@ -81,8 +81,9 @@ fn verify_options_reject_multiple_tiers() {
 fn compact_tier_catalog_lists_metadata_without_expanding_steps() {
     let catalog = format_tier_catalog();
 
-    assert_eq!(catalog.lines().count(), 27);
+    assert_eq!(catalog.lines().count(), 28);
     assert!(catalog.contains("fast"));
+    assert!(catalog.contains("packed-player"));
     assert!(catalog.contains("gpu-software"));
     assert!(catalog.contains("windows"));
     assert!(catalog
@@ -405,7 +406,9 @@ fn summary_splits_executed_cached_and_unavailable_steps() {
 
     let output = format_summary(&summary);
 
-    assert!(output.starts_with("check all passed"));
+    assert!(output.starts_with(
+        "check all completed with 1 unavailable step not run"
+    ));
     assert!(
         output.contains("2 of 4 steps executed and passed, 1 cached, 1 unavailable\n"),
         "unexpected summary: {output}"
@@ -447,7 +450,9 @@ fn tolerated_unavailable_summary_names_the_step_id_that_did_not_run() {
     assert!(summary.passed());
     let output = format_summary(&summary);
     assert!(
-        output.contains(&format!("unavailable steps not run:\n  {skipped_id}\n")),
+        output.contains(&format!(
+            "unavailable steps not run:\n  {skipped_id}: not on this host\n"
+        )),
         "unexpected summary: {output}"
     );
     assert_eq!(summary.to_json()["unavailableStepIds"][0], skipped_id);

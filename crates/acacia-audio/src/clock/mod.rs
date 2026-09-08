@@ -1,3 +1,7 @@
+pub mod beat_clock;
 pub mod dsp_clock;
+pub mod scheduling;
 
+pub use beat_clock::{BeatClock, TempoMap, TempoSegment};
 pub use dsp_clock::DspClock;
+pub use scheduling::{BeatNotice, BeatTracker, Quantization};

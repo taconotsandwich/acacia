@@ -417,3 +417,9 @@ id = 64
 name = "NavMeshObstacle2D"
 csharp_type = "global::Acacia.Engine.Navigation2D.NavMeshObstacle2D"
 rust_probe = "world.get_component::<acacia_navigation2d::NavMeshObstacle2D>(entity).is_some()"
+
+[[managed_components]]
+id = 65
+name = "TextRenderer"
+csharp_type = "global::Acacia.Engine.TextRenderer"
+rust_probe = "world.get_component::<acacia_ui::TextRenderer>(entity).is_some()"

@@ -4,7 +4,8 @@
 use acacia_audio::ffi::{
     acacia_audio_source2d_add, acacia_audio_source2d_get, acacia_audio_source2d_play,
     acacia_audio_source2d_set, acacia_audio_source2d_stop_all, acacia_audio_source3d_add,
-    acacia_audio_source3d_get, acacia_audio_source3d_play, acacia_audio_source3d_set,
+    acacia_audio_source3d_get, acacia_audio_source3d_pause_all, acacia_audio_source3d_play,
+    acacia_audio_source3d_resume_all, acacia_audio_source3d_set, acacia_audio_source3d_stop_all,
 };
 use acacia_audio::{
     AttenuationModel, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceDomain,
@@ -19,7 +20,9 @@ use acacia_scripting_core::script_commands::{
 use acacia_scripting_core::{FfiAudioSource, StatusCode};
 use glam::{Vec2, Vec3};
 
-use super::support::{make_audio_handle, reset_dispatch_state, source_world};
+use super::support::{
+    make_audio_handle, reset_dispatch_state, source_world, source_world_with_queue_capacity,
+};
 
 fn ffi_source_data() -> FfiAudioSource {
     FfiAudioSource {
@@ -32,6 +35,12 @@ fn ffi_source_data() -> FfiAudioSource {
         falloff_model: 2,
         loop_enabled: 1,
         is_playing: 0,
+        cone_enabled: 0,
+        cone_inner_angle: 360.0,
+        cone_outer_angle: 360.0,
+        cone_outer_gain: 1.0,
+        occlusion: 0.0,
+        obstruction: 0.0,
     }
 }
 
@@ -46,6 +55,12 @@ fn blank_source_data() -> FfiAudioSource {
         falloff_model: 0,
         loop_enabled: 0,
         is_playing: 0,
+        cone_enabled: 0,
+        cone_inner_angle: 360.0,
+        cone_outer_angle: 360.0,
+        cone_outer_gain: 1.0,
+        occlusion: 0.0,
+        obstruction: 0.0,
     }
 }
 
@@ -239,19 +254,12 @@ fn source3d_play_tracks_domain_and_world_position() {
 
     let command = rx.try_recv().unwrap();
     match command {
-        AudioCommand::PlayVoice {
-            volume,
-            pitch,
-            pan,
-            looping,
-            spatial,
-            ..
-        } => {
-            assert_eq!(volume, 0.35);
-            assert_eq!(pitch, 1.25);
-            assert_eq!(pan, 0.4);
-            assert!(looping);
-            let spatial = spatial.unwrap();
+        AudioCommand::PlayVoice { start, .. } => {
+            assert_eq!(start.volume, 0.35);
+            assert_eq!(start.pitch, 1.25);
+            assert_eq!(start.pan, 0.4);
+            assert!(start.looping);
+            let spatial = start.spatial.unwrap();
             assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0));
             assert_eq!(spatial.min_distance, 3.0);
             assert_eq!(spatial.max_distance, 42.0);
@@ -316,17 +324,11 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
 
     let command = rx.try_recv().unwrap();
     match command {
-        AudioCommand::PlayVoice {
-            volume,
-            pitch,
-            pan,
-            spatial,
-            ..
-        } => {
-            assert_eq!(volume, 0.45);
-            assert_eq!(pitch, 0.9);
-            assert_eq!(pan, -0.2);
-            let spatial = spatial.unwrap();
+        AudioCommand::PlayVoice { start, .. } => {
+            assert_eq!(start.volume, 0.45);
+            assert_eq!(start.pitch, 0.9);
+            assert_eq!(start.pan, -0.2);
+            let spatial = start.spatial.unwrap();
             assert_eq!(spatial.position, Vec3::new(5.0, 6.0, 0.0));
             assert_eq!(spatial.min_distance, 2.0);
             assert_eq!(spatial.max_distance, 24.0);
@@ -410,6 +412,120 @@ fn source_stop_all_only_clears_matching_domain() {
     assert!(!state
         .tracked_audio_sources
         .contains_key(&key(e, AudioSourceDomain::Source2D)));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn source_bulk_pause_and_resume_retries_skip_completed_voices() {
+    let (mut world, rx) = source_world_with_queue_capacity(1);
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let e = acacia_core::Entity::from(entity);
+    world.add_component(e, AudioSource3D::default());
+    let handle = make_audio_handle();
+    let mut first = 0;
+    let mut second = 0;
+    assert_eq!(
+        unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut first) },
+        StatusCode::Ok
+    );
+    rx.try_recv().expect("drain the first play command");
+    assert_eq!(
+        unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut second) },
+        StatusCode::Ok
+    );
+    rx.try_recv().expect("drain the second play command");
+
+    assert_eq!(
+        acacia_audio_source3d_pause_all(entity),
+        StatusCode::PoolFull
+    );
+    assert!(matches!(
+        rx.try_recv(),
+        Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == VoiceId(first)
+    ));
+    assert_eq!(acacia_audio_source3d_pause_all(entity), StatusCode::Ok);
+    assert!(matches!(
+        rx.try_recv(),
+        Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == VoiceId(second)
+    ));
+
+    assert_eq!(
+        acacia_audio_source3d_resume_all(entity),
+        StatusCode::PoolFull
+    );
+    assert!(matches!(
+        rx.try_recv(),
+        Ok(AudioCommand::ResumeVoice { voice_id }) if voice_id == VoiceId(first)
+    ));
+    assert_eq!(acacia_audio_source3d_resume_all(entity), StatusCode::Ok);
+    assert!(matches!(
+        rx.try_recv(),
+        Ok(AudioCommand::ResumeVoice { voice_id }) if voice_id == VoiceId(second)
+    ));
+
+    assert_eq!(
+        world
+            .resource::<AudioState>()
+            .diagnostics()
+            .commands_dropped,
+        2
+    );
+    clear_world_ptr();
+}
+
+#[test]
+fn source_stop_all_commits_successful_prefix_before_queue_full_retry() {
+    let (mut world, rx) = source_world_with_queue_capacity(1);
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let e = acacia_core::Entity::from(entity);
+    world.add_component(e, AudioSource3D::default());
+    let handle = make_audio_handle();
+    let mut first = 0;
+    let mut second = 0;
+    assert_eq!(
+        unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut first) },
+        StatusCode::Ok
+    );
+    rx.try_recv().expect("drain the first play command");
+    assert_eq!(
+        unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut second) },
+        StatusCode::Ok
+    );
+    rx.try_recv().expect("drain the second play command");
+
+    assert_eq!(
+        acacia_audio_source3d_stop_all(entity, 0),
+        StatusCode::PoolFull
+    );
+    assert_eq!(
+        world.get_component::<AudioSource3D>(e).unwrap().instances,
+        vec![VoiceId(second)]
+    );
+    assert!(matches!(
+        rx.try_recv(),
+        Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == VoiceId(first)
+    ));
+
+    assert_eq!(acacia_audio_source3d_stop_all(entity, 0), StatusCode::Ok);
+    assert!(world
+        .get_component::<AudioSource3D>(e)
+        .unwrap()
+        .instances
+        .is_empty());
+    assert!(matches!(
+        rx.try_recv(),
+        Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == VoiceId(second)
+    ));
+    assert!(world
+        .resource::<AudioState>()
+        .voice_pool
+        .virtual_voices
+        .is_empty());
 
     clear_world_ptr();
 }

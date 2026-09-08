@@ -10,10 +10,12 @@ use acacia_graph_view::{
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 use acacia_ui::{
-    document_loader::parse_ui_document_with_diagnostics, systems::ui_canvas_sync_system,
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore, UiEvent,
-    UiEventQueue, UiEventType,
+    systems::ui_canvas_sync_system, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas,
+    UiActionKind, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll,
+    UiActionStream, UiDocumentStore, UiPointerButton, UiPointerButtons, UiPointerFacts,
+    UiPointerId, UiPointerType, UiUnitScalar,
 };
+use acacia_ui_style::{CssProperty, LengthPercentageAuto};
 use uuid::Uuid;
 
 use crate::{
@@ -31,7 +33,8 @@ const GROUP: u128 = 8;
 const NOTE: u128 = 9;
 
 #[test]
-fn projection_is_supported_html_with_escaped_content_and_stable_ids() {
+fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
+    assert!(!crate::projection::document().rules().is_empty());
     let asset = fixture_asset();
     let node = GraphViewElementId::Node(GraphViewNodeId::from_uuid(Uuid::from_u128(NODE_A)));
     let mut state = acacia_graph_view::GraphViewState::default();
@@ -59,51 +62,61 @@ fn projection_is_supported_html_with_escaped_content_and_stable_ids() {
     state.set_telemetry(&asset, node, telemetry).unwrap();
 
     let projection = project_graph_view(&asset, &state);
-    let (_, diagnostics) = parse_ui_document_with_diagnostics(projection.markup());
-    assert!(
-        diagnostics.is_empty(),
-        "generated runtime CSS must be fully supported: {diagnostics:#?}"
+    let mut mounted = acacia_ui::MountedUiInstance::new(
+        std::sync::Arc::new(crate::projection::document().clone()),
+        None,
     );
-    assert!(!projection.markup().contains("<script"));
-    assert!(!projection.markup().contains("<img"));
-    assert!(!projection.markup().contains("injected-diagnostic\">"));
-    assert!(projection
-        .markup()
-        .contains("&lt;script id=&quot;injected&quot;&gt;"));
-    assert!(projection.markup().contains("is-selected is-hovered"));
-    assert!(projection
-        .markup()
-        .contains("telemetry-running diagnostic-warning"));
-    assert!(projection.markup().contains("left:42.000px"));
-
-    let document = projection.document();
-    let expected = [
-        format!("graph-node-{}", Uuid::from_u128(NODE_A)),
-        format!("graph-port-{}", Uuid::from_u128(PORT_A)),
-        format!("graph-edge-{}", Uuid::from_u128(EDGE)),
-        format!("graph-variable-{}", Uuid::from_u128(VARIABLE)),
-        format!("graph-group-{}", Uuid::from_u128(GROUP)),
-        format!("graph-note-{}", Uuid::from_u128(NOTE)),
-    ];
-    for stable_id in expected {
-        let index = document
-            .dom
-            .query_selector(&format!("#{stable_id}"))
-            .unwrap_or_else(|| panic!("missing stable DOM id {stable_id}"));
-        assert!(
-            document
-                .dom
-                .node(index)
-                .attribute("data-graph-element-id")
-                .is_some(),
-            "stable graph DOM nodes expose their baked id"
-        );
+    assert!(projection.apply(&mut mounted).unwrap());
+    let identities = projection.identities(&mounted);
+    assert_eq!(identities.len(), 8);
+    for node in &mounted.dom().nodes {
+        assert!(!matches!(node.tag.as_str(), "script" | "img"));
     }
-    assert!(document.dom.query_selector("#injected").is_none());
-    assert!(document
-        .dom
-        .query_selector("#injected-diagnostic")
-        .is_none());
+    let view = mounted.element_handle("elements").unwrap();
+    let item = mounted
+        .collection_item_handle(view, &crate::projection::key(node), "item")
+        .unwrap();
+    let index = mounted.resolve(item).unwrap();
+    assert!(mounted
+        .classes_at(index)
+        .iter()
+        .any(|class| class == "is-selected"));
+    assert!(
+        acacia_ui_style::DomAccess::presentation_declarations(&mounted.view(), index)
+            .iter()
+            .any(|declaration| {
+                declaration.parsed() == Some(&CssProperty::Left(LengthPercentageAuto::Px(42.0)))
+            })
+    );
+    let label = mounted
+        .collection_item_handle(view, &crate::projection::key(node), "label")
+        .unwrap();
+    assert_eq!(
+        acacia_ui::presentation_text(&mounted, label).unwrap(),
+        "Compute <script id=\"injected\">bad</script> & \"x\""
+    );
+    let generation = mounted.generation();
+    let port = GraphViewElementId::Port(acacia_graph_view::GraphViewPortId::from_uuid(
+        Uuid::from_u128(PORT_A),
+    ));
+    let port = mounted
+        .collection_item_handle(view, &crate::projection::key(port), "port")
+        .unwrap();
+    let focused = mounted.resolve(port).unwrap();
+    mounted.focused_node = Some(focused);
+    assert!(
+        !projection.apply(&mut mounted).unwrap(),
+        "an identical frame changes no presentation state"
+    );
+    state.set_pan([25.0, 18.0]).unwrap();
+    let changed = project_graph_view(&asset, &state);
+    assert!(changed.apply(&mut mounted).unwrap());
+    assert_eq!(mounted.generation(), generation);
+    assert_eq!(
+        mounted.collection_item_handle(view, &crate::projection::key(node), "item"),
+        Some(item)
+    );
+    assert_eq!(mounted.focused_node, Some(focused));
 }
 
 #[test]
@@ -116,30 +129,39 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
 
     graph_view_ui_system(&mut world);
     ui_canvas_sync_system(&mut world);
-    let node_dom_index = {
+    graph_view_ui_system(&mut world);
+    let (node_dom_index, source) = {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).expect("generated document is mounted");
-        state
-            .dom
-            .query_selector(&format!("#graph-node-{}", Uuid::from_u128(NODE_A)))
-            .expect("node is visible in mounted DOM")
+        let view = state.element_handle("elements").unwrap();
+        let id = GraphViewElementId::Node(GraphViewNodeId::from_uuid(Uuid::from_u128(NODE_A)));
+        let handle = state
+            .collection_item_handle(view, &crate::projection::key(id), "item")
+            .unwrap();
+        (state.resolve(handle).unwrap(), handle)
     };
-    world.resource_mut::<UiEventQueue>().push(UiEvent {
-        event_type: UiEventType::Click,
-        canvas: entity,
-        dom_index: node_dom_index,
-        position: [1.0, 1.0],
-        delta: [0.0, 0.0],
-        button: 0,
-    });
-    world.resource_mut::<UiEventQueue>().push(UiEvent {
-        event_type: UiEventType::Scroll,
-        canvas: entity,
-        dom_index: node_dom_index,
-        position: [1.0, 1.0],
-        delta: [7.0, -120.0],
-        button: 0,
-    });
+    let stream = world.resource_mut::<UiActionStream>();
+    assert!(stream.push(
+        entity,
+        node_dom_index,
+        source,
+        0,
+        UiActionKind::Click,
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Pointer(pointer_facts())),
+    ));
+    assert!(stream.push(
+        entity,
+        node_dom_index,
+        source,
+        0,
+        UiActionKind::Scroll,
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Scroll(UiActionScroll {
+            delta_x: 7.0,
+            delta_y: -120.0,
+        })),
+    ));
 
     graph_view_ui_system(&mut world);
 
@@ -154,6 +176,68 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
     assert!(graph.state().zoom() > 1.0);
     assert_eq!(graph.state().pan()[0], -7.0);
     assert_eq!(graph.asset().get().unwrap().nodes().len(), 2);
+}
+
+#[test]
+fn stale_input_cannot_select_a_recycled_graph_record() {
+    let mut world = graph_ui_world();
+    let asset = loaded_asset_handle(fixture_asset());
+    let entity = GraphViewUiBundle::new(asset.clone(), overlay_canvas()).spawn(&mut world);
+    graph_view_ui_system(&mut world);
+    ui_canvas_sync_system(&mut world);
+    graph_view_ui_system(&mut world);
+    let (node, old_handle) = {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(entity).unwrap();
+        let view = state.element_handle("variables").unwrap();
+        let records = acacia_ui::presentation_collection(
+            state,
+            acacia_ui::UiCollectionId::from_name("variables"),
+        )
+        .unwrap();
+        let handle = state
+            .collection_item_handle(view, &records[0].key, "item")
+            .unwrap();
+        (state.resolve(handle).unwrap(), handle)
+    };
+    assert!(asset.reload_with(fixture_asset_for_variable(10)));
+    graph_view_ui_system(&mut world);
+    {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(entity).unwrap();
+        assert!(state.resolve(old_handle).is_err());
+        let view = state.element_handle("variables").unwrap();
+        let replacement = GraphViewElementId::Variable(
+            acacia_graph_view::GraphViewVariableId::from_uuid(Uuid::from_u128(10)),
+        );
+        let handle = state
+            .collection_item_handle(view, &crate::projection::key(replacement), "item")
+            .unwrap();
+        assert_eq!(
+            state.resolve(handle).unwrap(),
+            node,
+            "the row storage was recycled for the new graph record"
+        );
+    }
+    assert!(world.resource_mut::<UiActionStream>().push(
+        entity,
+        node,
+        old_handle,
+        0,
+        UiActionKind::Click,
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Pointer(pointer_facts()))
+    ));
+    graph_view_ui_system(&mut world);
+    assert_eq!(
+        world
+            .get_component::<GraphViewer>(entity)
+            .unwrap()
+            .state()
+            .selection()
+            .count(),
+        0
+    );
 }
 
 #[test]
@@ -209,7 +293,7 @@ fn graph_ui_world() -> World {
     world.register_component::<GraphViewUi>("GraphViewUi");
     world.register_component::<UICanvas>("UICanvas");
     world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiEventQueue::new());
+    world.insert_resource(UiActionStream::new());
     world
 }
 
@@ -242,6 +326,10 @@ fn overlay_canvas() -> UICanvas {
 }
 
 fn fixture_asset() -> acacia_graph_view::GraphView {
+    fixture_asset_for_variable(VARIABLE)
+}
+
+fn fixture_asset_for_variable(variable_id: u128) -> acacia_graph_view::GraphView {
     let payload = RawGraphView {
         graph_id: Uuid::from_u128(1).into_bytes(),
         domain: RawGraphViewDescriptor {
@@ -333,7 +421,7 @@ fn fixture_asset() -> acacia_graph_view::GraphView {
             order: None,
         }],
         variables: vec![RawGraphViewVariable {
-            id: Uuid::from_u128(VARIABLE).into_bytes(),
+            id: Uuid::from_u128(variable_id).into_bytes(),
             name: "Speed".to_owned(),
             data_type: RawGraphViewDescriptor {
                 key: "type.float".to_owned(),
@@ -363,4 +451,20 @@ fn fixture_asset() -> acacia_graph_view::GraphView {
     };
     let bytes = acacia_binary::typed_payload::encode(GraphView::TYPE_NAME, &payload);
     decode_graph_view_asset(&bytes).expect("fixture GraphView payload is valid")
+}
+
+/// A left-button click at the canvas origin, the only pointer facts these
+/// projection tests need.
+fn pointer_facts() -> UiPointerFacts {
+    UiPointerFacts {
+        pointer: UiPointerId::new(1),
+        pointer_type: UiPointerType::Mouse,
+        button: UiPointerButton::Primary,
+        buttons: UiPointerButtons::EMPTY,
+        window_x: 1.0,
+        window_y: 1.0,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        pressure: UiUnitScalar::ZERO,
+    }
 }

@@ -1,0 +1,303 @@
+use super::meter::{BusMeter, BusMeterSnapshot};
+use super::topology::GraphLayout;
+use super::RenderLimits;
+use crate::config::db_to_linear;
+use crate::dsp::chain::MAX_BUS_EFFECTS;
+use crate::dsp::{DspEffect, DspEffectKind, DspParam};
+use crate::state::command_sink::CommandSink;
+use crate::{AudioCommand, AudioConfig, AudioError, AudioState, BusId, Fade, VcaId};
+use acacia_ecs::Resource;
+use std::sync::Arc;
+
+#[derive(Clone)]
+pub(crate) struct RenderResources {
+    pub meters: Arc<[Arc<BusMeter>]>,
+    pub limits: RenderLimits,
+    pub sample_rate: u32,
+}
+
+#[derive(Debug, Clone)]
+pub struct EffectControl {
+    pub load_state: EffectLoadState,
+    pub kind: DspEffectKind,
+    pub bypass: bool,
+    pub parameters: &'static [DspParam],
+    pub values: Vec<f32>,
+}
+
+impl EffectControl {
+    fn from_effect(effect: &dyn DspEffect) -> Self {
+        Self {
+            load_state: EffectLoadState::Ready,
+            kind: effect.kind(),
+            bypass: false,
+            parameters: effect.params(),
+            values: (0..effect.params().len())
+                .map(|i| effect.param(i).unwrap_or_default())
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EffectLoadState {
+    Ready,
+    NeedsImpulse,
+    Loading,
+    Failed(String),
+}
+
+#[derive(Debug)]
+pub struct BusInfo {
+    pub id: BusId,
+    pub path: String,
+    pub parent: Option<BusId>,
+    pub vca: Option<VcaId>,
+    pub volume: f32,
+    pub muted: bool,
+    pub paused: bool,
+    pub effects: [Option<EffectControl>; MAX_BUS_EFFECTS],
+    meter: Arc<BusMeter>,
+}
+
+impl BusInfo {
+    pub fn meter(&self) -> BusMeterSnapshot {
+        self.meter.read()
+    }
+}
+
+#[derive(Debug)]
+pub struct VcaInfo {
+    pub id: VcaId,
+    pub name: String,
+    pub volume: f32,
+}
+
+pub struct AudioMixer {
+    #[cfg(feature = "convolution")]
+    pending_impulses: std::collections::BTreeMap<(u32, usize), impulse_response::PendingImpulse>,
+    snapshots: super::snapshots::Snapshots,
+    clock: Arc<crate::DspClock>,
+    buses: Box<[BusInfo]>,
+    vcas: Box<[VcaInfo]>,
+    layout: GraphLayout,
+    sender: CommandSink,
+    resources: RenderResources,
+}
+
+impl Resource for AudioMixer {}
+
+impl AudioMixer {
+    pub(crate) fn reset_graph(
+        config: &AudioConfig,
+        resources: &RenderResources,
+    ) -> Result<Box<super::graph::BusGraph>, AudioError> {
+        let mut config = config.clone();
+        config.sample_rate = resources.sample_rate;
+        let mut graph = super::graph::BusGraph::from_config(&config, &resources.limits)?;
+        if graph.buses.len() != resources.meters.len() {
+            return Err(invalid(
+                "buses",
+                "live topology must match the installed output",
+            ));
+        }
+        for (bus, meter) in graph.buses.iter_mut().zip(resources.meters.iter()) {
+            bus.meter = Arc::clone(meter);
+        }
+        Ok(Box::new(graph))
+    }
+
+    pub fn new(state: &AudioState, config: &AudioConfig) -> Result<Self, AudioError> {
+        let layout = GraphLayout::from_config(config)?;
+        let resources = state.render_resources().unwrap_or_else(|| RenderResources {
+            meters: (0..layout.routes.len())
+                .map(|_| Arc::new(BusMeter::default()))
+                .collect(),
+            limits: RenderLimits::new(config.buffer_size as usize, 2),
+            sample_rate: config.sample_rate,
+        });
+        let buses = layout
+            .routes
+            .iter()
+            .enumerate()
+            .map(|(index, route)| {
+                let (path, volume, effects) = if index == 0 {
+                    ("Master", config.master.volume_db, &config.master.effects)
+                } else {
+                    let bus = &config.buses[index - 1];
+                    (bus.name.as_str(), bus.volume_db, &bus.effects)
+                };
+                BusInfo {
+                    id: route.id,
+                    path: path.into(),
+                    parent: route.parent.map(|p| layout.routes[p as usize].id),
+                    vca: route.vca.map(|vca| VcaId(u32::from(vca))),
+                    volume: db_to_linear(volume),
+                    muted: false,
+                    paused: false,
+                    effects: std::array::from_fn(|slot| {
+                        effects.get(slot).map(|config| {
+                            EffectControl::from_effect(
+                                config
+                                    .build(
+                                        resources.limits.max_frames,
+                                        resources.limits.out_channels,
+                                        resources.sample_rate,
+                                    )
+                                    .as_ref(),
+                            )
+                        })
+                    }),
+                    meter: Arc::clone(&resources.meters[index]),
+                }
+            })
+            .collect();
+        let vcas = config
+            .vcas
+            .iter()
+            .enumerate()
+            .map(|(index, vca)| VcaInfo {
+                id: VcaId(index as u32),
+                name: vca.name.clone(),
+                volume: db_to_linear(vca.volume_db),
+            })
+            .collect();
+        #[allow(unused_mut)]
+        let mut mixer = Self {
+            #[cfg(feature = "convolution")]
+            pending_impulses: Default::default(),
+            snapshots: Default::default(),
+            clock: state.clock_handle(),
+            buses,
+            vcas,
+            layout,
+            sender: state.command_sink(),
+            resources,
+        };
+        #[cfg(feature = "convolution")]
+        mixer.queue_config_impulses(config);
+        Ok(mixer)
+    }
+
+    pub fn buses(&self) -> &[BusInfo] {
+        &self.buses
+    }
+    pub fn sample_rate(&self) -> u32 {
+        self.resources.sample_rate
+    }
+    pub fn vcas(&self) -> &[VcaInfo] {
+        &self.vcas
+    }
+    pub fn bus(&self, id: BusId) -> Option<&BusInfo> {
+        self.layout.index(id).map(|i| &self.buses[i])
+    }
+    pub fn bus_volume(&self, id: BusId) -> Option<f32> {
+        self.bus(id).map(|bus| bus.volume)
+    }
+    pub fn find_bus(&self, path: &str) -> Option<BusId> {
+        self.buses.iter().find(|b| b.path == path).map(|b| b.id)
+    }
+    pub fn find_vca(&self, name: &str) -> Option<VcaId> {
+        self.vcas.iter().find(|v| v.name == name).map(|v| v.id)
+    }
+
+    pub fn vca(&self, id: VcaId) -> Option<&VcaInfo> {
+        self.vcas.get(id.0 as usize)
+    }
+    pub fn vca_volume(&self, id: VcaId) -> Option<f32> {
+        self.vca(id).map(|vca| vca.volume)
+    }
+
+    pub fn bus_meter(&self, id: BusId) -> Option<BusMeterSnapshot> {
+        self.bus(id).map(BusInfo::meter)
+    }
+
+    fn bus_index(&self, bus: BusId) -> Result<usize, AudioError> {
+        self.layout
+            .index(bus)
+            .ok_or_else(|| AudioError::InvalidBus(bus.0.to_string()))
+    }
+
+    pub fn set_bus_volume(
+        &mut self,
+        bus: BusId,
+        volume: f32,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
+        validate_gain(volume)?;
+        validate_fade(fade)?;
+        let index = self.bus_index(bus)?;
+        self.sender
+            .send(AudioCommand::SetBusVolume { bus, volume, fade })?;
+        self.buses[index].volume = volume;
+        Ok(())
+    }
+
+    pub fn set_bus_muted(&mut self, bus: BusId, muted: bool) -> Result<(), AudioError> {
+        let index = self.bus_index(bus)?;
+        self.sender
+            .send(AudioCommand::SetBusMute { bus_id: bus, muted })?;
+        self.buses[index].muted = muted;
+        Ok(())
+    }
+
+    pub fn set_bus_paused(&mut self, bus: BusId, paused: bool) -> Result<(), AudioError> {
+        let index = self.bus_index(bus)?;
+        self.sender.send(AudioCommand::SetBusPause {
+            bus_id: bus,
+            paused,
+        })?;
+        self.buses[index].paused = paused;
+        Ok(())
+    }
+
+    pub fn set_vca_volume(
+        &mut self,
+        vca: VcaId,
+        volume: f32,
+        fade: Fade,
+    ) -> Result<(), AudioError> {
+        validate_gain(volume)?;
+        validate_fade(fade)?;
+        let target = self
+            .vcas
+            .get_mut(vca.0 as usize)
+            .ok_or_else(|| invalid("vca", "unknown VCA"))?;
+        self.sender.send(AudioCommand::SetVcaVolume {
+            vca: vca.0,
+            volume,
+            fade,
+        })?;
+        target.volume = volume;
+        Ok(())
+    }
+}
+
+fn invalid(name: &'static str, reason: &'static str) -> AudioError {
+    AudioError::InvalidParameter { name, reason }
+}
+fn validate_gain(value: f32) -> Result<(), AudioError> {
+    if value.is_finite() && value >= 0.0 {
+        Ok(())
+    } else {
+        Err(invalid("volume", "must be finite and non-negative"))
+    }
+}
+fn validate_fade(fade: Fade) -> Result<(), AudioError> {
+    if fade.seconds.is_finite() && fade.seconds >= 0.0 {
+        Ok(())
+    } else {
+        Err(invalid("fade", "must be finite and non-negative"))
+    }
+}
+
+mod effects;
+mod routing;
+pub use routing::Sidechain;
+mod handles;
+pub use handles::EffectSlot;
+#[cfg(feature = "convolution")]
+mod impulse_response;
+mod snapshots;
+#[cfg(feature = "convolution")]
+pub(crate) use impulse_response::audio_impulse_response_update;

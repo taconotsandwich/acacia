@@ -40,7 +40,8 @@ pub fn ui_document_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&Asset
 }
 
 pub fn is_ui_document_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.uicore.uidocument" || ui_document_source_path(&asset.path).is_some()
+    asset.kind == "acacia.uicore.compileduidocument"
+        || ui_document_source_path(&asset.path).is_some()
 }
 
 pub(super) fn ui_document_source_path(path: &str) -> Option<String> {
@@ -56,9 +57,8 @@ pub fn read_ui_document_outline(
     asset: &AssetEntry,
 ) -> Result<Vec<acacia_editor::ui_document::UiDocumentOutlineRow>, String> {
     let (_source_file, markup) = read_ui_document_source(snapshot, asset)?;
-    let root =
-        acacia_editor::ui_document::parse_ui_document(&markup).map_err(|err| err.to_string())?;
-    Ok(acacia_editor::ui_document::outline_rows(&root))
+    let source = acacia_editor::ui_document::ui_source(&markup);
+    Ok(acacia_editor::ui_document::outline_rows(&source))
 }
 
 pub(super) fn read_ui_document_source(
@@ -84,19 +84,32 @@ pub(super) fn project_source_file(project_path: &str, source: &str) -> Option<Pa
     .find(|candidate| candidate.is_file())
 }
 
+/// The element the inspector edits. Only an element carrying an authoring
+/// identity can be selected: every edit names the element by that id, so an
+/// element without one is shown in the outline but cannot be the target.
 pub(super) fn selected_ui_element<'a>(
     outline: &'a [acacia_editor::ui_document::UiDocumentOutlineRow],
     asset_id: &str,
     requested_asset_id: &str,
     requested_element_id: &str,
 ) -> Option<&'a acacia_editor::ui_document::UiDocumentOutlineRow> {
+    let mut identified = outline.iter().filter(|row| !row.id.is_empty());
     if requested_asset_id == asset_id {
-        if let Some(row) = outline.iter().find(|row| row.id == requested_element_id) {
+        if let Some(row) = identified
+            .clone()
+            .find(|row| row.id == requested_element_id)
+        {
             return Some(row);
         }
     }
-    outline.first()
+    identified.next()
 }
+
+/// What the inspector says when an authored element carries no identity. The
+/// wording carries the attribute name so the row renders as the authoring-ids
+/// prompt rather than a bare error.
+pub(super) const MISSING_AUTHORING_IDS: &str =
+    "An authored element is missing required data-acacia-id.";
 
 pub(super) fn ui_document_header_row(asset: &AssetEntry, collapsed: bool) -> InspectorRow {
     let mut row = blank_inspector_row("ui-section-header");

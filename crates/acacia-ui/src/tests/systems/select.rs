@@ -1,0 +1,307 @@
+mod select_options {
+    use super::*;
+    use crate::{
+        presentation_selected_index, presentation_selected_key, set_presentation_binding,
+        set_presentation_selected_index, set_presentation_selected_key, UiBindingValue,
+        UiSelectionKey,
+    };
+    use acacia_ui_api::{UiBindingId, UiCommandError};
+
+    const PAGE: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+select, button { width: 100px; height: 20px; }
+select > context-menu { display: flex; flex-direction: column; width: 100px; height: 60px; }
+option { width: 100px; height: 20px; }
+option:active { background-color: red; }
+</style></head><body><select id="pick" data-bind-selected-key="pick"><option id="a" value="a">Alpha</option><option id="b" value="b" disabled>Beta</option><option id="c" value="c">Charlie</option></select><button id="after"></button></body></html>"#;
+
+    fn selection(world: &World, canvas: acacia_core::Entity) -> crate::MountedSelection {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        state
+            .selection_at(state.find_authored_node("pick").unwrap())
+            .clone()
+    }
+
+    fn opened(world: &World, canvas: acacia_core::Entity) -> bool {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        state.popups.is_open(
+            controls::select::popup(state.view(), state.find_authored_node("pick").unwrap())
+                .unwrap(),
+        )
+    }
+
+    fn layout_popups(world: &mut World) {
+        ui_popup_state_system(world);
+        settle_documents(world);
+        ui_popup_placement_system(world);
+    }
+
+    #[test]
+    pub(super) fn select_arrows_skip_disabled_options_and_open_navigation_cancels_without_committing(
+    ) {
+        let (mut world, canvas) = navigation_world(PAGE);
+        assert_eq!(
+            selection(&world, canvas).keys,
+            vec![UiSelectionKey::Text("a".into())]
+        );
+        tab_key(&mut world);
+        hold_keys(&mut world, &["ArrowDown"]);
+        assert_eq!(selection(&world, canvas).index, Some(2));
+        assert_eq!(addressed(&world, UiActionKind::SelectionChanged).len(), 1);
+        {
+            let stream = world.resource::<UiActionStream>();
+            let (record, arena) = stream
+                .iter_with_arena()
+                .find(|(record, _)| record.event.kind == UiActionKind::SelectionChanged)
+                .unwrap();
+            let acacia_ui_api::UiActionPayloadData::Selection(selection) =
+                record.event.payload.data().unwrap()
+            else {
+                panic!("selection payload")
+            };
+            assert_eq!(selection.selected_index.get(), Some(2));
+            use acacia_ui_api::AbiType;
+            let start = selection.selected_keys.offset() as usize;
+            let key = acacia_ui_api::UiCollectionKey::abi_read(
+                &arena[start..start + acacia_ui_api::UiCollectionKey::ABI_SIZE as usize],
+            )
+            .unwrap();
+            assert_eq!(
+                &arena[key.text.offset as usize..(key.text.offset + key.text.byte_len) as usize],
+                b"c"
+            );
+        }
+        hold_keys(&mut world, &[]);
+        tap_key(&mut world, &[], "Enter");
+        assert!(opened(&world, canvas));
+        layout_popups(&mut world);
+        tap_key(&mut world, &[], "Home");
+        assert_eq!(selection(&world, canvas).index, Some(2));
+        tap_key(&mut world, &[], "Escape");
+        assert!(!opened(&world, canvas));
+        assert_eq!(selection(&world, canvas).index, Some(2));
+        assert_eq!(
+            focused(&world, canvas),
+            Some(node_index(&world, canvas, "#pick"))
+        );
+        tap_key(&mut world, &[], "Enter");
+        layout_popups(&mut world);
+        tap_key(&mut world, &[], "Home");
+        hold_keys(&mut world, &["Enter"]);
+        assert_eq!(selection(&world, canvas).index, Some(0));
+        assert!(!opened(&world, canvas));
+        assert_eq!(addressed(&world, UiActionKind::SelectionChanged).len(), 1);
+    }
+
+    #[test]
+    fn select_pointer_uses_popup_hit_testing_and_keeps_focus_on_trigger() {
+        let (mut world, canvas) = navigation_world(PAGE);
+        click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0]);
+        assert!(opened(&world, canvas));
+        layout_popups(&mut world);
+        click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 50.0]);
+        assert_eq!(selection(&world, canvas).index, Some(0));
+        assert!(opened(&world, canvas));
+        click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 70.0]);
+        assert_eq!(selection(&world, canvas).index, Some(2));
+        assert!(!opened(&world, canvas));
+        assert_eq!(
+            focused(&world, canvas),
+            Some(node_index(&world, canvas, "#pick"))
+        );
+    }
+
+    #[test]
+    fn select_typed_prefix_searches_option_labels_and_tab_dismisses() {
+        let (mut world, canvas) = navigation_world(PAGE);
+        tab_key(&mut world);
+        type_text(&mut world, PRIMARY_WINDOW_ID, "c");
+        assert_eq!(selection(&world, canvas).index, Some(2));
+        tap_key(&mut world, &[], "Enter");
+        layout_popups(&mut world);
+        type_text(&mut world, PRIMARY_WINDOW_ID, "a");
+        assert_eq!(selection(&world, canvas).index, Some(2));
+        tap_key(&mut world, &[], "Tab");
+        assert!(!opened(&world, canvas));
+        assert_eq!(
+            focused(&world, canvas),
+            Some(node_index(&world, canvas, "#after"))
+        );
+    }
+
+    #[test]
+    pub(super) fn select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys(
+    ) {
+        let (mut world, canvas) = navigation_world(PAGE);
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(canvas).unwrap();
+        let pick = state.element_handle("pick").unwrap();
+        assert_eq!(
+            set_presentation_selected_index(state, pick, Some(2)),
+            Ok(true)
+        );
+        assert_eq!(
+            presentation_selected_key(state, pick),
+            Ok(Some(UiSelectionKey::Text("c".into())))
+        );
+        assert_eq!(
+            set_presentation_selected_key(
+                state,
+                pick,
+                Some(UiSelectionKey::Text("missing".into()))
+            ),
+            Err(UiCommandError::WrongValueKind)
+        );
+        assert_eq!(presentation_selected_index(state, pick), Ok(Some(2)));
+        assert_eq!(
+            set_presentation_binding(
+                state,
+                UiBindingId::from_name("pick"),
+                UiBindingValue::CollectionKey(UiSelectionKey::Text("a".into()))
+            ),
+            Ok(true)
+        );
+        assert_eq!(presentation_selected_index(state, pick), Ok(Some(0)));
+        assert_eq!(
+            set_presentation_binding(
+                state,
+                UiBindingId::from_name("pick"),
+                UiBindingValue::CollectionKey(UiSelectionKey::Text("missing".into()))
+            ),
+            Err(UiCommandError::WrongValueKind)
+        );
+        assert_eq!(presentation_selected_index(state, pick), Ok(Some(0)));
+    }
+
+    #[test]
+    pub(super) fn multiple_select_toggles_independent_keys_and_exposes_option_semantics() {
+        let html = PAGE
+            .replace("<select id=", "<select multiple id=")
+            .replace("data-bind-selected-key=", "data-bind-selected-keys=");
+        let (mut world, canvas) = navigation_world(&html);
+        assert!(selection(&world, canvas).keys.is_empty());
+        click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0]);
+        layout_popups(&mut world);
+        click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 30.0]);
+        click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 70.0]);
+        assert_eq!(selection(&world, canvas).keys.len(), 2);
+        assert!(opened(&world, canvas));
+        ui_semantics_system(&mut world);
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        let pick = state
+            .semantics()
+            .get(state.element_handle("pick").unwrap())
+            .unwrap();
+        assert_eq!(pick.role, crate::UiSemanticRole::ComboBox);
+        assert_eq!(pick.state.expanded, Some(true));
+        assert_eq!(
+            pick.value,
+            crate::UiSemanticValue::Text("Alpha, Charlie".into())
+        );
+        let option = state
+            .semantics()
+            .get(state.element_handle("c").unwrap())
+            .unwrap();
+        assert_eq!(option.role, crate::UiSemanticRole::Option);
+        assert!(option.state.selected);
+        assert!(option.actions.invoke);
+    }
+
+    #[test]
+    pub(super) fn select_label_is_shaped_from_selection_and_trigger_toggles_its_existing_popup() {
+        let (mut world, canvas) = navigation_world(PAGE);
+        let select = node_index(&world, canvas, "#pick");
+        {
+            let store = world.resource::<UiDocumentStore>();
+            assert_eq!(
+                store
+                    .get(canvas)
+                    .unwrap()
+                    .shaped_text_keys
+                    .get(&select)
+                    .unwrap()
+                    .text,
+                "Alpha"
+            );
+        }
+        click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0]);
+        layout_popups(&mut world);
+        click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0]);
+        assert!(!opened(&world, canvas));
+        {
+            let store = world.resource_mut::<UiDocumentStore>();
+            let state = store.get_mut(canvas).unwrap();
+            let handle = state.element_handle("pick").unwrap();
+            set_presentation_selected_index(state, handle, Some(2)).unwrap();
+        }
+        settle_documents(&mut world);
+        let store = world.resource::<UiDocumentStore>();
+        assert_eq!(
+            store
+                .get(canvas)
+                .unwrap()
+                .shaped_text_keys
+                .get(&select)
+                .unwrap()
+                .text,
+            "Charlie"
+        );
+    }
+
+    #[test]
+    fn multiple_select_keyboard_opens_and_toggles_without_losing_other_keys() {
+        let html = PAGE
+            .replace("<select id=", "<select multiple id=")
+            .replace("data-bind-selected-key=", "data-bind-selected-keys=");
+        let (mut world, canvas) = navigation_world(&html);
+        tab_key(&mut world);
+        tap_key(&mut world, &[], "ArrowDown");
+        assert!(opened(&world, canvas));
+        layout_popups(&mut world);
+        tap_key(&mut world, &[], "Space");
+        assert_eq!(
+            selection(&world, canvas).keys,
+            vec![UiSelectionKey::Text("a".into())]
+        );
+        tap_key(&mut world, &[], "ArrowDown");
+        tap_key(&mut world, &[], "Space");
+        assert_eq!(selection(&world, canvas).keys.len(), 2);
+        tap_key(&mut world, &[], "Escape");
+        assert!(!opened(&world, canvas));
+        assert_eq!(selection(&world, canvas).keys.len(), 2);
+    }
+
+    #[test]
+    fn select_semantics_tracks_provisional_option_without_moving_focus() {
+        let (mut world, canvas) = navigation_world(PAGE);
+        tab_key(&mut world);
+        tap_key(&mut world, &[], "Enter");
+        layout_popups(&mut world);
+        tap_key(&mut world, &[], "End");
+        {
+            let store = world.resource::<UiDocumentStore>();
+            let state = store.get(canvas).unwrap();
+            let pick = state.element_handle("pick").unwrap();
+            let option = state.element_handle("c").unwrap();
+            let semantics = state.derive_semantics();
+            assert_eq!(semantics.focus, Some(pick));
+            assert_eq!(semantics.get(pick).unwrap().active_descendant, Some(option));
+            assert!(!semantics.get(option).unwrap().state.selected);
+        }
+        tap_key(&mut world, &[], "Escape");
+        layout_popups(&mut world);
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        let semantics = state.derive_semantics();
+        assert_eq!(
+            semantics
+                .get(state.element_handle("pick").unwrap())
+                .unwrap()
+                .active_descendant,
+            None
+        );
+    }
+}

@@ -1,0 +1,601 @@
+use acacia_binary::typed_payload;
+use acacia_core::{Asset, AssetId};
+use acacia_loader::loader::{AssetLoader, LoadContext};
+use acacia_ui_api::{merge_authoring_fragments, UiAuthoringDigest, UiBindingId};
+use acacia_ui_style::{
+    parse_container_condition, parse_inline_style, parse_media_condition, parse_stylesheet,
+    CssProperty, MediaEnvironment, Viewport,
+};
+use serde::Serialize;
+use std::sync::{Arc, Mutex};
+use tracing::field::Field;
+use tracing::subscriber::{set_default, DefaultGuard};
+use tracing::{Event, Subscriber};
+use tracing_subscriber::layer::{Context, SubscriberExt};
+use tracing_subscriber::Layer;
+
+use crate::dom::DomTree;
+use crate::mounted::compiled::{UiBinding, UiBindingSlot, UiTextSlot};
+use crate::MountedUiInstance;
+use acacia_ui_core::authoring::core_authoring_fragment;
+use acacia_ui_core::compiled::{
+    CompiledAttribute, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
+    CompiledBindingTarget, CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId,
+    CompiledNodeKind, CompiledPackageRequirement, CompiledSource, CompiledStringId,
+    CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
+    CompiledUiDocumentParts,
+};
+use acacia_ui_core::CompiledUiDocumentLoader;
+
+/// The one rule the fixture document carries, as its author wrote it.
+const RULE: &str = ".a { width: 8px; }";
+
+/// A media condition the fixture can put a rule under.
+const CONDITION: &str = "(min-width: 600px)";
+
+/// A container condition the fixture can put a rule under.
+const CONTAINER: &str = "card (min-width: 400px)";
+
+const BODY: CompiledNodeId = CompiledNodeId::new(0);
+const PANEL: CompiledNodeId = CompiledNodeId::new(1);
+const TEXT: CompiledNodeId = CompiledNodeId::new(2);
+
+/// The writer's view of the payload, so a test can write a version the runtime
+/// refuses.
+#[derive(Serialize)]
+struct Payload<'a> {
+    schema_version: u32,
+    document: &'a CompiledUiDocumentParts,
+}
+
+fn digest() -> UiAuthoringDigest {
+    merge_authoring_fragments(&[core_authoring_fragment()])
+        .expect("the core fragment merges")
+        .digest()
+}
+
+/// `<body><div id="panel" class="a b" data-acacia-id="panel" data-action="play"
+/// style="color: red">hi</div></body>`, with one `<style>` rule and one
+/// `<link>`, compiled by hand.
+fn parts() -> CompiledUiDocumentParts {
+    fixture().parts
+}
+
+/// The fixture and the string ids a test needs to refer to it by.
+struct Fixture {
+    parts: CompiledUiDocumentParts,
+    owner: CompiledStringId,
+    extension: CompiledStringId,
+    /// A binding name, interned in the document's own string table.
+    binding: CompiledStringId,
+}
+
+fn fixture() -> Fixture {
+    let mut strings = CompiledStringsBuilder::new();
+    let document = strings.intern("ui/test.html");
+    let body = strings.intern("body");
+    let div = strings.intern("div");
+    let panel = strings.intern("panel");
+    let class_a = strings.intern("a");
+    let class_b = strings.intern("b");
+    let action = strings.intern("data-action");
+    let play = strings.intern("play");
+    let text = strings.intern("hi");
+    let selector = acacia_ui_style::parse_selector_list(".a")
+        .unwrap()
+        .remove(0);
+    let href = strings.intern("ui/theme.css");
+    let owner = strings.intern("acacia-video");
+    let extension = strings.intern("acacia-video.ui");
+    let binding = strings.intern("tone");
+
+    let parts = CompiledUiDocumentParts {
+        nodes: vec![
+            CompiledNode {
+                parent: None,
+                instance: None,
+                kind: CompiledNodeKind::Element(CompiledElement {
+                    tag: body,
+                    dom_id: None,
+                    classes: Vec::new(),
+                    local_id: None,
+                    attributes: Vec::new(),
+                    inline_style: Vec::new(),
+                    children: vec![PANEL],
+                }),
+            },
+            CompiledNode {
+                parent: Some(BODY),
+                instance: None,
+                kind: CompiledNodeKind::Element(CompiledElement {
+                    tag: div,
+                    dom_id: Some(panel),
+                    classes: vec![class_a, class_b],
+                    local_id: Some(panel),
+                    attributes: vec![CompiledAttribute {
+                        name: action,
+                        value: play,
+                    }],
+                    inline_style: declarations("color: red"),
+                    children: vec![TEXT],
+                }),
+            },
+            CompiledNode {
+                parent: Some(PANEL),
+                instance: None,
+                kind: CompiledNodeKind::Text(text),
+            },
+        ],
+        instances: Vec::new(),
+        root: BODY,
+        rules: vec![CompiledStyleRule {
+            selector,
+            order: 0,
+            condition: None,
+            containers: Vec::new(),
+            declarations: rule_declarations(RULE),
+        }],
+        keyframes: Vec::new(),
+        stylesheet_links: vec![href],
+        local_ids: Vec::new(),
+        text_slots: Vec::new(),
+        binding_slots: Vec::new(),
+        bindings: Vec::new(),
+        item_templates: Vec::new(),
+        item_bindings: Vec::new(),
+        collection_fields: Vec::new(),
+        collection_views: Vec::new(),
+        tables: Vec::new(),
+        packages: Vec::new(),
+        package_elements: Vec::new(),
+        manifest_digest: digest(),
+        source: CompiledSource {
+            document,
+            lines: vec![1, 1, 1],
+        },
+        strings: strings.finish(),
+    };
+    Fixture {
+        parts,
+        owner,
+        extension,
+        binding,
+    }
+}
+
+fn declarations(style: &str) -> Vec<CompiledDeclaration> {
+    parse_inline_style(style)
+}
+
+/// The declarations the compiler writes for a rule: the ones the style parser
+/// read out of that rule's source, the places they were written included.
+fn rule_declarations(css: &str) -> Vec<CompiledDeclaration> {
+    let mut stylesheet = parse_stylesheet(css).expect("the fixture parses");
+    stylesheet.rules.remove(0).declarations
+}
+
+fn document(parts: CompiledUiDocumentParts) -> CompiledUiDocument {
+    CompiledUiDocument::new(parts).expect("the parts describe a document")
+}
+
+fn load(bytes: &[u8]) -> Result<CompiledUiDocument, acacia_loader::error::AssetError> {
+    load_as(AssetId::new(), bytes)
+}
+
+fn load_as(
+    id: AssetId,
+    bytes: &[u8],
+) -> Result<CompiledUiDocument, acacia_loader::error::AssetError> {
+    let mut ctx = LoadContext::new(id);
+    CompiledUiDocumentLoader.load(bytes, &mut ctx)
+}
+
+/// Every `ERROR` event written on this thread, with its target, so a
+/// diagnostic is asserted on rather than eyeballed.
+#[derive(Clone, Default)]
+struct ErrorCapture {
+    events: Arc<Mutex<Vec<String>>>,
+}
+
+impl ErrorCapture {
+    fn lines(&self) -> Vec<String> {
+        self.events
+            .lock()
+            .expect("no test panicked holding it")
+            .clone()
+    }
+}
+
+impl<S: Subscriber> Layer<S> for ErrorCapture {
+    fn on_event(&self, event: &Event<'_>, _ctx: Context<'_, S>) {
+        if *event.metadata().level() != tracing::Level::ERROR {
+            return;
+        }
+        struct Visit(String);
+        impl tracing::field::Visit for Visit {
+            fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+                use std::fmt::Write as _;
+                let _ = write!(self.0, "{}={:?} ", field.name(), value);
+            }
+        }
+        let mut visit = Visit(String::new());
+        event.record(&mut visit);
+        let line = format!("{} {}", event.metadata().target(), visit.0);
+        self.events
+            .lock()
+            .expect("no test panicked holding it")
+            .push(line);
+    }
+}
+
+/// Captures errors for as long as the returned guard lives. The default is
+/// per-thread, so tests running beside this one are unaffected.
+fn capture_errors() -> (ErrorCapture, DefaultGuard) {
+    let capture = ErrorCapture::default();
+    let subscriber = tracing_subscriber::registry().with(capture.clone());
+    let guard = set_default(subscriber);
+    (capture, guard)
+}
+
+#[test]
+fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
+    let compiled = document(parts());
+    let projected = mount(&compiled);
+
+    assert_eq!(projected.dom.node(0).tag, "body");
+    let panel = projected.dom.node(1);
+    assert_eq!(panel.tag, "div");
+    assert_eq!(panel.id.as_deref(), Some("panel"));
+    assert_eq!(panel.classes, vec!["a".to_owned(), "b".to_owned()]);
+    assert_eq!(panel.local_id.as_deref(), Some("panel"));
+    assert_eq!(panel.attribute("data-action"), Some("play"));
+    // The structural attributes are the typed slots above, not attributes a
+    // consumer has to split or reparse.
+    assert_eq!(panel.attribute("class"), None);
+    assert_eq!(panel.attribute("style"), None);
+    assert_eq!(panel.attributes.len(), 1);
+    assert_eq!(projected.dom.node(2).text(), Some("hi"));
+    assert_eq!(projected.dom.nodes[1].children, vec![2]);
+    assert_eq!(projected.dom.nodes[2].parent, Some(1));
+}
+
+#[test]
+fn inline_declarations_reach_the_cascade_without_being_reparsed() {
+    let compiled = document(parts());
+    let projected = mount(&compiled);
+
+    let inline = &projected.dom.nodes[1].inline_style;
+    assert_eq!(inline.len(), 1);
+    assert!(matches!(inline[0].parsed(), Some(CssProperty::Color(_))));
+}
+
+#[test]
+fn compiled_rules_rebuild_the_stylesheet_the_author_wrote() {
+    let compiled = document(parts());
+    let projected = mount(&compiled);
+
+    let expected = parse_stylesheet(RULE).expect("the fixture parses");
+    assert_eq!(projected.stylesheets, vec![expected]);
+    assert_eq!(
+        projected.document.stylesheet_links().collect::<Vec<_>>(),
+        vec!["ui/theme.css"]
+    );
+}
+
+#[test]
+fn a_compiled_rule_is_rebuilt_under_the_condition_it_was_written_in() {
+    let fixture = fixture();
+    let mut parts = fixture.parts;
+    parts.rules[0].condition = Some(parse_media_condition(CONDITION).unwrap());
+    let projected = mount(&document(parts));
+
+    let rule = &projected.stylesheets[0].rules[0];
+    assert!(rule.applies_in(MediaEnvironment {
+        viewport: Viewport {
+            width: 800.0,
+            height: 600.0,
+        },
+        ..Default::default()
+    }));
+    assert!(
+        !rule.applies_in(MediaEnvironment::default()),
+        "the rule is written for one surface, not for every surface"
+    );
+}
+
+#[test]
+fn a_compiled_rule_is_rebuilt_under_the_container_it_was_written_in() {
+    let fixture = fixture();
+    let mut parts = fixture.parts;
+    parts.rules[0].containers = vec![parse_container_condition(CONTAINER).unwrap()];
+    let projected = mount(&document(parts));
+
+    let rule = &projected.stylesheets[0].rules[0];
+    assert_eq!(
+        rule.containers
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>(),
+        [CONTAINER],
+        "a stored container condition comes back asking what it was written with"
+    );
+}
+
+#[test]
+fn a_document_carries_the_packages_a_runtime_must_have_registered() {
+    let fixture = fixture();
+    let mut parts = fixture.parts;
+    parts.packages = vec![CompiledPackageRequirement {
+        owner: fixture.owner,
+        schema_version: 3,
+        runtime_extension: Some(fixture.extension),
+    }];
+
+    let projected = mount(&document(parts));
+    let compiled = projected.document();
+    let package = &compiled.packages()[0];
+    assert_eq!(compiled.string(package.owner), "acacia-video");
+    assert_eq!(package.schema_version, 3);
+    assert_eq!(
+        package.runtime_extension.map(|id| compiled.string(id)),
+        Some("acacia-video.ui")
+    );
+}
+
+#[test]
+fn the_loader_reads_the_bytes_an_import_wrote() {
+    let compiled = document(parts());
+    let loaded = load(&compiled.to_bytes()).expect("compiled bytes load");
+
+    assert_eq!(loaded.nodes().len(), 3);
+    assert_eq!(
+        loaded
+            .element(PANEL)
+            .and_then(|element| element.dom_id)
+            .map(|id| loaded.string(id)),
+        Some("panel")
+    );
+    assert_eq!(CompiledUiDocumentLoader.extensions(), &["html"]);
+}
+
+#[test]
+fn bytes_from_another_schema_version_do_not_load() {
+    let parts = parts();
+    let bytes = typed_payload::encode(
+        CompiledUiDocument::TYPE_NAME,
+        &Payload {
+            schema_version: acacia_ui_core::compiled::COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1,
+            document: &parts,
+        },
+    );
+
+    let Err(error) = load(&bytes) else {
+        panic!("a document from another schema version is refused");
+    };
+    assert!(
+        error.to_string().contains("schema version"),
+        "the refusal names the schema version: {error}"
+    );
+}
+
+/// Bytes that will not read are the end of the road for the canvas that asked
+/// for them: it never mounts, and a canvas that never mounts draws nothing.
+/// Nothing further down has anything to report, so the refusal has to be
+/// written here, where the reason is known.
+#[test]
+fn bytes_that_will_not_read_are_reported_with_the_reason_the_caller_gets() {
+    let id = AssetId::new();
+    let (errors, _guard) = capture_errors();
+
+    let Err(error) = load_as(id, b"<html><body><div>hi</div></body></html>") else {
+        panic!("the runtime reads compiled bytes, not markup");
+    };
+
+    let lines = errors.lines();
+    assert_eq!(lines.len(), 1, "the refusal is written once: {lines:?}");
+    let line = &lines[0];
+    assert!(
+        line.starts_with("acacia_ui::document"),
+        "the line is filed under the documents it is about: {line}"
+    );
+    assert!(
+        line.contains(&id.to_string()),
+        "the line names which document: {line}"
+    );
+    let acacia_loader::error::AssetError::Deserialize(reason) = &error else {
+        panic!("unreadable bytes are a deserialize failure, not {error}");
+    };
+    assert!(
+        line.contains(reason.as_str()),
+        "the line carries the same reason the caller was handed ({reason}): {line}"
+    );
+}
+
+/// The line above is a diagnostic, not a trace: a document that reads is not
+/// worth a word, so a log with one in it names a document that is actually
+/// broken.
+#[test]
+fn bytes_an_import_wrote_are_read_without_a_word() {
+    let bytes = document(parts()).to_bytes();
+    let (errors, _guard) = capture_errors();
+
+    load(&bytes).expect("the bytes an import wrote are a document");
+
+    assert!(errors.lines().is_empty(), "{:?}", errors.lines());
+}
+
+#[test]
+fn authored_markup_is_not_a_document() {
+    let Err(error) = load(b"<html><body><div>hi</div></body></html>") else {
+        panic!("the runtime reads compiled bytes, not markup");
+    };
+    assert!(!error.to_string().is_empty());
+}
+
+/// The compiled table is document order, and the projection is that table: a
+/// node keeps its index, so a slot the compiler wrote still names the element
+/// and the run it was written for.
+#[test]
+fn the_projection_keeps_node_indices_and_the_text_slots_that_name_them() {
+    let mut parts = parts();
+    parts.text_slots = vec![CompiledTextSlot {
+        element: PANEL,
+        text: Some(TEXT),
+    }];
+    let projected = mount(&document(parts));
+
+    assert_eq!(projected.dom.nodes.len(), 3);
+    assert_eq!(projected.dom.nodes[BODY.index() as usize].tag, "body");
+    assert_eq!(
+        projected.dom.nodes[PANEL.index() as usize].id.as_deref(),
+        Some("panel")
+    );
+    assert_eq!(
+        projected.dom.nodes[TEXT.index() as usize].text(),
+        Some("hi")
+    );
+
+    let slot = UiTextSlot {
+        element: PANEL.index(),
+        text: Some(TEXT.index()),
+    };
+    assert_eq!(projected.text_slots, vec![slot]);
+    assert_eq!(projected.text_slot(PANEL.index()), Some(slot));
+    assert_eq!(
+        projected.text_slot(BODY.index()),
+        None,
+        "an element the compiler wrote no slot for has none here either"
+    );
+}
+
+/// A binding reaches the element it drives the same way: the slot table is
+/// carried over as it was compiled, and each binding names the node the
+/// projection put the compiled element at.
+#[test]
+fn the_projection_carries_the_binding_slots_and_what_they_drive() {
+    let fixture = fixture();
+    let mut parts = fixture.parts;
+    parts.binding_slots = vec![CompiledBindingSlot {
+        id: UiBindingId::from_name("tone"),
+        name: fixture.binding,
+        kind: CompiledBindingKind::Text,
+    }];
+    parts.bindings = vec![CompiledBinding {
+        element: PANEL,
+        target: CompiledBindingTarget::Class,
+        slot: 0,
+    }];
+    let projected = mount(&document(parts));
+
+    let slot = UiBindingSlot {
+        id: UiBindingId::from_name("tone"),
+        name: "tone".to_owned(),
+        kind: CompiledBindingKind::Text,
+    };
+    assert_eq!(projected.binding_slots, vec![slot.clone()]);
+    assert_eq!(
+        projected.binding_slot(UiBindingId::from_name("tone")),
+        Some((0, &slot)),
+        "a consumer reaches the slot by the name the document was authored with"
+    );
+    assert_eq!(
+        projected.binding_slot(UiBindingId::from_name("other")),
+        None
+    );
+    assert_eq!(
+        projected.bindings_of(0).collect::<Vec<_>>(),
+        [&UiBinding {
+            element: PANEL.index(),
+            target: CompiledBindingTarget::Class,
+            slot: 0,
+        }],
+        "the binding names the node the projection put the element at"
+    );
+    assert_eq!(projected.bindings_of(1).count(), 0);
+}
+
+/// A document the runtime built itself answers the slot question with the same
+/// rule the compiler used, so a projection is writable exactly where authored
+/// markup of the same shape would be.
+#[test]
+fn compiled_fixtures_mount_the_declared_writable_slots() {
+    let mut dom = DomTree::new();
+    let root = dom.root;
+    let label = dom.add_node(root, "span");
+    let run = dom.add_text(label, "hi");
+    let empty = dom.add_node(root, "div");
+    let mixed = dom.add_node(root, "div");
+    dom.add_text(mixed, "before");
+    dom.add_node(mixed, "span");
+
+    let built = mount(&crate::tests::from_dom(dom, Vec::new()));
+
+    assert_eq!(
+        built.text_slot(label),
+        Some(UiTextSlot {
+            element: label,
+            text: Some(run)
+        })
+    );
+    assert_eq!(
+        built.text_slot(empty),
+        Some(UiTextSlot {
+            element: empty,
+            text: None
+        }),
+        "an element authored empty holds its text itself"
+    );
+    assert_eq!(
+        built.text_slot(mixed),
+        None,
+        "an element with mixed content has no single run a write could replace"
+    );
+    assert_eq!(built.text_slot(root), None);
+    assert_eq!(built.text_slot(run), None, "a text node is not an element");
+}
+
+fn mount(compiled: &CompiledUiDocument) -> MountedUiInstance {
+    MountedUiInstance::new(Arc::new(compiled.clone()), None)
+}
+
+#[test]
+fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
+    let fixture = fixture();
+    let mut parts = fixture.parts;
+    let old = UiBindingId::from_name("tone");
+    let new = UiBindingId::from_name("acacia-video");
+    parts.binding_slots.push(CompiledBindingSlot {
+        id: old,
+        name: fixture.binding,
+        kind: CompiledBindingKind::Boolean,
+    });
+    parts.bindings.push(CompiledBinding {
+        element: PANEL,
+        target: CompiledBindingTarget::Enabled,
+        slot: 0,
+    });
+    let before = document(parts.clone());
+    let mut mounted = mount(&before);
+    let handle = mounted.identify(1);
+    crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::Boolean(false))
+        .unwrap();
+    parts.binding_slots[0].id = new;
+    parts.binding_slots[0].name = fixture.owner;
+    let after = document(parts);
+    assert_eq!(before.nodes(), after.nodes());
+    assert_eq!(before.rules(), after.rules());
+    crate::systems::replace_canvas_state_document(&mut mounted, &after);
+    assert!(mounted.resolve(handle).is_err());
+    assert!(crate::set_presentation_binding(
+        &mut mounted,
+        old,
+        crate::UiBindingValue::Boolean(true)
+    )
+    .is_err());
+    assert!(crate::set_presentation_binding(
+        &mut mounted,
+        new,
+        crate::UiBindingValue::Boolean(false)
+    )
+    .unwrap());
+}

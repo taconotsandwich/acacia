@@ -51,7 +51,7 @@ fn web_bundle_browser_policy_adopts_viewport() {
         ..PlayerConfig::default()
     };
 
-    write_web_bundle_files(dir.path(), "web-game", &config).unwrap();
+    write_web_bundle_files(dir.path(), "web-game", &config, false).unwrap();
 
     let html = std::fs::read_to_string(dir.path().join("index.html")).unwrap();
     let main = std::fs::read_to_string(dir.path().join("main.js")).unwrap();
@@ -462,7 +462,7 @@ fn web_bundle_project_policy_writes_fixed_canvas_size() {
         ..PlayerConfig::default()
     };
 
-    write_web_bundle_files(dir.path(), "web-game", &config).unwrap();
+    write_web_bundle_files(dir.path(), "web-game", &config, false).unwrap();
 
     let html = std::fs::read_to_string(dir.path().join("index.html")).unwrap();
     assert!(html.contains("width: 800px;"));
@@ -481,7 +481,7 @@ fn web_bundle_manual_policy_leaves_css_size_unset() {
         ..PlayerConfig::default()
     };
 
-    write_web_bundle_files(dir.path(), "web-game", &config).unwrap();
+    write_web_bundle_files(dir.path(), "web-game", &config, false).unwrap();
 
     let html = std::fs::read_to_string(dir.path().join("index.html")).unwrap();
     assert!(!html.contains("width: 100%;\n      height: 100%;\n      outline: none;"));
@@ -601,3 +601,5 @@ enabled = []
         .expect("the selected target manifest must exist");
     assert!(manifest.is_empty());
 }
+
+include!("project_web_worklet_tests.rs");

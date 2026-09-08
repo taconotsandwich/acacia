@@ -1,7 +1,16 @@
 use super::*;
 use acacia_ui_style::{
-    ComputedStyle, Display, FlexDirection, FlexWrap, LengthPercentageAuto, Position, TrackSize,
+    AlignContent, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap, GridAutoFlow,
+    GridLine, LengthPercentage, LengthPercentageAuto, Overflow, Position, Sides, TrackBreadth,
+    TrackComponent, TrackSize,
 };
+
+include!("auto_placement.rs");
+include!("box_sizing.rs");
+include!("gaps.rs");
+include!("implicit_tracks.rs");
+include!("rich_tracks.rs");
+include!("overflow.rs");
 
 #[test]
 fn basic_flex_column_layout() {
@@ -294,7 +303,13 @@ fn grid_fr_distribution() {
         display: Display::Grid,
         width: LengthPercentageAuto::Px(300.0),
         height: LengthPercentageAuto::Px(100.0),
-        grid_template_columns: vec![TrackSize::Fr(1.0), TrackSize::Fr(2.0)],
+        grid_template_columns: vec![
+            TrackSize::single(TrackBreadth::Fr(1.0)),
+            TrackSize::single(TrackBreadth::Fr(2.0)),
+        ]
+        .into_iter()
+        .map(TrackComponent::Single)
+        .collect(),
         ..Default::default()
     };
     let container = tree.add_node(computed_to_taffy(&container_style), 0);

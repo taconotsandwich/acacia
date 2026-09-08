@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_rhi::{
-    Extent3d, MemoryIntent, RhiError, RhiResult, SurfaceCapabilities, SurfaceConfiguration,
-    SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle, SurfaceIssue,
-    TextureDescriptor, TextureDimension, TextureHandle,
+    Extent3d, MemoryIntent, OrderedSubmission, PollMode, RhiError, RhiResult, SurfaceCapabilities,
+    SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle,
+    SurfaceIssue, TextureDescriptor, TextureDimension, TextureHandle,
 };
 use ash::vk;
 
@@ -14,8 +14,8 @@ use super::{
     surface_config::{configuration_plan, validate_configuration, SurfaceDetails},
     surface_mappings::{acquired_image, translate_capabilities},
     surface_types::{
-        ConfiguredSurface, FrameSynchronization, NativeSurface, NativeSurfaceFrame,
-        SurfaceFrameSynchronization,
+        ConfiguredSurface, FrameSubmissionState, FrameSynchronization, NativeSurface,
+        NativeSurfaceFrame, SurfaceFrameSynchronization,
     },
 };
 
@@ -148,14 +148,8 @@ impl VulkanDevice {
             configured.next_synchronization = (index + 1) % configured.synchronizations.len();
             (configured.value, configured.synchronizations[index])
         };
-        // SAFETY: the fence belongs to this device and remains live in the configured surface;
-        // waiting serializes reuse of this per-frame synchronization slot.
-        unsafe {
-            self.owner
-                .raw()
-                .wait_for_fences(&[synchronization.completion_fence], true, u64::MAX)
-        }
-        .map_err(|error| surface_error("failed to wait for a Vulkan surface frame", error))?;
+        // Finishing the previous frame waits for its latest submission, so this slot's
+        // acquire semaphore has already been consumed before it is reused.
         let loader = self.swapchain_loader();
         // SAFETY: the swapchain and semaphore are live and owned by this device, timeout is
         // infinite, and Vulkan writes only the acquired image index.
@@ -167,7 +161,7 @@ impl VulkanDevice {
                 vk::Fence::null(),
             )
         })?;
-        let (texture, extent, format, required_final_layout) = {
+        let (texture, extent, format, required_final_layout, rendering_finished) = {
             let surfaces = lock(&self.surfaces);
             let configured =
                 surfaces.get(handle)?.configuration.as_ref().expect(
@@ -192,12 +186,20 @@ impl VulkanDevice {
                 .get(texture)?
                 .required_final_layout
                 .expect("configured swapchain images track their presentation layout");
-            (texture, configured.extent, configured.format, required)
+            (
+                texture,
+                configured.extent,
+                configured.format,
+                required,
+                configured.synchronizations[image].rendering_finished,
+            )
         };
         let frame_sync = SurfaceFrameSynchronization {
             image_available: synchronization.image_available,
-            rendering_finished: synchronization.rendering_finished,
-            completion_fence: synchronization.completion_fence,
+            // Presentation waits are not covered by the rendering submission fence. Tie this
+            // semaphore to the acquired image, whose reacquisition guarantees its prior wait
+            // has completed before the semaphore is signaled again.
+            rendering_finished,
             texture,
             required_final_layout,
         };
@@ -207,6 +209,7 @@ impl VulkanDevice {
             image_index,
             swapchain,
             synchronization: frame_sync,
+            submission: FrameSubmissionState::Acquired,
         });
         let texture_value = lock(&self.textures).get_cloned(texture)?;
         *lock(&texture_value.surface_frame) = Some(token);
@@ -255,22 +258,32 @@ impl VulkanDevice {
                 reason: "transient texture ownership is inconsistent".into(),
             });
         }
-        // SAFETY: the fence belongs to the frame's configured surface and remains live. The
-        // submission path resets and signals it, making frame-created views safe to retire here.
-        unsafe {
-            self.owner.raw().wait_for_fences(
-                &[native.synchronization.completion_fence],
-                true,
-                u64::MAX,
-            )
+        // A caller may present or discard without scheduling a final rendering submission.
+        // Finalize through the same queue path to consume acquisition, transition the image,
+        // and signal presentation even when the frame contains no commands.
+        if !matches!(native.submission, FrameSubmissionState::Ready(_)) {
+            self.submit_impl(
+                OrderedSubmission {
+                    label: None,
+                    packets: Vec::new(),
+                },
+                &[frame.token],
+            )?;
         }
-        .map_err(|error| surface_error("failed to finish Vulkan surface work", error))?;
+        let native = self.surface_frames.get(frame.token)?;
+        self.poll_impl(PollMode::WaitFor(
+            native
+                .submission
+                .last_submission()
+                .expect("a finalized frame has a submitted completion fence"),
+        ))?;
 
         self.surface_frames.remove(frame.token)?;
         let retired_views =
             lock(&self.texture_views).remove_where(|view| view.texture == frame.texture);
         drop(retired_views);
         drop(lock(&self.textures).remove(frame.texture)?);
+        self.barrier_state.remove_texture(frame.texture);
         *lock(&texture.surface_frame) = None;
         let replacement = lock(&self.textures).insert(texture);
         {
@@ -492,23 +505,9 @@ impl VulkanDevice {
                     ));
                 }
             };
-        let fence_info = vk::FenceCreateInfo::default().flags(vk::FenceCreateFlags::SIGNALED);
-        // SAFETY: the create info is fully initialized and no custom allocator is retained.
-        let completion_fence = match unsafe { self.owner.raw().create_fence(&fence_info, None) } {
-            Ok(fence) => fence,
-            Err(error) => {
-                // SAFETY: both semaphores were created above and are not referenced by any work.
-                unsafe {
-                    self.owner.raw().destroy_semaphore(image_available, None);
-                    self.owner.raw().destroy_semaphore(rendering_finished, None);
-                }
-                return Err(resource_error("failed to create a surface fence", error));
-            }
-        };
         Ok(FrameSynchronization {
             image_available,
             rendering_finished,
-            completion_fence,
         })
     }
 
@@ -523,9 +522,6 @@ impl VulkanDevice {
                 self.owner
                     .raw()
                     .destroy_semaphore(synchronization.rendering_finished, None);
-                self.owner
-                    .raw()
-                    .destroy_fence(synchronization.completion_fence, None);
             }
         }
     }
@@ -537,6 +533,7 @@ impl VulkanDevice {
         let mut textures = lock(&self.textures);
         for handle in handles {
             drop(textures.remove(*handle)?);
+            self.barrier_state.remove_texture(*handle);
         }
         Ok(())
     }

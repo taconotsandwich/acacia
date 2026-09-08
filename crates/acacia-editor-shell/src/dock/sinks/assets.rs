@@ -45,7 +45,7 @@ pub(crate) fn asset_kind_icon(kind: &str) -> &'static str {
         // Tile data: tilesets and per-tile map data.
         "acacia.tilemap.tileset" | "acacia.tilemap.tiledata" => "map",
         // UI documents.
-        "acacia.uicore.uidocument" => "rectangle-group",
+        "acacia.uicore.compileduidocument" => "rectangle-group",
         // Everything else — text/binary assets, solutions, project files, sub-assets,
         // and any kind without a fitting Heroicon — uses the generic document glyph.
         _ => "document",

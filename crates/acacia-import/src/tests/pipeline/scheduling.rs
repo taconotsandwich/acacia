@@ -21,6 +21,70 @@ fn worker_pipeline(
 }
 
 #[test]
+fn importer_updates_reach_the_batch_callback_in_order_between_start_and_completion() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    fs::write(asset_dir.join("asset.progress"), b"source").unwrap();
+
+    let mut pipeline = pipeline_with_importer(
+        &asset_dir,
+        &project_root,
+        ProgressReportingImporter,
+    );
+    let cancellation = ImportBatchCancellation::new();
+    let mut progress = Vec::new();
+    let run = {
+        let mut callback = |event| progress.push(event);
+        let mut reporter = ImportBatchProgressReporter::new(&cancellation, &mut callback);
+        pipeline
+            .import_all_with_progress(&mut reporter)
+            .expect("progress-reporting import batch")
+    };
+    assert!(matches!(run, ImportBatchRun::Completed(_)));
+
+    let action_events = progress
+        .into_iter()
+        .filter(|event| {
+            matches!(
+                event,
+                ImportBatchProgress::ActionStarted { .. }
+                    | ImportBatchProgress::ActionAdvanced { .. }
+                    | ImportBatchProgress::ActionCompleted { .. }
+            )
+        })
+        .collect::<Vec<_>>();
+    let action = match &action_events[0] {
+        ImportBatchProgress::ActionStarted { action } => action.clone(),
+        event => panic!("first action event was not started: {event:?}"),
+    };
+    assert_eq!(
+        action_events,
+        vec![
+            ImportBatchProgress::ActionStarted {
+                action: action.clone(),
+            },
+            ImportBatchProgress::ActionAdvanced {
+                action: action.clone(),
+                update: acacia_asset::ImportProgressUpdate::new("preparing", 1, Some(2))
+                    .unwrap(),
+            },
+            ImportBatchProgress::ActionAdvanced {
+                action: action.clone(),
+                update: acacia_asset::ImportProgressUpdate::new("writing", 2, Some(2)).unwrap(),
+            },
+            ImportBatchProgress::ActionCompleted {
+                action,
+                completed: 1,
+                total: 1,
+                completion: ImportBatchActionCompletion::Executed,
+            },
+        ]
+    );
+
+    fs::remove_dir_all(&project_root).ok();
+}
+
+#[test]
 fn scheduler_overlaps_ready_actions_and_preserves_outcome_order() {
     let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().unwrap().to_path_buf();

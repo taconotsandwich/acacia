@@ -1,0 +1,16 @@
+[package]
+name = "acacia-video-vulkan"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["wgpu"] }
+acacia-video = { path = "../acacia-video", default-features = false }
+ash = "=0.38.0"
+thiserror.workspace = true
+
+[dev-dependencies]
+# The conformance suite, the committed fixtures, and the rav1d references this
+# backend is judged against. Every backend uses the same ones.
+acacia-video-fixtures = { path = "../acacia-video-fixtures", default-features = false }

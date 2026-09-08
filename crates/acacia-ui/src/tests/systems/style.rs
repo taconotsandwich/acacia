@@ -5,312 +5,19 @@ fn text_align_offsets_lines_inside_layout_width() {
     assert_eq!(line_text_offset_x(TextAlign::Right, 100.0, 40.0), 60.0);
 }
 
-#[test]
-fn sprite_image_uvs_rewrite_matching_image_batches() {
-    let mut draw_list = UiDrawList::new();
-    draw_list.image_instances = vec![
-        acacia_ui_paint::UiImageDrawInstance {
-            instance: UiTextInstance {
-                position: [0.0, 0.0],
-                size: [16.0, 16.0],
-                uv_min: [0.0, 0.0],
-                uv_max: [1.0, 1.0],
-                color: [1.0, 1.0, 1.0, 1.0],
-            },
-            background: None,
-        },
-        acacia_ui_paint::UiImageDrawInstance {
-            instance: UiTextInstance {
-                position: [16.0, 0.0],
-                size: [16.0, 16.0],
-                uv_min: [0.0, 0.0],
-                uv_max: [1.0, 1.0],
-                color: [1.0, 1.0, 1.0, 1.0],
-            },
-            background: None,
-        },
-        acacia_ui_paint::UiImageDrawInstance {
-            instance: UiTextInstance {
-                position: [32.0, 0.0],
-                size: [16.0, 16.0],
-                uv_min: [0.0, 0.0],
-                uv_max: [1.0, 1.0],
-                color: [1.0, 1.0, 1.0, 1.0],
-            },
-            background: None,
-        },
-    ];
-    draw_list.batches = vec![
-        UiBatch {
-            kind: BatchKind::Image,
-            instance_start: 0,
-            instance_count: 2,
-            scissor: None,
-            image_key: Some("hero".to_string()),
-        },
-        UiBatch {
-            kind: BatchKind::Image,
-            instance_start: 2,
-            instance_count: 1,
-            scissor: None,
-            image_key: Some("background".to_string()),
-        },
-    ];
-
-    let mut sprite_uvs = HashMap::new();
-    sprite_uvs.insert(
-        "hero".to_string(),
-        ResolvedUiImage {
-            uv_min: [0.25, 0.5],
-            uv_max: [0.5, 0.75],
-            size_px: [64.0, 64.0],
-        },
-    );
-
-    let mut instances = Vec::new();
-    resolved_ui_image_instances_into(&draw_list, &sprite_uvs, &mut instances);
-    assert_eq!(instances[0].uv_min, [0.25, 0.5]);
-    assert_eq!(instances[0].uv_max, [0.5, 0.75]);
-    assert_eq!(instances[1].uv_min, [0.25, 0.5]);
-    assert_eq!(instances[1].uv_max, [0.5, 0.75]);
-    assert_eq!(instances[2].uv_min, [0.0, 0.0]);
-    assert_eq!(instances[2].uv_max, [1.0, 1.0]);
-}
-
-fn resolve_background_for_test(
-    layout: acacia_ui_paint::UiBackgroundImageLayout,
-    area: [f32; 2],
-    natural: [f32; 2],
-) -> acacia_ui_paint::UiImageGpuInstance {
-    let mut draw_list = UiDrawList::new();
-    draw_list.image_instances = vec![acacia_ui_paint::UiImageDrawInstance {
-        instance: UiTextInstance {
-            position: [10.0, 20.0],
-            size: area,
-            uv_min: [0.0, 0.0],
-            uv_max: [1.0, 1.0],
-            color: [1.0; 4],
-        },
-        background: Some(layout),
-    }];
-    draw_list.batches = vec![UiBatch {
-        kind: BatchKind::Image,
-        instance_start: 0,
-        instance_count: 1,
-        scissor: None,
-        image_key: Some("image".to_string()),
-    }];
-    let mut resolved = HashMap::new();
-    resolved.insert(
-        "image".to_string(),
-        ResolvedUiImage {
-            uv_min: [0.2, 0.3],
-            uv_max: [0.7, 0.9],
-            size_px: natural,
-        },
-    );
-    let mut output = Vec::new();
-    resolved_ui_image_instances_into(&draw_list, &resolved, &mut output);
-    output[0]
-}
-
-fn centered_no_repeat_layout(
-    size: acacia_ui_paint::UiBackgroundSize,
-) -> acacia_ui_paint::UiBackgroundImageLayout {
-    use acacia_ui_paint::{
-        UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiImageLength,
-    };
-    UiBackgroundImageLayout {
-        size,
-        position: [
-            UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
-            UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
-        ],
-        repeat: [
-            UiBackgroundRepeatStyle::NoRepeat,
-            UiBackgroundRepeatStyle::NoRepeat,
-        ],
-    }
-}
-
-#[test]
-fn background_contain_uses_natural_aspect_ratio_and_center_position() {
-    let instance = resolve_background_for_test(
-        centered_no_repeat_layout(acacia_ui_paint::UiBackgroundSize::Contain),
-        [200.0, 100.0],
-        [100.0, 100.0],
-    );
-
-    assert_eq!(instance.position, [10.0, 20.0]);
-    assert_eq!(instance.size, [200.0, 100.0]);
-    assert_eq!(instance.tile_size, [100.0, 100.0]);
-    assert_eq!(instance.tile_origin, [50.0, 0.0]);
-    assert_eq!(instance.repeat_mode, [0, 0]);
-    assert_eq!(instance.uv_min, [0.2, 0.3]);
-    assert_eq!(instance.uv_max, [0.7, 0.9]);
-}
-
-#[test]
-fn background_cover_clips_centered_overscan_inside_original_quad() {
-    let instance = resolve_background_for_test(
-        centered_no_repeat_layout(acacia_ui_paint::UiBackgroundSize::Cover),
-        [200.0, 100.0],
-        [100.0, 100.0],
-    );
-
-    assert_eq!(instance.size, [200.0, 100.0]);
-    assert_eq!(instance.tile_size, [200.0, 200.0]);
-    assert_eq!(instance.tile_origin, [0.0, -50.0]);
-}
-
-#[test]
-fn background_explicit_width_preserves_natural_aspect_for_auto_height() {
-    use acacia_ui_paint::{UiBackgroundSize, UiBackgroundSizeValue, UiImageLength};
-    let instance = resolve_background_for_test(
-        centered_no_repeat_layout(UiBackgroundSize::Explicit {
-            width: UiBackgroundSizeValue::Length(UiImageLength::Percent(50.0)),
-            height: UiBackgroundSizeValue::Auto,
-        }),
-        [200.0, 120.0],
-        [400.0, 200.0],
-    );
-
-    assert_eq!(instance.tile_size, [100.0, 50.0]);
-    assert_eq!(instance.tile_origin, [50.0, 35.0]);
-}
-
-#[test]
-fn background_repeat_modes_resolve_independently_per_axis() {
-    use acacia_ui_paint::{
-        UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle,
-        UiBackgroundSize, UiBackgroundSizeValue, UiImageLength,
-    };
-    let size = UiBackgroundSize::Explicit {
-        width: UiBackgroundSizeValue::Length(UiImageLength::Px(30.0)),
-        height: UiBackgroundSizeValue::Length(UiImageLength::Px(40.0)),
-    };
-    let instance = resolve_background_for_test(
-        UiBackgroundImageLayout {
-            size,
-            position: [
-                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
-                UiBackgroundPositionAxis::End(UiImageLength::Px(5.0)),
-            ],
-            repeat: [
-                UiBackgroundRepeatStyle::Space,
-                UiBackgroundRepeatStyle::NoRepeat,
-            ],
-        },
-        [100.0, 100.0],
-        [30.0, 40.0],
-    );
-
-    assert_eq!(instance.tile_origin, [0.0, 55.0]);
-    assert!((instance.tile_spacing[0] - 5.0).abs() < 0.001);
-    assert_eq!(instance.tile_spacing[1], 0.0);
-    assert_eq!(instance.repeat_mode, [1, 0]);
-}
-
-#[test]
-fn background_round_resizes_tiles_to_an_integral_axis_count() {
-    use acacia_ui_paint::{
-        UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle,
-        UiBackgroundSize, UiBackgroundSizeValue, UiImageLength,
-    };
-    let instance = resolve_background_for_test(
-        UiBackgroundImageLayout {
-            size: UiBackgroundSize::Explicit {
-                width: UiBackgroundSizeValue::Length(UiImageLength::Px(30.0)),
-                height: UiBackgroundSizeValue::Length(UiImageLength::Px(25.0)),
-            },
-            position: [
-                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
-                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
-            ],
-            repeat: [
-                UiBackgroundRepeatStyle::Round,
-                UiBackgroundRepeatStyle::Repeat,
-            ],
-        },
-        [100.0, 80.0],
-        [30.0, 25.0],
-    );
-
-    assert!((instance.tile_size[0] - 100.0 / 3.0).abs() < 0.001);
-    assert_eq!(instance.tile_size[1], 25.0);
-    assert_eq!(instance.tile_origin[0], 0.0);
-    assert_eq!(instance.repeat_mode, [1, 1]);
-}
-
-#[test]
-fn ui_image_keys_reuses_seen_scratch() {
-    let mut draw_list = UiDrawList::new();
-    draw_list.batches = vec![
-        UiBatch {
-            kind: BatchKind::Image,
-            instance_start: 0,
-            instance_count: 1,
-            scissor: None,
-            image_key: Some("hero".to_string()),
-        },
-        UiBatch {
-            kind: BatchKind::Image,
-            instance_start: 1,
-            instance_count: 1,
-            scissor: None,
-            image_key: Some("hero".to_string()),
-        },
-        UiBatch {
-            kind: BatchKind::Image,
-            instance_start: 2,
-            instance_count: 0,
-            scissor: None,
-            image_key: Some("ignored".to_string()),
-        },
-        UiBatch {
-            kind: BatchKind::Rect,
-            instance_start: 0,
-            instance_count: 1,
-            scissor: None,
-            image_key: Some("not-image".to_string()),
-        },
-        UiBatch {
-            kind: BatchKind::Image,
-            instance_start: 3,
-            instance_count: 1,
-            scissor: None,
-            image_key: Some("background".to_string()),
-        },
-    ];
-    let mut keys = Vec::new();
-    let mut seen = HashSet::new();
-
-    ui_image_keys_into(&draw_list, &mut keys, &mut seen);
-    let seen_capacity = seen.capacity();
-    assert_eq!(keys, vec!["hero".to_string(), "background".to_string()]);
-    assert!(seen_capacity >= 2);
-    assert!(seen.is_empty());
-
-    keys.clear();
-    ui_image_keys_into(&draw_list, &mut keys, &mut seen);
-    assert_eq!(keys, vec!["hero".to_string(), "background".to_string()]);
-    assert_eq!(seen.capacity(), seen_capacity);
-    assert!(seen.is_empty());
-}
-
 // -----------------------------------------------------------------------
 // External stylesheet loading
 // -----------------------------------------------------------------------
 
-fn empty_doc(css_hrefs: Vec<String>) -> crate::document::UIDocument {
-    crate::document::UIDocument {
-        dom: DomTree::new(),
-        stylesheets: Vec::new(),
-        css_hrefs,
-    }
+fn empty_doc(css_hrefs: Vec<String>) -> crate::CompiledUiDocument {
+    let links = css_hrefs
+        .into_iter()
+        .map(|href| format!(r#"<link rel="stylesheet" href="{href}">"#))
+        .collect::<String>();
+    crate::tests::document(&format!("<html><head>{links}</head><body></body></html>"))
 }
 
-fn build_test_state(doc: &crate::document::UIDocument, key: Option<&str>) -> UICanvasState {
+fn build_test_state(doc: &crate::CompiledUiDocument, key: Option<&str>) -> MountedUiInstance {
     build_canvas_state_from_doc(
         doc,
         key,
@@ -332,34 +39,29 @@ fn build_test_state(doc: &crate::document::UIDocument, key: Option<&str>) -> UIC
     )
 }
 
+/// A fade that was over long before the clock reads zero.
+fn finished_fade() -> transition::TransitionState {
+    transition::TransitionState::new(
+        transition::Segment {
+            property: acacia_ui_style::longhand_id("opacity").expect("a canonical longhand"),
+            start: transition::AnimatableValue::Float(0.0),
+            end: transition::AnimatableValue::Float(1.0),
+            duration_secs: 0.1,
+            timing: acacia_ui_style::property::TimingFunction::Linear,
+        },
+        -1.0,
+        0.0,
+    )
+}
+
 #[test]
 fn transition_system_reuses_empty_node_scratch() {
     let mut world = World::new();
     let entity = world.spawn();
     let doc = empty_doc(Vec::new());
     let mut state = build_test_state(&doc, None);
-    state.transitions.insert(
-        0,
-        vec![transition::TransitionState {
-            property: "opacity".to_string(),
-            start_value: transition::AnimatableValue::Float(0.0),
-            end_value: transition::AnimatableValue::Float(1.0),
-            start_time_secs: -1.0,
-            duration_secs: 0.1,
-            timing_function: acacia_ui_style::property::TimingFunction::Linear,
-        }],
-    );
-    state.transitions.insert(
-        99,
-        vec![transition::TransitionState {
-            property: "opacity".to_string(),
-            start_value: transition::AnimatableValue::Float(0.0),
-            end_value: transition::AnimatableValue::Float(1.0),
-            start_time_secs: -1.0,
-            duration_secs: 0.1,
-            timing_function: acacia_ui_style::property::TimingFunction::Linear,
-        }],
-    );
+    state.transitions.insert(0, vec![finished_fade()]);
+    state.transitions.insert(99, vec![finished_fade()]);
     let mut store = UiDocumentStore::new();
     store.insert(entity, state);
     world.insert_resource(store);
@@ -380,7 +82,7 @@ fn transition_system_reuses_empty_node_scratch() {
     let store = world.get_resource::<UiDocumentStore>().unwrap();
     let state = store.get(entity).unwrap();
     assert!(state.transitions.is_empty());
-    assert!(state.dom.nodes[0].dirty.intersects(DirtyFlags::PAINT_DIRTY));
+    assert!(state.nodes[0].dirty.intersects(DirtyFlags::PAINT_DIRTY));
 }
 
 #[test]
@@ -451,8 +153,9 @@ fn changed_linked_document_replacement_reuses_key_and_requests_relative_css() {
     let mut state = build_test_state(&original, Some("ui/menu.html"));
     state.pending_css_keys.clear();
 
-    let mut changed = empty_doc(vec!["theme.css".to_string()]);
-    changed.dom.add_text(changed.dom.root, "changed");
+    let changed = crate::tests::document(
+        r#"<html><head><link rel="stylesheet" href="theme.css"></head><body>changed</body></html>"#,
+    );
     replace_canvas_state_document(&mut state, &changed);
 
     assert_eq!(state.pending_css_keys, vec!["ui/theme.css".to_string()]);
@@ -462,7 +165,7 @@ fn changed_linked_document_replacement_reuses_key_and_requests_relative_css() {
 
 #[test]
 fn authored_css_display_rules_resolve_for_preview_state() {
-    let doc = crate::parse_ui_document(
+    let doc = crate::tests::document(
         r#"
             <html>
               <head>
@@ -480,23 +183,29 @@ fn authored_css_display_rules_resolve_for_preview_state() {
     );
     let mut state = build_test_state(&doc, None);
 
-    resolve_styles_for_canvas(&mut state, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     let play = state
-        .dom
+        .dom()
         .query_selector("#play-button")
         .expect("play button");
     let load = state
-        .dom
+        .dom()
         .query_selector("#load-button")
         .expect("load button");
-    assert_eq!(state.dom.node(play).computed_style.display, Display::Flex);
-    assert_eq!(state.dom.node(load).computed_style.display, Display::None);
+    assert_eq!(
+        state.nodes[play as usize].computed_style.display,
+        Display::Flex
+    );
+    assert_eq!(
+        state.nodes[load as usize].computed_style.display,
+        Display::None
+    );
 }
 
 #[test]
 fn runtime_style_transition_repaints_nested_absolute_panel() {
-    let doc = crate::parse_ui_document(
+    let doc = crate::tests::document(
         r##"
             <html>
               <head>
@@ -567,22 +276,22 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
             face_camera: false,
         },
     );
-    resolve_styles_for_canvas(&mut state, 0.0);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     let title = state
-        .dom
+        .dom()
         .query_selector("#title-screen")
         .expect("title screen");
     let game = state
-        .dom
+        .dom()
         .query_selector("#game-screen")
         .expect("game screen");
-    let howto = state.dom.query_selector("#howto").expect("howto");
+    let howto = state.dom().query_selector("#howto").expect("howto");
 
-    set_inline_style_property(&mut state, title, "left", "-2000px");
-    set_inline_style_property(&mut state, title, "opacity", "0");
-    set_inline_style_property(&mut state, game, "left", "0px");
-    set_inline_style_property(&mut state, howto, "left", "253px");
-    set_inline_style_property(&mut state, howto, "top", "160px");
+    set_inline_style_property(&mut state, title, "left", &px_value(-2000.0));
+    set_inline_style_property(&mut state, title, "opacity", &number_value(0.0));
+    set_inline_style_property(&mut state, game, "left", &px_value(0.0));
+    set_inline_style_property(&mut state, howto, "left", &px_value(253.0));
+    set_inline_style_property(&mut state, howto, "top", &px_value(160.0));
 
     let mut world = World::new();
     world.insert_resource(WindowState {

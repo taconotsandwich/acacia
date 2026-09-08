@@ -7,7 +7,7 @@ use acacia_audio::ffi::{
     acacia_audio_voice_set_volume, acacia_audio_voice_stop,
 };
 use acacia_audio::{
-    AttenuationModel, AudioCommand, AudioState, BusId, VirtualVoice, VoiceId, VoiceState,
+    AttenuationModel, AudioCommand, AudioState, BusId, Fade, VirtualVoice, VoiceId, VoiceState,
 };
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -39,16 +39,14 @@ fn virtual_voice(volume: f32, pitch: f32) -> VirtualVoice {
 fn voice_stop_sends_command() {
     let (mut world, rx) = voice_world();
     set_world_ptr(&mut world as *mut World);
-    let status = acacia_audio_voice_stop(42, 100);
+    let status = acacia_audio_voice_stop(42, 100, 2);
     assert_eq!(status, StatusCode::Ok);
     let cmd = rx.try_recv().unwrap();
-    assert!(matches!(
-        cmd,
-        AudioCommand::StopVoice {
-            voice_id: VoiceId(42),
-            fade_ms: 100
-        }
-    ));
+    let AudioCommand::StopVoice { voice_id, fade } = cmd else {
+        panic!("expected StopVoice command");
+    };
+    assert_eq!(voice_id, VoiceId(42));
+    assert_eq!(fade, Fade::ease_out(0.1));
     clear_world_ptr();
 }
 
@@ -88,16 +86,20 @@ fn voice_resume_sends_command() {
 fn voice_set_volume_sends_command() {
     let (mut world, rx) = voice_world();
     set_world_ptr(&mut world as *mut World);
-    let status = acacia_audio_voice_set_volume(5, 0.75);
+    let status = acacia_audio_voice_set_volume(5, 0.75, 200, 1);
     assert_eq!(status, StatusCode::Ok);
     let cmd = rx.try_recv().unwrap();
-    assert!(matches!(
-        cmd,
-        AudioCommand::SetVoiceVolume {
-            voice_id: VoiceId(5),
-            ..
-        }
-    ));
+    let AudioCommand::SetVoiceVolume {
+        voice_id,
+        volume,
+        fade,
+    } = cmd
+    else {
+        panic!("expected SetVoiceVolume command");
+    };
+    assert_eq!(voice_id, VoiceId(5));
+    assert!((volume - 0.75).abs() < f32::EPSILON);
+    assert_eq!(fade, Fade::ease_in(0.2));
     clear_world_ptr();
 }
 
@@ -144,7 +146,7 @@ fn voice_is_finished_active_returns_false() {
 #[test]
 fn no_world_voice_stop_returns_error() {
     clear_world_ptr();
-    assert_eq!(acacia_audio_voice_stop(1, 0), StatusCode::InternalError);
+    assert_eq!(acacia_audio_voice_stop(1, 0, 0), StatusCode::InternalError);
 }
 
 #[test]
@@ -185,26 +187,26 @@ fn voice_not_found_returns_2() {
 }
 
 #[test]
-fn send_error_returns_internal_error() {
+fn disconnected_queue_returns_pool_full() {
     let (mut world, rx) = voice_world();
     drop(rx);
 
     set_world_ptr(&mut world as *mut World);
 
-    let status = acacia_audio_voice_stop(1, 0);
-    assert_eq!(status, StatusCode::InternalError);
+    let status = acacia_audio_voice_stop(1, 0, 0);
+    assert_eq!(status, StatusCode::PoolFull);
 
     let status = acacia_audio_voice_pause(1);
-    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(status, StatusCode::PoolFull);
 
     let status = acacia_audio_voice_resume(1);
-    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(status, StatusCode::PoolFull);
 
-    let status = acacia_audio_voice_set_volume(1, 0.5);
-    assert_eq!(status, StatusCode::InternalError);
+    let status = acacia_audio_voice_set_volume(1, 0.5, 0, 0);
+    assert_eq!(status, StatusCode::PoolFull);
 
     let status = acacia_audio_voice_set_pitch(1, 1.5);
-    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(status, StatusCode::PoolFull);
 
     clear_world_ptr();
 }

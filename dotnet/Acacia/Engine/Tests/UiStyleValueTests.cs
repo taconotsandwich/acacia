@@ -1,0 +1,154 @@
+using System.Buffers.Binary;
+using System.Numerics;
+using System.Text;
+using System.Text.RegularExpressions;
+using Acacia.Engine.UI;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public sealed class UiStyleValueTests
+{
+    private static (byte[] Value, byte[] Arena) Encode(UiStyleValue value)
+    {
+        byte[] record = new byte[UiStyleValue.ByteLength];
+        byte[] arena = new byte[value.ArenaByteLength];
+        value.WriteTo(record);
+        value.WriteArenaTo(arena);
+        return (record, arena);
+    }
+
+    private static uint UInt(byte[] bytes, int offset) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
+
+    private static float Float(byte[] bytes, int offset) =>
+        BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset));
+
+    private static int RecordSize(string name)
+    {
+        string manifest = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures/ui-abi-manifest.txt"));
+        Match match = Regex.Match(manifest, $@"(?m)^(?:record|union) {Regex.Escape(name)} size=(\d+)");
+        Assert.True(match.Success, $"Missing native ABI record {name}");
+        return int.Parse(match.Groups[1].Value);
+    }
+
+    [Fact]
+    public void OrderedTransformsOwnTheirArenaAndLeaveUnusedPayloadZero()
+    {
+        UiTransformOp[] operations = [
+            UiTransformOp.Scale(2, 3),
+            UiTransformOp.Translate(new(UiLengthPercentage.Pixels(10), UiLengthPercentage.Percent(20))),
+        ];
+        UiStyleValue value = UiStyleValue.Transforms(operations);
+        operations[0] = UiTransformOp.Rotate(1);
+        (byte[] record, byte[] arena) = Encode(value);
+        Assert.Equal((uint)UiStyleValueKind.TransformList, UInt(record, 0));
+        Assert.Equal(0u, UInt(record, 8));
+        Assert.Equal(2u, UInt(record, 12));
+        Assert.Equal(2 * RecordSize("UiTransformOp"), arena.Length);
+        Assert.Equal(1u, UInt(arena, 0));
+        Assert.Equal(2f, Float(arena, 4));
+        Assert.Equal(3f, Float(arena, 8));
+        Assert.Equal(0u, UInt(arena, 20));
+        Assert.Equal(10f, Float(arena, 24));
+        Assert.Equal(20f, Float(arena, 32));
+        Assert.Equal((uint)UiLengthPercentageUnit.Percent, UInt(arena, 36));
+        Assert.All(record[16..], b => Assert.Equal((byte)0, b));
+        arena[0] = 255;
+        Assert.Equal(1u, UInt(Encode(value).Arena, 0));
+    }
+
+    [Fact]
+    public void AnimationNamesUseNestedUtf8ReferencesAndCanonicalEmptyNames()
+    {
+        (byte[] record, byte[] arena) = Encode(UiStyleValue.AnimationNames(["fade", null, "入場"]));
+        Assert.Equal(3u, UInt(record, 12));
+        Assert.Equal(24u, UInt(arena, 0));
+        Assert.Equal(4u, UInt(arena, 4));
+        Assert.Equal(0u, UInt(arena, 8));
+        Assert.Equal(0u, UInt(arena, 12));
+        Assert.Equal(28u, UInt(arena, 16));
+        Assert.Equal(6u, UInt(arena, 20));
+        Assert.Equal("fade入場", Encoding.UTF8.GetString(arena.AsSpan(24)));
+        (byte[] empty, byte[] noArena) = Encode(UiStyleValue.AnimationNames([]));
+        Assert.Equal(0u, UInt(empty, 8));
+        Assert.Equal(0u, UInt(empty, 12));
+        Assert.Empty(noArena);
+    }
+
+    [Fact]
+    public void GradientStopsRetainOptionalPositionsAndClipShapesUseFullPayload()
+    {
+        (byte[] record, byte[] arena) = Encode(UiStyleValue.LinearGradient(0.5f, [
+            new(new Vector4(1, 0, 0, 1)),
+            new(new Vector4(0, 0, 0, 1), UiLengthPercentage.Percent(80)),
+        ]));
+        Assert.Equal(0.5f, Float(record, 12));
+        Assert.Equal(2u, UInt(record, 36));
+        Assert.Equal(2 * RecordSize("UiGradientStop"), arena.Length);
+        Assert.Equal(0u, UInt(arena, 16));
+        Assert.Equal(1u, UInt(arena, 48));
+        Assert.Equal(0u, UInt(arena, 52));
+        Assert.Equal(80f, Float(arena, 56));
+        Assert.Equal((uint)UiLengthPercentageUnit.Percent, UInt(arena, 60));
+
+        UiPosition2 radius = new(UiLengthPercentage.Pixels(4), UiLengthPercentage.Pixels(4));
+        (byte[] inset, _) = Encode(UiStyleValue.ClipInset(default, new(default, default, default, radius)));
+        Assert.Equal(1u, UInt(inset, 8));
+        Assert.Equal(4f, Float(inset, 92));
+        Assert.Equal(4f, Float(inset, 100));
+        Assert.All(inset[108..], b => Assert.Equal((byte)0, b));
+    }
+
+    [Fact]
+    public void AllListFactoriesEncodeTheDeclaredRecordSizes()
+    {
+        Assert.Equal(RecordSize("UiTrack"), UiStyleValue.Tracks([UiTrack.Fraction(2)]).ArenaByteLength);
+        Assert.Equal(RecordSize("UiFilterItem"), UiStyleValue.Filters([UiFilterItem.Brightness(2)]).ArenaByteLength);
+        Assert.Equal(RecordSize("UiShadow"), UiStyleValue.Shadows([new(default, default, default, default, Vector4.One)]).ArenaByteLength);
+        Assert.Equal(RecordSize("UiTimingFunction"), UiStyleValue.TimingFunctions([UiTimingFunction.Steps(4)]).ArenaByteLength);
+        Assert.Equal(4, UiStyleValue.Properties([UiPropertyId.Opacity]).ArenaByteLength);
+        Assert.Equal(-0.25f, Float(Encode(UiStyleValue.Duration(-0.25f)).Value, 8));
+        Assert.Equal("入場", Encoding.UTF8.GetString(Encode(UiStyleValue.Text("入場")).Arena));
+    }
+
+    [Fact]
+    public void InvalidCompoundGeometryAndNonfiniteValuesAreRejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTransformOp.Scale(float.PositiveInfinity, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiFilterItem.Blur(UiLengthPercentage.Pixels(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTimingFunction.CubicBezier(2, 0, 0, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTimingFunction.Steps(1, UiStepPosition.JumpNone));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiStyleValue.LinearGradient(0, [new(Vector4.One)]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiStyleValue.ClipPolygon([default, default]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiStyleValue.Angle(float.NaN));
+    }
+
+    [Fact]
+    public void CompositeTracksAddressChildrenInTheSameFlatList()
+    {
+        (_, byte[] arena) = Encode(UiStyleValue.Tracks([
+            UiTrack.Repeat(1, 2, 3), UiTrack.MinMax(3), UiTrack.FitContent(UiLengthPercentage.Percent(50)),
+            UiTrack.Length(UiLengthPercentage.Pixels(20)), UiTrack.Fraction(1),
+        ]));
+        Assert.Equal(7u, UInt(arena, 0));
+        Assert.Equal(1u, UInt(arena, 16));
+        Assert.Equal(2u, UInt(arena, 20));
+        Assert.Equal(3u, UInt(arena, 28));
+        Assert.Equal(5u, UInt(arena, 32));
+        Assert.Equal(3u, UInt(arena, 48));
+        Assert.Equal(2u, UInt(arena, 52));
+        Assert.Equal(6u, UInt(arena, 64));
+        Assert.Equal(50f, Float(arena, 68));
+        Assert.Equal(1u, UInt(arena, 72));
+        Assert.Equal(1u, UInt(Encode(UiStyleValue.Tracks([UiTrack.AutoFill(1, 1), UiTrack.Auto])).Arena, 24));
+        Assert.Equal(2u, UInt(Encode(UiStyleValue.Tracks([UiTrack.AutoFit(1, 1), UiTrack.Auto])).Arena, 24));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.Repeat(1, 1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.Repeat(1, 1, 65536));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.Repeat(1, 1, 10001));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.Repeat(1, 2, 65535));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.AutoFit(1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.MinMax(uint.MaxValue));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.FitContent(UiLengthPercentage.Pixels(-1)));
+    }
+}

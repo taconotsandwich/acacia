@@ -1,0 +1,180 @@
+use acacia_ui_api::UiStateId;
+use serde::{Deserialize, Deserializer, Serialize};
+
+use super::{PseudoClass, PseudoElement};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CanonicalSelector {
+    pub(super) compounds: Vec<Compound>,
+    pub(super) pseudo: Option<PseudoElement>,
+    #[serde(skip)]
+    specificity: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Compound {
+    pub simple: Vec<Simple>,
+    pub relation: Option<Relation>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) enum Relation {
+    Child,
+    Descendant,
+    NextSibling,
+    LaterSibling,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) enum Simple {
+    Type(String),
+    Universal,
+    AnyNamespace,
+    NoNamespace,
+    Id(String),
+    Class(String),
+    Attribute {
+        name: String,
+        wildcard_namespace: bool,
+        operation: AttributeOperation,
+    },
+    Root,
+    Empty,
+    Scope,
+    Nth {
+        kind: NthKind,
+        a: i32,
+        b: i32,
+        function: bool,
+    },
+    State(PseudoClass),
+    Not(Vec<CanonicalSelector>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) enum AttributeOperation {
+    Exists,
+    Value {
+        operator: AttributeOperator,
+        value: String,
+        case: AttributeCase,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) enum AttributeOperator {
+    Equal,
+    Includes,
+    DashMatch,
+    Prefix,
+    Substring,
+    Suffix,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) enum AttributeCase {
+    Sensitive,
+    ExplicitSensitive,
+    AsciiInsensitive,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) enum NthKind {
+    Child,
+    LastChild,
+    OnlyChild,
+    OfType,
+    LastOfType,
+    OnlyOfType,
+}
+
+impl CanonicalSelector {
+    pub(super) fn new(
+        compounds: Vec<Compound>,
+        pseudo: Option<PseudoElement>,
+    ) -> Result<Self, &'static str> {
+        if compounds.is_empty() {
+            return Err("empty selector");
+        }
+        let mut specificity = u32::from(pseudo.is_some());
+        for (index, compound) in compounds.iter().enumerate() {
+            if compound.simple.is_empty()
+                || compound.relation.is_some() != (index + 1 < compounds.len())
+            {
+                return Err("invalid selector compound");
+            }
+            for simple in &compound.simple {
+                let value = match simple {
+                    Simple::Type(name) | Simple::Id(name) | Simple::Class(name)
+                        if name.is_empty() =>
+                    {
+                        return Err("empty selector name")
+                    }
+                    Simple::Type(_) => 1,
+                    Simple::Id(_) => 1 << 20,
+                    Simple::Universal | Simple::AnyNamespace | Simple::NoNamespace => 0,
+                    Simple::Not(nested) => {
+                        if nested.is_empty()
+                            || nested.iter().any(|selector| selector.pseudo.is_some())
+                        {
+                            return Err("invalid negation");
+                        }
+                        nested.iter().map(Self::specificity).max().unwrap_or(0)
+                    }
+                    Simple::Attribute { name, .. } if name.is_empty() => {
+                        return Err("empty attribute name")
+                    }
+                    _ => 1 << 10,
+                };
+                specificity = add_specificity(specificity, value);
+            }
+        }
+        Ok(Self {
+            compounds,
+            pseudo,
+            specificity,
+        })
+    }
+
+    pub fn specificity(&self) -> u32 {
+        self.specificity
+    }
+
+    pub fn pseudo_element(&self) -> Option<PseudoElement> {
+        self.pseudo
+    }
+
+    pub(crate) fn collect_custom_states(&self, states: &mut Vec<UiStateId>) {
+        for simple in self.compounds.iter().flat_map(|compound| &compound.simple) {
+            match simple {
+                Simple::State(PseudoClass::State(state)) if !states.contains(state) => {
+                    states.push(*state)
+                }
+                Simple::Not(nested) => {
+                    for selector in nested {
+                        selector.collect_custom_states(states);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+fn add_specificity(left: u32, right: u32) -> u32 {
+    [0, 10, 20].into_iter().fold(0, |result, shift| {
+        result | ((((left >> shift) & 1023) + ((right >> shift) & 1023)).min(1023) << shift)
+    })
+}
+
+impl<'de> Deserialize<'de> for CanonicalSelector {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Data {
+            compounds: Vec<Compound>,
+            pseudo: Option<PseudoElement>,
+        }
+        let data = Data::deserialize(deserializer)?;
+        Self::new(data.compounds, data.pseudo).map_err(serde::de::Error::custom)
+    }
+}

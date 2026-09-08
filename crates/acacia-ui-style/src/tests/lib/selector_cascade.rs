@@ -27,8 +27,8 @@ impl TestDomBuilder {
             id: id.map(str::to_owned),
             classes: classes.iter().map(|c| (*c).to_owned()).collect(),
             attributes: Vec::new(),
-            inline_style: None,
-            inline_style_properties: Vec::new(),
+            inline_style: Vec::new(),
+            presentation: Vec::new(),
             pseudo_state: PseudoState::empty(),
             checked: false,
             disabled: false,
@@ -102,7 +102,7 @@ fn descendant_selector_matches_nested_element() {
     let sheet = parse_stylesheet(css).unwrap();
 
     // span should match
-    let span_style = StyleResolver::resolve(&dom, span, None, std::slice::from_ref(&sheet));
+    let span_style = resolve_style(&dom, span, None, std::slice::from_ref(&sheet));
     assert!(
         (span_style.color.r - 1.0).abs() < 0.01,
         "span should get color:red from descendant selector, got {:?}",
@@ -110,7 +110,7 @@ fn descendant_selector_matches_nested_element() {
     );
 
     // div should NOT match
-    let div_style = StyleResolver::resolve(&dom, div, None, &[sheet]);
+    let div_style = resolve_style(&dom, div, None, &[sheet]);
     // div's color should be default (black from initial)
     assert!(
         div_style.color.r.abs() < 0.01,
@@ -135,7 +135,7 @@ fn child_selector_only_matches_direct_child() {
 
     // Direct child span should match
     let direct_style =
-        StyleResolver::resolve(&dom, span_direct, None, std::slice::from_ref(&sheet));
+        resolve_style(&dom, span_direct, None, std::slice::from_ref(&sheet));
     assert!(
         (direct_style.color.b - 1.0).abs() < 0.01,
         "direct child span should get color:blue, got {:?}",
@@ -143,7 +143,7 @@ fn child_selector_only_matches_direct_child() {
     );
 
     // Nested span should NOT match (it's a grandchild of div)
-    let nested_style = StyleResolver::resolve(&dom, span_nested, None, &[sheet]);
+    let nested_style = resolve_style(&dom, span_nested, None, &[sheet]);
     assert!(
         nested_style.color.b.abs() < 0.01,
         "nested span should NOT match 'div > span', got {:?}",
@@ -164,21 +164,21 @@ fn first_child_pseudo_class() {
     let css = "span:first-child { color: green; }";
     let sheet = parse_stylesheet(css).unwrap();
 
-    let s1 = StyleResolver::resolve(&dom, span1, None, std::slice::from_ref(&sheet));
+    let s1 = resolve_style(&dom, span1, None, std::slice::from_ref(&sheet));
     assert!(
         (s1.color.g - 0.502).abs() < 0.01,
         "first span should get color:green, got {:?}",
         s1.color
     );
 
-    let s2 = StyleResolver::resolve(&dom, span2, None, std::slice::from_ref(&sheet));
+    let s2 = resolve_style(&dom, span2, None, std::slice::from_ref(&sheet));
     assert!(
         s2.color.g.abs() < 0.01,
         "second span should NOT match :first-child, got {:?}",
         s2.color
     );
 
-    let s3 = StyleResolver::resolve(&dom, span3, None, &[sheet]);
+    let s3 = resolve_style(&dom, span3, None, &[sheet]);
     assert!(
         s3.color.g.abs() < 0.01,
         "third span should NOT match :first-child, got {:?}",
@@ -199,21 +199,21 @@ fn last_child_pseudo_class() {
     let css = "span:last-child { color: green; }";
     let sheet = parse_stylesheet(css).unwrap();
 
-    let s1 = StyleResolver::resolve(&dom, span1, None, std::slice::from_ref(&sheet));
+    let s1 = resolve_style(&dom, span1, None, std::slice::from_ref(&sheet));
     assert!(
         s1.color.g.abs() < 0.01,
         "first span should NOT match :last-child, got {:?}",
         s1.color
     );
 
-    let s2 = StyleResolver::resolve(&dom, span2, None, std::slice::from_ref(&sheet));
+    let s2 = resolve_style(&dom, span2, None, std::slice::from_ref(&sheet));
     assert!(
         s2.color.g.abs() < 0.01,
         "second span should NOT match :last-child, got {:?}",
         s2.color
     );
 
-    let s3 = StyleResolver::resolve(&dom, span3, None, &[sheet]);
+    let s3 = resolve_style(&dom, span3, None, &[sheet]);
     assert!(
         (s3.color.g - 0.502).abs() < 0.01,
         "last span should get color:green, got {:?}",
@@ -231,7 +231,7 @@ fn hover_pseudo_class() {
     let css = ".btn:hover { background-color: red; }";
     let sheet = parse_stylesheet(css).unwrap();
 
-    let style = StyleResolver::resolve(&dom, btn, None, &[sheet]);
+    let style = resolve_style(&dom, btn, None, &[sheet]);
     assert!(
         (style.background_color.r - 1.0).abs() < 0.01,
         "hovered .btn should get background-color:red, got {:?}",
@@ -249,7 +249,7 @@ fn hover_pseudo_class_no_match_when_not_hovered() {
     let css = ".btn:hover { background-color: red; }";
     let sheet = parse_stylesheet(css).unwrap();
 
-    let style = StyleResolver::resolve(&dom, btn, None, &[sheet]);
+    let style = resolve_style(&dom, btn, None, &[sheet]);
     assert!(
         style.background_color.r.abs() < 0.01,
         "non-hovered .btn should NOT get hover styles, got {:?}",
@@ -265,7 +265,7 @@ fn checked_pseudo_class_matches_checked_control() {
     let checked = TestDom::single("toggle")
         .with_class("toggle")
         .with_checked(true);
-    let style = StyleResolver::resolve(&checked, 0, None, std::slice::from_ref(&sheet));
+    let style = resolve_style(&checked, 0, None, std::slice::from_ref(&sheet));
     assert!(
         (style.background_color.r - 1.0).abs() < 0.01,
         "checked .toggle should get background-color:red, got {:?}",
@@ -273,7 +273,7 @@ fn checked_pseudo_class_matches_checked_control() {
     );
 
     let unchecked = TestDom::single("toggle").with_class("toggle");
-    let style = StyleResolver::resolve(&unchecked, 0, None, &[sheet]);
+    let style = resolve_style(&unchecked, 0, None, &[sheet]);
     assert!(
         style.background_color.r.abs() < 0.01,
         "unchecked .toggle must NOT match :checked, got {:?}",
@@ -287,7 +287,7 @@ fn disabled_pseudo_class_matches_disabled_control() {
     let sheet = parse_stylesheet(css).unwrap();
 
     let disabled = TestDom::single("input").with_disabled(true);
-    let style = StyleResolver::resolve(&disabled, 0, None, std::slice::from_ref(&sheet));
+    let style = resolve_style(&disabled, 0, None, std::slice::from_ref(&sheet));
     assert!(
         (style.opacity - 0.4).abs() < 0.01,
         "disabled input should get opacity:0.4, got {}",
@@ -295,7 +295,7 @@ fn disabled_pseudo_class_matches_disabled_control() {
     );
 
     let enabled = TestDom::single("input");
-    let style = StyleResolver::resolve(&enabled, 0, None, &[sheet]);
+    let style = resolve_style(&enabled, 0, None, &[sheet]);
     assert!(
         (style.opacity - 1.0).abs() < 0.01,
         "enabled input must NOT match :disabled, got {}",
@@ -314,7 +314,7 @@ fn checked_and_disabled_compose_with_combinators() {
 
     let css = "form > .t:checked:disabled { background-color: red; }";
     let sheet = parse_stylesheet(css).unwrap();
-    let style = StyleResolver::resolve(&dom, toggle, None, &[sheet]);
+    let style = resolve_style(&dom, toggle, None, &[sheet]);
     assert!(
         (style.background_color.r - 1.0).abs() < 0.01,
         "a checked+disabled child should match the compound selector, got {:?}",
@@ -329,7 +329,7 @@ fn checked_and_disabled_compose_with_combinators() {
 #[test]
 fn visibility_defaults_to_visible() {
     let dom = TestDom::single("div");
-    let style = StyleResolver::resolve(&dom, 0, None, &[]);
+    let style = resolve_style(&dom, 0, None, &[]);
     assert_eq!(style.visibility, Visibility::Visible);
 }
 
@@ -338,7 +338,7 @@ fn visibility_hidden_applies() {
     let css = ".x { visibility: hidden; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(style.visibility, Visibility::Hidden);
 }
 
@@ -348,13 +348,13 @@ fn visibility_inherits_and_visible_child_reveals() {
     // `visibility: visible` overrides the inherited value.
     let hidden_parent = {
         let dom = TestDom::single("div").with_inline_style("visibility: hidden;");
-        StyleResolver::resolve(&dom, 0, None, &[])
+        resolve_style(&dom, 0, None, &[])
     };
     assert_eq!(hidden_parent.visibility, Visibility::Hidden);
 
     // Child with no rules inherits `hidden`.
     let inheriting_child = TestDom::single("span");
-    let child_style = StyleResolver::resolve(&inheriting_child, 0, Some(&hidden_parent), &[]);
+    let child_style = resolve_style(&inheriting_child, 0, Some(&hidden_parent), &[]);
     assert_eq!(
         child_style.visibility,
         Visibility::Hidden,
@@ -363,7 +363,7 @@ fn visibility_inherits_and_visible_child_reveals() {
 
     // Child that explicitly sets `visible` reveals itself.
     let revealing_child = TestDom::single("span").with_inline_style("visibility: visible;");
-    let revealed = StyleResolver::resolve(&revealing_child, 0, Some(&hidden_parent), &[]);
+    let revealed = resolve_style(&revealing_child, 0, Some(&hidden_parent), &[]);
     assert_eq!(
         revealed.visibility,
         Visibility::Visible,
@@ -380,7 +380,7 @@ fn margin_shorthand_one_value() {
     let css = ".x { margin: 10px; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(style.margin.top, LengthPercentageAuto::Px(10.0));
     assert_eq!(style.margin.right, LengthPercentageAuto::Px(10.0));
     assert_eq!(style.margin.bottom, LengthPercentageAuto::Px(10.0));
@@ -392,7 +392,7 @@ fn margin_shorthand_two_values() {
     let css = ".x { margin: 10px 20px; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(style.margin.top, LengthPercentageAuto::Px(10.0));
     assert_eq!(style.margin.right, LengthPercentageAuto::Px(20.0));
     assert_eq!(style.margin.bottom, LengthPercentageAuto::Px(10.0));
@@ -404,7 +404,7 @@ fn margin_shorthand_three_values() {
     let css = ".x { margin: 10px 20px 30px; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(style.margin.top, LengthPercentageAuto::Px(10.0));
     assert_eq!(style.margin.right, LengthPercentageAuto::Px(20.0));
     assert_eq!(style.margin.bottom, LengthPercentageAuto::Px(30.0));
@@ -416,7 +416,7 @@ fn margin_shorthand_four_values() {
     let css = ".x { margin: 10px 20px 30px 40px; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(style.margin.top, LengthPercentageAuto::Px(10.0));
     assert_eq!(style.margin.right, LengthPercentageAuto::Px(20.0));
     assert_eq!(style.margin.bottom, LengthPercentageAuto::Px(30.0));
@@ -428,7 +428,7 @@ fn padding_shorthand_one_value() {
     let css = ".x { padding: 5px; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(style.padding.top, LengthPercentage::Px(5.0));
     assert_eq!(style.padding.right, LengthPercentage::Px(5.0));
     assert_eq!(style.padding.bottom, LengthPercentage::Px(5.0));
@@ -440,7 +440,7 @@ fn padding_shorthand_two_values() {
     let css = ".x { padding: 10px 20px; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(style.padding.top, LengthPercentage::Px(10.0));
     assert_eq!(style.padding.right, LengthPercentage::Px(20.0));
     assert_eq!(style.padding.bottom, LengthPercentage::Px(10.0));
@@ -452,7 +452,7 @@ fn padding_shorthand_three_values() {
     let css = ".x { padding: 10px 20px 30px; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(style.padding.top, LengthPercentage::Px(10.0));
     assert_eq!(style.padding.right, LengthPercentage::Px(20.0));
     assert_eq!(style.padding.bottom, LengthPercentage::Px(30.0));
@@ -464,7 +464,7 @@ fn padding_shorthand_four_values() {
     let css = ".x { padding: 10px 20px 30px 40px; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(style.padding.top, LengthPercentage::Px(10.0));
     assert_eq!(style.padding.right, LengthPercentage::Px(20.0));
     assert_eq!(style.padding.bottom, LengthPercentage::Px(30.0));
@@ -476,7 +476,7 @@ fn absolute_position_and_insets_resolve() {
     let css = ".x { position: absolute; left: 10px; top: 20%; right: auto; bottom: 0; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("x");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     assert_eq!(style.position, Position::Absolute);
     assert_eq!(style.inset.left, LengthPercentageAuto::Px(10.0));
     assert_eq!(style.inset.top, LengthPercentageAuto::Percent(20.0));
@@ -493,7 +493,7 @@ fn invalid_property_does_not_block_valid_ones() {
     let css = "div { width: banana; color: red; }";
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div");
-    let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+    let style = resolve_style(&dom, 0, None, &[sheet]);
     // width should fall back to initial (Auto)
     assert_eq!(
         style.width,
@@ -522,8 +522,8 @@ fn resolve_idempotent() {
     let sheet = parse_stylesheet(css).unwrap();
     let dom = TestDom::single("div").with_class("box");
 
-    let style1 = StyleResolver::resolve(&dom, 0, None, std::slice::from_ref(&sheet));
-    let style2 = StyleResolver::resolve(&dom, 0, None, std::slice::from_ref(&sheet));
+    let style1 = resolve_style(&dom, 0, None, std::slice::from_ref(&sheet));
+    let style2 = resolve_style(&dom, 0, None, std::slice::from_ref(&sheet));
 
     assert_eq!(
         style1, style2,

@@ -1,0 +1,1136 @@
+{
+  "schema": 2,
+  "profile_set": "checked-in runtime and hardware matrix",
+  "generator": "acacia-video-fixtures 0.1.0",
+  "fixtures": [
+    {
+      "file": "silent.webm",
+      "sha256": "f093b8246b78a7412601a886ccfa15c682a1122fd6fdec92e44be2528f530dd7",
+      "reference": {
+        "file": "references/silent.acvr",
+        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Proves that a canonical video can have no audio track at all.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [0],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "variable_frame_rate.webm",
+      "sha256": "d5a77eb1390e460af37bd2f1e0ac9a5a3551ebcd01130ef8a6fe33d6a347a358",
+      "reference": {
+        "file": "references/variable_frame_rate.acvr",
+        "sha256": "b137adfc1b3c437b45b69fa29a9fb3fbd24e3a81a745f70d3383061af34e03fc",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Carries unequal frame durations so timing cannot pass by assuming one rate.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 2,
+        "presentation_timestamps_ms": [0, 20],
+        "frame_durations_ms": [20, 50],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "reordered_presentation.webm",
+      "sha256": "7e229ff9eeb95646ab2fb75824756b4f756e930d821865bb9c6dc407a3a4cba3",
+      "reference": {
+        "file": "references/reordered_presentation.acvr",
+        "sha256": "d6ec21fac703c38514fd7fa0f8d54e47c69ccbe325c8ca39d64a2f8780b78313",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Makes decode work happen ahead of presentation through AV1 show_existing_frame.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=2:hierarchical-levels=2:enable-tf=1:enable-overlays=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 5,
+        "presentation_timestamps_ms": [0, 40, 80, 120, 160],
+        "frame_durations_ms": [40, 40, 40, 40, 40],
+        "gop_frames": 30,
+        "reordering": "AV1 show_existing_frame reuses a frame decoded earlier; AV1 has no B-frames",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "long_gop.webm",
+      "sha256": "f69aa365257da769460eb91f4f9b54b6dc7737095e4b98a145c697f72bf6381f",
+      "reference": {
+        "file": "references/long_gop.acvr",
+        "sha256": "af90022fca10fe2549964740d191eb63d888b3e9c5daa79a0de9ca8dc796d6d6",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Places keyframes 30 frames apart across 90 frames so seeking must decode forward.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 90,
+        "presentation_timestamps_ms": [0, 33, 66, 99, 132, 165, 198, 231, 264, 297, 330, 363, 396, 429, 462, 495, 528, 561, 594, 627, 660, 693, 726, 759, 792, 825, 858, 891, 924, 957, 990, 1023, 1056, 1089, 1122, 1155, 1188, 1221, 1254, 1287, 1320, 1353, 1386, 1419, 1452, 1485, 1518, 1551, 1584, 1617, 1650, 1683, 1716, 1749, 1782, 1815, 1848, 1881, 1914, 1947, 1980, 2013, 2046, 2079, 2112, 2145, 2178, 2211, 2244, 2277, 2310, 2343, 2376, 2409, 2442, 2475, 2508, 2541, 2574, 2607, 2640, 2673, 2706, 2739, 2772, 2805, 2838, 2871, 2904, 2937],
+        "frame_durations_ms": [33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "rotated.webm",
+      "sha256": "0c058c86ff24147a16d59e83fc3efd41cbdb1e1f69b35e7f59b21dfb212e5e6d",
+      "reference": {
+        "file": "references/rotated.acvr",
+        "sha256": "4b3428fccade532fb32c2908ad558f7c485ff37e376daf787b63cd371d8c0da8",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Carries a clockwise quarter-turn in WebM track metadata.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [0],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": 90,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "non_square_pixels.webm",
+      "sha256": "0233250640e2d74cafa07b9f5d79583bd25308cbcad1f28f35a40fc01e459774",
+      "reference": {
+        "file": "references/non_square_pixels.acvr",
+        "sha256": "c0cb9e893c1ade058c7f0f34d9d533c28a936364985a835f4e63841a7d2e5cbb",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Carries a 2:1 pixel aspect ratio through WebM display dimensions.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [0],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "2:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "dynamic_resolution.webm",
+      "sha256": "0be6a116245e89f4c8062b065962c4b3023349e2ecbd742164c86ecf51e55877",
+      "reference": {
+        "file": "references/dynamic_resolution.acvr",
+        "sha256": "6ee5d4d49aab1c5726efb960fb4a5f4f1f57127db2e7b18e60a1b4dace5084ce",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Changes the coded picture from 128x128 to 64x64 inside one AV1 sequence.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=2:resize-mode=4:frame-resz-events=1:frame-resz-denoms=16"
+        },
+        "coded_dimensions": [128, 128],
+        "frame_count": 2,
+        "presentation_timestamps_ms": [0, 100],
+        "frame_durations_ms": [100, 100],
+        "gop_frames": 30,
+        "reordering": "AV1 show_existing_frame reuses a frame decoded earlier; AV1 has no B-frames",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": {
+          "event_frame": 1,
+          "coded_dimensions_after_event": [64, 64]
+        },
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "audio_leading_video.webm",
+      "sha256": "a0e9d9a62d74962b4fdc9df710a4b673efb4d18379bc44b0f9bb78de6be7e4f3",
+      "reference": {
+        "file": "references/audio_leading_video.acvr",
+        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Starts Opus before the first video presentation timestamp.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [100],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": "Opus",
+        "audio_encoder": "libopus",
+        "audio_start_ms": 0,
+        "audio_duration_ms": 20,
+        "audio_channels": 2,
+        "audio_encoder_controls": {
+          "sample_rate_hz": 48000,
+          "bitrate_bps": 128000,
+          "mapping_family": 0,
+          "sample_format": "f32 packed",
+          "frame_samples": 960
+        },
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "audio_trailing_video.webm",
+      "sha256": "67dbb8c19178b1292e9f8eba38f6cfe4b17d4724b98e8d39743525c23c99f428",
+      "reference": {
+        "file": "references/audio_trailing_video.acvr",
+        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Starts Opus after the first video presentation timestamp.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [0],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": "Opus",
+        "audio_encoder": "libopus",
+        "audio_start_ms": 100,
+        "audio_duration_ms": 20,
+        "audio_channels": 2,
+        "audio_encoder_controls": {
+          "sample_rate_hz": 48000,
+          "bitrate_bps": 128000,
+          "mapping_family": 0,
+          "sample_format": "f32 packed",
+          "frame_samples": 960
+        },
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "mono_audio.webm",
+      "sha256": "1e3a1f20d9a9a1fc36efb9823f8ce5ce836e06ae1484a3d7eaac6369b82019da",
+      "reference": {
+        "file": "references/mono_audio.acvr",
+        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Carries one Opus channel so mono routing is measured directly.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [0],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": "Opus",
+        "audio_encoder": "libopus",
+        "audio_start_ms": 0,
+        "audio_duration_ms": 20,
+        "audio_channels": 1,
+        "audio_encoder_controls": {
+          "sample_rate_hz": 48000,
+          "bitrate_bps": 64000,
+          "mapping_family": 0,
+          "sample_format": "f32 packed",
+          "frame_samples": 960
+        },
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "stereo_audio.webm",
+      "sha256": "cfaafe99e1c14e2e232b6e3dab188ef57233d21e08c9f9cfa3b4f11c991cb341",
+      "reference": {
+        "file": "references/stereo_audio.acvr",
+        "sha256": "4171fc0a06e2f9cc3655e4f940666f6bc4c22a4262adb14a15ec2930c8ae9514",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Carries two Opus channels and serves as the ordinary canonical profile.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 3,
+        "presentation_timestamps_ms": [0, 40, 80],
+        "frame_durations_ms": [40, 40, 40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": "Opus",
+        "audio_encoder": "libopus",
+        "audio_start_ms": 0,
+        "audio_duration_ms": 120,
+        "audio_channels": 2,
+        "audio_encoder_controls": {
+          "sample_rate_hz": 48000,
+          "bitrate_bps": 128000,
+          "mapping_family": 0,
+          "sample_format": "f32 packed",
+          "frame_samples": 960
+        },
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "surround_5_1_audio.webm",
+      "sha256": "ce5ea92347fc39578c44bd5792e6724efdab822ba9cd63c6fb78ca95f9be4be9",
+      "reference": {
+        "file": "references/surround_5_1_audio.acvr",
+        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Carries six Opus channels in the standard 5.1 mapping family.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [0],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": "Opus",
+        "audio_encoder": "libopus",
+        "audio_start_ms": 0,
+        "audio_duration_ms": 20,
+        "audio_channels": 6,
+        "audio_encoder_controls": {
+          "sample_rate_hz": 48000,
+          "bitrate_bps": 384000,
+          "mapping_family": 1,
+          "sample_format": "f32 packed",
+          "frame_samples": 960
+        },
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "limited_range.webm",
+      "sha256": "28cbf8ed378be5ea79b6b809a7b370720a975ee6e06e0ec9edd8d2a50c952194",
+      "reference": {
+        "file": "references/limited_range.acvr",
+        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Signals studio-limited luma and chroma sample range in AV1.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [0],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "full_range.webm",
+      "sha256": "5ad583098bc6fae816f237816a948e780aac919be3d8b99eff752f6fc51bcfa9",
+      "reference": {
+        "file": "references/full_range.acvr",
+        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Signals full luma and chroma sample range in AV1.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [0],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "full",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "bt601_primaries.webm",
+      "sha256": "a131f550bce9a0a9a817b2ee54ca337ea3c1ca5978f58860a24cd25a2d18604b",
+      "reference": {
+        "file": "references/bt601_primaries.acvr",
+        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Signals standard-definition BT.601-family colour primaries in AV1.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [0],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.601",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "bt709_primaries.webm",
+      "sha256": "f5e1f487a4eaae29f78e019b60cabba0eecc30f21f2f39ed1ebb72de359f3090",
+      "reference": {
+        "file": "references/bt709_primaries.acvr",
+        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Signals BT.709 colour primaries in AV1 rather than relying on a default.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [0],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "truncated.webm",
+      "sha256": "db23ea951a1f1d00c0ffa57f5126de9a4170910931bc80ab21dd23fc269a7fbc",
+      "reference": null,
+      "purpose": "Ends inside a video packet after a valid WebM header and earlier packets.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": true,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 2,
+        "presentation_timestamps_ms": [0, 40],
+        "frame_durations_ms": [40, 40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": "file ends halfway through a video packet payload",
+        "mutation_byte_offset": 1158,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "damaged.webm",
+      "sha256": "ed02560226e6e705b8234fc921b30136df04723e964b3f61bdc9988bd06018ee",
+      "reference": null,
+      "purpose": "Corrupts coded bytes inside a packet while leaving the WebM header intact.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 2,
+        "presentation_timestamps_ms": [0, 40],
+        "frame_durations_ms": [40, 40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": "bytes inside a video packet payload are inverted; container headers remain intact",
+        "mutation_byte_offset": 513,
+        "metadata_payload_bytes": 0
+      }
+    },
+    {
+      "file": "oversized_metadata.webm",
+      "sha256": "0fa39ad3b6c3ee3a997452e7333511e8585312ac21188176775ef8e9cb82cc67",
+      "reference": null,
+      "purpose": "Places 128 KiB of container metadata ahead of a much smaller video payload.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=1"
+        },
+        "coded_dimensions": [64, 64],
+        "frame_count": 1,
+        "presentation_timestamps_ms": [0],
+        "frame_durations_ms": [40],
+        "gop_frames": 30,
+        "reordering": "low delay; no deliberate reordering",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": null,
+        "audio_encoder": null,
+        "audio_start_ms": null,
+        "audio_duration_ms": null,
+        "audio_channels": null,
+        "audio_encoder_controls": null,
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 131072
+      }
+    },
+    {
+      "file": "hardware_decode_256.webm",
+      "sha256": "a48edb65e47beae7c2bb456d4a72b4a67e2d08d41a9fa55311dd129e6ed5d91b",
+      "reference": {
+        "file": "references/hardware_decode_256.acvr",
+        "sha256": "fd5d31b165602ee093dbe9ea86aaa0374c55783b7079a25ede91dbe2b25a786a",
+        "compression": "predictive-rle-v1",
+        "backend": "av1-software"
+      },
+      "purpose": "Exercises AV1 hardware decode above an ordinary 128x128 minimum coded extent.",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101"
+      },
+      "parameters": {
+        "container": "WebM",
+        "container_live_mode": false,
+        "video_codec": "AV1",
+        "video_encoder": "libsvtav1",
+        "video_encoder_controls": {
+          "preset": 9,
+          "crf": 35,
+          "svtav1_params": "keyint=30:irefresh-type=2:pred-struct=2:hierarchical-levels=2:enable-tf=1:enable-overlays=1"
+        },
+        "coded_dimensions": [256, 256],
+        "frame_count": 6,
+        "presentation_timestamps_ms": [0, 40, 80, 120, 160, 200],
+        "frame_durations_ms": [40, 40, 40, 40, 40, 40],
+        "gop_frames": 30,
+        "reordering": "AV1 show_existing_frame reuses a frame decoded earlier; AV1 has no B-frames",
+        "rotation_degrees_clockwise": null,
+        "pixel_aspect_ratio": "1:1",
+        "color_range": "limited",
+        "color_primaries": "BT.709",
+        "bit_depth": 8,
+        "dynamic_resize": null,
+        "audio_codec": "Opus",
+        "audio_encoder": "libopus",
+        "audio_start_ms": 0,
+        "audio_duration_ms": 240,
+        "audio_channels": 2,
+        "audio_encoder_controls": {
+          "sample_rate_hz": 48000,
+          "bitrate_bps": 128000,
+          "mapping_family": 0,
+          "sample_format": "f32 packed",
+          "frame_samples": 960
+        },
+        "mutation": null,
+        "mutation_byte_offset": null,
+        "metadata_payload_bytes": 0
+      }
+    }
+  ],
+  "author_media": [
+    {
+      "file": "author/h264_aac.mp4",
+      "sha256": "f4734c640dd7f2ca2b04fff34a327a1fbbc1532515b4972d1cf7a3b549241b2e",
+      "purpose": "Represents the H.264 and AAC MP4 most commonly dragged into an editor.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "mp4",
+        "container": "MP4",
+        "video_codec": "H.264",
+        "audio_codec": "AAC",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libx264", "aac"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "35", "-pix_fmt", "yuv420p", "-g", "5", "-threads", "1", "-c:a", "aac", "-b:a", "64k", "-shortest", "-movflags", "+faststart", "-f", "mp4", "<output>"]
+      }
+    },
+    {
+      "file": "author/vp9_opus.webm",
+      "sha256": "a37018117aff868d67d606e5cda62940d1b9383e4a56222037b9c669a6f374d1",
+      "purpose": "Proves WebM is inspected for VP9 rather than assumed to contain AV1.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "webm",
+        "container": "WebM",
+        "video_codec": "VP9",
+        "audio_codec": "Opus",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libvpx-vp9", "libopus"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-crf", "40", "-b:v", "0", "-pix_fmt", "yuv420p", "-g", "5", "-threads", "1", "-c:a", "libopus", "-b:a", "64k", "-shortest", "-f", "webm", "<output>"]
+      }
+    },
+    {
+      "file": "author/hevc.mp4",
+      "sha256": "76e4fff899ceb931a4ff3484e31fbacd29f01acdaa087df764bc80e0c0f210e2",
+      "purpose": "Exercises HEVC author media while recording when libx265 is unavailable.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "mp4",
+        "container": "MP4",
+        "video_codec": "HEVC",
+        "audio_codec": null,
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libx265"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-map", "0:v:0", "-c:v", "libx265", "-preset", "ultrafast", "-crf", "35", "-pix_fmt", "yuv420p", "-x265-params", "pools=1:frame-threads=1:log-level=error", "-tag:v", "hvc1", "-an", "-movflags", "+faststart", "-f", "mp4", "<output>"]
+      }
+    },
+    {
+      "file": "author/animated.gif",
+      "sha256": "d74a9704a3a86a06c8bedcfb82c3f327dcc83f94fa4fd2946560712994dc0830",
+      "purpose": "Carries multiple GIF frames so animation is not mistaken for one still image.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "gif",
+        "container": "GIF",
+        "video_codec": "GIF",
+        "audio_codec": null,
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["gif"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.6", "-map", "0:v:0", "-c:v", "gif", "-an", "-f", "gif", "<output>"]
+      }
+    },
+    {
+      "file": "author/audio_only.webm",
+      "sha256": "579989250200859ac2a7ed33700e7fef8baf7f3064fa4cb32c5f35ea4bf40d1f",
+      "purpose": "Carries Opus in a WebM container but deliberately has no video track.",
+      "disposition": "reject",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "webm",
+        "container": "WebM",
+        "video_codec": null,
+        "audio_codec": "Opus",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libopus"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:a:0", "-c:a", "libopus", "-b:a", "64k", "-vn", "-f", "webm", "<output>"]
+      }
+    },
+    {
+      "file": "author/ten_bit_av1.webm",
+      "sha256": "a215504932350cc4afe6c40f8e0e846706494570e0691d2383f269434340b8e2",
+      "purpose": "Carries AV1 Main-profile 10-bit 4:2:0 author video for import-time conversion.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "webm",
+        "container": "WebM",
+        "video_codec": "AV1",
+        "audio_codec": null,
+        "av1_profile": "Main; 10-bit; 4:2:0",
+        "engine_refusal": "AV1 Main profile at 10-bit 4:2:0 is refused because every engine backend publishes only 8-bit 4:2:0 planes; preserving it would defer a guaranteed failure to runtime",
+        "encoders": ["libsvtav1"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-map", "0:v:0", "-c:v", "libsvtav1", "-preset", "9", "-crf", "35", "-pix_fmt", "yuv420p10le", "-svtav1-params", "keyint=5:pred-struct=1:lp=1", "-an", "-f", "webm", "<output>"]
+      }
+    },
+    {
+      "file": "author/webm_content.mp4",
+      "sha256": "3f9a0368c9a381ab97de310be0b88b0fa7a9596e977cac4106ee5f9f33ff870b",
+      "purpose": "Stores VP9 and Opus WebM bytes under an MP4 suffix so content must outrank the name.",
+      "disposition": "transcode",
+      "libraries": {
+        "libavcodec": "63.1.101",
+        "libavformat": "63.1.101",
+        "ffmpeg_executable": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "parameters": {
+        "file_extension": "mp4",
+        "container": "WebM",
+        "video_codec": "VP9",
+        "audio_codec": "Opus",
+        "av1_profile": null,
+        "engine_refusal": null,
+        "encoders": ["libvpx-vp9", "libopus"],
+        "ffmpeg_arguments": ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=0.4", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-crf", "40", "-b:v", "0", "-pix_fmt", "yuv420p", "-g", "5", "-threads", "1", "-c:a", "libopus", "-b:a", "64k", "-shortest", "-f", "webm", "<output>"]
+      }
+    }
+  ],
+  "on_demand": [
+    {
+      "file": "full_hd.webm",
+      "purpose": "Generates a 1920x1080 coded frame on demand for allocation and upload tests.",
+      "coded_dimensions": [1920, 1080],
+      "command": "cargo run --locked -p acacia-video-fixtures -- --large --output <target-directory>"
+    },
+    {
+      "file": "ultra_hd.webm",
+      "purpose": "Generates a 3840x2160 coded frame on demand without storing it in the repository.",
+      "coded_dimensions": [3840, 2160],
+      "command": "cargo run --locked -p acacia-video-fixtures -- --large --output <target-directory>"
+    }
+  ],
+  "absent_fixtures": [
+  ]
+}

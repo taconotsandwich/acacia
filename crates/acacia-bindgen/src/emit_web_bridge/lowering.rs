@@ -24,6 +24,7 @@ struct PointerSpec {
     fixed_bytes: Option<usize>,
     c_string_array: bool,
     string_out: bool,
+    buffer_release: Option<String>,
     unsupported: bool,
 }
 
@@ -116,7 +117,7 @@ fn pointer_spec(
         );
     let length_param = if param.web_single_value {
         None
-    } else if string_out {
+    } else if string_out || param.web_buffer_release.is_some() {
         string_output_length_param_index(func, index)
     } else {
         length_param_index(func, index, base)
@@ -125,7 +126,10 @@ fn pointer_spec(
         .is_none()
         .then(|| fixed_bytes_for_pointer(param, base))
         .flatten();
-    let unsupported = pointer_depth > 1 && !c_string_array && !string_out;
+    let unsupported = pointer_depth > 1
+        && !c_string_array
+        && !string_out
+        && param.web_buffer_release.is_none();
     Some(PointerSpec {
         inner: base.to_string(),
         element_size,
@@ -136,6 +140,7 @@ fn pointer_spec(
         fixed_bytes,
         c_string_array,
         string_out,
+        buffer_release: param.web_buffer_release.clone(),
         unsupported,
     })
 }

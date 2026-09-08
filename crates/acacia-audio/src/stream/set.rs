@@ -1,0 +1,183 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
+use crate::mixer::diagnostics::AudioDiagnostics;
+use crate::voice::stream::StreamingVoiceProducer;
+use crate::{AudioCodec, AudioError};
+
+use super::refill::DecodedStream;
+use super::source::StreamSource;
+
+pub(crate) const DECODE_FRAMES: usize = 1024;
+
+pub(crate) struct StreamPermit(Arc<AtomicUsize>);
+
+impl StreamPermit {
+    pub(crate) fn acquire(count: &Arc<AtomicUsize>, capacity: usize) -> Result<Self, AudioError> {
+        count
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+                (count < capacity).then_some(count + 1)
+            })
+            .map_err(|_| AudioError::NoVoiceSlot)?;
+        Ok(Self(Arc::clone(count)))
+    }
+}
+
+impl Drop for StreamPermit {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+pub(crate) struct StreamRequest {
+    pub(crate) source: StreamSource,
+    pub(crate) codec: AudioCodec,
+    pub(crate) source_rate: u32,
+    pub(crate) start_frame: u64,
+    pub(crate) looping: bool,
+    pub(crate) loop_region: Option<std::ops::Range<u64>>,
+    pub(crate) release: Option<StreamingVoiceProducer>,
+    pub(crate) producer: StreamingVoiceProducer,
+    pub(crate) permit: StreamPermit,
+}
+
+struct OpenStream {
+    body: DecodedStream,
+    release: Option<DecodedStream>,
+    _permit: StreamPermit,
+}
+
+impl OpenStream {
+    fn open(request: StreamRequest, diagnostics: &AudioDiagnostics) -> Self {
+        let release = request.release.map(|producer| {
+            DecodedStream::open(
+                request.source.clone(),
+                request.codec,
+                request.source_rate,
+                request
+                    .loop_region
+                    .as_ref()
+                    .expect("outro has a loop region")
+                    .end,
+                false,
+                None,
+                producer,
+                diagnostics,
+            )
+        });
+        Self {
+            body: DecodedStream::open(
+                request.source,
+                request.codec,
+                request.source_rate,
+                request.start_frame,
+                request.looping,
+                request.loop_region,
+                request.producer,
+                diagnostics,
+            ),
+            release,
+            _permit: request.permit,
+        }
+    }
+
+    fn released(&self) -> bool {
+        self.body.released() && self.release.as_ref().is_none_or(DecodedStream::released)
+    }
+
+    fn finish(&mut self) {
+        self.body.finish();
+        if let Some(release) = &mut self.release {
+            release.finish();
+        }
+    }
+
+    fn pump(&mut self, budget: usize) -> Result<usize, AudioError> {
+        if let Some(release) = &mut self.release {
+            if !release.ready() {
+                return release.pump(budget);
+            }
+        }
+        let decoded = self.body.pump(budget)?;
+        let tail = if let Some(release) = &mut self.release {
+            release.pump(budget.saturating_sub(decoded))?
+        } else {
+            0
+        };
+        Ok(decoded + tail)
+    }
+}
+
+pub(crate) struct StreamSet {
+    slots: Box<[Option<OpenStream>]>,
+    next: usize,
+    diagnostics: AudioDiagnostics,
+}
+
+impl StreamSet {
+    pub(crate) fn new(capacity: usize, diagnostics: AudioDiagnostics) -> Self {
+        Self {
+            slots: (0..capacity.max(1)).map(|_| None).collect(),
+            next: 0,
+            diagnostics,
+        }
+    }
+
+    pub(crate) fn open(&mut self, request: StreamRequest) {
+        if request.producer.consumer_released()
+            && request
+                .release
+                .as_ref()
+                .is_none_or(StreamingVoiceProducer::consumer_released)
+        {
+            return;
+        }
+        let slot = self
+            .slots
+            .iter_mut()
+            .find(|slot| slot.is_none())
+            .expect("a stream permit reserves a slot before enqueueing");
+        *slot = Some(OpenStream::open(request, &self.diagnostics));
+    }
+
+    pub(crate) fn pump(&mut self, mut budget_frames: usize) -> usize {
+        let initial_budget = budget_frames;
+        for offset in 0..self.slots.len() {
+            let index = (self.next + offset) % self.slots.len();
+            let Some(stream) = &mut self.slots[index] else {
+                continue;
+            };
+            if stream.released() {
+                self.slots[index] = None;
+                continue;
+            }
+            if budget_frames > 0 {
+                match stream.pump(budget_frames.min(DECODE_FRAMES)) {
+                    Ok(decoded) => budget_frames -= decoded,
+                    Err(_) => {
+                        self.diagnostics.reject_voice();
+                        stream.finish();
+                    }
+                }
+            }
+        }
+        self.next = (self.next + 1) % self.slots.len();
+        initial_budget - budget_frames
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn finish_all(&mut self) {
+        for stream in self.slots.iter_mut().flatten() {
+            stream.finish();
+        }
+    }
+
+    #[cfg(any(not(target_arch = "wasm32"), test))]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.slots.iter().all(Option::is_none)
+    }
+}
+
+#[cfg(all(test, feature = "wav"))]
+#[path = "../tests/stream/set.rs"]
+mod tests;

@@ -223,15 +223,9 @@ fn render_camera_clear_to_image() {
     );
 }
 
-#[test]
-fn render_ui_canvas_overlay_to_image() {
-    let world: NodeFile = toml::from_str(UI_SCENE).expect("parse UI world");
-    let project = tempfile::tempdir().expect("create temp project");
-    let ui_dir = project.path().join("assets/ui");
-    std::fs::create_dir_all(&ui_dir).expect("create UI dir");
-    std::fs::write(
-        ui_dir.join("hud.html"),
-        r##"
+/// The HUD this test authors: one red panel, sized and coloured by an embedded
+/// rule so a rendered frame either carries red pixels or does not.
+const HUD_MARKUP: &str = r##"
         <html>
           <head>
             <style>
@@ -247,9 +241,26 @@ fn render_ui_canvas_overlay_to_image() {
             <panel id="hud-panel"></panel>
           </body>
         </html>
-        "##,
-    )
-    .expect("write UI document");
+        "##;
+
+/// The bytes an import writes for `markup`. The fixture stages the same
+/// compiled document the importer would have staged, because that is the only
+/// form a runtime mount reads.
+fn compiled_ui_document(markup: &str) -> Vec<u8> {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
+        .expect("the engine's own authoring surface merges");
+    acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
+        .to_bytes()
+}
+
+#[test]
+fn render_ui_canvas_overlay_to_image() {
+    let world: NodeFile = toml::from_str(UI_SCENE).expect("parse UI world");
+    let project = tempfile::tempdir().expect("create temp project");
+    let ui_dir = project.path().join("assets/ui");
+    std::fs::create_dir_all(&ui_dir).expect("create UI dir");
+    std::fs::write(ui_dir.join("hud.html"), HUD_MARKUP).expect("write UI document");
     let asset_id = UI_DOCUMENT_ID.parse().expect("valid UI document id");
     let target = acacia_asset::ImportTarget::default();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path())
@@ -261,7 +272,7 @@ fn render_ui_canvas_overlay_to_image() {
 id = "{UI_DOCUMENT_ID}"
 path = "assets/ui/hud.html"
 key = "project://assets/ui/hud.html"
-type_name = "acacia.uicore.uidocument"
+type_name = "acacia.uicore.compileduidocument"
 
 [assets.importer]
 importer_id = "ui-document"
@@ -272,7 +283,7 @@ importer_id = "ui-document"
     .expect("parse registry");
     let savepoint = write.begin_savepoint().expect("begin savepoint");
     let staged = savepoint.output_dir().join(format!("{asset_id}.uidocdata"));
-    std::fs::copy(ui_dir.join("hud.html"), &staged).expect("stage UI document");
+    std::fs::write(&staged, compiled_ui_document(HUD_MARKUP)).expect("stage UI document");
     let prepared = savepoint
         .prepare(std::slice::from_ref(&staged))
         .expect("prepare UI document");
@@ -306,7 +317,7 @@ importer_id = "ui-document"
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id,
                 subasset: None,
-                type_name: "acacia.uicore.uidocument".to_string(),
+                type_name: "acacia.uicore.compileduidocument".to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
             }],

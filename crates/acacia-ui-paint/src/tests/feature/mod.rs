@@ -1,7 +1,7 @@
-use super::render::{
-    clamp_scissor_to_render_target, full_render_target_scissor, scale_scissor_to_target_rect,
-};
+use super::render::full_render_target_scissor;
+use super::scissor::{clamp_scissor_to_render_target, scale_scissor_to_target_rect};
 use super::*;
+use acacia_render::ScreenSize;
 
 fn entry(target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
     UiCanvasDrawEntry {
@@ -19,6 +19,7 @@ fn entry(target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
         face_camera: false,
         batch_start: 0,
         batch_count: 1,
+        view_count: 1,
     }
 }
 
@@ -44,20 +45,71 @@ fn missing_current_render_window_defaults_to_primary() {
 #[test]
 fn scissor_rects_are_clamped_to_the_render_target() {
     assert_eq!(
-        clamp_scissor_to_render_target([0, 2, 392, 30], Some([0, 0, 390, 844])),
+        clamp_scissor_to_render_target(
+            [0.0, 2.0, 392.0, 30.0],
+            [0.0, 0.0],
+            [1.0; 2],
+            Some([0, 0, 390, 844])
+        ),
         Some([0, 2, 390, 30])
     );
     assert_eq!(
-        clamp_scissor_to_render_target([400, 0, 10, 10], Some([0, 0, 320, 180])),
+        clamp_scissor_to_render_target(
+            [400.0, 0.0, 10.0, 10.0],
+            [0.0, 0.0],
+            [1.0; 2],
+            Some([0, 0, 320, 180])
+        ),
         None
     );
     assert_eq!(
-        clamp_scissor_to_render_target([0, 200, 10, 10], Some([0, 0, 320, 180])),
+        clamp_scissor_to_render_target(
+            [0.0, 200.0, 10.0, 10.0],
+            [0.0, 0.0],
+            [1.0; 2],
+            Some([0, 0, 320, 180])
+        ),
         None
     );
     assert_eq!(
-        clamp_scissor_to_render_target([4, 8, 16, 32], None),
+        clamp_scissor_to_render_target([4.0, 8.0, 16.0, 32.0], [0.0, 0.0], [1.0; 2], None),
         Some([4, 8, 16, 32])
+    );
+}
+
+/// A layer's batches still name canvas-space clips, and the surface they land
+/// in starts at the layer's own origin, so the scissor is the clip moved back
+/// by that much and then cut to the surface.
+#[test]
+fn a_layers_scissor_is_its_clip_moved_into_the_surface() {
+    assert_eq!(
+        clamp_scissor_to_render_target(
+            [100.0, 60.0, 40.0, 30.0],
+            [90.0, 50.0],
+            [1.0; 2],
+            Some([0, 0, 64, 64])
+        ),
+        Some([10, 10, 40, 30])
+    );
+    assert_eq!(
+        clamp_scissor_to_render_target(
+            [100.0, 60.0, 40.0, 30.0],
+            [90.0, 50.0],
+            [1.0; 2],
+            Some([0, 0, 32, 32])
+        ),
+        Some([10, 10, 22, 22]),
+        "a clip reaching past the surface is cut to it"
+    );
+    assert_eq!(
+        clamp_scissor_to_render_target(
+            [10.0, 10.0, 20.0, 20.0],
+            [90.0, 50.0],
+            [1.0; 2],
+            Some([0, 0, 64, 64])
+        ),
+        None,
+        "a clip entirely above and left of the layer cuts everything away"
     );
 }
 
@@ -75,7 +127,7 @@ fn unclipped_overlay_batches_restore_the_full_render_target_scissor() {
 fn scaled_scissor_rects_map_canvas_space_to_target_space() {
     assert_eq!(
         scale_scissor_to_target_rect(
-            [480, 224, 96, 48],
+            [480.0, 224.0, 96.0, 48.0],
             [0, 0, 600, 280],
             Some([0, 0, 600, 280]),
             [960.0, 448.0],
@@ -88,11 +140,129 @@ fn scaled_scissor_rects_map_canvas_space_to_target_space() {
 fn scaled_scissor_rects_map_canvas_space_to_offset_target_rect() {
     assert_eq!(
         scale_scissor_to_target_rect(
-            [16, 16, 32, 32],
+            [16.0, 16.0, 32.0, 32.0],
             [32, 0, 64, 64],
             Some([0, 0, 128, 64]),
             [64.0, 64.0],
         ),
         Some([48, 16, 32, 32])
     );
+}
+
+/// A distinguishable entry on `target_window`: `id` names it.
+fn entry_named(id: u32, target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
+    UiCanvasDrawEntry {
+        entity: acacia_core::Entity::new(id, 1),
+        ..entry(target_window)
+    }
+}
+
+#[test]
+fn the_pass_draws_for_the_window_it_says_it_is_drawing() {
+    let mut world = World::new();
+    world.insert_resource(CurrentRenderWindow(acacia_window::WindowId(4)));
+    assert_eq!(current_render_window(&world), acacia_window::WindowId(4));
+}
+
+#[test]
+fn a_camera_canvas_on_another_window_is_not_drawn_by_this_one() {
+    let camera = acacia_core::Entity::new(9, 1);
+    let elsewhere = UiCanvasDrawEntry {
+        target_camera: Some(camera),
+        ..entry_named(1, acacia_window::WindowId(7))
+    };
+    let current = CurrentRenderCamera {
+        entity: Some(camera),
+        is_main: true,
+        target_texture: None,
+    };
+
+    assert!(
+        screen_camera_entry_targets_current_camera(&elsewhere, Some(&current), None, false),
+        "the camera is the one being drawn, so only the window keeps this entry out"
+    );
+    assert!(
+        !entry_targets_render_window(&elsewhere, PRIMARY_WINDOW_ID),
+        "a matching camera does not carry a canvas onto another window's surface"
+    );
+
+    // The editor's authoring preview accepts any entry the main camera draws;
+    // it still only draws the ones on the window it is drawing.
+    let previewed = UiCanvasDrawEntry {
+        screen_rect: Some([0, 0, 320, 180]),
+        ..elsewhere.clone()
+    };
+    assert!(screen_camera_entry_targets_current_camera(
+        &previewed, None, None, true
+    ));
+    assert!(!entry_targets_render_window(&previewed, PRIMARY_WINDOW_ID));
+}
+
+#[test]
+fn drawing_one_window_keeps_the_order_the_entries_were_given_in() {
+    let second = acacia_window::WindowId(1);
+    let entries = [
+        entry_named(1, PRIMARY_WINDOW_ID),
+        entry_named(2, second),
+        entry_named(3, PRIMARY_WINDOW_ID),
+        entry_named(4, second),
+        entry_named(5, PRIMARY_WINDOW_ID),
+    ];
+
+    let drawn = |window| {
+        entries
+            .iter()
+            .filter(|entry| entry_targets_render_window(entry, window))
+            .map(|entry| entry.entity.index())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(drawn(PRIMARY_WINDOW_ID), vec![1, 3, 5]);
+    assert_eq!(drawn(second), vec![2, 4]);
+}
+
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn world_text_raster_density_tracks_dpi_and_camera_extent_without_changing_world_size() {
+    let mut world = World::new();
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    let entity = world.spawn();
+    world.add_component(entity, GlobalTransform2D::identity());
+    let mut entry = entry(PRIMARY_WINDOW_ID);
+    entry.world_placement = Some(entity);
+    entry.layout_size = [64.0; 2];
+    entry.world_size = [2.0; 2];
+    entry.pixels_per_unit = 32.0;
+    world.insert_resource(CurrentRenderView {
+        entity: Some(entity),
+        space: RenderViewSpace::World2D,
+        view_projection: Mat4::IDENTITY,
+        camera_rotation: glam::Quat::IDENTITY,
+        target_texture: None,
+    });
+    world.insert_resource(ScreenSize {
+        width: 64,
+        height: 64,
+    });
+    assert_eq!(crate::world_ui_raster_scale(&world, &entry), Some(1.0));
+    world.insert_resource(ScreenSize {
+        width: 128,
+        height: 128,
+    });
+    assert_eq!(crate::world_ui_raster_scale(&world, &entry), Some(2.0));
+    let mut providers = acacia_render::CameraViewportProviders::new();
+    providers.register_viewport_provider(|world, viewports| {
+        let camera = world.resource::<CurrentRenderView>().entity.unwrap();
+        viewports.insert(
+            camera,
+            acacia_render::CameraViewport {
+                x: 0.5,
+                y: 0.5,
+                width: 0.5,
+                height: 0.5,
+            },
+        );
+    });
+    world.insert_resource(providers);
+    assert_eq!(crate::world_ui_raster_scale(&world, &entry), Some(1.0));
+    assert_eq!(entry.world_size, [2.0; 2]);
 }

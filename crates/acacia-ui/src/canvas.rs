@@ -3,7 +3,7 @@ use acacia_ecs::Component;
 use acacia_loader::Handle;
 use acacia_window::WindowId;
 
-use crate::document::UIDocument;
+use acacia_ui_core::CompiledUiDocument;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RenderMode {
@@ -27,7 +27,7 @@ pub enum CanvasScreenMatchMode {
 
 #[derive(Component)]
 pub struct UICanvas {
-    pub document: Handle<UIDocument>,
+    pub document: Handle<CompiledUiDocument>,
     pub mode: RenderMode,
     pub scale_mode: CanvasScaleMode,
     pub target_window: WindowId,

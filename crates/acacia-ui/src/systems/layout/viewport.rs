@@ -1,0 +1,279 @@
+//! Where a canvas sits: the window it is drawn on, the screen camera that
+//! frames it, and the size its layout is run at.
+//!
+//! Nothing here reads the DOM. Layout asks these for the box it fills, and
+//! paint and input ask them for the rectangle a canvas occupies on screen, so
+//! all three agree on one answer.
+
+use std::collections::HashMap;
+
+use acacia_ecs::World;
+use acacia_ui_paint::{
+    UiCameraViewport, UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget,
+};
+use acacia_ui_style::SafeArea;
+use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
+
+use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
+use crate::mounted::MountedUiInstance;
+use crate::systems::UiFrameContext;
+
+fn logical_size_from_window_state(ws: &WindowState) -> (f32, f32) {
+    let scale = (ws.scale_factor as f32).max(0.0001);
+    (
+        (ws.width as f32 / scale).max(1.0),
+        (ws.height as f32 / scale).max(1.0),
+    )
+}
+
+pub(crate) fn window_logical_sizes_into(world: &World, sizes: &mut HashMap<WindowId, (f32, f32)>) {
+    sizes.clear();
+    if let Some(windows) = world.get_resource::<Windows>() {
+        for id in windows.ids() {
+            if let Some(state) = windows.get(id) {
+                sizes.insert(id, logical_size_from_window_state(state));
+            }
+        }
+    }
+    if let Some(ws) = world.get_resource::<WindowState>() {
+        sizes.insert(PRIMARY_WINDOW_ID, logical_size_from_window_state(&ws));
+    }
+    if sizes.is_empty() {
+        sizes.insert(PRIMARY_WINDOW_ID, (1920.0, 1080.0));
+    }
+}
+
+/// What the platform draws over a window, in the layout pixels a document is
+/// measured in. The backend reports the insets in physical pixels, like every
+/// other measurement on a window, so they are divided by the same scale its
+/// size is.
+fn logical_safe_area_from_window_state(ws: &WindowState) -> SafeArea {
+    let scale = (ws.scale_factor as f32).max(0.0001);
+    let inset = |value: f32| (value / scale).max(0.0);
+    SafeArea {
+        top: inset(ws.safe_area.top),
+        right: inset(ws.safe_area.right),
+        bottom: inset(ws.safe_area.bottom),
+        left: inset(ws.safe_area.left),
+    }
+}
+
+/// The safe area of every window, for the canvases drawn on them. A canvas
+/// framed by a camera rather than by the window is still read on that window's
+/// surface, so it is answered with that window's insets.
+pub(crate) fn window_safe_areas_into(world: &World, insets: &mut HashMap<WindowId, SafeArea>) {
+    insets.clear();
+    if let Some(windows) = world.get_resource::<Windows>() {
+        for id in windows.ids() {
+            if let Some(state) = windows.get(id) {
+                insets.insert(id, logical_safe_area_from_window_state(state));
+            }
+        }
+    }
+    if let Some(ws) = world.get_resource::<WindowState>() {
+        insets.insert(PRIMARY_WINDOW_ID, logical_safe_area_from_window_state(&ws));
+    }
+}
+
+pub(crate) fn window_scale_factors_into(world: &World, scales: &mut HashMap<WindowId, f32>) {
+    scales.clear();
+    if let Some(windows) = world.get_resource::<Windows>() {
+        for id in windows.ids() {
+            if let Some(state) = windows.get(id) {
+                scales.insert(id, (state.scale_factor as f32).max(0.0001));
+            }
+        }
+    }
+    if let Some(ws) = world.get_resource::<WindowState>() {
+        scales.insert(PRIMARY_WINDOW_ID, (ws.scale_factor as f32).max(0.0001));
+    }
+}
+
+pub(crate) fn authoring_screen_camera_target(
+    state: &MountedUiInstance,
+    preview: Option<&UiScreenCameraAuthoringPreview>,
+) -> Option<UiScreenCameraAuthoringTarget> {
+    match state.render_mode {
+        crate::canvas::RenderMode::ScreenSpaceOverlay => {
+            preview.and_then(|preview| preview.main_target)
+        }
+        crate::canvas::RenderMode::ScreenSpaceCamera => {
+            preview.and_then(|preview| preview.target_for(state.target_camera))
+        }
+        crate::canvas::RenderMode::WorldSpace => None,
+    }
+}
+
+pub(crate) fn screen_camera_viewports_into(
+    world: &World,
+    viewports: &mut HashMap<acacia_core::Entity, UiCameraViewport>,
+) {
+    acacia_ui_paint::collect_ui_camera_viewports(world, viewports);
+}
+
+pub(crate) fn screen_camera_viewport_for_state(
+    state: &MountedUiInstance,
+    viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
+) -> Option<[f32; 4]> {
+    if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
+        return None;
+    }
+    state.target_camera.and_then(|target| {
+        viewports
+            .get(&target)
+            .copied()
+            .map(UiCameraViewport::as_array)
+    })
+}
+
+pub(crate) fn canvas_viewport_size(
+    state: &MountedUiInstance,
+    sizes: &HashMap<WindowId, (f32, f32)>,
+    preview: Option<&UiScreenCameraAuthoringPreview>,
+    camera_viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
+) -> Option<(f32, f32)> {
+    if let Some(target) = authoring_screen_camera_target(state, preview) {
+        return Some(target.logical_target_size());
+    }
+    let (width, height) = sizes.get(&state.target_window).copied()?;
+    if let Some([_, _, vp_width, vp_height]) =
+        screen_camera_viewport_for_state(state, camera_viewports)
+    {
+        return Some(((width * vp_width).max(1.0), (height * vp_height).max(1.0)));
+    }
+    Some((width, height))
+}
+
+/// Where a canvas is drawn on its window, in logical window pixels, together
+/// with the viewport size its layout is measured against.
+///
+/// The pointer path maps a window position onto a canvas through the same two
+/// facts. This is the way back out: something holding a rectangle in canvas
+/// space and needing to say where it is on the window reads its placement here.
+///
+/// A world-space canvas is not a rectangle on any window and reports nothing,
+/// the same answer the pointer path gives it.
+pub(crate) fn canvas_window_placement(
+    state: &MountedUiInstance,
+    sizes: &HashMap<WindowId, (f32, f32)>,
+    preview: Option<&UiScreenCameraAuthoringPreview>,
+    camera_viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
+) -> Option<([f32; 4], (f32, f32))> {
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+        return None;
+    }
+    if let Some(target) = authoring_screen_camera_target(state, preview) {
+        let [x, y, width, height] = target.rect;
+        if width <= 0 || height <= 0 {
+            return None;
+        }
+        return Some((
+            [x as f32, y as f32, width as f32, height as f32],
+            target.logical_target_size(),
+        ));
+    }
+    let (window_width, window_height) = sizes.get(&state.target_window).copied()?;
+    if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
+        let [x, y, width, height] = screen_camera_viewport_for_state(state, camera_viewports)?;
+        let rect = [
+            x * window_width,
+            y * window_height,
+            width * window_width,
+            height * window_height,
+        ];
+        return Some((rect, (rect[2], rect[3])));
+    }
+    Some((
+        [0.0, 0.0, window_width, window_height],
+        (window_width, window_height),
+    ))
+}
+
+pub(crate) fn canvas_layout_size(
+    state: &MountedUiInstance,
+    viewport_width: f32,
+    viewport_height: f32,
+) -> (f32, f32) {
+    match state.render_mode {
+        crate::canvas::RenderMode::WorldSpace => (
+            (state.world_size[0] * state.pixels_per_unit).max(1.0),
+            (state.world_size[1] * state.pixels_per_unit).max(1.0),
+        ),
+        crate::canvas::RenderMode::ScreenSpaceOverlay
+        | crate::canvas::RenderMode::ScreenSpaceCamera => match state.scale_mode {
+            CanvasScaleMode::ConstantPixelSize => (viewport_width, viewport_height),
+            CanvasScaleMode::ScaleWithScreenSize => {
+                scale_with_screen_size_canvas_size(state, viewport_width, viewport_height)
+            }
+        },
+    }
+}
+
+/// The box the document is laid out in: the canvas' own size inside the
+/// viewport it is drawn into.
+///
+/// Layout measures the document against it and the viewport units are
+/// hundredths of it, so both read the same answer from here.
+pub(crate) fn canvas_size(
+    state: &MountedUiInstance,
+    frame_context: &UiFrameContext,
+) -> Option<(f32, f32)> {
+    let (viewport_width, viewport_height) = canvas_viewport_size(
+        state,
+        &frame_context.window_sizes,
+        frame_context.authoring_preview.as_ref(),
+        &frame_context.camera_viewports,
+    )?;
+    Some(canvas_layout_size(state, viewport_width, viewport_height))
+}
+
+fn scale_with_screen_size_canvas_size(
+    state: &MountedUiInstance,
+    viewport_width: f32,
+    viewport_height: f32,
+) -> (f32, f32) {
+    let reference_width = state.reference_resolution[0].max(1.0);
+    let reference_height = state.reference_resolution[1].max(1.0);
+    let width_scale = (viewport_width / reference_width).max(0.0001);
+    let height_scale = (viewport_height / reference_height).max(0.0001);
+    let scale = match state.screen_match_mode {
+        CanvasScreenMatchMode::MatchWidthOrHeight => {
+            let match_height = state.match_width_or_height.clamp(0.0, 1.0);
+            let log_width = width_scale.ln();
+            let log_height = height_scale.ln();
+            ((1.0 - match_height) * log_width + match_height * log_height)
+                .exp()
+                .max(0.0001)
+        }
+        CanvasScreenMatchMode::Expand => width_scale.min(height_scale),
+        CanvasScreenMatchMode::Shrink => width_scale.max(height_scale),
+    };
+    (
+        (viewport_width / scale).max(1.0),
+        (viewport_height / scale).max(1.0),
+    )
+}
+
+pub(crate) fn screen_space_rect(
+    state: &MountedUiInstance,
+    viewport_width: f32,
+    viewport_height: f32,
+    scale_factor: f32,
+    authoring_rect: Option<[i32; 4]>,
+    runtime_viewport: Option<[f32; 4]>,
+) -> Option<[i32; 4]> {
+    if let Some([x, y, width, height]) = authoring_rect {
+        return (width > 0 && height > 0).then_some([x, y, width, height]);
+    }
+    if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
+        return runtime_viewport.map(|[x, y, width, height]| {
+            [
+                (x * viewport_width * scale_factor).round() as i32,
+                (y * viewport_height * scale_factor).round() as i32,
+                (width * viewport_width * scale_factor).round().max(1.0) as i32,
+                (height * viewport_height * scale_factor).round().max(1.0) as i32,
+            ]
+        });
+    }
+    None
+}

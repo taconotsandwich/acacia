@@ -1,8 +1,8 @@
 // `AudioDecoder` is only reachable through a decoder module, both of which
 // are opt-in.
 #[cfg(feature = "wav")]
-use acacia_audio::AudioDecoder;
-use acacia_audio::DspClock;
+use crate::AudioDecoder;
+use crate::DspClock;
 
 #[cfg(feature = "wav")]
 fn generate_test_wav(sample_rate: u32, channels: u16, frames: usize) -> Vec<u8> {
@@ -127,7 +127,7 @@ fn dsp_clock_monotonic_multithread() {
 #[cfg(feature = "wav")]
 #[test]
 fn streaming_vorbis_decode() {
-    use acacia_audio::stream::wav::WavDecoder;
+    use crate::stream::wav::WavDecoder;
 
     // Generate a 440 Hz sine wave as WAV and decode it
     let sample_rate = 44100u32;
@@ -143,7 +143,7 @@ fn streaming_vorbis_decode() {
 
     // Decode 64 frames and verify they are valid audio samples in [-1, 1]
     let mut output = vec![0.0f32; 64 * channels as usize];
-    let decoded_frames = decoder.decode(&mut output, 64);
+    let decoded_frames = decoder.decode(&mut output, 64).unwrap();
     assert_eq!(decoded_frames, 64, "should decode exactly 64 frames");
 
     for (i, &sample) in output.iter().enumerate() {
@@ -156,7 +156,7 @@ fn streaming_vorbis_decode() {
     // Verify seek works: seek to frame 0 and re-decode, should match original
     decoder.seek(0).expect("seek to 0 should succeed");
     let mut output2 = vec![0.0f32; 64 * channels as usize];
-    let decoded_frames2 = decoder.decode(&mut output2, 64);
+    let decoded_frames2 = decoder.decode(&mut output2, 64).unwrap();
     assert_eq!(decoded_frames2, 64);
 
     for (i, (&a, &b)) in output.iter().zip(output2.iter()).enumerate() {

@@ -41,3 +41,140 @@ fn database_starts_empty_without_embedded_font() {
     // The registration API is unchanged; empty data still registers nothing.
     assert!(!FontSystem::new().register_font_data(Vec::new()));
 }
+
+/// A copy of the embedded face that the database reads as being drawn in
+/// `style`.
+///
+/// A face states its slant in the `fsSelection` field of its `OS/2` table, so
+/// setting the two bits read there is enough to register a second face of the
+/// same family standing in for an italic or an oblique one. Nothing rasterizes
+/// these copies: the tests that use them ask which slants a family offers, not
+/// what its glyphs look like.
+#[cfg(feature = "embedded-font")]
+fn face_marked_as(style: FontStyle) -> Vec<u8> {
+    /// Offset of `fsSelection` inside the `OS/2` table.
+    const SELECTION: usize = 62;
+    const REGULAR: u16 = 1 << 6;
+    const ITALIC: u16 = 1 << 0;
+    const OBLIQUE: u16 = 1 << 9;
+
+    let mut data = JETBRAINS_MONO.to_vec();
+    let tables = u16::from_be_bytes([data[4], data[5]]) as usize;
+    let table = (0..tables)
+        .map(|index| 12 + index * 16)
+        .find(|record| &data[*record..*record + 4] == b"OS/2")
+        .map(|record| {
+            let offset: [u8; 4] = data[record + 8..record + 12]
+                .try_into()
+                .expect("a table record states a four-byte offset");
+            u32::from_be_bytes(offset) as usize
+        })
+        .expect("the embedded face has an OS/2 table");
+
+    let field = table + SELECTION;
+    let mut selection = u16::from_be_bytes([data[field], data[field + 1]]);
+    selection &= !(REGULAR | ITALIC | OBLIQUE);
+    selection |= match style {
+        FontStyle::Normal => REGULAR,
+        FontStyle::Italic => ITALIC,
+        FontStyle::Oblique => OBLIQUE,
+    };
+    data[field..field + 2].copy_from_slice(&selection.to_be_bytes());
+    data
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn a_family_drawn_in_the_requested_slant_is_set_in_it_and_reported_nowhere() {
+    let mut fs = FontSystem::new();
+    assert!(fs.register_font_data(face_marked_as(FontStyle::Italic)));
+
+    for requested in [FontStyle::Normal, FontStyle::Italic] {
+        assert_eq!(
+            fs.select_style(Some("JetBrains Mono"), requested),
+            requested
+        );
+    }
+    assert_eq!(fs.reported_missing_style_count(), 0);
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn a_slant_no_face_is_drawn_in_is_synthesized_and_reported_once() {
+    let mut fs = FontSystem::new();
+    fs.set_pending_fonts(true);
+    assert_eq!(
+        fs.select_style(Some("JetBrains Mono"), FontStyle::Italic),
+        FontStyle::Italic
+    );
+    assert_eq!(fs.reported_missing_style_count(), 0);
+    assert!(fs.set_pending_fonts(false));
+
+    // The embedded family ships one upright face, so nothing in it answers a
+    // slanted request and the request stands: the shaper skews the upright
+    // design rather than setting the text upright.
+    assert_eq!(
+        fs.select_style(Some("JetBrains Mono"), FontStyle::Italic),
+        FontStyle::Italic
+    );
+    assert_eq!(
+        fs.select_style(Some("JetBrains Mono"), FontStyle::Oblique),
+        FontStyle::Oblique
+    );
+    assert_eq!(fs.reported_missing_style_count(), 2);
+
+    fs.select_style(Some("JetBrains Mono"), FontStyle::Italic);
+    assert_eq!(fs.reported_missing_style_count(), 2);
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn a_real_slanted_face_answers_before_the_slant_is_synthesized() {
+    let mut fs = FontSystem::new();
+    assert!(fs.register_font_data(face_marked_as(FontStyle::Oblique)));
+
+    assert_eq!(
+        fs.select_style(Some("JetBrains Mono"), FontStyle::Italic),
+        FontStyle::Oblique
+    );
+    assert_eq!(fs.reported_missing_style_count(), 1);
+}
+
+/// An upright request has no near neighbour to fall back to, so the order it
+/// takes a family's slanted faces in is stated rather than left to whichever
+/// face the database enumerates first.
+#[test]
+fn an_upright_request_takes_an_oblique_face_before_an_italic_one() {
+    assert_eq!(
+        FontStyle::Normal.substitutes(),
+        [FontStyle::Oblique, FontStyle::Italic]
+    );
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn a_text_that_names_no_family_is_answered_by_the_fallback_family() {
+    let mut fs = FontSystem::new();
+
+    // The embedded database answers every generic with the one family it has,
+    // so a text with no family of its own reads the same faces a text naming
+    // that family does.
+    assert_eq!(fs.select_style(None, FontStyle::Italic), FontStyle::Italic);
+    assert_eq!(fs.reported_missing_style_count(), 1);
+
+    assert!(fs.register_font_data(face_marked_as(FontStyle::Italic)));
+    assert_eq!(fs.select_style(None, FontStyle::Italic), FontStyle::Italic);
+    assert_eq!(fs.reported_missing_style_count(), 0);
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn a_family_with_no_faces_at_all_leaves_the_request_alone() {
+    let mut fs = FontSystem::new();
+
+    assert_eq!(
+        fs.select_style(Some("Nothing Registered"), FontStyle::Italic),
+        FontStyle::Italic
+    );
+    assert_eq!(fs.reported_missing_style_count(), 0);
+}

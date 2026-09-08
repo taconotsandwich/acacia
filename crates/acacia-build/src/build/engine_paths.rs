@@ -8,6 +8,24 @@ pub(super) fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
+/// In-repo directories probed, in order, for the managed engine assembly and
+/// the managed build tools.
+///
+/// `acacia build` builds the IL weaver and the Roslyn source generator in
+/// `Release` before it regenerates the project's `Directory.Build.props`, so
+/// each tool's `Release` output is listed ahead of its `Debug` output: that is
+/// the copy the build itself just produced. The `Debug` entries stay for a
+/// developer who built either project by hand.
+pub(super) fn engine_path_candidates(workspace_root: &Path) -> Vec<PathBuf> {
+    vec![
+        workspace_root.join("dotnet/Acacia/Engine/bin/Debug/net10.0"),
+        workspace_root.join("dotnet/Acacia/SourceGenerator/bin/Release/netstandard2.0"),
+        workspace_root.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"),
+        workspace_root.join("dotnet/Acacia/Weaver/bin/Release/net10.0"),
+        workspace_root.join("dotnet/Acacia/Weaver/bin/Debug/net10.0"),
+    ]
+}
+
 pub(super) fn resolve_engine_paths(
     exact_engine_dll: Option<PathBuf>,
 ) -> Option<acacia_project::scaffold::EnginePaths> {
@@ -19,11 +37,7 @@ pub(super) fn resolve_engine_paths(
         candidates.push(PathBuf::from(dir));
     }
 
-    let workspace_root = workspace_root();
-    candidates.push(workspace_root.join("dotnet/Acacia/Engine/bin/Debug/net10.0"));
-    candidates.push(workspace_root.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"));
-    candidates.push(workspace_root.join("dotnet/Acacia/Weaver/bin/Release/net10.0"));
-    candidates.push(workspace_root.join("dotnet/Acacia/Weaver/bin/Debug/net10.0"));
+    candidates.extend(engine_path_candidates(&workspace_root()));
 
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe

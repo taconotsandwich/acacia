@@ -44,9 +44,7 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_targe
 
     let camera = app.world.spawn();
     let camera_id = app.world.assign_id(camera);
-    app.world
-        .resource_mut::<acacia_render::CameraViewportProviders>()
-        .register_target_validator(test_camera_target);
+    acacia_ui_paint::register_ui_camera_target_validator(&mut app.world, test_camera_target);
 
     let registry = app
         .world
@@ -159,7 +157,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(
         entity,
         UICanvas {
-            document: Handle::<UIDocument>::new(document),
+            document: Handle::<CompiledUiDocument>::new(document),
             mode: RenderMode::WorldSpace,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -187,9 +185,9 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_resource::<AssetServer>()
         .expect("AssetServer should be registered")
-        .load_from_bytes::<UIDocument>(
+        .load_from_bytes::<CompiledUiDocument>(
             document,
-            b"<html><body><div id=\"loaded\">hi</div></body></html>",
+            &crate::tests::compiled_bytes(r#"<html><body><div id="loaded">hi</div></body></html>"#),
         );
     assert!(
         loaded_doc.get().is_some(),
@@ -241,40 +239,76 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(canvas.face_camera);
 }
 
+/// Mount a tree the runtime built itself, so the dirty column it owns can be
+/// asked what one change cost.
+fn mount(dom: crate::dom::DomTree) -> crate::mounted::MountedUiInstance {
+    crate::mounted::MountedUiInstance::new(
+        std::sync::Arc::new(crate::tests::from_dom(dom, Vec::new())),
+        None,
+    )
+}
+
+/// Every node a fresh mount holds is dirty; clear the column so a single mark
+/// is the only thing in it.
+fn settle(state: &mut crate::mounted::MountedUiInstance) {
+    for node in &mut state.nodes {
+        node.dirty = DirtyFlags::empty();
+    }
+}
+
+fn dirty(state: &crate::mounted::MountedUiInstance, node: u32) -> DirtyFlags {
+    state.nodes[node as usize].dirty
+}
+
 #[test]
-fn dom_dirty_propagation() {
+fn mounted_dirty_propagation() {
     let mut dom = crate::dom::DomTree::new();
     let child = dom.add_node(0, "div");
     let grandchild = dom.add_node(child, "span");
+    let mut state = mount(dom);
 
     // Clear all dirty flags first
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    settle(&mut state);
 
     // Mark grandchild PAINT_DIRTY -- this should NOT propagate layout to ancestors
-    dom.mark_dirty(grandchild, DirtyFlags::PAINT_DIRTY);
-    assert!(dom.node(grandchild).dirty.contains(DirtyFlags::PAINT_DIRTY));
-    assert!(!dom.node(child).dirty.contains(DirtyFlags::LAYOUT_DIRTY));
+    state.mark_dirty(grandchild, DirtyFlags::PAINT_DIRTY);
+    assert!(dirty(&state, grandchild).contains(DirtyFlags::PAINT_DIRTY));
+    assert!(!dirty(&state, child).contains(DirtyFlags::LAYOUT_DIRTY));
 
     // Clear again
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    settle(&mut state);
 
     // Mark grandchild LAYOUT_DIRTY -- this SHOULD propagate up
-    dom.mark_dirty(grandchild, DirtyFlags::LAYOUT_DIRTY);
-    assert!(dom
-        .node(grandchild)
-        .dirty
-        .contains(DirtyFlags::LAYOUT_DIRTY));
+    state.mark_dirty(grandchild, DirtyFlags::LAYOUT_DIRTY);
+    assert!(dirty(&state, grandchild).contains(DirtyFlags::LAYOUT_DIRTY));
     assert!(
-        dom.node(child).dirty.contains(DirtyFlags::LAYOUT_DIRTY),
+        dirty(&state, child).contains(DirtyFlags::LAYOUT_DIRTY),
         "parent should have LAYOUT_DIRTY propagated from child"
     );
     assert!(
-        dom.node(0).dirty.contains(DirtyFlags::LAYOUT_DIRTY),
+        dirty(&state, 0).contains(DirtyFlags::LAYOUT_DIRTY),
         "root should have LAYOUT_DIRTY propagated from grandchild"
+    );
+}
+
+/// The document a mounted instance marks is never written: the flags live
+/// beside it, one column per mount.
+#[test]
+fn marking_one_instance_leaves_another_mount_of_the_document_clean() {
+    let mut dom = crate::dom::DomTree::new();
+    let child = dom.add_node(0, "div");
+    let document = std::sync::Arc::new(crate::tests::from_dom(dom, Vec::new()));
+    let mut first = crate::mounted::MountedUiInstance::new(document.clone(), None);
+    let mut second = crate::mounted::MountedUiInstance::new(document, None);
+    settle(&mut first);
+    settle(&mut second);
+
+    first.mark_dirty(child, DirtyFlags::LAYOUT_DIRTY);
+
+    assert!(dirty(&first, child).contains(DirtyFlags::LAYOUT_DIRTY));
+    assert!(
+        !second.any_dirty(DirtyFlags::all()),
+        "the other mount of the same document was not marked"
     );
 }
 
@@ -296,7 +330,9 @@ fn dom_tree_structure() {
 
 #[test]
 fn dom_node_attributes() {
-    let dom = parse_html(r#"<div id="main" class="container wide" data-x="42">text</div>"#);
+    let dom = crate::tests::fixture_dom(&crate::tests::document(
+        r#"<div id="main" class="container wide" data-x="42">text</div>"#,
+    ));
     let main = dom.query_selector("#main").expect("should find #main");
     let node = dom.node(main);
     assert_eq!(node.id.as_deref(), Some("main"));
@@ -306,44 +342,6 @@ fn dom_node_attributes() {
         .attributes
         .iter()
         .any(|(k, v)| k == "data-x" && v == "42"));
-}
-
-// ---------------------------------------------------------------------------
-// Malformed HTML recovery tests
-// ---------------------------------------------------------------------------
-
-#[test]
-fn parse_malformed_html_unclosed_span() {
-    // html5ever should recover from an unclosed <span> inside <div>
-    let dom = parse_html("<div><span>hello</div>");
-    let span = dom.query_selector("span");
-    assert!(
-        span.is_some(),
-        "html5ever should recover and create span from unclosed markup"
-    );
-    let span_node = dom.node(span.unwrap());
-    assert_eq!(span_node.tag, "span");
-    assert_eq!(dom.direct_text_content(span.unwrap()).as_deref(), Some("hello"));
-}
-
-#[test]
-fn parse_malformed_html_extra_closing_tag() {
-    let dom = parse_html("<div>text</div></div></div>");
-    let div = dom.query_selector("div");
-    assert!(div.is_some(), "should still produce a div");
-}
-
-#[test]
-fn parse_malformed_html_nested_unclosed_tags() {
-    let dom = parse_html("<div><p><b>bold<i>italic");
-    // Should not panic and produce at least some structure
-    let b = dom.query_selector("b");
-    assert!(
-        b.is_some(),
-        "html5ever should recover from nested unclosed tags"
-    );
-    let i = dom.query_selector("i");
-    assert!(i.is_some(), "html5ever should recover and create <i> tag");
 }
 
 // ---------------------------------------------------------------------------
@@ -363,34 +361,34 @@ fn dirty_propagation_10k_nodes_no_stack_overflow() {
         deepest = child;
     }
 
+    let mut state = mount(dom);
+
     // Clear all dirty flags
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    settle(&mut state);
 
     // Mark deepest node LAYOUT_DIRTY
-    dom.mark_dirty(deepest, DirtyFlags::LAYOUT_DIRTY);
+    state.mark_dirty(deepest, DirtyFlags::LAYOUT_DIRTY);
 
     // The deepest node should have LAYOUT_DIRTY
     assert!(
-        dom.node(deepest).dirty.contains(DirtyFlags::LAYOUT_DIRTY),
+        dirty(&state, deepest).contains(DirtyFlags::LAYOUT_DIRTY),
         "deepest node should have LAYOUT_DIRTY"
     );
 
     // All ancestors up to root should have LAYOUT_DIRTY
-    let mut current = dom.node(deepest).parent;
+    let mut current = state.dom().node(deepest).parent;
     while let Some(idx) = current {
         assert!(
-            dom.node(idx).dirty.contains(DirtyFlags::LAYOUT_DIRTY),
+            dirty(&state, idx).contains(DirtyFlags::LAYOUT_DIRTY),
             "ancestor node {} should have LAYOUT_DIRTY propagated",
             idx
         );
-        current = dom.node(idx).parent;
+        current = state.dom().node(idx).parent;
     }
 
     // Root should have it too
     assert!(
-        dom.node(0).dirty.contains(DirtyFlags::LAYOUT_DIRTY),
+        dirty(&state, 0).contains(DirtyFlags::LAYOUT_DIRTY),
         "root should have LAYOUT_DIRTY propagated from deepest node"
     );
 }
@@ -408,12 +406,14 @@ fn display_none_skips_painting() {
     // a node with display: none should not get cached geometry after a paint pass.
     let mut dom = crate::dom::DomTree::new();
     let child = dom.add_node(0, "div");
+    let mut state = mount(dom);
 
     // Set the child to display: none
-    dom.node_mut(child).computed_style = ComputedStyle {
+    state.nodes[child as usize].computed_style = ComputedStyle {
         display: Display::None,
         ..Default::default()
     };
+    assert_eq!(state.style(child).display, Display::None);
 
     // The paint system skips display:none nodes before emitting any geometry.
     // We verify by checking that emit_node_geometry for a display:none node
@@ -434,74 +434,10 @@ fn display_none_skips_painting() {
         default_style.box_shadow.is_empty(),
         "default box_shadow should be empty"
     );
-    assert!(
-        default_style.background_image.is_empty(),
-        "default background_image should be empty"
-    );
-}
-
-// ---------------------------------------------------------------------------
-// Easing function comprehensive tests
-// ---------------------------------------------------------------------------
-
-#[test]
-fn all_easing_functions_at_endpoints() {
-    use crate::transition::apply_easing;
-    use acacia_ui_style::TimingFunction;
-
-    let functions = [
-        TimingFunction::Linear,
-        TimingFunction::Ease,
-        TimingFunction::EaseIn,
-        TimingFunction::EaseOut,
-        TimingFunction::EaseInOut,
-    ];
-
-    for tf in &functions {
-        let at_zero = apply_easing(*tf, 0.0);
-        assert!(
-            at_zero.abs() < 1e-6,
-            "{:?} at t=0 should be 0.0, got {}",
-            tf,
-            at_zero
-        );
-
-        let at_one = apply_easing(*tf, 1.0);
-        assert!(
-            (at_one - 1.0).abs() < 1e-6,
-            "{:?} at t=1 should be 1.0, got {}",
-            tf,
-            at_one
-        );
-    }
-}
-
-#[test]
-fn linear_easing_midpoint() {
-    use crate::transition::apply_easing;
-    use acacia_ui_style::TimingFunction;
-
-    let mid = apply_easing(TimingFunction::Linear, 0.5);
-    assert!(
-        (mid - 0.5).abs() < 1e-6,
-        "Linear(0.5) should be 0.5, got {}",
-        mid
-    );
-}
-
-#[test]
-fn ease_midpoint_approximately_half() {
-    use crate::transition::apply_easing;
-    use acacia_ui_style::TimingFunction;
-
-    let mid = apply_easing(TimingFunction::Ease, 0.5);
-    // Ease(0.25, 0.1, 0.25, 1.0) is asymmetric -- at t=0.5 it outputs ~0.8.
-    // We just verify the output is in a valid range (0, 1) and monotonically
-    // between the endpoints.
-    assert!(
-        mid > 0.0 && mid < 1.0,
-        "Ease(0.5) should be between 0 and 1, got {}",
-        mid
+    assert_eq!(
+        default_style.background_image,
+        acacia_ui_style::BackgroundImage::None,
+        "default background_image should name nothing"
     );
 }
 
@@ -535,10 +471,13 @@ fn geometry_cache_replay_produces_identical_geometry() {
                 border_widths: [0.0; 4],
             },
         ],
+        gradients: vec![],
         images: vec![],
         nine_slices: vec![],
         control_rects: vec![],
         text: vec![],
+        over_text_rects: vec![],
+        outline_rects: vec![],
     };
     cache.insert(0, geo.clone());
 
@@ -579,31 +518,28 @@ fn style_dirty_propagates_to_descendants() {
     let child = dom.add_node(0, "div");
     let grandchild = dom.add_node(child, "span");
     let great_grandchild = dom.add_node(grandchild, "p");
+    let mut state = mount(dom);
 
     // Clear all dirty flags
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    settle(&mut state);
 
     // Mark root STYLE_DIRTY -- should propagate down to all descendants
-    dom.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
+    state.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
 
     assert!(
-        dom.node(0).dirty.contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&state, 0).contains(DirtyFlags::STYLE_DIRTY),
         "root should have STYLE_DIRTY"
     );
     assert!(
-        dom.node(child).dirty.contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&state, child).contains(DirtyFlags::STYLE_DIRTY),
         "child should have STYLE_DIRTY propagated from root"
     );
     assert!(
-        dom.node(grandchild).dirty.contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&state, grandchild).contains(DirtyFlags::STYLE_DIRTY),
         "grandchild should have STYLE_DIRTY propagated from root"
     );
     assert!(
-        dom.node(great_grandchild)
-            .dirty
-            .contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&state, great_grandchild).contains(DirtyFlags::STYLE_DIRTY),
         "great-grandchild should have STYLE_DIRTY propagated from root"
     );
 }
@@ -619,19 +555,18 @@ fn style_dirty_propagates_wide_tree() {
         }
     }
 
-    for node in &mut dom.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    let mut state = mount(dom);
+    settle(&mut state);
 
-    dom.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
+    state.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
 
     assert!(
-        dom.node(0).dirty.contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&state, 0).contains(DirtyFlags::STYLE_DIRTY),
         "root should have STYLE_DIRTY"
     );
     for leaf in leaves {
         assert!(
-            dom.node(leaf).dirty.contains(DirtyFlags::STYLE_DIRTY),
+            dirty(&state, leaf).contains(DirtyFlags::STYLE_DIRTY),
             "leaf node {leaf} should have STYLE_DIRTY propagated from root"
         );
     }

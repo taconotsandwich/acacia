@@ -1,37 +1,40 @@
-fn pointer_frame(world: &mut World, position: [f32; 2], buttons: &[&str]) {
-    world
-        .resource_mut::<acacia_input::InputResource>()
-        .drive_pointer(position, buttons);
+/// Run the parts of a frame an interaction depends on, in schedule order:
+/// EarlyUpdate routes input, then LateUpdate re-resolves the styles and
+/// transitions the interaction dirtied.
+fn interaction_frame(world: &mut World) {
     ui_input_system(world);
+    ui_style_resolution_system(world);
+    ui_transition_system(world);
+}
+
+fn pointer_frame(world: &mut World, position: [f32; 2], buttons: &[&str]) {
+    drive_window_pointer(world, position, buttons);
+    interaction_frame(world);
 }
 
 fn type_frame(world: &mut World, position: [f32; 2], typed: &str) {
-    {
-        let input = world.resource_mut::<acacia_input::InputResource>();
-        input.drive_pointer(position, &[] as &[&str]);
-        input.raw_state.keyboard.begin_frame();
-        input.raw_state.keyboard.push_text(typed);
-    }
-    ui_input_system(world);
+    drive_window_pointer(world, position, &[]);
+    window_text(
+        world,
+        PRIMARY_WINDOW_ID,
+        acacia_window::WindowTextEvent::Committed(typed.to_owned()),
+    );
+    interaction_frame(world);
 }
 
 fn key_frame(world: &mut World, position: [f32; 2], keys: &[&str]) {
-    {
-        let input = world.resource_mut::<acacia_input::InputResource>();
-        input.drive_pointer(position, &[] as &[&str]);
-        input.drive_keyboard_held(keys);
-    }
-    ui_input_system(world);
+    drive_window_pointer(world, position, &[]);
+    window_keys(world, PRIMARY_WINDOW_ID, keys);
+    interaction_frame(world);
 }
 
 pub(super) fn canvas(
     world: &World,
     entity: acacia_core::Entity,
-) -> acacia_ecs::Borrow<'_, UICanvasState> {
-    acacia_ecs::Borrow::map(
-        world.get_resource::<UiDocumentStore>().unwrap(),
-        |store| store.get(entity).unwrap(),
-    )
+) -> acacia_ecs::Borrow<'_, MountedUiInstance> {
+    acacia_ecs::Borrow::map(world.get_resource::<UiDocumentStore>().unwrap(), |store| {
+        store.get(entity).unwrap()
+    })
 }
 
 const TOGGLE_DOC: &str = r#"<html><head><style>
@@ -43,28 +46,26 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 fn native_toggle_click_flips_checked_state() {
     let (mut world, entity) = input_canvas(TOGGLE_DOC, 200, 200);
     let t = node_index(&world, entity, "#t");
-    assert!(!canvas(&world, entity).dom.node(t).is_checked());
+    assert!(!canvas(&world, entity).is_checked(t));
 
     // A click is press then release on the same node.
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(
-        canvas(&world, entity).dom.node(t).is_checked(),
+        canvas(&world, entity).is_checked(t),
         "click should flip the toggle on"
     );
     assert!(
-        canvas(&world, entity)
-            .dom
-            .node(t)
+        canvas(&world, entity).nodes[t as usize]
             .dirty
             .contains(DirtyFlags::PAINT_DIRTY),
         "flipping the toggle should repaint it"
     );
 
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(
-        !canvas(&world, entity).dom.node(t).is_checked(),
+        !canvas(&world, entity).is_checked(t),
         "a second click should flip the toggle back off"
     );
 }
@@ -76,7 +77,7 @@ fn native_checked_toggle_paints_a_checkmark() {
     ui_paint_system(&mut world);
     let unchecked_rects = world.resource::<UiDrawList>().rect_instances.len();
 
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     ui_paint_system(&mut world);
     let checked_rects = world.resource::<UiDrawList>().rect_instances.len();
@@ -127,22 +128,21 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let t = node_index(&world, entity, "#t");
 
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(
-        !canvas(&world, entity).dom.node(t).is_checked(),
+        !canvas(&world, entity).is_checked(t),
         "a disabled toggle must not respond to clicks"
     );
     assert!(
         world
-            .resource::<UiEventQueue>()
-            .events
+            .resource::<UiActionStream>()
             .iter()
-            .all(|event| !matches!(
-                event.event_type,
-                UiEventType::PointerDown | UiEventType::PointerUp | UiEventType::Click
+            .all(|record| !matches!(
+                record.event.kind,
+                UiActionKind::PointerDown | UiActionKind::PointerUp | UiActionKind::Click
             )),
-        "a disabled toggle must not dispatch activation pointer events"
+        "a disabled toggle must not dispatch activation pointer actions"
     );
 }
 
@@ -157,12 +157,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let input = node_index(&world, entity, "#f");
 
-    pointer_frame(&mut world, [20.0, 12.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [20.0, 12.0], &[]);
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
-    world.resource_mut::<UiEventQueue>().events.clear();
+    // The stream never drains; read forward from here instead.
+    let cursor = world.resource::<UiActionStream>().next_cursor();
 
-    pointer_frame(&mut world, [100.0, 12.0], &["Left"]);
+    pointer_frame(&mut world, [100.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [100.0, 12.0], &[]);
 
     assert_eq!(
@@ -172,14 +173,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
     assert!(
         world
-            .resource::<UiEventQueue>()
-            .events
+            .resource::<UiActionStream>()
             .iter()
-            .all(|event| !matches!(
-                event.event_type,
-                UiEventType::PointerDown | UiEventType::PointerUp | UiEventType::Click
+            .filter(|record| record.event.sequence >= cursor)
+            .all(|record| !matches!(
+                record.event.kind,
+                UiActionKind::PointerDown | UiActionKind::PointerUp | UiActionKind::Click
             )),
-        "a disabled subtree must not dispatch activation pointer events"
+        "a disabled subtree must not dispatch activation pointer actions"
     );
 }
 
@@ -196,9 +197,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Unchecked: the `:checked` rule does not apply, so the toggle keeps its
     // default (transparent) background.
     assert!(
-        canvas(&world, entity)
-            .dom
-            .node(t)
+        canvas(&world, entity).nodes[t as usize]
             .computed_style
             .background_color
             .a
@@ -206,14 +205,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         "unchecked toggle should not carry the :checked background"
     );
 
-    // The input pass flips `checked` and resolves the newly dirty style before
-    // it returns, so the `:checked` rule is visible in this same frame.
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    // The input pass flips `checked` and the frame's style pass re-resolves the
+    // newly dirty node, so the `:checked` rule is visible in this same frame.
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
-    assert!(canvas(&world, entity).dom.node(t).is_checked());
-    let bg = canvas(&world, entity)
-        .dom
-        .node(t)
+    assert!(canvas(&world, entity).is_checked(t));
+    let bg = canvas(&world, entity).nodes[t as usize]
         .computed_style
         .background_color;
     assert!(
@@ -222,13 +219,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
 
     // Unchecking restyles back to the default (transparent) background.
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
-    assert!(!canvas(&world, entity).dom.node(t).is_checked());
+    assert!(!canvas(&world, entity).is_checked(t));
     assert!(
-        canvas(&world, entity)
-            .dom
-            .node(t)
+        canvas(&world, entity).nodes[t as usize]
             .computed_style
             .background_color
             .a
@@ -247,12 +242,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let toggle = node_index(&world, entity, "#t");
 
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
 
     {
         let state = canvas(&world, entity);
-        let background = state.dom.node(toggle).computed_style.background_color;
+        let background = state.nodes[toggle as usize].computed_style.background_color;
         assert!(
             background.a < 0.01,
             "a newly detected transition must paint its start value in the interaction frame, got {background:?}"
@@ -269,7 +264,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         .get_mut(entity)
         .unwrap();
     tick_transitions_for_canvas(state, 0.5, &mut empty_nodes);
-    let halfway = state.dom.node(toggle).computed_style.background_color;
+    let halfway = state.nodes[toggle as usize].computed_style.background_color;
     assert!(
         (halfway.r - 0.5).abs() < 0.02 && (halfway.a - 0.5).abs() < 0.02,
         "the transition should advance smoothly from its start on the next tick, got {halfway:?}"
@@ -289,7 +284,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     ui_paint_system(&mut world);
     assert_eq!(node_rect_count(&world, entity, inner), 0);
 
-    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     ui_paint_system(&mut world);
 
@@ -299,13 +294,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
 }
 
-fn node_layout(
+pub(super) fn node_layout(
     world: &World,
     entity: acacia_core::Entity,
     idx: u32,
 ) -> acacia_ui_layout::LayoutResult {
     let state = canvas(world, entity);
-    let taffy_id = state.dom.nodes[idx as usize].taffy_node.unwrap();
+    let taffy_id = state.nodes[idx as usize].taffy_node.unwrap();
     state.layout_tree.layout(taffy_id)
 }
 

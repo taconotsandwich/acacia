@@ -1,0 +1,205 @@
+// -----------------------------------------------------------------------
+// Focus: who may hold it, where it goes next, and what that publishes.
+// -----------------------------------------------------------------------
+
+/// A document with a known focus order: two text inputs around a slider, a
+/// button, and a disabled input, which holds no keyboard focus at all.
+fn focus_state() -> MountedUiInstance {
+    mounted(
+        r#"<html><body><input id="first" type="text"></input><slider id="dial" min="0" max="10" value="4"></slider><input id="second" type="text"></input><button id="press">Press</button><input id="off" type="text" disabled="true"></input></body></html>"#,
+    )
+}
+
+/// The canvas these tests publish actions for. Focus publishes a blur/focus
+/// pair addressed to a canvas; which entity it is never matters here.
+fn focus_canvas() -> acacia_core::Entity {
+    acacia_core::Entity::new(7, 1)
+}
+
+/// The kinds one stream published, in order.
+fn published(stream: &UiActionStream) -> Vec<UiActionKind> {
+    stream.iter().map(|record| record.event.kind).collect()
+}
+
+#[test]
+fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
+    let mut state = focus_state();
+    let mut stream = UiActionStream::new();
+    let first = node(&state, "first");
+    let second = node(&state, "second");
+    let first_handle = handle(&state, "first");
+    let second_handle = handle(&state, "second");
+
+    assert_eq!(
+        try_presentation_focus(&mut state, Some(&mut stream), focus_canvas(), first_handle),
+        Ok(true)
+    );
+    assert_eq!(state.focused_node, Some(first));
+    assert_eq!(published(&stream), vec![UiActionKind::Focus]);
+
+    // Asking for the focus an element already holds changes nothing, so
+    // nothing more is published.
+    assert_eq!(
+        try_presentation_focus(&mut state, Some(&mut stream), focus_canvas(), first_handle),
+        Ok(false)
+    );
+    assert_eq!(published(&stream), vec![UiActionKind::Focus]);
+
+    assert_eq!(
+        try_presentation_focus(&mut state, Some(&mut stream), focus_canvas(), second_handle),
+        Ok(true)
+    );
+    assert_eq!(state.focused_node, Some(second));
+    assert_eq!(
+        published(&stream),
+        vec![UiActionKind::Focus, UiActionKind::Blur, UiActionKind::Focus],
+        "moving focus blurs where it was before it focuses where it went"
+    );
+}
+
+#[test]
+fn an_element_that_holds_no_keyboard_focus_is_refused_and_focus_stays_put() {
+    let mut state = focus_state();
+    let first = node(&state, "first");
+    let first_handle = handle(&state, "first");
+    assert_eq!(
+        try_presentation_focus(&mut state, None, focus_canvas(), first_handle),
+        Ok(true)
+    );
+
+    let refused = handle(&state, "off");
+    assert_eq!(
+        try_presentation_focus(&mut state, None, focus_canvas(), refused),
+        Err(UiCommandError::PropertyNotWritable),
+        "a disabled control holds no keyboard focus"
+    );
+    assert_eq!(
+        state.focused_node,
+        Some(first),
+        "a refused focus leaves focus where it was"
+    );
+}
+
+#[test]
+fn a_stale_handle_is_refused_before_focus_moves() {
+    let state = focus_state();
+    let stale = handle(&state, "first");
+    let mut remounted = focus_state();
+    remounted.adopt_identity_of(&state);
+
+    assert_eq!(
+        try_presentation_focus(&mut remounted, None, focus_canvas(), stale),
+        Err(UiCommandError::StaleGeneration)
+    );
+    assert_eq!(remounted.focused_node, None);
+}
+
+#[test]
+fn clearing_focus_publishes_one_blur_and_is_idempotent() {
+    let mut state = focus_state();
+    let mut stream = UiActionStream::new();
+    let dial = handle(&state, "dial");
+    assert_eq!(
+        try_presentation_focus(&mut state, None, focus_canvas(), dial),
+        Ok(true)
+    );
+
+    assert!(clear_presentation_focus(
+        &mut state,
+        Some(&mut stream),
+        focus_canvas()
+    ));
+    assert_eq!(state.focused_node, None);
+    assert_eq!(published(&stream), vec![UiActionKind::Blur]);
+
+    assert!(
+        !clear_presentation_focus(&mut state, Some(&mut stream), focus_canvas()),
+        "a document with no focus is already clear"
+    );
+    assert_eq!(published(&stream), vec![UiActionKind::Blur]);
+}
+
+#[test]
+fn sequential_movement_walks_authored_order_and_wraps() {
+    let mut state = focus_state();
+    let canvas = focus_canvas();
+    let order = ["first", "dial", "second", "press"].map(|id| node(&state, id));
+
+    // Focus that is nowhere enters at the end the direction comes from.
+    assert_eq!(
+        move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next),
+        Some(state.identify(order[0]))
+    );
+    for expected in [order[1], order[2], order[3], order[0]] {
+        assert_eq!(
+            move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next),
+            Some(state.identify(expected))
+        );
+        assert_eq!(state.focused_node, Some(expected));
+    }
+
+    for expected in [order[3], order[2], order[1], order[0]] {
+        assert_eq!(
+            move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Previous),
+            Some(state.identify(expected))
+        );
+    }
+
+    clear_presentation_focus(&mut state, None, canvas);
+    assert_eq!(
+        move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Previous),
+        Some(state.identify(order[3])),
+        "moving backwards from nowhere enters at the end"
+    );
+}
+
+#[test]
+fn sequential_movement_takes_the_place_an_element_named() {
+    let mut state = mounted(
+        r#"<html><body><input id="first" type="text"></input><input id="skipped" type="text" tab-index="-1"></input><button id="last" tab-index="1">Press</button></body></html>"#,
+    );
+    let canvas = focus_canvas();
+    let first = node(&state, "first");
+    let skipped = node(&state, "skipped");
+    let last = node(&state, "last");
+    let out_of_the_walk = handle(&state, "skipped");
+
+    let walked: Vec<Option<u32>> = (0..3)
+        .map(|_| {
+            move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next);
+            state.focused_node
+        })
+        .collect();
+    assert_eq!(
+        walked,
+        vec![Some(last), Some(first), Some(last)],
+        "the element naming a place should come first however late it was written"
+    );
+    assert!(
+        !walked.contains(&Some(skipped)),
+        "an element written out of the walk should never be moved to"
+    );
+    assert_eq!(
+        try_presentation_focus(&mut state, None, canvas, out_of_the_walk),
+        Ok(true),
+        "an element out of the walk still holds focus when it is asked for by name"
+    );
+}
+
+#[test]
+fn a_document_with_one_focusable_element_reports_no_move_from_it() {
+    let mut state = mounted(
+        r#"<html><body><input id="only" type="text"></input><div id="plain"></div></body></html>"#,
+    );
+    let canvas = focus_canvas();
+    let only = handle(&state, "only");
+    assert_eq!(
+        move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next),
+        Some(only)
+    );
+    assert_eq!(
+        move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next),
+        None,
+        "wrapping onto the element that already holds focus is not a move"
+    );
+}

@@ -1,0 +1,361 @@
+use super::{assert_pixel, render_configured, CanvasMode, SIZE};
+use acacia_ecs::World;
+use acacia_ui::systems::*;
+use acacia_ui::{
+    canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
+    UiDocumentStore,
+};
+use acacia_ui_paint::*;
+use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+
+const RED: [u8; 32] = [
+    255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
+    255, 0, 0, 255, 255, 0, 0, 255,
+];
+
+fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
+    let data = match context.key() {
+        "fixture.png" => RED.to_vec(),
+        "mask.png" => [255, 255, 255, 128].repeat(8),
+        _ => return None,
+    };
+    assert!(context.upload_texture(&acacia_image::Texture {
+        width: 4,
+        height: 2,
+        format: acacia_image::ImageFormat::Rgba8,
+        data,
+        mips: Vec::new(),
+    }));
+    Some(ResolvedUiImage {
+        uv_min: [0.0; 2],
+        uv_max: [1.0; 2],
+        size_px: [4.0, 2.0],
+    })
+}
+
+fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
+    for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
+        sink.submit(
+            source,
+            UiDynamicFrame {
+                width: 4,
+                height: 2,
+                revision: 1,
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&RED),
+            },
+        )
+        .unwrap();
+        let changed = [0, 255, 0, 255].repeat(8);
+        sink.submit(
+            source,
+            UiDynamicFrame {
+                width: 4,
+                height: 2,
+                revision: 1,
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&changed),
+            },
+        )
+        .unwrap();
+        assert_eq!(sink.uploaded_revision(source), Some(1));
+    }
+}
+
+fn authored(css: &str, suffix: &str, dynamic: bool, width: u32) -> World {
+    let markup = format!(
+        r#"<html><head><style>
+html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
+#container {{ width: 100%; height: 64px; container-type: inline-size; }}
+#image {{ position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; object-fit: fill; image-rendering: pixelated; }}
+{css}
+</style></head><body><div id="container"><img id="image" src="fixture.png">{suffix}</div></body></html>"#
+    );
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+    let compiled =
+        acacia_ui_compiler::compile_ui_document("image-gallery.html", &markup, &manifest).unwrap();
+    let mut state = build_canvas_state_from_doc(
+        &compiled,
+        None,
+        UICanvasBuildConfig {
+            mode: RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [SIZE as f32; 2],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 1.0,
+            world_size: [1.0; 2],
+            depth_test: false,
+            face_camera: false,
+        },
+    );
+    if dynamic {
+        let handle = state.element_handle("image").unwrap();
+        let node = state.resolve(handle).unwrap();
+        state.set_dynamic_image_at(
+            node,
+            Some(UiDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)),
+        );
+    }
+    let mut world = World::new();
+    world.insert_resource(WindowState {
+        width,
+        height: SIZE,
+        scale_factor: 1.0,
+        ..Default::default()
+    });
+    world.insert_resource(UiFrameContext::default());
+    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(acacia_ui_text::FontSystem::new());
+    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+    let entity = world.spawn();
+    world
+        .resource_mut::<UiDocumentStore>()
+        .insert(entity, state);
+    settle(&mut world);
+    world
+}
+
+fn settle(world: &mut World) {
+    ui_frame_context_system(world);
+    ui_style_resolution_system(world);
+    ui_transition_system(world);
+    ui_animation_system(world);
+    ui_layout_system(world);
+    ui_text_shaping_system(world);
+    ui_paint_system(world);
+}
+
+fn draw(gpu: &acacia_gpu::GpuDevice, world: &mut World) -> Vec<u8> {
+    let list = world.remove_resource::<UiDrawList>().unwrap();
+    let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
+    let mut sources = UiDynamicImageSources::new();
+    for batch in &list.batches {
+        if let Some(UiImageSource::Dynamic(source)) = batch.image_source {
+            sources.register(source, UiDynamicSourceFormat::Rgba8);
+        }
+    }
+    let pixels = render_configured(
+        gpu,
+        list,
+        acacia_gpu::TextureFormat::Rgba8Unorm,
+        CanvasMode::Overlay,
+        |world| {
+            world.insert_resource(entries);
+            world.insert_resource(acacia_loader::AssetServer::new());
+            let mut resolvers = UiImageResolvers::new();
+            resolvers.register(resolve);
+            world.insert_resource(resolvers);
+            world.insert_resource(sources);
+            let mut pumps = UiDynamicFramePumps::new();
+            pumps.register(pump);
+            world.insert_resource(pumps);
+        },
+    );
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    pixels
+}
+
+#[test]
+fn authored_static_and_dynamic_images_share_fit_transform_clip_mask_and_filter_pixels() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let cases = [
+        ("#image { object-fit: contain; object-position: center; }", [24,24], [255,0,0,255], [24,10]),
+        ("#image { object-fit: cover; translate: 8px 4px; }", [24,24], [255,0,0,255], [10,10]),
+        ("#image { clip-path: circle(40%); }", [24,24], [255,0,0,255], [9,9]),
+        ("#image { mask-image: url(mask.png); mask-mode: alpha; }", [24,24], [128,0,0,255], [4,4]),
+        ("#image { filter: brightness(50%); }", [24,24], [128,0,0,255], [4,4]),
+        ("#image { mask-image: url(mask.png); clip-path: circle(40%); filter: brightness(50%); translate: 4px; }", [28,24], [64,0,0,255], [13,9]),
+        ("@keyframes fade { from { opacity: 1; } to { opacity: 0; } } #image { animation: fade 1s linear -0.5s both; }", [24,24], [128,0,0,255], [4,4]),
+    ];
+    for (css, inside, expected, outside) in cases {
+        let mut static_world = authored(css, "", false, SIZE);
+        let mut dynamic_world = authored(css, "", true, SIZE);
+        let static_pixels = draw(&gpu, &mut static_world);
+        let dynamic_pixels = draw(&gpu, &mut dynamic_world);
+        assert_eq!(
+            static_pixels, dynamic_pixels,
+            "static/dynamic composition for {css}"
+        );
+        eprintln!("authored pixel case: {css}");
+        assert_pixel(&static_pixels, inside, expected, 2);
+        assert_pixel(&static_pixels, outside, [0, 0, 0, 255], 1);
+    }
+}
+
+#[test]
+fn authored_backdrop_filters_read_static_and_dynamic_image_pixels() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "#glass { position: absolute; left: 16px; top: 16px; width: 16px; height: 16px; backdrop-filter: brightness(50%); clip-path: circle(50%); }";
+    for dynamic in [false, true] {
+        let mut world = authored(css, "<div id=\"glass\"></div>", dynamic, SIZE);
+        let pixels = draw(&gpu, &mut world);
+        assert_pixel(&pixels, [24, 24], [128, 0, 0, 255], 2);
+        assert_pixel(&pixels, [16, 16], [255, 0, 0, 255], 1);
+        assert_pixel(&pixels, [10, 24], [255, 0, 0, 255], 1);
+    }
+}
+
+#[test]
+fn authored_image_pixels_follow_responsive_container_changes() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "@container (max-width: 40px) { #image { width: 16px; } } @media (max-width: 40px) { #image { height: 16px; } }";
+    for dynamic in [false, true] {
+        let mut world = authored(css, "", dynamic, SIZE);
+        let wide = draw(&gpu, &mut world);
+        assert_pixel(&wide, [32, 32], [255, 0, 0, 255], 1);
+        world.resource_mut::<WindowState>().width = 32;
+        settle(&mut world);
+        let narrow = draw(&gpu, &mut world);
+        assert_pixel(&narrow, [16, 16], [255, 0, 0, 255], 1);
+        assert_pixel(&narrow, [32, 32], [0, 0, 0, 255], 1);
+    }
+}
+
+fn lifecycle_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
+    for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
+        sink.submit(
+            source,
+            UiDynamicFrame {
+                width: 4,
+                height: 2,
+                revision: 1,
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&RED),
+            },
+        )
+        .unwrap();
+        let green = [0, 255, 0, 255].repeat(8);
+        sink.submit(
+            source,
+            UiDynamicFrame {
+                width: 4,
+                height: 2,
+                revision: 1,
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&green),
+            },
+        )
+        .unwrap();
+        assert_eq!(sink.uploaded_revision(source), Some(1));
+        let width = world
+            .resource::<acacia_gpu::GpuDevice>()
+            .limits()
+            .max_texture_dimension_2d
+            + 1;
+        let oversized = vec![0; width as usize * 4];
+        assert!(matches!(
+            sink.submit(
+                source,
+                UiDynamicFrame {
+                    width,
+                    height: 1,
+                    revision: 2,
+                    payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&oversized)
+                }
+            ),
+            Err(UiDynamicSourceRefusal::Gpu(_))
+        ));
+        assert_eq!(sink.uploaded_revision(source), Some(1));
+        sink.submit(
+            source,
+            UiDynamicFrame {
+                width: 2,
+                height: 2,
+                revision: 2,
+                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&green[..16]),
+            },
+        )
+        .unwrap();
+        assert_eq!(sink.uploaded_revision(source), Some(2));
+    }
+}
+
+#[test]
+fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_handles() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut fixture = authored("#image { mask-image: url(mask.png); }", "", true, SIZE);
+    let list = fixture.remove_resource::<UiDrawList>().unwrap();
+    let entries = fixture.remove_resource::<UiOverlayDrawList>().unwrap();
+    let source = list
+        .batches
+        .iter()
+        .find_map(|batch| match batch.image_source {
+            Some(UiImageSource::Dynamic(source)) => Some(source),
+            _ => None,
+        })
+        .unwrap();
+    let pixels = render_configured(
+        &gpu,
+        list,
+        acacia_gpu::TextureFormat::Rgba8Unorm,
+        CanvasMode::Overlay,
+        |world| {
+            world.insert_resource(entries);
+            world.insert_resource(acacia_loader::AssetServer::new());
+            let mut resolvers = UiImageResolvers::new();
+            resolvers.register(resolve);
+            world.insert_resource(resolvers);
+            let mut sources = UiDynamicImageSources::new();
+            sources.register(source, UiDynamicSourceFormat::Rgba8);
+            world.insert_resource(sources);
+            let mut pumps = UiDynamicFramePumps::new();
+            pumps.register(lifecycle_pump);
+            world.insert_resource(pumps);
+            ui_gpu_upload_system(world);
+            assert_eq!(
+                world.resource::<UiGpuBuffers>().dynamic_revision(source),
+                Some(2)
+            );
+            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_source_count(), 1);
+            assert!(world
+                .resource::<UiGpuBuffers>()
+                .has_image_source(&UiImageSource::Asset("mask.png".into())));
+            world
+                .resource_mut::<UiDynamicImageSources>()
+                .unregister(source);
+            ui_gpu_upload_system(world);
+            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_source_count(), 0);
+            assert!(!world.resource::<UiGpuBuffers>().has_dynamic_source(source));
+            assert!(world
+                .resource::<UiGpuBuffers>()
+                .has_image_source(&UiImageSource::Asset("mask.png".into())));
+            let mut replacement = source;
+            replacement.element.generation += 1;
+            world
+                .resource_mut::<UiDynamicImageSources>()
+                .register(replacement, UiDynamicSourceFormat::Rgba8);
+            for batch in &mut world.resource_mut::<UiDrawList>().batches {
+                if batch.image_source == Some(UiImageSource::Dynamic(source)) {
+                    batch.image_source = Some(UiImageSource::Dynamic(replacement));
+                }
+            }
+            ui_gpu_upload_system(world);
+            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_source_count(), 1);
+            assert_eq!(
+                world.resource::<UiGpuBuffers>().dynamic_revision(source),
+                None
+            );
+            assert_eq!(
+                world
+                    .resource::<UiGpuBuffers>()
+                    .dynamic_revision(replacement),
+                Some(2)
+            );
+        },
+    );
+    assert_pixel(&pixels, [24, 24], [0, 128, 0, 255], 2);
+}

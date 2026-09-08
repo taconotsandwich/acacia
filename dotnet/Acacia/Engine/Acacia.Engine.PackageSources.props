@@ -28,6 +28,7 @@
     <Compile Include="AssetHandle.cs" />
     <Compile Include="AssetRef.cs" />
     <Compile Include="AssetServerAssets.cs" />
+    <Compile Include="Assets.Catalog.cs" />
     <Compile Include="Assets.cs" />
     <Compile Include="BitmaskAttribute.cs" />
     <Compile Include="Cameras/CameraRef.cs" />
@@ -197,7 +198,6 @@
     <Compile Include="Transform3D.SpaceConversion.cs" />
     <Compile Include="Transform3D.cs" />
     <Compile Include="TransformFrameCache.cs" />
-    <Compile Include="UI/UIAssets.cs" />
     <Compile Include="World.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D'))))">
@@ -220,16 +220,37 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))))">
     <Compile Include="Audio.cs" />
+    <Compile Include="AudioBarEvent.cs" />
+    <Compile Include="AudioBeatEvent.cs" />
     <Compile Include="AudioBus.cs" />
+    <Compile Include="AudioCallback.cs" />
+    <Compile Include="AudioClock.cs" />
+    <Compile Include="AudioCone.cs" />
+    <Compile Include="AudioDiagnostics.cs" />
+    <Compile Include="AudioEffect.cs" />
+    <Compile Include="AudioEffectParams.cs" />
+    <Compile Include="AudioEventAsset.cs" />
+    <Compile Include="AudioEventDispatcher.cs" />
+    <Compile Include="AudioEventInstance.cs" />
+    <Compile Include="AudioEvents.cs" />
     <Compile Include="AudioGuards.cs" />
+    <Compile Include="AudioInterop.cs" />
     <Compile Include="AudioListener2D.cs" />
     <Compile Include="AudioListener3D.cs" />
+    <Compile Include="AudioMarker.cs" />
     <Compile Include="AudioMixer.cs" />
     <Compile Include="AudioMixerSettings.cs" />
     <Compile Include="AudioNativeMethods.cs" />
+    <Compile Include="AudioOcclusion.cs" />
+    <Compile Include="AudioSidechain.cs" />
+    <Compile Include="AudioSnapshotAsset.cs" />
+    <Compile Include="AudioSnapshots.cs" />
     <Compile Include="AudioSource2D.cs" />
     <Compile Include="AudioSource3D.cs" />
+    <Compile Include="AudioSpatializer.cs" />
+    <Compile Include="AudioStatus.cs" />
     <Compile Include="AudioTypes.cs" />
+    <Compile Include="AudioVCA.cs" />
     <Compile Include="AudioVoice.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
@@ -558,12 +579,40 @@
     <Compile Include="Tweening/TweenSequence.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
+    <Compile Include="UI/FontAsset.cs" />
+    <Compile Include="UI/TextRenderer.cs" />
+    <Compile Include="UI/UIActionBatch.cs" />
+    <Compile Include="UI/UIActionBatchDecoder.cs" />
+    <Compile Include="UI/UIActionEvent.cs" />
+    <Compile Include="UI/UIAssets.cs" />
     <Compile Include="UI/UICanvas.cs" />
+    <Compile Include="UI/UICollectionRecord.cs" />
+    <Compile Include="UI/UIIdentity.cs" />
     <Compile Include="UI/UIPresentation.cs" />
+    <Compile Include="UI/UIPresentationBindings.cs" />
+    <Compile Include="UI/UIPresentationCollections.cs" />
+    <Compile Include="UI/UIPresentationFocus.cs" />
+    <Compile Include="UI/UIPresentationScroll.cs" />
+    <Compile Include="UI/UIPresentationTree.cs" />
+    <Compile Include="UI/UIPresentationValues.cs" />
     <Compile Include="UI/UIWorldPlacement.cs" />
+    <Compile Include="UI/UiAbi.g.cs" />
+    <Compile Include="UI/UiKeywordId.g.cs" />
+    <Compile Include="UI/UiMessageBuilder.Collections.cs" />
+    <Compile Include="UI/UiMessageBuilder.cs" />
+    <Compile Include="UI/UiPropertyId.g.cs" />
+    <Compile Include="UI/UiStyleOperations.cs" />
+    <Compile Include="UI/UiStylePrimitives.cs" />
+    <Compile Include="UI/UiStyleValue.Compound.cs" />
+    <Compile Include="UI/UiStyleValue.Paint.cs" />
+    <Compile Include="UI/UiStyleValue.cs" />
+    <Compile Include="UI/UiWire.Direct.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO'))))">
+    <Compile Include="Video/VideoAbi.cs" />
     <Compile Include="Video/VideoEvents.cs" />
+    <Compile Include="Video/VideoPlayback.cs" />
+    <Compile Include="VideoControlNativeMethods.cs" />
     <Compile Include="VideoEventNativeMethods.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW'))))">

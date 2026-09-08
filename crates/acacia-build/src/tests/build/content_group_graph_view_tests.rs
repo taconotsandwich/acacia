@@ -44,12 +44,14 @@ compression = "none"
     std::fs::write(graph_ui.join("default.html"), default_markup).unwrap();
     std::fs::write(graph_ui.join("default.css"), ".node { color: blue; }").unwrap();
 
+    let assigned_document = compiled_ui_document(assigned_markup);
+    let default_document = compiled_ui_document(default_markup);
     for (id, bytes) in [
         (assigned_runtime, b"assigned-runtime".as_slice()),
-        (assigned_view, assigned_markup.as_bytes()),
+        (assigned_view, assigned_document.as_slice()),
         (assigned_css, b"assigned-editor-css".as_slice()),
         (default_runtime, b"default-runtime".as_slice()),
-        (default_view, default_markup.as_bytes()),
+        (default_view, default_document.as_slice()),
         (default_css, b"default-editor-css".as_slice()),
     ] {
         write_import_output(
@@ -83,7 +85,7 @@ importer_id = "image"
 id = "{assigned_view}"
 path = "assets/ui/graph/assigned.html"
 key = "project://assets/ui/graph/assigned.html"
-type_name = "acacia.uicore.uidocument"
+type_name = "acacia.uicore.compileduidocument"
 labels = ["graph-view:acacia.test.node.assigned"]
 
 [assets.importer]
@@ -112,7 +114,7 @@ importer_id = "image"
 id = "{default_view}"
 path = "assets/ui/graph/default.html"
 key = "project://assets/ui/graph/default.html"
-type_name = "acacia.uicore.uidocument"
+type_name = "acacia.uicore.compileduidocument"
 labels = ["graph-view:acacia.test.node.default"]
 
 [assets.importer]
@@ -162,7 +164,7 @@ fn graph_view_stylesheet_closure_uses_recorded_output_not_source_file() {
     std::fs::create_dir_all(&source_dir).unwrap();
     std::fs::write(
         source_dir.join("view.html"),
-        r#"<link rel="stylesheet" href="source.css">"#,
+        source_markup(r#"<link rel="stylesheet" href="source.css">"#),
     )
     .unwrap();
     std::fs::write(source_dir.join("recorded.css"), "recorded").unwrap();
@@ -172,7 +174,9 @@ fn graph_view_stylesheet_closure_uses_recorded_output_not_source_file() {
         &test_target(),
         view_id,
         "view.generated",
-        br#"<link rel="stylesheet" href="recorded.css">"#,
+        &compiled_ui_document(&source_markup(
+            r#"<link rel="stylesheet" href="recorded.css">"#,
+        )),
     );
 
     let registry = acacia_asset::AssetRegistry::from_toml(&format!(
@@ -183,7 +187,7 @@ schema = 2
 id = "{view_id}"
 path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
-type_name = "acacia.uicore.uidocument"
+type_name = "acacia.uicore.compileduidocument"
 labels = ["graph-view:acacia.test"]
 
 [assets.importer]
@@ -207,11 +211,9 @@ type_name = "acacia.loader.text"
     .unwrap();
     let output_index = ImportOutputIndex::load(project_dir, &test_target()).unwrap();
 
-    let excluded = super::content_group_assets::editor_only_graph_view_asset_ids(
-        &registry,
-        &output_index,
-    )
-    .unwrap();
+    let excluded =
+        super::content_group_assets::editor_only_graph_view_asset_ids(&registry, &output_index)
+            .unwrap();
     assert!(excluded.contains(&view_id));
     assert!(excluded.contains(&recorded_css_id));
     assert!(!excluded.contains(&source_css_id));
@@ -225,7 +227,7 @@ fn graph_view_source_file_does_not_replace_missing_manifest_output() {
     std::fs::create_dir_all(project_dir.join("assets/ui")).unwrap();
     std::fs::write(
         project_dir.join("assets/ui/view.html"),
-        r#"<link rel="stylesheet" href="source.css">"#,
+        source_markup(r#"<link rel="stylesheet" href="source.css">"#),
     )
     .unwrap();
     let target = test_target();
@@ -239,7 +241,7 @@ schema = 2
 id = "{view_id}"
 path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
-type_name = "acacia.uicore.uidocument"
+type_name = "acacia.uicore.compileduidocument"
 labels = ["graph-view:acacia.test"]
 
 [assets.importer]
@@ -251,11 +253,66 @@ importer_id = "ui-document"
     .unwrap();
     let output_index = ImportOutputIndex::load(project_dir, &target).unwrap();
 
-    let error = super::content_group_assets::editor_only_graph_view_asset_ids(
-        &registry,
-        &output_index,
-    )
-    .unwrap_err()
-    .to_string();
+    let error =
+        super::content_group_assets::editor_only_graph_view_asset_ids(&registry, &output_index)
+            .unwrap_err()
+            .to_string();
     assert!(error.contains("no recorded import output"), "{error}");
+}
+
+#[test]
+fn graph_view_output_that_is_not_a_compiled_document_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let view_id = AssetId::new();
+    std::fs::create_dir_all(project_dir.join("assets/ui")).unwrap();
+    write_import_output(
+        project_dir,
+        &test_target(),
+        view_id,
+        "view.generated",
+        br#"<link rel="stylesheet" href="recorded.css">"#,
+    );
+
+    let registry = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"
+schema = 2
+
+[[assets]]
+id = "{view_id}"
+path = "assets/ui/view.html"
+key = "project://assets/ui/view.html"
+type_name = "acacia.uicore.compileduidocument"
+labels = ["graph-view:acacia.test"]
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
+"#,
+    ))
+    .unwrap();
+    let output_index = ImportOutputIndex::load(project_dir, &test_target()).unwrap();
+
+    let error =
+        super::content_group_assets::editor_only_graph_view_asset_ids(&registry, &output_index)
+            .unwrap_err()
+            .to_string();
+    assert!(error.contains("is not a compiled UI document"), "{error}");
+}
+
+/// A whole authored document whose head carries `head`, the shape a project
+/// file has.
+fn source_markup(head: &str) -> String {
+    format!("<html><head>{head}</head><body></body></html>")
+}
+
+/// The bytes an import writes for `markup`. A build reads graph views as the
+/// compiled documents the import recorded, so the fixtures record the same.
+fn compiled_ui_document(markup: &str) -> Vec<u8> {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
+        .expect("the engine's own authoring surface merges");
+    acacia_ui_compiler::compile_ui_document("assets/ui/view.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
+        .to_bytes()
 }

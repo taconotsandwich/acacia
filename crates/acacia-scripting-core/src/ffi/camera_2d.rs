@@ -23,8 +23,9 @@ use layout::{
 #[path = "camera_2d/projection.rs"]
 mod projection;
 pub use projection::{
-    acacia_camera2d_screen_to_world, acacia_camera2d_world_to_screen,
-    install_camera2d_projection_adapters, CameraProjectionError2D, CameraProjectionFn2D,
+    acacia_camera2d_fit_zoom, acacia_camera2d_screen_to_world, acacia_camera2d_world_to_screen,
+    install_camera2d_fit_zoom_adapter, install_camera2d_projection_adapters, CameraFitZoomFn2D,
+    CameraProjectionError2D, CameraProjectionFn2D,
 };
 
 /// Overwrite the entity's registered `Camera2D` component in place.

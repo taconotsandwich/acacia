@@ -1,29 +1,50 @@
-use acacia_ui_style::{DomAccess, PseudoState};
+//! The authored tree, as the cascade sees it.
+//!
+//! Selector matching in the editor answers the same question the runtime
+//! answers, so it goes through the same [`DomAccess`] contract over the
+//! compiler's source tree. The editor keeps no DOM of its own.
 
-use super::UiDocumentElement;
+use acacia_ui_compiler::UiSourceDocument;
+use acacia_ui_style::{parse_inline_style, Declaration, DomAccess, PseudoState};
 
-struct StyleMatchNode<'a> {
-    element: &'a UiDocumentElement,
-    tag: String,
+use super::{element_children, local_id};
+
+struct StyleMatchNode {
+    /// The node in the source tree this match node stands for.
+    source: u32,
     classes: Vec<String>,
+    /// The authored `style` attribute, parsed once, as the cascade reads it.
+    inline_style: Vec<Declaration>,
     parent: Option<u32>,
     children: Vec<u32>,
 }
 
-/// Read-only adapter from the editor's authoring tree to the canonical Acacia
-/// selector DOM contract. It retains the complete tree so sibling and
+/// Read-only adapter from the authored source tree to the canonical Acacia
+/// selector DOM contract. It retains the complete element tree so sibling and
 /// structural selectors see the same relationships as runtime matching.
 pub(super) struct StyleMatchTree<'a> {
-    nodes: Vec<StyleMatchNode<'a>>,
+    source: &'a UiSourceDocument,
+    nodes: Vec<StyleMatchNode>,
     target: u32,
 }
 
 impl<'a> StyleMatchTree<'a> {
-    pub(super) fn for_element(root: &'a UiDocumentElement, element_id: &str) -> Option<Self> {
+    pub(super) fn for_element(source: &'a UiSourceDocument, element_id: &str) -> Option<Self> {
         let mut nodes = Vec::new();
         let mut target = None;
-        push_element(root, None, element_id, &mut nodes, &mut target);
-        target.map(|target| Self { nodes, target })
+        push_element(
+            source,
+            source.root(),
+            None,
+            element_id,
+            &mut nodes,
+            &mut target,
+        );
+        target.map(|target| Self {
+            source,
+            nodes,
+            target,
+        })
     }
 
     pub(super) fn target(&self) -> u32 {
@@ -33,58 +54,66 @@ impl<'a> StyleMatchTree<'a> {
     pub(super) fn target_inline_style(&self) -> Option<&str> {
         self.attribute(self.target, "style")
     }
+
+    fn source_index(&self, idx: u32) -> u32 {
+        self.nodes[idx as usize].source
+    }
 }
 
-fn push_element<'a>(
-    element: &'a UiDocumentElement,
+fn push_element(
+    source: &UiSourceDocument,
+    index: u32,
     parent: Option<u32>,
     target_id: &str,
-    nodes: &mut Vec<StyleMatchNode<'a>>,
+    nodes: &mut Vec<StyleMatchNode>,
     target: &mut Option<u32>,
 ) -> u32 {
-    let index = nodes.len() as u32;
+    let matched = nodes.len() as u32;
     nodes.push(StyleMatchNode {
-        element,
-        tag: element.tag.to_ascii_lowercase(),
-        classes: attribute(element, "class")
+        source: index,
+        classes: source
+            .attribute(index, "class")
             .unwrap_or_default()
             .split_whitespace()
             .map(ToOwned::to_owned)
             .collect(),
+        inline_style: source
+            .attribute(index, "style")
+            .map(parse_inline_style)
+            .unwrap_or_default(),
         parent,
         children: Vec::new(),
     });
-    if element.id == target_id {
-        *target = Some(index);
+    if local_id(source, index) == Some(target_id) {
+        *target = Some(matched);
     }
 
-    let children = element
-        .element_children()
-        .map(|child| push_element(child, Some(index), target_id, nodes, target))
+    let children = element_children(source, index)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|child| push_element(source, child, Some(matched), target_id, nodes, target))
         .collect();
-    nodes[index as usize].children = children;
-    index
+    nodes[matched as usize].children = children;
+    matched
 }
 
-fn attribute<'a>(element: &'a UiDocumentElement, name: &str) -> Option<&'a str> {
-    element
-        .attrs
-        .iter()
-        .find(|(attribute_name, _)| attribute_name.eq_ignore_ascii_case(name))
-        .map(|(_, value)| value.as_str())
-}
-
-fn present_boolean_attribute(element: &UiDocumentElement, name: &str) -> bool {
-    matches!(attribute(element, name), Some(value) if value != "false")
+impl StyleMatchTree<'_> {
+    fn present_boolean_attribute(&self, idx: u32, name: &str) -> bool {
+        matches!(self.attribute(idx, name), Some(value) if value != "false")
+    }
 }
 
 impl DomAccess for StyleMatchTree<'_> {
     fn tag(&self, idx: u32) -> &str {
-        &self.nodes[idx as usize].tag
+        self.source
+            .node(self.source_index(idx))
+            .and_then(|node| node.element())
+            .map(|element| element.tag.as_str())
+            .unwrap_or_default()
     }
 
     fn id(&self, idx: u32) -> Option<&str> {
-        attribute(self.nodes[idx as usize].element, "id")
+        self.attribute(idx, "id")
     }
 
     fn classes(&self, idx: u32) -> &[String] {
@@ -108,24 +137,27 @@ impl DomAccess for StyleMatchTree<'_> {
     }
 
     fn has_content(&self, idx: u32) -> bool {
-        let node = &self.nodes[idx as usize];
-        !node.children.is_empty() || !node.element.direct_text_content().is_empty()
+        !self.nodes[idx as usize].children.is_empty()
+            || self
+                .source
+                .direct_text(self.source_index(idx))
+                .is_some_and(|text| !text.is_empty())
     }
 
     fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
-        attribute(self.nodes[idx as usize].element, name)
+        self.source.attribute(self.source_index(idx), name)
     }
 
-    fn inline_style(&self, idx: u32) -> Option<&str> {
-        self.attribute(idx, "style")
+    fn inline_declarations(&self, idx: u32) -> &[Declaration] {
+        &self.nodes[idx as usize].inline_style
     }
 
     fn is_checked(&self, idx: u32) -> bool {
-        present_boolean_attribute(self.nodes[idx as usize].element, "checked")
+        self.present_boolean_attribute(idx, "checked")
     }
 
     fn is_disabled(&self, idx: u32) -> bool {
-        present_boolean_attribute(self.nodes[idx as usize].element, "disabled")
+        self.present_boolean_attribute(idx, "disabled")
     }
 }
 

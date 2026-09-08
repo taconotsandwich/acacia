@@ -1,7 +1,8 @@
 use acacia_app::plugin::Plugin;
 use acacia_app::{App, PlayerConfig, Time};
 use acacia_window::{
-    CurrentRenderWindow, WindowCommands, WindowDescriptor, WindowEvents, WindowState, Windows,
+    CurrentRenderWindow, WindowAccessibility, WindowCommands, WindowDescriptor, WindowEvents,
+    WindowInputFrames, WindowState, Windows,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -40,6 +41,13 @@ impl Plugin for WinitPlugin {
         app.add_resource(CurrentRenderWindow::default());
         app.add_resource(WindowCommands::default());
         app.add_resource(WindowEvents::default());
+        app.add_resource(WindowInputFrames::default());
+        // The UI plugin creates this too when it builds first: whichever gets
+        // there owns the exchange, rather than one replacing the other's
+        // halfway through a run.
+        if app.world.get_resource::<WindowAccessibility>().is_none() {
+            app.add_resource(WindowAccessibility::default());
+        }
     }
 }
 

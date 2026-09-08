@@ -1,0 +1,362 @@
+use super::*;
+
+use acacia_window::{
+    WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMouseButton,
+    WindowPointerKind, PRIMARY_WINDOW_ID,
+};
+
+const SECONDARY: WindowId = WindowId(1);
+
+fn moved(id: WindowId, x: f32, y: f32) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::PointerMoved {
+            pointer: WindowPointerId::MOUSE,
+            kind: WindowPointerKind::Mouse,
+            x,
+            y,
+            pressure: None,
+        },
+    }
+}
+
+fn button(id: WindowId, button: WindowMouseButton, pressed: bool) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::PointerButton {
+            pointer: WindowPointerId::MOUSE,
+            kind: WindowPointerKind::Mouse,
+            button,
+            pressed,
+        },
+    }
+}
+
+fn wheel(id: WindowId, delta_x: f32, delta_y: f32) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::PointerWheel {
+            pointer: WindowPointerId::MOUSE,
+            kind: WindowPointerKind::Mouse,
+            delta_x,
+            delta_y,
+        },
+    }
+}
+
+fn key(id: WindowId, control_path: &str, pressed: bool) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::KeyboardInput {
+            control_path: control_path.to_owned(),
+            pressed,
+        },
+    }
+}
+
+fn text(id: WindowId, event: WindowTextEvent) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::Text(event),
+    }
+}
+
+fn focus(id: WindowId, focused: bool) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::Focused(focused),
+    }
+}
+
+fn frames_with(events: &[WindowEvent]) -> WindowInputFrames {
+    let mut frames = WindowInputFrames::default();
+    frames.begin_frame();
+    for event in events {
+        frames.ingest(event);
+    }
+    frames
+}
+
+/// Fold backend events into per-window frames, then adapt one window's text the
+/// way the frame boundary does for the primary window.
+fn adapt_text(window: WindowId, events: &[WindowEvent]) -> Vec<TextInputEvent> {
+    let mut adapted = Vec::new();
+    if let Some(frame) = frames_with(events).get(window) {
+        adapt_gameplay_text(frame, |event| adapted.push(event));
+    }
+    adapted
+}
+
+/// Fold backend events into per-window frames, then adapt one window's frame
+/// the way the frame boundary does for the primary window.
+fn adapt(window: WindowId, events: &[WindowEvent]) -> Vec<(String, ActionValue)> {
+    let mut adapted = Vec::new();
+    if let Some(frame) = frames_with(events).get(window) {
+        adapt_gameplay_input(frame, |event| {
+            adapted.push((event.control_path, event.value));
+        });
+    }
+    adapted
+}
+
+#[test]
+fn primary_gameplay_input_reads_the_window_frame() {
+    let adapted = adapt(
+        PRIMARY_WINDOW_ID,
+        &[
+            moved(PRIMARY_WINDOW_ID, 40.0, 60.0),
+            button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
+            key(PRIMARY_WINDOW_ID, "Keyboard/Space", true),
+        ],
+    );
+
+    assert_eq!(
+        adapted,
+        vec![
+            (
+                "Mouse/Position".to_string(),
+                ActionValue::Vector2([40.0, 60.0])
+            ),
+            ("Mouse/LeftButton".to_string(), ActionValue::Bool(true)),
+            ("Keyboard/Space".to_string(), ActionValue::Bool(true)),
+        ]
+    );
+}
+
+#[test]
+fn a_press_and_release_inside_one_frame_stays_two_edges_in_order() {
+    let adapted = adapt(
+        PRIMARY_WINDOW_ID,
+        &[
+            button(PRIMARY_WINDOW_ID, WindowMouseButton::Right, true),
+            button(PRIMARY_WINDOW_ID, WindowMouseButton::Right, false),
+            key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
+            key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", false),
+        ],
+    );
+
+    assert_eq!(
+        adapted,
+        vec![
+            ("Mouse/RightButton".to_string(), ActionValue::Bool(true)),
+            ("Mouse/RightButton".to_string(), ActionValue::Bool(false)),
+            ("Keyboard/KeyA".to_string(), ActionValue::Bool(true)),
+            ("Keyboard/KeyA".to_string(), ActionValue::Bool(false)),
+        ]
+    );
+}
+
+#[test]
+fn wheel_reaches_gameplay_as_one_accumulated_scroll_delta() {
+    let adapted = adapt(
+        PRIMARY_WINDOW_ID,
+        &[
+            wheel(PRIMARY_WINDOW_ID, 0.0, 1.5),
+            wheel(PRIMARY_WINDOW_ID, 0.0, 2.5),
+        ],
+    );
+
+    assert_eq!(
+        adapted,
+        vec![(
+            "Mouse/ScrollDelta".to_string(),
+            ActionValue::Vector2([0.0, 4.0])
+        )]
+    );
+}
+
+#[test]
+fn a_still_frame_adapts_to_nothing() {
+    let mut frames = WindowInputFrames::default();
+    frames.begin_frame();
+    frames.ingest(&moved(PRIMARY_WINDOW_ID, 3.0, 4.0));
+    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true));
+
+    // Next frame: nothing new was reported, so the held state repeats no events.
+    frames.begin_frame();
+    let mut adapted = Vec::new();
+    adapt_gameplay_input(
+        frames.get(PRIMARY_WINDOW_ID).expect("primary frame"),
+        |event| adapted.push(event.control_path),
+    );
+    assert!(adapted.is_empty());
+}
+
+#[test]
+fn only_the_primary_windows_facts_reach_gameplay() {
+    let events = [
+        moved(SECONDARY, 11.0, 12.0),
+        button(SECONDARY, WindowMouseButton::Left, true),
+        key(SECONDARY, "Keyboard/Escape", true),
+        wheel(SECONDARY, 0.0, 1.0),
+    ];
+
+    assert!(adapt(PRIMARY_WINDOW_ID, &events).is_empty());
+    assert_eq!(adapt(SECONDARY, &events).len(), 4);
+}
+
+#[test]
+fn focus_loss_releases_gameplay_input_held_by_the_window() {
+    let mut frames = WindowInputFrames::default();
+    frames.begin_frame();
+    frames.ingest(&key(PRIMARY_WINDOW_ID, "Keyboard/KeyW", true));
+    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true));
+
+    frames.begin_frame();
+    frames.ingest(&WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: WindowEventKind::Focused(false),
+    });
+
+    let mut adapted = Vec::new();
+    adapt_gameplay_input(
+        frames.get(PRIMARY_WINDOW_ID).expect("primary frame"),
+        |event| adapted.push((event.control_path, event.value)),
+    );
+    assert_eq!(
+        adapted,
+        vec![
+            ("Mouse/LeftButton".to_string(), ActionValue::Bool(false)),
+            ("Keyboard/KeyW".to_string(), ActionValue::Bool(false)),
+        ]
+    );
+}
+
+#[test]
+fn buttons_without_a_gameplay_control_are_dropped() {
+    let adapted = adapt(
+        PRIMARY_WINDOW_ID,
+        &[
+            button(PRIMARY_WINDOW_ID, WindowMouseButton::Other, true),
+            button(PRIMARY_WINDOW_ID, WindowMouseButton::Middle, true),
+        ],
+    );
+
+    assert_eq!(
+        adapted,
+        vec![("Mouse/MiddleButton".to_string(), ActionValue::Bool(true))]
+    );
+}
+
+#[test]
+fn adapted_events_carry_the_raw_input_device() {
+    let mut frames = WindowInputFrames::default();
+    frames.begin_frame();
+    frames.ingest(&moved(PRIMARY_WINDOW_ID, 1.0, 2.0));
+
+    let mut devices = Vec::new();
+    adapt_gameplay_input(
+        frames.get(PRIMARY_WINDOW_ID).expect("primary frame"),
+        |event| devices.push(event.device_id),
+    );
+    assert_eq!(devices, vec![DeviceId(0)]);
+}
+
+#[test]
+fn primary_text_reaches_gameplay_in_the_order_the_platform_reported_it() {
+    let adapted = adapt_text(
+        PRIMARY_WINDOW_ID,
+        &[
+            text(PRIMARY_WINDOW_ID, WindowTextEvent::CompositionStarted),
+            text(
+                PRIMARY_WINDOW_ID,
+                WindowTextEvent::CompositionUpdated {
+                    text: "ni".to_owned(),
+                    selection: Some((2, 2)),
+                },
+            ),
+            text(
+                PRIMARY_WINDOW_ID,
+                WindowTextEvent::Committed("\u{65e5}".to_owned()),
+            ),
+            text(PRIMARY_WINDOW_ID, WindowTextEvent::CompositionEnded),
+        ],
+    );
+
+    assert_eq!(
+        adapted,
+        vec![
+            TextInputEvent::CompositionEnabled,
+            TextInputEvent::Preedit {
+                text: "ni".to_owned(),
+                selection: Some((2, 2)),
+            },
+            TextInputEvent::Commit("\u{65e5}".to_owned()),
+            TextInputEvent::CompositionDisabled,
+        ]
+    );
+}
+
+#[test]
+fn text_reported_for_another_window_never_reaches_gameplay() {
+    let adapted = adapt_text(
+        PRIMARY_WINDOW_ID,
+        &[
+            text(SECONDARY, WindowTextEvent::CompositionStarted),
+            text(SECONDARY, WindowTextEvent::Committed("b".to_owned())),
+        ],
+    );
+
+    assert!(adapted.is_empty());
+}
+
+#[test]
+fn losing_focus_closes_the_composition_for_gameplay_too() {
+    let adapted = adapt_text(
+        PRIMARY_WINDOW_ID,
+        &[
+            text(PRIMARY_WINDOW_ID, WindowTextEvent::CompositionStarted),
+            text(
+                PRIMARY_WINDOW_ID,
+                WindowTextEvent::CompositionUpdated {
+                    text: "ni".to_owned(),
+                    selection: None,
+                },
+            ),
+            focus(PRIMARY_WINDOW_ID, false),
+        ],
+    );
+
+    assert_eq!(adapted.last(), Some(&TextInputEvent::CompositionDisabled));
+}
+
+const CARET: WindowCandidateArea = WindowCandidateArea {
+    x: 120.0,
+    y: 48.0,
+    width: 2.0,
+    height: 18.0,
+};
+
+#[test]
+fn a_focused_text_window_opens_its_ime_at_the_candidate_rectangle() {
+    assert_eq!(
+        text_capture_for(true, true, Some(CARET)),
+        WindowTextCapture {
+            ime_allowed: true,
+            candidate_area: Some(CARET),
+        }
+    );
+    assert_eq!(
+        text_capture_for(true, true, None),
+        WindowTextCapture {
+            ime_allowed: true,
+            candidate_area: None,
+        }
+    );
+}
+
+#[test]
+fn an_unfocused_window_captures_no_text_and_shows_no_candidate_window() {
+    assert_eq!(
+        text_capture_for(false, true, Some(CARET)),
+        WindowTextCapture::default()
+    );
+}
+
+#[test]
+fn a_window_that_asked_for_no_text_input_captures_none() {
+    assert_eq!(
+        text_capture_for(true, false, Some(CARET)),
+        WindowTextCapture::default()
+    );
+}

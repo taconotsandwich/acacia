@@ -1,12 +1,5 @@
 impl AcaciaApp {
     fn redraw(&mut self, event_loop: &ActiveEventLoop) {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if self.primary_window_minimized() || !self.native_frame_due() {
-                return;
-            }
-        }
-
         // On web the frame pump arms `web_frame_gate` once per animation frame and
         // emits both a `request_redraw()` and a user event; either may reach
         // `redraw()`, and `about_to_wait`/input handlers queue further redraws.
@@ -18,13 +11,33 @@ impl AcaciaApp {
             }
         }
 
-        let Some(execution) = self.take_frame_execution() else {
+        #[cfg(not(target_arch = "wasm32"))]
+        let due = self.native_frame_due();
+        #[cfg(target_arch = "wasm32")]
+        let due = true;
+        let execution = if due {
+            self.take_frame_execution()
+        } else if self
+            .surface_work
+            .get(&PRIMARY_WINDOW_ID)
+            .is_some_and(SurfaceWork::runnable)
+        {
+            Some(FrameExecution::RenderOnly)
+        } else {
+            None
+        };
+        let Some(execution) = execution else {
             return;
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        let frame_started = tracing::enabled!(target: "acacia_winit::frame", tracing::Level::TRACE)
+            .then(Instant::now);
 
         #[cfg(not(target_arch = "wasm32"))]
         {
-            self.last_frame_start = Some(Instant::now());
+            if due {
+                self.last_frame_start = Some(Instant::now());
+            }
         }
 
         let frame_delta = if execution.updates() {
@@ -43,6 +56,14 @@ impl AcaciaApp {
         }
 
         if execution.updates() {
+            let waits: Vec<_> = self
+                .surface_work
+                .iter()
+                .map(|(id, work)| (*id, work.wait_seconds()))
+                .collect();
+            for (id, seconds) in waits {
+                self.update_window_state(id, |state| state.presentation_wait_seconds = seconds);
+            }
             if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
                 ws.resized = false;
             }
@@ -51,18 +72,37 @@ impl AcaciaApp {
                     state.resized = false;
                 }
             }
+            self.advance_window_input_frames();
         }
 
         self.process_window_commands(event_loop);
         self.apply_cursor_state();
 
+        // Simulation/input are independent of native drawable availability.
+        // Only render schedules require an imported swapchain target.
+        if execution.updates() {
+            #[cfg(not(target_arch = "wasm32"))]
+            self.app.run_frame(FrameExecution::UpdateOnly);
+            #[cfg(target_arch = "wasm32")]
+            if let Err(err) = self.app.run_frame_guarded(FrameExecution::UpdateOnly) {
+                set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
+                event_loop.exit();
+                return;
+            }
+        }
+
         #[cfg(target_arch = "wasm32")]
         self.sync_primary_canvas_backing_size();
 
         let acquired_frame = if execution.renders() {
+            let waker = self.surface_waker(PRIMARY_WINDOW_ID);
             if let Some(surface) = self.surfaces.get(&PRIMARY_WINDOW_ID) {
-                match surface.acquire() {
-                    Ok(frame) => {
+                match surface.acquire(&waker) {
+                    Ok(Poll::Ready(frame)) => {
+                        self.surface_work
+                            .entry(PRIMARY_WINDOW_ID)
+                            .or_default()
+                            .waiting = false;
                         let size = self.frame_target_size();
                         let width = size.width.max(1);
                         let height = size.height.max(1);
@@ -93,16 +133,32 @@ impl AcaciaApp {
                             )))]
                             frame.schedule_present_with_submission();
                             #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
-                            if self.capture.is_none() {
+                            if self
+                                .capture
+                                .as_ref()
+                                .is_none_or(|capture| !capture.needs_readback())
+                            {
                                 frame.schedule_present_with_submission();
                             }
                             Some((texture_handle, frame))
                         } else {
                             if let Err(err) = Surface::present(frame) {
                                 eprintln!("failed to present surface frame: {err}");
+                            } else {
+                                self.surface_work
+                                    .entry(PRIMARY_WINDOW_ID)
+                                    .or_default()
+                                    .presented();
                             }
                             None
                         }
+                    }
+                    Ok(Poll::Pending) => {
+                        self.surface_work
+                            .entry(PRIMARY_WINDOW_ID)
+                            .or_default()
+                            .waiting = true;
+                        None
                     }
                     Err(err) => {
                         eprintln!("failed to acquire surface frame: {err}");
@@ -117,15 +173,28 @@ impl AcaciaApp {
         };
 
         #[cfg(not(target_arch = "wasm32"))]
-        self.app.run_frame(execution);
+        if acquired_frame.is_some() {
+            self.app.run_frame(FrameExecution::RenderOnly);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(started) = frame_started {
+            tracing::trace!(target: "acacia_winit::frame", elapsed_us = started.elapsed().as_micros() as u64,
+                updates = execution.updates(), renders = acquired_frame.is_some(), "frame schedule complete");
+        }
 
         #[cfg(target_arch = "wasm32")]
-        let update_failed = if let Err(err) = self.app.run_frame_guarded(execution) {
+        let update_failed = if let Err(err) = acquired_frame.as_ref().map_or(Ok(()), |_| {
+            self.app.run_frame_guarded(FrameExecution::RenderOnly)
+        }) {
             set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
             true
         } else {
             false
         };
+
+        // The frame that just ran settled what every window means; the
+        // platform hears about it before this frame is presented.
+        self.publish_accessibility();
 
         if let Some((texture_handle, frame)) = acquired_frame {
             if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
@@ -137,7 +206,11 @@ impl AcaciaApp {
             // swapchain texture back to the CPU before presenting it, then
             // exit once the requested frame has been written.
             #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
-            if self.capture.is_some() {
+            if self
+                .capture
+                .as_ref()
+                .is_some_and(|capture| capture.needs_readback())
+            {
                 frame.schedule_present_with_submission();
             }
 
@@ -152,6 +225,11 @@ impl AcaciaApp {
 
             if let Err(err) = Surface::present(frame) {
                 eprintln!("failed to present surface frame: {err}");
+            } else {
+                self.surface_work
+                    .entry(PRIMARY_WINDOW_ID)
+                    .or_default()
+                    .presented();
             }
 
             #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
@@ -247,6 +325,7 @@ impl AcaciaApp {
                         }
                     }
                     self.update_window_state(id, |state| state.vsync = vsync);
+                    self.surface_work.entry(id).or_default().reconfigured();
                 }
                 WindowCommand::SetCursorVisible { id, visible } => {
                     if let Some(window) = self.windows.get(&id) {
@@ -265,11 +344,56 @@ impl AcaciaApp {
                     }
                     self.update_window_state(id, |state| state.cursor_grab = mode);
                 }
-                WindowCommand::SetTextInputEnabled { id, enabled } => {
+                // Only a change into or out of `Hidden` touches visibility, so
+                // asking for a shape never reveals a pointer something else
+                // hid, and a UI that hid it is the one that brings it back.
+                WindowCommand::SetCursorIcon { id, icon } => {
+                    let mut reveal = false;
+                    self.update_window_state(id, |state| {
+                        reveal = state.cursor_icon == WindowCursorIcon::Hidden
+                            && icon != WindowCursorIcon::Hidden;
+                        state.cursor_icon = icon;
+                        if icon == WindowCursorIcon::Hidden {
+                            state.cursor_visible = false;
+                        } else if reveal {
+                            state.cursor_visible = true;
+                        }
+                    });
                     if let Some(window) = self.windows.get(&id) {
-                        window.set_ime_allowed(enabled);
+                        if icon == WindowCursorIcon::Hidden {
+                            window.set_cursor_visible(false);
+                        } else {
+                            if reveal {
+                                window.set_cursor_visible(true);
+                            }
+                            window.set_cursor(winit_cursor_icon(icon));
+                        }
                     }
+                }
+                WindowCommand::SetTextInputEnabled { id, enabled } => {
                     self.update_window_state(id, |state| state.text_input_enabled = enabled);
+                    self.apply_text_capture(id);
+                }
+                WindowCommand::SetImeCandidateArea { id, area } => {
+                    match area {
+                        Some(area) => self.candidate_areas.insert(id, area),
+                        None => self.candidate_areas.remove(&id),
+                    };
+                    self.update_window_state(id, |state| state.ime_candidate_area = area);
+                    self.apply_text_capture(id);
+                }
+                // No platform clipboard is wired to the window backend yet.
+                // Refuse the exchange explicitly so the window that asked
+                // resolves it instead of waiting for an answer forever.
+                WindowCommand::ReadClipboardText { id, request }
+                | WindowCommand::WriteClipboardText { id, request, .. } => {
+                    self.push_window_event(
+                        id,
+                        WindowEventKind::Clipboard(WindowClipboardResult {
+                            request,
+                            outcome: WindowClipboardOutcome::Unavailable,
+                        }),
+                    );
                 }
                 WindowCommand::RequestClose { id } => {
                     self.update_window_state(id, |state| state.close_requested = true);
@@ -320,6 +444,14 @@ impl AcaciaApp {
     }
 
     fn render_secondary_window(&mut self, id: AcaciaWindowId) {
+        if !self
+            .surface_work
+            .get(&id)
+            .is_some_and(SurfaceWork::runnable)
+        {
+            return;
+        }
+        let waker = self.surface_waker(id);
         let Some(gpu) = self.app.world.get_resource::<GpuDevice>() else {
             return;
         };
@@ -327,8 +459,12 @@ impl AcaciaApp {
             return;
         };
 
-        let frame = match surface.acquire() {
-            Ok(frame) => frame,
+        let frame = match surface.acquire(&waker) {
+            Ok(Poll::Ready(frame)) => frame,
+            Ok(Poll::Pending) => {
+                self.surface_work.entry(id).or_default().waiting = true;
+                return;
+            }
             Err(err) => {
                 eprintln!("failed to acquire surface frame for window {}: {err}", id.0);
                 return;
@@ -361,6 +497,8 @@ impl AcaciaApp {
         }
         if let Err(err) = Surface::present(frame) {
             eprintln!("failed to present surface frame for window {}: {err}", id.0);
+        } else {
+            self.surface_work.entry(id).or_default().presented();
         }
     }
 }
@@ -394,4 +532,30 @@ fn secondary_window_clear_color(id: AcaciaWindowId) -> Color {
     ];
     let index = id.0.saturating_sub(1) as usize % COLORS.len();
     COLORS[index]
+}
+
+/// The platform shape winit draws for one of the engine's cursor icons.
+///
+/// `Hidden` never reaches here: hiding the pointer is a visibility call, not a
+/// shape, so the caller handles it before asking for one.
+fn winit_cursor_icon(icon: WindowCursorIcon) -> CursorIcon {
+    match icon {
+        WindowCursorIcon::Default | WindowCursorIcon::Hidden => CursorIcon::Default,
+        WindowCursorIcon::Pointer => CursorIcon::Pointer,
+        WindowCursorIcon::Text => CursorIcon::Text,
+        WindowCursorIcon::Crosshair => CursorIcon::Crosshair,
+        WindowCursorIcon::Move => CursorIcon::Move,
+        WindowCursorIcon::Grab => CursorIcon::Grab,
+        WindowCursorIcon::Grabbing => CursorIcon::Grabbing,
+        WindowCursorIcon::NotAllowed => CursorIcon::NotAllowed,
+        WindowCursorIcon::Wait => CursorIcon::Wait,
+        WindowCursorIcon::Progress => CursorIcon::Progress,
+        WindowCursorIcon::Help => CursorIcon::Help,
+        WindowCursorIcon::EwResize => CursorIcon::EwResize,
+        WindowCursorIcon::NsResize => CursorIcon::NsResize,
+        WindowCursorIcon::NeswResize => CursorIcon::NeswResize,
+        WindowCursorIcon::NwseResize => CursorIcon::NwseResize,
+        WindowCursorIcon::ColResize => CursorIcon::ColResize,
+        WindowCursorIcon::RowResize => CursorIcon::RowResize,
+    }
 }

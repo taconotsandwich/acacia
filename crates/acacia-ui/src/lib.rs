@@ -1,33 +1,90 @@
 #![forbid(unsafe_code)]
 
+pub mod action_stream;
 pub mod canvas;
 pub mod canvas_serde;
 pub mod canvas_state;
+pub(crate) mod containers;
+pub mod extension;
 pub mod geometry_cache;
-pub mod integration;
+pub mod mounted;
+pub mod packages;
 pub mod plugin;
+pub mod popup;
 pub mod presentation;
+pub mod script;
+pub mod semantics;
+pub mod snapshot;
 pub mod systems;
+pub mod text_renderer;
+pub use text_renderer::{register_text_renderer_descriptor, TextRenderer};
 
-pub use acacia_ui_core::{css_loader, document, document_loader, dom, html_parser, transition};
+pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
+pub use acacia_ui_api::{
+    AbiType, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionEvent,
+    UiActionId, UiActionKind, UiActionModifiers, UiActionMount, UiActionPayload,
+    UiActionPayloadData, UiActionReadError, UiActionReadErrorData, UiActionScroll, UiBindingId,
+    UiCollectionFieldId, UiCollectionId, UiCommandError, UiElementId, UiElementRect,
+    UiFocusDirection, UiHitTestResult, UiKeywordId, UiMessage, UiOptionElementId, UiOptionValue,
+    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiPropertyId,
+    UiScrollAlignment, UiSelectionMode, UiStateId, UiStyleValue, UiStyleValueData,
+    UiStyleValueKind, UiUnitScalar, UiValue, UiValueData,
+};
+pub use acacia_ui_core::{animation, css_loader, dom, transition};
 pub use acacia_ui_core::{
-    parse_html, parse_ui_document, CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree,
-    PseudoState, UIDocument, UIDocumentLoader,
+    CascadingStyleSheets, CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument,
+    CompiledUiDocumentLoader, CssLoader, DomNode, DomNodeKind, DomTree, PseudoState,
+};
+pub use acacia_ui_style::{
+    custom_state_id, custom_state_name, intern_custom_state, keyword_identity, longhand_id,
+    HoverKind, MediaEnvironment, PointerKind,
+};
+pub use action_stream::{
+    UiActionRecord, UiActionStream, UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES,
 };
 pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 pub use canvas_serde::register_ui_canvas_descriptor;
-pub use canvas_state::{
-    UICanvasState, UiDebugHighlight, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue,
-    UiEventType,
+pub use canvas_state::{UiDebugHighlight, UiDocumentAssets};
+pub use extension::{
+    ui_extension_system, UiExtensionAttachments, UiExtensionElement, UiExtensionElements,
+    UiExtensionFrame, UiExtensionRefusal, UiMountedExtension, UiMountedExtensions,
 };
-pub use integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers};
+pub use mounted::{
+    MountedDom, MountedNode, MountedSelection, MountedUiInstance, UiCollectionChange,
+    UiCollectionRecord, UiDocumentStore, UiHandleRefusal, UiSelectionKey,
+};
+pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
 pub use plugin::UiPlugin;
-pub use presentation::{
-    action_id_for_node, set_presentation_class, set_presentation_style, set_presentation_text,
-    ui_action_id, UiPresentationStyleProperty,
+pub use popup::{
+    place_popup, OpenPopup, PlacedPopup, TooltipHover, UiPopupAnchor, UiPopupBehavior,
+    UiPopupLayer, UiPopupTag,
 };
-pub use systems::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
+pub use presentation::{
+    action_id_for_node, apply_presentation_bindings, apply_presentation_collection_diff,
+    clear_presentation_focus, clear_presentation_style, move_presentation_focus,
+    presentation_binding, presentation_checked, presentation_collection, presentation_element_rect,
+    presentation_enabled, presentation_hit_test, presentation_number, presentation_selected_index,
+    presentation_selected_key, presentation_selected_keys, presentation_state, presentation_text,
+    presentation_tree_expanded, presentation_visible, replace_presentation_collection,
+    set_presentation_binding, set_presentation_checked, set_presentation_class,
+    set_presentation_enabled, set_presentation_number, set_presentation_selected_index,
+    set_presentation_selected_key, set_presentation_selected_keys, set_presentation_state,
+    set_presentation_style, set_presentation_text, set_presentation_tree_expanded,
+    set_presentation_visible, try_presentation_close_popup, try_presentation_collection_focus,
+    try_presentation_focus, try_presentation_open_popup, try_presentation_scroll_into_view,
+    UiBindingValue, UiBindingWrite,
+};
+pub use semantics::{
+    UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree,
+    UiSemanticValue,
+};
+pub use systems::{
+    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window, UiFocusModality,
+    UiFocusScopeFrame, UiFocusScopeKind, UiMediaPreferences, UiPointerCapture,
+};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
+
+pub use script::execute_presentation_message;

@@ -278,6 +278,11 @@ impl AssetServer {
         provider.fetch(group, entry)
     }
 
+    /// Resolve a catalog key without loading its payload or creating a handle.
+    pub fn key_to_id(&self, key: &str) -> Option<AssetId> {
+        self.resolve_catalog_key(key).map(|entry| entry.asset_id)
+    }
+
     /// Look up the first catalog key (typically a file path) for the given asset ID.
     pub fn id_to_path(&self, id: AssetId) -> Option<String> {
         let entry = self.catalogs.resolve_id(id)?;

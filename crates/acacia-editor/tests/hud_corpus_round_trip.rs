@@ -7,7 +7,7 @@
 //! deterministic, seeded sequence of `html_spans` splice operations across the
 //! document and asserts, after every accepted op, that:
 //!
-//! * the result reparses through the authoring parser,
+//! * the result still compiles against the authoring manifest,
 //! * the edit is *local* — the entire `<head>`/`<style>` block and the closing
 //!   `</body></html>` survive byte-for-byte (the prefix/suffix diff technique
 //!   from the `html_spans` unit tests, applied to the whole file),
@@ -34,7 +34,9 @@ use acacia_editor::ui_document::html_spans::{
     delete_element, duplicate_element, insert_element, move_element, remove_attribute,
     set_attribute, set_text, HtmlSpanError, InsertPosition,
 };
-use acacia_editor::ui_document::{add_missing_authoring_ids, parse_ui_document, UiDocumentElement};
+use acacia_editor::ui_document::{
+    add_missing_authoring_ids, check, outline_rows, ui_source, UiDocumentOutlineRow,
+};
 
 /// A tiny deterministic PRNG (SplitMix64) so the op sequence is reproducible
 /// without a wall-clock seed or an external dependency — the same generator the
@@ -59,50 +61,46 @@ impl Rng {
     }
 }
 
-fn collect_ids(element: &UiDocumentElement, out: &mut Vec<String>) {
-    if !element.id.is_empty() {
-        out.push(element.id.clone());
-    }
-    for child in element.element_children() {
-        collect_ids(child, out);
-    }
+/// The authored outline of `markup`: every element the author wrote, in source
+/// order, with the depth its ancestors put it at.
+fn outline(markup: &str) -> Vec<UiDocumentOutlineRow> {
+    outline_rows(&ui_source(markup))
 }
 
-fn collect_leaf_ids(element: &UiDocumentElement, out: &mut Vec<String>) {
-    if !element.has_element_children() {
-        if !element.id.is_empty() {
-            out.push(element.id.clone());
+/// Every authoring identity in the outline, in order and with repeats kept, so
+/// a caller can tell a duplicated id from a collapsed one.
+fn all_ids(rows: &[UiDocumentOutlineRow]) -> Vec<String> {
+    rows.iter()
+        .filter(|row| !row.id.is_empty())
+        .map(|row| row.id.clone())
+        .collect()
+}
+
+fn leaf_ids(rows: &[UiDocumentOutlineRow]) -> Vec<String> {
+    rows.iter()
+        .filter(|row| !row.has_children && !row.id.is_empty())
+        .map(|row| row.id.clone())
+        .collect()
+}
+
+/// Every `data-acacia-id` in the subtree rooted at `id` (inclusive). The outline
+/// is depth-first, so the subtree is the run of deeper rows that follows.
+fn subtree_ids(rows: &[UiDocumentOutlineRow], id: &str) -> HashSet<String> {
+    let Some(start) = rows.iter().position(|row| row.id == id) else {
+        return HashSet::new();
+    };
+    let depth = rows[start].depth;
+    let mut ids = HashSet::from([id.to_string()]);
+    for row in rows[start + 1..].iter().take_while(|row| row.depth > depth) {
+        if !row.id.is_empty() {
+            ids.insert(row.id.clone());
         }
-        return;
     }
-    for child in element.element_children() {
-        collect_leaf_ids(child, out);
-    }
+    ids
 }
 
-fn find_element<'a>(element: &'a UiDocumentElement, id: &str) -> Option<&'a UiDocumentElement> {
-    if element.id == id {
-        return Some(element);
-    }
-    for child in element.element_children() {
-        if let Some(found) = find_element(child, id) {
-            return Some(found);
-        }
-    }
-    None
-}
-
-/// Every `data-acacia-id` in the subtree rooted at `element` (inclusive).
-fn subtree_ids(element: &UiDocumentElement) -> HashSet<String> {
-    let mut ids = Vec::new();
-    collect_ids(element, &mut ids);
-    ids.into_iter().collect()
-}
-
-fn id_set(root: &UiDocumentElement) -> HashSet<String> {
-    let mut ids = Vec::new();
-    collect_ids(root, &mut ids);
-    ids.into_iter().collect()
+fn id_set(rows: &[UiDocumentOutlineRow]) -> HashSet<String> {
+    all_ids(rows).into_iter().collect()
 }
 
 /// Longest common prefix/suffix byte lengths between `a` and `b`, clamped to
@@ -165,10 +163,10 @@ fn hud_corpus_round_trip() {
     // returned unchanged.
     let (corpus, stamped) =
         add_missing_authoring_ids(&source).expect("corpus is a valid authoring document");
-    let root = parse_ui_document(&corpus).expect("stamped corpus reparses");
+    check(&corpus).expect("stamped corpus compiles");
     {
         // Precondition: the corpus is non-trivial and its ids are already unique.
-        let ids = id_set(&root);
+        let ids = id_set(&outline(&corpus));
         assert!(
             ids.len() >= 20,
             "corpus is too small to be a meaningful round-trip: {} ids",
@@ -194,8 +192,8 @@ fn hud_corpus_round_trip() {
     let mut refusals: Vec<String> = Vec::new();
 
     for _ in 0..800 {
-        let root = parse_ui_document(&state).expect("current state stays parseable");
-        let before_ids = id_set(&root);
+        let rows = outline(&state);
+        let before_ids = id_set(&rows);
         if before_ids.is_empty() {
             break;
         }
@@ -220,8 +218,7 @@ fn hud_corpus_round_trip() {
                 op_kind = "set_text";
                 // Text is a leaf property; steer at leaves so the op exercises a
                 // real text splice rather than mostly bouncing off containers.
-                let mut leaves = Vec::new();
-                collect_leaf_ids(&root, &mut leaves);
+                let leaves = leaf_ids(&rows);
                 let leaf = if leaves.is_empty() {
                     target.clone()
                 } else {
@@ -256,9 +253,7 @@ fn hud_corpus_round_trip() {
             }
             4 => {
                 op_kind = "delete_element";
-                let removed = find_element(&root, &target)
-                    .map(subtree_ids)
-                    .unwrap_or_default();
+                let removed = subtree_ids(&rows, &target);
                 delete_element(&state, &target).map(|next| (next, IdDelta::Removed(removed)))
             }
             5 => {
@@ -273,9 +268,7 @@ fn hud_corpus_round_trip() {
             }
             _ => {
                 op_kind = "duplicate_element";
-                let size = find_element(&root, &target)
-                    .map(|element| subtree_ids(element).len())
-                    .unwrap_or(0);
+                let size = subtree_ids(&rows, &target).len();
                 duplicate_element(&state, &target)
                     .map(|(next, new_root)| (next, IdDelta::Duplicated { new_root, size }))
             }
@@ -283,15 +276,15 @@ fn hud_corpus_round_trip() {
 
         match outcome {
             Ok((next, delta)) => {
-                let after_root = parse_ui_document(&next).unwrap_or_else(|err| {
-                    panic!("op {op_kind} on '{target}': accepted splice failed to reparse: {err}")
+                check(&next).unwrap_or_else(|err| {
+                    panic!("op {op_kind} on '{target}': accepted splice no longer compiles: {err}")
                 });
-                let after_ids = id_set(&after_root);
+                let after_rows = outline(&next);
+                let after_ids = id_set(&after_rows);
 
                 // Ids stay unique (the id-set built from a Vec would collapse
                 // duplicates, so compare against the raw walk length).
-                let mut raw = Vec::new();
-                collect_ids(&after_root, &mut raw);
+                let raw = all_ids(&after_rows);
                 assert_eq!(
                     raw.len(),
                     after_ids.len(),
@@ -334,7 +327,7 @@ fn hud_corpus_round_trip() {
         }
     }
 
-    parse_ui_document(&state).expect("final document is valid");
+    check(&state).expect("final document compiles");
 
     let mut refusal_summary = std::collections::BTreeMap::new();
     for kind in &refusals {

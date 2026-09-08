@@ -1,13 +1,14 @@
 mod core;
+mod data;
 #[cfg(feature = "dimension-2d")]
 use core::AudioSource2DDomain;
 #[cfg(feature = "dimension-3d")]
 use core::AudioSource3DDomain;
 use core::{
-    audio_source_add, audio_source_clear_sound, audio_source_get, audio_source_has_sound,
-    audio_source_play, audio_source_set, audio_source_set_sound, audio_source_stop_all,
-    send_to_all_source_voices,
+    audio_source_add, audio_source_clear_sound, audio_source_has_sound, audio_source_play,
+    audio_source_set_sound, audio_source_stop_all, update_all_source_voices,
 };
+use data::{audio_source_get, audio_source_set};
 
 mod exports;
 #[cfg(feature = "dimension-2d")]

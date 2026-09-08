@@ -79,12 +79,15 @@ fn accent_rgba_f32(rgba: [u8; 4]) -> [f32; 4] {
 
 /// Absolute layout rect of the element carrying `acacia_id`. `None` when no
 /// live element carries the id.
-fn selection_highlight_rect(state: &acacia_ui::UICanvasState, acacia_id: &str) -> Option<[f32; 4]> {
-    let dom_index = state.dom.nodes.iter().position(|node| {
-        node.attributes
-            .iter()
-            .any(|(name, value)| name == "data-acacia-id" && value == acacia_id)
-    })? as u32;
+fn selection_highlight_rect(
+    state: &acacia_ui::MountedUiInstance,
+    acacia_id: &str,
+) -> Option<[f32; 4]> {
+    let dom_index = state
+        .dom()
+        .nodes
+        .iter()
+        .position(|node| node.local_id.as_deref() == Some(acacia_id))? as u32;
 
     let rect = state.layout_rect(dom_index)?;
     Some([rect.x, rect.y, rect.width, rect.height])

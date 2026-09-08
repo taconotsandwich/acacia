@@ -12,7 +12,7 @@ pub fn add_plugins(app: &mut App) {
 }
 
 pub fn add_pipeline_features(pipeline: &mut EditorViewportPipeline<'_>) {
-    pipeline.add_feature(Box::new(acacia_ui_paint::UiWorldSpaceFeature));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UiWorldSpaceFeature::default()));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiScreenCameraFeature));
 }
 
@@ -33,7 +33,7 @@ pub fn hydrate_ui_document_assets(
     }
 
     let mut loaded = 0;
-    let loader = acacia_ui::UIDocumentLoader;
+    let loader = acacia_ui::CompiledUiDocumentLoader;
     for asset_id in pending {
         let Some(bytes) = resolve(asset_id) else {
             continue;

@@ -1,18 +1,19 @@
-use std::fmt;
-
-use cssparser::{Parser, ParserInput, ToCss};
-use precomputed_hash::PrecomputedHash;
-use selectors::attr::{AttrSelectorOperation, CaseSensitivity, NamespaceConstraint};
-use selectors::context::{
-    MatchingContext, MatchingForInvalidation, MatchingMode, NeedsSelectorFlags, QuirksMode,
-    SelectorCaches,
-};
-use selectors::matching::{matches_selector, ElementSelectorFlags};
-use selectors::parser::{self, NonTSPseudoClass, ParseRelative, SelectorImpl};
-use selectors::Element;
-use selectors::SelectorList;
+mod atoms;
+mod authored;
+mod canonical;
+mod compile;
+mod format;
+mod matching;
+mod state_name;
 
 use crate::pseudo::PseudoState;
+use crate::specified::Declaration;
+use acacia_ui_api::UiStateId;
+pub use atoms::{AcaciaSelector, AtomIdent, AtomNs, AttrValue};
+pub use authored::{PseudoClass, PseudoElement, SelectorParser};
+pub use canonical::CanonicalSelector;
+pub(crate) use compile::parse_selectors;
+use cssparser::{Parser, ParserInput};
 
 /// Trait providing read-only DOM tree access for CSS selector matching.
 ///
@@ -42,12 +43,31 @@ pub trait DomAccess {
         None
     }
 
-    fn inline_style(&self, _idx: u32) -> Option<&str> {
+    /// The value the document gave this attribute, ignoring anything a runtime
+    /// surface has written over it.
+    ///
+    /// This is what `content: attr(name)` reads. Keeping it separate from
+    /// [`Self::attribute`] is what stops a derived box from becoming a channel
+    /// for arbitrary runtime writes: a selector asks what an element is now,
+    /// while a box's content is settled by the document that derived it.
+    /// Defaults to nothing, so a tree that carries no authored attributes
+    /// resolves every `attr()` to the empty string.
+    fn authored_attribute(&self, _idx: u32, _name: &str) -> Option<&str> {
         None
     }
 
-    fn inline_style_properties(&self, _idx: u32) -> Vec<(String, String)> {
-        Vec::new()
+    /// The element's `style` attribute, already parsed. A compiled document
+    /// carries declarations, never the authored text, so nothing downstream of
+    /// the compiler parses an inline style again.
+    fn inline_declarations(&self, _idx: u32) -> &[Declaration] {
+        &[]
+    }
+
+    /// The element's runtime style overrides, already parsed. A presentation
+    /// mutation is written once and read on every resolve, so it reaches the
+    /// cascade as the declarations it wrote rather than as text to parse again.
+    fn presentation_declarations(&self, _idx: u32) -> &[Declaration] {
+        &[]
     }
 
     /// Whether the node's runtime control state is checked, surfacing the
@@ -62,194 +82,39 @@ pub trait DomAccess {
     fn is_disabled(&self, _idx: u32) -> bool {
         false
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AcaciaSelector;
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
-pub struct AtomIdent(String);
-
-impl AtomIdent {
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl From<&str> for AtomIdent {
-    fn from(s: &str) -> Self {
-        Self(s.to_owned())
-    }
-}
-
-impl std::borrow::Borrow<str> for AtomIdent {
-    fn borrow(&self) -> &str {
-        &self.0
-    }
-}
-
-impl ToCss for AtomIdent {
-    fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
-        cssparser::serialize_identifier(&self.0, dest)
-    }
-}
-
-impl PrecomputedHash for AtomIdent {
-    fn precomputed_hash(&self) -> u32 {
-        let mut h: u32 = 5381;
-        for b in self.0.bytes() {
-            h = h.wrapping_mul(33).wrapping_add(u32::from(b));
-        }
-        h
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
-pub struct AtomNs(String);
-
-impl From<&str> for AtomNs {
-    fn from(s: &str) -> Self {
-        Self(s.to_owned())
-    }
-}
-
-impl std::borrow::Borrow<str> for AtomNs {
-    fn borrow(&self) -> &str {
-        &self.0
-    }
-}
-
-impl ToCss for AtomNs {
-    fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
-        dest.write_str(&self.0)
-    }
-}
-
-impl PrecomputedHash for AtomNs {
-    fn precomputed_hash(&self) -> u32 {
-        let mut h: u32 = 5381;
-        for b in self.0.bytes() {
-            h = h.wrapping_mul(33).wrapping_add(u32::from(b));
-        }
-        h
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct AttrValue(String);
-
-impl From<&str> for AttrValue {
-    fn from(s: &str) -> Self {
-        Self(s.to_owned())
-    }
-}
-
-impl ToCss for AttrValue {
-    fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
-        cssparser::serialize_string(&self.0, dest)
-    }
-}
-
-impl AsRef<str> for AttrValue {
-    fn as_ref(&self) -> &str {
-        &self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PseudoClass {
-    Hover,
-    Active,
-    Focus,
-    FirstChild,
-    LastChild,
-    Checked,
-    Disabled,
-}
-
-impl ToCss for PseudoClass {
-    fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
-        match self {
-            PseudoClass::Hover => dest.write_str(":hover"),
-            PseudoClass::Active => dest.write_str(":active"),
-            PseudoClass::Focus => dest.write_str(":focus"),
-            PseudoClass::FirstChild => dest.write_str(":first-child"),
-            PseudoClass::LastChild => dest.write_str(":last-child"),
-            PseudoClass::Checked => dest.write_str(":checked"),
-            PseudoClass::Disabled => dest.write_str(":disabled"),
-        }
-    }
-}
-
-impl NonTSPseudoClass for PseudoClass {
-    type Impl = AcaciaSelector;
-
-    fn is_active_or_hover(&self) -> bool {
-        matches!(self, PseudoClass::Hover | PseudoClass::Active)
+    /// Whether one custom presentation state is set on the node, answering the
+    /// `:state()` selector. The state is the identifier
+    /// [`crate::custom_state::intern_custom_state`] handed out for the name the
+    /// author wrote, which is the same identifier the surface that set the
+    /// state was given. Defaults to `false` for a tree that carries no
+    /// runtime state.
+    fn has_custom_state(&self, _idx: u32, _state: UiStateId) -> bool {
+        false
     }
 
-    fn is_user_action_state(&self) -> bool {
-        matches!(
-            self,
-            PseudoClass::Hover | PseudoClass::Active | PseudoClass::Focus
-        )
+    /// Whether the node's control is neither on nor off, answering
+    /// `:indeterminate`. A checkbox left in the mixed state is not checked and
+    /// is not unchecked, so it is the one control state `:checked` and its
+    /// negation both refuse. Defaults to `false`.
+    fn is_indeterminate(&self, _idx: u32) -> bool {
+        false
     }
-}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PseudoElement {}
-
-impl ToCss for PseudoElement {
-    fn to_css<W: fmt::Write>(&self, _dest: &mut W) -> fmt::Result {
-        match *self {}
+    /// Whether the element is one of the records its parent has selected,
+    /// answering `:selected`. What is selected is held by the element that
+    /// selects, so this is a question about the parent that the child is the
+    /// answer to. Defaults to `false`.
+    fn is_selected(&self, _idx: u32) -> bool {
+        false
     }
-}
 
-impl parser::PseudoElement for PseudoElement {
-    type Impl = AcaciaSelector;
-}
-
-impl SelectorImpl for AcaciaSelector {
-    type ExtraMatchingData<'a> = ();
-    type AttrValue = AttrValue;
-    type Identifier = AtomIdent;
-    type LocalName = AtomIdent;
-    type NamespaceUrl = AtomNs;
-    type NamespacePrefix = AtomNs;
-    type BorrowedLocalName = str;
-    type BorrowedNamespaceUrl = str;
-    type NonTSPseudoClass = PseudoClass;
-    type PseudoElement = PseudoElement;
-}
-
-pub struct SelectorParser;
-
-impl<'i> parser::Parser<'i> for SelectorParser {
-    type Impl = AcaciaSelector;
-    type Error = selectors::parser::SelectorParseErrorKind<'i>;
-
-    fn parse_non_ts_pseudo_class(
-        &self,
-        _location: cssparser::SourceLocation,
-        name: cssparser::CowRcStr<'i>,
-    ) -> Result<PseudoClass, cssparser::ParseError<'i, Self::Error>> {
-        match name.as_ref() {
-            "hover" => Ok(PseudoClass::Hover),
-            "active" => Ok(PseudoClass::Active),
-            "focus" => Ok(PseudoClass::Focus),
-            "first-child" => Ok(PseudoClass::FirstChild),
-            "last-child" => Ok(PseudoClass::LastChild),
-            "checked" => Ok(PseudoClass::Checked),
-            "disabled" => Ok(PseudoClass::Disabled),
-            _ => Err(cssparser::ParseError {
-                kind: cssparser::ParseErrorKind::Custom(
-                    selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement(
-                        name,
-                    ),
-                ),
-                location: _location,
-            }),
-        }
+    /// Whether the field is showing its placeholder rather than text it holds,
+    /// answering `:placeholder-shown`. The hint is derived per frame and never
+    /// enters the document, so nothing but the runtime can answer this.
+    /// Defaults to `false`.
+    fn is_placeholder_shown(&self, _idx: u32) -> bool {
+        false
     }
 }
 
@@ -264,274 +129,29 @@ pub struct SelectorMatchError {
     selector: String,
 }
 
-/// Parse and match one authored selector list with the same parser and matcher
-/// used by the runtime cascade. When more than one selector in the list
-/// matches, the highest matching specificity is returned, matching cascade
-/// behavior.
+pub fn parse_selector_list(
+    selector_text: &str,
+) -> Result<Vec<CanonicalSelector>, SelectorMatchError> {
+    let mut input = ParserInput::new(selector_text);
+    let mut parser = Parser::new(&mut input);
+    let selectors = parse_selectors(&mut parser).map_err(|_| SelectorMatchError {
+        selector: selector_text.to_owned(),
+    })?;
+    parser.expect_exhausted().map_err(|_| SelectorMatchError {
+        selector: selector_text.to_owned(),
+    })?;
+    Ok(selectors)
+}
+
 pub fn match_selector_text(
     dom: &dyn DomAccess,
     node_index: u32,
     selector_text: &str,
 ) -> Result<Option<SelectorMatch>, SelectorMatchError> {
-    let mut input = ParserInput::new(selector_text);
-    let mut parser = Parser::new(&mut input);
-    let selectors =
-        SelectorList::parse(&SelectorParser, &mut parser, ParseRelative::No).map_err(|_| {
-            SelectorMatchError {
-                selector: selector_text.to_owned(),
-            }
-        })?;
-    parser.expect_exhausted().map_err(|_| SelectorMatchError {
-        selector: selector_text.to_owned(),
-    })?;
-
-    let element = UiElement {
-        dom,
-        index: node_index,
-    };
-    let mut caches = SelectorCaches::default();
-    Ok(selectors
-        .slice()
+    Ok(parse_selector_list(selector_text)?
         .iter()
-        .filter_map(|selector| selector_specificity_if_matches(selector, &element, &mut caches))
+        .filter(|selector| selector.matches(dom, node_index))
+        .map(CanonicalSelector::specificity)
         .max()
         .map(|specificity| SelectorMatch { specificity }))
-}
-
-pub(crate) fn selector_specificity_if_matches(
-    selector: &parser::Selector<AcaciaSelector>,
-    element: &UiElement<'_>,
-    caches: &mut SelectorCaches,
-) -> Option<u32> {
-    let mut context = MatchingContext::new(
-        MatchingMode::Normal,
-        None,
-        caches,
-        QuirksMode::NoQuirks,
-        NeedsSelectorFlags::No,
-        MatchingForInvalidation::No,
-    );
-    matches_selector(selector, 0, None, element, &mut context).then(|| selector.specificity())
-}
-
-#[derive(Clone, Copy)]
-pub struct UiElement<'a> {
-    pub dom: &'a dyn DomAccess,
-    pub index: u32,
-}
-
-impl<'a> fmt::Debug for UiElement<'a> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("UiElement")
-            .field("index", &self.index)
-            .finish()
-    }
-}
-
-impl<'a> PartialEq for UiElement<'a> {
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::eq(
-            self.dom as *const dyn DomAccess,
-            other.dom as *const dyn DomAccess,
-        ) && self.index == other.index
-    }
-}
-
-impl<'a> Eq for UiElement<'a> {}
-
-impl<'a> Element for UiElement<'a> {
-    type Impl = AcaciaSelector;
-
-    fn opaque(&self) -> selectors::OpaqueElement {
-        selectors::OpaqueElement::new(self)
-    }
-
-    fn parent_element(&self) -> Option<Self> {
-        let parent_idx = self.dom.parent_idx(self.index)?;
-        Some(UiElement {
-            dom: self.dom,
-            index: parent_idx,
-        })
-    }
-
-    fn parent_node_is_shadow_root(&self) -> bool {
-        false
-    }
-
-    fn containing_shadow_host(&self) -> Option<Self> {
-        None
-    }
-
-    fn is_pseudo_element(&self) -> bool {
-        false
-    }
-
-    fn prev_sibling_element(&self) -> Option<Self> {
-        let parent_idx = self.dom.parent_idx(self.index)?;
-        let pos = element_child_position(self.dom, parent_idx, self.index)?;
-        if pos == 0 {
-            return None;
-        }
-        Some(UiElement {
-            dom: self.dom,
-            index: self.dom.child_at(parent_idx, pos - 1)?,
-        })
-    }
-
-    fn next_sibling_element(&self) -> Option<Self> {
-        let parent_idx = self.dom.parent_idx(self.index)?;
-        let pos = element_child_position(self.dom, parent_idx, self.index)?;
-        if pos + 1 >= self.dom.child_count(parent_idx) {
-            return None;
-        }
-        Some(UiElement {
-            dom: self.dom,
-            index: self.dom.child_at(parent_idx, pos + 1)?,
-        })
-    }
-
-    fn first_element_child(&self) -> Option<Self> {
-        self.dom.child_at(self.index, 0).map(|child_idx| UiElement {
-            dom: self.dom,
-            index: child_idx,
-        })
-    }
-
-    fn is_html_element_in_html_document(&self) -> bool {
-        false
-    }
-
-    fn has_local_name(&self, local_name: &<Self::Impl as SelectorImpl>::BorrowedLocalName) -> bool {
-        self.dom.tag(self.index) == local_name
-    }
-
-    fn has_namespace(&self, _ns: &<Self::Impl as SelectorImpl>::BorrowedNamespaceUrl) -> bool {
-        true
-    }
-
-    fn is_same_type(&self, other: &Self) -> bool {
-        self.dom.tag(self.index) == other.dom.tag(other.index)
-    }
-
-    fn attr_matches(
-        &self,
-        _ns: &NamespaceConstraint<&<Self::Impl as SelectorImpl>::NamespaceUrl>,
-        local_name: &<Self::Impl as SelectorImpl>::LocalName,
-        operation: &AttrSelectorOperation<&<Self::Impl as SelectorImpl>::AttrValue>,
-    ) -> bool {
-        self.dom
-            .attribute(self.index, local_name.as_str())
-            .is_some_and(|value| operation.eval_str(value))
-    }
-
-    fn match_non_ts_pseudo_class(
-        &self,
-        pc: &<Self::Impl as SelectorImpl>::NonTSPseudoClass,
-        _context: &mut MatchingContext<'_, Self::Impl>,
-    ) -> bool {
-        match pc {
-            PseudoClass::Hover => self
-                .dom
-                .pseudo_state(self.index)
-                .contains(PseudoState::HOVER),
-            PseudoClass::Active => self
-                .dom
-                .pseudo_state(self.index)
-                .contains(PseudoState::ACTIVE),
-            PseudoClass::Focus => self
-                .dom
-                .pseudo_state(self.index)
-                .contains(PseudoState::FOCUS),
-            PseudoClass::FirstChild => {
-                if let Some(parent_idx) = self.dom.parent_idx(self.index) {
-                    self.dom.child_at(parent_idx, 0) == Some(self.index)
-                } else {
-                    true
-                }
-            }
-            PseudoClass::LastChild => {
-                if let Some(parent_idx) = self.dom.parent_idx(self.index) {
-                    self.dom
-                        .child_count(parent_idx)
-                        .checked_sub(1)
-                        .and_then(|position| self.dom.child_at(parent_idx, position))
-                        == Some(self.index)
-                } else {
-                    true
-                }
-            }
-            PseudoClass::Checked => self.dom.is_checked(self.index),
-            PseudoClass::Disabled => self.dom.is_disabled(self.index),
-        }
-    }
-
-    fn match_pseudo_element(
-        &self,
-        _pe: &<Self::Impl as SelectorImpl>::PseudoElement,
-        _context: &mut MatchingContext<'_, Self::Impl>,
-    ) -> bool {
-        false
-    }
-
-    fn apply_selector_flags(&self, _flags: ElementSelectorFlags) {}
-
-    fn is_link(&self) -> bool {
-        false
-    }
-
-    fn is_html_slot_element(&self) -> bool {
-        false
-    }
-
-    fn has_id(
-        &self,
-        id: &<Self::Impl as SelectorImpl>::Identifier,
-        _case_sensitivity: CaseSensitivity,
-    ) -> bool {
-        self.dom
-            .id(self.index)
-            .is_some_and(|own_id| own_id == id.as_str())
-    }
-
-    fn has_class(
-        &self,
-        name: &<Self::Impl as SelectorImpl>::Identifier,
-        _case_sensitivity: CaseSensitivity,
-    ) -> bool {
-        self.dom
-            .classes(self.index)
-            .iter()
-            .any(|c| c.as_str() == name.as_str())
-    }
-
-    fn has_custom_state(&self, _name: &<Self::Impl as SelectorImpl>::Identifier) -> bool {
-        false
-    }
-
-    fn is_empty(&self) -> bool {
-        !self.dom.has_content(self.index)
-    }
-
-    fn is_root(&self) -> bool {
-        self.dom.parent_idx(self.index).is_none()
-    }
-
-    fn is_part(&self, _name: &<Self::Impl as SelectorImpl>::Identifier) -> bool {
-        false
-    }
-
-    fn imported_part(
-        &self,
-        _name: &<Self::Impl as SelectorImpl>::Identifier,
-    ) -> Option<<Self::Impl as SelectorImpl>::Identifier> {
-        None
-    }
-
-    fn add_element_unique_hashes(&self, _filter: &mut selectors::bloom::BloomFilter) -> bool {
-        false
-    }
-}
-
-fn element_child_position(dom: &dyn DomAccess, parent: u32, child: u32) -> Option<usize> {
-    (0..dom.child_count(parent)).find(|position| dom.child_at(parent, *position) == Some(child))
 }

@@ -1,0 +1,157 @@
+//! What a platform accessibility client asks of a document, carried out.
+//!
+//! A screen reader moves focus, invokes a control, sets a number and replaces
+//! text. Those are the changes a pointer and a keyboard already make, so they
+//! run through the same reducers and publish the same actions: there is no way
+//! in here to change a document that an ordinary interaction cannot.
+//!
+//! A client may only act on what it was told. A request names a node by the
+//! identity the last published tree gave it, so a request that arrives after
+//! the element it named is gone does nothing rather than landing on whatever
+//! took its place.
+
+use acacia_core::Entity;
+use acacia_ui_api::{UiActionModifiers, UiElementId};
+use acacia_window::{
+    WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityNodeId,
+    WindowAccessibilityRequest,
+};
+
+use super::publish::{invoke, push_focus_change, push_number_changed, push_text_changed};
+use super::reduce;
+use super::*;
+
+/// Carry out everything the platform asked since the last frame.
+///
+/// It runs with the input pass, before the pointer and the keyboard: what a
+/// client asked for happened while the previous frame was on screen.
+pub fn ui_accessibility_action_system(world: &mut World) {
+    let asked = {
+        let Some(mut accessibility) = world.resources().borrow_mut::<WindowAccessibility>() else {
+            return;
+        };
+        if !accessibility.has_actions() {
+            return;
+        }
+        accessibility.take_actions()
+    };
+
+    let resources = world.resources();
+    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+        return;
+    };
+    for action in asked {
+        let Some((entity, node)) = addressed(&store, &action) else {
+            continue;
+        };
+        let Some(state) = store.get_mut(entity) else {
+            continue;
+        };
+        apply(state, stream.as_deref_mut(), entity, node, action.request);
+    }
+}
+
+/// The canvas and node one request names, or nothing when it names an element
+/// that is no longer published.
+fn addressed(store: &UiDocumentStore, action: &WindowAccessibilityAction) -> Option<(Entity, u32)> {
+    store.iter().find_map(|(&entity, state)| {
+        if state.target_window != action.window {
+            return None;
+        }
+        let id = element_id(action.target, state);
+        let node = state.resolve(id).ok()?;
+        state.semantics().get(id).map(|_| (entity, node))
+    })
+}
+
+/// The handle a platform node id stands for on `state`.
+///
+/// One mount owns a contiguous slot range, so a slot alone says which canvas a
+/// node belongs to; asking the canvas about a slot outside its range refuses it
+/// as foreign, which is how the search skips to the next canvas.
+fn element_id(target: WindowAccessibilityNodeId, state: &MountedUiInstance) -> UiElementId {
+    UiElementId::new(target.0, state.generation())
+}
+
+fn apply(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionStream>,
+    entity: Entity,
+    node: u32,
+    request: WindowAccessibilityRequest,
+) {
+    if is_within_disabled_control(state.view(), node) {
+        return;
+    }
+    let window = state.target_window;
+    let modifiers = UiActionModifiers::EMPTY;
+    match request {
+        WindowAccessibilityRequest::Focus => {
+            let target = reduce::focus_target(state.view(), node);
+            // A modal scope keeps focus wherever the ask came from.
+            if !focus::may_take(state.view(), target) {
+                return;
+            }
+            if let Some(previous) =
+                reduce::seat_focus(state, target, focus::UiFocusModality::Programmatic)
+            {
+                push_focus_change(
+                    stream,
+                    entity,
+                    window,
+                    modifiers,
+                    previous.map(|node| UiActionSource::new(state, node)),
+                    target.map(|node| UiActionSource::new(state, node)),
+                );
+            }
+        }
+        WindowAccessibilityRequest::Invoke => {
+            invoke(state, stream, entity, window, modifiers, node);
+        }
+        WindowAccessibilityRequest::SetValue(value) => {
+            let Some(control) = nearest_interactive_control(state.view(), node) else {
+                return;
+            };
+            let field = controls::field_variant::is_numeric(state.view(), control);
+            if (!matches!(control_kind(state.view(), control), Some(ControlKind::Slider | ControlKind::SplitView)) && !field)
+                || (field && controls::text_field_policy(state, control).read_only)
+            {
+                return;
+            }
+            let value = value.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
+            if let Some(value) = controls::set_control_value(state, control, value) {
+                push_number_changed(
+                    stream,
+                    entity,
+                    UiActionSource::new(state, control),
+                    window,
+                    modifiers,
+                    value,
+                );
+            }
+        }
+        WindowAccessibilityRequest::SetText(text) => {
+            let Some(control) = nearest_interactive_control(state.view(), node) else {
+                return;
+            };
+            if control_kind(state.view(), control) != Some(ControlKind::TextInput) {
+                return;
+            }
+            let Some(written) = reduce::replace_text(state, control, &text) else {
+                return;
+            };
+            let Some(stream) = stream else {
+                return;
+            };
+            push_text_changed(
+                stream,
+                entity,
+                UiActionSource::new(state, control),
+                window,
+                modifiers,
+                &written,
+            );
+        }
+    }
+}

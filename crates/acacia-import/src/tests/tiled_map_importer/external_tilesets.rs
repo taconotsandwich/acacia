@@ -81,7 +81,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
 
     let ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("import external-only TMJ");
 
     assert_eq!(
@@ -203,7 +203,7 @@ fn external_only_tmx_resolves_tsx_and_emits_usable_tilemap() {
 
     let ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect("import external-only TMX");
     assert!(result
         .outputs
@@ -252,7 +252,7 @@ fn malformed_external_tileset_reports_metadata_path() {
 
     let ctx = make_ctx(&map_path, &cache_dir);
     let error = TiledMapImporter
-        .execute(&ctx)
+        .execute(&ctx, &mut ())
         .expect_err("malformed external metadata should fail");
     let message = error.to_string();
     assert!(message.contains("failed to parse external Tiled tileset"));

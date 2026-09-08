@@ -120,6 +120,7 @@ pub(in crate::systems) fn build_nine_slice(
             slices: [t_v, r_v, b_v, l_v],
             percent: [t_p, r_p, b_p, l_p],
         },
+        sampler: ui_image_sampler(style.image_rendering),
         quads,
     }
 }

@@ -282,6 +282,18 @@ impl ProjectImportWrite {
             .or_insert_with(|| ImportManifest::new(target.clone()))
     }
 
+    /// Remove a source's import records from every target in this generation.
+    ///
+    /// This only subtracts records: untouched target outputs may remain
+    /// unmaterialized locally, just as when carrying a checked-out baseline.
+    /// Registry removal belongs to the same transaction and is explicit so a
+    /// caller can retain a source identity while invalidating its outputs.
+    pub fn remove_source_records(&mut self, source: &crate::AssetKey) {
+        for manifest in self.manifests.values_mut() {
+            manifest.remove_source(source);
+        }
+    }
+
     pub fn begin_savepoint(&self) -> Result<ProjectImportSavepoint, AssetRegistryError> {
         let id = AssetId::new().to_string();
         let root = self.staging_root.join("savepoints").join(&id);

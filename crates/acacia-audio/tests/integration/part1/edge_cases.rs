@@ -6,7 +6,7 @@ fn stop_voice_applies_fade() {
     let fade_ms = 200u32;
     let duration_samples = (sample_rate as u64 * fade_ms as u64 / 1000) as u32;
 
-    let mut fade = FadeState::new_fade_out(duration_samples);
+    let mut fade = FadeState::new_fade_out(duration_samples, crate::FadeShape::Linear);
 
     assert!(fade.active, "fade should be active after creation");
     assert!(
@@ -17,7 +17,6 @@ fn stop_voice_applies_fade() {
         (fade.target - 0.0).abs() < f32::EPSILON,
         "fade target should be 0.0"
     );
-    assert!(fade.rate < 0.0, "fade rate should be negative for fade-out");
 
     for _ in 0..(duration_samples / 2) {
         fade.advance();
@@ -54,7 +53,7 @@ fn stop_voice_applies_fade() {
 #[cfg(feature = "vorbis")]
 #[test]
 fn corrupt_ogg_decode_error() {
-    use acacia_audio::stream::vorbis::VorbisDecoder;
+    use crate::stream::vorbis::VorbisDecoder;
 
     let garbage = b"this is definitely not a valid ogg vorbis file \x00\xff\xfe";
     let result = VorbisDecoder::new(garbage);
@@ -74,7 +73,7 @@ fn corrupt_ogg_decode_error() {
 #[cfg(feature = "wav")]
 #[test]
 fn unsupported_format_rejection() {
-    use acacia_audio::stream::wav::WavDecoder;
+    use crate::stream::wav::WavDecoder;
 
     let fake_ogg = b"OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
     let result = WavDecoder::new(fake_ogg);
@@ -92,14 +91,16 @@ fn unsupported_format_rejection() {
 #[test]
 fn bus_id_out_of_range_no_panic() {
     let config = default_config();
-    let mut mixer = AudioMixerState::new_from_config(&config);
+    let mut mixer = MixerEngine::new_from_config(&config);
 
-    mixer.apply_command(AudioCommand::SetBusMute {
-        bus_id: BusId(999),
-        muted: true,
-    });
+    mixer
+        .apply_command(AudioCommand::SetBusMute {
+            bus_id: BusId(999),
+            muted: true,
+        })
+        .unwrap();
 
-    for bus in &mixer.buses {
+    for bus in &mixer.graph.buses {
         assert!(
             !bus.muted,
             "bus {} should not be muted after invalid command",

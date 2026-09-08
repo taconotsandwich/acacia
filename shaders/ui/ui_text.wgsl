@@ -66,5 +66,6 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let alpha = textureSample(glyph_atlas, atlas_sampler, in.uv).r;
-    return encode_target(vec4<f32>(in.color.rgb * alpha, in.color.a * alpha));
+    // The UI pipeline uses straight-alpha blending; coverage belongs only in alpha.
+    return encode_target(vec4<f32>(in.color.rgb, in.color.a * alpha));
 }

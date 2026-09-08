@@ -1,70 +1,277 @@
 use super::*;
-use acacia_ecs::World;
-use acacia_render::feature::RenderFeature;
-use acacia_render::graph::RenderGraph;
+use acacia_app::FrameExecution;
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::{Resource, World};
+use acacia_input::InputResource;
+use acacia_loader::Handle;
+use acacia_ui_api::{
+    UiActionBatch, UiActionCommand, UiActionCursor, UiActionId, UiActionKind, UiActionPayloadData,
+    UiMessage, UiOptionValue,
+};
+use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 
-struct TestFeature {
-    id: &'static str,
+use crate::action_stream::UiActionStream;
+use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use crate::CompiledUiDocument;
+
+#[test]
+fn plugin_installs_the_image_seam_paint_owns() {
+    let mut app = App::new();
+    app.add_plugin(UiPlugin);
+
+    // Paint resolves catalog images and holds the dynamic sources; acacia-ui
+    // only makes sure the seam exists before anything registers into it.
+    assert!(app.world.get_resource::<UiImageResolvers>().is_some());
+    assert!(app.world.get_resource::<UiDynamicImageSources>().is_some());
+    let pumps = app
+        .world
+        .get_resource::<UiDynamicFramePumps>()
+        .expect("the plugin installs the frame-pump registry");
+    assert!(pumps.is_empty(), "no package has registered a pump here");
 }
 
-impl RenderFeature for TestFeature {
-    fn id(&self) -> &'static str {
-        self.id
-    }
+// -----------------------------------------------------------------------
+// Frame ordering: interactions are published in the frame that produced them.
+// -----------------------------------------------------------------------
 
-    fn name(&self) -> &str {
-        self.id
-    }
+/// Records the semantic actions visible to an ordinary `Phase::Update` system,
+/// one entry per frame.
+#[derive(Default)]
+struct UpdateActionProbe {
+    frames: Vec<Vec<UiActionKind>>,
+}
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+impl Resource for UpdateActionProbe {}
+
+const ACTION_DOC: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#hit { width: 40px; height: 20px; }
+</style></head><body><div id="hit" data-action="play"></div></body></html>"#;
+
+fn loaded_ui_document(markup: &str) -> Handle<CompiledUiDocument> {
+    let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
+    assert!(handle.set_loading());
+    assert!(handle.set_loaded(crate::tests::document(markup)));
+    handle
+}
+
+fn overlay_canvas(document: Handle<CompiledUiDocument>) -> UICanvas {
+    UICanvas {
+        document,
+        mode: RenderMode::ScreenSpaceOverlay,
+        scale_mode: CanvasScaleMode::ConstantPixelSize,
+        target_window: PRIMARY_WINDOW_ID,
+        sort_order: 0,
+        target_camera: None,
+        world_placement: None,
+        reference_resolution: [200.0, 200.0],
+        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+        match_width_or_height: 0.5,
+        pixels_per_unit: 100.0,
+        world_size: [1.0, 1.0],
+        depth_test: false,
+        face_camera: false,
+    }
+}
+
+/// One overlay canvas driven by the real plugin schedule, with a gameplay
+/// system in `Phase::Update` snapshotting the action arena each frame.
+fn action_probe_app() -> (App, Entity) {
+    let mut app = App::new();
+    app.add_resource(WindowState {
+        width: 200,
+        height: 200,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+    app.add_resource(InputResource::new());
+    app.add_resource(UpdateActionProbe::default());
+    app.add_plugin(UiPlugin);
+    app.add_exclusive_system(Phase::Update, |world: &mut World| {
+        let kinds = world
+            .resource::<UiActionStream>()
+            .current_frame_actions()
+            .iter()
+            .map(|record| record.event.kind)
+            .collect::<Vec<_>>();
+        world.resource_mut::<UpdateActionProbe>().frames.push(kinds);
+    });
+
+    let canvas = app.world.spawn();
+    app.world
+        .add_component(canvas, overlay_canvas(loaded_ui_document(ACTION_DOC)));
+    (app, canvas)
+}
+
+fn drive_pointer(app: &mut App, position: [f32; 2], buttons: &[&str]) {
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(acacia_window::PRIMARY_WINDOW_ID, position, buttons);
 }
 
 #[test]
-fn ldr_overlay_inserts_before_composite() {
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::tonemap",
-    }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::composite",
-    }));
+fn input_publishes_actions_before_gameplay_update() {
+    let (mut app, canvas) = action_probe_app();
 
-    insert_ui_overlay_feature(&mut pipeline, "ldr");
+    // Frame 1 mounts and lays the canvas out; no pointer has moved yet.
+    app.run_frame(FrameExecution::UpdateOnly);
+    assert!(
+        app.world
+            .resource::<UiDocumentStore>()
+            .get(canvas)
+            .is_some(),
+        "the canvas should mount on its first frame"
+    );
 
-    let ids = pipeline
-        .feature_info()
-        .iter()
-        .map(|feature| feature.id)
-        .collect::<Vec<_>>();
+    // Frame 2 presses over the action element.
+    drive_pointer(&mut app, [10.0, 10.0], &["LeftButton"]);
+    app.run_frame(FrameExecution::UpdateOnly);
+
+    // Frame 3 releases it on the same element, producing the click.
+    drive_pointer(&mut app, [10.0, 10.0], &[] as &[&str]);
+    app.run_frame(FrameExecution::UpdateOnly);
+
+    let probe = app.world.resource::<UpdateActionProbe>();
+    assert_eq!(probe.frames.len(), 3, "one probe entry per frame");
+    assert!(
+        probe.frames[0].is_empty(),
+        "the arena starts each frame empty, got {:?}",
+        probe.frames[0]
+    );
     assert_eq!(
-        ids,
-        vec!["acacia::tonemap", "acacia::ui_overlay", "acacia::composite"]
+        probe.frames[1],
+        vec![
+            UiActionKind::PointerEnter,
+            UiActionKind::PointerMove,
+            UiActionKind::PointerDown
+        ],
+        "the press frame must publish enter, the motion that caused it, and \
+         down before gameplay Update"
+    );
+    assert_eq!(
+        probe.frames[2],
+        vec![
+            UiActionKind::PointerUp,
+            UiActionKind::Click,
+            UiActionKind::Command
+        ],
+        "the release frame must publish up, click, and the authored command \
+         before gameplay Update, without carrying the previous frame's actions"
     );
 }
 
 #[test]
-fn graph_output_overlay_inserts_after_composite() {
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::render2d",
-    }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::composite",
-    }));
+fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
+    let (mut app, canvas) = action_probe_app();
+    app.run_frame(FrameExecution::UpdateOnly);
+    drive_pointer(&mut app, [10.0, 10.0], &["LeftButton"]);
+    app.run_frame(FrameExecution::UpdateOnly);
+    drive_pointer(&mut app, [10.0, 10.0], &[] as &[&str]);
+    app.run_frame(FrameExecution::UpdateOnly);
 
-    insert_ui_overlay_feature(&mut pipeline, acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
-
-    let ids = pipeline
-        .feature_info()
+    let hit = app
+        .world
+        .resource::<UiDocumentStore>()
+        .get(canvas)
+        .expect("canvas should stay mounted")
+        .dom()
+        .query_selector("#hit")
+        .expect("the action element should resolve");
+    let stream = app.world.resource::<UiActionStream>();
+    let click = stream
         .iter()
-        .map(|feature| feature.id)
-        .collect::<Vec<_>>();
+        .find(|record| record.event.kind == UiActionKind::Click)
+        .expect("the click must still be readable after the frame's Update");
+    assert_eq!(click.canvas, canvas);
+    assert_eq!(click.node, hit);
+    let command = stream
+        .iter()
+        .find(|record| record.event.kind == UiActionKind::Command)
+        .expect("the authored data-action must publish its own command");
     assert_eq!(
-        ids,
-        vec![
-            "acacia::render2d",
-            "acacia::composite",
-            "acacia::ui_overlay"
-        ]
+        command
+            .event
+            .payload
+            .data()
+            .expect("command payload decodes"),
+        UiActionPayloadData::Command(UiActionCommand {
+            action: UiActionId::from_name("play"),
+            argument: UiOptionValue::none(),
+        }),
+        "the command names the authored action, not a DOM position"
+    );
+}
+
+/// The schedule derives semantics with everything else a frame settles, so a
+/// platform client reading between frames never sees a stale tree.
+#[test]
+fn a_frame_leaves_every_canvas_semantics_current() {
+    let (mut app, canvas) = action_probe_app();
+    app.run_frame(FrameExecution::UpdateOnly);
+
+    let store = app.world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).expect("the canvas mounted");
+    assert!(
+        !state.semantics().is_empty(),
+        "the frame derived what the document means"
+    );
+    assert!(
+        !state.any_dirty(acacia_ui_layout::DirtyFlags::SEMANTICS_DIRTY),
+        "the pass consumed the damage it derived from"
+    );
+}
+
+/// A mount published in one frame's `LateUpdate` is still readable from the
+/// next frame's `Update` through a cursor. The stream never drains, so
+/// opening a new frame does not hide what a consumer has not read yet.
+#[test]
+fn mount_published_after_update_is_readable_from_the_next_frame() {
+    let (mut app, canvas) = action_probe_app();
+    app.run_frame(FrameExecution::UpdateOnly);
+
+    let cursor = app.world.resource::<UiActionStream>().next_cursor();
+    let mount_frame = app.world.resource::<UiActionStream>().frame();
+    let mounted = app
+        .world
+        .resource::<UiActionStream>()
+        .iter()
+        .filter(|record| record.event.kind == UiActionKind::Mounted)
+        .count();
+    assert_eq!(mounted, 1, "the canvas mounts once");
+
+    // The probe read `Update` of the mounting frame and saw nothing; the mount
+    // lands after it.
+    assert!(app.world.resource::<UpdateActionProbe>().frames[0].is_empty());
+
+    app.run_frame(FrameExecution::UpdateOnly);
+    let stream = app.world.resource::<UiActionStream>();
+    assert!(
+        stream.frame() > mount_frame,
+        "a new frame is open by the second Update"
+    );
+    let bytes = stream
+        .read(UiActionCursor::new(0), Some(canvas))
+        .expect("a cursor inside the retained window reads");
+    let message = UiMessage::parse(&bytes).expect("the batch is a well-formed message");
+    let batch = message
+        .root::<UiActionBatch>()
+        .expect("the root is an action batch");
+    assert!(
+        !batch.error.is_present(),
+        "an in-window read reports no error"
+    );
+    let events = message
+        .list(batch.events)
+        .expect("the batch names its events");
+    assert!(
+        events
+            .iter()
+            .any(|event| event.kind == UiActionKind::Mounted),
+        "the previous frame's mount must still be readable, got {:?}",
+        events.iter().map(|event| event.kind).collect::<Vec<_>>()
+    );
+    assert!(
+        cursor <= batch.next_cursor.get(),
+        "the batch advances the cursor past the mount"
     );
 }

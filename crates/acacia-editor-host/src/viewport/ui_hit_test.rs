@@ -44,16 +44,12 @@ impl ViewportRenderer {
 /// an unlabelled descendant (such as a text leaf) still resolves to the labelled
 /// element the outline lists. The synthetic root wrapper has no id, so a
 /// background click yields `None`.
-fn data_acacia_id_for(state: &acacia_ui::UICanvasState, dom_index: u32) -> Option<String> {
+fn data_acacia_id_for(state: &acacia_ui::MountedUiInstance, dom_index: u32) -> Option<String> {
     let mut current = Some(dom_index);
     while let Some(idx) = current {
-        let node = state.dom.nodes.get(idx as usize)?;
-        if let Some((_, value)) = node
-            .attributes
-            .iter()
-            .find(|(name, _)| name == "data-acacia-id")
-        {
-            return Some(value.clone());
+        let node = state.dom().nodes.get(idx as usize)?;
+        if let Some(local_id) = &node.local_id {
+            return Some(local_id.clone());
         }
         current = node.parent;
     }

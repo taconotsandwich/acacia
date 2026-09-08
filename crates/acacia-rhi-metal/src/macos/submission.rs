@@ -204,6 +204,8 @@ impl MetalDevice {
                     MTLCommandBufferStatus::Completed => {
                         let mut completed =
                             submissions.inflight.pop_front().expect("front was present");
+                        tracing::trace!(target: "acacia_rhi_metal::surface", submission = completed.id.get(),
+                            "retire completed submission");
                         submissions.latest_completed = Some(completed.id);
                         recycled_staging.append(&mut completed.staging);
                     }

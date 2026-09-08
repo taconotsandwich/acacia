@@ -315,6 +315,15 @@ fn features_defaults_keep_current_behavior() {
     assert!(features.concurrent_assets);
     assert!(features.audio_vorbis);
     assert!(features.audio_wav);
+    assert!(
+        features.audio_flac
+            && features.audio_mp3
+            && features.audio_opus
+            && features.audio_qoa
+            && features.audio_convolution
+    );
+    assert!(!features.audio_web_worklet);
+    assert!(!features.audio_hrtf);
     // Unset, not false: the build derives this one from the content it packs.
     assert_eq!(features.node_references, None);
     assert_eq!(features.tracing_level, TracingLevel::Trace);
@@ -336,6 +345,13 @@ lockfree_handles = false
 concurrent_assets = false
 audio_vorbis = false
 audio_wav = false
+audio_flac = false
+audio_mp3 = false
+audio_opus = false
+audio_qoa = false
+audio_convolution = false
+audio_web_worklet = true
+audio_hrtf = true
 node_references = false
 tracing_level = "warn"
 "#,
@@ -352,6 +368,15 @@ tracing_level = "warn"
     assert!(!features.concurrent_assets);
     assert!(!features.audio_vorbis);
     assert!(!features.audio_wav);
+    assert!(
+        !features.audio_flac
+            && !features.audio_mp3
+            && !features.audio_opus
+            && !features.audio_qoa
+            && !features.audio_convolution
+    );
+    assert!(features.audio_web_worklet);
+    assert!(features.audio_hrtf);
     assert_eq!(features.node_references, Some(false));
     assert_eq!(features.tracing_level, TracingLevel::Warn);
 }

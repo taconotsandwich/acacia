@@ -8,6 +8,7 @@ publish = false
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = []
+authoring = ["acacia-render/authoring"]
 dimension-2d = ["acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d"]
 server = []
@@ -20,11 +21,21 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false }
 # default-features = false: loose-image codecs are a graph-level choice made
 # at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs).
 acacia-image = { path = "../acacia-image", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-window = { path = "../acacia-window" }
 bytemuck = { workspace = true }
 glam = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+# The render graph an isolated layer builds is only a graph until a device
+# accepts it, so the layer tests run it on one.
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-loader = { path = "../acacia-loader", features = ["development"] }
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }

@@ -33,6 +33,14 @@
 //! either way. Inside [`registry`] the module gate already supplies
 //! `native-plugin-dylib`, so the per-test gates there name only `acacia-input`.
 
+#[cfg(all(
+    feature = "native-plugin-dylib",
+    feature = "acacia-audio",
+    feature = "audio-convolution",
+    feature = "dimension-2d",
+    feature = "dimension-3d"
+))]
+mod audio;
 #[cfg(feature = "native-plugin-dylib")]
 mod commands;
 mod data;
@@ -42,6 +50,9 @@ mod events;
 mod faults;
 #[cfg(feature = "native-plugin-dylib")]
 mod registry;
+mod ui;
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-ui"))]
+mod ui_plugin;
 
 #[cfg(feature = "native-plugin-dylib")]
 use std::path::PathBuf;
@@ -74,7 +85,10 @@ use super::wire_native_rust_scripts;
 
 // The fixture's derived script name: `<crate>::<Type>`, with the crate name's
 // hyphens normalized to underscores by the `#[script]` derive.
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(
+    feature = "native-plugin-dylib",
+    any(feature = "acacia-input", feature = "scripting")
+))]
 const TICKER: &str = "script_plugin::Ticker";
 
 /// The fixture's list-field script.

@@ -1,0 +1,262 @@
+// -----------------------------------------------------------------------
+// A document that will not arrive. The canvas that asked for it never
+// mounts, and a canvas that never mounts draws nothing: without a line
+// saying so, the whole failure reaches a player as a blank window and a
+// developer as empty output. What is asserted here is that the line exists,
+// that it names who is waiting and what to go and fix, and that it is said
+// once rather than on every frame a canvas is visited.
+// -----------------------------------------------------------------------
+
+use std::sync::Mutex;
+use tracing::field::Field;
+use tracing::subscriber::{set_default, DefaultGuard};
+use tracing::{Event, Subscriber};
+use tracing_subscriber::layer::{Context, SubscriberExt};
+use tracing_subscriber::Layer;
+
+/// Every `ERROR` event written on this thread, with its target, so a
+/// diagnostic is asserted on rather than eyeballed.
+#[derive(Clone, Default)]
+struct ErrorCapture {
+    events: std::sync::Arc<Mutex<Vec<String>>>,
+}
+
+impl ErrorCapture {
+    fn lines(&self) -> Vec<String> {
+        self.events
+            .lock()
+            .expect("no test panicked holding it")
+            .clone()
+    }
+}
+
+impl<S: Subscriber> Layer<S> for ErrorCapture {
+    fn on_event(&self, event: &Event<'_>, _ctx: Context<'_, S>) {
+        if *event.metadata().level() != tracing::Level::ERROR {
+            return;
+        }
+        struct Visit(String);
+        impl tracing::field::Visit for Visit {
+            fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+                use std::fmt::Write as _;
+                let _ = write!(self.0, "{}={:?} ", field.name(), value);
+            }
+        }
+        let mut visit = Visit(String::new());
+        event.record(&mut visit);
+        let line = format!("{} {}", event.metadata().target(), visit.0);
+        self.events
+            .lock()
+            .expect("no test panicked holding it")
+            .push(line);
+    }
+}
+
+/// Captures errors for as long as the returned guard lives. The default is
+/// per-thread, so tests running beside this one are unaffected.
+fn capture_errors() -> (ErrorCapture, DefaultGuard) {
+    let capture = ErrorCapture::default();
+    let subscriber = tracing_subscriber::registry().with(capture.clone());
+    let guard = set_default(subscriber);
+    (capture, guard)
+}
+
+/// The catalog a shipped game has: it can turn the id a handle carries back
+/// into the path the document was authored at, which is the half of the
+/// diagnostic anybody can act on.
+struct DocumentCatalog(Vec<acacia_loader::CatalogEntry>);
+
+impl acacia_loader::Catalog for DocumentCatalog {
+    fn resolve_id(&self, id: AssetId) -> Option<&acacia_loader::CatalogEntry> {
+        self.0.iter().find(|entry| entry.asset_id == id)
+    }
+
+    fn resolve_key(&self, key: &str) -> Option<&acacia_loader::CatalogEntry> {
+        self.0
+            .iter()
+            .find(|entry| entry.keys.iter().any(|entry_key| entry_key == key))
+    }
+
+    fn resolve_label(&self, _label: &str) -> Vec<&acacia_loader::CatalogEntry> {
+        Vec::new()
+    }
+
+    fn group_descriptor(
+        &self,
+        _id: acacia_loader::GroupId,
+    ) -> Option<&acacia_loader::GroupDescriptor> {
+        None
+    }
+
+    fn all_entries(&self) -> &[acacia_loader::CatalogEntry] {
+        &self.0
+    }
+}
+
+fn catalogued(id: AssetId, path: &str) -> acacia_loader::CatalogEntry {
+    acacia_loader::CatalogEntry {
+        asset_id: id,
+        type_name: "CompiledUiDocument".to_string(),
+        content_group: acacia_loader::GroupId(1),
+        offset: 0,
+        compressed_size: 0,
+        uncompressed_size: 0,
+        dependencies: Vec::new(),
+        keys: vec![path.to_string()],
+        labels: Vec::new(),
+    }
+}
+
+/// A handle whose bytes were read and refused, the way the loader leaves one.
+fn refused_document_handle() -> Handle<CompiledUiDocument> {
+    let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
+    assert!(handle.set_loading());
+    assert!(handle.set_failed(std::sync::Arc::new(
+        acacia_loader::error::AssetError::Deserialize("compiled ui document: no nodes".into())
+    )));
+    handle
+}
+
+/// A world with one overlay canvas per named document, and a server that can
+/// name each document's path.
+fn canvases_waiting(
+    documents: &[(&str, &Handle<CompiledUiDocument>)],
+) -> (acacia_ecs::World, Vec<acacia_core::Entity>) {
+    let mut world = acacia_ecs::World::new();
+    world.register_event::<AssetEvent>();
+    world.register_component::<UICanvas>("UICanvas");
+    world.insert_resource(UiDocumentStore::new());
+
+    let mut server = acacia_loader::AssetServer::new();
+    server.add_catalog(DocumentCatalog(
+        documents
+            .iter()
+            .map(|(path, handle)| catalogued(handle.id(), path))
+            .collect(),
+    ));
+    world.insert_resource(server);
+
+    let mut entities = Vec::new();
+    for (_, handle) in documents {
+        let entity = world.spawn();
+        world.add_component(entity, overlay_canvas((*handle).clone()));
+        entities.push(entity);
+    }
+    (world, entities)
+}
+
+#[test]
+fn a_canvas_whose_document_will_not_load_says_so_once() {
+    let handle = refused_document_handle();
+    let (mut world, entities) = canvases_waiting(&[("project://ui/title.html", &handle)]);
+    let (errors, _guard) = capture_errors();
+
+    for _ in 0..4 {
+        ui_canvas_sync_system(&mut world);
+    }
+
+    let lines = errors.lines();
+    assert_eq!(lines.len(), 1, "once, not once a frame: {lines:?}");
+    let line = &lines[0];
+    assert!(
+        line.starts_with("acacia_ui::mount"),
+        "the line is filed under mounting, which is what did not happen: {line}"
+    );
+    assert!(
+        line.contains(&format!("{:?}", entities[0])),
+        "the line names who is waiting: {line}"
+    );
+    assert!(
+        line.contains("project://ui/title.html"),
+        "the line names what to go and fix: {line}"
+    );
+    assert!(
+        line.contains("failed to load"),
+        "the line says which way it went wrong: {line}"
+    );
+}
+
+/// The document was there when the canvas mounted and is not there now. The
+/// canvas keeps drawing what it last had, which is exactly why the deletion
+/// needs saying: nothing on screen changes to report it.
+#[test]
+fn a_document_deleted_under_a_mounted_canvas_is_reported_too() {
+    let handle = loaded_document_handle(r#"<div id="a">hi</div>"#);
+    let (mut world, entities) = canvases_waiting(&[("project://ui/hud.html", &handle)]);
+    let (errors, _guard) = capture_errors();
+
+    ui_canvas_sync_system(&mut world);
+    assert!(
+        errors.lines().is_empty(),
+        "a canvas that mounts is not worth a word: {:?}",
+        errors.lines()
+    );
+
+    handle.set_missing();
+    for _ in 0..3 {
+        ui_canvas_sync_system(&mut world);
+    }
+
+    let lines = errors.lines();
+    assert_eq!(lines.len(), 1, "once, not once a frame: {lines:?}");
+    assert!(
+        lines[0].contains(&format!("{:?}", entities[0]))
+            && lines[0].contains("project://ui/hud.html")
+            && lines[0].contains("is missing"),
+        "a document that is gone is named the same way one that will not read is: {}",
+        lines[0]
+    );
+}
+
+/// One broken document shared by two canvases is still two canvases nobody
+/// can see, and the pair is what a reader needs to know how much of the
+/// screen is missing.
+#[test]
+fn each_canvas_left_waiting_is_owed_its_own_line() {
+    let title = refused_document_handle();
+    let hud = refused_document_handle();
+    let (mut world, entities) = canvases_waiting(&[
+        ("project://ui/title.html", &title),
+        ("project://ui/hud.html", &hud),
+    ]);
+    let (errors, _guard) = capture_errors();
+
+    for _ in 0..3 {
+        ui_canvas_sync_system(&mut world);
+    }
+
+    let lines = errors.lines();
+    assert_eq!(lines.len(), 2, "one line each, said once each: {lines:?}");
+    for (entity, path) in entities
+        .iter()
+        .zip(["project://ui/title.html", "project://ui/hud.html"])
+    {
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains(&format!("{entity:?}")) && line.contains(path)),
+            "{entity:?} waiting on {path} is named: {lines:?}"
+        );
+    }
+}
+
+/// Without a catalog there is no path to give, so the line falls back to the
+/// only name the handle has. A canvas nobody can see is worth saying even
+/// when saying it is awkward.
+#[test]
+fn a_document_no_catalog_can_name_is_reported_by_its_id() {
+    let handle = refused_document_handle();
+    let mut world = acacia_ecs::World::new();
+    world.register_event::<AssetEvent>();
+    world.register_component::<UICanvas>("UICanvas");
+    world.insert_resource(UiDocumentStore::new());
+    let entity = world.spawn();
+    world.add_component(entity, overlay_canvas(handle.clone()));
+    let (errors, _guard) = capture_errors();
+
+    ui_canvas_sync_system(&mut world);
+
+    let lines = errors.lines();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains(&handle.id().to_string()), "{}", lines[0]);
+}

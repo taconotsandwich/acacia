@@ -236,6 +236,11 @@ acacia-input = { path = "../acacia-input", default-features = false, features = 
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
+# UI tests author documents the way a project does: markup compiled to the
+# bytes an import writes, loaded through the asset server.
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 criterion.workspace = true
 crossbeam-channel.workspace = true
 tempfile.workspace = true

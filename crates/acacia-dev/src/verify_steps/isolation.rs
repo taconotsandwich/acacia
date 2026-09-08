@@ -13,6 +13,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
     steps.extend(isolation_nostd_host::host_probe_steps());
     steps.push(isolation_crate_features::runtime_render3d_link_step());
     steps.push(server_product_feature_compile_step());
+    steps.extend(video_feature_isolation_steps());
     steps
         .into_iter()
         .map(|step| {

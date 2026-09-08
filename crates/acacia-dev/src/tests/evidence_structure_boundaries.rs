@@ -16,17 +16,20 @@ const LEGACY_PACKAGE_WIDE_STEPS: &[&str] = &[
     "ui-mac.preflight",
     "ui-mac.native-editor-smoke",
     "release.editor-build-streaming",
+    "video.playback-core",
 ];
 
 const LEGACY_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
     ("fast.import-format-contracts", "acacia_import_cli"),
     ("fast.editor-tests", "acacia_editor"),
     ("fast.editor-runtime-tests", "acacia_editor_runtime"),
+    ("fast.window-docs", "acacia_winit"),
     ("physics.3d-api", "acacia_physics3d"),
     ("physics.2d-api", "acacia_physics2d"),
     ("physics.3d-rapier", "acacia_physics3d_rapier"),
     ("physics.2d-rapier", "acacia_physics2d_rapier"),
     ("isolation.node-featureless-tests", "acacia_node"),
+    ("video.playback-core", "acacia_video"),
 ];
 
 fn reviewed_package_wide_steps() -> std::collections::BTreeSet<&'static str> {

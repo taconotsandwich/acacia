@@ -11,11 +11,18 @@ use std::path::Path;
 use acacia_audio::ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
+mod clock;
+mod discovery;
+mod effects;
+mod events;
 mod global;
 mod listener;
 mod mixer;
 mod playback;
+mod routing;
+mod snapshots;
 mod source;
+mod spatial;
 mod support;
 mod voice;
 

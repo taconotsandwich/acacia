@@ -10,11 +10,15 @@ path = "src/main.rs"
 
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-ui-style = { path = "../acacia-ui-style" }
+acacia-ui-api = { path = "../acacia-ui-api" }
 serde.workspace = true
 toml = { workspace = true, features = ["parse"] }
 thiserror.workspace = true
 xxhash-rust.workspace = true
 
 [dev-dependencies]
+acacia-audio = { path = "../acacia-audio", features = ["convolution"] }
 insta.workspace = true
+tempfile.workspace = true
 toml = { workspace = true, features = ["display"] }

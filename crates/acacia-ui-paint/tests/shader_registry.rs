@@ -16,8 +16,9 @@ fn every_registered_variant_validates() {
         assert_eq!(composed.len(), set.define_sets.len());
         total += composed.len();
     }
-    // Rect, text, shadow, and image each ship linear and sRGB-target variants.
-    assert_eq!(total, 8);
+    // Images have packed and planar variants for both target encodings;
+    // four other primitives have two variants, and composites and masks one.
+    assert_eq!(total, 14);
 }
 
 #[test]

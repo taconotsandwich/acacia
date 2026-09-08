@@ -1,0 +1,167 @@
+/// The gradient a `background-image` declaration wrote, or a panic naming what
+/// it wrote instead.
+fn gradient(value: &str) -> Gradient {
+    match inline_longhand("background-image", value) {
+        CssProperty::BackgroundImage(BackgroundImage::Gradient(gradient)) => gradient,
+        other => panic!("expected a gradient from {value:?}, got {other:?}"),
+    }
+}
+
+fn degrees(degrees: f32) -> LinearDirection {
+    LinearDirection::Angle(crate::dimension::Angle::from_degrees(degrees).expect("a finite angle"))
+}
+
+#[test]
+fn a_linear_gradient_keeps_the_direction_it_was_written_with() {
+    for (value, expected) in [
+        ("linear-gradient(red, blue)", degrees(180.0)),
+        ("linear-gradient(45deg, red, blue)", degrees(45.0)),
+        ("linear-gradient(0.5turn, red, blue)", degrees(180.0)),
+        ("linear-gradient(to top, red, blue)", degrees(0.0)),
+        ("linear-gradient(to right, red, blue)", degrees(90.0)),
+        ("linear-gradient(to left, red, blue)", degrees(270.0)),
+        (
+            "linear-gradient(to bottom left, red, blue)",
+            LinearDirection::Corner {
+                right: false,
+                bottom: true,
+            },
+        ),
+        (
+            "linear-gradient(to right top, red, blue)",
+            LinearDirection::Corner {
+                right: true,
+                bottom: false,
+            },
+        ),
+    ] {
+        assert_eq!(
+            gradient(value).geometry,
+            GradientGeometry::Linear {
+                direction: expected
+            },
+            "for {value:?}"
+        );
+    }
+}
+
+#[test]
+fn a_radial_gradient_defaults_to_an_ellipse_at_the_centre() {
+    assert_eq!(
+        gradient("radial-gradient(red, blue)").geometry,
+        GradientGeometry::Radial {
+            shape: RadialGradientShape::Ellipse,
+            center: BackgroundPosition::CENTER,
+        }
+    );
+    assert_eq!(
+        gradient("radial-gradient(circle at 25% 75%, red, blue)").geometry,
+        GradientGeometry::Radial {
+            shape: RadialGradientShape::Circle,
+            center: BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(25.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(75.0)),
+            },
+        }
+    );
+    assert_eq!(
+        gradient("radial-gradient(at left 10px, red, blue)").geometry,
+        GradientGeometry::Radial {
+            shape: RadialGradientShape::Ellipse,
+            center: BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Px(10.0)),
+            },
+        }
+    );
+}
+
+#[test]
+fn stop_positions_survive_unresolved_and_unplaced() {
+    let stops = gradient("linear-gradient(red, green, blue 80%, white)").stops;
+    assert_eq!(stops.len(), 4);
+    assert_eq!(stops[0].position, None);
+    assert_eq!(stops[1].position, None);
+    assert_eq!(stops[2].position, Some(LengthPercentage::Percent(80.0)));
+    assert_eq!(stops[3].position, None);
+    assert_eq!(
+        stops[2].color,
+        Color {
+            r: 0.0,
+            g: 0.0,
+            b: 1.0,
+            a: 1.0
+        }
+    );
+}
+
+#[test]
+fn a_stop_written_with_two_positions_becomes_two_stops() {
+    let stops = gradient("linear-gradient(red 10px 20px, blue)").stops;
+    assert_eq!(stops.len(), 3);
+    assert_eq!(stops[0].color, stops[1].color);
+    assert_eq!(stops[0].position, Some(LengthPercentage::Px(10.0)));
+    assert_eq!(stops[1].position, Some(LengthPercentage::Px(20.0)));
+}
+
+#[test]
+fn a_gradient_takes_as_many_stops_as_it_is_given() {
+    let many = (0..64)
+        .map(|step| format!("rgb({step}, 0, 0) {step}%"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    assert_eq!(
+        gradient(&format!("linear-gradient({many})")).stops.len(),
+        64
+    );
+}
+
+#[test]
+fn a_gradient_that_cannot_be_drawn_is_a_diagnostic_rather_than_a_value() {
+    for value in [
+        // One stop is not a gradient.
+        "linear-gradient(red)",
+        // `to left right` names no corner.
+        "linear-gradient(to left right, red, blue)",
+        // A direction without its comma.
+        "linear-gradient(45deg red, blue)",
+        // The extent keywords have no storage, so they are refused rather
+        // than painted at the extent the engine does have.
+        "radial-gradient(closest-side, red, blue)",
+        // Neither is a gradient the paint path knows.
+        "conic-gradient(red, blue)",
+        "repeating-linear-gradient(red, blue)",
+    ] {
+        let css = format!(".x {{ background-image: {value}; }}");
+        let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
+        assert!(
+            sheet.rules[0].declarations.is_empty(),
+            "{value:?} should not have parsed"
+        );
+        assert!(!diagnostics.is_empty(), "{value:?} should say why");
+    }
+}
+
+#[test]
+fn background_image_still_reads_a_url_and_none() {
+    assert_eq!(
+        inline_longhand("background-image", "url(logo.png)"),
+        CssProperty::BackgroundImage(BackgroundImage::Url("logo.png".to_string()))
+    );
+    assert_eq!(
+        inline_longhand("background-image", "none"),
+        CssProperty::BackgroundImage(BackgroundImage::None)
+    );
+}
+
+#[test]
+fn a_border_image_source_is_never_a_gradient() {
+    let css = ".x { border-image-source: linear-gradient(red, blue); }";
+    let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(css);
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert!(!diagnostics.is_empty());
+    assert_eq!(
+        inline_longhand("border-image-source", "url(frame.png)"),
+        CssProperty::BorderImageSource("frame.png".to_string())
+    );
+}

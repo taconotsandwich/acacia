@@ -144,7 +144,9 @@ pub struct PendingCamera2D {
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg(feature = "dimension-2d")]
 pub struct PendingSpriteRenderer {
+    pub present: Option<bool>,
     pub sprite: Option<AssetId>,
+    pub color: Option<[f32; 4]>,
     pub flip_x: Option<bool>,
     pub flip_y: Option<bool>,
     pub visible: Option<bool>,

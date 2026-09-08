@@ -5,7 +5,10 @@ mod session;
 
 use std::path::Path;
 
-use acacia_asset::{ImportRole, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
+use acacia_asset::{
+    ImportProgressUpdate, ImportRole, ImportTarget, ImporterCatalog, ImporterRequest,
+    ImporterResponse,
+};
 use serde::{Deserialize, Serialize};
 
 pub use acacia_asset::Sha256Digest;
@@ -376,6 +379,16 @@ pub enum CoordinatorFrame {
     // Boxed: an inline invocation dwarfs the other frames, and every frame
     // read allocates the enum.
     Invoke(Box<ImporterInvocation>),
+    /// Requests cancellation of the invocation named by `request_id`.
+    ///
+    /// Naming a different active request is a protocol violation, while naming
+    /// the request that just completed is ignored: completion can cross a
+    /// cancellation on the two pipes before the coordinator observes it. That
+    /// unavoidable race is why cancellation carries an id.
+    Cancel {
+        /// Identifies the invocation that should stop.
+        request_id: u64,
+    },
     Shutdown,
 }
 
@@ -471,6 +484,13 @@ pub struct WorkerFatal {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WorkerFrame {
     Ready(WorkerReady),
+    /// Reports progress for the invocation currently served by the worker.
+    Progress {
+        /// Identifies the invocation that produced the update.
+        request_id: u64,
+        /// Describes the importer's current stage and position.
+        update: ImportProgressUpdate,
+    },
     Completed(ImporterCompletion),
     Fatal(WorkerFatal),
 }

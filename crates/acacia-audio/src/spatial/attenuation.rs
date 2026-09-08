@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum AttenuationModel {
     Linear,
     Inverse,
@@ -10,6 +10,23 @@ pub enum AttenuationModel {
     Custom {
         curve: Vec<(f32, f32)>,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Attenuation {
+    pub min_distance: f32,
+    pub max_distance: f32,
+    pub model: AttenuationModel,
+}
+
+impl Default for Attenuation {
+    fn default() -> Self {
+        Self {
+            min_distance: 1.0,
+            max_distance: 100.0,
+            model: AttenuationModel::InverseSquared,
+        }
+    }
 }
 
 impl AttenuationModel {

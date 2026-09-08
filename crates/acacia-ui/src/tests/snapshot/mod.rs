@@ -1,0 +1,239 @@
+use std::sync::Arc;
+
+use super::{capture, restore};
+use crate::{
+    MountedUiInstance, UiBindingValue, UiCollectionChange, UiCollectionId, UiCollectionRecord,
+    UiSelectionKey,
+};
+
+const MARKUP: &str = r#"<html><head><ui-template name="row">
+    <div id="row" data-item-key="$key"><label id="label" data-bind-text="$item.label"></label></div>
+    </ui-template></head><body><div id="list" selection-mode="multiple"
+    data-items="rows" data-item-template="row"></div><input id="field" type="text" value="abcdef"></input>
+    <context-menu id="menu"><button id="action">act</button></context-menu></body></html>"#;
+
+fn mount(source: &str) -> MountedUiInstance {
+    MountedUiInstance::new(
+        Arc::new(crate::tests::document(source)),
+        Some("project://ui/test.html"),
+    )
+}
+
+fn record(key: UiSelectionKey, text: &str) -> UiCollectionRecord {
+    UiCollectionRecord::new(
+        key,
+        vec![(
+            crate::UiCollectionFieldId::from_name("label"),
+            UiBindingValue::Text(text.into()),
+        )],
+    )
+}
+
+fn fill(state: &mut MountedUiInstance) {
+    crate::replace_presentation_collection(
+        state,
+        UiCollectionId::from_name("rows"),
+        vec![
+            record(UiSelectionKey::Integer(0), "integer zero"),
+            record(UiSelectionKey::Text(String::new()), "empty text"),
+        ],
+    )
+    .unwrap();
+}
+
+fn label(state: &MountedUiInstance, key: &UiSelectionKey) -> crate::UiElementId {
+    state
+        .collection_item_handle(state.element_handle("list").unwrap(), key, "label")
+        .unwrap()
+}
+
+#[test]
+fn keyed_recycling_restores_full_typed_keys_and_compiled_template_identity() {
+    let mut source = mount(MARKUP);
+    fill(&mut source);
+    let old = label(&source, &UiSelectionKey::Integer(0));
+    crate::apply_presentation_collection_diff(
+        &mut source,
+        UiCollectionId::from_name("rows"),
+        &[UiCollectionChange::Remove {
+            key: UiSelectionKey::Integer(0),
+        }],
+    )
+    .unwrap();
+    crate::apply_presentation_collection_diff(
+        &mut source,
+        UiCollectionId::from_name("rows"),
+        &[UiCollectionChange::Insert {
+            after: Some(UiSelectionKey::Text(String::new())),
+            record: record(UiSelectionKey::Integer(0), "recycled"),
+        }],
+    )
+    .unwrap();
+    assert_eq!(source.resolve(old), Err(crate::UiHandleRefusal::Stale));
+    let current = label(&source, &UiSelectionKey::Integer(0));
+    source.write_text(current, "runtime label").unwrap();
+    source
+        .write_class(current, "selected-record", true)
+        .unwrap();
+    source
+        .write_custom_state(
+            current,
+            crate::intern_custom_state("snapshot-selected"),
+            true,
+        )
+        .unwrap();
+
+    let mut target = mount(MARKUP);
+    fill(&mut target);
+    let previous = label(&target, &UiSelectionKey::Integer(0));
+    restore(&mut target, &capture(&source).unwrap()).unwrap();
+    assert!(target.resolve(previous).is_err());
+    let zero = label(&target, &UiSelectionKey::Integer(0));
+    let empty = label(&target, &UiSelectionKey::Text(String::new()));
+    assert_eq!(
+        target.read_text(zero).unwrap().as_deref(),
+        Some("runtime label")
+    );
+    assert_eq!(
+        target.read_text(empty).unwrap().as_deref(),
+        Some("empty text")
+    );
+    assert!(target
+        .view()
+        .classes(target.resolve(zero).unwrap())
+        .iter()
+        .any(|name| name == "selected-record"));
+    assert!(crate::presentation_state(&target, zero, "snapshot-selected").unwrap());
+    assert!(target.element_handle("label").is_none());
+}
+
+#[test]
+fn asset_remount_restores_presentation_focus_popup_and_composition() {
+    use acacia_ui_controls::{TextComposition, TextFieldOp, TextFieldPolicy};
+    let mut source = mount(MARKUP);
+    let field_handle = source.element_handle("field").unwrap();
+    let field = source.resolve(field_handle).unwrap();
+    let menu = source
+        .resolve(source.element_handle("menu").unwrap())
+        .unwrap();
+    source.focused_node = Some(field);
+    source.focus_visible = true;
+    source.focus_modality = crate::UiFocusModality::Keyboard;
+    source.nodes[field as usize].pseudo_state = crate::PseudoState::FOCUS;
+    source.nodes[field as usize].scroll_offset = [3.0, 0.0];
+    source.open_popup_owned(
+        menu,
+        crate::UiPopupAnchor::Element(field),
+        acacia_ui_api::UiPopupPlacement {
+            side: acacia_ui_api::UiPopupSide::Bottom,
+            alignment: acacia_ui_api::UiPopupAlignment::Start,
+            offset: acacia_ui_api::UiLengthPercentage::ZERO,
+        },
+        crate::UiPopupBehavior::menu(),
+        None,
+    );
+    let field_state = source.text_field_mut(field);
+    field_state.apply(
+        "abcdef",
+        TextFieldPolicy::default(),
+        TextFieldOp::Place {
+            offset: 2,
+            affinity: acacia_ui_text::TextAffinity::Downstream,
+            extend: false,
+        },
+    );
+    field_state.apply(
+        "abcdef",
+        TextFieldPolicy::default(),
+        TextFieldOp::Compose(Some(&TextComposition::new("typed", Some((0, 5))))),
+    );
+    let mut target = mount("<html><body><span id=\"field\">old asset</span></body></html>");
+    let old = target.element_handle("field").unwrap();
+    restore(&mut target, &capture(&source).unwrap()).unwrap();
+    assert!(target.resolve(old).is_err());
+    assert_eq!(target.document.bytes(), source.document.bytes());
+    let field = target
+        .resolve(target.element_handle("field").unwrap())
+        .unwrap();
+    assert_eq!(target.focused_node, Some(field));
+    assert_eq!(target.focus_modality, crate::UiFocusModality::Keyboard);
+    assert_eq!(target.nodes[field as usize].scroll_offset, [3.0, 0.0]);
+    assert_eq!(target.text_field(field).unwrap().selection().caret(), 2);
+    assert_eq!(target.text_field(field).unwrap().preedit(), "typed");
+    assert_eq!(target.popups.len(), 1);
+    assert_eq!(
+        target.popups.iter().next().unwrap().anchor,
+        crate::UiPopupAnchor::Element(field)
+    );
+}
+
+#[test]
+fn malformed_snapshot_leaves_the_receiving_asset_and_state_unchanged() {
+    let mut source = mount(MARKUP);
+    fill(&mut source);
+    let mut snapshot = super::capture::capture(&source).unwrap();
+    let duplicate = snapshot.collections[0].1[0].clone();
+    snapshot.collections[0].1.push(duplicate);
+    let mut bytes = super::MAGIC.to_vec();
+    bytes.extend(postcard::to_allocvec(&snapshot).unwrap());
+    let mut target = mount("<html><body><label id=\"state\">retained</label></body></html>");
+    let before = capture(&target).unwrap();
+    assert!(restore(&mut target, &bytes).is_err());
+    assert_eq!(capture(&target).unwrap(), before);
+    let mut trailing = before.clone();
+    trailing.push(0);
+    assert!(restore(&mut target, &trailing).is_err());
+    assert_eq!(capture(&target).unwrap(), before);
+}
+
+#[test]
+fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
+    let markup = r#"<html><head><ui-template name="row"><div id="row" data-item-key="$key">
+        <label id="label" data-bind-text="$item.label"></label></div></ui-template></head><body>
+        <tree-view id="list" data-items="rows" data-item-template="row" item-height="20" overscan="2"></tree-view>
+        </body></html>"#;
+    let mut source = mount(markup);
+    crate::replace_presentation_collection(
+        &mut source,
+        UiCollectionId::from_name("rows"),
+        vec![
+            record(UiSelectionKey::Integer(0), "parent"),
+            record(UiSelectionKey::Text(String::new()), "child")
+                .with_parent(UiSelectionKey::Integer(0)),
+        ],
+    )
+    .unwrap();
+    let view = source.element_handle("list").unwrap();
+    crate::set_presentation_tree_expanded(&mut source, view, &UiSelectionKey::Integer(0), true)
+        .unwrap();
+    let child = label(&source, &UiSelectionKey::Text(String::new()));
+    source.write_text(child, "expanded child").unwrap();
+    let child_node = source.resolve(child).unwrap();
+    source.nodes[child_node as usize]
+        .presentation
+        .push(acacia_ui_style::presentation_declaration(
+            acacia_ui_style::CssProperty::Opacity(0.5),
+        ));
+    let mut target = mount(markup);
+    restore(&mut target, &capture(&source).unwrap()).unwrap();
+    assert_eq!(
+        target.collections.projection(0).unwrap().expanded,
+        vec![UiSelectionKey::Integer(0)]
+    );
+    let child = label(&target, &UiSelectionKey::Text(String::new()));
+    assert_eq!(
+        target.read_text(child).unwrap().as_deref(),
+        Some("expanded child")
+    );
+    assert_eq!(
+        target.nodes[target.resolve(child).unwrap() as usize].presentation,
+        source.nodes[child_node as usize].presentation
+    );
+    assert_eq!(
+        target
+            .collection_records(UiCollectionId::from_name("rows"))
+            .unwrap()[1]
+            .parent,
+        Some(UiSelectionKey::Integer(0))
+    );
+}

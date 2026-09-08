@@ -127,8 +127,8 @@ mod catalog;
 pub use catalog::{
     acacia_asset_add_catalog, acacia_asset_dependency_count_ref, acacia_asset_dependency_ref,
     acacia_asset_dependent_count_ref, acacia_asset_dependent_ref, acacia_asset_path_ref,
-    acacia_asset_resident_count, acacia_asset_type_compatible_ref, acacia_asset_type_name_ref,
-    acacia_asset_unload_label,
+    acacia_asset_resident_count, acacia_asset_resolve_key, acacia_asset_type_compatible_ref,
+    acacia_asset_type_name_ref, acacia_asset_unload_label,
 };
 pub(super) unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
     if asset_id_ptr.is_null() {

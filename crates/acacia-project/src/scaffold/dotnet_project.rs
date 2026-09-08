@@ -420,7 +420,8 @@ pub fn generate_directory_build_props(
                 .unwrap_or_else(|_| csproj.to_path_buf());
             format!(
                 "\n  <PropertyGroup Condition=\"'$(MSBuildProjectFullPath)' == '{}'\">\n    \
-                 <AcaciaEntryAssembly>true</AcaciaEntryAssembly>\n  </PropertyGroup>",
+                 <AcaciaEntryAssembly>true</AcaciaEntryAssembly>\n    \
+                 <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>\n  </PropertyGroup>",
                 xml_escape(&canonical.to_string_lossy())
             )
         }

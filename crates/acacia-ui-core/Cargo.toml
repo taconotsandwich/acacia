@@ -4,12 +4,26 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = []
+# Writing compiled documents is a build-time act: the runtime only reads them.
+authoring = ["acacia-binary/authoring"]
+
 [dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-style = { path = "../acacia-ui-style" }
-html5ever = { workspace = true }
-markup5ever = { workspace = true }
+serde = { workspace = true }
 taffy = { workspace = true }
+thiserror = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+# The loader's refusal is asserted through a capture layer, not read off a
+# log by eye.
+tracing-subscriber.workspace = true

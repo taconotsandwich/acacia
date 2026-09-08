@@ -10,23 +10,58 @@ const INITIAL_SIZE: u32 = 1024;
 const MAX_SIZE: u32 = 4096;
 const PADDING: u32 = 1;
 
+/// Identity of one rasterized glyph bitmap.
+///
+/// The size in the key is the *physical* raster size -- the logical CSS font
+/// size multiplied by the target window's scale factor -- so the same authored
+/// `font-size` on a 1x and a 2x window keeps two entries, and a 2x window
+/// really does get twice the pixels instead of an upscaled 1x bitmap.
+///
+/// The weight and the rasterizer flags are here for the same reason: both
+/// change the bitmap the rasterizer draws from one face at one size -- a
+/// variable face is instanced to the weight, and a synthesized slant skews the
+/// outline -- so without them upright and slanted text set in one face would
+/// share a single entry and paint identically.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GlyphKey {
     pub font_id: cosmic_text::fontdb::ID,
     pub glyph_id: u16,
-    pub size_tenths: u16,
+    /// Physical raster size in tenths of a pixel.
+    pub raster_size_tenths: u16,
+    pub font_weight: cosmic_text::fontdb::Weight,
+    pub flags: cosmic_text::CacheKeyFlags,
 }
 
 impl GlyphKey {
-    pub fn new(font_id: cosmic_text::fontdb::ID, glyph_id: u16, font_size: f32) -> Self {
+    /// `font_size` is logical CSS pixels; `target_scale` is physical pixels per
+    /// logical pixel for the window this text paints into. `font_weight` and
+    /// `flags` are the rasterizer's own, carried through from shaping.
+    pub fn new(
+        font_id: cosmic_text::fontdb::ID,
+        glyph_id: u16,
+        font_size: f32,
+        target_scale: f32,
+        font_weight: cosmic_text::fontdb::Weight,
+        flags: cosmic_text::CacheKeyFlags,
+    ) -> Self {
         Self {
             font_id,
             glyph_id,
-            size_tenths: (font_size * 10.0) as u16,
+            raster_size_tenths: (font_size * target_scale * 10.0) as u16,
+            font_weight,
+            flags,
         }
+    }
+
+    /// Physical size the bitmap under this key is rasterized at.
+    pub fn raster_size(&self) -> f32 {
+        self.raster_size_tenths as f32 / 10.0
     }
 }
 
+/// Placement and metrics of one glyph bitmap inside the atlas texture. Every
+/// field is in physical raster pixels; callers divide the bearings and the size
+/// by the target scale to paint in logical coordinates.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AtlasRegion {
     pub x: u16,
@@ -118,6 +153,7 @@ pub struct GlyphAtlas {
     packer: ShelfPacker,
     swash_cache: SwashCache,
     dirty: bool,
+    placement_revision: u64,
 }
 
 impl Resource for GlyphAtlas {}
@@ -135,6 +171,7 @@ impl GlyphAtlas {
             packer: ShelfPacker::new(width, height),
             swash_cache: SwashCache::new(),
             dirty: false,
+            placement_revision: 0,
         }
     }
 
@@ -184,8 +221,11 @@ impl GlyphAtlas {
             return Ok(region);
         }
 
-        let padded_w = glyph_w + PADDING;
-        let padded_h = glyph_h + PADDING;
+        // Linear sampling must see transparent pixels on every side, even for
+        // the first packed glyph. Otherwise moving to/from the texture border
+        // during growth changes edge coverage through clamp-to-edge sampling.
+        let padded_w = glyph_w + PADDING * 2;
+        let padded_h = glyph_h + PADDING * 2;
 
         let packed = match self.packer.pack(padded_w, padded_h) {
             Some(p) => p,
@@ -200,11 +240,13 @@ impl GlyphAtlas {
             }
         };
 
-        self.blit_glyph(&image.data, glyph_w, glyph_h, packed.x, packed.y);
+        let x = packed.x + PADDING;
+        let y = packed.y + PADDING;
+        self.blit_glyph(&image.data, glyph_w, glyph_h, x, y);
 
         let region = AtlasRegion {
-            x: packed.x as u16,
-            y: packed.y as u16,
+            x: x as u16,
+            y: y as u16,
             width: glyph_w as u16,
             height: glyph_h as u16,
             left: image.left,
@@ -299,8 +341,8 @@ impl GlyphAtlas {
                 new_cache.insert(key, region);
                 continue;
             }
-            let padded_w = region.width as u32 + PADDING;
-            let padded_h = region.height as u32 + PADDING;
+            let padded_w = region.width as u32 + PADDING * 2;
+            let padded_h = region.height as u32 + PADDING * 2;
             let packed = new_packer
                 .pack(padded_w, padded_h)
                 .ok_or(TextError::AtlasFull {
@@ -308,9 +350,11 @@ impl GlyphAtlas {
                     height: new_height,
                 })?;
 
+            let x = packed.x + PADDING;
+            let y = packed.y + PADDING;
             for row in 0..region.height as u32 {
                 let src_start = ((region.y as u32 + row) * old_width + region.x as u32) as usize;
-                let dst_start = ((packed.y + row) * new_width + packed.x) as usize;
+                let dst_start = ((y + row) * new_width + x) as usize;
                 let len = region.width as usize;
                 new_data[dst_start..dst_start + len]
                     .copy_from_slice(&self.data[src_start..src_start + len]);
@@ -319,8 +363,8 @@ impl GlyphAtlas {
             new_cache.insert(
                 key,
                 AtlasRegion {
-                    x: packed.x as u16,
-                    y: packed.y as u16,
+                    x: x as u16,
+                    y: y as u16,
                     width: region.width,
                     height: region.height,
                     left: region.left,
@@ -335,6 +379,7 @@ impl GlyphAtlas {
         self.data = new_data;
         self.cache = new_cache;
         self.packer = new_packer;
+        self.placement_revision = self.placement_revision.wrapping_add(1);
         self.dirty = true;
         Ok(())
     }
@@ -345,6 +390,11 @@ impl GlyphAtlas {
 
     pub fn height(&self) -> u32 {
         self.height
+    }
+
+    /// Changes whenever growth repacks regions or changes normalized UVs.
+    pub fn placement_revision(&self) -> u64 {
+        self.placement_revision
     }
 
     pub fn data(&self) -> &[u8] {

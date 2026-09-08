@@ -3,6 +3,7 @@ use std::path::{Component, Path, PathBuf};
 
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
+use acacia_ui_core::CompiledUiDocument;
 
 use crate::error::BuildError as CliError;
 
@@ -25,16 +26,16 @@ pub(super) fn editor_only_graph_view_asset_ids(
         }
         excluded.insert(entry.id());
 
-        let markup = output_index.read(entry.id())?.ok_or_else(|| {
+        let compiled = output_index.read(entry.id())?.ok_or_else(|| {
             CliError::Other(format!(
                 "Graph view '{}' has no recorded import output for target '{}'",
                 entry.path(),
                 output_index.target.cache_key()
             ))
         })?;
-        let markup = String::from_utf8(markup).map_err(|error| {
+        let compiled = CompiledUiDocument::from_bytes(&compiled).map_err(|error| {
             CliError::Other(format!(
-                "Graph view '{}' is not valid UTF-8: {error}",
+                "Graph view '{}' is not a compiled UI document: {error}",
                 entry.path()
             ))
         })?;
@@ -44,14 +45,14 @@ pub(super) fn editor_only_graph_view_asset_ids(
             .map(|(path, _)| path)
             .unwrap_or(entry.path());
         let source_dir = Path::new(source_path).parent().unwrap_or(Path::new(""));
-        for href in linked_stylesheet_hrefs(&markup) {
-            if href.contains("://") || Path::new(&href).is_absolute() {
+        for href in compiled.stylesheet_links() {
+            if href.contains("://") || Path::new(href).is_absolute() {
                 return Err(CliError::Other(format!(
                     "Graph view '{}' links non-project stylesheet '{href}'",
                     entry.path()
                 )));
             }
-            let Some(linked_path) = normalize_project_path(&source_dir.join(&href)) else {
+            let Some(linked_path) = normalize_project_path(&source_dir.join(href)) else {
                 return Err(CliError::Other(format!(
                     "Graph view '{}' links stylesheet outside the project: '{href}'",
                     entry.path()
@@ -99,20 +100,6 @@ fn normalize_project_path(path: &Path) -> Option<PathBuf> {
         }
     }
     Some(normalized)
-}
-
-fn linked_stylesheet_hrefs(markup: &str) -> Vec<String> {
-    acacia_ui_core::parse_html(markup)
-        .nodes
-        .into_iter()
-        .filter(|node| node.tag.eq_ignore_ascii_case("link"))
-        .filter(|node| {
-            node.attribute("rel")
-                .is_some_and(|value| value.eq_ignore_ascii_case("stylesheet"))
-        })
-        .filter_map(|node| node.attribute("href").map(str::trim).map(str::to_string))
-        .filter(|href| !href.is_empty())
-        .collect()
 }
 
 /// Strict view of the generated import manifest for one exact target.

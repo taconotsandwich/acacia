@@ -193,3 +193,6 @@ fn screen_world_round_trip_offset_point() {
     let world_back = screen_to_world(&cam, cam_pos, screen_pt, &screen, &ppu);
     assert!(vec2_approx_eq(world_back, world_pt));
 }
+
+#[path = "viewport.rs"]
+mod viewport;

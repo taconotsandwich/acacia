@@ -290,7 +290,7 @@ fn screen_space_overlay_guide_uses_active_camera_preview_rect() {
     assert!(r.set_screen_camera_preview_target(960, 448, 1.0));
     r.configure_editor_camera_2d();
 
-    let canvas = screen_space_canvas(Handle::<acacia_ui::UIDocument>::new(AssetId::new()));
+    let canvas = screen_space_canvas(Handle::<acacia_ui::CompiledUiDocument>::new(AssetId::new()));
     assert_eq!(
         r.screen_canvas_authoring_rect(&canvas),
         r.screen_camera_authoring_preview_rect()

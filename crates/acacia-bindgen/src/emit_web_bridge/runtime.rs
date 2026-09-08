@@ -17,11 +17,16 @@ class AcaciaWebBridge {
     this.rust = rust;
   }
 
-  invoke(name, dotHeap, dotMalloc, dotFree, args) {
+  invoke(name, getDotHeap, dotMalloc, dotFree, args) {
     const spec = functionSpecs[name];
     if (!spec) {
       throw new Error(`Acacia web bridge has no ABI descriptor for ${name}`);
     }
+    if (spec.releaseBuffer) {
+      dotFree(Number(args[0]));
+      return toCResult(spec.result, 0);
+    }
+    const dotHeap = getDotHeap();
     const rustFn = this.rust[name];
     if (typeof rustFn !== "function") {
       throw new Error(`Acacia web bridge missing Rust export: ${name}`);
@@ -55,7 +60,7 @@ class AcaciaWebBridge {
         }
       }
       const result = rustFn(...rustArgs);
-      this.copyPointerOutputs(name, spec, args, prepared, dotHeap, dotMalloc);
+      this.copyPointerOutputs(name, spec, args, prepared, getDotHeap, dotMalloc);
       return toCResult(spec.result, result);
     } finally {
       for (const item of prepared.reverse()) {
@@ -72,7 +77,7 @@ class AcaciaWebBridge {
     if (param.cStringArray) {
       return this.prepareCStringArray(name, param, dotPtr, args, dotHeap);
     }
-    if (param.stringOut) {
+    if (param.stringOut || param.bufferRelease) {
       const rustPtr = this.rustMalloc(4, 4);
       writeU32(this.rustMemoryView(), rustPtr, 0);
       return {
@@ -83,6 +88,7 @@ class AcaciaWebBridge {
         align: 4,
         dotPtr,
         lengthParam: param.lengthParam,
+        bufferRelease: param.bufferRelease ?? "acacia_ui_free_string",
       };
     }
     const byteLength = pointerByteLength(param, args);
@@ -131,7 +137,7 @@ class AcaciaWebBridge {
     return { kind: "many", rustArg: rustArrayPtr, allocations };
   }
 
-  copyPointerOutputs(name, spec, args, prepared, dotHeap, dotMalloc) {
+  copyPointerOutputs(name, spec, args, prepared, getDotHeap, dotMalloc) {
     const stringLengthParams = new Set();
     for (const item of prepared) {
       if (item.kind === "stringOut" && item.lengthParam !== null) {
@@ -146,14 +152,14 @@ class AcaciaWebBridge {
         continue;
       }
       if (item.kind === "ptr" && item.mutable) {
-        dotHeap.set(rustHeap.subarray(item.ptr, item.ptr + item.size), item.dotPtr);
+        getDotHeap().set(rustHeap.subarray(item.ptr, item.ptr + item.size), item.dotPtr);
       } else if (item.kind === "stringOut") {
-        this.copyStringOutput(name, item, prepared, dotHeap, dotMalloc);
+        this.copyStringOutput(name, item, prepared, getDotHeap, dotMalloc);
       }
     }
   }
 
-  copyStringOutput(name, item, prepared, dotHeap, dotMalloc) {
+  copyStringOutput(name, item, prepared, getDotHeap, dotMalloc) {
     if (item.dotPtr === 0) {
       throw new Error(`Acacia web bridge received null string output pointer for ${name}`);
     }
@@ -161,22 +167,30 @@ class AcaciaWebBridge {
     const rustStringPtr = readU32(rustView, item.ptr);
     const lenItem = item.lengthParam === null ? null : prepared[item.lengthParam];
     const rustLen = lenItem && lenItem.kind === "ptr" ? readI32(rustView, lenItem.ptr) : 0;
-    const dotView = new DataView(dotHeap.buffer);
-    if (rustStringPtr === 0 || rustLen <= 0) {
-      dotView.setUint32(item.dotPtr, 0, true);
+    const writeOutput = (ptr, len) => {
+      const dotView = new DataView(getDotHeap().buffer);
+      dotView.setUint32(item.dotPtr, ptr, true);
       if (lenItem && lenItem.kind === "ptr") {
-        dotView.setInt32(lenItem.dotPtr, 0, true);
+        dotView.setInt32(lenItem.dotPtr, len, true);
       }
+    };
+    if (rustStringPtr === 0 || rustLen <= 0) {
+      writeOutput(0, 0);
       return;
     }
-    const dotStringPtr = dotMalloc(rustLen);
-    dotHeap.set(this.rustHeap().subarray(rustStringPtr, rustStringPtr + rustLen), dotStringPtr);
-    dotView.setUint32(item.dotPtr, dotStringPtr, true);
-    if (lenItem && lenItem.kind === "ptr") {
-      dotView.setInt32(lenItem.dotPtr, rustLen, true);
+    const release = this.rust[item.bufferRelease];
+    if (typeof release !== "function") {
+      throw new Error(`Acacia web bridge missing buffer release export: ${item.bufferRelease}`);
     }
-    if (typeof this.rust.acacia_ui_free_string === "function") {
-      this.rust.acacia_ui_free_string(rustStringPtr, rustLen);
+    try {
+      const dotStringPtr = dotMalloc(rustLen);
+      if (dotStringPtr === 0) {
+        throw new Error(`Acacia web bridge could not allocate output buffer for ${name}`);
+      }
+      getDotHeap().set(this.rustHeap().subarray(rustStringPtr, rustStringPtr + rustLen), dotStringPtr);
+      writeOutput(dotStringPtr, rustLen);
+    } finally {
+      release(rustStringPtr, rustLen);
     }
   }
 

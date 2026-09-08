@@ -1,22 +1,26 @@
 use super::*;
+use crate::custom::CustomProperties;
 use crate::property::{BorderImageSliceValue, BorderImageWidthValue, Sides};
+use crate::units;
 
 #[test]
 fn browserquest_layout_and_stacking_properties_reach_computed_style() {
     let mut style = ComputedStyle::default();
-    apply_property(
+    registry::apply(
         &mut style,
         &CssProperty::LineHeight(crate::LineHeight::Px(24.0)),
     );
-    apply_property(
+    registry::apply(
         &mut style,
         &CssProperty::AlignSelf(Some(crate::AlignItems::Center)),
     );
-    apply_property(
+    registry::apply(&mut style, &CssProperty::FlexGrow(1.0));
+    registry::apply(&mut style, &CssProperty::FlexShrink(1.0));
+    registry::apply(
         &mut style,
-        &CssProperty::Flex(1.0, 1.0, LengthPercentageAuto::Percent(0.0)),
+        &CssProperty::FlexBasis(LengthPercentageAuto::Percent(0.0)),
     );
-    apply_property(&mut style, &CssProperty::ZIndex(crate::ZIndex::Integer(20)));
+    registry::apply(&mut style, &CssProperty::ZIndex(crate::ZIndex::Integer(20)));
 
     assert_eq!(style.line_height.resolve(style.font_size), 24.0);
     assert_eq!(style.align_self, Some(crate::AlignItems::Center));
@@ -29,15 +33,15 @@ fn browserquest_layout_and_stacking_properties_reach_computed_style() {
 #[test]
 fn border_image_longhands_flow_into_computed_style() {
     let mut style = ComputedStyle::default();
-    apply_property(
+    registry::apply(
         &mut style,
         &CssProperty::BorderImageSource("ui/panel.png".to_string()),
     );
-    apply_property(
+    registry::apply(
         &mut style,
         &CssProperty::BorderImageSlice(Sides::all(BorderImageSliceValue::Number(16.0)), true),
     );
-    apply_property(
+    registry::apply(
         &mut style,
         &CssProperty::BorderImageWidth(Sides::all(BorderImageWidthValue::Px(12.0))),
     );
@@ -54,24 +58,62 @@ fn border_image_longhands_flow_into_computed_style() {
     );
 }
 
-#[test]
-fn border_image_shorthand_replaces_whole_struct() {
+/// Apply every longhand the first rule of `css` declares, in cascade order.
+fn cascade_rule(css: &str) -> ComputedStyle {
+    let sheet = crate::parser::parse_stylesheet(css).expect("test css must parse");
     let mut style = ComputedStyle::default();
-    // A prior longhand that the shorthand should reset.
-    apply_property(
+    for declaration in &sheet.rules[0].declarations {
+        registry::apply(
+            &mut style,
+            &declaration
+                .value
+                .compute(&CustomProperties::default(), &units::Context::default())
+                .unwrap()
+                .value,
+        );
+    }
+    style
+}
+
+#[test]
+fn border_image_shorthand_expansion_resets_unspecified_longhands() {
+    let mut style = ComputedStyle::default();
+    // A prior longhand that the shorthand's expansion must reset.
+    registry::apply(
         &mut style,
         &CssProperty::BorderImageWidth(Sides::all(BorderImageWidthValue::Px(99.0))),
     );
-    let bi = crate::property::BorderImage {
-        source: "ui/frame.png".to_string(),
-        slice: Sides::all(BorderImageSliceValue::Number(8.0)),
-        ..Default::default()
-    };
-    apply_property(&mut style, &CssProperty::BorderImage(bi));
+
+    let sheet = crate::parser::parse_stylesheet(".x { border-image: url(\"ui/frame.png\") 8; }")
+        .expect("test css must parse");
+    for declaration in &sheet.rules[0].declarations {
+        registry::apply(
+            &mut style,
+            &declaration
+                .value
+                .compute(&CustomProperties::default(), &units::Context::default())
+                .unwrap()
+                .value,
+        );
+    }
 
     assert_eq!(style.border_image.source, "ui/frame.png");
-    // width reset back to initial `auto`, not the earlier 99px.
+    assert_eq!(
+        style.border_image.slice.top,
+        BorderImageSliceValue::Number(8.0)
+    );
+    // width unspecified in the shorthand -> reset to initial `auto`, not 99px.
     assert_eq!(style.border_image.width.top, BorderImageWidthValue::Auto);
+}
+
+#[test]
+fn a_longhand_after_a_shorthand_wins_and_one_before_it_loses() {
+    let style = cascade_rule(".x { margin: 4px; margin-left: 10px; }");
+    assert_eq!(style.margin.left, LengthPercentageAuto::Px(10.0));
+    assert_eq!(style.margin.top, LengthPercentageAuto::Px(4.0));
+
+    let style = cascade_rule(".x { margin-left: 10px; margin: 4px; }");
+    assert_eq!(style.margin.left, LengthPercentageAuto::Px(4.0));
 }
 
 #[test]
@@ -87,11 +129,120 @@ fn background_fitting_longhands_reach_computed_style() {
         y: BackgroundRepeatStyle::Round,
     };
 
-    apply_property(&mut style, &CssProperty::BackgroundSize(size));
-    apply_property(&mut style, &CssProperty::BackgroundPosition(position));
-    apply_property(&mut style, &CssProperty::BackgroundRepeat(repeat));
+    registry::apply(&mut style, &CssProperty::BackgroundSize(size));
+    registry::apply(&mut style, &CssProperty::BackgroundPosition(position));
+    registry::apply(&mut style, &CssProperty::BackgroundRepeat(repeat));
 
     assert_eq!(style.background_size, size);
     assert_eq!(style.background_position, position);
     assert_eq!(style.background_repeat, repeat);
+}
+
+/// `gap` is a shorthand, so the two axes it writes are ordinary longhands the
+/// cascade can override one at a time.
+#[test]
+fn axis_gaps_and_align_content_reach_computed_style() {
+    let style = cascade_rule(".x { gap: 4px 8px; align-content: space-between; }");
+    assert_eq!(style.row_gap, LengthPercentage::Px(4.0));
+    assert_eq!(style.column_gap, LengthPercentage::Px(8.0));
+    assert_eq!(style.align_content, AlignContent::SpaceBetween);
+
+    let style = cascade_rule(".x { gap: 4px; column-gap: 20%; }");
+    assert_eq!(style.row_gap, LengthPercentage::Px(4.0));
+    assert_eq!(style.column_gap, LengthPercentage::Percent(20.0));
+
+    let style = cascade_rule(".x { column-gap: 20%; gap: 4px; }");
+    assert_eq!(style.column_gap, LengthPercentage::Px(4.0));
+}
+
+/// The initial `box-sizing` is CSS's `content-box`, not the `border-box` the
+/// layout backend defaults to, so an unstyled box measures its content.
+#[test]
+fn box_sizing_and_aspect_ratio_reach_computed_style() {
+    let initial = ComputedStyle::default();
+    assert_eq!(initial.box_sizing, BoxSizing::ContentBox);
+    assert_eq!(initial.aspect_ratio, None);
+
+    let style = cascade_rule(".x { box-sizing: border-box; aspect-ratio: 16 / 9; }");
+    assert_eq!(style.box_sizing, BoxSizing::BorderBox);
+    let ratio = style
+        .aspect_ratio
+        .expect("a ratio reaches the computed style");
+    assert!((ratio - 16.0 / 9.0).abs() < 1e-6, "got {ratio}");
+
+    // `auto` is the absence of a ratio, so a later declaration clears an
+    // earlier one rather than layering a second ratio on the box.
+    let style = cascade_rule(".x { aspect-ratio: 16 / 9; aspect-ratio: auto; }");
+    assert_eq!(style.aspect_ratio, None);
+}
+
+/// The initial implicit-track size is the one-entry list `auto`, so an
+/// unstyled grid still has a size to give a track it creates on demand.
+#[test]
+fn implicit_track_sizes_reach_computed_style() {
+    let initial = ComputedStyle::default();
+    assert_eq!(
+        initial.grid_auto_columns,
+        vec![TrackSize::single(TrackBreadth::Auto)]
+    );
+    assert_eq!(
+        initial.grid_auto_rows,
+        vec![TrackSize::single(TrackBreadth::Auto)]
+    );
+
+    let style = cascade_rule(".x { grid-auto-columns: 40px 80px; grid-auto-rows: min-content; }");
+    assert_eq!(
+        style.grid_auto_columns,
+        vec![
+            TrackSize::single(TrackBreadth::Px(40.0)),
+            TrackSize::single(TrackBreadth::Px(80.0))
+        ]
+    );
+    assert_eq!(
+        style.grid_auto_rows,
+        vec![TrackSize::single(TrackBreadth::MinContent)]
+    );
+
+    // The lists replace rather than accumulate, and the explicit template is
+    // left alone by a declaration about the implicit tracks.
+    let style =
+        cascade_rule(".x { grid-template-rows: 10px; grid-auto-rows: 1fr; grid-auto-rows: 2fr; }");
+    assert_eq!(
+        style.grid_template_rows,
+        vec![TrackComponent::Single(TrackSize::single(TrackBreadth::Px(
+            10.0
+        )))]
+    );
+    assert_eq!(
+        style.grid_auto_rows,
+        vec![TrackSize::single(TrackBreadth::Fr(2.0))]
+    );
+}
+
+/// A box states nothing about its grid placement until an author does, so the
+/// initial value of both axes is `auto` and automatic placement owns them.
+#[test]
+fn automatic_placement_and_flow_reach_computed_style() {
+    let initial = ComputedStyle::default();
+    assert_eq!(initial.grid_column.start, None);
+    assert_eq!(initial.grid_column.end, None);
+    assert_eq!(initial.grid_row.start, None);
+    assert_eq!(initial.grid_row.end, None);
+    assert_eq!(initial.grid_auto_flow, crate::GridAutoFlow::Row);
+
+    // Naming one line pins that edge and leaves the other automatic, which is
+    // what makes an item span one track from the line it names.
+    let style = cascade_rule(".x { grid-column: 3; grid-row: 2 / 4; }");
+    assert_eq!(style.grid_column.start, Some(3));
+    assert_eq!(style.grid_column.end, None);
+    assert_eq!(style.grid_row.start, Some(2));
+    assert_eq!(style.grid_row.end, Some(4));
+
+    // `auto` gives an edge back to automatic placement.
+    let style = cascade_rule(".x { grid-column: 3; grid-column: auto; }");
+    assert_eq!(style.grid_column.start, None);
+    assert_eq!(style.grid_column.end, None);
+
+    let style = cascade_rule(".x { grid-auto-flow: column dense; }");
+    assert_eq!(style.grid_auto_flow, crate::GridAutoFlow::ColumnDense);
 }

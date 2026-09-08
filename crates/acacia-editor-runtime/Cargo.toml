@@ -285,4 +285,24 @@ acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-fbx = { path = "../acacia-fbx", features = ["mesh", "animation"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+# Tests stage UI documents the way a project does: markup compiled to the bytes
+# an import writes.
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
+# The video presentation readback test drives the UI paint pipeline directly:
+# it builds the pipelines, uploads a frame's planes, and renders one surface.
+# `acacia-ui` re-exports none of that, and the test needs the baked wgpu shader
+# library this crate's build script produces, which is why it lives here.
+acacia-ui-paint = { path = "../acacia-ui-paint" }
 tempfile = { workspace = true }
+
+# The readback test's source gate is `#![cfg(all(feature = "...rendering",
+# feature = "...video"))]`; declaring the same pair here is what lets Cargo --
+# and the verify harness reading Cargo's metadata -- know the target is off
+# without compiling it.
+[[test]]
+name = "video_presentation"
+required-features = [
+    "editor-package-acacia-rendering",
+    "editor-package-acacia-video",
+]

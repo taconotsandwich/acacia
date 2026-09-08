@@ -1,0 +1,150 @@
+// -----------------------------------------------------------------------
+// Selection: the mode an element declares decides what it offers
+// -----------------------------------------------------------------------
+
+/// A single-selection element holds one selection with two spellings. Writing
+/// the position clears the key and writing the key clears the position, so the
+/// element never reports a position and a key that disagree.
+#[test]
+fn a_single_selection_holds_one_spelling_at_a_time() {
+    let mut state = controls_state();
+    let menu = handle(&state, "menu");
+
+    assert_eq!(presentation_selected_index(&state, menu), Ok(None));
+    assert_eq!(presentation_selected_key(&state, menu), Ok(None));
+
+    assert_eq!(
+        set_presentation_selected_index(&mut state, menu, Some(2)),
+        Ok(true)
+    );
+    assert_eq!(presentation_selected_index(&state, menu), Ok(Some(2)));
+    assert_eq!(presentation_selected_key(&state, menu), Ok(None));
+    assert_eq!(
+        set_presentation_selected_index(&mut state, menu, Some(2)),
+        Ok(false)
+    );
+
+    let key = UiSelectionKey::Text("second".to_owned());
+    assert_eq!(
+        set_presentation_selected_key(&mut state, menu, Some(key.clone())),
+        Ok(true)
+    );
+    assert_eq!(presentation_selected_key(&state, menu), Ok(Some(key)));
+    assert_eq!(
+        presentation_selected_index(&state, menu),
+        Ok(None),
+        "a key was written, so there is no position to report"
+    );
+
+    assert_eq!(
+        set_presentation_selected_key(&mut state, menu, None),
+        Ok(true)
+    );
+    assert_eq!(presentation_selected_key(&state, menu), Ok(None));
+}
+
+/// A position before the first record names nothing, and nothing is what
+/// selecting nothing is spelled with.
+#[test]
+fn a_negative_position_is_refused_rather_than_stored() {
+    let mut state = controls_state();
+    let menu = handle(&state, "menu");
+    assert_eq!(
+        set_presentation_selected_index(&mut state, menu, Some(3)),
+        Ok(true)
+    );
+    assert_eq!(
+        set_presentation_selected_index(&mut state, menu, Some(-1)),
+        Err(UiCommandError::WrongValueKind)
+    );
+    assert_eq!(
+        presentation_selected_index(&state, menu),
+        Ok(Some(3)),
+        "a refused write keeps what was selected"
+    );
+}
+
+/// A multiple-selection element holds a set of keys, in the order it was given
+/// them, and the same key twice is not a set.
+#[test]
+fn a_multiple_selection_holds_the_keys_it_was_given() {
+    let mut state = controls_state();
+    let tags = handle(&state, "tags");
+    let keys = [UiSelectionKey::Integer(4), UiSelectionKey::Integer(9)];
+
+    assert_eq!(presentation_selected_keys(&state, tags), Ok(Vec::new()));
+    assert_eq!(
+        set_presentation_selected_keys(&mut state, tags, &keys),
+        Ok(true)
+    );
+    assert_eq!(presentation_selected_keys(&state, tags), Ok(keys.to_vec()));
+    assert_eq!(
+        set_presentation_selected_keys(&mut state, tags, &keys),
+        Ok(false)
+    );
+
+    let repeated = [UiSelectionKey::Integer(4), UiSelectionKey::Integer(4)];
+    assert_eq!(
+        set_presentation_selected_keys(&mut state, tags, &repeated),
+        Err(UiCommandError::WrongValueKind)
+    );
+    assert_eq!(
+        presentation_selected_keys(&state, tags),
+        Ok(keys.to_vec()),
+        "a refused write keeps what was selected"
+    );
+}
+
+/// The mode an element declares is the whole rule: it offers exactly the
+/// facets that mode names, and an element that declares no mode offers none.
+#[test]
+fn the_declared_mode_decides_which_selection_facets_exist() {
+    let mut state = controls_state();
+    let menu = handle(&state, "menu");
+    let tags = handle(&state, "tags");
+    let plain = handle(&state, "plain");
+    let keys = [UiSelectionKey::Integer(1)];
+
+    assert_eq!(
+        presentation_selected_keys(&state, menu),
+        Err(UiCommandError::WrongValueKind),
+        "an element that selects one record has no set of keys"
+    );
+    assert_eq!(
+        set_presentation_selected_keys(&mut state, menu, &keys),
+        Err(UiCommandError::PropertyNotWritable)
+    );
+    assert_eq!(
+        presentation_selected_index(&state, tags),
+        Err(UiCommandError::WrongValueKind),
+        "an element that selects several records has no single position"
+    );
+    assert_eq!(
+        set_presentation_selected_index(&mut state, tags, Some(0)),
+        Err(UiCommandError::PropertyNotWritable)
+    );
+    assert_eq!(
+        presentation_selected_key(&state, tags),
+        Err(UiCommandError::WrongValueKind)
+    );
+
+    for refusal in [
+        presentation_selected_index(&state, plain).err(),
+        presentation_selected_key(&state, plain).err(),
+        presentation_selected_keys(&state, plain).err(),
+    ] {
+        assert_eq!(refusal, Some(UiCommandError::WrongValueKind));
+    }
+    assert_eq!(
+        set_presentation_selected_index(&mut state, plain, Some(0)),
+        Err(UiCommandError::PropertyNotWritable)
+    );
+    assert_eq!(
+        set_presentation_selected_key(&mut state, plain, None),
+        Err(UiCommandError::PropertyNotWritable)
+    );
+    assert_eq!(
+        set_presentation_selected_keys(&mut state, plain, &keys),
+        Err(UiCommandError::PropertyNotWritable)
+    );
+}

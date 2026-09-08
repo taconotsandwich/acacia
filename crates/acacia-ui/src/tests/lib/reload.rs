@@ -5,14 +5,14 @@
 // injected to prove the sync system responds correctly when one arrives.
 // -----------------------------------------------------------------------
 
-fn loaded_document_handle(markup: &str) -> Handle<UIDocument> {
-    let handle = Handle::<UIDocument>::new(AssetId::new());
+fn loaded_document_handle(markup: &str) -> Handle<CompiledUiDocument> {
+    let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
     assert!(handle.set_loading());
-    assert!(handle.set_loaded(crate::parse_ui_document(markup)));
+    assert!(handle.set_loaded(crate::tests::document(markup)));
     handle
 }
 
-fn overlay_canvas(handle: Handle<UIDocument>) -> UICanvas {
+fn overlay_canvas(handle: Handle<CompiledUiDocument>) -> UICanvas {
     UICanvas {
         document: handle,
         mode: RenderMode::ScreenSpaceOverlay,
@@ -36,7 +36,11 @@ fn overlay_canvas(handle: Handle<UIDocument>) -> UICanvas {
 /// world, the canvas entity, and the document handle (for `reload_with`).
 fn world_with_mounted_canvas(
     markup: &str,
-) -> (acacia_ecs::World, acacia_core::Entity, Handle<UIDocument>) {
+) -> (
+    acacia_ecs::World,
+    acacia_core::Entity,
+    Handle<CompiledUiDocument>,
+) {
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
     world.register_component::<UICanvas>("UICanvas");
@@ -65,8 +69,8 @@ fn canvas_element_text(
 ) -> Option<String> {
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity)?;
-    let idx = state.dom.query_selector(selector)?;
-    state.dom.direct_text_content(idx)
+    let idx = state.dom().query_selector(selector)?;
+    state.direct_text_content(idx)
 }
 
 fn seed_geometry_cache(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
@@ -87,7 +91,7 @@ fn bound_document_reload_rebuilds_canvas_from_new_content() {
     // A rebuild clears cached geometry; seed an entry so we can prove it ran.
     seed_geometry_cache(&mut world, entity);
 
-    assert!(handle.reload_with(crate::parse_ui_document(r#"<div id="label">new</div>"#)));
+    assert!(handle.reload_with(crate::tests::document(r#"<div id="label">new</div>"#)));
     deliver_reload_event(&mut world, handle.id());
     ui_canvas_sync_system(&mut world);
 
@@ -111,7 +115,7 @@ fn unrelated_asset_reload_leaves_canvas_untouched() {
 
     // Swap genuinely different content onto the handle, then fire a reload for a
     // DIFFERENT asset id. The canvas binds a different id, so it must ignore it.
-    assert!(handle.reload_with(crate::parse_ui_document(r#"<div id="label">changed</div>"#)));
+    assert!(handle.reload_with(crate::tests::document(r#"<div id="label">changed</div>"#)));
     let unrelated = AssetId::new();
     assert_ne!(unrelated, handle.id());
     deliver_reload_event(&mut world, unrelated);
@@ -135,11 +139,24 @@ fn identical_document_reload_preserves_canvas_caches() {
     let markup = r#"<div id="label">same</div>"#;
     let (mut world, entity, handle) = world_with_mounted_canvas(markup);
     seed_geometry_cache(&mut world, entity);
+    // Where the reader had scrolled to and what the pointer was over is this
+    // mount's own state, not the document's: an identical document is no reason
+    // to lose it.
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).expect("canvas should be mounted");
+        let root = state.root();
+        state.nodes[root as usize].scroll_offset = [0.0, 32.0];
+        state.nodes[root as usize]
+            .pseudo_state
+            .insert(acacia_ui_style::PseudoState::HOVER);
+        state.hovered_node = Some(root);
+    }
 
     // Reload the bound document with byte-identical content and fire its reload
     // event. Per `replace_canvas_state_document`'s contract, identical content
     // is a no-op that preserves caches rather than churning the DOM arena.
-    assert!(handle.reload_with(crate::parse_ui_document(markup)));
+    assert!(handle.reload_with(crate::tests::document(markup)));
     deliver_reload_event(&mut world, handle.id());
     ui_canvas_sync_system(&mut world);
 
@@ -154,4 +171,10 @@ fn identical_document_reload_preserves_canvas_caches() {
         state.geometry_cache.get(0).is_some(),
         "an identical document reload must preserve cached geometry (no rebuild)"
     );
+    let root = state.root();
+    assert_eq!(state.nodes[root as usize].scroll_offset, [0.0, 32.0]);
+    assert!(state.nodes[root as usize]
+        .pseudo_state
+        .contains(acacia_ui_style::PseudoState::HOVER));
+    assert_eq!(state.hovered_node, Some(root));
 }

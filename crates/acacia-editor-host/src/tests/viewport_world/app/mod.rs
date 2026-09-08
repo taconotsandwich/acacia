@@ -156,12 +156,6 @@ fn editor_viewport_installs_video_ui_and_orders_overlays() {
             .is_some(),
         "World View must install video playback state"
     );
-    assert!(
-        app.world
-            .get_resource::<acacia_video::UiVideoStreams>()
-            .is_some(),
-        "World View must install UI video stream state"
-    );
 
     let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
@@ -210,7 +204,8 @@ fn hydrates_ui_document_assets_from_html_bytes() {
         },
     );
 
-    let markup = b"<html><body><label>Hello</label></body></html>".to_vec();
+    let markup =
+        crate::test_ui_documents::compiled_bytes("<html><body><label>Hello</label></body></html>");
     let loaded = hydrate_ui_document_assets(&mut app.world, |id| {
         (id == document_id).then(|| markup.clone())
     });
@@ -232,7 +227,7 @@ fn source_ui_document_replaces_loaded_catalog_handle() {
     let mut app = build_editor_viewport_app();
     let handle = Handle::new(document_id);
     handle.set_loading();
-    handle.set_loaded(acacia_ui::parse_ui_document(
+    handle.set_loaded(crate::test_ui_documents::document(
         r#"<html><body><div id="state">catalog</div></body></html>"#,
     ));
 
@@ -257,21 +252,16 @@ fn source_ui_document_replaces_loaded_catalog_handle() {
         },
     );
 
-    let source = br#"<html><body><div id="state">source</div></body></html>"#.to_vec();
+    let source = crate::test_ui_documents::compiled_bytes(
+        r#"<html><body><div id="state">source</div></body></html>"#,
+    );
     let loaded = hydrate_ui_document_assets(&mut app.world, |id| {
         (id == document_id).then(|| source.clone())
     });
 
     assert_eq!(loaded, 1);
     let document = handle.get().expect("source document should replace handle");
-    let state = document
-        .dom
-        .query_selector("#state")
-        .expect("state element");
-    assert_eq!(
-        document.dom.direct_text_content(state).as_deref(),
-        Some("source")
-    );
+    assert_eq!(document.bytes(), source.as_slice());
 }
 
 #[test]
@@ -300,7 +290,8 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
         },
     );
 
-    let markup = br#"
+    let markup = crate::test_ui_documents::compiled_bytes(
+        r#"
         <html>
           <head>
             <style>
@@ -315,8 +306,8 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
             <panel id="hud-panel"></panel>
           </body>
         </html>
-    "#
-    .to_vec();
+    "#,
+    );
     assert_eq!(
         hydrate_ui_document_assets(&mut app.world, |id| {
             (id == document_id).then(|| markup.clone())
@@ -375,7 +366,8 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
         },
     );
 
-    let markup = br#"
+    let markup = crate::test_ui_documents::compiled_bytes(
+        r#"
         <html>
           <head>
             <style>
@@ -390,8 +382,8 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
             <panel id="camera-panel"></panel>
           </body>
         </html>
-    "#
-    .to_vec();
+    "#,
+    );
     assert_eq!(
         hydrate_ui_document_assets(&mut app.world, |id| {
             (id == document_id).then(|| markup.clone())

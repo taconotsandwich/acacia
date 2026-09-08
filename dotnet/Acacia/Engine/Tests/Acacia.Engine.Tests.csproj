@@ -44,6 +44,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../../crates/acacia-ui-api/abi/manifest.txt"
+          Link="Fixtures/ui-abi-manifest.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--
@@ -120,7 +122,7 @@
           Condition="'$(SkipCargoBuildForTests)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
     <Message Importance="normal"
              Text="Building acacia-runtime cdylib for FFI test host (skip with -p:SkipCargoBuildForTests=true)" />
-    <Exec Command="cargo build -p acacia-runtime-cdylib --lib --features acacia-runtime/acacia-ui,acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-animation2d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-physics3d,acacia-runtime/acacia-terrain3d,acacia-runtime/acacia-collections,acacia-runtime/internal-navigation"
+    <Exec Command="cargo build -p acacia-runtime-cdylib --lib --features acacia-runtime/acacia-ui,acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-animation2d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-physics3d,acacia-runtime/acacia-terrain3d,acacia-runtime/acacia-collections,acacia-runtime/acacia-video,acacia-runtime/internal-navigation"
           WorkingDirectory="$(CargoWorkspaceRoot)" />
   </Target>
 </Project>

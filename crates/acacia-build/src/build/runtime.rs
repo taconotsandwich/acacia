@@ -84,7 +84,10 @@ pub(super) fn step_compile_runtime(
         let artifact = ws_target.join(profile_dir);
         (ws_target, artifact)
     } else {
-        let out = ctx.build_dir.join("runtime");
+        let out = super::runtime_cache::engine_source_cache(
+            &ctx.build_dir.join("runtime"),
+            &workspace_root(),
+        )?;
         let artifact = out.join(&target_triple).join(profile_dir);
         (out, artifact)
     };
@@ -141,6 +144,10 @@ pub(super) fn step_compile_runtime(
         &ctx.manifest.build.features,
         ctx.profile,
     ));
+    if let Some(feature) = audio_web_worklet_cargo_feature(&ctx.manifest.build.features, ctx.target)
+    {
+        features.push(feature.to_string());
+    }
     if let Some(feature) = node_reference_cargo_feature(
         ctx.manifest.build.features.node_references,
         node_capabilities,
@@ -176,6 +183,7 @@ pub(super) fn step_compile_runtime(
         apply_release_rustflags(
             &ctx.manifest.build.release,
             &ctx.resolved_target,
+            ctx.manifest.build.features.audio_web_worklet,
             &mut command,
         );
     }
@@ -460,6 +468,20 @@ pub(super) fn build_features_cargo_features(
         // `hound` leaves the binary.
         list.push("audio-wav".to_string());
     }
+    for (enabled, feature) in [
+        (features.audio_flac, "audio-flac"),
+        (features.audio_mp3, "audio-mp3"),
+        (features.audio_opus, "audio-opus"),
+        (features.audio_qoa, "audio-qoa"),
+        (features.audio_convolution, "audio-convolution"),
+    ] {
+        if !release || enabled {
+            list.push(feature.to_string());
+        }
+    }
+    if features.audio_hrtf {
+        list.push("audio-hrtf".to_string());
+    }
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
         // [build.features] knob: a shipped game has no dev shell to set
@@ -483,6 +505,13 @@ pub(super) fn build_features_cargo_features(
         }
     }
     list
+}
+
+pub(super) fn audio_web_worklet_cargo_feature(
+    features: &BuildFeaturesSection,
+    target: TargetPlatform,
+) -> Option<&'static str> {
+    (features.audio_web_worklet && target == TargetPlatform::Web).then_some("audio-web-worklet")
 }
 
 pub(super) fn dynamic_plugin_cargo_features(

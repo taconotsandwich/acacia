@@ -5,19 +5,26 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-pub const COPY_IMPORTER_ALGORITHM: &str = "verbatim-acaciadata";
+pub const COPY_IMPORTER_ALGORITHM: &str = "verbatim-typed-fonts";
 
 pub struct CopyImporter;
 
 impl Importer for CopyImporter {
     fn metadata(&self) -> ImporterMetadata {
+        let extensions = vec![
+            "txt", "json", "toml", "yaml", "cur", "eot", "svg", "woff", "woff2",
+        ];
+        #[cfg(feature = "acacia-ui")]
+        let extensions = {
+            let mut extensions = extensions;
+            extensions.extend(["ttf", "otf"]);
+            extensions
+        };
         ImporterMetadata::new(
             "copy",
             COPY_IMPORTER_ALGORITHM,
             "acacia-core",
-            [
-                "txt", "json", "toml", "yaml", "cur", "eot", "otf", "svg", "ttf", "woff", "woff2",
-            ],
+            extensions,
             ImportStage::Source,
         )
     }
@@ -35,7 +42,11 @@ impl Importer for CopyImporter {
         )?)
     }
 
-    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        ctx: &ImportExecuteRequest,
+        _progress: &mut dyn acacia_asset::ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(ctx.source_path());
         let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
@@ -52,6 +63,12 @@ impl Importer for CopyImporter {
         let type_name = match extension.as_str() {
             "txt" | "json" | "toml" | "yaml" => {
                 <acacia_loader::Text as acacia_core::Asset>::TYPE_NAME.to_string()
+            }
+            #[cfg(feature = "acacia-ui")]
+            "ttf" | "otf" => {
+                acacia_ui_text::Font::from_bytes(&fs::read(source)?)
+                    .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
+                <acacia_ui_text::Font as acacia_core::Asset>::TYPE_NAME.to_string()
             }
             _ => <acacia_loader::Bytes as acacia_core::Asset>::TYPE_NAME.to_string(),
         };

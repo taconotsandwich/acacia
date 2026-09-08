@@ -1,0 +1,286 @@
+// -----------------------------------------------------------------------
+// The states a running interface is in, and the fragment of an element that
+// a selection gives a style of its own
+// -----------------------------------------------------------------------
+
+/// A tree that answers only what the presentation states ask: the state the
+/// runtime put on a node, and what a control's own machinery says about it.
+struct PresentationDom {
+    nodes: Vec<PresentationNode>,
+}
+
+struct PresentationNode {
+    tag: String,
+    pseudo_state: PseudoState,
+    indeterminate: bool,
+    selected: bool,
+    placeholder_shown: bool,
+    parent: Option<u32>,
+    children: Vec<u32>,
+}
+
+impl PresentationNode {
+    fn new(tag: &str, parent: Option<u32>) -> Self {
+        Self {
+            tag: tag.to_owned(),
+            pseudo_state: PseudoState::empty(),
+            indeterminate: false,
+            selected: false,
+            placeholder_shown: false,
+            parent,
+            children: Vec::new(),
+        }
+    }
+}
+
+impl PresentationDom {
+    /// One element with nothing around it.
+    fn one(tag: &str) -> Self {
+        Self {
+            nodes: vec![PresentationNode::new(tag, None)],
+        }
+    }
+
+    /// An element holding one child, which is where a question about what is
+    /// inside an element has an answer worth reading.
+    fn holding(tag: &str, child: &str) -> Self {
+        let mut dom = Self::one(tag);
+        dom.nodes.push(PresentationNode::new(child, Some(0)));
+        dom.nodes[0].children.push(1);
+        dom
+    }
+
+    fn with_state(mut self, idx: u32, state: PseudoState) -> Self {
+        self.nodes[idx as usize].pseudo_state = state;
+        self
+    }
+
+    fn with_indeterminate(mut self, idx: u32) -> Self {
+        self.nodes[idx as usize].indeterminate = true;
+        self
+    }
+
+    fn with_selected(mut self, idx: u32) -> Self {
+        self.nodes[idx as usize].selected = true;
+        self
+    }
+
+    fn with_placeholder_shown(mut self, idx: u32) -> Self {
+        self.nodes[idx as usize].placeholder_shown = true;
+        self
+    }
+}
+
+impl DomAccess for PresentationDom {
+    fn tag(&self, idx: u32) -> &str {
+        &self.nodes[idx as usize].tag
+    }
+    fn id(&self, _idx: u32) -> Option<&str> {
+        None
+    }
+    fn classes(&self, _idx: u32) -> &[String] {
+        &[]
+    }
+    fn pseudo_state(&self, idx: u32) -> PseudoState {
+        self.nodes[idx as usize].pseudo_state
+    }
+    fn parent_idx(&self, idx: u32) -> Option<u32> {
+        self.nodes[idx as usize].parent
+    }
+    fn child_count(&self, idx: u32) -> usize {
+        self.nodes[idx as usize].children.len()
+    }
+    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
+        self.nodes[idx as usize].children.get(position).copied()
+    }
+    fn is_indeterminate(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].indeterminate
+    }
+    fn is_selected(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].selected
+    }
+    fn is_placeholder_shown(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].placeholder_shown
+    }
+}
+
+/// Whether one selector matches one node, refusing a selector the engine does
+/// not implement.
+fn state_matches(dom: &PresentationDom, idx: u32, selector: &str) -> bool {
+    match_selector_text(dom, idx, selector)
+        .expect("test selector must be one the engine implements")
+        .is_some()
+}
+
+/// The style of one fragment of one element, under no viewport and no media
+/// condition.
+fn resolve_fragment(
+    dom: &PresentationDom,
+    idx: u32,
+    slot: PseudoElement,
+    element_style: &ComputedStyle,
+    stylesheets: &[Stylesheet],
+) -> Option<ComputedStyle> {
+    StyleResolver::resolve_pseudo_element(
+        dom,
+        idx,
+        slot,
+        element_style,
+        stylesheets,
+        StyleContext::on(MediaEnvironment::default()),
+    )
+}
+
+#[test]
+fn focus_visible_is_focus_the_element_advertises_and_not_every_focus() {
+    let advertised = PresentationDom::one("input")
+        .with_state(0, PseudoState::FOCUS | PseudoState::FOCUS_VISIBLE);
+    let quiet = PresentationDom::one("input").with_state(0, PseudoState::FOCUS);
+
+    assert!(state_matches(&advertised, 0, "input:focus"));
+    assert!(state_matches(&advertised, 0, "input:focus-visible"));
+    assert!(state_matches(&quiet, 0, "input:focus"));
+    assert!(
+        !state_matches(&quiet, 0, "input:focus-visible"),
+        "focus the element does not advertise is still focus"
+    );
+}
+
+#[test]
+fn focus_within_answers_for_the_element_the_focus_is_inside() {
+    let dom = PresentationDom::holding("form", "input")
+        .with_state(0, PseudoState::FOCUS_WITHIN)
+        .with_state(1, PseudoState::FOCUS | PseudoState::FOCUS_WITHIN);
+
+    assert!(state_matches(&dom, 0, "form:focus-within"));
+    assert!(
+        !state_matches(&dom, 0, "form:focus"),
+        "an element the focus is inside does not itself have the focus"
+    );
+    assert!(
+        state_matches(&dom, 1, "input:focus-within"),
+        "the focused element is inside itself"
+    );
+}
+
+#[test]
+fn the_control_states_are_read_from_the_tree_rather_than_from_a_flag() {
+    let mixed = PresentationDom::one("input").with_indeterminate(0);
+    let chosen = PresentationDom::one("option").with_selected(0);
+    let empty = PresentationDom::one("input").with_placeholder_shown(0);
+    let plain = PresentationDom::one("input");
+
+    assert!(state_matches(&mixed, 0, ":indeterminate"));
+    assert!(state_matches(&chosen, 0, ":selected"));
+    assert!(state_matches(&empty, 0, ":placeholder-shown"));
+    for selector in [":indeterminate", ":selected", ":placeholder-shown"] {
+        assert!(
+            !state_matches(&plain, 0, selector),
+            "a control in none of these states matches {selector}"
+        );
+    }
+}
+
+#[test]
+fn the_engine_names_three_fragments_and_no_others() {
+    let dom = PresentationDom::one("p");
+
+    for selector in ["p::selection", "p::before", "p::after"] {
+        assert_eq!(
+            match_selector_text(&dom, 0, selector),
+            Ok(None),
+            "a fragment selector parses, and asks nothing about the element"
+        );
+    }
+    for selector in ["p::first-line", "p::marker", "p::unknown"] {
+        assert!(
+            match_selector_text(&dom, 0, selector).is_err(),
+            "{selector} names a fragment the engine does not have"
+        );
+    }
+}
+
+#[test]
+fn a_rule_written_for_a_fragment_says_nothing_about_the_element() {
+    let sheet = parse_stylesheet("p { color: black; } p::selection { color: white; }")
+        .expect("test css must parse");
+    let dom = PresentationDom::one("p");
+
+    let style = resolve_style(&dom, 0, None, &[sheet]);
+
+    assert!(
+        style.color.r < 0.01,
+        "the element keeps its own colour, got {:?}",
+        style.color
+    );
+}
+
+#[test]
+fn a_selection_rule_gives_the_fragment_a_style_the_element_does_not_have() {
+    let sheet = parse_stylesheet(
+        "p { color: black; font-size: 20px; } \
+         p::selection { background-color: blue; color: white; }",
+    )
+    .expect("test css must parse");
+    let sheets = [sheet];
+    let dom = PresentationDom::one("p");
+    let element = resolve_style(&dom, 0, None, &sheets);
+
+    assert!(any_rule_targets(&sheets, PseudoElement::Selection));
+    let fragment = resolve_fragment(&dom, 0, PseudoElement::Selection, &element, &sheets)
+        .expect("the rule gives the fragment a style");
+
+    assert!(fragment.color.r > 0.99, "got {:?}", fragment.color);
+    assert!(
+        fragment.background_color.b > 0.99,
+        "got {:?}",
+        fragment.background_color
+    );
+    assert_eq!(
+        fragment.font_size, element.font_size,
+        "a fragment inherits from the element it hangs off"
+    );
+}
+
+#[test]
+fn a_fragment_no_rule_names_has_no_style_at_all() {
+    let sheet = parse_stylesheet("p { color: black; } div::selection { color: white; }")
+        .expect("test css must parse");
+    let sheets = [sheet];
+    let dom = PresentationDom::one("p");
+    let element = resolve_style(&dom, 0, None, &sheets);
+
+    assert!(
+        any_rule_targets(&sheets, PseudoElement::Selection),
+        "the document has such a rule even though this element is not matched"
+    );
+    assert!(
+        resolve_fragment(&dom, 0, PseudoElement::Selection, &element, &sheets).is_none(),
+        "a fragment nobody wrote a rule for has no style rather than an initial one"
+    );
+}
+
+#[test]
+fn a_document_with_no_selection_rule_is_known_to_have_none() {
+    let sheet = parse_stylesheet("p { color: black; }").expect("test css must parse");
+
+    assert!(!any_rule_targets(&[sheet], PseudoElement::Selection));
+}
+
+#[test]
+fn fragment_rules_cascade_by_specificity_like_any_other() {
+    let sheet = parse_stylesheet("p::selection { color: white; } ::selection { color: black; }")
+        .expect("test css must parse");
+    let sheets = [sheet];
+    let dom = PresentationDom::one("p");
+    let element = resolve_style(&dom, 0, None, &sheets);
+
+    let fragment = resolve_fragment(&dom, 0, PseudoElement::Selection, &element, &sheets)
+        .expect("both rules reach the fragment");
+
+    assert!(
+        fragment.color.r > 0.99,
+        "the more specific rule wins over the later one, got {:?}",
+        fragment.color
+    );
+}

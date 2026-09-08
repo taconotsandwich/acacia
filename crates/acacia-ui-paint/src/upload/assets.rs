@@ -1,0 +1,119 @@
+use std::collections::HashMap;
+
+use acacia_image::Texture;
+
+use super::resolvers::{ResolvedUiImage, UiImageResolveContext};
+use super::UiImageUploadInput;
+use crate::gpu_buffers::UiGpuBuffers;
+use crate::instance::UiImageSource;
+
+/// Make every catalog image the frame references resident, and record the UV
+/// rect each one resolved to.
+///
+/// A registered resolver is asked first: a package that packs its images
+/// differently claims the key and answers with its own sub-rect. Anything no
+/// resolver claims is a whole texture from the asset catalog, whose rect is the
+/// unit square. A key that resolves to neither is simply absent from the map,
+/// which leaves its batch drawn with the quad it was painted with rather than
+/// with somebody else's texture.
+pub(super) fn resolve_referenced_ui_images_into(
+    gpu_buffers: &mut UiGpuBuffers,
+    input: UiImageUploadInput<'_>,
+    resolved_images: &mut HashMap<UiImageSource, ResolvedUiImage>,
+) {
+    let UiImageUploadInput {
+        asset_server,
+        gpu,
+        pipeline_res,
+        image_sources,
+        image_resolvers,
+    } = input;
+    resolved_images.clear();
+    let Some(asset_server) = asset_server else {
+        return;
+    };
+
+    for source in image_sources {
+        let Some(key) = source.asset_key() else {
+            continue;
+        };
+        if let Some(image_resolvers) = image_resolvers {
+            let resolved = {
+                let mut context = UiImageResolveContext::new(
+                    asset_server,
+                    source,
+                    gpu,
+                    pipeline_res,
+                    gpu_buffers,
+                );
+                image_resolvers.resolve(&mut context)
+            };
+            if let Some(resolved) = resolved {
+                resolved_images.insert(source.clone(), resolved);
+                continue;
+            }
+        }
+        let Ok(handle) = asset_server.load_key::<Texture>(key) else {
+            continue;
+        };
+        let Some(image) = handle.get() else {
+            continue;
+        };
+        if !gpu_buffers.has_image_source(source) {
+            match gpu_buffers.ensure_image_source_texture(gpu, pipeline_res, source, &image) {
+                Ok(_) => {}
+                Err(error) => {
+                    tracing::warn!(%error, key, "failed to upload a UI image");
+                    continue;
+                }
+            }
+        }
+        if gpu_buffers.has_image_source(source) {
+            resolved_images.insert(source.clone(), ordinary_image_resolution(&image));
+        }
+    }
+}
+
+/// Record the natural size of every dynamic source the frame draws.
+///
+/// A dynamic source has no catalog key to resolve and never will: its pixels
+/// come from its owner. It does have a natural size, and paint already knows
+/// it -- the texture the owner's last admitted frame landed in was created at
+/// that frame's dimensions and is recreated whenever they change, so the
+/// texture's extent *is* the frame's size. Reporting it through the same
+/// resolution map the catalog answers into is what lets one fit resolver
+/// letterbox an attached video instead of stretching it, without paint reading
+/// anything about clips, clocks or codecs.
+///
+/// A source with no frame yet is simply absent, which fits to the quad.
+pub(super) fn resolve_dynamic_ui_images_into(
+    gpu_buffers: &UiGpuBuffers,
+    image_sources: &[UiImageSource],
+    resolved_images: &mut HashMap<UiImageSource, ResolvedUiImage>,
+) {
+    for source in image_sources {
+        if source.asset_key().is_some() {
+            continue;
+        }
+        let Some([width, height]) = gpu_buffers.image_source_size(source) else {
+            continue;
+        };
+        resolved_images.insert(
+            source.clone(),
+            ResolvedUiImage {
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                size_px: [width as f32, height as f32],
+            },
+        );
+    }
+}
+
+/// A whole texture: the unit UV square, at the image's own pixel size.
+pub(super) fn ordinary_image_resolution(image: &Texture) -> ResolvedUiImage {
+    ResolvedUiImage {
+        uv_min: [0.0, 0.0],
+        uv_max: [1.0, 1.0],
+        size_px: [image.width as f32, image.height as f32],
+    }
+}

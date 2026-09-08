@@ -21,3 +21,28 @@ fn bootstrap_detail_reports_managed_exception_text_once() {
     );
     assert!(std::env::var_os("ACACIA_MANAGED_BOOTSTRAP_ERROR").is_none());
 }
+
+#[test]
+fn runtime_configuration_requires_one_entry_and_reports_ambiguity() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(super::coreclr_runtime_config(dir.path()).unwrap(), None);
+    let entry = dir.path().join("Moment.Gameplay.runtimeconfig.json");
+    std::fs::write(&entry, "{}").unwrap();
+    std::fs::write(
+        dir.path().join("Moment.Gameplay.runtimeconfig.dev.json"),
+        "{}",
+    )
+    .unwrap();
+    assert_eq!(
+        super::coreclr_runtime_config(dir.path()).unwrap(),
+        Some(entry.clone())
+    );
+    std::fs::write(dir.path().join("Moment.Core.runtimeconfig.json"), "{}").unwrap();
+    let error = super::coreclr_runtime_config(dir.path()).unwrap_err();
+    assert!(error.contains("ambiguous CoreCLR entry"));
+    assert!(error.contains("Moment.Core.runtimeconfig.json"));
+    assert!(error.contains("Moment.Gameplay.runtimeconfig.json"));
+    assert!(super::coreclr_runtime_config(&entry)
+        .unwrap_err()
+        .contains("failed to inspect"));
+}

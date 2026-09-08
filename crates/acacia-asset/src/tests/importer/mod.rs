@@ -35,7 +35,11 @@ impl Importer for CopyImporter {
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
-    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        _progress: &mut dyn ImportProgressSink,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = std::fs::read(request.source_path())?;
         let output_path = format!("{}/{}.out", request.output_dir(), request.asset_id());
         std::fs::create_dir_all(request.output_dir())?;
@@ -52,6 +56,33 @@ impl Importer for CopyImporter {
                 .collect(),
         ))
     }
+}
+
+#[test]
+fn progress_update_refuses_completed_beyond_total_and_names_both_values() {
+    let error = ImportProgressUpdate::new("transcoding", 11, Some(10)).unwrap_err();
+
+    let message = error.to_string();
+    assert!(message.contains("11"));
+    assert!(message.contains("10"));
+}
+
+#[test]
+fn serialized_progress_update_refuses_completed_beyond_total() {
+    let error = serde_json::from_value::<ImportProgressUpdate>(serde_json::json!({
+        "stage": "transcoding",
+        "completed": 11,
+        "total": 10,
+    }))
+    .unwrap_err();
+
+    assert!(error.to_string().contains("11"));
+    assert!(error.to_string().contains("10"));
+}
+
+#[test]
+fn a_progress_sink_is_not_cancelled_unless_it_says_otherwise() {
+    assert!(!().is_cancelled());
 }
 
 fn execute_request(
