@@ -18349,6 +18349,54 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the sprite's sRGB tint and alpha multiplier; each channel must be finite in 0..1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_color")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render2d_sprite_renderer_set_color_native(Entity entity, IntPtr color);
+
+    internal static StatusCode acacia_render2d_sprite_renderer_set_color(Entity entity, IntPtr color)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render2d_sprite_renderer_set_color_native(entity, color);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render2d_sprite_renderer_set_color_native(entity, color);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_set_color", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the sprite's sRGB tint and alpha multiplier.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_get_color")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render2d_sprite_renderer_get_color_native(Entity entity, IntPtr out_color);
+
+    internal static StatusCode acacia_render2d_sprite_renderer_get_color(Entity entity, IntPtr out_color)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render2d_sprite_renderer_get_color_native(entity, out_color);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render2d_sprite_renderer_get_color_native(entity, out_color);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_color", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Try to sample terrain height at a world-space XZ position.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_try_sample_height")]

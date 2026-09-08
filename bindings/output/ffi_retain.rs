@@ -1374,6 +1374,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_render2d_pixels_per_unit();
         #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_render2d_sprite_renderer_get_color();
+        #[cfg(feature = "acacia-rendering2d")]
         fn acacia_render2d_sprite_renderer_get_flip_x();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_render2d_sprite_renderer_get_flip_y();
@@ -1383,6 +1385,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_render2d_sprite_renderer_get_sprite();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_render2d_sprite_renderer_get_visible();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_render2d_sprite_renderer_set_color();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_render2d_sprite_renderer_set_flip_x();
         #[cfg(feature = "acacia-rendering2d")]
@@ -3239,6 +3243,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_render2d_pixels_per_unit as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_render2d_sprite_renderer_get_color as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_render2d_sprite_renderer_get_flip_x as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_render2d_sprite_renderer_get_flip_y as *const () as usize);
@@ -3248,6 +3254,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_render2d_sprite_renderer_get_sprite as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_render2d_sprite_renderer_get_visible as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_render2d_sprite_renderer_set_color as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_render2d_sprite_renderer_set_flip_x as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]

@@ -1,17 +1,8 @@
 use acacia_ecs::resource::Resource;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::types::FfiColor;
 use acacia_scripting_core::{FfiVec3, StatusCode};
-
-/// FFI-safe RGBA color.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiColor {
-    pub r: f32,
-    pub g: f32,
-    pub b: f32,
-    pub a: f32,
-}
 
 /// A debug draw line with color and lifetime.
 #[derive(Clone, Debug)]

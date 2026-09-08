@@ -77,9 +77,13 @@ pub(super) fn write_sprite_renderer_sprite(
     }
 }
 
+mod color;
 mod properties;
 mod sprite;
 
+pub use color::{
+    acacia_render2d_sprite_renderer_get_color, acacia_render2d_sprite_renderer_set_color,
+};
 pub use properties::{
     acacia_render2d_sprite_renderer_get_flip_x, acacia_render2d_sprite_renderer_get_flip_y,
     acacia_render2d_sprite_renderer_get_sorting_order, acacia_render2d_sprite_renderer_get_visible,
@@ -93,12 +97,14 @@ pub use sprite::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "render2d",
     exports: [
+        acacia_render2d_sprite_renderer_get_color,
         acacia_render2d_sprite_renderer_get_flip_x,
         acacia_render2d_sprite_renderer_get_flip_y,
         acacia_render2d_sprite_renderer_get_sorting_order,
         acacia_render2d_sprite_renderer_get_sprite,
         acacia_render2d_sprite_renderer_get_visible,
         acacia_render2d_sprite_renderer_set_flip_x,
+        acacia_render2d_sprite_renderer_set_color,
         acacia_render2d_sprite_renderer_set_flip_y,
         acacia_render2d_sprite_renderer_set_sorting_order,
         acacia_render2d_sprite_renderer_set_sprite,

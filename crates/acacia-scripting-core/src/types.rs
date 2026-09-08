@@ -2,6 +2,16 @@ use glam::{Quat, Vec2, Vec3};
 
 include!("../../../bindings/output/ffi_types.rs");
 
+/// FFI-safe RGBA color shared by rendering and debug drawing.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiColor {
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+    pub a: f32,
+}
+
 /// FFI-safe entity handle. Mirrors `acacia_core::Entity` layout (single u64).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

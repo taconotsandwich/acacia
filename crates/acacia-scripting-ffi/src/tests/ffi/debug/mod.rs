@@ -2,6 +2,7 @@ use acacia_ecs::world::World;
 
 use acacia_scripting_core::error_buffer::{acacia_clear_error, acacia_get_last_error};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::types::FfiColor;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 
 use super::*;

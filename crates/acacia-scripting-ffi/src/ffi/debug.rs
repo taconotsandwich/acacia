@@ -1,5 +1,5 @@
 mod draw;
-pub use draw::{acacia_debug_draw_line, DebugDrawBuffer, DebugLine, FfiColor};
+pub use draw::{acacia_debug_draw_line, DebugDrawBuffer, DebugLine};
 
 mod log;
 pub use log::{acacia_debug_log, init_log_collector, set_current_frame};

@@ -15,3 +15,21 @@ params = [
     { name = "out_asset_id_ptr", type = "*mut u8" },
 ]
 doc = "Read the current Sprite asset id from an entity's SpriteRenderer component."
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_set_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "color", type = "*const FfiColor" },
+]
+doc = "Set the sprite's sRGB tint and alpha multiplier; each channel must be finite in 0..1."
+
+[[functions]]
+name = "acacia_render2d_sprite_renderer_get_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_color", type = "*mut FfiColor" },
+]
+doc = "Read the sprite's sRGB tint and alpha multiplier."

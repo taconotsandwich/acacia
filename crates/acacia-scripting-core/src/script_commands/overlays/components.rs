@@ -64,6 +64,13 @@ pub fn overlay_record_sprite_renderer_sprite(entity: Entity, sprite: AssetId) {
 }
 
 #[cfg(feature = "dimension-2d")]
+pub fn overlay_record_sprite_renderer_color(entity: Entity, color: [f32; 4]) {
+    SPRITE_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().entry(entity).or_default().color = Some(color);
+    });
+}
+
+#[cfg(feature = "dimension-2d")]
 pub fn overlay_record_sprite_renderer_flip_x(entity: Entity, flip: bool) {
     SPRITE_RENDERER_OVERLAY.with(|o| {
         o.borrow_mut().entry(entity).or_default().flip_x = Some(flip);

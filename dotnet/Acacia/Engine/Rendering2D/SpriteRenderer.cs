@@ -1,5 +1,6 @@
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Rendering2D;
 
@@ -19,6 +20,22 @@ public sealed class SpriteRenderer : Renderer2D
     {
         get => Visible;
         set => Visible = value;
+    }
+
+    /// <summary>sRGB tint and alpha multiplier. White preserves the sprite's original appearance.</summary>
+    public unsafe Color Color
+    {
+        get
+        {
+            FfiColor color;
+            ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_get_color(Entity.Inner, (nint)(&color)));
+            return new Color(color.R, color.G, color.B, color.A);
+        }
+        set
+        {
+            FfiColor color = new() { R = value.R, G = value.G, B = value.B, A = value.A };
+            ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_set_color(Entity.Inner, (nint)(&color)));
+        }
     }
 
     /// <summary>Horizontal flip.</summary>
