@@ -184,7 +184,13 @@ fn an_authored_backdrop_is_a_clipped_empty_step_before_its_own_content() {
         }
     );
     assert!(list.layers.batches(layer).is_empty());
-    assert_eq!(list.layers.canvas(layer), Some(entity));
+    assert_eq!(
+        list.layers.canvas(layer),
+        Some(acacia_ui_paint::UiDrawEntryId {
+            entity,
+            view_index: 0,
+        })
+    );
     assert_layer_rect(list.layers.content(layer), [40.0, 20.0, 100.0, 60.0]);
     let clip = list.layers.boundary_clip(layer);
     assert!(!list.clips.contains(clip, [41.0, 21.0]));

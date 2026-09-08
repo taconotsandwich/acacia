@@ -293,7 +293,7 @@ pub(super) fn render_ui_entries(
             view_index,
             &base,
         );
-        for step in ui_canvas_steps(&draw_list.layers, plans, start..end, entry.entity) {
+        for step in ui_canvas_steps(&draw_list.layers, plans, start..end, entry.id()) {
             match step {
                 UiLayerStep::Batches(range) => render_ui_batches(
                     pass,

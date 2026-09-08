@@ -12,7 +12,7 @@
 
 use std::ops::Range;
 
-use crate::batch::{UiCanvasDrawEntry, UiDrawList};
+use crate::batch::{UiCanvasDrawEntry, UiDrawEntryId, UiDrawList};
 use crate::layer::{UiFilterPass, UiLayerComposite, UiLayerId, UiLayerStep, UiLayerTree};
 
 /// The granularity a surface is allocated at.
@@ -40,7 +40,7 @@ fn padded_extent(extent: u32) -> u32 {
 #[derive(Debug, Clone, PartialEq)]
 pub struct UiLayerPlan {
     pub layer: UiLayerId,
-    pub canvas: acacia_core::Entity,
+    pub canvas: UiDrawEntryId,
     /// What the layer composites back into. [`UiLayerId::ROOT`] is the canvas
     /// itself.
     pub parent: UiLayerId,
@@ -138,7 +138,7 @@ pub fn ui_layer_plans(
         let Some(canvas) = entries.iter().find(|entry| {
             layers
                 .canvas(layer)
-                .is_none_or(|canvas| canvas == entry.entity)
+                .is_none_or(|canvas| canvas == entry.id())
                 && batches.start >= entry.batch_start
                 && batches.end <= entry.batch_start.saturating_add(entry.batch_count)
         }) else {
@@ -172,7 +172,7 @@ pub fn ui_layer_plans(
         let uniform_count = filters.len() + 1 + usize::from(backdrop);
         plans.push(UiLayerPlan {
             layer,
-            canvas: canvas.entity,
+            canvas: canvas.id(),
             parent,
             boundary_clip: layers.boundary_clip(layer),
             bounds: fit.bounds,
@@ -216,7 +216,7 @@ pub fn ui_canvas_steps(
     layers: &UiLayerTree,
     plans: &[UiLayerPlan],
     span: Range<usize>,
-    canvas: acacia_core::Entity,
+    canvas: UiDrawEntryId,
 ) -> Vec<UiLayerStep> {
     let steps = layers
         .canvas_steps(span)

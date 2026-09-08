@@ -97,6 +97,14 @@ pub struct UiDrawList {
     pub nine_slice: HashMap<usize, NineSliceSource>,
 }
 
+/// Identity of one canvas or standalone text entry within a painted frame.
+/// An entity may own both, including entries with identical empty batch spans.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UiDrawEntryId {
+    pub entity: acacia_core::Entity,
+    pub view_index: u32,
+}
+
 #[derive(Debug, Clone)]
 pub struct UiCanvasDrawEntry {
     pub entity: acacia_core::Entity,
@@ -121,6 +129,15 @@ pub struct UiCanvasDrawEntry {
     pub face_camera: bool,
     pub batch_start: usize,
     pub batch_count: usize,
+}
+
+impl UiCanvasDrawEntry {
+    pub fn id(&self) -> UiDrawEntryId {
+        UiDrawEntryId {
+            entity: self.entity,
+            view_index: self.view_index,
+        }
+    }
 }
 
 pub struct UiOverlayDrawList {

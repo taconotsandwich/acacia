@@ -156,7 +156,7 @@ impl UiLayerEffect {
 #[derive(Debug, Clone)]
 struct UiLayerNode {
     parent: UiLayerId,
-    canvas: Option<acacia_core::Entity>,
+    canvas: Option<crate::UiDrawEntryId>,
     boundary_clip: crate::ClipId,
     batch_start: usize,
     batch_count: usize,
@@ -255,13 +255,13 @@ impl UiLayerTree {
         }
     }
 
-    pub fn set_canvas(&mut self, layer: UiLayerId, canvas: acacia_core::Entity) {
+    pub fn set_canvas(&mut self, layer: UiLayerId, canvas: crate::UiDrawEntryId) {
         if let Some(node) = self.nodes.get_mut(layer.index()) {
             node.canvas = Some(canvas);
         }
     }
 
-    pub fn canvas(&self, layer: UiLayerId) -> Option<acacia_core::Entity> {
+    pub fn canvas(&self, layer: UiLayerId) -> Option<crate::UiDrawEntryId> {
         self.nodes.get(layer.index()).and_then(|node| node.canvas)
     }
 

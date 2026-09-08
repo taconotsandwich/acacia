@@ -14,7 +14,7 @@ pub(super) struct DrawListBuilder {
     /// lives in the draw list's own tree; this is only the path down it.
     open_layers: Vec<UiLayerId>,
     current_layer: UiLayerId,
-    current_canvas: Option<acacia_core::Entity>,
+    current_canvas: Option<acacia_ui_paint::UiDrawEntryId>,
     current_batch_kind: Option<BatchKind>,
     shadow_batch_start: u32,
     rect_batch_start: u32,
@@ -72,7 +72,7 @@ impl DrawListBuilder {
     /// One builder collects every canvas of a frame into one draw list, but
     /// each canvas is drawn under a view matrix of its own, so the numbering
     /// starts again here rather than running across the whole list.
-    pub(super) fn begin_canvas(&mut self, canvas: acacia_core::Entity) {
+    pub(super) fn begin_canvas(&mut self, canvas: acacia_ui_paint::UiDrawEntryId) {
         self.current_canvas = Some(canvas);
         self.flush_active();
         self.current_transform = None;

@@ -52,6 +52,37 @@ fn draw_list(count: usize) -> UiDrawList {
 }
 
 #[test]
+fn empty_layers_keep_their_entry_when_same_entity_text_sorts_first() {
+    let mut list = draw_list(1);
+    let owner = canvas(0, 0);
+    let mut text = owner.clone();
+    text.view_index = 1;
+    text.batch_count = 1;
+    text.layout_size = [16.0; 2];
+    let root = list.layers.open(UiLayerId::ROOT, 0, 0.0);
+    list.layers.set_canvas(root, owner.id());
+    let child = list.layers.open(root, 0, 0.0);
+    list.layers.grow(child, [0.0, 0.0, 48.0, 48.0]);
+    list.layers.close(child, 0);
+    list.layers.close(root, 0);
+
+    let plans = ui_layer_plans(&list, &[text.clone(), owner.clone()], 2, 8192);
+    assert_eq!(plans.len(), 2);
+    assert!(plans.iter().all(|plan| plan.canvas == owner.id()));
+    assert!(plans
+        .iter()
+        .all(|plan| plan.bounds == [0.0, 0.0, 48.0, 48.0]));
+    assert_eq!(
+        ui_canvas_steps(&list.layers, &plans, 0..1, text.id()),
+        vec![UiLayerStep::Batches(0..1)],
+    );
+    assert_eq!(
+        ui_canvas_steps(&list.layers, &plans, 0..0, owner.id()),
+        vec![UiLayerStep::Composite(root)],
+    );
+}
+
+#[test]
 fn a_layer_is_planned_at_the_size_its_effect_asks_for() {
     let mut list = draw_list(6);
     let layer = list.layers.open(UiLayerId::ROOT, 1, 4.0);
@@ -169,7 +200,7 @@ fn a_canvas_composites_what_was_planned_and_draws_what_was_not() {
     let plans = ui_layer_plans(&list, &[canvas(0, 8)], 0, 8192);
     assert_eq!(plans.len(), 1);
     assert_eq!(
-        ui_canvas_steps(&list.layers, &plans, 0..8, canvas(0, 0).entity),
+        ui_canvas_steps(&list.layers, &plans, 0..8, canvas(0, 0).id()),
         vec![
             UiLayerStep::Batches(0..1),
             UiLayerStep::Composite(planned),
@@ -338,7 +369,7 @@ fn surfaces_follow_the_device_limit_without_dropping_nested_effects() {
         assert!(plan.view_matrix().iter().all(|value| value.is_finite()));
     }
     assert_eq!(
-        ui_canvas_steps(&list.layers, &plans, 0..1, canvas(0, 0).entity),
+        ui_canvas_steps(&list.layers, &plans, 0..1, canvas(0, 0).id()),
         vec![UiLayerStep::Composite(outer)]
     );
 }

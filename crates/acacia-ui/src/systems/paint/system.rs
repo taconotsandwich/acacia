@@ -50,7 +50,10 @@ pub fn ui_paint_system(world: &mut World) {
     let mut next_view_index = 0u32;
 
     for (entity, state) in store.iter_mut() {
-        overlay_builder.begin_canvas(*entity);
+        overlay_builder.begin_canvas(acacia_ui_paint::UiDrawEntryId {
+            entity: *entity,
+            view_index: next_view_index,
+        });
         let batch_start = overlay_builder.batch_len();
         let surface = state.render_mode != crate::canvas::RenderMode::ScreenSpaceOverlay;
         if surface {

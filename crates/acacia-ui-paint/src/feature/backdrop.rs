@@ -14,7 +14,7 @@ pub(super) fn source_steps(
             layers,
             plans,
             entry.batch_start..entry.batch_start + entry.batch_count,
-            entry.entity,
+            entry.id(),
         )
     } else {
         ui_layer_steps(layers, plans, plan.parent)

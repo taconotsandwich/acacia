@@ -101,7 +101,7 @@ pub(super) fn append_world_text(
         let mut entry = text.entry;
         entry.view_index = *next_view;
         entry.batch_start = builder.batch_len();
-        builder.begin_canvas(entry.entity);
+        builder.begin_canvas(entry.id());
         builder.clip_to_root();
         for line in &text.shaped.lines {
             for glyph in &line.glyphs {

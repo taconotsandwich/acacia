@@ -126,10 +126,20 @@ fn a_backdrop_on_a_later_empty_canvas_reads_the_previous_canvas() {
         UiLayerId::ROOT,
         vec![UiFilterOp::Brightness(0.5)],
     );
-    list.layers
-        .set_canvas(first, acacia_core::Entity::new(0, 1));
-    list.layers
-        .set_canvas(second, acacia_core::Entity::new(1, 1));
+    list.layers.set_canvas(
+        first,
+        acacia_ui_paint::UiDrawEntryId {
+            entity: acacia_core::Entity::new(0, 1),
+            view_index: 0,
+        },
+    );
+    list.layers.set_canvas(
+        second,
+        acacia_ui_paint::UiDrawEntryId {
+            entity: acacia_core::Entity::new(1, 1),
+            view_index: 1,
+        },
+    );
     let pixels = super::render_configured(
         &gpu,
         list,

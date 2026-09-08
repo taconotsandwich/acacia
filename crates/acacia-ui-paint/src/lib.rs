@@ -19,8 +19,8 @@ pub mod upload;
 
 pub use authored_features::register_authored_feature_constructors;
 pub use batch::{
-    BatchKind, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,
-    UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    BatchKind, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiDrawEntryId, UiDrawList,
+    UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 pub use batcher::build_draw_list;
 pub use clip::{ClipId, ClipShape, ClipTree};

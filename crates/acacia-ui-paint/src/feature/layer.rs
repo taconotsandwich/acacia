@@ -29,7 +29,7 @@ pub(super) fn add_ui_layer_passes(
     entry: &UiCanvasDrawEntry,
 ) {
     for (index, plan) in plans.iter().enumerate() {
-        if plan.parent == UiLayerId::ROOT && plan.canvas == entry.entity {
+        if plan.parent == UiLayerId::ROOT && plan.canvas == entry.id() {
             add_layer(
                 target,
                 root_target,

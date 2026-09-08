@@ -211,7 +211,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
         return;
     };
     for entry in entries {
-        let canvas = entry.entity;
+        let canvas = entry.id();
         let plans = Arc::clone(&plans);
         add_ui_layer_passes(
             target,
@@ -273,7 +273,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                         plans: &plans,
                     },
                     |entry| {
-                        entry.entity == canvas && entry_targets_render_window(entry, render_window)
+                        entry.id() == canvas && entry_targets_render_window(entry, render_window)
                     },
                     |_| false,
                     |pass, layer, base, _, view_base, viewport| {
@@ -347,7 +347,7 @@ impl RenderFeature for UiScreenCameraFeature {
             return;
         };
         for entry in entries {
-            let canvas = entry.entity;
+            let canvas = entry.id();
             let plans = Arc::clone(&plans);
             add_ui_layer_passes(
                 "camera",
@@ -404,7 +404,7 @@ impl RenderFeature for UiScreenCameraFeature {
                             plans: &plans,
                         },
                         |entry| {
-                            entry.entity == canvas
+                            entry.id() == canvas
                                 && entry_targets_render_window(entry, render_window)
                                 && screen_camera_entry_targets_current_camera(
                                     entry,
