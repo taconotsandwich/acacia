@@ -50,7 +50,7 @@ const DEADLINE: Duration = Duration::from_millis(200);
 fn stopping_play_leaves_no_play_child_behind() {
     let temp = tempfile::tempdir().expect("a scratch directory must be creatable");
     let (mut session, _project) =
-        EditorSession::create_project(&temp.path().join("play-child-stop"), None)
+        EditorSession::create_project(temp.path().join("play-child-stop"), None)
             .expect("create project");
 
     let backend = IpcPlayBackend::spawn_with_timeout(&compiled_child(), ENGINE_DEADLINE)
@@ -111,7 +111,7 @@ fn stopping_play_leaves_no_play_child_behind() {
 fn shutting_the_editor_down_mid_play_leaves_no_play_child_behind() {
     let temp = tempfile::tempdir().expect("a scratch directory must be creatable");
     let (mut session, _project) =
-        EditorSession::create_project(&temp.path().join("play-child-shutdown"), None)
+        EditorSession::create_project(temp.path().join("play-child-shutdown"), None)
             .expect("create project");
 
     let backend = IpcPlayBackend::spawn_with_timeout(&compiled_child(), ENGINE_DEADLINE)

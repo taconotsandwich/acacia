@@ -213,7 +213,9 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
                     let Some(window) = weak.upgrade() else {
                         return;
                     };
-                    if PathBuf::from(context.session().borrow().project_path()) != project_dir {
+                    if project_dir.as_path()
+                        != std::path::Path::new(context.session().borrow().project_path())
+                    {
                         return;
                     }
                     let check = match result {
