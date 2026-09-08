@@ -825,6 +825,16 @@ typedef enum acacia_ui_action_kind {
     ACACIA_UI_ACTION_KIND_POPUP_CLOSED = 35,
 } acacia_ui_action_kind;
 
+typedef struct acacia_ffi_text_renderer {
+    acacia_[u8; 16] font_id;
+    float font_size;
+    acacia_ffi_color color;
+    int32_t sorting_order;
+    uint8_t visible;
+    float pixels_per_unit;
+    float max_width;
+} acacia_ffi_text_renderer;
+
 typedef struct acacia_video_event {
     uint64_t entity;
     uint32_t dom_index;
@@ -1734,6 +1744,12 @@ acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
 int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, uint64_t cursor, uint8_t* out_message, int32_t out_capacity);
 acacia_status_code acacia_ui_presentation_execute(const uint8_t* input, int32_t input_len, uint8_t** out_message, int32_t* out_len);
 void acacia_ui_presentation_result_release(uint8_t* message, int32_t len);
+acacia_status_code acacia_ui_text_renderer_get(acacia_entity entity, acacia_ffi_text_renderer* out_data);
+acacia_status_code acacia_ui_text_renderer_set(acacia_entity entity, const acacia_ffi_text_renderer* data);
+acacia_status_code acacia_ui_text_renderer_add(acacia_entity entity, const acacia_ffi_text_renderer* data, const uint8_t* text, int32_t text_len);
+acacia_status_code acacia_ui_text_renderer_remove(acacia_entity entity);
+int32_t acacia_ui_text_renderer_text_read(acacia_entity entity, uint8_t* out_text, int32_t out_capacity);
+acacia_status_code acacia_ui_text_renderer_text_set(acacia_entity entity, const uint8_t* text, int32_t text_len);
 int32_t acacia_video_events_read(acacia_video_event* out_events, int32_t out_capacity);
 uint64_t acacia_window_primary_id(void);
 uint8_t acacia_window_exists(uint64_t window_id);

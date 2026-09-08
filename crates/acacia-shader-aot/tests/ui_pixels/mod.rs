@@ -17,6 +17,7 @@ mod colors;
 mod gallery;
 mod glyph_alpha;
 mod modes;
+mod world_text;
 pub use modes::CanvasMode;
 
 fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
@@ -137,7 +138,9 @@ fn render_configured(
     assert!(world
         .get_resource::<acacia_ui_paint::UiPipelineRes>()
         .is_some());
-    assert!(world.resource::<UiGpuBuffers>().view_buffer.is_some());
+    if !world.resource::<UiDrawList>().batches.is_empty() {
+        assert!(world.resource::<UiGpuBuffers>().view_buffer.is_some());
+    }
 
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
@@ -166,10 +169,21 @@ fn render_configured(
     );
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.import_texture("ldr", output);
-    graph.import_texture("depth", modes::scene_depth(gpu, &mut textures));
+    let depth_attachment = !matches!(
+        mode,
+        CanvasMode::World {
+            depth_attachment: false,
+            ..
+        }
+    );
+    if depth_attachment {
+        graph.import_texture("depth", modes::scene_depth(gpu, &mut textures));
+    }
     graph.add_pass("scene", |pass| {
         pass.write_color("ldr", format);
-        pass.read_depth("depth");
+        if depth_attachment {
+            pass.read_depth("depth");
+        }
     });
     feature.build(&mut graph, &world);
     graph.set_output("ldr");

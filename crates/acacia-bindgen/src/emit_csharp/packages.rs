@@ -171,7 +171,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         | "PrismaticJoint2D"
         | "DistanceJoint2D"
         | "SpringJoint2D" => Some("acacia-physics2d"),
-        "UICanvas" => Some("acacia-ui"),
+        "UICanvas" | "TextRenderer" => Some("acacia-ui"),
         "NavMeshAgent3D" | "NavMeshSurface3D" | "NavMeshObstacle3D" => Some("acacia-navigation3d"),
         "NavMeshAgent2D" | "NavMeshSurface2D" | "NavMeshObstacle2D" => Some("acacia-navigation2d"),
         "Transform2D" | "Transform3D" => Some("acacia-core"),
@@ -251,7 +251,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         "FfiOffMeshLinkData" => Some("acacia-navigation3d"),
         "FfiParticleEmitter" => Some("acacia-particles"),
         "FfiTweenCompleted" | "FfiTweenDebugInfo" => Some("acacia-tweening"),
-        "FfiRenderMode" | "FfiCanvasScaleMode" => Some("acacia-ui"),
+        "FfiTextRenderer" | "FfiRenderMode" | "FfiCanvasScaleMode" => Some("acacia-ui"),
         "FfiCanvasScreenMatchMode" | "FfiUiCanvas" | "UiActionKind" => Some("acacia-ui"),
         "UiBindingValueKind" | "FfiUiBindingWrite" | "FfiUiBindingValue" => Some("acacia-ui"),
         "UiCollectionKeyEncoding" | "UiCollectionDiffKind" => Some("acacia-ui"),

@@ -2,7 +2,7 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_ui_paint::{
-    ensure_ui_camera_viewports, insert_ui_overlay_feature, install_authored_feature_constructors,
+    ensure_ui_camera_viewports, insert_ui_features, install_authored_feature_constructors,
     register_ui_image_loader, ui_gpu_upload_system, UiDrawList, UiDynamicFramePumps,
     UiDynamicImageSources, UiGpuBuffers, UiImageResolvers, UiOverlayDrawList,
     UiScreenCameraDrawList, UiWorldSpaceDrawList,
@@ -156,6 +156,8 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     }
 
     app.world.register_component::<crate::UICanvas>("UICanvas");
+    app.world
+        .register_component::<crate::TextRenderer>("TextRenderer");
 
     // Input routes in EarlyUpdate: the action stream opens a new frame once, at
     // the start of the input frame, and the semantic actions this frame's input
@@ -224,6 +226,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         .get_resource_mut::<acacia_node::NodeComponentRegistry>()
     {
         crate::canvas_serde::register_ui_canvas_descriptor(registry);
+        crate::register_text_renderer_descriptor(registry);
     }
 
     // Register the three UI overlay constructors this package owns. Hosted in
@@ -231,7 +234,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // shared build path so both UiPlugin variants register the same set.
     install_authored_feature_constructors(&mut app.world);
 
-    insert_ui_overlay_feature(&mut app.world, overlay_target);
+    insert_ui_features(&mut app.world, overlay_target);
 }
 
 #[cfg(test)]

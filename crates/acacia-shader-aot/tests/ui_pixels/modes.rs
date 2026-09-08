@@ -15,6 +15,7 @@ pub enum CanvasMode {
     World {
         projection: glam::Mat4,
         depth_test: bool,
+        depth_attachment: bool,
     },
 }
 
@@ -48,6 +49,7 @@ pub fn prepare(
         CanvasMode::World {
             projection,
             depth_test,
+            depth_attachment,
         } => {
             world.register_component::<GlobalTransform2D>("GlobalTransform2D");
             let placement = world.spawn();
@@ -66,7 +68,7 @@ pub fn prepare(
             world.insert_resource(UiWorldSpaceDrawList {
                 entries: vec![entry],
             });
-            Box::new(UiWorldSpaceFeature)
+            Box::new(UiWorldSpaceFeature::new("ldr", depth_attachment))
         }
     }
 }

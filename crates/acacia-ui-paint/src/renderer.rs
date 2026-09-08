@@ -145,6 +145,33 @@ pub fn current_ui_view_projection(world: &World) -> Option<UiViewProjection> {
     })
 }
 
+/// Physical raster pixels per world-text layout pixel in the active camera.
+/// The same world-plane matrix and camera rectangle are used when drawing.
+pub fn world_ui_raster_scale(world: &World, entry: &crate::UiCanvasDrawEntry) -> Option<f32> {
+    let view = world.get_resource::<CurrentRenderView>()?;
+    let matrix = crate::feature::render::world_canvas_matrix(entry, world, &view)?;
+    let screen = world.get_resource::<acacia_render::ScreenSize>()?;
+    let mut viewports = HashMap::new();
+    acacia_render::collect_camera_viewports(world, &mut viewports);
+    let viewport = view
+        .entity
+        .and_then(|entity| viewports.get(&entity).copied())
+        .unwrap_or_default()
+        .pixel_rect(screen.width.max(1), screen.height.max(1));
+    let to_pixel = |point: glam::Vec3| {
+        let projected = matrix.project_point3(point);
+        glam::Vec2::new(
+            projected.x * viewport.width as f32 * 0.5,
+            projected.y * viewport.height as f32 * 0.5,
+        )
+    };
+    let origin = to_pixel(glam::Vec3::ZERO);
+    let scale = (to_pixel(glam::Vec3::X) - origin)
+        .length()
+        .max((to_pixel(glam::Vec3::Y) - origin).length());
+    (scale.is_finite() && scale > 0.0).then_some(scale.max(0.0001))
+}
+
 /// Register this crate's authored overlay feature constructors into `world`.
 ///
 /// The registry-taking [`register_authored_feature_constructors`] stays the
@@ -154,12 +181,29 @@ pub fn install_authored_feature_constructors(world: &mut World) {
     register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(world));
 }
 
-/// Put the UI overlay feature into the world's pipeline, if it has one.
+/// Put world UI and the screen overlay into the world's pipeline, if it has one.
 ///
 /// A world assembled without a renderer simply has no pipeline, and the UI
 /// still mounts, lays out and paints into its draw lists.
-pub fn insert_ui_overlay_feature(world: &mut World, overlay_target: &'static str) {
+pub fn insert_ui_features(world: &mut World, overlay_target: &'static str) {
     if let Some(pipeline) = world.get_resource_mut::<RenderPipeline>() {
+        if !pipeline.has_feature("acacia::ui_world_space") {
+            let depth = pipeline.has_feature("acacia::opaque_unlit")
+                || pipeline.has_feature("acacia::gbuffer");
+            let target = if pipeline.has_feature("acacia::composite") {
+                "ldr"
+            } else {
+                overlay_target
+            };
+            let index = pipeline
+                .feature_index("acacia::anti_aliasing")
+                .or_else(|| pipeline.feature_index("acacia::composite"))
+                .unwrap_or(pipeline.feature_count());
+            pipeline.insert_feature(
+                index,
+                Box::new(crate::UiWorldSpaceFeature::new(target, depth)),
+            );
+        }
         insert_overlay_feature_into(pipeline, overlay_target);
     }
 }

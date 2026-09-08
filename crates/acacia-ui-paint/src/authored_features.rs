@@ -27,8 +27,11 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry.register("acacia::ui_screen_camera", |_settings, _context| {
         Ok(Box::new(UiScreenCameraFeature))
     });
-    registry.register("acacia::ui_world_space", |_settings, _context| {
-        Ok(Box::new(UiWorldSpaceFeature))
+    registry.register("acacia::ui_world_space", |_settings, context| {
+        Ok(Box::new(UiWorldSpaceFeature::new(
+            "ldr",
+            context == RendererContext::Renderer3D,
+        )))
     });
 }
 

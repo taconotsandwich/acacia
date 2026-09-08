@@ -470,7 +470,7 @@ fn local_from_canvas_pixels(entry: &UiCanvasDrawEntry) -> Mat4 {
     ])
 }
 
-pub(super) fn world_canvas_matrix(
+pub(crate) fn world_canvas_matrix(
     entry: &UiCanvasDrawEntry,
     world: &World,
     view: &CurrentRenderView,

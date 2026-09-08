@@ -331,6 +331,7 @@ pub(super) enum CompositeTarget {
     },
     Depth {
         test: bool,
+        attached: bool,
     },
 }
 
@@ -406,8 +407,17 @@ pub(super) fn composite_ui_layer(
     };
     pass.set_pipeline(match attachment {
         CompositeTarget::Stencil { .. } => &pipeline_res.stencil.composite,
-        CompositeTarget::Depth { test: true } => &pipeline_res.layer.composite_depth,
-        CompositeTarget::Depth { test: false } => &pipeline_res.layer.composite_depth_always,
+        CompositeTarget::Depth {
+            attached: false, ..
+        } => &pipeline_res.layer.composite,
+        CompositeTarget::Depth {
+            test: true,
+            attached: true,
+        } => &pipeline_res.layer.composite_depth,
+        CompositeTarget::Depth {
+            test: false,
+            attached: true,
+        } => &pipeline_res.layer.composite_depth_always,
     });
     pass.set_bind_group(0, &bind_group, &[]);
     pass.draw(0..6, 0..1);

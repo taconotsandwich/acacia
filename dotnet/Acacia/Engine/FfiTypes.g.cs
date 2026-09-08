@@ -951,6 +951,20 @@ public enum UiActionKind : uint
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiTextRenderer
+{
+    public fixed byte FontId[16];
+    public float FontSize;
+    public FfiColor Color;
+    public int SortingOrder;
+    public byte Visible;
+    public float PixelsPerUnit;
+    public float MaxWidth;
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiVideoEvent

@@ -80,7 +80,7 @@ fn a_second_insert_leaves_the_pipeline_alone() {
 fn a_world_without_a_pipeline_still_accepts_the_overlay_call() {
     let mut world = World::new();
 
-    insert_ui_overlay_feature(&mut world, "ldr");
+    insert_ui_features(&mut world, "ldr");
 
     assert!(world.get_resource::<RenderPipeline>().is_none());
 }
@@ -164,4 +164,31 @@ fn the_current_view_crosses_as_the_ui_view_projection() {
         Mat4::from_scale(glam::Vec3::splat(2.0))
     );
     assert_eq!(view.camera_rotation, Quat::from_rotation_z(0.5));
+}
+
+#[test]
+fn default_2d_ui_pipeline_places_world_text_before_composite_without_scene_depth() {
+    let mut world = World::new();
+    world.insert_resource(pipeline_with(&["acacia::render2d", "acacia::composite"]));
+    insert_ui_features(&mut world, FRAME_TARGET_GRAPH_OUTPUT);
+    insert_ui_features(&mut world, FRAME_TARGET_GRAPH_OUTPUT);
+    let pipeline = world.resource::<RenderPipeline>();
+    assert_eq!(
+        feature_ids(&pipeline),
+        vec![
+            "acacia::render2d",
+            "acacia::ui_world_space",
+            "acacia::composite",
+            "acacia::ui_overlay"
+        ]
+    );
+    let info = pipeline.feature_info();
+    let world_ui = info
+        .iter()
+        .find(|feature| feature.id == "acacia::ui_world_space")
+        .unwrap();
+    assert_eq!(
+        world_ui.requires,
+        vec![acacia_render::feature::PipelineSlot::Color("ldr".into())]
+    );
 }

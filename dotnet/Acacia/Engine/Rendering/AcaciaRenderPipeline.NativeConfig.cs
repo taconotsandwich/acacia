@@ -106,6 +106,8 @@ public abstract partial class AcaciaRendererAsset {
 
     private IReadOnlyList<PipelineSlot> GetRequiredSlots(AcaciaRenderFeatureId featureId)
     {
+        if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UiWorldSpace)
+            return new[] { new PipelineSlot(PipelineSlotKind.Color, "ldr") };
         if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UiOverlay)
         {
             return new[]

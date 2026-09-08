@@ -218,3 +218,50 @@ fn drawing_one_window_keeps_the_order_the_entries_were_given_in() {
     assert_eq!(drawn(PRIMARY_WINDOW_ID), vec![1, 3, 5]);
     assert_eq!(drawn(second), vec![2, 4]);
 }
+
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn world_text_raster_density_tracks_dpi_and_camera_extent_without_changing_world_size() {
+    let mut world = World::new();
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    let entity = world.spawn();
+    world.add_component(entity, GlobalTransform2D::identity());
+    let mut entry = entry(PRIMARY_WINDOW_ID);
+    entry.world_placement = Some(entity);
+    entry.layout_size = [64.0; 2];
+    entry.world_size = [2.0; 2];
+    entry.pixels_per_unit = 32.0;
+    world.insert_resource(CurrentRenderView {
+        entity: Some(entity),
+        space: RenderViewSpace::World2D,
+        view_projection: Mat4::IDENTITY,
+        camera_rotation: glam::Quat::IDENTITY,
+        target_texture: None,
+    });
+    world.insert_resource(ScreenSize {
+        width: 64,
+        height: 64,
+    });
+    assert_eq!(crate::world_ui_raster_scale(&world, &entry), Some(1.0));
+    world.insert_resource(ScreenSize {
+        width: 128,
+        height: 128,
+    });
+    assert_eq!(crate::world_ui_raster_scale(&world, &entry), Some(2.0));
+    let mut providers = acacia_render::CameraViewportProviders::new();
+    providers.register_viewport_provider(|world, viewports| {
+        let camera = world.resource::<CurrentRenderView>().entity.unwrap();
+        viewports.insert(
+            camera,
+            acacia_render::CameraViewport {
+                x: 0.5,
+                y: 0.5,
+                width: 0.5,
+                height: 0.5,
+            },
+        );
+    });
+    world.insert_resource(providers);
+    assert_eq!(crate::world_ui_raster_scale(&world, &entry), Some(1.0));
+    assert_eq!(entry.world_size, [2.0; 2]);
+}

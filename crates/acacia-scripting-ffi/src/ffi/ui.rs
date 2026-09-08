@@ -35,3 +35,7 @@ mod tests;
 #[path = "ui/direct.rs"]
 mod direct;
 pub use direct::*;
+
+#[path = "ui/text_renderer.rs"]
+mod text_renderer;
+pub use text_renderer::*;

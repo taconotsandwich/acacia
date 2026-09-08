@@ -49,6 +49,7 @@ fn backdrop_reads_earlier_paint_and_preserves_own_content_and_later_siblings() {
             CanvasMode::World {
                 projection: glam::Mat4::IDENTITY,
                 depth_test: true,
+                depth_attachment: true,
             },
             true,
         ),

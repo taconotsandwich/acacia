@@ -1,6 +1,7 @@
 use acacia_gpu::{GpuDevice, GpuError};
 
 pub struct UiLayerPipelines {
+    pub composite: acacia_gpu::api::RenderPipeline,
     pub composite_depth: acacia_gpu::api::RenderPipeline,
     pub composite_depth_always: acacia_gpu::api::RenderPipeline,
     pub blur: acacia_gpu::api::RenderPipeline,
@@ -30,6 +31,7 @@ impl UiLayerPipelines {
             acacia_gpu::api::CompareFunction::Always,
         ));
         Ok(Self {
+            composite: pipeline("ui_composite", ("vs_main", "fs_main"), over, None)?,
             composite_depth: pipeline(
                 "ui_composite_depth",
                 ("vs_main", "fs_main"),

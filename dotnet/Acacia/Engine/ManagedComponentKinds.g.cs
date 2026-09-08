@@ -75,6 +75,7 @@ internal enum ManagedComponentKind : uint
     NavMeshAgent2D = 62,
     NavMeshSurface2D = 63,
     NavMeshObstacle2D = 64,
+    TextRenderer = 65,
 }
 
 internal enum NativeComponentCategory : uint
@@ -305,6 +306,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
         RegisterNativeKind<global::Acacia.Engine.Navigation2D.NavMeshObstacle2D>(ManagedComponentKind.NavMeshObstacle2D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+        RegisterNativeKind<global::Acacia.Engine.TextRenderer>(ManagedComponentKind.TextRenderer);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -549,6 +553,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
             ManagedComponentKind.NavMeshObstacle2D => new global::Acacia.Engine.Navigation2D.NavMeshObstacle2D(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+            ManagedComponentKind.TextRenderer => new global::Acacia.Engine.TextRenderer(entityRef),
 #endif
             _ => null,
         };

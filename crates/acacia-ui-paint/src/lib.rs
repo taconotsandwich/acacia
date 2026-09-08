@@ -56,9 +56,9 @@ pub use painter::UiPainter;
 pub use pipeline::UiPipelineRes;
 pub use renderer::{
     collect_ui_camera_viewports, current_ui_view_projection, ensure_ui_camera_viewports,
-    insert_ui_overlay_feature, install_authored_feature_constructors, is_ui_camera_target,
-    register_ui_camera_target_validator, UiCameraTargetValidator, UiCameraViewport,
-    UiViewProjection, UiViewSpace,
+    insert_ui_features, install_authored_feature_constructors, is_ui_camera_target,
+    register_ui_camera_target_validator, world_ui_raster_scale, UiCameraTargetValidator,
+    UiCameraViewport, UiViewProjection, UiViewSpace,
 };
 pub use upload::resolvers::{
     ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers,

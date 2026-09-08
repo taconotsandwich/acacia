@@ -37,6 +37,15 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
             font_assets.catalog_scanned = true;
         }
 
+        world.query_each::<&crate::TextRenderer, ()>(|renderer| {
+            if renderer.font != acacia_core::AssetId::NIL {
+                font_assets
+                    .handles
+                    .entry(renderer.font)
+                    .or_insert_with(|| server.load::<Font>(renderer.font));
+            }
+        });
+
         let mut loaded = Vec::new();
         let mut pending = false;
         for (id, handle) in font_assets.handles.iter() {
@@ -213,7 +222,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
 /// pen positions, and line heights are logical throughout and are never
 /// touched. Placement is written, not accumulated, so re-running this after a
 /// scale change replaces the previous scale's placement.
-fn populate_glyph_uvs(
+pub(super) fn populate_glyph_uvs(
     shaped: &mut ShapedText,
     font_system: &mut FontSystem,
     atlas: &mut GlyphAtlas,

@@ -241,7 +241,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "ParticleSystem3D" => "acacia-particles3d",
         "ParticleSystem2D" => "acacia-particles2d",
 
-        "UICanvas" => "acacia-ui",
+        "UICanvas" | "TextRenderer" => "acacia-ui",
         "GraphViewer" => "acacia-graph",
         // `Layers` (`acacia.core.Layers`) and `Disabled` (`acacia.core.Disabled`)
         // are the authoring components owned by the always-enabled core package

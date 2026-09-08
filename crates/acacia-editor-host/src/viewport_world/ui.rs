@@ -12,7 +12,7 @@ pub fn add_plugins(app: &mut App) {
 }
 
 pub fn add_pipeline_features(pipeline: &mut EditorViewportPipeline<'_>) {
-    pipeline.add_feature(Box::new(acacia_ui_paint::UiWorldSpaceFeature));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UiWorldSpaceFeature::default()));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiScreenCameraFeature));
 }
 

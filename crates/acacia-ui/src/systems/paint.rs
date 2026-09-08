@@ -71,6 +71,7 @@ use image_values::{
 };
 pub(super) use nine_slice::build_nine_slice;
 use nine_slice::resolve_lp;
+mod world_text;
 use outline::push_outline;
 use selection::push_selection_highlight;
 pub use system::ui_paint_system;

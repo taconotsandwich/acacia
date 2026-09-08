@@ -4,7 +4,7 @@ pub fn managed_component_category_exists(category: u32) -> bool {
 
 pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
     match category {
-        0 => kind <= 64,
+        0 => kind <= 65,
         1 => (43..=47).contains(&kind),
         2 => (3..=9).contains(&kind),
         3 => (48..=52).contains(&kind),
@@ -80,7 +80,7 @@ pub fn managed_component_first(
     if !managed_component_category_exists(category) {
         return None;
     }
-    (0..=64).find(|kind| {
+    (0..=65).find(|kind| {
         managed_component_kind_in_category(*kind, category)
             && managed_component_exists(world, entity, *kind) == Some(true)
     })
@@ -95,7 +95,7 @@ pub fn managed_component_count(
         return None;
     }
     Some(
-        (0..=64)
+        (0..=65)
             .filter(|kind| {
                 managed_component_kind_in_category(*kind, category)
                     && managed_component_exists(world, entity, *kind) == Some(true)
@@ -113,7 +113,7 @@ pub fn managed_component_at(
     if !managed_component_category_exists(category) {
         return None;
     }
-    (0..=64)
+    (0..=65)
         .filter(|kind| {
             managed_component_kind_in_category(*kind, category)
                 && managed_component_exists(world, entity, *kind) == Some(true)

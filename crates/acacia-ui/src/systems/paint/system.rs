@@ -208,6 +208,15 @@ pub fn ui_paint_system(world: &mut World) {
         }
     }
 
+    if let Some(list) = world_list.as_deref_mut() {
+        super::world_text::append_world_text(
+            world,
+            &mut overlay_builder,
+            list,
+            &mut next_view_index,
+        );
+    }
+
     let Some(mut gradient_ramps) = resources.borrow_mut::<UiGradientRamps>() else {
         return;
     };

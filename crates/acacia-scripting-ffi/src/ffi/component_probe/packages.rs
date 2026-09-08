@@ -16,6 +16,10 @@ pub(super) fn exists(
             feature = "acacia-ui",
             world.get_component::<acacia_ui::UICanvas>(entity).is_some()
         ),
+        65 => gated_component_exists!(
+            feature = "acacia-ui",
+            crate::ffi::ui::text_renderer_exists(world, entity)
+        ),
         _ => None,
     }
 }

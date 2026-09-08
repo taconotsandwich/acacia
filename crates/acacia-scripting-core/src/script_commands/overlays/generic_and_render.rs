@@ -5,7 +5,7 @@ use super::*;
 /// Record an arbitrary FFI value into the current script's read-through
 /// overlay. The `key` must be unique for the logical value, for example
 /// `"acacia.collider3d.box"`.
-pub fn overlay_record_value<T: Copy + 'static>(entity: Entity, key: &'static str, value: T) {
+pub fn overlay_record_value<T: Clone + 'static>(entity: Entity, key: &'static str, value: T) {
     TYPED_OVERLAY.with(|o| {
         o.borrow_mut().insert((entity, key), Box::new(value));
     });
@@ -20,10 +20,10 @@ pub fn overlay_record_bytes(entity: Entity, key: &'static str, bytes: Vec<u8>) {
 
 /// Return an arbitrary FFI value from the current script's read-through
 /// overlay, if it was recorded with exactly the type `T`.
-pub fn overlay_get_value<T: Copy + 'static>(entity: Entity, key: &'static str) -> Option<T> {
+pub fn overlay_get_value<T: Clone + 'static>(entity: Entity, key: &'static str) -> Option<T> {
     TYPED_OVERLAY.with(|o| {
         let map = o.borrow();
-        map.get(&(entity, key))?.downcast_ref::<T>().copied()
+        map.get(&(entity, key))?.downcast_ref::<T>().cloned()
     })
 }
 

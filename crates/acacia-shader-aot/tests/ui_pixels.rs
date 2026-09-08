@@ -21,6 +21,7 @@ fn production_elliptical_corners_match_hit_testing_on_every_canvas() {
         CanvasMode::World {
             projection: glam::Mat4::IDENTITY,
             depth_test: true,
+            depth_attachment: true,
         },
     ] {
         for isolated in [false, true] {
@@ -67,6 +68,7 @@ fn production_ui_effects_and_clips_match_on_camera_and_world_canvases() {
         CanvasMode::World {
             projection: glam::Mat4::IDENTITY,
             depth_test: true,
+            depth_attachment: true,
         },
     ] {
         let mut list = scene(&[
@@ -121,6 +123,7 @@ fn production_ui_layers_follow_viewports_and_world_projection_with_scene_depth()
             CanvasMode::World {
                 projection,
                 depth_test,
+                depth_attachment: true,
             },
         );
         assert_pixel(&pixels, [36, 36], [expected, 0, 0, 255], 2);
@@ -303,6 +306,7 @@ fn production_ui_blur_samples_before_ancestor_clipping_and_composites_inside_it(
         CanvasMode::World {
             projection: glam::Mat4::IDENTITY,
             depth_test: true,
+            depth_attachment: true,
         },
     ] {
         for shape in [
@@ -343,6 +347,7 @@ fn production_ui_oversized_bounds_keep_effects_and_shaped_clips() {
         CanvasMode::World {
             projection: glam::Mat4::IDENTITY,
             depth_test: true,
+            depth_attachment: true,
         },
     ] {
         let mut list = scene(&[

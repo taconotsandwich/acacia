@@ -19508,6 +19508,145 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_text_renderer_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_text_renderer_get_native(Entity entity, IntPtr out_data);
+
+    internal static StatusCode acacia_ui_text_renderer_get(Entity entity, IntPtr out_data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_text_renderer_get_native(entity, out_data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_text_renderer_get_native(entity, out_data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_ui_text_renderer_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_text_renderer_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_text_renderer_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_ui_text_renderer_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_text_renderer_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_text_renderer_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_ui_text_renderer_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_text_renderer_add")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_text_renderer_add_native(Entity entity, IntPtr data, IntPtr text, int text_len);
+
+    internal static StatusCode acacia_ui_text_renderer_add(Entity entity, IntPtr data, IntPtr text, int text_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_text_renderer_add_native(entity, data, text, text_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_text_renderer_add_native(entity, data, text, text_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_ui_text_renderer_add", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_text_renderer_remove")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_text_renderer_remove_native(Entity entity);
+
+    internal static StatusCode acacia_ui_text_renderer_remove(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_text_renderer_remove_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_text_renderer_remove_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_ui_text_renderer_remove", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Read UTF-8 text. Returns the required byte length; copies only when capacity is sufficient, or -1 on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_text_renderer_text_read")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_ui_text_renderer_text_read_native(Entity entity, IntPtr out_text, int out_capacity);
+
+    internal static int acacia_ui_text_renderer_text_read(Entity entity, IntPtr out_text, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_text_renderer_text_read_native(entity, out_text, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_text_renderer_text_read_native(entity, out_text, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_ui_text_renderer_text_read", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_text_renderer_text_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_text_renderer_text_set_native(Entity entity, IntPtr text, int text_len);
+
+    internal static StatusCode acacia_ui_text_renderer_text_set(Entity entity, IntPtr text, int text_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_text_renderer_text_set_native(entity, text, text_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_text_renderer_text_set_native(entity, text, text_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_ui_text_renderer_text_set", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return the stable id of the primary runtime window.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_primary_id")]
