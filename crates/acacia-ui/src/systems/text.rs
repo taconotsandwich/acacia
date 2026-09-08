@@ -211,6 +211,30 @@ pub fn ui_text_shaping_system(world: &mut World) {
             derived.atlas_key.clone_from(&derived.shape_key);
         }
     }
+    refresh_document_glyph_uvs(&mut store, &atlas);
+}
+
+/// Growth can relocate glyphs populated by an earlier node or canvas. Keep
+/// layout and shaping caches, but replace UVs and text geometry before paint.
+pub(super) fn refresh_document_glyph_uvs(store: &mut UiDocumentStore, atlas: &GlyphAtlas) {
+    for (_, state) in store.iter_mut() {
+        if state.atlas_placement_revision == atlas.placement_revision() {
+            continue;
+        }
+        for (&node, shaped) in &mut state.shaped_text {
+            refresh_glyph_uvs(shaped, atlas, state.atlas_scale);
+            state.nodes[node as usize].mark(DirtyFlags::PAINT_DIRTY);
+            state.geometry_cache.remove(node);
+        }
+        for (&(owner, _), derived) in state.generated.iter_mut() {
+            if let Some(shaped) = &mut derived.shaped {
+                refresh_glyph_uvs(shaped, atlas, state.atlas_scale);
+                state.nodes[owner as usize].mark(DirtyFlags::PAINT_DIRTY);
+                state.geometry_cache.remove(owner);
+            }
+        }
+        state.atlas_placement_revision = atlas.placement_revision();
+    }
 }
 
 /// Give every glyph of `shaped` an atlas region rasterized at `target_scale`
@@ -228,6 +252,16 @@ pub(super) fn populate_glyph_uvs(
     atlas: &mut GlyphAtlas,
     target_scale: f32,
 ) {
+    populate_glyph_atlas(shaped, font_system, atlas, target_scale);
+    refresh_glyph_uvs(shaped, atlas, target_scale);
+}
+
+pub(super) fn populate_glyph_atlas(
+    shaped: &ShapedText,
+    font_system: &mut FontSystem,
+    atlas: &mut GlyphAtlas,
+    target_scale: f32,
+) {
     for line in &shaped.lines {
         for glyph in &line.glyphs {
             let (key, cache_key) = glyph.raster_keys(target_scale);
@@ -236,7 +270,9 @@ pub(super) fn populate_glyph_uvs(
             }
         }
     }
+}
 
+pub(super) fn refresh_glyph_uvs(shaped: &mut ShapedText, atlas: &GlyphAtlas, target_scale: f32) {
     let atlas_width = atlas.width().max(1) as f32;
     let atlas_height = atlas.height().max(1) as f32;
     let logical_per_physical = 1.0 / target_scale.max(MIN_TARGET_SCALE);

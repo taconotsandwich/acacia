@@ -117,6 +117,7 @@ fn test_atlas(width: u32, height: u32) -> GlyphAtlas {
         packer: ShelfPacker::new(width, height),
         swash_cache: SwashCache::new(),
         dirty: false,
+        placement_revision: 0,
     }
 }
 
@@ -211,6 +212,56 @@ fn atlas_growth_drops_uncached_pixels() {
     atlas.try_grow().unwrap();
 
     assert!(!atlas.data().contains(&255));
+}
+
+#[test]
+fn atlas_insert_and_growth_preserve_transparent_gutters_and_glyph_metrics() {
+    fn assert_gutter(atlas: &GlyphAtlas, region: AtlasRegion) {
+        let x = u32::from(region.x);
+        let y = u32::from(region.y);
+        let right = x + u32::from(region.width);
+        let bottom = y + u32::from(region.height);
+        assert!(x > 0 && y > 0 && right < atlas.width() && bottom < atlas.height());
+        for row in y - 1..=bottom {
+            for column in x - 1..=right {
+                if row == y - 1 || row == bottom || column == x - 1 || column == right {
+                    assert_eq!(atlas.data()[(row * atlas.width() + column) as usize], 0);
+                }
+            }
+        }
+    }
+
+    let font_id = cosmic_text::fontdb::ID::dummy();
+    let key = upright(font_id, 77, 16.0, 1.0);
+    let (cache_key, _, _) = cosmic_text::CacheKey::new(
+        font_id,
+        77,
+        16.0,
+        (0.0, 0.0),
+        cosmic_text::fontdb::Weight::NORMAL,
+        cosmic_text::CacheKeyFlags::empty(),
+    );
+    let mut fonts = FontSystem::new();
+    let mut atlas = test_atlas(32, 32);
+    let original = atlas.get_or_insert(&mut fonts, key, cache_key).unwrap();
+    let pixels = read_region(&atlas, original);
+    assert_eq!(
+        pixels[0], 255,
+        "the fallback outline touches its bitmap edge"
+    );
+    assert_gutter(&atlas, original);
+    assert_eq!(atlas.placement_revision(), 0);
+
+    atlas.try_grow().unwrap();
+
+    let moved = *atlas.lookup(&key).unwrap();
+    assert_gutter(&atlas, moved);
+    assert_eq!(read_region(&atlas, moved), pixels);
+    assert_eq!(
+        (moved.width, moved.height, moved.left, moved.top),
+        (original.width, original.height, original.left, original.top)
+    );
+    assert_eq!(atlas.placement_revision(), 1);
 }
 
 #[cfg(feature = "embedded-font")]

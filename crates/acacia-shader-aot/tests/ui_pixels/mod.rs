@@ -11,6 +11,7 @@ use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::{UiDrawList, UiGpuBuffers, UiLayerEffect, UiLayerId, UiRectInstance};
 
 pub const SIZE: u32 = 64;
+mod atlas_growth;
 mod backdrop;
 mod canvas_scale;
 mod colors;

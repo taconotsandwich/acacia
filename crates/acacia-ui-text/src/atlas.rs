@@ -153,6 +153,7 @@ pub struct GlyphAtlas {
     packer: ShelfPacker,
     swash_cache: SwashCache,
     dirty: bool,
+    placement_revision: u64,
 }
 
 impl Resource for GlyphAtlas {}
@@ -170,6 +171,7 @@ impl GlyphAtlas {
             packer: ShelfPacker::new(width, height),
             swash_cache: SwashCache::new(),
             dirty: false,
+            placement_revision: 0,
         }
     }
 
@@ -219,8 +221,11 @@ impl GlyphAtlas {
             return Ok(region);
         }
 
-        let padded_w = glyph_w + PADDING;
-        let padded_h = glyph_h + PADDING;
+        // Linear sampling must see transparent pixels on every side, even for
+        // the first packed glyph. Otherwise moving to/from the texture border
+        // during growth changes edge coverage through clamp-to-edge sampling.
+        let padded_w = glyph_w + PADDING * 2;
+        let padded_h = glyph_h + PADDING * 2;
 
         let packed = match self.packer.pack(padded_w, padded_h) {
             Some(p) => p,
@@ -235,11 +240,13 @@ impl GlyphAtlas {
             }
         };
 
-        self.blit_glyph(&image.data, glyph_w, glyph_h, packed.x, packed.y);
+        let x = packed.x + PADDING;
+        let y = packed.y + PADDING;
+        self.blit_glyph(&image.data, glyph_w, glyph_h, x, y);
 
         let region = AtlasRegion {
-            x: packed.x as u16,
-            y: packed.y as u16,
+            x: x as u16,
+            y: y as u16,
             width: glyph_w as u16,
             height: glyph_h as u16,
             left: image.left,
@@ -334,8 +341,8 @@ impl GlyphAtlas {
                 new_cache.insert(key, region);
                 continue;
             }
-            let padded_w = region.width as u32 + PADDING;
-            let padded_h = region.height as u32 + PADDING;
+            let padded_w = region.width as u32 + PADDING * 2;
+            let padded_h = region.height as u32 + PADDING * 2;
             let packed = new_packer
                 .pack(padded_w, padded_h)
                 .ok_or(TextError::AtlasFull {
@@ -343,9 +350,11 @@ impl GlyphAtlas {
                     height: new_height,
                 })?;
 
+            let x = packed.x + PADDING;
+            let y = packed.y + PADDING;
             for row in 0..region.height as u32 {
                 let src_start = ((region.y as u32 + row) * old_width + region.x as u32) as usize;
-                let dst_start = ((packed.y + row) * new_width + packed.x) as usize;
+                let dst_start = ((y + row) * new_width + x) as usize;
                 let len = region.width as usize;
                 new_data[dst_start..dst_start + len]
                     .copy_from_slice(&self.data[src_start..src_start + len]);
@@ -354,8 +363,8 @@ impl GlyphAtlas {
             new_cache.insert(
                 key,
                 AtlasRegion {
-                    x: packed.x as u16,
-                    y: packed.y as u16,
+                    x: x as u16,
+                    y: y as u16,
                     width: region.width,
                     height: region.height,
                     left: region.left,
@@ -370,6 +379,7 @@ impl GlyphAtlas {
         self.data = new_data;
         self.cache = new_cache;
         self.packer = new_packer;
+        self.placement_revision = self.placement_revision.wrapping_add(1);
         self.dirty = true;
         Ok(())
     }
@@ -380,6 +390,11 @@ impl GlyphAtlas {
 
     pub fn height(&self) -> u32 {
         self.height
+    }
+
+    /// Changes whenever growth repacks regions or changes normalized UVs.
+    pub fn placement_revision(&self) -> u64 {
+        self.placement_revision
     }
 
     pub fn data(&self) -> &[u8] {

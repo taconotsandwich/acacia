@@ -22,6 +22,7 @@ pub fn ui_paint_system(world: &mut World) {
         world.insert_resource(UiGradientRamps::new());
     }
     let frame_context = ui_frame_context(world);
+    let prepared_world_text = super::world_text::prepare_world_text(world);
     let resources = world.resources();
     let mut overlay_list = resources.borrow_mut::<UiOverlayDrawList>();
     let mut camera_list = resources.borrow_mut::<UiScreenCameraDrawList>();
@@ -38,6 +39,9 @@ pub fn ui_paint_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
+    if let Some(atlas) = resources.borrow::<acacia_ui_text::GlyphAtlas>() {
+        super::super::text::refresh_document_glyph_uvs(&mut store, &atlas);
+    }
 
     let mut overlay_builder = DrawListBuilder::new();
     // Every canvas is drawn through a view of its own, built from the size it
@@ -210,7 +214,7 @@ pub fn ui_paint_system(world: &mut World) {
 
     if let Some(list) = world_list.as_deref_mut() {
         super::world_text::append_world_text(
-            world,
+            prepared_world_text,
             &mut overlay_builder,
             list,
             &mut next_view_index,

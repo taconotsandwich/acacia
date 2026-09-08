@@ -1,0 +1,175 @@
+use super::{render_configured, CanvasMode, SIZE};
+use acacia_app::Plugin;
+use acacia_ecs::{GlobalTransform2D, World};
+use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_ui::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
+use acacia_ui::systems::*;
+use acacia_ui::{TextRenderer, UiDocumentStore, UiPlugin};
+use acacia_ui_paint::UiDrawList;
+use acacia_ui_text::GlyphAtlas;
+use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+
+fn draw(gpu: &GpuDevice, growth_frames: usize) -> Vec<u8> {
+    render_configured(
+        gpu,
+        UiDrawList::new(),
+        TextureFormat::Rgba8Unorm,
+        CanvasMode::World {
+            projection: glam::Mat4::IDENTITY,
+            depth_test: false,
+            depth_attachment: false,
+        },
+        |world| {
+            let mut app = acacia_app::App::new();
+            app.world = std::mem::replace(world, World::new());
+            UiPlugin.build(&mut app);
+            app.world.insert_resource(WindowState {
+                width: SIZE,
+                height: SIZE,
+                scale_factor: 1.0,
+                ..Default::default()
+            });
+            let canvas = app.world.spawn();
+            app.world
+                .add_component(canvas, GlobalTransform2D::identity());
+            let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+            let compiled = acacia_ui_compiler::compile_ui_document(
+                "atlas-growth.html",
+                r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#panel, #label { display: flex; position: absolute; top: 4px;
+         width: 28px; height: 28px; color: rgb(255, 0, 0); font-size: 18px; }
+#panel { left: 4px; }
+#label { left: 32px; }
+#panel::before { content: "Hi"; }
+</style></head><body><div id="panel"><div></div></div><div id="label">Ag</div></body></html>"#,
+                &manifest,
+            )
+            .unwrap();
+            let state = build_canvas_state_from_doc(
+                &compiled,
+                None,
+                UICanvasBuildConfig {
+                    mode: RenderMode::WorldSpace,
+                    scale_mode: CanvasScaleMode::ConstantPixelSize,
+                    target_window: PRIMARY_WINDOW_ID,
+                    sort_order: 0,
+                    target_camera: None,
+                    world_placement: Some(canvas),
+                    reference_resolution: [SIZE as f32; 2],
+                    screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+                    match_width_or_height: 0.5,
+                    pixels_per_unit: 32.0,
+                    world_size: [2.0; 2],
+                    depth_test: false,
+                    face_camera: false,
+                },
+            );
+            app.world
+                .resource_mut::<UiDocumentStore>()
+                .insert(canvas, state);
+            let label = app.world.spawn();
+            app.world
+                .add_component(label, GlobalTransform2D::identity());
+            app.world.add_component(
+                label,
+                TextRenderer {
+                    text: "42".into(),
+                    font_size: 24.0,
+                    pixels_per_unit: 32.0,
+                    color: [0.0, 1.0, 0.0, 1.0],
+                    sorting_order: 1,
+                    ..Default::default()
+                },
+            );
+            ui_frame_context_system(&mut app.world);
+            ui_style_resolution_system(&mut app.world);
+            ui_layout_system(&mut app.world);
+            ui_text_shaping_system(&mut app.world);
+            ui_paint_system(&mut app.world);
+            assert_eq!(
+                app.world
+                    .resource::<UiDrawList>()
+                    .text_instances
+                    .iter()
+                    .filter(|glyph| glyph.color[0] > 0.5)
+                    .count(),
+                4,
+                "both the generated prefix and authored DOM label must paint"
+            );
+            let initial_width = app.world.resource::<GlyphAtlas>().width();
+
+            if growth_frames > 0 {
+                let growth = app.world.spawn();
+                app.world
+                    .add_component(growth, GlobalTransform2D::identity());
+                app.world.add_component(
+                    growth,
+                    TextRenderer {
+                        text: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".into(),
+                        font_size: 384.0,
+                        pixels_per_unit: 32.0,
+                        color: [0.0; 4],
+                        ..Default::default()
+                    },
+                );
+                for _ in 0..growth_frames {
+                    ui_text_shaping_system(&mut app.world);
+                    ui_paint_system(&mut app.world);
+                }
+                assert!(
+                    app.world.resource::<GlyphAtlas>().width() > initial_width,
+                    "world labels must force atlas growth after DOM geometry was cached"
+                );
+            }
+            *world = app.world;
+        },
+    )
+}
+
+#[test]
+fn atlas_growth_preserves_dom_generated_and_world_text_pixels_on_current_and_cached_frames() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let baseline = draw(&gpu, 0);
+    assert!(
+        baseline
+            .chunks_exact(4)
+            .filter(|pixel| pixel[0] > 100)
+            .count()
+            > 30,
+        "the DOM and generated text must paint visible red pixels"
+    );
+    assert!(
+        baseline
+            .chunks_exact(4)
+            .filter(|pixel| pixel[1] > 100)
+            .count()
+            > 30,
+        "the world label must paint visible green pixels"
+    );
+    for frames in [1, 2] {
+        let actual = draw(&gpu, frames);
+        let changed: Vec<_> = baseline
+            .chunks_exact(4)
+            .zip(actual.chunks_exact(4))
+            .enumerate()
+            .filter(|(_, (before, after))| {
+                before.iter().zip(*after).any(|(a, b)| a.abs_diff(*b) > 1)
+            })
+            .map(|(index, (before, after))| {
+                (index % SIZE as usize, index / SIZE as usize, before, after)
+            })
+            .collect();
+        assert!(
+            baseline
+                .iter()
+                .zip(&actual)
+                .all(|(before, after)| before.abs_diff(*after) <= 1),
+            "atlas repacking changed {} pixels on frame {frames}: {:?}",
+            changed.len(),
+            &changed[..changed.len().min(16)]
+        );
+    }
+}

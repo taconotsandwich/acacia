@@ -191,6 +191,8 @@ pub struct MountedUiInstance {
     /// target window that changes scale re-resolves placement and repaints.
     /// Authored layout is logical and is not affected.
     pub atlas_scale: f32,
+    /// Atlas placement revision used by stored glyph UVs and text geometry.
+    pub atlas_placement_revision: u64,
     /// Measure-time shaping cache keyed by DOM node, width bucket, and the
     /// text/font inputs that affect shaping.
     pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
@@ -342,6 +344,7 @@ impl MountedUiInstance {
             shaped_text_keys: HashMap::new(),
             shaped_text_atlas_keys: HashMap::new(),
             atlas_scale: 1.0,
+            atlas_placement_revision: 0,
             measure_cache: HashMap::new(),
             inline_layout: InlineLayoutState::default(),
             inline_stylesheet_count: seed.stylesheets.len(),

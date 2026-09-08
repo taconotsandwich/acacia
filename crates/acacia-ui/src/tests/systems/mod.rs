@@ -56,6 +56,7 @@ include!("visual_order.rs");
 include!("inline_layout.rs");
 include!("inline_intrinsic.rs");
 include!("text_scale.rs");
+include!("text_atlas_growth.rs");
 include!("white_space.rs");
 include!("letter_spacing.rs");
 include!("word_spacing.rs");
