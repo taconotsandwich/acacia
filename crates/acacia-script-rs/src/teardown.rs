@@ -40,7 +40,7 @@ use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_teardown::with_script_entity_retiring;
 
-use crate::invoke::{invoke_callback, DeferredScope, FrameTiming};
+use crate::invoke::{invoke_callback, FrameTiming};
 use crate::lifecycle::{states_mut, NativeScriptStates};
 use crate::mask::Callback;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
@@ -98,9 +98,8 @@ pub fn run_native_despawn_teardown(
             // expiry, or a direct destroy): open our own, fire, close it, then
             // flush. The flush may despawn further entities and re-enter this
             // observer, so it must run in a clean, non-deferred context.
-            // SAFETY: `world` remains live and exclusive through teardown.
-            let scope = unsafe { DeferredScope::enter_raw(world as *mut World) };
-            fire_native_entity_teardown(world, registry, entity);
+            let mut scope = script_commands::DeferredWorldScope::enter(world);
+            fire_native_entity_teardown(scope.world(), registry, entity);
             scope.commit();
             script_commands::flush_core_commands(world);
         }

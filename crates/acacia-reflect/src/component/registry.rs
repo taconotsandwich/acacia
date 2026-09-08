@@ -111,6 +111,28 @@ impl ComponentRegistry {
         id
     }
 
+    pub fn register_typed_by_id<T: Clone + Send + Sync + 'static>(
+        &mut self,
+        id: ComponentTypeId,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        assert!(
+            id.is_dynamic(),
+            "typed dynamic registration requires a dynamic id"
+        );
+        assert!(
+            !self.by_type.contains_key(&id),
+            "component type '{name}' (id={}) is already registered",
+            id.0
+        );
+        let mut info = ComponentInfo::of_clone::<T>(name);
+        info.type_id = id;
+        let index = self.infos.len();
+        self.infos.push(info);
+        self.by_type.insert(id, index);
+        id
+    }
+
     /// Look up `ComponentInfo` by id.
     pub fn get(&self, id: ComponentTypeId) -> Option<&ComponentInfo> {
         let &index = self.by_type.get(&id)?;

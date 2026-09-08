@@ -20,7 +20,7 @@
 //!   assigns it onto `self`, leaving non-`#[field]` members at their `Default`.
 //!
 //! [`field_deserialize_thunk`] is the always-present `extern "C"` thunk the
-//! derive registers into a script's [`ScriptRecord`](crate::abi::ScriptRecord):
+//! derive registers into a script's [`ScriptRecord`](crate::registry::records::ScriptRecord):
 //! it parses the payload, runs the type's [`DeserializeFields`] impl, and maps
 //! the outcome onto a [`DeserializeStatus`].
 //!
@@ -39,7 +39,7 @@ use alloc::borrow::ToOwned;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
-use core::ffi::c_void;
+use core::any::Any;
 
 use acacia_core::{Asset, AssetRef};
 use acacia_scripting_core::field_tlv::AuthoredValue;
@@ -50,8 +50,8 @@ use uuid::Uuid;
 // `__private` without a direct scripting-core path in generated code.
 pub use acacia_scripting_core::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
 
-use crate::abi::{DeserializeStatus, FieldKind};
 use crate::reference::NodeRef;
+use crate::registry::records::{DeserializeStatus, FieldKind};
 
 /// A Rust type that can be read from an authored script-field table and declares
 /// its [`FieldKind`].
@@ -81,8 +81,8 @@ pub trait FieldValue: Sized {
     const ASSET_TYPE: Option<&'static str> = None;
 
     /// Whether this field holds a `Vec` of [`Self::KIND`] rather than a single
-    /// value. The derive stamps it into the manifest as
-    /// [`FIELD_FLAG_LIST`](crate::abi::FIELD_FLAG_LIST).
+    /// value. The derive stamps it into the record's
+    /// [`FieldMeta::list`](crate::registry::records::FieldMeta::list).
     const IS_LIST: bool = false;
 
     /// Read this type's value for `key`, or `None` if the field was not authored
@@ -373,38 +373,17 @@ fn status_for(error: &AuthoredFieldError) -> DeserializeStatus {
     }
 }
 
-/// The always-present authored-field deserialize thunk, monomorphized per script
-/// type. Registered into the script's [`ScriptRecord`](crate::abi::ScriptRecord)
-/// by the derive; the attach router calls it on a freshly-constructed instance
-/// before the instance enters its blob column.
-///
-/// # Safety
-///
-/// `instance` must point to a live, initialized `T` (the router default-
-/// constructs it first). When `payload_len > 0`, `payload` must point to
-/// `payload_len` readable bytes. The payload must contain an explicit field-TLV
-/// V1 header, including when the authored table has no entries.
-pub unsafe extern "C" fn field_deserialize_thunk<T: DeserializeFields>(
-    instance: *mut c_void,
-    payload: *const u8,
-    payload_len: usize,
+pub fn field_deserialize_thunk<T: DeserializeFields + 'static>(
+    instance: &mut dyn Any,
+    payload: &[u8],
 ) -> DeserializeStatus {
-    let bytes: &[u8] = if payload_len == 0 || payload.is_null() {
-        &[]
-    } else {
-        // SAFETY: the caller guarantees `payload` is valid for `payload_len`
-        // bytes (the ABI contract); the borrow does not outlive this call.
-        unsafe { core::slice::from_raw_parts(payload, payload_len) }
+    let Some(instance) = instance.downcast_mut::<T>() else {
+        return DeserializeStatus::INSTANCE_TYPE_MISMATCH;
     };
-
-    let fields = match AuthoredScriptFields::parse(bytes) {
+    let fields = match AuthoredScriptFields::parse(payload) {
         Ok(fields) => fields,
         Err(error) => return status_for(&error),
     };
-
-    // SAFETY: `instance` is a live, initialized `T` per the ABI contract, and
-    // the router holds it uniquely for the duration of this call.
-    let instance = unsafe { &mut *instance.cast::<T>() };
     match instance.acacia_deserialize_fields(&fields) {
         Ok(()) => DeserializeStatus::OK,
         Err(error) => status_for(&error),

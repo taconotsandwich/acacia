@@ -24,14 +24,16 @@ fn required_paths(step: &Step) -> Vec<&str> {
 fn capability_environment(step: &Step) -> BTreeSet<&str> {
     step.env
         .iter()
-        .filter_map(|(key, value)| (key.starts_with("ACACIA_REQUIRE_") && *value == "1").then_some(*key))
+        .filter_map(|(key, value)| {
+            (key.starts_with("ACACIA_REQUIRE_") && *value == "1").then_some(*key)
+        })
         .collect()
 }
 
 #[test]
 fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
     let steps = acceptance_steps();
-    assert_eq!(steps.len(), 18);
+    assert_eq!(steps.len(), 17);
 
     let expected_fixtures = BTreeMap::from([
         ("import.fixture-worker", IMPORT_FIXTURE_WORKER),
@@ -41,10 +43,6 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
             ACCEPTANCE_EDITOR_UI_DRIVER,
         ),
         ("acceptance.fixture-test-worker", ACCEPTANCE_TEST_WORKER),
-        (
-            "acceptance.fixture-native-script-probe",
-            ACCEPTANCE_NATIVE_SCRIPT_PROBE,
-        ),
         ("acceptance.fixture-wasm-bindgen", ACCEPTANCE_WASM_BINDGEN),
     ]);
     for (fixture_id, path) in expected_fixtures {
@@ -166,26 +164,27 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
             step.args,
             vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"]
         );
-        assert_eq!(
-            step.kind,
-            StepKind::HostRequired(HostPlatform::UnixDesktop)
-        );
+        assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
         let EvidencePolicy::AcceptanceArtifact(artifact) = &step.evidence_policy else {
             unreachable!();
         };
-        assert!(paths.insert(artifact.path), "duplicate path {}", artifact.path);
+        assert!(
+            paths.insert(artifact.path),
+            "duplicate path {}",
+            artifact.path
+        );
         assert_eq!(step.evidence_artifacts.len(), 1);
         assert_eq!(step.evidence_artifacts[0].path, artifact.path);
-        assert!(step.workspace_env.contains(&(
-            "ACACIA_ACCEPTANCE_EVIDENCE",
-            artifact.path
-        )));
+        assert!(step
+            .workspace_env
+            .contains(&("ACACIA_ACCEPTANCE_EVIDENCE", artifact.path)));
         assert!(step
             .env
             .contains(&("ACACIA_ACCEPTANCE_AUTOMATION", "automated")));
-        assert!(step
-            .env
-            .contains(&("ACACIA_ACCEPTANCE_ENVIRONMENT", artifact.partition.environment())));
+        assert!(step.env.contains(&(
+            "ACACIA_ACCEPTANCE_ENVIRONMENT",
+            artifact.partition.environment()
+        )));
         assert!(
             step.configuration_error().is_none(),
             "{}: {:?}",
@@ -275,7 +274,6 @@ fn acceptance_partitions_bind_only_the_artifacts_and_capabilities_they_consume()
                 ACCEPTANCE_ACACIA_CLI,
                 IMPORT_FIXTURE_WORKER,
                 ACCEPTANCE_TEST_WORKER,
-                ACCEPTANCE_NATIVE_SCRIPT_PROBE,
             ],
             BTreeSet::from([
                 "ACACIA_REQUIRE_BARE_TOOLCHAIN",

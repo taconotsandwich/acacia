@@ -37,10 +37,10 @@ use acacia_ecs::{
 use acacia_scripting_core::time::TimeResource;
 
 use crate::__private::{access_list, access_name, EMPTY_ACCESS};
-use crate::abi::{AccessList, AccessName, ScriptRecord};
 use crate::access::{resolve_script_access, ResourceAccessRegistry};
 use crate::attach::attach_pending_native_scripts;
 use crate::install_declared_script_nodes;
+use crate::registry::records::{AccessList, AccessName, ScriptRecord};
 use crate::registry::NativeScriptRegistry;
 use crate::runners::{run_native_fixed_update, run_native_late_update, run_native_update};
 use crate::schedule::{
@@ -120,7 +120,7 @@ pub(super) const E: AccessList = EMPTY_ACCESS;
 macro_rules! eq_record {
     ($ty:ty, $name:expr, $cr:expr, $cw:expr, $rr:expr, $rw:expr) => {{
         use crate::__private::*;
-        let slots: [crate::abi::OptCallbackThunk; 11] = [
+        let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_enable_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).start_slot(),
@@ -340,20 +340,15 @@ pub(super) fn snapshot(world: &World) -> Snapshot {
 
 /// Every live instance of script column `cid` as `(entity index, cloned state)`,
 /// ascending by index - for comparing script-struct state across the two modes.
-///
-/// # Safety
-///
-/// `cid` must be `T`'s script column in `world`, and every entity carrying it
-/// must hold a live `T`.
-pub(super) unsafe fn scripts<T: Clone>(world: &World, cid: ComponentTypeId) -> Vec<(u32, T)> {
+pub(super) fn scripts<T: Clone + 'static>(world: &World, cid: ComponentTypeId) -> Vec<(u32, T)> {
     let mut entities: Vec<Entity> = world.all_entities().collect();
     entities.sort_by_key(|e| e.index());
     let mut out = Vec::new();
     for e in entities {
-        if let Some(ptr) = world.get_component_ptr_by_id(e, cid) {
-            // SAFETY: `cid`'s column stores `T` (caller's contract); `ptr`
-            // addresses a live instance.
-            out.push((e.index(), unsafe { (*ptr.cast::<T>()).clone() }));
+        if let Some(value) =
+            crate::access::read_component::<T>(acacia_ecs::WorldAccess::from_shared(world), e, cid)
+        {
+            out.push((e.index(), value.clone()));
         }
     }
     out

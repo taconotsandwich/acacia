@@ -11,14 +11,14 @@ use core::mem::{align_of, size_of};
 use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
-use crate::abi::{
+use crate::registry::records::{
     AccessName, LayoutClaim, ScriptRecord, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ,
     CLAIM_AXIS_RESOURCE_READ,
 };
 
-/// [`record_ev`] plus a layout-claims span (the derive emits claims the same
+/// [`record_ev`] plus a layout-claim list (the derive emits claims the same
 /// way: names that also appear on the matching declared-access axis).
-fn record_claims<T: Default + Clone>(
+fn record_claims<T: Default + Clone + Send + Sync + 'static>(
     name: &'static str,
     cw: &[AccessName],
     rr: &[AccessName],
@@ -26,15 +26,14 @@ fn record_claims<T: Default + Clone>(
     claims: &[LayoutClaim],
 ) -> ScriptRecord {
     ScriptRecord {
-        layout_claims: claims.as_ptr(),
-        layout_claim_count: claims.len(),
+        layout_claims: Vec::leak(claims.to_vec()),
         ..record_ev::<T>(name, &[], cw, rr, &[], er)
     }
 }
 
 fn claim(name: &'static str, axis: usize, size: usize, align: usize) -> LayoutClaim {
     LayoutClaim {
-        name: an(name),
+        name,
         axis,
         size,
         align,
@@ -43,9 +42,9 @@ fn claim(name: &'static str, axis: usize, size: usize, align: usize) -> LayoutCl
 
 #[test]
 fn matching_layout_claims_resolve_cleanly() {
-    let cw = [an("Health")];
-    let rr = [an("TimeRes")];
-    let er = [an("Bumped")];
+    let cw = ["Health"];
+    let rr = ["TimeRes"];
+    let er = ["Bumped"];
     let claims = [
         claim(
             "Health",
@@ -83,7 +82,7 @@ fn matching_layout_claims_resolve_cleanly() {
 
 #[test]
 fn a_component_layout_claim_mismatch_is_a_hard_error() {
-    let cw = [an("Health")];
+    let cw = ["Health"];
     let claims = [claim("Health", CLAIM_AXIS_COMPONENT_WRITE, 64, 16)];
     let records = [record_claims::<Alpha>(
         "test_game::Alpha",
@@ -120,7 +119,7 @@ fn a_component_layout_claim_mismatch_is_a_hard_error() {
 
 #[test]
 fn a_resource_layout_claim_mismatch_is_a_hard_error() {
-    let rr = [an("TimeRes")];
+    let rr = ["TimeRes"];
     let claims = [claim("TimeRes", CLAIM_AXIS_RESOURCE_READ, 24, 8)];
     let records = [record_claims::<Alpha>(
         "test_game::Alpha",
@@ -148,7 +147,7 @@ fn a_resource_layout_claim_mismatch_is_a_hard_error() {
 
 #[test]
 fn an_event_layout_claim_mismatch_is_a_hard_error() {
-    let er = [an("Bumped")];
+    let er = ["Bumped"];
     let claims = [claim("Bumped", CLAIM_AXIS_EVENT_READ, 8, 8)];
     let records = [record_claims::<Alpha>(
         "test_game::Alpha",

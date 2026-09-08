@@ -64,6 +64,7 @@ pub use acacia_derive::Component;
 pub use archetype::{ArchetypeTable, Archetypes};
 pub use borrow::{Borrow, BorrowMut};
 pub use change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentChange};
+pub use column::{ComponentSlot, ComponentSlotMut, SplitBorrow};
 pub use command::{Bundle, Command, CommandQueue, Commands};
 pub use component::Component;
 pub use disable::{Active, Disabled, DisabledByParent};
@@ -90,4 +91,4 @@ pub use transform2d::{Affine2D, GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 pub use transform3d::{GlobalTransform3D, LocalTransform3D};
 pub use world::World;
-pub use world_access::WorldAccess;
+pub use world_access::{ComponentRow, ComponentRowMut, WorldAccess};

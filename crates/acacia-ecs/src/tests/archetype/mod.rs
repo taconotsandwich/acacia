@@ -1,11 +1,12 @@
 use acacia_core::__private::collections::HashMap;
 use alloc::vec::Vec;
+use core::alloc::Layout;
 
 use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
 use super::{ArchetypeTable, Archetypes};
 use crate::change_detection::RowChange;
-use crate::column::{ColumnRegistration, TypedColumn, TypedSource};
+use crate::column::{ByteSource, ColumnRegistration, TypedColumn, TypedSource};
 
 fn test_info<T: Send + Sync + 'static>(
     _name: &'static str,
@@ -349,4 +350,210 @@ fn push_row_wrong_component_count() {
 
     let mut source = TypedSource::new(u32_val);
     table.push_row(entity, &mut [&mut source], &unchanged(&[u32_tid]));
+}
+
+// --- scoped column slots ---
+
+fn u32_f32_table(rows: &[(u32, f32)]) -> (ComponentTypeId, ComponentTypeId, ArchetypeTable) {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+    let (f32_tid, f32_info) = test_info::<f32>("f32");
+    let registrations = HashMap::from([(u32_tid, u32_info), (f32_tid, f32_info)]);
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid, f32_tid], &registrations);
+    for (index, (int, float)) in rows.iter().copied().enumerate() {
+        let mut int = TypedSource::new(int);
+        let mut float = TypedSource::new(float);
+        table.push_row(
+            Entity::new(index as u32, 1),
+            &mut [&mut int, &mut float],
+            &unchanged(&[u32_tid, f32_tid]),
+        );
+    }
+    (u32_tid, f32_tid, table)
+}
+
+#[test]
+fn scoped_slot_projects_typed_row_and_returns_closure_result() {
+    let (u32_tid, _, table) = u32_f32_table(&[(10, 0.5), (20, 1.5)]);
+
+    let doubled = table.with_column_slot_mut(u32_tid, 1, |mut slot| {
+        assert!(
+            slot.bytes_mut().is_none(),
+            "typed rows never project as bytes"
+        );
+        let value = slot.typed_mut::<u32>().expect("u32 row");
+        *value *= 2;
+        *value
+    });
+
+    assert_eq!(doubled, Some(40));
+    assert_eq!(table.typed_slice::<u32>().expect("u32 column")[1], 40);
+}
+
+#[test]
+fn scoped_slot_address_matches_the_row_address() {
+    let (u32_tid, _, table) = u32_f32_table(&[(10, 0.5), (20, 1.5)]);
+
+    let shared_path = table.column_ptr_at(u32_tid, 1).expect("u32 column");
+    let scoped = table
+        .with_column_slot_mut(u32_tid, 1, |mut slot| slot.as_mut_ptr())
+        .expect("u32 column");
+
+    assert_eq!(scoped.cast_const(), shared_path);
+}
+
+#[test]
+fn scoped_slot_projects_byte_rows() {
+    let type_id = ComponentTypeId::next_dynamic();
+    let registrations = HashMap::from([(
+        type_id,
+        ColumnRegistration::raw(type_id, Layout::new::<u32>(), None, None),
+    )]);
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[type_id], &registrations);
+    let bytes = 7u32.to_ne_bytes();
+    let mut source = ByteSource::new(type_id, &bytes);
+    table.push_row(
+        Entity::new(0, 1),
+        &mut [&mut source],
+        &unchanged(&[type_id]),
+    );
+
+    let previous = table.with_column_slot_mut(type_id, 0, |mut slot| {
+        assert!(
+            slot.typed_mut::<u32>().is_none(),
+            "byte rows never project as a typed value"
+        );
+        let row = slot.bytes_mut().expect("byte row");
+        let previous = u32::from_ne_bytes(row[..4].try_into().expect("u32 row"));
+        row.copy_from_slice(&9u32.to_ne_bytes());
+        previous
+    });
+
+    assert_eq!(previous, Some(7));
+    let row = table.byte_slice_by_id(type_id, 0).expect("byte row");
+    assert_eq!(u32::from_ne_bytes(row[..4].try_into().expect("u32 row")), 9);
+}
+
+#[test]
+fn scoped_slot_missing_column_is_none() {
+    let (_, _, table) = u32_f32_table(&[(10, 0.5)]);
+
+    let result: Option<()> = table.with_column_slot_mut(ComponentTypeId::of::<u64>(), 0, |_slot| {
+        unreachable!("the closure must not run without a column")
+    });
+
+    assert_eq!(result, None);
+}
+
+#[test]
+#[should_panic(expected = "acacia_ecs::column::OwnedColumn is already borrowed")]
+fn nested_exclusive_borrow_inside_scoped_slot_panics() {
+    let (u32_tid, _, table) = u32_f32_table(&[(10, 0.5)]);
+
+    table.with_column_slot_mut(u32_tid, 0, |_slot| {
+        let _ = table.get_owned_column_mut(u32_tid);
+    });
+}
+
+#[test]
+#[should_panic(expected = "acacia_ecs::column::OwnedColumn is already exclusively borrowed")]
+fn nested_shared_borrow_inside_scoped_slot_panics() {
+    let (u32_tid, _, table) = u32_f32_table(&[(10, 0.5)]);
+
+    table.with_column_slot_mut(u32_tid, 0, |_slot| {
+        drop(table.typed_slice::<u32>());
+    });
+}
+
+#[test]
+fn disjoint_column_borrows_inside_scoped_slot() {
+    let (u32_tid, f32_tid, table) = u32_f32_table(&[(10, 0.5)]);
+
+    let result = table.with_column_slot_mut(u32_tid, 0, |mut slot| {
+        let int = slot.typed_mut::<u32>().expect("u32 row");
+        *int += 1;
+        {
+            let mut floats = table.borrow_typed_slice_mut::<f32>().expect("f32 column");
+            floats[0] += 1.0;
+        }
+        let float = table
+            .with_column_slot_mut(f32_tid, 0, |mut slot| {
+                let float = slot.typed_mut::<f32>().expect("f32 row");
+                *float += 1.0;
+                *float
+            })
+            .expect("f32 column");
+        (*int, float)
+    });
+
+    assert_eq!(result, Some((11, 2.5)));
+    assert_eq!(table.typed_slice::<u32>().expect("u32 column")[0], 11);
+    assert_eq!(table.typed_slice::<f32>().expect("f32 column")[0], 2.5);
+}
+
+#[test]
+#[should_panic(expected = "column index 1 out of bounds")]
+fn scoped_slot_out_of_bounds_row_panics() {
+    let (u32_tid, _, table) = u32_f32_table(&[(10, 0.5)]);
+
+    table.with_column_slot_mut(u32_tid, 1, |_slot| ());
+}
+
+// --- scoped column sets ---
+
+#[test]
+fn column_set_holds_a_write_beside_a_read_and_matches_the_pointer_path() {
+    let (u32_tid, f32_tid, table) = u32_f32_table(&[(10, 0.5), (20, 1.5)]);
+    let set = crate::column::ColumnSet::declared([u32_tid], [f32_tid]);
+    let pointer_path = table.column_ptr_at(f32_tid, 1).expect("f32 column");
+
+    let result = table.with_column_set(&set, 1, |mut view| {
+        let float = view.read(f32_tid).expect("f32 slot");
+        assert!(float.bytes().is_none(), "typed rows never project as bytes");
+        assert!(
+            float.typed::<u32>().is_none(),
+            "a slot projects only its own type"
+        );
+        assert_eq!(float.as_ptr(), pointer_path);
+        let float = float.typed::<f32>().expect("f32 row");
+        let int = view
+            .write(u32_tid)
+            .expect("u32 slot")
+            .typed_mut::<u32>()
+            .expect("u32 row");
+        *int += *float as u32;
+        *int
+    });
+
+    assert_eq!(result, Some(21));
+    assert_eq!(table.typed_slice::<u32>().expect("u32 column")[1], 21);
+}
+
+#[test]
+fn column_set_projects_byte_rows_through_a_shared_slot() {
+    let type_id = ComponentTypeId::next_dynamic();
+    let registrations = HashMap::from([(
+        type_id,
+        ColumnRegistration::raw(type_id, Layout::new::<u32>(), None, None),
+    )]);
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[type_id], &registrations);
+    let bytes = 7u32.to_ne_bytes();
+    let mut source = ByteSource::new(type_id, &bytes);
+    table.push_row(
+        Entity::new(0, 1),
+        &mut [&mut source],
+        &unchanged(&[type_id]),
+    );
+    let set = crate::column::ColumnSet::declared([], [type_id]);
+
+    let value = table.with_column_set(&set, 0, |view| {
+        let slot = view.read(type_id).expect("byte slot");
+        assert!(
+            slot.typed::<u32>().is_none(),
+            "byte rows never project as a typed value"
+        );
+        let row = slot.bytes().expect("byte row");
+        u32::from_ne_bytes(row[..4].try_into().expect("u32 row"))
+    });
+
+    assert_eq!(value, Some(7));
 }

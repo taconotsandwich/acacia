@@ -205,8 +205,8 @@ fn editor_application_is_the_sole_lifecycle_root() {
         "the application aggregate must retain its lifecycle-owned state"
     );
     assert!(
-        application.contains(".install_play_backend(RuntimePlayBackend::new())"),
-        "the session must uniquely own the visible runtime backend"
+        application.contains(".install_play_backend(PlayChild::new())"),
+        "the session must uniquely own the play child that serves the visible runtime"
     );
     assert!(
         application.contains(
@@ -216,7 +216,7 @@ fn editor_application_is_the_sole_lifecycle_root() {
     );
     assert!(
         !application.contains("Rc::new(RefCell::new(PlaySessionState::Stopped))")
-            && !application.contains("Rc<RefCell<RuntimePlayBackend>>")
+            && !application.contains("Rc<RefCell<PlayChild>>")
             && !application.contains("Rc<RefCell<EditorApplication>>"),
         "the shell must not create a second play authority"
     );

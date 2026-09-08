@@ -6,9 +6,6 @@ pub(in crate::scenario) const RESULT_SCHEMA: &str = "acacia-native-script-scenar
 pub(in crate::scenario) const RESULT_VERSION: u32 = 1;
 pub(in crate::scenario) const WORKER_ROOT_ENV: &str = "ACACIA_ACCEPTANCE_NATIVE_WORKER_ROOT";
 pub(in crate::scenario) const WORKER_RESULT_ENV: &str = "ACACIA_ACCEPTANCE_NATIVE_WORKER_RESULT";
-pub(in crate::scenario) const WORKER_PLUGIN_ENV: &str =
-    "ACACIA_ACCEPTANCE_NATIVE_WORKER_PLUGIN_ROOT";
-pub(in crate::scenario) const WORKER_PROBE_ENV: &str = "ACACIA_ACCEPTANCE_NATIVE_WORKER_PROBE_PATH";
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -34,7 +31,6 @@ pub(in crate::scenario) struct NativeWorkerArtifact {
     pub(in crate::scenario) version: u32,
     pub(in crate::scenario) case: NativeWorkerCase,
     pub(in crate::scenario) worker: NativeCodeArtifact,
-    pub(in crate::scenario) probe: NativeCodeArtifact,
     pub(in crate::scenario) abi_marker: u32,
     pub(in crate::scenario) runtime: NativeRuntimeArtifact,
     pub(in crate::scenario) result: NativeLifecycleArtifact,

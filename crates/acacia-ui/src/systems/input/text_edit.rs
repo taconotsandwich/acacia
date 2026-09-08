@@ -41,7 +41,7 @@ pub(super) fn apply_text_input_frame(
 fn apply_edit(state: &mut UICanvasState, focused: u32, committed: &str, keys: TextEditKeys) {
     let text = state.dom.direct_text_content(focused).unwrap_or_default();
     let (new_text, new_caret) =
-        acacia_ui_controls::apply_text_edit(&text, state.caret, committed, keys);
+        acacia_ui_text::apply_text_edit(&text, state.caret, committed, keys);
     if new_text != text {
         let text_node = state.dom.set_text_content(focused, new_text);
         state.caret = new_caret;
@@ -70,14 +70,12 @@ fn sync_text_composition(state: &mut UICanvasState, focused: u32, composition: &
         .as_ref()
         .filter(|active| active.control == focused)
         .map(|active| active.anchor);
-    let anchor = acacia_ui_controls::clamp_grapheme_boundary(
-        &committed,
-        existing_anchor.unwrap_or(state.caret),
-    );
+    let anchor =
+        acacia_ui_text::clamp_grapheme_boundary(&committed, existing_anchor.unwrap_or(state.caret));
     let selection = composition.selection.map(|(start, end)| {
         (
-            acacia_ui_controls::clamp_grapheme_boundary(&composition.preedit, start),
-            acacia_ui_controls::clamp_grapheme_boundary(&composition.preedit, end),
+            acacia_ui_text::clamp_grapheme_boundary(&composition.preedit, start),
+            acacia_ui_text::clamp_grapheme_boundary(&composition.preedit, end),
         )
     });
     let next = UiTextComposition {

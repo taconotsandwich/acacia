@@ -21,13 +21,12 @@ const PROJECT_NAME: &str = "acacia-runtime";
 const DESKTOP_TREE: &str = "exactly acacia-runtime and data/content.image";
 const BARE_TREE: &str =
     "exactly acacia-runtime-linkcheck, acacia_host.h, data/content.image, and libacacia_host.a";
-const BARE_EXPORTS: &str = "the reviewed acacia_host_init, acacia_host_tick, acacia_host_shutdown, acacia_host_exit_code, and _acacia_scripts symbols";
-const REQUIRED_EXPORTS: [&str; 5] = [
+const BARE_EXPORTS: &str = "the reviewed acacia_host_init, acacia_host_tick, acacia_host_shutdown, and acacia_host_exit_code symbols";
+const REQUIRED_EXPORTS: [&str; 4] = [
     "acacia_host_init",
     "acacia_host_tick",
     "acacia_host_shutdown",
     "acacia_host_exit_code",
-    "_acacia_scripts",
 ];
 
 #[derive(Debug)]

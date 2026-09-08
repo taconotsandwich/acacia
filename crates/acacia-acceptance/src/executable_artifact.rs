@@ -44,7 +44,6 @@ pub(crate) enum ExecutableRole {
     AcceptanceTest,
     Dotnet,
     ImportWorker,
-    NativeScriptProbe,
     EditorUiDriver,
     WasmBindgen,
     TargetDeviceRunner,
@@ -57,7 +56,6 @@ impl ExecutableRole {
             Self::AcceptanceTest => "ACACIA_ACCEPTANCE_TEST_PATH",
             Self::Dotnet => "DOTNET_HOST_PATH",
             Self::ImportWorker => "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
-            Self::NativeScriptProbe => "ACACIA_ACCEPTANCE_NATIVE_SCRIPT_PROBE_PATH",
             Self::EditorUiDriver => "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
             Self::WasmBindgen => "ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH",
             Self::TargetDeviceRunner => "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH",
@@ -73,9 +71,6 @@ impl ExecutableRole {
             Self::Dotnet => format!("dotnet{}", std::env::consts::EXE_SUFFIX),
             Self::ImportWorker => {
                 format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX)
-            }
-            Self::NativeScriptProbe => {
-                acacia_dylib::dylib_filename("acacia-acceptance-native-script-probe")
             }
             Self::EditorUiDriver => {
                 format!("acacia-editor-shell{}", std::env::consts::EXE_SUFFIX)

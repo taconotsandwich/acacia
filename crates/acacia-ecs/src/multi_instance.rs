@@ -64,7 +64,7 @@ impl MultiInstanceMap {
         let column = self
             .storage
             .entry((entity, base_id))
-            .or_insert_with(|| registration.create());
+            .or_insert_with(|| registration.create(base_id));
         column.push_typed(value);
         let bases = self.entity_index.entry(entity).or_default();
         if !bases.contains(&base_id) {
@@ -88,7 +88,7 @@ impl MultiInstanceMap {
         let column = self
             .storage
             .entry((entity, base_id))
-            .or_insert_with(|| registration.create());
+            .or_insert_with(|| registration.create(base_id));
         match value {
             OwnedValue::Typed(value) => column.get_mut().push_boxed(value),
             OwnedValue::Bytes(mut staged) => staged.move_to(0, column.get_mut()),

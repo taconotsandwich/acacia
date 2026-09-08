@@ -20,9 +20,9 @@ use std::sync::Mutex;
 
 use super::*;
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldValue};
-use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
 use crate::callbacks::{Awake, OnDestroy, OnDisable, OnEnable, Update};
 use crate::ctx::ScriptCtx;
+use crate::registry::records::ScriptRecord;
 use crate::storage::register_script_components;
 use crate::teardown::install_native_script_teardown_observer;
 use acacia_ecs::world::ComponentHook;
@@ -48,7 +48,7 @@ macro_rules! record {
         // method resolution can pick between them, plus `make_record` /
         // `field_deserialize_thunk` / `EMPTY_ACCESS`.
         use crate::__private::*;
-        let slots: [crate::abi::OptCallbackThunk; 11] = [
+        let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_enable_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).start_slot(),
@@ -73,16 +73,10 @@ macro_rules! record {
 
 /// Register `records` through the host registry (no cross-language seam).
 fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
-    let manifest = ScriptManifest {
-        abi_revision: SCRIPT_ABI_REVISION,
-        record_count: records.len(),
-        records: records.as_ptr(),
-        data_record_count: 0,
-        data_records: core::ptr::null(),
-    };
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: `records` outlives the call; every thunk and name pointer is valid.
-    unsafe { registry.register_manifest(&manifest, None) }.expect("manifest must register");
+    registry
+        .register_records(records, None)
+        .expect("records must register");
     registry
 }
 
@@ -116,25 +110,23 @@ fn stage(world: &mut World, entity: Entity, scripts: &[(&str, &[u8], bool)]) {
 /// The names still pending on `entity` after a pass (empty if the component or
 /// entity is gone). Order-independent membership is what the tests assert on.
 fn pending_names(world: &World, entity: Entity, pending_id: ComponentTypeId) -> Vec<String> {
-    let Some(ptr) = world.get_component_ptr_by_id(entity, pending_id) else {
-        return Vec::new();
-    };
-    // SAFETY: `pending_id`'s column stores `PendingScriptFields`; `ptr` is live.
-    let pending = unsafe { &*ptr.cast::<PendingScriptFields>() };
-    pending.scripts.keys().cloned().collect()
+    crate::access::read_component::<PendingScriptFields>(
+        acacia_ecs::WorldAccess::from_shared(world),
+        entity,
+        pending_id,
+    )
+    .map(|pending| pending.scripts.keys().cloned().collect())
+    .unwrap_or_default()
 }
 
-/// Read the attached instance of `T` from `entity`'s script column `cid`.
-///
-/// # Safety
-///
-/// `cid` must be `T`'s script column and `entity` must carry it.
-unsafe fn script<T>(world: &World, entity: Entity, cid: ComponentTypeId) -> &T {
-    let ptr = world
-        .get_component_ptr_by_id(entity, cid)
-        .expect("attached instance present");
-    // SAFETY: `cid`'s column stores `T`; `ptr` addresses a live instance.
-    unsafe { &*ptr.cast::<T>() }
+/// Read a script instance while retaining its checked column borrow.
+fn script<T: 'static>(
+    world: &World,
+    entity: Entity,
+    cid: ComponentTypeId,
+) -> acacia_ecs::Borrow<'_, T> {
+    crate::access::read_component::<T>(acacia_ecs::WorldAccess::from_shared(world), entity, cid)
+        .expect("attached instance has the registered type")
 }
 
 mod command_scopes;

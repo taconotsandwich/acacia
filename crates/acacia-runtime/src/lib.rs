@@ -1,14 +1,7 @@
 use acacia_app::App;
 #[cfg(not(feature = "server"))]
 use acacia_app::DefaultPlugins;
-#[cfg(all(
-    test,
-    any(
-        feature = "acacia-rendering2d",
-        feature = "acacia-rendering3d",
-        feature = "acacia-video"
-    )
-))]
+#[cfg(all(test, any(feature = "acacia-rendering2d", feature = "acacia-video")))]
 use acacia_app::MinimalPlugins;
 #[cfg(feature = "server")]
 use acacia_app::ServerPlugins;

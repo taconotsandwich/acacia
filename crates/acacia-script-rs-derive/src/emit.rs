@@ -1,4 +1,4 @@
-//! Code generation for `#[script]`, `#[data]`, and `export_scripts!()`.
+//! Code generation for `#[script]` and `#[data]`.
 //!
 //! All generated paths go through `::acacia_script_rs::__private::*`. The record
 //! is assembled by a runtime *builder* function (not a `const`) because the
@@ -172,23 +172,6 @@ pub fn data(input: &DataInput) -> TokenStream {
             static __ACACIA_REGISTER: fn() -> ::acacia_script_rs::__private::DataRecord =
                 __acacia_build;
         };
-    }
-}
-
-/// Expand `export_scripts!()`: the plugin's `_acacia_scripts` ABI symbol.
-pub fn export_scripts() -> TokenStream {
-    quote! {
-        /// Rust-script plugin manifest entry point. Walks the
-        /// registration slice and returns a pointer to a `'static` manifest.
-        #[no_mangle]
-        pub extern "C" fn _acacia_scripts(
-        ) -> *const ::acacia_script_rs::__private::ScriptManifest {
-            ::acacia_script_rs::__private::guard_entry_point(
-                "_acacia_scripts",
-                ::acacia_script_rs::__private::scripts_manifest,
-            )
-            .unwrap_or(::core::ptr::null())
-        }
     }
 }
 
@@ -422,8 +405,7 @@ fn layout_claims(input: &ScriptInput) -> (TokenStream, TokenStream) {
             [ #(#entries),* ];
     };
     let assign = quote! {
-        __acacia_record.layout_claims = __ACACIA_CLAIMS.as_ptr();
-        __acacia_record.layout_claim_count = __ACACIA_CLAIMS.len();
+        __acacia_record.layout_claims = &__ACACIA_CLAIMS;
     };
     (decl, assign)
 }
@@ -431,8 +413,8 @@ fn layout_claims(input: &ScriptInput) -> (TokenStream, TokenStream) {
 /// Build the field-defaults blob statements for the builder: render
 /// `T::default()`, encode each `#[field]`'s value through its `FieldValue`
 /// inverse, and leak the TLV bytes into the record (the manifest is `'static`
-/// and built once). A field-less script emits nothing and the record's span
-/// stays null.
+/// and built once). A field-less script emits nothing and the record's slice
+/// stays empty.
 fn field_defaults(
     field_keys: &[String],
     field_idents: &[&syn::Ident],
@@ -455,7 +437,10 @@ fn field_defaults(
         )*
         let __acacia_defaults =
             ::acacia_script_rs::__private::leak_field_defaults(__acacia_entries);
-        __acacia_record.field_defaults = __acacia_defaults.as_ptr();
-        __acacia_record.field_defaults_len = __acacia_defaults.len();
+        __acacia_record.field_defaults = __acacia_defaults;
     }
 }
+
+#[cfg(test)]
+#[path = "tests/emit/mod.rs"]
+mod tests;

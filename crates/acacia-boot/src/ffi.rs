@@ -2,7 +2,7 @@ use core::fmt::{self, Write};
 use core::slice;
 use core::time::Duration;
 
-use crate::{Host, ScriptManifest, TickStatus};
+use crate::{Host, TickStatus};
 
 mod hooks;
 
@@ -18,31 +18,6 @@ const ACACIA_HOST_EXIT_REQUESTED: i32 = 1;
 const MESSAGE_CAPACITY: usize = 256;
 
 static HOST: spin::Mutex<Option<Host>> = spin::Mutex::new(None);
-
-#[cfg(not(test))]
-extern "C" {
-    fn acacia_host_scripts_manifest() -> *const ScriptManifest;
-}
-
-#[cfg(test)]
-static TEST_MANIFEST: ScriptManifest = ScriptManifest::EMPTY;
-
-#[cfg(test)]
-#[no_mangle]
-pub extern "C" fn acacia_host_scripts_manifest() -> *const ScriptManifest {
-    &TEST_MANIFEST
-}
-
-#[cfg(not(test))]
-fn manifest_ptr() -> *const ScriptManifest {
-    // SAFETY: firmware provides a callable manifest getter for the process lifetime.
-    unsafe { acacia_host_scripts_manifest() }
-}
-
-#[cfg(test)]
-fn manifest_ptr() -> *const ScriptManifest {
-    acacia_host_scripts_manifest()
-}
 
 struct MessageBuffer {
     bytes: [u8; MESSAGE_CAPACITY],
@@ -82,16 +57,6 @@ fn report_error(error: &impl fmt::Display) {
     hooks::log(3, message.as_bytes());
 }
 
-fn manifest() -> &'static ScriptManifest {
-    let manifest = manifest_ptr();
-    if manifest.is_null() {
-        &ScriptManifest::EMPTY
-    } else {
-        // SAFETY: a non-null getter result points to an immutable static manifest.
-        unsafe { &*manifest }
-    }
-}
-
 // Pointer validity is the C header contract; null and zero-length inputs are rejected before dereference, and Rust callers pass null or valid slices.
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
@@ -116,7 +81,7 @@ pub extern "C" fn acacia_host_init(
         unsafe { seed.copy_from_slice(slice::from_raw_parts(seed_ptr, 16)) };
     }
 
-    match Host::boot(content, manifest(), seed) {
+    match Host::boot(content, seed) {
         Ok(booted) => {
             *host = Some(booted);
             ACACIA_HOST_OK

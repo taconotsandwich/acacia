@@ -103,7 +103,6 @@ fn install_rust_script_plugin(engine_root: &Path, project_dir: &Path) -> Result<
             plugin_dir.display()
         )
     })?;
-    let dylib_path = dependency_path(engine_root, "acacia-dylib")?;
     let render2d_path = dependency_path(engine_root, "acacia-render2d")?;
     let script_path = dependency_path(engine_root, "acacia-script-rs")?;
     let cargo_toml = format!(
@@ -116,10 +115,9 @@ fn install_rust_script_plugin(engine_root: &Path, project_dir: &Path) -> Result<
          [workspace]\n\
          \n\
          [lib]\n\
-         crate-type = [\"cdylib\", \"rlib\"]\n\
+         crate-type = [\"rlib\"]\n\
          \n\
          [dependencies]\n\
-         acacia-dylib = {{ path = {dylib_path}, default-features = false }}\n\
          acacia-render2d = {{ path = {render2d_path}, default-features = false, features = [\"render\"] }}\n\
          acacia-script-rs = {{ path = {script_path}, features = [\"dimension-2d\"] }}\n",
     );
@@ -200,9 +198,8 @@ fn world_with_script(text: &str) -> Result<String, String> {
 }
 
 const PLUGIN_SOURCE: &str = "\
-use acacia_dylib::export_lib;\n\
 use acacia_render2d::Camera2D;\n\
-use acacia_script_rs::{export_scripts, script, ScriptCtx, Update};\n\
+use acacia_script_rs::{script, ScriptCtx, Update};\n\
 \n\
 #[script(access(write(Camera2D)))]\n\
 #[derive(Clone, Default)]\n\
@@ -215,14 +212,6 @@ impl Update for BundleProbe {\n\
             .expect(\"BundleProbe requires Camera2D on its node\");\n\
         camera.background_color = [0.82, 0.06, 0.18, 1.0];\n\
     }\n\
-}\n\
-\n\
-export_scripts!();\n\
-\n\
-export_lib! {\n\
-    name: \"acacia_bundle_probe\",\n\
-    version: \"0.1.0\",\n\
-    exports: [_acacia_scripts],\n\
 }\n";
 
 #[cfg(test)]

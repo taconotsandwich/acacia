@@ -1,0 +1,448 @@
+//! Service-loop cases: every trait method must survive a full round trip
+//! through `serve::run` over in-memory pipes, and the loop must stay alive
+//! through input it cannot read.
+
+use std::io::Cursor;
+
+use acacia_editor_play::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME};
+use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
+use acacia_editor_play::{NavBakeParams, PlayError, PlayModeBackend, ScriptReloadMode};
+
+use crate::serve;
+
+use super::{DefaultOnlyBackend, RecordingBackend};
+
+const PROJECT_ROOT: &str = "/projects/demo";
+
+/// Frame `requests`, numbering them from one, and serve them all in a single
+/// loop over in-memory pipes.
+fn drive(requests: Vec<Request>, backend: &mut dyn PlayModeBackend) -> Vec<ResponseEnvelope> {
+    let input: String = requests
+        .into_iter()
+        .enumerate()
+        .map(|(index, request)| {
+            ipc::encode(&RequestEnvelope {
+                id: index as u64 + 1,
+                request,
+            })
+            .expect("a request must encode")
+        })
+        .collect();
+    drive_lines(&input, backend)
+}
+
+/// Serve raw input, so a case can hand the loop something that is not a frame.
+fn drive_lines(input: &str, backend: &mut dyn PlayModeBackend) -> Vec<ResponseEnvelope> {
+    let mut output = Vec::new();
+    serve::run(Cursor::new(input.as_bytes()), &mut output, backend)
+        .expect("the service loop must not fail on in-memory pipes");
+    let output = String::from_utf8(output).expect("the loop must write utf-8 frames");
+    output
+        .lines()
+        .map(|line| ipc::decode(line).expect("every answer must decode"))
+        .collect()
+}
+
+fn expect_ack(response: &Response) {
+    match response {
+        Response::Ack(Ok(())) => {}
+        other => panic!("expected an acknowledged call, got {other:?}"),
+    }
+}
+
+fn expect_backend_error(response: &Response) -> String {
+    let error = match response {
+        Response::Ack(Err(error))
+        | Response::Step(Err(error))
+        | Response::Snapshot(Err(error))
+        | Response::UiCanvasSnapshots(Err(error))
+        | Response::InputState(Err(error))
+        | Response::RenderFrame(Err(error))
+        | Response::BakeNavmesh(Err(error))
+        | Response::ReloadScripts(Err(error)) => error,
+        other => panic!("expected a failed call, got {other:?}"),
+    };
+    match error {
+        PlayError::Backend(message) => message.clone(),
+        other => panic!("expected a backend error, got {other:?}"),
+    }
+}
+
+/// One request per trait method, in trait order, ending with the shutdown the
+/// wire adds. The defaulted methods are here too: a dispatch that forgot one
+/// would answer nothing at all.
+fn every_method() -> Vec<Request> {
+    vec![
+        Request::SetViewportSize {
+            width: 1920,
+            height: 1080,
+        },
+        Request::Enter {
+            world: minimal_world(),
+            project_root: PROJECT_ROOT.into(),
+        },
+        Request::Step { frames: 3 },
+        Request::Exit,
+        Request::Snapshot,
+        Request::UiCanvasSnapshots,
+        Request::InputState,
+        Request::SendCommand {
+            script: "EnemyAI".to_owned(),
+            field: "NextMove".to_owned(),
+            value: "e2e4".to_owned(),
+        },
+        Request::SendInput {
+            keys: vec!["Space".to_owned(), "A".to_owned()],
+        },
+        Request::SendText {
+            text: "hello".to_owned(),
+        },
+        Request::SendPointer {
+            x: 12.5,
+            y: -3.25,
+            buttons: vec!["LeftButton".to_owned()],
+        },
+        Request::RenderFrame {
+            world: minimal_world(),
+            project_root: PROJECT_ROOT.into(),
+            width: 640,
+            height: 360,
+            output: "/tmp/frame.png".into(),
+        },
+        Request::BakeNavmesh {
+            vertices: vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+            indices: vec![0, 1, 2],
+            params: NavBakeParams {
+                agent_radius: Some(0.5),
+                ..NavBakeParams::default()
+            },
+        },
+        Request::ApplyNode {
+            node: minimal_node(),
+        },
+        Request::ReloadScripts {
+            project_root: PROJECT_ROOT.into(),
+        },
+        Request::IsActive,
+        Request::ScriptsLoaded,
+        Request::Shutdown,
+    ]
+}
+
+#[test]
+fn every_method_reaches_the_backend_with_its_arguments() {
+    let mut backend = RecordingBackend {
+        active: true,
+        ..RecordingBackend::default()
+    };
+
+    drive(every_method(), &mut backend);
+
+    assert_eq!(
+        backend.calls,
+        [
+            "set_viewport_size(1920, 1080)",
+            "enter(BackendContractWorld, 1 node(s), /projects/demo)",
+            "step(3)",
+            "exit()",
+            "send_command(EnemyAI, NextMove, e2e4)",
+            "send_input(Space+A)",
+            "send_text(hello)",
+            "send_pointer(12.5, -3.25, LeftButton)",
+            "render_frame(BackendContractWorld, /projects/demo, 640x360, /tmp/frame.png)",
+            "bake_navmesh(9 floats, 3 indices, radius Some(0.5))",
+            "apply_node(ContractRoot)",
+            "reload_scripts(/projects/demo)",
+        ],
+        "every mutating call must arrive once, in order, with its arguments"
+    );
+}
+
+#[test]
+fn every_method_answers_on_the_wire_with_its_result() {
+    let mut backend = RecordingBackend {
+        active: true,
+        scripts_loaded: false,
+        ..RecordingBackend::default()
+    };
+
+    let envelopes = drive(every_method(), &mut backend);
+
+    assert_eq!(
+        envelopes.len(),
+        18,
+        "one answer per request, shutdown included"
+    );
+    for (index, envelope) in envelopes.iter().enumerate() {
+        assert_eq!(
+            envelope.id,
+            Some(index as u64 + 1),
+            "answer {index} must echo the id of the request it answers"
+        );
+    }
+
+    let answers: Vec<Response> = envelopes
+        .into_iter()
+        .map(|envelope| envelope.response)
+        .collect();
+
+    expect_ack(&answers[0]);
+    match &answers[1] {
+        Response::Step(Ok(result)) => {
+            assert_eq!(result.frame, 0);
+            assert_eq!(result.logs.len(), 1);
+            assert_eq!(result.logs[0].message, "entered");
+        }
+        other => panic!("expected the enter result, got {other:?}"),
+    }
+    match &answers[2] {
+        Response::Step(Ok(result)) => assert_eq!(result.frame, 30),
+        other => panic!("expected the step result, got {other:?}"),
+    }
+    expect_ack(&answers[3]);
+    match &answers[4] {
+        Response::Snapshot(Ok(world)) => {
+            assert_eq!(*world, minimal_world(), "a world must survive the wire");
+            assert_eq!(&*world.nodes[0].name, ROOT_NODE_NAME);
+        }
+        other => panic!("expected a snapshot, got {other:?}"),
+    }
+    match &answers[5] {
+        Response::UiCanvasSnapshots(Ok(canvases)) => {
+            assert_eq!(canvases.len(), 1);
+            assert_eq!(canvases[0].node_id, minimal_node().id);
+            assert_eq!(canvases[0].document.nodes[0].tag, "root");
+        }
+        other => panic!("expected ui snapshots, got {other:?}"),
+    }
+    match &answers[6] {
+        Response::InputState(Ok(state)) => {
+            assert_eq!(state.keyboard_text, "typed");
+            assert_eq!(state.pending_events, 9);
+        }
+        other => panic!("expected an input state, got {other:?}"),
+    }
+    for answer in &answers[7..11] {
+        expect_ack(answer);
+    }
+    match &answers[11] {
+        Response::RenderFrame(Ok(frame)) => {
+            assert_eq!(frame.path.as_os_str(), "/tmp/frame.png");
+            assert_eq!((frame.width, frame.height), (640, 360));
+            assert!(frame.non_blank);
+            assert_eq!(frame.mean_luma, 0.5);
+        }
+        other => panic!("expected a rendered frame, got {other:?}"),
+    }
+    match &answers[12] {
+        Response::BakeNavmesh(Ok(report)) => {
+            assert_eq!(report.polygon_count, 1);
+            assert_eq!(report.vertex_count, 3);
+            assert_eq!(report.bounds_min, [-1.0, -2.0, -3.0]);
+            assert_eq!(report.bounds_max, [1.0, 2.0, 3.0]);
+        }
+        other => panic!("expected a bake report, got {other:?}"),
+    }
+    expect_ack(&answers[13]);
+    match &answers[14] {
+        Response::ReloadScripts(Ok(result)) => {
+            assert_eq!(result.mode, ScriptReloadMode::Patch);
+            assert_eq!(result.message, "patched from /projects/demo");
+        }
+        other => panic!("expected a reload result, got {other:?}"),
+    }
+    match (&answers[15], &answers[16]) {
+        (Response::Flag(active), Response::Flag(scripts_loaded)) => {
+            assert!(*active, "is_active must report the backend's own state");
+            assert!(!*scripts_loaded, "scripts_loaded must be reported apart");
+        }
+        other => panic!("expected the two predicates, got {other:?}"),
+    }
+    match &answers[17] {
+        Response::ShutdownAck => {}
+        other => panic!("expected a shutdown acknowledgement, got {other:?}"),
+    }
+}
+
+#[test]
+fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
+    let mut backend = DefaultOnlyBackend;
+
+    let envelopes = drive(
+        vec![
+            Request::UiCanvasSnapshots,
+            Request::InputState,
+            Request::SendCommand {
+                script: "S".to_owned(),
+                field: "F".to_owned(),
+                value: "V".to_owned(),
+            },
+            Request::SendInput { keys: Vec::new() },
+            Request::SendText {
+                text: String::new(),
+            },
+            Request::SendPointer {
+                x: 0.0,
+                y: 0.0,
+                buttons: Vec::new(),
+            },
+            Request::RenderFrame {
+                world: minimal_world(),
+                project_root: PROJECT_ROOT.into(),
+                width: 1,
+                height: 1,
+                output: "/tmp/frame.png".into(),
+            },
+            Request::BakeNavmesh {
+                vertices: Vec::new(),
+                indices: Vec::new(),
+                params: NavBakeParams::default(),
+            },
+            Request::ApplyNode {
+                node: minimal_node(),
+            },
+            Request::ReloadScripts {
+                project_root: PROJECT_ROOT.into(),
+            },
+        ],
+        &mut backend,
+    );
+
+    let answers: Vec<Response> = envelopes
+        .into_iter()
+        .map(|envelope| envelope.response)
+        .collect();
+
+    assert_eq!(answers.len(), 10, "every defaulted method must be answered");
+    match &answers[0] {
+        Response::UiCanvasSnapshots(Ok(canvases)) => assert!(
+            canvases.is_empty(),
+            "the defaulted canvas list is empty, not an error"
+        ),
+        other => panic!("expected an empty canvas list, got {other:?}"),
+    }
+    for answer in &answers[1..] {
+        let message = expect_backend_error(answer);
+        assert!(
+            message.contains("this play backend does not"),
+            "a defaulted body must report its own refusal, got {message:?}"
+        );
+    }
+}
+
+#[test]
+fn a_line_that_is_not_a_request_is_answered_and_the_loop_keeps_serving() {
+    let mut backend = RecordingBackend::default();
+
+    let valid = ipc::encode(&RequestEnvelope {
+        id: 7,
+        request: Request::Step { frames: 2 },
+    })
+    .expect("a request must encode");
+    let input = format!("not json\n\n{{\"id\":1}}\n{valid}");
+
+    let envelopes = drive_lines(&input, &mut backend);
+
+    assert_eq!(envelopes.len(), 4, "every line must be answered");
+    for envelope in &envelopes[..3] {
+        assert!(
+            envelope.id.is_none(),
+            "an unreadable frame carries no id to echo, got {:?}",
+            envelope.id
+        );
+        match &envelope.response {
+            Response::Invalid(message) => assert!(
+                !message.is_empty(),
+                "an unreadable frame must be answered with a reason"
+            ),
+            other => panic!("expected an invalid-frame answer, got {other:?}"),
+        }
+    }
+    assert_eq!(envelopes[3].id, Some(7));
+    match &envelopes[3].response {
+        Response::Step(Ok(result)) => assert_eq!(result.frame, 20),
+        other => panic!("expected the step after the bad lines, got {other:?}"),
+    }
+    assert_eq!(
+        backend.calls,
+        ["step(2)"],
+        "only the readable frame may reach the backend"
+    );
+}
+
+#[test]
+fn bytes_that_are_not_text_are_answered_and_the_loop_keeps_serving() {
+    let mut backend = RecordingBackend::default();
+    let valid = ipc::encode(&RequestEnvelope {
+        id: 5,
+        request: Request::IsActive,
+    })
+    .expect("a request must encode");
+
+    let mut input = b"\xff\xfe\n".to_vec();
+    input.extend_from_slice(valid.as_bytes());
+    let mut output = Vec::new();
+    serve::run(Cursor::new(input.as_slice()), &mut output, &mut backend)
+        .expect("bytes that are not text must not end the session");
+
+    let output = String::from_utf8(output).expect("the loop must write utf-8 frames");
+    let envelopes: Vec<ResponseEnvelope> = output
+        .lines()
+        .map(|line| ipc::decode(line).expect("every answer must decode"))
+        .collect();
+    assert_eq!(envelopes.len(), 2, "both lines must be answered");
+    assert!(envelopes[0].id.is_none());
+    assert!(matches!(envelopes[0].response, Response::Invalid(_)));
+    assert_eq!(envelopes[1].id, Some(5));
+    assert!(matches!(envelopes[1].response, Response::Flag(false)));
+}
+
+#[test]
+fn end_of_input_ends_the_loop_without_an_answer() {
+    let mut backend = RecordingBackend::default();
+
+    assert!(drive_lines("", &mut backend).is_empty());
+    assert!(backend.calls.is_empty());
+}
+
+#[test]
+fn a_final_frame_without_its_newline_is_still_served() {
+    let mut backend = RecordingBackend::default();
+
+    let frame = ipc::encode(&RequestEnvelope {
+        id: 3,
+        request: Request::Step { frames: 1 },
+    })
+    .expect("a request must encode");
+
+    let envelopes = drive_lines(frame.trim_end(), &mut backend);
+
+    assert_eq!(envelopes.len(), 1);
+    assert_eq!(envelopes[0].id, Some(3));
+    assert_eq!(backend.calls, ["step(1)"]);
+}
+
+#[test]
+fn shutdown_is_acknowledged_and_stops_the_loop() {
+    let mut backend = RecordingBackend::default();
+
+    let envelopes = drive(
+        vec![
+            Request::Step { frames: 1 },
+            Request::Shutdown,
+            Request::Step { frames: 2 },
+        ],
+        &mut backend,
+    );
+
+    assert_eq!(envelopes.len(), 2, "nothing after shutdown may be answered");
+    match &envelopes[1].response {
+        Response::ShutdownAck => {}
+        other => panic!("expected a shutdown acknowledgement, got {other:?}"),
+    }
+    assert_eq!(
+        backend.calls,
+        ["step(1)"],
+        "a request after shutdown must never reach the backend"
+    );
+}

@@ -9,20 +9,8 @@ use crate::mask::Callback;
 /// the offending native type(s) and what disagreed.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum RegistryError {
-    /// The manifest was built against a different ABI layout revision.
-    ///
-    /// [`crate::abi::SCRIPT_ABI_REVISION`] is a fingerprint of the layout, not
-    /// an ordered version: a later revision may compare lower than an earlier
-    /// one. Neither number therefore says which of the two builds is the stale
-    /// one, so the remedy names both sides.
-    AbiRevisionMismatch {
-        /// The one contract the host understands ([`crate::abi::SCRIPT_ABI_REVISION`]).
-        expected: u32,
-        /// The revision the plugin declared.
-        found: u32,
-    },
-    /// The manifest's structure was invalid (null pointer where a payload was
-    /// promised, non-UTF-8 bytes, etc.).
+    /// A record's structure was invalid (a promised payload was absent, an
+    /// authored field name was empty or duplicated, etc.).
     MalformedManifest {
         /// What was wrong.
         reason: String,
@@ -42,7 +30,7 @@ pub enum RegistryError {
         callback: Callback,
         /// Whether the mask declared the callback.
         mask_declares: bool,
-        /// Whether a (non-null) thunk was present.
+        /// Whether a thunk was present.
         thunk_present: bool,
     },
     /// Two Rust script records hash to the same [`ScriptTypeId`].
@@ -94,14 +82,6 @@ pub enum RegistryError {
 impl core::fmt::Display for RegistryError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::AbiRevisionMismatch { expected, found } => write!(
-                f,
-                "script manifest ABI revision mismatch: host expects {expected:#010x}, \
-                 plugin reports {found:#010x}. The revision is a layout fingerprint, \
-                 not an ordered version, so it cannot name the stale side: rebuild \
-                 and reinstall the acacia CLI and rebuild the plugin, both from one \
-                 acacia checkout"
-            ),
             Self::MalformedManifest { reason } => {
                 write!(f, "malformed script manifest: {reason}")
             }
@@ -119,7 +99,7 @@ impl core::fmt::Display for RegistryError {
                     write!(
                         f,
                         "script `{script}` declares callback `{name}` in its mask \
-                         but its {name} thunk slot is null"
+                         but its {name} thunk slot is empty"
                     )
                 } else {
                     debug_assert!(!*mask_declares && *thunk_present);

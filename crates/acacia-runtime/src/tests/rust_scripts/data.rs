@@ -1,67 +1,34 @@
-//! Boot wiring for a plugin whose Rust manifest contains data types only.
+//! Boot wiring for a graph whose linked-in records carry data types only.
 
 use acacia_app::App;
-use acacia_script_rs::{
-    DataRecord, DeserializeStatus, ScriptManifest, ScriptTypeId, SCRIPT_ABI_REVISION,
-};
+use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry, ScriptTypeId};
 
+use super::fixtures::SETTINGS;
 use crate::rust_scripts::{wiring, NativeScriptHost};
 
-const DATA_ONLY_NAME: &str = "data_only_plugin::Settings";
-
-unsafe extern "C" fn data_only_construct(dst: *mut core::ffi::c_void) {
-    dst.cast::<u32>().write(7);
-}
-
-unsafe extern "C" fn data_only_drop(_: *mut core::ffi::c_void) {}
-
-unsafe extern "C" fn data_only_deserialize(
-    _: *mut core::ffi::c_void,
-    _: *const u8,
-    _: usize,
-) -> DeserializeStatus {
-    DeserializeStatus::OK
-}
-
-static DATA_ONLY_RECORDS: [DataRecord; 1] = [DataRecord {
-    name_ptr: DATA_ONLY_NAME.as_ptr(),
-    name_len: DATA_ONLY_NAME.len(),
-    size: std::mem::size_of::<u32>(),
-    align: std::mem::align_of::<u32>(),
-    construct: data_only_construct,
-    drop_in_place: data_only_drop,
-    deserialize: data_only_deserialize,
-    fields: std::ptr::null(),
-    field_count: 0,
-    field_defaults: std::ptr::null(),
-    field_defaults_len: 0,
-}];
-
-static DATA_ONLY_MANIFEST: ScriptManifest = ScriptManifest {
-    abi_revision: SCRIPT_ABI_REVISION,
-    record_count: 0,
-    records: std::ptr::null(),
-    data_record_count: DATA_ONLY_RECORDS.len(),
-    data_records: DATA_ONLY_RECORDS.as_ptr(),
-};
-
-unsafe extern "C" fn data_only_manifest() -> *const ScriptManifest {
-    &DATA_ONLY_MANIFEST
-}
-
+/// A build that registers `#[data]` types and no scripts still publishes its
+/// data registry for editor inspection, and installs no script scheduling at
+/// all: no registry handle, no lifecycle node, no per-frame cost.
+///
+/// The two registries are built here rather than through
+/// `wire_native_rust_scripts` because the record slices belong to the whole test
+/// binary, which also declares scripts: this stages the data half of those same
+/// linked-in records against an empty script registry, which is exactly the
+/// shape a data-only graph hands the install.
 #[test]
-fn data_only_plugin_installs_data_registry_without_script_scheduling() {
+fn data_only_graph_installs_data_registry_without_script_scheduling() {
     let mut app = App::new();
-    wiring::wire_manifest_getters(
-        &mut app,
-        &[("data_only_plugin".to_owned(), data_only_manifest)],
-    )
-    .expect("a data-only plugin manifest should wire");
+    let mut data_registry = NativeDataRegistry::new();
+    data_registry
+        .register_linked()
+        .expect("the linked-in data records should register");
+    wiring::install_registries(&mut app, NativeScriptRegistry::new(), data_registry)
+        .expect("a data-only registration should install");
 
     let data = NativeScriptHost::data_registry(&app)
         .expect("data-only wiring must install the data registry");
     assert_eq!(data.len(), 1);
-    assert!(data.contains(ScriptTypeId::from_name(DATA_ONLY_NAME)));
+    assert!(data.contains(ScriptTypeId::from_name(SETTINGS)));
     assert!(NativeScriptHost::registry(&app).is_none());
     assert!(!app.schedule.remove_node(
         acacia_script_rs::NATIVE_SCRIPT_UPDATE_PHASE,

@@ -47,10 +47,10 @@ use alloc::vec::Vec;
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::script_commands;
 
-use crate::abi::CallbackThunk;
-use crate::invoke::{invoke_callback, DeferredScope, FrameTiming};
+use crate::invoke::{invoke_callback, FrameTiming};
 use crate::lifecycle::NativeScriptStates;
 use crate::mask::Callback;
+use crate::registry::records::CallbackThunk;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
 use crate::runners::{active_instances, NativeStageReport};
 
@@ -88,14 +88,13 @@ pub fn run_native_application_signal(
     // One deferred window for the whole pass, as in the stage runners: a script
     // that spawns or despawns on the way out has its commands applied at the
     // flush after the pass, never mid-fan-out.
-    let world_ptr = world as *mut World;
-    let owns_deferred_scope = !script_commands::is_deferred_for(world_ptr);
-    // SAFETY: `world` remains live and exclusive through this runner pass.
-    let scope = unsafe { DeferredScope::enter_raw(world_ptr) };
+    let owns_deferred_scope = !script_commands::is_deferred_for(world as *mut World);
+    // The scope owns `world` for the pass; every use below reborrows it back.
+    let mut scope = script_commands::DeferredWorldScope::enter(world);
     for tp in &plan {
         for &entity in &tp.entities {
             if invoke_callback(
-                world,
+                scope.world(),
                 &seams,
                 entity,
                 tp.cid,

@@ -9,11 +9,11 @@ fn dev_test_step() -> Step {
             backend_conformance_suite(),
             LibtestSuite::new(
                 "acacia-dev",
-                CargoTestTarget::IntegrationTest("net_impairment")
+                CargoTestTarget::IntegrationTest("net_impairment"),
             ),
             LibtestSuite::new(
                 "acacia-dev",
-                CargoTestTarget::IntegrationTest("dependency_contract")
+                CargoTestTarget::IntegrationTest("dependency_contract"),
             ),
         ],
     )
@@ -29,12 +29,7 @@ fn dev_bin_suite() -> LibtestSuite {
     LibtestSuite::for_hosts(
         "acacia-dev",
         CargoTestTarget::Bin("acacia-dev"),
-        HostExpectations::unix(
-            ()
-                ,
-            ()
-                ,
-        ),
+        HostExpectations::unix((), ()),
     )
 }
 
@@ -42,11 +37,7 @@ fn backend_conformance_suite() -> LibtestSuite {
     LibtestSuite::for_hosts(
         "acacia-dev",
         CargoTestTarget::IntegrationTest("backend_conformance"),
-        HostExpectations::new(
-            (),
-            (),
-            (),
-        ),
+        HostExpectations::new((), (), ()),
     )
 }
 
@@ -57,20 +48,11 @@ fn import_format_contract_step() -> Step {
         vec!["test", "-p", "acacia-import-cli", "--no-default-features"],
         LibtestSelection::new(None, false, false).with_package_wide(true),
         vec![
-            LibtestSuite::new(
-                "acacia-import-cli",
-                CargoTestTarget::Lib)
-            ,
+            LibtestSuite::new("acacia-import-cli", CargoTestTarget::Lib),
             LibtestSuite::for_hosts(
                 "acacia-import-cli",
                 CargoTestTarget::IntegrationTest("import_model"),
-                HostExpectations::new(
-                    ()
-                        ,
-                    ()
-                        ,
-                    (),
-                ),
+                HostExpectations::new((), (), ()),
             ),
             doc_tests_suite("acacia-import-cli", "acacia_import_cli"),
         ],
@@ -83,10 +65,7 @@ fn editor_lib_suite() -> LibtestSuite {
     LibtestSuite::for_hosts(
         "acacia-editor",
         CargoTestTarget::Lib,
-        HostExpectations::unix(
-            (),
-            (),
-        ),
+        HostExpectations::unix((), ()),
     )
 }
 
@@ -146,53 +125,60 @@ fn editor_runtime_package_test_step() -> Step {
     libtest_step(
         "fast.editor-runtime-tests",
         "editor runtime ordinary tests",
-        vec![
-            "test",
-            "-p",
-            "acacia-editor-runtime",
-        ],
+        vec!["test", "-p", "acacia-editor-runtime"],
         LibtestSelection::new(None, false, false).with_package_wide(true),
         vec![
+            LibtestSuite::new("acacia-editor-runtime", CargoTestTarget::Lib),
             LibtestSuite::new(
                 "acacia-editor-runtime",
-                CargoTestTarget::Lib)
-            ,
+                CargoTestTarget::IntegrationTest("editor_play_native_payload"),
+            ),
             LibtestSuite::new(
                 "acacia-editor-runtime",
-                CargoTestTarget::IntegrationTest("editor_play_native_payload")),
+                CargoTestTarget::IntegrationTest("input_injection"),
+            ),
             LibtestSuite::new(
                 "acacia-editor-runtime",
-                CargoTestTarget::IntegrationTest("input_injection"))
-            ,
+                CargoTestTarget::IntegrationTest("render_frame"),
+            ),
             LibtestSuite::new(
                 "acacia-editor-runtime",
-                CargoTestTarget::IntegrationTest("mixed_scripted_play"))
-            ,
+                CargoTestTarget::IntegrationTest("runtime_api_probe"),
+            ),
             LibtestSuite::new(
                 "acacia-editor-runtime",
-                CargoTestTarget::IntegrationTest("native_scripted_play")),
-            LibtestSuite::new(
-                "acacia-editor-runtime",
-                CargoTestTarget::IntegrationTest("render_frame"))
-            ,
-            LibtestSuite::new(
-                "acacia-editor-runtime",
-                CargoTestTarget::IntegrationTest("runtime_api_probe"))
-            ,
-            LibtestSuite::new(
-                "acacia-editor-runtime",
-                CargoTestTarget::IntegrationTest("scripted_play"))
-            ,
+                CargoTestTarget::IntegrationTest("scripted_play"),
+            ),
             doc_tests_suite("acacia-editor-runtime", "acacia_editor_runtime"),
         ],
     )
     .requiring_host(HostPlatform::UnixDesktop)
+    .with_workspace_env("ACACIA_PLAY_CHILD_PATH", PLAY_CHILD_FIXTURE)
+    .requiring_workspace_executable(PLAY_CHILD_FIXTURE)
     // Play-mode tests build their graphics from the adapter env, so the step
     // names the class the fleet provides; these tests measure real hardware on
     // every host rather than llvmpipe on some of them.
     .with_env("ACACIA_GPU_TEST_ADAPTER", host_gpu_adapter_class())
     // Concurrent steps share one target directory; the budget covers
     // queueing on cargo's artifact-directory lock, not the tests.
+    .with_timeout(Duration::from_secs(1_200))
+}
+
+fn editor_play_package_test_step() -> Step {
+    libtest_step(
+        "fast.editor-play-tests",
+        "editor Play protocol and backend equivalence tests",
+        vec!["test", "-p", "acacia-editor-play"],
+        LibtestSelection::new(None, false, false).with_package_wide(true),
+        vec![
+            LibtestSuite::new("acacia-editor-play", CargoTestTarget::Lib),
+            doc_tests_suite("acacia-editor-play", "acacia_editor_play"),
+        ],
+    )
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_workspace_env("ACACIA_PLAY_CHILD_PATH", PLAY_CHILD_FIXTURE)
+    .requiring_workspace_executable(PLAY_CHILD_FIXTURE)
+    .with_env("RUST_TEST_THREADS", "1")
     .with_timeout(Duration::from_secs(1_200))
 }
 
@@ -213,7 +199,7 @@ fn editor_host_package_test_step() -> Step {
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-editor-host",
-            CargoTestTarget::Lib
+            CargoTestTarget::Lib,
         )],
     )
     // These assertions moved out of the shell viewport_render integration
@@ -231,27 +217,18 @@ fn ecs_package_test_step() -> Step {
     libtest_step(
         "fast.ecs-tests",
         "ECS ordinary tests",
-        vec![
-            "test",
-            "-p",
-            "acacia-ecs",
-            "--features",
-            "dimension-2d",
-        ],
+        vec!["test", "-p", "acacia-ecs", "--features", "dimension-2d"],
         LibtestSelection::new(None, false, false).with_package_wide(true),
         vec![
+            LibtestSuite::new("acacia-ecs", CargoTestTarget::Lib),
             LibtestSuite::new(
                 "acacia-ecs",
-                CargoTestTarget::Lib)
-            ,
+                CargoTestTarget::IntegrationTest("integration"),
+            ),
             LibtestSuite::new(
                 "acacia-ecs",
-                CargoTestTarget::IntegrationTest("integration"))
-            ,
-            LibtestSuite::new(
-                "acacia-ecs",
-                CargoTestTarget::IntegrationTest("transform_2d"))
-            ,
+                CargoTestTarget::IntegrationTest("transform_2d"),
+            ),
             doc_tests_suite("acacia-ecs", "acacia_ecs"),
         ],
     )
@@ -263,41 +240,61 @@ fn ecs_package_test_step() -> Step {
     .with_timeout(Duration::from_secs(900))
 }
 
-fn script_rs_package_test_step() -> Step {
+fn script_rs_package_test_step(parallel: bool) -> Step {
+    let (id, label, executor) = if parallel {
+        (
+            "fast.script-rs-parallel-tests",
+            "Rust scripting parallel executor tests",
+            "parallel",
+        )
+    } else {
+        (
+            "fast.script-rs-tests",
+            "Rust scripting sequential executor tests",
+            "sequential",
+        )
+    };
+    let mut args = vec![
+        "test", "-p", "acacia-script-rs", "--lib", "--test", "plugin", "--test", "data_only",
+    ];
+    if parallel {
+        args.extend(["--features", "acacia-ecs/parallel"]);
+    }
+    args.extend(["--", "--include-ignored"]);
     libtest_step(
-        "fast.script-rs-tests",
-        "Rust scripting ordinary tests",
+        id,
+        label,
+        args,
+        LibtestSelection::new(None, false, false).with_include_ignored(true),
         vec![
-            "test",
-            "-p",
-            "acacia-script-rs",
-            "--features",
-            "acacia-ecs/parallel",
-        ],
-        LibtestSelection::new(None, false, false).with_package_wide(true),
-        vec![
+            LibtestSuite::new("acacia-script-rs", CargoTestTarget::Lib),
             LibtestSuite::new(
                 "acacia-script-rs",
-                CargoTestTarget::Lib)
-            ,
+                CargoTestTarget::IntegrationTest("plugin"),
+            ),
             LibtestSuite::new(
                 "acacia-script-rs",
-                CargoTestTarget::IntegrationTest("plugin"))
-            ,
-            doc_tests_suite("acacia-script-rs", "acacia_script_rs"),
+                CargoTestTarget::IntegrationTest("data_only"),
+            ),
         ],
     )
-    // This crate links the ECS with `default-features = false` and forwards no
-    // `parallel`, and `acacia-ecs/parallel` is deliberately outside that
-    // crate's defaults, so a bare `-p acacia-script-rs` compiles the sequential
-    // executor. Under it the parallel-runner tests observe two declared nodes
-    // serialize and the real-overlap rendezvous never completes, which is a
-    // property of the command rather than of the code under test. Only
-    // acacia-runtime forwards the switch today, so the step has to name the
-    // dependency feature itself to run these tests in the configuration they
-    // were written against.
+    // Separate Cargo invocations prevent workspace feature unification from
+    // turning the sequential build into another parallel build. The matrix
+    // test asserts this expectation; it never infers it from Rayon's pool size.
+    .with_env("ACACIA_TEST_SCRIPT_EXECUTOR", executor)
     // Concurrent steps share one target directory, so the budget covers
     // queueing on cargo's artifact-directory lock, not the tests.
+    .with_timeout(Duration::from_secs(900))
+}
+
+fn script_rs_doc_test_step() -> Step {
+    libtest_step(
+        "fast.script-rs-doc-tests",
+        "Rust scripting documentation tests",
+        vec!["test", "-p", "acacia-script-rs", "--doc"],
+        LibtestSelection::new(None, false, false),
+        vec![doc_tests_suite("acacia-script-rs", "acacia_script_rs")],
+    )
     .with_timeout(Duration::from_secs(900))
 }
 
@@ -308,18 +305,15 @@ fn physics_3d_rapier_test_step() -> Step {
         vec!["test", "-p", "acacia-physics3d-rapier"],
         LibtestSelection::new(None, false, false).with_package_wide(true),
         vec![
+            LibtestSuite::new("acacia-physics3d-rapier", CargoTestTarget::Lib),
             LibtestSuite::new(
                 "acacia-physics3d-rapier",
-                CargoTestTarget::Lib)
-            ,
+                CargoTestTarget::IntegrationTest("ffi_rigidbody"),
+            ),
             LibtestSuite::new(
                 "acacia-physics3d-rapier",
-                CargoTestTarget::IntegrationTest("ffi_rigidbody"))
-            ,
-            LibtestSuite::new(
-                "acacia-physics3d-rapier",
-                CargoTestTarget::IntegrationTest("physics_phase_gate"))
-            ,
+                CargoTestTarget::IntegrationTest("physics_phase_gate"),
+            ),
             doc_tests_suite("acacia-physics3d-rapier", "acacia_physics3d_rapier"),
         ],
     )
@@ -333,18 +327,15 @@ fn physics_2d_rapier_test_step() -> Step {
         vec!["test", "-p", "acacia-physics2d-rapier"],
         LibtestSelection::new(None, false, false).with_package_wide(true),
         vec![
+            LibtestSuite::new("acacia-physics2d-rapier", CargoTestTarget::Lib),
             LibtestSuite::new(
                 "acacia-physics2d-rapier",
-                CargoTestTarget::Lib)
-            ,
+                CargoTestTarget::IntegrationTest("ffi_gravity"),
+            ),
             LibtestSuite::new(
                 "acacia-physics2d-rapier",
-                CargoTestTarget::IntegrationTest("ffi_gravity"))
-            ,
-            LibtestSuite::new(
-                "acacia-physics2d-rapier",
-                CargoTestTarget::IntegrationTest("physics2d_phase_gate"))
-            ,
+                CargoTestTarget::IntegrationTest("physics2d_phase_gate"),
+            ),
             doc_tests_suite("acacia-physics2d-rapier", "acacia_physics2d_rapier"),
         ],
     )
@@ -365,13 +356,11 @@ fn node_featureless_test_step() -> Step {
         ],
         LibtestSelection::new(None, false, false).with_package_wide(true),
         vec![
+            LibtestSuite::new("acacia-node", CargoTestTarget::Lib),
             LibtestSuite::new(
                 "acacia-node",
-                CargoTestTarget::Lib)
-            ,
-            LibtestSuite::new(
-                "acacia-node",
-                CargoTestTarget::IntegrationTest("dimension_boundary")),
+                CargoTestTarget::IntegrationTest("dimension_boundary"),
+            ),
             doc_tests_suite("acacia-node", "acacia_node"),
         ],
     )
@@ -386,10 +375,7 @@ fn doc_tests_suite(package: &'static str, crate_name: &'static str) -> LibtestSu
     empty_libtest_suite(package, CargoTestTarget::DocTests(crate_name))
 }
 
-fn library_and_docs_suites(
-    package: &'static str,
-    crate_name: &'static str,
-) -> Vec<LibtestSuite> {
+fn library_and_docs_suites(package: &'static str, crate_name: &'static str) -> Vec<LibtestSuite> {
     vec![
         LibtestSuite::new(package, CargoTestTarget::Lib),
         doc_tests_suite(package, crate_name),
@@ -411,17 +397,12 @@ fn editor_filtered_suites() -> Vec<LibtestSuite> {
 }
 
 fn tilemap_filtered_lib_suite() -> Vec<LibtestSuite> {
-    vec![LibtestSuite::new(
-        "acacia-tilemap",
-        CargoTestTarget::Lib
-    )]
+    vec![LibtestSuite::new("acacia-tilemap", CargoTestTarget::Lib)]
 }
 
 fn dev_filtered_bin_suites() -> Vec<LibtestSuite> {
     vec![
-        LibtestSuite::new(
-            "acacia-dev",
-            CargoTestTarget::Bin("acacia-dev")),
+        LibtestSuite::new("acacia-dev", CargoTestTarget::Bin("acacia-dev")),
         empty_libtest_suite(
             "acacia-dev",
             CargoTestTarget::IntegrationTest("backend_conformance"),
@@ -435,4 +416,58 @@ fn dev_filtered_bin_suites() -> Vec<LibtestSuite> {
             CargoTestTarget::IntegrationTest("net_impairment"),
         ),
     ]
+}
+
+fn play_child_package_test_step() -> Step {
+    libtest_step(
+        "fast.play-child-tests",
+        "Play child protocol and manifest tests",
+        vec!["test", "-p", "acacia-play-child"],
+        LibtestSelection::new(None, false, false).with_package_wide(true),
+        vec![
+            LibtestSuite::new("acacia-play-child", CargoTestTarget::Lib),
+            LibtestSuite::new(
+                "acacia-play-child",
+                CargoTestTarget::Bin("acacia-play-child"),
+            ),
+            LibtestSuite::new(
+                "acacia-play-child",
+                CargoTestTarget::IntegrationTest("project_play"),
+            ),
+            doc_tests_suite("acacia-play-child", "acacia_play_child"),
+        ],
+    )
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_timeout(Duration::from_secs(1200))
+}
+
+fn linked_project_play_step() -> Step {
+    libtest_step(
+        "editor.project-play",
+        "Project Rust script build, rebuild, and selection",
+        vec![
+            "test",
+            "-p",
+            "acacia-play-child",
+            "--test",
+            "project_play",
+            "multiple_scripts_rebuild_and_project_switch_run_the_selected_code",
+            "--",
+            "--ignored",
+            "--exact",
+            "--test-threads=1",
+        ],
+        LibtestSelection::new(
+            Some("multiple_scripts_rebuild_and_project_switch_run_the_selected_code"),
+            true,
+            true,
+        ),
+        vec![LibtestSuite::new(
+            "acacia-play-child",
+            CargoTestTarget::IntegrationTest("project_play"),
+        )],
+    )
+    .requiring_host(HostPlatform::UnixDesktop)
+    .no_cache()
+    .with_timeout(Duration::from_secs(3600))
 }

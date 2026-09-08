@@ -1,10 +1,9 @@
-//! The editor's play child: the process that statically links a project's Rust
-//! scripts, emits their script manifests as JSON, and serves the
-//! `PlayModeBackend` trait over a line-framed IPC protocol. The manifest-emission
-//! lane fills `emit`; the out-of-process-play lane fills `serve` and `protocol`.
+//! The editor's play child binary: the command line in `acacia_play_child`,
+//! served by the editor's live runtime backend.
+//!
+//! Everything it does lives in the library, so a generated per-project child
+//! image is these same three lines plus the project's script crates.
 
-mod emit;
-mod protocol;
-mod serve;
-
-fn main() {}
+fn main() -> std::process::ExitCode {
+    acacia_play_child::main()
+}

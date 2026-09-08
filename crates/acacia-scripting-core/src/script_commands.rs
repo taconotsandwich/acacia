@@ -31,7 +31,7 @@ mod apply;
 pub use apply::apply_core_commands;
 #[path = "script_commands/scope.rs"]
 mod scope;
-pub use scope::DeferredCommandScope;
+pub use scope::{DeferredCommandScope, DeferredWorldScope};
 
 /// An owned, type-erased component value staged for deferred insertion.
 ///
@@ -170,6 +170,11 @@ struct CoreCommandBuffer {
     abort_epoch: u64,
     deferred_depth: u32,
     world: Option<usize>,
+    /// Clone roots a dropping scope could not release. A scope that holds no
+    /// handle to the entity allocator leaks the reservation and parks its id
+    /// here, because `Drop` can run while a script panic unwinds and a second
+    /// panic there aborts the process.
+    leaked_reserved_roots: Vec<Entity>,
 }
 
 impl CoreCommandBuffer {
@@ -180,6 +185,7 @@ impl CoreCommandBuffer {
             abort_epoch: 0,
             deferred_depth: 0,
             world: None,
+            leaked_reserved_roots: Vec::new(),
         }
     }
 
@@ -417,6 +423,18 @@ pub fn abort_core_commands() {
             }
         }
     });
+}
+
+/// Take the reserved clone roots leaked by dropped scopes since the last call.
+///
+/// A deferred scope entered without write access cannot release a reservation
+/// its rollback discards, and its `Drop` may be running inside an unwind, where
+/// a panic aborts the process. It leaks the entity id and records it here so a
+/// host can report the loss: one unreachable index is far cheaper than losing
+/// the editor.
+#[doc(hidden)]
+pub fn take_leaked_reserved_roots() -> Vec<Entity> {
+    with_core_commands(|buffer| core::mem::take(&mut buffer.borrow_mut().leaked_reserved_roots))
 }
 
 /// Push a domain-specific deferred world mutation that does not belong in

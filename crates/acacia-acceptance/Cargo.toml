@@ -16,6 +16,7 @@ harness = false
 test = false
 
 [dependencies]
+acacia-acceptance-native-script-probe = { path = "test-support/native-script-probe" }
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
 acacia-binary = { path = "../acacia-binary" }
@@ -23,7 +24,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib", features = ["host-symbol", "loader"] }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", features = ["native-play"] }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-import-gltf", "acacia-terrain3d", "import-worker-fixtures"] }
 acacia-import-cli = { path = "../acacia-import-cli", features = ["import-worker-fixtures"] }
@@ -38,7 +39,7 @@ acacia-pkg = { path = "../acacia-pkg" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["input-maps", "parallel", "scripting", "scripting-rs"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"] }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
 acacia-storage = { path = "../acacia-storage" }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime"] }

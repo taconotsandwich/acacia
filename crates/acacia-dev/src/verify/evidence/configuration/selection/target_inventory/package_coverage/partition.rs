@@ -16,6 +16,7 @@ const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-ecs",
     "acacia-editor",
     "acacia-editor-mcp",
+    "acacia-editor-play",
     "acacia-editor-runtime",
     "acacia-import-cli",
     "acacia-physics2d",

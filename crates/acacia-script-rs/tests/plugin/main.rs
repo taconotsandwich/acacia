@@ -1,25 +1,21 @@
-//! End-to-end integration test for the `#[script]`, `#[data]`, and
-//! `export_scripts!` macros.
+//! End-to-end integration test for the `#[script]` and `#[data]` macros.
 //!
-//! A realistic "plugin" of several scripts is declared with `#[script]`, the
-//! `_acacia_scripts` symbol is emitted with `export_scripts!()`, and the
-//! manifest that symbol returns is round-tripped through the real host-side
-//! [`NativeScriptRegistry`]. Everything the macros are responsible for is
-//! asserted against: derived names, callback masks matching
-//! the implemented traits, automatic (linkme) registration, the construct/drop
-//! thunks, per-callback dispatch, declared-access lists, and zero-callback
-//! scripts.
+//! A realistic "plugin" of several scripts is declared with `#[script]`, and
+//! the records the macros register into the linked-in slices are round-tripped
+//! through the real host-side [`NativeScriptRegistry`]. Everything the macros
+//! are responsible for is asserted against: derived names, callback masks
+//! matching the implemented traits, automatic (linkme) registration, the
+//! construct/drop thunks, per-callback dispatch, declared-access lists, and
+//! zero-callback scripts.
 
-use std::alloc::{alloc, dealloc, Layout};
 use std::mem::{align_of, size_of};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use acacia_ecs::{Entity, World};
+use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_script_rs::{
-    combine, export_scripts, script, AccessAxis, Awake, Callback, FixedUpdate, LateUpdate,
-    NativeScriptRegistry, NodeRef, OnApplicationFocusGained, OnApplicationFocusLost,
-    OnApplicationQuit, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName, ScriptSeams, Start,
-    Update,
+    combine, script, AccessAxis, Awake, Callback, FixedUpdate, LateUpdate, NativeScriptRegistry,
+    NodeRef, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy,
+    OnDisable, OnEnable, ScriptCtx, ScriptName, ScriptSeams, Start, Update,
 };
 use acacia_scripting_core::glam::Vec3;
 
@@ -98,7 +94,7 @@ impl OnApplicationFocusLost for Full {
 }
 
 /// A partial script: only `Update` + `OnDestroy`, with an authored
-/// `execution_order` the manifest must carry.
+/// `execution_order` the record must carry.
 #[script(execution_order(-3))]
 #[derive(Default, Clone)]
 struct Mover {
@@ -119,7 +115,7 @@ impl OnDestroy for Mover {
 
 /// A zero-callback authored-data holder, with `#[field]` members that must be
 /// accepted and stripped - including a reference field, to prove the derive
-/// stamps reference kinds into the manifest.
+/// stamps reference kinds into the record.
 #[script]
 #[derive(Default, Clone)]
 struct Holder {
@@ -137,7 +133,7 @@ struct Holder {
 /// A zero-callback holder of `Vec<T>` `#[field]`s, one per element flavour the
 /// collection rule admits: a fixed-width scalar, a heap-owning `String`, an
 /// array-shaped glam vector, and a reference. Every one of these must be
-/// accepted by the derive and stamped into the manifest as its *element* kind
+/// accepted by the derive and stamped into the record as its *element* kind
 /// plus the list flag.
 #[script]
 #[derive(Default, Clone)]
@@ -150,7 +146,7 @@ struct Collector {
     waypoints: Vec<Vec3>,
     #[field]
     targets: Vec<NodeRef>,
-    // A scalar alongside the lists, so the manifest has to keep the two apart.
+    // A scalar alongside the lists, so the record has to keep the two apart.
     #[field]
     label: String,
 }
@@ -214,14 +210,11 @@ struct Spy {
     _spy: DropSpy,
 }
 
-// Emit the `_acacia_scripts` symbol once, in the crate root.
-export_scripts!();
-
 // --- Harness ---------------------------------------------------------------
 
 /// The number of `#[script]` types in this test binary - the ones declared
 /// above plus the two name-shadowing scripts in [`shadowing`]. Registration is
-/// per-binary, so every module's scripts land in the one manifest.
+/// per-binary, so every module's scripts land in the one record slice.
 const SCRIPT_COUNT: usize = 9;
 
 fn crate_name() -> &'static str {
@@ -237,33 +230,36 @@ fn id_of(name: &str) -> acacia_script_rs::ScriptTypeId {
     ScriptName::parse(name).expect("valid name").type_id()
 }
 
-/// Build a registry from the manifest the emitted ABI symbol returns.
+/// Build a registry from the records the macros linked into this binary.
 fn load() -> NativeScriptRegistry {
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: `_acacia_scripts` returns a pointer to a `'static` manifest
-    // manifest emitted by `export_scripts!`; the pointer is non-null and valid.
-    let manifest = unsafe { &*_acacia_scripts() };
-    // SAFETY: the manifest and every pointer it carries are valid `'static`
-    // plugin data produced by the macro machinery, which enforces
-    // Send + Sync + 'static and emits exact layout and lifecycle glue for each
-    // script type. The fixture remains loaded while the registry is used.
-    unsafe { registry.register_manifest(manifest, None) }
-        .expect("macro-produced manifest must register cleanly");
+    registry
+        .register_linked(None)
+        .expect("macro-produced records must register cleanly");
     registry
 }
 
-fn ctx() -> ScriptCtx {
+fn ctx() -> ScriptCtx<'static> {
     // These thunk-dispatch tests never touch the world; back the context with
-    // leaked storage so the raw pointers it holds stay valid for the test.
-    let world: &'static mut World = Box::leak(Box::new(World::new()));
+    // leaked storage so the raw pointers it holds stay valid for the test. The
+    // capability is minted from a shared reference, which is the provenance the
+    // context derives its instance pointer from.
+    let world: &'static World = Box::leak(Box::new(World::new()));
     let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
-    ScriptCtx::new(Entity::new(7, 1), 0.016, 0.02, 1.0, world, seams)
+    ScriptCtx::new(
+        Entity::new(7, 1),
+        0.016,
+        0.02,
+        1.0,
+        WorldAccess::from_shared(world),
+        seams,
+    )
 }
 
 // --- Tests -----------------------------------------------------------------
 
 #[test]
-fn manifest_registers_every_script() {
+fn the_linked_records_register_every_script() {
     let registry = load();
     assert_eq!(registry.len(), SCRIPT_COUNT);
     for ty in [
@@ -336,9 +332,20 @@ fn each_callback_thunk_dispatches_to_its_own_method() {
         let mut inst = Full::default();
         let thunk = full.callback(*cb).expect("Full implements all callbacks");
         // SAFETY: `inst` is a live `Full`; `cx` is a live `ScriptCtx`.
-        unsafe { thunk((&mut inst as *mut Full).cast(), &mut cx as *mut ScriptCtx) };
+        thunk(&mut inst, &mut cx);
         assert_eq!(inst.fired, 1u32 << i, "{cb:?} thunk hit the wrong method");
     }
+}
+
+#[test]
+fn callback_rejects_a_different_instance_type() {
+    let registry = load();
+    let mover = registry.get(id_of(&derived("Mover"))).unwrap();
+    let mut wrong = Full { fired: 7 };
+    let mut cx = ctx();
+    let status = mover.callback(Callback::Update).unwrap()(&mut wrong, &mut cx);
+    assert_eq!(status, acacia_script_rs::CallbackStatus::FAULT);
+    assert_eq!(wrong.fired, 7);
 }
 
 #[test]
@@ -350,10 +357,10 @@ fn update_thunk_has_the_expected_side_effect() {
 
     let update = mover.callback(Callback::Update).unwrap();
     // SAFETY: live instance and ctx.
-    unsafe {
-        update((&mut inst as *mut Mover).cast(), &mut cx as *mut ScriptCtx);
-        update((&mut inst as *mut Mover).cast(), &mut cx as *mut ScriptCtx);
-    }
+
+    update(&mut inst, &mut cx);
+    update(&mut inst, &mut cx);
+
     assert_eq!(inst.ticks, 2);
     assert!(!inst.destroyed);
 }
@@ -362,26 +369,18 @@ fn update_thunk_has_the_expected_side_effect() {
 fn construct_and_drop_thunks_round_trip() {
     let registry = load();
     let spy = registry.get(id_of(&derived("Spy"))).unwrap();
-    let layout = Layout::from_size_align(spy.size(), spy.align()).unwrap();
     assert_eq!(spy.size(), std::mem::size_of::<Spy>());
     assert_eq!(spy.align(), std::mem::align_of::<Spy>());
-
     DROP_COUNT.store(0, Ordering::SeqCst);
-    // SAFETY: `buf` is allocated with the script's own size/align; the construct
-    // thunk initializes it, the drop thunk tears it down, then it is freed.
-    unsafe {
-        let buf = alloc(layout);
-        assert!(!buf.is_null());
-        (spy.construct())(buf.cast());
-        assert_eq!(
-            DROP_COUNT.load(Ordering::SeqCst),
-            0,
-            "not dropped after construct"
-        );
-        (spy.drop_in_place())(buf.cast());
-        assert_eq!(DROP_COUNT.load(Ordering::SeqCst), 1, "dropped exactly once");
-        dealloc(buf, layout);
-    }
+    let instance = (spy.construct())();
+    assert!(instance.is::<Spy>());
+    assert_eq!(
+        DROP_COUNT.load(Ordering::SeqCst),
+        0,
+        "not dropped after construct"
+    );
+    drop(instance);
+    assert_eq!(DROP_COUNT.load(Ordering::SeqCst), 1, "dropped exactly once");
 }
 
 #[test]
@@ -409,7 +408,7 @@ fn an_event_read_alone_makes_a_script_declared() {
 }
 
 #[test]
-fn execution_order_rides_the_manifest() {
+fn execution_order_rides_the_record() {
     let registry = load();
     let mover = registry.get(id_of(&derived("Mover"))).unwrap();
     assert_eq!(mover.execution_order(), -3);

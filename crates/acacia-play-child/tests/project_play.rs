@@ -1,0 +1,218 @@
+#![cfg(all(unix, feature = "play-backend"))]
+
+use std::path::{Path, PathBuf};
+
+use acacia_editor_play::{PlayChild, PlayModeBackend};
+use acacia_project::{manifest::ProjectManifest, native_plugins::build_runtime_plugins};
+
+const WORLD: &str = r#"
+[node_file]
+id = "11000000-0000-0000-0000-000000000000"
+name = "project-play-test"
+format_version = 1
+[[node]]
+id = "11000000-0000-0000-0000-000000000001"
+name = "First"
+dimension = "3d"
+[node.scripts."script_first::Countdown"]
+[[node]]
+id = "11000000-0000-0000-0000-000000000002"
+name = "Second"
+dimension = "3d"
+[node.scripts."script_second::Countdown"]
+"#;
+
+fn script_source(threshold: u32) -> String {
+    format!(
+        r#"
+use acacia_script_rs::{{script, ScriptCtx, Update}};
+#[script]
+#[derive(Clone, Default)]
+pub struct Countdown {{
+    #[field]
+    pub ticks: u32,
+}}
+impl Update for Countdown {{
+    fn update(&mut self, cx: &mut ScriptCtx) {{
+        self.ticks += 1;
+        if self.ticks == {threshold} {{ cx.destroy(cx.entity()); }}
+    }}
+}}
+"#
+    )
+}
+
+fn project(root: &Path, first: u32, second: u32) -> PathBuf {
+    std::fs::create_dir_all(root).unwrap();
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    for (name, threshold) in [("script_first", first), ("script_second", second)] {
+        let crate_root = root.join(name);
+        std::fs::create_dir_all(crate_root.join("src")).unwrap();
+        std::fs::write(crate_root.join("Cargo.toml"), format!(
+            "[package]\nname = {name:?}\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\n",
+            engine.join("acacia-script-rs").to_str().unwrap()
+        )).unwrap();
+        std::fs::write(crate_root.join("src/lib.rs"), script_source(threshold)).unwrap();
+    }
+    std::fs::write(
+        root.join("acacia.toml"),
+        r#"
+[project]
+name = "project-play-test"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = ["acacia-script-rs"]
+[native_plugins]
+first = { path = "script_first", importers = false }
+second = { path = "script_second", importers = false }
+"#,
+    )
+    .unwrap();
+    root.canonicalize().unwrap()
+}
+
+fn build(root: &Path) {
+    let manifest = ProjectManifest::load(root).unwrap();
+    build_runtime_plugins(root, &manifest, &|| false).unwrap();
+}
+
+fn has(backend: &PlayChild, name: &str) -> bool {
+    backend
+        .snapshot()
+        .unwrap()
+        .nodes
+        .iter()
+        .any(|node| node.name.as_ref() == name)
+}
+
+/// Compiles real project crates. Run explicitly on the remote build host.
+#[test]
+#[ignore = "builds two project Play images and exercises real child processes"]
+fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
+    let temp = tempfile::tempdir().unwrap();
+    let first = project(&temp.path().join("first"), 2, 4);
+    let second = project(&temp.path().join("second"), 5, 6);
+    // These fixture builds run sequentially and can reuse the caller's compiled
+    // engine dependencies without making two complete copies of the target tree.
+    if let Some(target) = std::env::var_os("CARGO_TARGET_DIR") {
+        let target = PathBuf::from(target).canonicalize().unwrap();
+        for project in [&first, &second] {
+            let image = acacia_project::native_plugins::play_image::image_root(project);
+            std::fs::create_dir_all(&image).unwrap();
+            std::os::unix::fs::symlink(&target, image.join("target")).unwrap();
+        }
+    }
+    build(&first);
+    let image = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
+    let metadata: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&image.manifest).unwrap()).unwrap();
+    assert_eq!(metadata["scripts"].as_array().unwrap().len(), 2);
+    for script in metadata["scripts"].as_array().unwrap() {
+        assert_eq!(script["fields"][0]["name"], "ticks");
+        assert_eq!(script["fields"][0]["default"], 0);
+    }
+    let world = acacia_node::parse_node_file(WORLD).unwrap();
+    let mut backend = PlayChild::new();
+    backend.enter(&world, &first).unwrap();
+    backend.step(2).unwrap();
+    assert!(!has(&backend, "First"));
+    assert!(has(&backend, "Second"));
+    backend.exit().unwrap();
+    assert!(!backend.is_active());
+
+    std::fs::write(first.join("script_first/src/lib.rs"), script_source(1)).unwrap();
+    build(&first);
+    backend.enter(&world, &first).unwrap();
+    backend.step(1).unwrap();
+    assert!(
+        !has(&backend, "First"),
+        "rebuild must execute the new callback"
+    );
+    backend.exit().unwrap();
+
+    build(&second);
+    backend.enter(&world, &second).unwrap();
+    backend.step(2).unwrap();
+    assert!(
+        has(&backend, "First"),
+        "switching project must select its own code"
+    );
+    assert!(has(&backend, "Second"));
+    backend.exit().unwrap();
+
+    std::fs::write(first.join("script_first/src/lib.rs"), "invalid Rust").unwrap();
+    let before =
+        acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
+    let manifest = ProjectManifest::load(&first).unwrap();
+    assert!(build_runtime_plugins(&first, &manifest, &|| false).is_err());
+    let after = acacia_project::native_plugins::play_image::ProjectPlayImage::load(&first).unwrap();
+    assert_eq!(
+        before.executable, after.executable,
+        "a failed rebuild must not replace the published image"
+    );
+}
+
+#[test]
+#[ignore = "builds managed and Rust scripts and boots CoreCLR in the project child"]
+fn managed_and_native_scripts_run_in_one_session() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = project(temp.path(), 2, 4);
+    if let Some(target) = std::env::var_os("CARGO_TARGET_DIR") {
+        let target = PathBuf::from(target).canonicalize().unwrap();
+        let image = acacia_project::native_plugins::play_image::image_root(&root);
+        std::fs::create_dir_all(&image).unwrap();
+        std::os::unix::fs::symlink(target, image.join("target")).unwrap();
+    }
+    let manifest_path = root.join("acacia.toml");
+    let manifest = std::fs::read_to_string(&manifest_path).unwrap().replace(
+        "enabled = [\"acacia-script-rs\"]",
+        "enabled = [\"acacia-script-rs\", \"acacia-script-cs\"]",
+    );
+    std::fs::write(manifest_path, manifest).unwrap();
+    std::fs::create_dir_all(root.join("assets/scripts")).unwrap();
+    std::fs::write(
+        root.join("assets/scripts/ManagedMover.cs"),
+        r#"
+using Acacia.Engine;
+public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
+    public void Update() {
+        var p = Transform3D.LocalPosition;
+        p.X += 0.5f;
+        Transform3D.LocalPosition = p;
+    }
+}
+"#,
+    )
+    .unwrap();
+    let params =
+        acacia_editor::project::prepare_build_scripts_params(root.to_str().unwrap()).unwrap();
+    acacia_editor::project::run_build_scripts_blocking(
+        &params,
+        &acacia_editor::project::BuildCancelHandle::new(),
+    )
+    .unwrap();
+    build(&root);
+    let world = acacia_node::parse_node_file(&WORLD.replace(
+        "[node.scripts.\"script_first::Countdown\"]",
+        "[node.scripts.\"script_first::Countdown\"]\n[node.scripts.ManagedMover]",
+    ))
+    .unwrap();
+    let mut backend = PlayChild::new();
+    backend.enter(&world, &root).unwrap();
+    backend.step(1).unwrap();
+    let snapshot = backend.snapshot().unwrap();
+    let first = snapshot
+        .nodes
+        .iter()
+        .find(|node| node.name.as_ref() == "First")
+        .unwrap();
+    assert!((first.transform_3d.as_ref().unwrap().position[0] - 0.5).abs() < 1e-5);
+    backend.step(1).unwrap();
+    assert!(
+        !has(&backend, "First"),
+        "Rust and C# must both execute on the same entity"
+    );
+    assert!(has(&backend, "Second"));
+    backend.exit().unwrap();
+}

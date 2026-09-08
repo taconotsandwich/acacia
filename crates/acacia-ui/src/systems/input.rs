@@ -14,7 +14,8 @@ use crate::canvas_state::{
 };
 use crate::dom::DomTree;
 
-use acacia_ui_controls::{StepOp, TextEditKeys};
+use acacia_ui_controls::StepOp;
+use acacia_ui_text::TextEditKeys;
 
 use super::controls::{
     self, control_kind, is_within_disabled_control, nearest_interactive_control, ControlKind,

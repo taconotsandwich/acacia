@@ -4,9 +4,7 @@ fn plugin() -> EmbeddedNativePlugin {
     EmbeddedNativePlugin {
         key: "ticker".to_string(),
         package_name: "ticker-package".to_string(),
-        library_name: "ticker_runtime".to_string(),
         crate_dir: PathBuf::from("/tmp/ticker"),
-        carries_rust_scripts: true,
         server_feature: true,
     }
 }
@@ -52,23 +50,23 @@ fn embedded_host_layout_tracks_the_build_std_target_requirement() {
 
 #[test]
 fn windowed_main_calls_run_native() {
-    let rs = render_host_main_rs(&plugin(), &["acacia-window".to_string()], false);
-    assert!(rs.contains("extern crate ticker_runtime;"));
+    let rs = render_host_main_rs(&[plugin()], &["acacia-window".to_string()], false);
+    assert!(rs.contains("extern crate project_plugin_0;"));
     assert!(rs.contains("run_native()"));
     assert!(!rs.contains("run_headless_once()"));
-    assert!(rs.contains("static _ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
+    assert!(!rs.contains("_ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
 }
 
 #[test]
 fn headless_main_calls_run_headless_once() {
-    let rs = render_host_main_rs(&plugin(), &["acacia-core".to_string()], false);
+    let rs = render_host_main_rs(&[plugin()], &["acacia-core".to_string()], false);
     assert!(rs.contains("run_headless_once()"));
     assert!(!rs.contains("run_native()"));
 }
 
 #[test]
 fn server_main_runs_the_dedicated_server_loop() {
-    let rs = render_host_main_rs(&plugin(), &["server".to_string()], true);
+    let rs = render_host_main_rs(&[plugin()], &["server".to_string()], true);
     assert!(rs.contains("run_server()"));
     assert!(!rs.contains("run_headless_once()"));
     assert!(!rs.contains("run_native()"));
@@ -78,7 +76,7 @@ fn server_main_runs_the_dedicated_server_loop() {
 fn cargo_toml_pins_plugin_and_runtime_paths() {
     let toml = render_host_cargo_toml(
         Path::new("/engine/crates/acacia-runtime"),
-        &plugin(),
+        &[plugin()],
         &["acacia-core".to_string(), "scripting-rs".to_string()],
         &BuildReleaseSection::default(),
         BuildHostKind::Std,
@@ -86,7 +84,8 @@ fn cargo_toml_pins_plugin_and_runtime_paths() {
     );
     assert!(toml.contains("name = \"acacia-runtime\""));
     assert!(toml.contains("path = \"/engine/crates/acacia-runtime\""));
-    assert!(toml.contains("ticker-package = { path = \"/tmp/ticker\" }"));
+    assert!(toml
+        .contains("project_plugin_0 = { path = \"/tmp/ticker\", package = \"ticker-package\" }"));
     assert!(!toml.contains("acacia-script-rs ="));
     assert!(toml.contains("\"scripting-rs\""));
     assert!(toml.contains("[profile.release]"));
@@ -109,7 +108,7 @@ fn host_profiles_are_the_shared_emission_for_the_same_config() {
     for release in [BuildReleaseSection::default(), overridden] {
         let toml = render_host_cargo_toml(
             Path::new("/engine/crates/acacia-runtime"),
-            &plugin(),
+            &[plugin()],
             &["acacia-core".to_string()],
             &release,
             BuildHostKind::Std,
@@ -130,7 +129,7 @@ fn host_profiles_are_the_shared_emission_for_the_same_config() {
 fn default_host_profiles_match_the_engine_workspace_release_profile() {
     let host = render_host_cargo_toml(
         Path::new("/engine/crates/acacia-runtime"),
-        &plugin(),
+        &[plugin()],
         &["acacia-core".to_string()],
         &BuildReleaseSection::default(),
         BuildHostKind::Std,
@@ -155,22 +154,43 @@ fn default_host_profiles_match_the_engine_workspace_release_profile() {
 fn server_plugin_dependency_is_exact() {
     let toml = render_host_cargo_toml(
         Path::new("/engine/crates/acacia-runtime"),
-        &plugin(),
+        &[plugin()],
         &["server".to_string()],
         &BuildReleaseSection::default(),
         BuildHostKind::Std,
         true,
     );
     assert!(toml.contains(
-        "ticker-package = { path = \"/tmp/ticker\", default-features = false, features = [\"server\"] }"
+        "project_plugin_0 = { path = \"/tmp/ticker\", package = \"ticker-package\", default-features = false, features = [\"server\"] }"
     ));
 }
 
 #[test]
-fn non_script_plugin_has_only_the_manifest_anchor() {
-    let mut plugin = plugin();
-    plugin.carries_rust_scripts = false;
-    let rs = render_host_main_rs(&plugin, &["acacia-core".to_string()], false);
-    assert!(rs.contains("_ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
-    assert!(!rs.contains(acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL_STR));
+fn multiple_plugins_are_linked_into_the_same_host_graph() {
+    let first = plugin();
+    let mut second = plugin();
+    second.key = "other".to_owned();
+    second.package_name = "other-scripts".to_owned();
+    second.crate_dir = PathBuf::from("/tmp/other");
+    let plugins = [first, second];
+    let source = render_host_main_rs(&plugins, &[], false);
+    assert!(source.contains("extern crate project_plugin_0;"));
+    assert!(source.contains("extern crate project_plugin_1;"));
+    let manifest = render_host_cargo_toml(
+        Path::new("/engine/runtime"),
+        &plugins,
+        &[],
+        &BuildReleaseSection::default(),
+        BuildHostKind::Std,
+        false,
+    );
+    let manifest: toml::Value = toml::from_str(&manifest).unwrap();
+    assert_eq!(
+        manifest["dependencies"]["project_plugin_0"]["package"].as_str(),
+        Some("ticker-package")
+    );
+    assert_eq!(
+        manifest["dependencies"]["project_plugin_1"]["package"].as_str(),
+        Some("other-scripts")
+    );
 }

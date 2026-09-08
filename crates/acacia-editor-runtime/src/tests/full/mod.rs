@@ -19,6 +19,8 @@ use uuid::Uuid;
 
 mod apply_authoring;
 mod architecture;
+mod backend_contract;
+mod backend_equivalence;
 mod cleanup;
 mod configuration;
 mod enter_hydration;
@@ -207,24 +209,28 @@ fn body_y(world: &NodeFile) -> f32 {
     world.nodes[0].transform_3d.as_ref().unwrap().position[1]
 }
 
-/// Build the sibling `acacia-dylib` cdylib fixture `<name>` and stage a
-/// crate-shaped directory a project manifest can point `[native_plugins]` at.
+/// The sibling `acacia-dylib` fixture crate `<name>` lives here.
+fn fixture_source_dir(name: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("acacia-dylib")
+        .join("tests")
+        .join("fixtures")
+        .join(name)
+}
+
+/// Build fixture `<name>` and return the target directory its artifacts landed
+/// in.
 ///
-/// `CARGO_BUILD_TARGET` is cleared: the staging copy reads the flat
-/// `<shared target>/debug` layout and the library is dlopen'd in-process, so
-/// the build must stay host-native.
-fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
+/// `CARGO_BUILD_TARGET` is cleared: the callers read the flat
+/// `<shared target>/debug` layout, and a fixture library is dlopen'd - or a
+/// fixture image run - by this very process, so the build must stay host-native.
+fn build_fixture(name: &str) -> std::path::PathBuf {
     let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace = manifest_dir
         .parent()
         .and_then(std::path::Path::parent)
         .expect("editor-runtime must live under crates/");
-    let fixture_dir = manifest_dir
-        .join("..")
-        .join("acacia-dylib")
-        .join("tests")
-        .join("fixtures")
-        .join(name);
     let workspace_target = match std::env::var_os("CARGO_TARGET_DIR") {
         Some(value) => {
             let path = std::path::PathBuf::from(value);
@@ -239,7 +245,7 @@ fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
     let shared_target = workspace_target.join("fixture-plugins");
     let output = std::process::Command::new(env!("CARGO"))
         .args(["build", "--locked"])
-        .current_dir(&fixture_dir)
+        .current_dir(fixture_source_dir(name))
         .env("CARGO_TARGET_DIR", &shared_target)
         .env_remove("CARGO_BUILD_TARGET")
         .output()
@@ -250,6 +256,70 @@ fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr),
     );
+    shared_target
+}
+
+/// Build fixture `<name>` and return the host-native image `<bin>` it carries.
+///
+/// The image is run as a child process, never loaded, so nothing of the fixture
+/// enters the test process through it.
+fn build_fixture_binary(name: &str, bin: &str) -> std::path::PathBuf {
+    let binary = build_fixture(name)
+        .join("debug")
+        .join(format!("{bin}{}", std::env::consts::EXE_SUFFIX));
+    assert!(
+        binary.is_file(),
+        "fixture `{name}` must build the image `{bin}` at {}",
+        binary.display()
+    );
+    binary
+}
+
+fn stage_fixture_manifest(name: &str, staged_dir: &Path) {
+    let source = fixture_source_dir(name).canonicalize().unwrap();
+    let mut manifest: toml::Value =
+        toml::from_str(&std::fs::read_to_string(source.join("Cargo.toml")).unwrap()).unwrap();
+    let absolute = |relative: &str| {
+        toml::Value::String(
+            source
+                .join(relative)
+                .canonicalize()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_owned(),
+        )
+    };
+    // The staged crate keeps the real fixture's source and dependency graph.
+    manifest["lib"]
+        .as_table_mut()
+        .unwrap()
+        .insert("path".to_owned(), absolute("src/lib.rs"));
+    if let Some(binaries) = manifest.get_mut("bin").and_then(toml::Value::as_array_mut) {
+        for binary in binaries {
+            binary["path"] = absolute(binary["path"].as_str().unwrap());
+        }
+    }
+    for (_, dependency) in manifest["dependencies"].as_table_mut().unwrap().iter_mut() {
+        if let Some(path) = dependency.get_mut("path") {
+            *path = absolute(path.as_str().unwrap());
+        }
+    }
+    std::fs::create_dir_all(staged_dir).unwrap();
+    std::fs::write(
+        staged_dir.join("Cargo.toml"),
+        toml::to_string(&manifest).unwrap(),
+    )
+    .unwrap();
+}
+
+/// Build the sibling `acacia-dylib` cdylib fixture `<name>` and stage a
+/// crate-shaped directory a project manifest can point `[native_plugins]` at.
+///
+/// Only a build that can load a plugin has any use for one.
+#[cfg(feature = "native-play")]
+fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
+    let shared_target = build_fixture(name);
     let staged_dir = shared_target
         .join("staged")
         .join(std::process::id().to_string())
@@ -257,11 +327,7 @@ fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
     let staged_dylib = acacia_dylib::dylib_output_path(&staged_dir, name, "debug");
     std::fs::create_dir_all(staged_dylib.parent().expect("staged dylib has a parent"))
         .expect("create staged fixture target");
-    std::fs::copy(
-        fixture_dir.join("Cargo.toml"),
-        staged_dir.join("Cargo.toml"),
-    )
-    .expect("stage fixture manifest");
+    stage_fixture_manifest(name, &staged_dir);
     std::fs::copy(
         shared_target
             .join("debug")

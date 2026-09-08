@@ -1,14 +1,4 @@
-//! Building a project's native plugin crates for the *runtime* - the artifacts
-//! entering play mode loads.
-//!
-//! This is deliberately not the importer path next door. `prepare_host_importer_artifacts`
-//! builds importers into a content-addressed cache under `.acacia/cache`, because
-//! the editor's importer host must load an immutable, digest-pinned copy. Play
-//! mode loads the plugin's ordinary dev artifact straight out of the crate's own
-//! `target/debug`, so that is what this writes: the host's own target triple with
-//! no `--target`, and a `--target-dir` pinned to the crate's own `target`, which
-//! puts the library at exactly the path the play backend resolves with
-//! `acacia_dylib::dylib_output_path`.
+//! Build native extensions and the project's linked Rust Play executable.
 
 use std::ffi::OsString;
 use std::io::Read;
@@ -20,7 +10,7 @@ use std::time::Duration;
 use crate::manifest::ProjectManifest;
 
 use super::{
-    configure_native_plugin_server_build, open_build_lock, resolve_native_plugins_at,
+    configure_native_plugin_server_build, open_build_lock, resolve_native_plugins,
     resolve_project_dir, NativePluginError,
 };
 
@@ -28,19 +18,10 @@ use super::{
 /// cancelled editor job kills the compile promptly, long enough not to spin.
 const BUILD_POLL_INTERVAL: Duration = Duration::from_millis(25);
 
-/// Build every native plugin crate the project declares, in place, and return the
-/// dev dynamic libraries play mode will load.
-///
-/// Runtime-only plugins and importers are built alike: play loads every declared
-/// plugin, so skipping one only moves the failure to the enter. Each crate builds
-/// under its own `.acacia/cache/native-plugins/<key>/build.lock`, so two editors
-/// (or an editor and the CLI) racing on the same project serialize instead of
-/// tripping over cargo's own directory locks with a confusing message.
-///
-/// `should_cancel` is polled before each crate and while its cargo child runs, so
-/// a cancelled build job kills the compiler rather than waiting it out. A project
-/// with no `[native_plugins]` returns immediately without touching the filesystem.
-pub fn build_runtime_plugin_dylibs(
+/// Build native extensions and one executable linking the project's Rust scripts.
+/// Cancellation stops the active build; published images remain available until
+/// a complete replacement has compiled and emitted its metadata.
+pub fn build_runtime_plugins(
     project_dir: &Path,
     manifest: &ProjectManifest,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
@@ -49,9 +30,17 @@ pub fn build_runtime_plugin_dylibs(
         return Ok(Vec::new());
     }
     let project_dir = resolve_project_dir(project_dir)?;
-    let plugins = resolve_native_plugins_at(&project_dir, manifest, true)?;
+    let plugins = resolve_native_plugins(&project_dir, manifest)?;
+    let scripts = plugins
+        .iter()
+        .filter(|plugin| plugin.carries_rust_scripts)
+        .cloned()
+        .collect::<Vec<_>>();
     let mut artifacts = Vec::with_capacity(plugins.len());
     for plugin in plugins {
+        if plugin.carries_rust_scripts {
+            continue;
+        }
         if should_cancel() {
             return Err(NativePluginError::BuildCancelled { plugin: plugin.key });
         }
@@ -112,13 +101,45 @@ pub fn build_runtime_plugin_dylibs(
         }
         artifacts.push(artifact);
     }
+    if !scripts.is_empty() {
+        if should_cancel() {
+            return Err(NativePluginError::BuildCancelled {
+                plugin: "project-play".to_owned(),
+            });
+        }
+        let image =
+            super::play_image::PlayImageBuild::generate(&project_dir, &scripts, None, false, false)
+                .map_err(|message| NativePluginError::BuildFailed {
+                    plugin: "project-play".to_owned(),
+                    message,
+                })?;
+        let output = run_cancellable_cargo_build("project-play", image.command(), should_cancel)?;
+        if !output.status.success() {
+            return Err(NativePluginError::BuildFailed {
+                plugin: "project-play".to_owned(),
+                message: build_failure_message(&output),
+            });
+        }
+        if should_cancel() {
+            return Err(NativePluginError::BuildCancelled {
+                plugin: "project-play".to_owned(),
+            });
+        }
+        let image = image
+            .publish()
+            .map_err(|message| NativePluginError::BuildFailed {
+                plugin: "project-play".to_owned(),
+                message,
+            })?;
+        artifacts.push(image.executable);
+    }
     Ok(artifacts)
 }
 
 /// Run `command` to completion, draining both pipes on helper threads so a
 /// compiler error the size of a screenful cannot deadlock on a full pipe buffer,
 /// and killing the child as soon as `should_cancel` turns true.
-fn run_cancellable_cargo_build(
+pub(super) fn run_cancellable_cargo_build(
     plugin: &str,
     mut command: Command,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),

@@ -98,6 +98,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-material build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
+        package: "acacia-play-child",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-play-child build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
         package: "acacia-post",
         target: "build-script-build",
         target_kind: "custom-build",
@@ -274,6 +281,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "bench",
         target_class: "benchmark",
         rationale: "acacia-pkg benchmark `resolver_cycles` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-render3d",
+        target: "frame_preparation",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-render3d benchmark `frame_preparation` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
         package: "acacia-scripting-core",

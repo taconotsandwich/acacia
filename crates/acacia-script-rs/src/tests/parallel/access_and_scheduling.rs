@@ -41,22 +41,29 @@ fn declared_script_reads_and_writes_components_through_cx() {
 // ---- Two disjoint declared types really overlap (rendezvous-proved) ---------
 
 static RV_ARRIVED: AtomicU32 = AtomicU32::new(0);
+static RV_COMPLETED: AtomicU32 = AtomicU32::new(0);
 static RV_TIMED_OUT: AtomicBool = AtomicBool::new(false);
+static RV_SERIALIZED: AtomicBool = AtomicBool::new(false);
+static RV_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 /// Two-party barrier: each participant announces itself, then waits to observe
 /// the other *inside its own callback window*. Under serialization the first
 /// party can never see the second and times out - so completing without a
 /// timeout proves the two callbacks were live simultaneously (real overlap).
 fn rendezvous() {
+    if RV_COMPLETED.load(Ordering::SeqCst) != 0 {
+        RV_SERIALIZED.store(true, Ordering::SeqCst);
+    }
     RV_ARRIVED.fetch_add(1, Ordering::SeqCst);
     let deadline = Instant::now() + Duration::from_secs(5);
     while RV_ARRIVED.load(Ordering::SeqCst) < 2 {
         if Instant::now() > deadline {
             RV_TIMED_OUT.store(true, Ordering::SeqCst);
-            return;
+            break;
         }
         core::hint::spin_loop();
     }
+    RV_COMPLETED.fetch_add(1, Ordering::SeqCst);
 }
 
 #[derive(Default, Clone)]
@@ -81,7 +88,35 @@ impl Update for RvB {
 }
 
 #[test]
-fn two_disjoint_declared_types_run_concurrently_on_workers() {
+fn disjoint_declared_types_serialize_in_a_single_worker_pool() {
+    check_disjoint_execution(1, false);
+}
+
+#[test]
+#[ignore = "requires the verifier's isolated sequential/parallel Cargo feature matrix"]
+fn disjoint_declared_types_follow_the_selected_executor() {
+    let parallel = match std::env::var("ACACIA_TEST_SCRIPT_EXECUTOR").as_deref() {
+        Ok("sequential") => false,
+        Ok("parallel") => true,
+        _ => panic!("set ACACIA_TEST_SCRIPT_EXECUTOR to sequential or parallel for this matrix test"),
+    };
+    check_disjoint_execution(2, parallel);
+}
+
+fn check_disjoint_execution(workers: usize, parallel: bool) {
+    let _guard = RV_TEST_LOCK.lock().unwrap();
+    RV_ARRIVED.store(0, Ordering::SeqCst);
+    RV_COMPLETED.store(0, Ordering::SeqCst);
+    RV_TIMED_OUT.store(false, Ordering::SeqCst);
+    RV_SERIALIZED.store(false, Ordering::SeqCst);
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(workers)
+        .build()
+        .expect("create controlled scheduler pool");
+    pool.install(|| run_disjoint_execution(parallel));
+}
+
+fn run_disjoint_execution(parallel: bool) {
     let records = [
         record_decl!(RvA, "pt::RvA", RP, E, E, E),
         record_decl!(RvB, "pt::RvB", RP, E, E, E),
@@ -106,20 +141,21 @@ fn two_disjoint_declared_types_run_concurrently_on_workers() {
     schedule.run_once(&mut world);
 
     // SAFETY: each cid is the fixture's own column and its entity carries it.
-    assert!(unsafe { script::<RvA>(&world, ea, cid_of(&registry, "pt::RvA")) }.ran);
-    assert!(unsafe { script::<RvB>(&world, eb, cid_of(&registry, "pt::RvB")) }.ran);
+    assert!({ script::<RvA>(&world, ea, cid_of(&registry, "pt::RvA")) }.ran);
+    assert!({ script::<RvB>(&world, eb, cid_of(&registry, "pt::RvB")) }.ran);
 
-    // The *proved* half: with two rayon workers available, both callbacks must
-    // have observed each other mid-flight. (On a one-worker pool overlap is
-    // impossible by construction; the honest move is to skip, not fake, it.)
-    if rayon::current_num_threads() >= 2 {
-        assert!(
-            !RV_TIMED_OUT.load(Ordering::SeqCst),
-            "disjoint declared nodes did not overlap on a multi-worker pool"
-        );
-    } else {
-        eprintln!("skipping overlap assertion: rayon pool has a single worker");
-    }
+    assert_eq!(RV_ARRIVED.load(Ordering::SeqCst), 2);
+    assert_eq!(RV_COMPLETED.load(Ordering::SeqCst), 2);
+    assert_eq!(
+        RV_TIMED_OUT.load(Ordering::SeqCst),
+        !parallel,
+        "only sequential execution must time out waiting for the second callback"
+    );
+    assert_eq!(
+        RV_SERIALIZED.load(Ordering::SeqCst),
+        !parallel,
+        "only sequential execution may finish one callback before starting the other"
+    );
 }
 
 // ---- Two conflicting declared types serialize --------------------------------

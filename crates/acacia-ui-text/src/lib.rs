@@ -1,5 +1,8 @@
 pub mod atlas;
+mod editing;
 pub mod error;
+
+pub use editing::{apply_text_edit, clamp_grapheme_boundary, TextEditKeys};
 pub mod font_system;
 pub mod shaped_text;
 pub mod shaper;

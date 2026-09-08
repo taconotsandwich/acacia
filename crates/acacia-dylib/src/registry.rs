@@ -345,8 +345,7 @@ impl FunctionRegistry {
     /// from a loaded library by name.
     ///
     /// This is how a caller probes a plugin for a *secondary*, optional ABI it
-    /// may or may not carry - e.g. the native Rust-script manifest symbol
-    /// `_acacia_scripts`, which a plain plugin does not export. A missing
+    /// may or may not carry, one a plain plugin does not export. A missing
     /// symbol is therefore not an error: it returns `Ok(None)`. `Ok(Some(_))`
     /// means the symbol resolved; `Err(NotLoaded)` means the library name
     /// itself is unknown to the registry.

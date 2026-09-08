@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -13,7 +13,8 @@ use super::super::console::{push_console_error, push_console_info};
 use super::super::play_runtime::play_error_requires_native_plugin_build;
 use super::super::ActionContext;
 use super::script_prompt::{
-    install_script_rebuild_decisions, prompt_play_rebuild_if_needed, PendingPlayBuilds,
+    check_play_builds, install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
+    PendingPlayBuilds,
 };
 
 /// Report a started-or-not build on the console in the wording the play flow uses:
@@ -108,7 +109,7 @@ fn apply_play_enter(window: &MainWindow, context: &ActionContext) {
     match result {
         Ok(_) => {}
         Err(err) => {
-            if play_error_requires_native_plugin_build(&err) {
+            if play_error_requires_native_plugin_build(err.play_error()) {
                 start_native_plugin_build_then_play(
                     window,
                     context,
@@ -120,7 +121,7 @@ fn apply_play_enter(window: &MainWindow, context: &ActionContext) {
                     window,
                     context.session(),
                     context.ui().floating_windows(),
-                    err,
+                    err.to_string(),
                     "play",
                 );
             }
@@ -137,6 +138,8 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
     // are separate callbacks - re-measuring inside the confirm would race the very
     // rebuild the user just asked for.
     let pending = Rc::new(Cell::new(PendingPlayBuilds::default()));
+    let checking = Rc::new(RefCell::new(None::<PathBuf>));
+    let check_timer = Rc::new(slint::Timer::default());
 
     install_script_rebuild_decisions(
         surface,
@@ -156,6 +159,8 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
     bridge.on_enter_play({
         let context = context.clone();
         let pending = Rc::clone(&pending);
+        let checking = Rc::clone(&checking);
+        let check_timer = Rc::clone(&check_timer);
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
@@ -166,19 +171,84 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
             // previously compiled code. Ask before entering; the reactive path
             // inside `apply_play_enter` stays as the backstop for everything else.
             let project_dir = PathBuf::from(context.session().borrow().project_path());
-            let needed = prompt_play_rebuild_if_needed(&window, &project_dir);
-            pending.set(needed);
-            if needed.any() {
+            if checking.borrow().as_ref() == Some(&project_dir) {
                 return;
             }
-            apply_play_enter(&window, &context);
+            checking.replace(Some(project_dir.clone()));
+            let worker_project = project_dir.clone();
+            let (sender, receiver) = std::sync::mpsc::channel();
+            if let Err(error) = std::thread::Builder::new()
+                .name("play-build-check".to_owned())
+                .spawn(move || {
+                    let _ = sender.send(check_play_builds(&worker_project));
+                })
+            {
+                checking.replace(None);
+                push_console_error(
+                    &window,
+                    context.session(),
+                    context.ui().floating_windows(),
+                    error.to_string(),
+                    "play",
+                );
+                return;
+            }
+            let weak = weak.clone();
+            let context = context.clone();
+            let pending = Rc::clone(&pending);
+            let checking = Rc::clone(&checking);
+            let weak_timer = Rc::downgrade(&check_timer);
+            check_timer.start(
+                slint::TimerMode::Repeated,
+                std::time::Duration::from_millis(25),
+                move || {
+                    let result = match receiver.try_recv() {
+                        Err(std::sync::mpsc::TryRecvError::Empty) => return,
+                        result => result,
+                    };
+                    if let Some(timer) = weak_timer.upgrade() {
+                        timer.stop();
+                    }
+                    checking.replace(None);
+                    let Some(window) = weak.upgrade() else {
+                        return;
+                    };
+                    if project_dir.as_path()
+                        != std::path::Path::new(context.session().borrow().project_path())
+                    {
+                        return;
+                    }
+                    let check = match result {
+                        Ok(check) => check,
+                        Err(error) => {
+                            push_console_error(
+                                &window,
+                                context.session(),
+                                context.ui().floating_windows(),
+                                error.to_string(),
+                                "play",
+                            );
+                            return;
+                        }
+                    };
+                    let needed = prompt_play_rebuild_if_needed(&window, check);
+                    pending.set(needed);
+                    if !needed.any() {
+                        apply_play_enter(&window, &context);
+                    }
+                },
+            );
         }
     });
 
     bridge.on_exit_play({
         let context = context.clone();
+        let checking = Rc::clone(&checking);
+        let check_timer = Rc::clone(&check_timer);
         let weak = window.as_weak();
         move || {
+            check_timer.stop();
+            checking.replace(None);
             let Some(window) = weak.upgrade() else {
                 return;
             };
@@ -191,7 +261,7 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
                     &window,
                     context.session(),
                     context.ui().floating_windows(),
-                    err,
+                    err.to_string(),
                     "play",
                 );
             }

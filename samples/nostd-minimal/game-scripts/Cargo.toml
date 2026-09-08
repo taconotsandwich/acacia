@@ -8,12 +8,11 @@ publish = false
 
 [features]
 default = ["std"]
-std = ["acacia-script-rs/std", "acacia-dylib/std"]
+std = ["acacia-script-rs/std"]
 
 [lib]
-crate-type = ["cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [dependencies]
 acacia-boot = { path = "../../../crates/acacia-boot", default-features = false }
-acacia-dylib = { path = "../../../crates/acacia-dylib", default-features = false }
 acacia-script-rs = { path = "../../../crates/acacia-script-rs", default-features = false, features = ["plugin"] }

@@ -248,7 +248,7 @@ fn agent_session_bakes_navmesh_from_geometry() {
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     session
-        .install_play_backend(acacia_editor_runtime::RuntimePlayBackend::new())
+        .install_play_backend(acacia_editor_play::PlayChild::new())
         .unwrap();
 
     // A 20x20 ground quad on the Y=0 plane (two triangles), wound so the
@@ -286,7 +286,7 @@ fn navmesh_bake_rejects_malformed_geometry() {
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     session
-        .install_play_backend(acacia_editor_runtime::RuntimePlayBackend::new())
+        .install_play_backend(acacia_editor_play::PlayChild::new())
         .unwrap();
 
     // 'vertices' length not a multiple of 3.

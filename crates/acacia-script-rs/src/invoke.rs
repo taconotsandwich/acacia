@@ -12,15 +12,15 @@
 //! caught, logged, and dispatch **continues** - the panicking script is not
 //! disabled and the other scripts in the same pass still run. The callback
 //! thunk catches inside the plugin image and returns a fault status before the
-//! panic can cross the dylib boundary (see [`crate::abi`]).
+//! panic can cross the dylib boundary (see [`crate::registry::records`]).
 
 use acacia_ecs::{Access, ComponentTypeId, Entity, World, WorldAccess};
 use acacia_scripting_core::script_commands::DeferredCommandScope;
 use acacia_scripting_core::time::TimeResource;
 
-use crate::abi::CallbackThunk;
 use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::mask::Callback;
+use crate::registry::records::CallbackThunk;
 
 pub(crate) type DeferredScope = DeferredCommandScope;
 
@@ -69,6 +69,9 @@ impl FrameTiming {
 /// through a fresh [`ScriptCtx`], reporting the plugin entry point's fault status
 /// so one bad script cannot poison the rest of the pass.
 ///
+/// The instance stays under a live column guard for the callback's entire call.
+/// Checked projections recover its Rust type before dispatch.
+///
 /// Returns `true` if the callback ran to completion, `false` if the instance was
 /// absent or the callback panicked (in which case it was logged and skipped).
 #[allow(clippy::too_many_arguments)]
@@ -82,10 +85,18 @@ pub(crate) fn invoke_callback(
     script_name: &str,
     callback: Callback,
 ) -> bool {
-    // Re-fetch the instance pointer fresh: this releases its world borrow before
-    // the context re-borrows the world (the two never overlap at the type level).
-    // `cid`'s column stores the script type; `entity` is alive here.
-    let Some(instance) = world.component_ptr_mut_by_id(entity, cid) else {
+    // The single shared provenance of everything below. Shadowing the unique
+    // reference makes it unreachable for the rest of the dispatch.
+    let world = WorldAccess::from_shared(&*world);
+    // `cid`'s column stores the script type; `entity` is alive here, and `None`
+    // (dead or absent) just skips. The projection marks the row changed and
+    // keeps the column's exclusive guard: `instance` holds it until this
+    // function returns, which is what keeps the address below unaliased.
+    let Some(mut instance) = world.component_row_mut_by_id_unasserted(entity, cid) else {
+        return false;
+    };
+    let Some(value) = instance.any_mut() else {
+        log_script_fault(script_name, callback, entity);
         return false;
     };
     let mut ctx = ScriptCtx::new(
@@ -98,11 +109,7 @@ pub(crate) fn invoke_callback(
     )
     .for_instance(cid);
 
-    // SAFETY: `instance` is a live instance of the script type; `ctx` is a live
-    // `ScriptCtx` over the same world (its exclusive-access invariant holds - no
-    // other borrow is live, and structural commands are deferred). The thunk
-    // catches user panics before returning across the plugin boundary.
-    let status = unsafe { thunk(instance.cast(), &mut ctx as *mut ScriptCtx) };
+    let status = thunk(value, &mut ctx);
     if status.is_ok() {
         true
     } else {
@@ -122,14 +129,8 @@ pub(crate) fn invoke_callback(
 /// point exactly like any other script panic. Returns `true` if the callback ran
 /// to completion, `false` if the instance was absent or the callback faulted.
 ///
-/// # Safety
-///
-/// `cell` must wrap the live world; `access` must be the access the scheduler is
-/// currently enforcing for this node (so the caller is the unique writer of
-/// `cid` and every declared column); `seams` must be live. The caller runs this
-/// inside the scheduler's per-node dispatch, which upholds all of the above.
 #[allow(clippy::too_many_arguments)]
-pub(crate) unsafe fn invoke_callback_declared(
+pub(crate) fn invoke_callback_declared(
     cell: WorldAccess<'_>,
     access: &Access,
     seams: &ScriptSeams,
@@ -143,31 +144,31 @@ pub(crate) unsafe fn invoke_callback_declared(
     // `cid` is the script's own column - a declared write via the
     // implicit self-access - and `entity` is a live instance in it, so the cell
     // is the unique writer of this row for the dispatch. `None` (dead/absent)
-    // just skips.
-    let Some(instance) = cell.component_ptr_mut_by_id(entity, cid) else {
+    // just skips. `instance` keeps that column's write guard for the whole
+    // dispatch, so no second borrow of it can be taken while the thunk runs.
+    let Some(mut instance) = cell.component_row_mut_by_id(entity, cid) else {
         return false;
     };
-    // SAFETY: the caller's contract makes `cell`/`access`/`seams` live and
+    let Some(value) = instance.any_mut() else {
+        log_script_fault(script_name, callback, entity);
+        return false;
+    };
+    // The caller's contract makes `cell`/`access`/`seams` live and
     // correctly-scoped for the context's whole life.
-    let mut ctx = unsafe {
-        ScriptCtx::new_declared(
-            entity,
-            timing.delta_time,
-            timing.fixed_delta_time,
-            timing.elapsed,
-            cell,
-            access,
-            seams,
-            script_name,
-            callback,
-        )
-    }
+    let mut ctx = ScriptCtx::new_declared(
+        entity,
+        timing.delta_time,
+        timing.fixed_delta_time,
+        timing.elapsed,
+        cell,
+        access,
+        seams,
+        script_name,
+        callback,
+    )
     .for_instance(cid);
 
-    // SAFETY: `instance` is a live instance of the script type; `ctx` is a live
-    // declared `ScriptCtx` over the same world; structural commands are
-    // deferred, and the thunk catches user panics inside the plugin image.
-    let status = unsafe { thunk(instance.cast(), &mut ctx as *mut ScriptCtx) };
+    let status = thunk(value, &mut ctx);
     if status.is_ok() {
         true
     } else {

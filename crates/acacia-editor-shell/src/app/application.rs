@@ -3,11 +3,11 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use acacia_console::{ConsoleTracingLayer, LogCollector};
+use acacia_editor::play::PlayChild;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::project_window::ProjectWindowCoordinator;
 use acacia_editor_manifest::build_builtin_manifest;
-use acacia_editor_runtime::RuntimePlayBackend;
 use slint::ComponentHandle;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -185,7 +185,7 @@ impl EditorApplication {
         let profiler_ui = Rc::new(RefCell::new(ProfilerUiState::default()));
         session
             .borrow_mut()
-            .install_play_backend(RuntimePlayBackend::new())
+            .install_play_backend(PlayChild::new())
             .map_err(std::io::Error::other)?;
         sync_play_session_state(
             &window,

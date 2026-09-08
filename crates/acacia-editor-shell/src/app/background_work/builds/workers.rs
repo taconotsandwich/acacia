@@ -90,11 +90,9 @@ pub(super) fn spawn_native_plugin_build_thread(
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let manifest = acacia_project::manifest::ProjectManifest::load(&project_dir)
                 .map_err(|error| NativePluginBuildFailure::Message(error.to_string()))?;
-            acacia_project::native_plugins::build_runtime_plugin_dylibs(
-                &project_dir,
-                &manifest,
-                &|| cancel.is_cancelled(),
-            )
+            acacia_project::native_plugins::build_runtime_plugins(&project_dir, &manifest, &|| {
+                cancel.is_cancelled()
+            })
             .map_err(|error| match error {
                 acacia_project::native_plugins::NativePluginError::BuildCancelled { .. } => {
                     NativePluginBuildFailure::Cancelled

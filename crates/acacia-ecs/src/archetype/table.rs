@@ -9,8 +9,8 @@ use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
 };
 use crate::column::{
-    ByteColumn, ColumnCell, ColumnRegistration, ComponentColumn, ComponentSource, OwnedColumn,
-    TypedColumn,
+    ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot,
+    ComponentSlotMut, ComponentSource, OwnedColumn, SplitBorrow, TypedColumn,
 };
 
 /// A table that stores all entities sharing the exact same set of component
@@ -47,7 +47,7 @@ impl ArchetypeTable {
                 let registration = registrations.get(type_id).unwrap_or_else(|| {
                     panic!("component type {type_id:?} has no column registration")
                 });
-                let column = registration.create();
+                let column = registration.create(*type_id);
                 assert_eq!(
                     column.get().component_type_id(),
                     *type_id,
@@ -210,6 +210,18 @@ impl ArchetypeTable {
         self.columns.get(&type_id).map(ColumnCell::borrow)
     }
 
+    /// The exclusive twin of [`get_owned_column`](Self::get_owned_column): the
+    /// column's write guard, taken through the cell so an overlapping borrow
+    /// raises the cell's designed panic. `None` when the table lacks the
+    /// column, decided before any guard is taken.
+    #[inline]
+    pub(crate) fn get_owned_column_mut(
+        &self,
+        type_id: ComponentTypeId,
+    ) -> Option<BorrowMut<'_, OwnedColumn>> {
+        self.columns.get(&type_id).map(ColumnCell::borrow_mut)
+    }
+
     #[inline]
     pub(crate) fn column_and_changes_mut(
         &mut self,
@@ -248,20 +260,69 @@ impl ArchetypeTable {
             .map(|column| column.ptr_at_mut(row))
     }
 
-    /// Compute the address of row `row` of `type_id`'s column through a momentary
-    /// exclusive borrow of the column cell. Panics (with the cell's name) if any
-    /// guard on that column is live. The returned pointer is a value: it is valid
-    /// only while no structural mutation runs, and dereferencing it is the
-    /// caller's boundary contract.
+    /// Run `f` on row `row` of `type_id`'s column while holding that column's
+    /// exclusive guard. The guard is taken before `f` starts and released only
+    /// after it returns, so every projection of the slot is backed by a live
+    /// borrow for the closure's whole duration: a nested borrow of the same
+    /// column panics naming the cell, exactly as `borrow_mut` does. `None` when
+    /// the column is absent; `f` does not run in that case.
     #[inline]
-    pub(crate) fn column_ptr_at_mut_shared(
+    pub(crate) fn with_column_slot_mut<R>(
         &self,
         type_id: ComponentTypeId,
         row: usize,
-    ) -> Option<*mut u8> {
+        f: impl FnOnce(ComponentSlotMut<'_>) -> R,
+    ) -> Option<R> {
         let column = self.columns.get(&type_id)?;
-        let mut column = column.borrow_mut();
-        Some(column.ptr_at_mut(row))
+        let mut guard = column.borrow_mut();
+        Some(f(ComponentSlotMut::new(guard.get_mut(), row)))
+    }
+
+    /// Run `f` on row `row` across every column of `set`, holding an exclusive
+    /// guard on each write column and a shared guard on each read column the
+    /// table has. Every guard is taken before `f` starts and released only
+    /// after it returns, so a nested borrow of any held column from inside `f`
+    /// panics naming the cell, exactly as `borrow_mut` does, while a column
+    /// outside the set stays borrowable. `None` when a write column is absent,
+    /// decided before the first guard is taken; `f` does not run in that case.
+    /// A read column the table lacks simply has no slot in the view.
+    pub(crate) fn with_column_set<R>(
+        &self,
+        set: &ColumnSet,
+        row: usize,
+        f: impl FnOnce(SplitBorrow<'_>) -> R,
+    ) -> Option<R> {
+        let write_cells = set
+            .writes()
+            .iter()
+            .map(|type_id| self.columns.get(type_id))
+            .collect::<Option<Vec<&ColumnCell>>>()?;
+        let mut write_guards: Vec<_> = set
+            .writes()
+            .iter()
+            .zip(write_cells)
+            .map(|(type_id, cell)| (*type_id, cell.borrow_mut()))
+            .collect();
+        let read_guards: Vec<_> = set
+            .reads()
+            .iter()
+            .filter_map(|type_id| {
+                self.columns
+                    .get(type_id)
+                    .map(|cell| (*type_id, cell.borrow()))
+            })
+            .collect();
+        let view = SplitBorrow::new(
+            write_guards
+                .iter_mut()
+                .map(|(type_id, guard)| (*type_id, ComponentSlotMut::new(guard.get_mut(), row)))
+                .collect(),
+            read_guards
+                .iter()
+                .map(|(type_id, guard)| (*type_id, ComponentSlot::new(guard.get(), row)))
+                .collect(),
+        );
+        Some(f(view))
     }
 
     #[inline]

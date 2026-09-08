@@ -6,13 +6,12 @@
 //! the node loader stages per entity - and, for each script name registered in
 //! the host [`NativeScriptRegistry`], it:
 //!
-//! 1. **Default-constructs** the script into a scratch buffer (the record's
+//! 1. **Default-constructs** an owned script value (the record's
 //!    construct thunk),
 //! 2. **Deserializes** the authored `#[field]` values onto it (the record's
 //!    deserialize thunk) - so the instance is *fully initialized before it ever
 //!    enters its column*,
-//! 3. **Inserts** the initialized bytes into the entity's script blob column
-//!    (byte-move, the column takes ownership),
+//! 3. **Moves** the initialized value into the entity's typed script column,
 //! 4. **Consumes** the name from `PendingScriptFields` - the router is
 //!    *single-owner*, so the managed (C#) pass never sees a name a native script
 //!    claimed,
@@ -33,31 +32,19 @@
 //! router invokes the native pass before the managed pass, then rejects any
 //! authored script fields neither selected host consumed.
 //!
-//! # SAFETY: the move-out attach pattern
-//!
-//! Steps 1-3 mirror the engine's own type-erased attach: a `T`-sized, `T`-aligned
-//! scratch buffer is default-constructed in place, the authored fields are
-//! applied, and then the bytes are *moved* into the column (which becomes their
-//! owner). The scratch is afterwards freed as raw bytes - never dropped as `T` -
-//! so a heap-owning field (a `String`/`Vec`) is moved, not double-freed. If
-//! deserialization fails, the constructed instance *is* dropped as `T` (freeing
-//! any heap its `Default` allocated) and nothing is inserted.
-
-use ::alloc::alloc as raw_alloc;
 use ::alloc::string::String;
 use ::alloc::vec::Vec;
-use core::alloc::Layout;
 
-use acacia_ecs::{ComponentTypeId, Entity, World};
+use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use acacia_scripting_core::{
     script_commands, PendingScriptFields, ScriptTypeId, PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
 };
 
-use crate::abi::DeserializeStatus;
 use crate::ctx::ScriptSeams;
-use crate::invoke::{invoke_callback, DeferredScope, FrameTiming};
+use crate::invoke::{invoke_callback, FrameTiming};
 use crate::lifecycle;
 use crate::mask::Callback;
+use crate::registry::records::DeserializeStatus;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
 
 /// The outcome of one native attach pass.
@@ -149,10 +136,9 @@ pub fn attach_pending_native_scripts(
     // once for the whole pass.
     let timing = FrameTiming::read(world);
     let seams = registry.seams();
-    let world_ptr = world as *mut World;
-    let owns_deferred_scope = !script_commands::is_deferred_for(world_ptr);
-    // SAFETY: `world` remains live and exclusive through the attach pass.
-    let deferred_scope = unsafe { DeferredScope::enter_raw(world_ptr) };
+    let owns_deferred_scope = !script_commands::is_deferred_for(world as *mut World);
+    // The scope owns `world` for the pass; every use below reborrows it back.
+    let mut scope = script_commands::DeferredWorldScope::enter(world);
 
     // Phase 2: initialize, insert, consume, and fire callbacks - mutating world.
     for item in staged {
@@ -169,22 +155,20 @@ pub fn attach_pending_native_scripts(
             continue; // leave the name pending (retriable)
         };
 
-        // SAFETY: `cid` is the column registered for this script type, of the
-        // record's own size/align; the entry's thunks are the real ABI thunks.
-        match unsafe { init_and_insert(world, item.entity, cid, entry, &item.blob) } {
+        match init_and_insert(scope.world(), item.entity, cid, entry, &item.blob) {
             InitOutcome::Attached => {
-                consume_name(world, item.entity, pending_id, &item.name);
+                consume_name(scope.world(), item.entity, pending_id, &item.name);
                 // Seed the lifecycle bookkeeping *before* the attach callbacks, so
                 // a callback's own `set_script_enabled` writes into a live entry
                 // that a later seed cannot clobber.
-                lifecycle::states_mut(world).seed_attached(item.entity, cid, item.enabled);
-                run_attach_callbacks(world, &seams, item.entity, cid, entry, timing);
+                lifecycle::states_mut(scope.world()).seed_attached(item.entity, cid, item.enabled);
+                run_attach_callbacks(scope.world(), &seams, item.entity, cid, entry, timing);
                 report.attached += 1;
             }
             InitOutcome::Failed(status) => {
                 // Single-owner: this native name is claimed even on failure, so
                 // the managed pass never re-attempts it. Report it instead.
-                consume_name(world, item.entity, pending_id, &item.name);
+                consume_name(scope.world(), item.entity, pending_id, &item.name);
                 report.failures.push(NativeAttachFailure {
                     entity: item.entity,
                     script: item.name,
@@ -194,7 +178,7 @@ pub fn attach_pending_native_scripts(
         }
     }
 
-    deferred_scope.commit();
+    scope.commit();
     if owns_deferred_scope {
         script_commands::flush_core_commands(world);
     }
@@ -222,12 +206,14 @@ fn collect_native(
 ) -> Vec<Staged> {
     let mut staged = Vec::new();
     for entity in world.all_entities() {
-        let Some(ptr) = world.get_component_ptr_by_id(entity, pending_id) else {
+        let Some(row) = WorldAccess::from_shared(world).component_row_by_id(entity, pending_id)
+        else {
             continue;
         };
-        // SAFETY: the column resolved by name stores `PendingScriptFields`; `ptr`
-        // addresses a live element and stays valid for this shared borrow.
-        let pending = unsafe { &*ptr.cast::<PendingScriptFields>() };
+        let pending = row.project(|slot| {
+            slot.typed::<PendingScriptFields>()
+                .expect("pending script fields column must be typed")
+        });
         for (name, blob) in &pending.scripts {
             let id = ScriptTypeId::from_name(name);
             if !registry.contains(id) {
@@ -253,79 +239,38 @@ enum InitOutcome {
     Failed(DeserializeStatus),
 }
 
-/// Default-construct the script, apply its authored fields, and - on success -
-/// move it into `entity`'s column `cid`.
-///
-/// # Safety
-///
-/// `cid` must be the column registered for `entry`'s script type (same
-/// size/align), and `entry`'s thunks must be the real ABI thunks for that type.
-unsafe fn init_and_insert(
+fn init_and_insert(
     world: &mut World,
     entity: Entity,
     cid: ComponentTypeId,
     entry: &ScriptTypeEntry,
     blob: &[u8],
 ) -> InitOutcome {
-    let size = entry.size();
-    // Allocate `size.max(align)` bytes (always non-zero, since `align >= 1`), not
-    // `size`: a zero-sized script must still get a *real*, non-dangling address.
-    // The world's move-in alias guard reduces, for a ZST, to "source pointer ==
-    // the column's dangling base (`align`)"; a genuine allocation is distinct
-    // from that sentinel, so the insert is not mistaken for a self-overwrite once
-    // the shared ZST column already holds another instance. A `size`-byte scratch
-    // is a subset of this buffer, so every thunk writes within bounds.
-    let scratch_size = size.max(entry.align());
-    let layout = Layout::from_size_align(scratch_size, entry.align())
-        .expect("script layout was validated at registration");
-
-    // SAFETY: `layout` has a non-zero size (`align >= 1`).
-    let buf = unsafe { raw_alloc::alloc(layout) };
-    if buf.is_null() {
-        raw_alloc::handle_alloc_error(layout);
-    }
-
-    // SAFETY: `buf` is `size`-byte, `align`-aligned storage for the script type
-    // (the allocation is at least `size` bytes). The construct thunk initializes
-    // it to `T::default()`; the deserialize thunk then reads `blob` and assigns
-    // the authored `#[field]`s.
-    let status = unsafe {
-        (entry.construct())(buf.cast());
-        (entry.deserialize())(buf.cast(), blob.as_ptr(), blob.len())
-    };
-
+    let mut instance = (entry.construct())();
+    let status = (entry.deserialize())(instance.as_mut(), blob);
     if status.is_ok() {
-        // SAFETY: `buf` holds a fully initialized instance for `size` bytes.
-        unsafe {
-            let bytes = core::slice::from_raw_parts(buf, size);
-            world
-                .add_component_by_id(entity, cid, bytes)
-                .expect("native script column insert must succeed");
-            // The instance was moved out; free only the raw scratch bytes.
-            raw_alloc::dealloc(buf, layout);
-        }
+        world
+            .add_boxed_component_by_id(entity, cid, instance)
+            .expect("native script column insert must succeed");
         InitOutcome::Attached
     } else {
-        // SAFETY: `buf` holds a live, initialized instance; drop it as the script
-        // type (freeing any heap its `Default` owns), then free the scratch.
-        unsafe {
-            (entry.drop_in_place())(buf.cast());
-            raw_alloc::dealloc(buf, layout);
-        }
         InitOutcome::Failed(status)
     }
 }
 
 /// Remove `name` from the entity's `PendingScriptFields` (single-owner consume).
 fn consume_name(world: &mut World, entity: Entity, pending_id: ComponentTypeId, name: &str) {
-    let remove_component = if let Some(ptr) = world.component_ptr_mut_by_id(entity, pending_id) {
-        // SAFETY: `pending_id`'s column stores `PendingScriptFields`; `entity` is the
-        // one just iterated/attached, alive here, and uniquely borrowed via `&mut`.
-        let pending = unsafe { &mut *ptr.cast::<PendingScriptFields>() };
-        pending.remove(name);
-        pending.is_empty()
-    } else {
-        false
+    let remove_component = {
+        let cell = WorldAccess::from_world(world);
+        if let Some(mut row) = cell.component_row_mut_by_id_unasserted(entity, pending_id) {
+            let pending = row
+                .typed_mut::<PendingScriptFields>()
+                .expect("pending script fields column must be typed");
+            pending.remove(name);
+            pending.is_empty()
+        } else {
+            false
+        }
     };
     if remove_component {
         world

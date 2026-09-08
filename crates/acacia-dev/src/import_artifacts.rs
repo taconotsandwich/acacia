@@ -65,7 +65,7 @@ pub(crate) fn build_import_fixture_worker(root: &Path) -> Result<PathBuf, String
 // executable, so every CoreCLR libtest host needs its own staged copy.
 const CORECLR_LIBTEST_HOSTS: &[&str] = &[
     "input_injection",
-    "mixed_scripted_play",
+    "project_play",
     "runtime_api_probe",
     "scripted_play",
 ];
@@ -170,7 +170,7 @@ fn host_pinned_cargo_test(label: &str, root: &Path) -> Result<Command, String> {
 
 fn locate_coreclr_libtest_hosts(root: &Path) -> Result<Command, String> {
     let mut command = host_pinned_cargo_test("CoreCLR", root)?;
-    command.args(["-p", "acacia-editor-runtime"]);
+    command.args(["-p", "acacia-editor-runtime", "-p", "acacia-play-child"]);
     for &host in CORECLR_LIBTEST_HOSTS {
         command.args(["--test", host]);
     }

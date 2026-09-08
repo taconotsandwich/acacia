@@ -9,6 +9,7 @@ use acacia_core::{ComponentRegistry, ComponentTypeId, Entity};
 
 use crate::archetype::Archetypes;
 use crate::borrow::{Borrow, BorrowMut};
+use crate::column::ComponentSlotMut;
 use crate::event::Events;
 use crate::hierarchy::{Children, RecursiveCloneBlocker};
 use crate::resource::{Resource, Resources};
@@ -150,7 +151,7 @@ fn assert_entity_allocator_write() {
     with_current_access(|access| {
         assert!(
             access.writes_entity_allocator(),
-            "system reserved an entity but did not declare entity allocator write access",
+            "system wrote the entity allocator but did not declare entity allocator write access",
         );
     });
 }
@@ -160,7 +161,7 @@ fn assert_world_structural_allocation_write() {
     with_current_access(|access| {
         assert!(
             access.writes_world_structural_allocation(),
-            "system reserved an entity but did not declare world structural allocation write access",
+            "system wrote the entity allocator but did not declare world structural allocation write access",
         );
     });
 }
@@ -220,6 +221,31 @@ impl<'w> WorldAccess<'w> {
         Entity::new(index, 1)
     }
 
+    /// Roll back a reservation without exclusive world access.
+    ///
+    /// Returns `true` only when `entity` is, at the time of this call, a live
+    /// reservation that has not been inserted into an archetype and is not
+    /// already queued for release. A flushed entity, a dead entity, a stale
+    /// generation and a second release all return `false`.
+    ///
+    /// The release is recorded immediately and applied at the next exclusive
+    /// allocator entry point -- [`World::spawn`], [`World::reserve_entity`],
+    /// [`World::release_reserved_entity`], [`World::flush_reserved_entity`],
+    /// [`World::despawn`], or a `CommandQueue::apply` flush -- each of which
+    /// drains queued releases before doing anything else. Until one of those
+    /// runs the entity still reads as alive through
+    /// [`is_alive`](Self::is_alive). Once applied, `is_alive` is false, the
+    /// generation is bumped, the index returns to the free list, and the next
+    /// `World::reserve_entity` or `World::spawn` reuses it.
+    pub fn release_reserved_entity(&self, entity: Entity) -> bool {
+        #[cfg(debug_assertions)]
+        {
+            assert_entity_allocator_write();
+            assert_world_structural_allocation_write();
+        }
+        self.world.release_reserved_entity_shared(entity)
+    }
+
     /// Get a shared reference to the archetype storage.
     pub fn archetypes(&self) -> &'w Archetypes {
         self.world.archetypes()
@@ -257,6 +283,19 @@ impl<'w> WorldAccess<'w> {
     /// Read the change-detection cursor for the next tick.
     pub fn next_change_cursor(&self) -> crate::change_detection::ChangeCursor {
         self.world.next_change_cursor()
+    }
+
+    /// The shared `World` this capability wraps, at the capability's own
+    /// lifetime.
+    ///
+    /// The reference the capability was minted from, handed back unchanged, so
+    /// a boundary that has to call a `&World` entry point - an asset seam, a
+    /// clone preflight - can do so without re-forming one from an address.
+    /// Every projection reachable through it is reachable through
+    /// [`archetypes`](Self::archetypes), [`resources`](Self::resources) and
+    /// [`events`](Self::events) already, so this widens nothing.
+    pub fn world(&self) -> &'w World {
+        self.world
     }
 
     /// The shared `World` pointer this capability wraps.
@@ -317,20 +356,23 @@ impl<'w> WorldAccess<'w> {
             .column_ptr_at(type_id, row)
     }
 
-    /// Exclusive raw pointer to `entity`'s `type_id` component, or `None` if the
-    /// entity is dead or lacks the column. Marks the row changed through the
-    /// column's atomic change trackers (the same `&self` mark path a concurrent
-    /// `Query<&mut T>` fetch uses), so two disjoint declared writers never race
-    /// on the trackers or alias each other's rows.
+    /// Run `f` on `entity`'s `type_id` component while that component's column
+    /// is exclusively borrowed. The entity is resolved and the row marked
+    /// changed with a fresh cursor through the column's atomic change trackers
+    /// (the same `&self` mark path a concurrent `Query<&mut T>` fetch uses), so
+    /// two disjoint declared writers never race on the trackers. The column
+    /// guard is then held across the whole of `f`, so a nested borrow of the
+    /// same column from inside `f` panics naming the cell instead of aliasing
+    /// the row. `None` when the entity is dead or lacks the column; `f` does
+    /// not run in that case.
     ///
-    /// The caller must have declared write access to `type_id`. The returned
-    /// pointer is valid only while no structural mutation runs; dereferencing
-    /// it is the boundary caller's contract.
-    pub fn component_ptr_mut_by_id(
+    /// The caller must have declared write access to `type_id`.
+    pub fn with_component_mut_by_id<R>(
         &self,
         entity: Entity,
         type_id: ComponentTypeId,
-    ) -> Option<*mut u8> {
+        f: impl FnOnce(ComponentSlotMut<'_>) -> R,
+    ) -> Option<R> {
         #[cfg(debug_assertions)]
         assert_component_write(type_id);
         let (archetype_id, row) = self.world.entity_location(entity)?;
@@ -338,13 +380,9 @@ impl<'w> WorldAccess<'w> {
         if !table.has_component(type_id) {
             return None;
         }
-        // Mark changed through the atomic trackers with a freshly-bumped cursor,
-        // mirroring the exclusive `World::component_ptr_mut_by_id` path but
-        // via the shared-`&self` `mark_changed`, which is safe under concurrent
-        // disjoint writers.
         let cursor = self.next_change_cursor();
         table.mark_changed(type_id, row, cursor);
-        table.column_ptr_at_mut_shared(type_id, row)
+        table.with_column_slot_mut(type_id, row, f)
     }
 
     /// Shared projection of the host component registry for resolving component
@@ -406,24 +444,6 @@ impl<'w> WorldAccess<'w> {
 
         None
     }
-
-    /// Mark and project a mutable component without debug access validation.
-    /// The returned pointer is valid only while no structural mutation runs;
-    /// dereferencing it is the boundary caller's contract.
-    pub fn component_ptr_mut_by_id_unasserted(
-        &self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-    ) -> Option<*mut u8> {
-        let (archetype_id, row) = self.world.entity_location(entity)?;
-        let table = self.world.archetypes().get(archetype_id);
-        if !table.has_component(type_id) {
-            return None;
-        }
-        let cursor = self.next_change_cursor();
-        table.mark_changed(type_id, row, cursor);
-        table.column_ptr_at_mut_shared(type_id, row)
-    }
 }
 
 /// Guards field-based auto-trait inference that a hand-written `Send`/`Sync` impl would suppress.
@@ -432,6 +452,18 @@ const _: fn() = || {
     assert_send_sync::<WorldAccess<'static>>();
 };
 
+mod row;
+mod split;
+
+pub use row::{ComponentRow, ComponentRowMut};
+
 #[cfg(test)]
 #[path = "tests/world_access/mod.rs"]
 mod tests;
+
+// Declared here rather than inside `tests` so the overlap characterization is
+// reachable as `world_access::scoped::...`, which is what the plan's
+// `access::scoped` test filter selects.
+#[cfg(test)]
+#[path = "tests/world_access/scoped.rs"]
+mod scoped;

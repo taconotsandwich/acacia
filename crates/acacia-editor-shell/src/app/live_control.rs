@@ -98,9 +98,9 @@ fn dispatch_visible_play_route(
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     let result = match route {
-        ApplicationRoute::EditorApplicationEnterPlayMode => {
-            presentation.enter(window, floating_windows)
-        }
+        ApplicationRoute::EditorApplicationEnterPlayMode => presentation
+            .enter(window, floating_windows)
+            .map_err(|error| error.to_string()),
         ApplicationRoute::EditorApplicationPausePlayMode => {
             presentation.pause(window, floating_windows)
         }

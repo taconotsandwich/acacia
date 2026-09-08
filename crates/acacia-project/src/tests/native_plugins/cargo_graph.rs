@@ -1,0 +1,99 @@
+use crate::manifest::ProjectManifest;
+use crate::native_plugins::{resolve_native_plugins_for_target, NativePluginError};
+
+fn workspace(dependencies: &str) -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    for package in ["plugin", "scripts"] {
+        std::fs::create_dir_all(directory.path().join(package).join("src")).unwrap();
+        std::fs::write(directory.path().join(package).join("src/lib.rs"), "").unwrap();
+    }
+    std::fs::write(
+        directory.path().join("Cargo.toml"),
+        "[workspace]\nmembers = [\"plugin\", \"scripts\"]\nresolver = \"2\"\n\n[workspace.dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"scripts\" }\n",
+    ).unwrap();
+    std::fs::write(
+        directory.path().join("scripts/Cargo.toml"),
+        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        directory.path().join("plugin/Cargo.toml"),
+        format!("[package]\nname = \"gameplay\"\nversion = \"0.0.0\"\nedition = \"2021\"\n{dependencies}"),
+    ).unwrap();
+    directory
+}
+
+fn classify(
+    directory: &tempfile::TempDir,
+    target: &str,
+    server: bool,
+) -> Result<bool, NativePluginError> {
+    let manifest = ProjectManifest::from_toml(
+        "[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
+    ).unwrap();
+    Ok(
+        resolve_native_plugins_for_target(directory.path(), &manifest, target, server)?[0]
+            .carries_rust_scripts,
+    )
+}
+
+#[test]
+fn workspace_inherited_alias_resolves_to_the_script_package() {
+    let directory = workspace("[dependencies]\nscript-api.workspace = true\n");
+    assert!(classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+}
+
+#[test]
+fn renamed_script_dependency_respects_the_selected_platform() {
+    let directory = workspace(
+        "[target.'cfg(target_os = \"macos\")'.dependencies]\nscript-api.workspace = true\n",
+    );
+    assert!(classify(&directory, "aarch64-apple-darwin", false).unwrap());
+    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+}
+
+#[test]
+fn development_and_build_dependencies_do_not_register_scripts() {
+    for kind in ["dev-dependencies", "build-dependencies"] {
+        let directory = workspace(&format!("[{kind}]\nscript-api.workspace = true\n"));
+        assert!(
+            !classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap(),
+            "{kind}"
+        );
+    }
+}
+
+#[test]
+fn optional_script_dependency_follows_the_server_features() {
+    let directory = workspace("[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nserver = [\"dep:script-api\"]\n");
+    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+    assert!(classify(&directory, "x86_64-unknown-linux-gnu", true).unwrap());
+}
+
+#[test]
+fn unrelated_workspace_member_does_not_enable_optional_scripts() {
+    let directory = workspace("[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nserver = [\"dep:script-api\"]\n");
+    std::fs::create_dir_all(directory.path().join("consumer/src")).unwrap();
+    std::fs::write(directory.path().join("consumer/src/lib.rs"), "").unwrap();
+    std::fs::write(
+        directory.path().join("consumer/Cargo.toml"),
+        "[package]\nname = \"consumer\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\ngameplay = { path = \"../plugin\", features = [\"server\"] }\n",
+    ).unwrap();
+    std::fs::write(
+        directory.path().join("Cargo.toml"),
+        "[workspace]\nmembers = [\"plugin\", \"scripts\", \"consumer\"]\nresolver = \"2\"\n\n[workspace.dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"scripts\" }\n",
+    ).unwrap();
+    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+    assert!(classify(&directory, "x86_64-unknown-linux-gnu", true).unwrap());
+}
+
+#[test]
+fn broken_dependency_resolution_is_reported_instead_of_classified() {
+    let directory = workspace(
+        "[dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"../missing\" }\n",
+    );
+    assert!(matches!(
+        classify(&directory, "x86_64-unknown-linux-gnu", false),
+        Err(NativePluginError::ScriptDependencies { .. })
+    ));
+}

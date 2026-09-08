@@ -12,8 +12,8 @@ acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-editor = { path = "../acacia-editor" }
 acacia-editor-manifest = { path = "../acacia-editor-manifest" }
+acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 acacia-project = { path = "../acacia-project" }
 clap = { version = "=4.6.6", features = ["derive"] }
 serde_json.workspace = true

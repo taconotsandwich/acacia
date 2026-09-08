@@ -208,13 +208,13 @@ fn live_inverse_source_feature_gates_require_the_exact_enabled_set() {
 fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
     let roots = CargoInventory::workspace_source_cfg_roots(&crate::workspace_root().unwrap())
         .expect("live source cfg roots");
-    assert_eq!(roots.len(), 41);
+    assert_eq!(roots.len(), 42);
     assert_eq!(
         roots
             .iter()
             .filter(|(_, _, predicate)| predicate.is_some())
             .count(),
-        36
+        37
     );
     assert_eq!(
         roots

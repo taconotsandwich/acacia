@@ -23,13 +23,13 @@ use acacia_scripting_core::ScriptTypeId;
 
 use super::{run_native_fixed_update, run_native_late_update, run_native_update};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
-use crate::abi::ScriptRecord;
 use crate::attach::attach_pending_native_scripts;
 use crate::callbacks::{
     Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
 use crate::ctx::ScriptCtx;
 use crate::lifecycle::{states_mut, NativeScriptStates};
+use crate::registry::records::ScriptRecord;
 use crate::teardown::install_native_script_teardown_observer;
 use crate::test_support::{cid_of, record, registry_of, script, stage, world_with_columns};
 
@@ -129,7 +129,7 @@ fn start_fires_once_before_first_update_and_mid_run_attach_starts_next_cycle() {
     assert_eq!((r1.columns_scanned, r1.started, r1.invoked), (1, 1, 1));
     // SAFETY: `cid` is Mover's column and `a` carries it.
     assert_eq!(
-        unsafe { script::<Mover>(&world, a, cid) }.trace,
+        { script::<Mover>(&world, a, cid) }.trace,
         vec![EV_START, EV_UPDATE]
     );
 
@@ -150,8 +150,8 @@ fn start_fires_once_before_first_update_and_mid_run_attach_starts_next_cycle() {
     );
 
     // SAFETY: both entities carry Mover's column `cid`.
-    let a_state = unsafe { script::<Mover>(&world, a, cid) };
-    let b_state = unsafe { script::<Mover>(&world, b, cid) };
+    let a_state = { script::<Mover>(&world, a, cid) };
+    let b_state = { script::<Mover>(&world, b, cid) };
     assert_eq!(a_state.starts, 1, "Start fires exactly once");
     assert_eq!(a_state.updates, 2);
     assert_eq!(a_state.accum, 1.0, "delta_time flowed through both updates");
@@ -228,7 +228,7 @@ fn enabled_gating_skips_inactive_nodes_until_reactivated() {
     let r1 = run_native_update(&mut world, &registry);
     assert_eq!((r1.started, r1.invoked), (1, 1));
     // SAFETY: both entities carry Mover's column `cid`.
-    assert_eq!(unsafe { script::<Mover>(&world, inactive, cid) }.updates, 0);
+    assert_eq!({ script::<Mover>(&world, inactive, cid) }.updates, 0);
     assert!(!is_started(&world, &registry, "test_game::Mover", inactive));
 
     // Reactivate: it now starts and updates for the first time.
@@ -237,7 +237,7 @@ fn enabled_gating_skips_inactive_nodes_until_reactivated() {
     assert_eq!(r2.started, 1, "the now-active node starts this cycle");
     // SAFETY: `inactive` carries Mover's column `cid`.
     assert_eq!(
-        unsafe { script::<Mover>(&world, inactive, cid) }.trace,
+        { script::<Mover>(&world, inactive, cid) }.trace,
         vec![EV_START, EV_UPDATE]
     );
 }
@@ -295,7 +295,7 @@ fn first_fixed_update_lands_next_frame_first_late_update_same_frame() {
 
     frame(&mut world, &registry);
     // SAFETY: `e` carries Ticks' column `cid`.
-    let after1 = unsafe { script::<Ticks>(&world, e, cid) };
+    let after1 = { script::<Ticks>(&world, e, cid) };
     assert_eq!(
         after1.fixed, 0,
         "FixedUpdate runs before Update marks started"
@@ -305,10 +305,11 @@ fn first_fixed_update_lands_next_frame_first_late_update_same_frame() {
         after1.late, 1,
         "LateUpdate runs after Update, so same frame"
     );
+    drop(after1);
 
     frame(&mut world, &registry);
     // SAFETY: `e` carries Ticks' column `cid`.
-    let after2 = unsafe { script::<Ticks>(&world, e, cid) };
+    let after2 = { script::<Ticks>(&world, e, cid) };
     assert_eq!(
         after2.fixed, 1,
         "first FixedUpdate lands the frame after Start"
@@ -581,7 +582,7 @@ fn a_panicking_script_is_caught_and_does_not_poison_the_pass() {
 
     // SAFETY: `good` carries Survivor's column.
     assert_eq!(
-        unsafe { script::<Survivor>(&world, good, survivor_cid) }.updates,
+        { script::<Survivor>(&world, good, survivor_cid) }.updates,
         1
     );
     assert!(

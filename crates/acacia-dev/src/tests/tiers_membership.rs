@@ -48,6 +48,42 @@ fn dogfood_and_network_impairment_tiers_reserve_dotnet_output() {
 }
 
 #[test]
+fn headless_ipc_suites_require_the_compiled_play_child_fixture() {
+    let steps = headless_validation_steps();
+    let fixture_index = steps
+        .iter()
+        .position(|step| step.id.as_str() == "editor.play-child-fixture")
+        .expect("the headless gate must build its Play child");
+    let fixture = &steps[fixture_index];
+    assert_eq!(fixture.produced_artifacts.len(), 1);
+    let artifact = &fixture.produced_artifacts[0];
+    for id in [
+        "fast.editor-play-tests",
+        "fast.editor-runtime-tests",
+        "fast.editor-shell-tests",
+        "editor.cli-session",
+    ] {
+        let index = steps
+            .iter()
+            .position(|step| step.id.as_str() == id)
+            .expect("the headless gate must execute each IPC consumer");
+        assert!(fixture_index < index, "the fixture must be built before {id}");
+        assert!(steps[index].required_artifacts.contains(artifact));
+        assert!(steps[index]
+            .workspace_env
+            .contains(&("ACACIA_PLAY_CHILD_PATH", artifact.path)));
+    }
+    let project_play = steps
+        .iter()
+        .find(|step| step.id.as_str() == "editor.project-play")
+        .unwrap();
+    assert!(project_play
+        .workspace_env
+        .iter()
+        .all(|(key, _)| *key != "ACACIA_PLAY_CHILD_PATH"));
+}
+
+#[test]
 fn headless_gate_executes_the_promoted_script_rs_and_ecs_suites() {
     let steps = headless_validation_steps();
     for id in [
@@ -69,7 +105,7 @@ fn headless_gate_executes_the_promoted_script_rs_and_ecs_suites() {
         vec!["test", "-p", "acacia-ecs", "--features", "dimension-2d"]
     );
     assert_eq!(
-        promoted_suite_targets(ecs),
+        promoted_suite_targets(ecs, true),
         vec![
             CargoTestTarget::Lib,
             CargoTestTarget::IntegrationTest("integration"),
@@ -78,31 +114,43 @@ fn headless_gate_executes_the_promoted_script_rs_and_ecs_suites() {
         ]
     );
 
-    let script_rs = steps
+    for (id, executor) in [
+        ("fast.script-rs-tests", "sequential"),
+        ("fast.script-rs-parallel-tests", "parallel"),
+    ] {
+        let script_rs = steps
+            .iter()
+            .find(|step| step.id.as_str() == id)
+            .expect("the headless gate must execute both Rust scripting configurations");
+        let mut expected_args = vec![
+            "test", "-p", "acacia-script-rs", "--lib", "--test", "plugin", "--test", "data_only",
+        ];
+        if executor == "parallel" {
+            expected_args.extend(["--features", "acacia-ecs/parallel"]);
+        }
+        expected_args.extend(["--", "--include-ignored"]);
+        assert_eq!(script_rs.args, expected_args);
+        assert!(script_rs
+            .env
+            .contains(&("ACACIA_TEST_SCRIPT_EXECUTOR", executor)));
+        assert_eq!(
+            promoted_suite_targets(script_rs, false),
+            vec![
+                CargoTestTarget::Lib,
+                CargoTestTarget::IntegrationTest("plugin"),
+                CargoTestTarget::IntegrationTest("data_only"),
+            ]
+        );
+    }
+
+    let docs = steps
         .iter()
-        .find(|step| step.id.as_str() == "fast.script-rs-tests")
-        .expect("the headless gate must execute the Rust scripting suite");
-    // acacia-script-rs links the ECS with `default-features = false` and
-    // forwards no `parallel`, so without this dependency feature the step
-    // would compile the sequential executor and its parallel-runner tests
-    // would report the command's configuration rather than the code.
+        .find(|step| step.id.as_str() == "fast.script-rs-doc-tests")
+        .expect("the headless gate must retain Rust scripting doctests");
+    assert_eq!(docs.args, vec!["test", "-p", "acacia-script-rs", "--doc"]);
     assert_eq!(
-        script_rs.args,
-        vec![
-            "test",
-            "-p",
-            "acacia-script-rs",
-            "--features",
-            "acacia-ecs/parallel",
-        ]
-    );
-    assert_eq!(
-        promoted_suite_targets(script_rs),
-        vec![
-            CargoTestTarget::Lib,
-            CargoTestTarget::IntegrationTest("plugin"),
-            CargoTestTarget::DocTests("acacia_script_rs"),
-        ]
+        promoted_suite_targets(docs, false),
+        vec![CargoTestTarget::DocTests("acacia_script_rs")]
     );
 
     // A promoted package leaves the generated breadth partition, so each suite
@@ -116,16 +164,17 @@ fn headless_gate_executes_the_promoted_script_rs_and_ecs_suites() {
     }
 }
 
-fn promoted_suite_targets(step: &Step) -> Vec<CargoTestTarget> {
+fn promoted_suite_targets(step: &Step, package_wide: bool) -> Vec<CargoTestTarget> {
     let EvidencePolicy::LibtestTarget(target) = &step.evidence_policy else {
         panic!(
             "{} must qualify on exact libtest evidence",
             step.id.as_str()
         );
     };
-    assert!(
+    assert_eq!(
         target.selection.package_wide,
-        "{} must claim Cargo's whole package-wide target set",
+        package_wide,
+        "{} must qualify the target set its Cargo command actually selects",
         step.id.as_str()
     );
     target

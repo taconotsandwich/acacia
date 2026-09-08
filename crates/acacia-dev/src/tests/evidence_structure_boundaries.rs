@@ -1,11 +1,12 @@
 const LEGACY_PACKAGE_WIDE_STEPS: &[&str] = &[
     "fast.dev-tests",
     "fast.ecs-tests",
-    "fast.script-rs-tests",
     "fast.import-format-contracts",
     "fast.editor-tests",
+    "fast.editor-play-tests",
     "fast.editor-runtime-tests",
     "fast.editor-mcp-tests",
+    "fast.play-child-tests",
     "physics.3d-api",
     "physics.2d-api",
     "physics.3d-rapier",
@@ -22,10 +23,12 @@ const LEGACY_PACKAGE_WIDE_STEPS: &[&str] = &[
 
 const LEGACY_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
     ("fast.ecs-tests", "acacia_ecs"),
-    ("fast.script-rs-tests", "acacia_script_rs"),
     ("fast.import-format-contracts", "acacia_import_cli"),
     ("fast.editor-tests", "acacia_editor"),
+    ("fast.editor-play-tests", "acacia_editor_play"),
     ("fast.editor-runtime-tests", "acacia_editor_runtime"),
+    ("fast.play-child-tests", "acacia_play_child"),
+    ("fast.script-rs-doc-tests", "acacia_script_rs"),
     ("physics.3d-api", "acacia_physics3d"),
     ("physics.2d-api", "acacia_physics2d"),
     ("physics.3d-rapier", "acacia_physics3d_rapier"),

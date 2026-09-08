@@ -1,4 +1,5 @@
 use acacia_core::__private::collections::{HashMap, HashSet};
+use acacia_core::__private::sync::Mutex;
 use alloc::{collections::VecDeque, format, string::String, sync::Arc, vec, vec::Vec};
 use core::alloc::Layout;
 use core::ops::Deref;
@@ -151,6 +152,17 @@ impl ComponentRegistryMut<'_> {
         type_id
     }
 
+    pub fn register_typed_by_id<T: Clone + Send + Sync + 'static>(
+        &mut self,
+        type_id: ComponentTypeId,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        self.registry.register_typed_by_id::<T>(type_id, name);
+        self.archetypes
+            .register_column(type_id, ColumnRegistration::typed_clonable::<T>());
+        type_id
+    }
+
     /// Register a dynamic component if absent and record its raw factory.
     ///
     /// # Panics
@@ -218,6 +230,13 @@ pub struct World {
     alive_count: u32,
     /// Single source of fresh entity indices, including pending reservations.
     next_index: AtomicU32,
+    /// Reservations rolled back through a shared world handle. A shared
+    /// reference cannot touch `entities`, `free_list` or `alive_count`, so the
+    /// release is parked here and applied by `materialize_reserved` at the next
+    /// exclusive allocator entry point. Empty in the common case, and only ever
+    /// locked by the shared release path -- the exclusive drain reaches the
+    /// queue through `get_mut`.
+    pending_reserved_releases: Mutex<Vec<Entity>>,
     /// Bidirectional Entity <-> EntityId (UUID) mapping.
     entity_ids: HashMap<Entity, Uuid>,
     id_to_entity: HashMap<Uuid, Entity>,
@@ -292,6 +311,7 @@ mod entity;
 mod instances;
 pub use instances::InstanceBytes;
 mod removal;
+mod reserve;
 mod resources;
 mod structural;
 

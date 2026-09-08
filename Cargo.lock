@@ -74,6 +74,7 @@ dependencies = [
 name = "acacia-acceptance"
 version = "0.1.0"
 dependencies = [
+ "acacia-acceptance-native-script-probe",
  "acacia-app",
  "acacia-asset",
  "acacia-binary",
@@ -124,6 +125,13 @@ dependencies = [
  "tree-sitter",
  "tree-sitter-javascript",
  "wasmparser",
+]
+
+[[package]]
+name = "acacia-acceptance-native-script-probe"
+version = "0.1.0"
+dependencies = [
+ "acacia-script-rs",
 ]
 
 [[package]]
@@ -361,6 +369,7 @@ dependencies = [
  "acacia-bindgen",
  "acacia-cloth",
  "acacia-core",
+ "acacia-dylib",
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-graph-view-ui",
@@ -381,6 +390,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-scripting-build",
  "acacia-scripting-core",
@@ -393,7 +403,6 @@ dependencies = [
  "acacia-ui-core",
  "acacia-vfx",
  "cargo_metadata",
- "libloading 0.9.0",
  "plist",
  "semver",
  "serde",
@@ -646,8 +655,8 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-editor",
  "acacia-editor-manifest",
+ "acacia-editor-play",
  "acacia-editor-protocol",
- "acacia-editor-runtime",
  "acacia-project",
  "clap",
  "serde_json",
@@ -763,7 +772,11 @@ name = "acacia-editor-play"
 version = "0.1.0"
 dependencies = [
  "acacia-node",
+ "acacia-project",
+ "serde",
+ "serde_json",
  "thiserror 2.0.20",
+ "tracing",
  "uuid",
 ]
 
@@ -819,6 +832,7 @@ dependencies = [
  "acacia-rhi-wgpu",
  "acacia-runtime",
  "acacia-script-cs",
+ "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -1691,6 +1705,17 @@ dependencies = [
 [[package]]
 name = "acacia-play-child"
 version = "0.1.0"
+dependencies = [
+ "acacia-editor",
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "acacia-node",
+ "acacia-project",
+ "acacia-script-manifest",
+ "acacia-script-rs",
+ "serde_json",
+ "tempfile",
+]
 
 [[package]]
 name = "acacia-post"
@@ -1744,6 +1769,8 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-paths",
+ "acacia-script-manifest",
+ "cargo_metadata",
  "serde",
  "serde_json",
  "tempfile",
@@ -2001,6 +2028,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-script-manifest"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "acacia-script-rs"
 version = "0.1.0"
 dependencies = [
@@ -2009,11 +2044,14 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-script-manifest",
  "acacia-script-rs-derive",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "linkme",
  "rayon",
+ "serde",
+ "serde_json",
  "toml",
  "uuid",
 ]
@@ -2343,9 +2381,6 @@ dependencies = [
 [[package]]
 name = "acacia-ui-controls"
 version = "0.1.0"
-dependencies = [
- "unicode-segmentation",
-]
 
 [[package]]
 name = "acacia-ui-core"

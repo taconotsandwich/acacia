@@ -46,7 +46,7 @@ fn bare_linked_tree(world: &mut AcceptanceWorld) {
 }
 
 #[then(
-    "llvm-nm on the staticlib shows acacia_host_init, acacia_host_tick, acacia_host_shutdown, acacia_host_exit_code, and _acacia_scripts"
+    "llvm-nm on the staticlib shows acacia_host_init, acacia_host_tick, acacia_host_shutdown, and acacia_host_exit_code"
 )]
 fn bare_exports(world: &mut AcceptanceWorld) {
     require_reviewed_step(world.record_reviewed_nostd(ReviewedNostdAssertion::BareExports));

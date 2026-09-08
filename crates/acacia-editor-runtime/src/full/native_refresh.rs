@@ -1,19 +1,11 @@
-//! Refreshing a project's native (Rust) manifests outside play.
-//!
-//! The manifest is what tells the editor which Rust scripts a project has, so it
-//! has to exist before the first play session - otherwise a freshly opened
-//! project with built plugins shows no Rust scripts in the attach list. This
-//! rebuilds it from the dylibs already on disk: no cargo, no world, no play
-//! session.
-//!
-//! Loading a plugin dylib runs the plugin's own code in the calling process,
-//! which is why this lives here and is invoked by hosts explicitly rather than
-//! from inside a project open (a recent-projects scan opens projects too, and
-//! must never load their code).
+//! Refresh editor metadata from the same published image that runs project Play.
 
 use std::path::Path;
 
-use super::{app_stack, native_manifest, native_play, project_config, SCRIPTS_DIR};
+use acacia_project::native_plugins::play_image::ProjectPlayImage;
+use acacia_script_manifest::{ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA};
+
+use super::{native_manifest, project_config, SCRIPTS_DIR};
 
 /// What a [`refresh_native_script_manifest`] call did.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -21,20 +13,19 @@ pub enum NativeScriptManifestRefresh {
     /// The project declares no native plugins; stale manifests were deleted so
     /// removed plugins stop exposing ghost scripts or data schemas.
     NoPlugins,
-    /// The named package has no compiled dev dylib yet, so nothing could be read
-    /// and the manifest on disk was left exactly as it was. Not a fault: a
-    /// project is unbuilt until its first build.
+    /// The named package has published no script manifest yet, so nothing could
+    /// be read and the manifest on disk was left exactly as it was. Not a fault:
+    /// a project is unbuilt until its first build.
     NotBuilt { plugin: String },
-    /// The manifest was rewritten from this many loaded plugin dylibs.
+    /// The manifest was rewritten from this many published documents.
     Written { plugins: usize },
 }
 
-/// Rewrite `project_root`'s native manifests from its prebuilt plugin dylibs.
+/// Rewrite `project_root`'s native manifests from its plugins' script manifests.
 ///
-/// Never builds anything and never enters play. The dylibs are loaded into a
-/// scratch `App` whose script libraries are then retained for the process
-/// lifetime, exactly as a play session retains them - the registered script
-/// pointers must outlive any unload.
+/// Never builds anything, never enters play, and never loads a plugin. Every
+/// document is read before anything is written. A project that is half built or
+/// carries an unreadable document keeps its previous complete manifests.
 pub fn refresh_native_script_manifest(
     project_root: &Path,
 ) -> Result<NativeScriptManifestRefresh, String> {
@@ -45,27 +36,35 @@ pub fn refresh_native_script_manifest(
         remove_stale_manifest(&scripts_dir)?;
         return Ok(NativeScriptManifestRefresh::NoPlugins);
     }
-    if let Some(plugin) = plugins
+    let scripts = plugins
         .iter()
-        .find(|plugin| !native_play::dylib_path(plugin).exists())
-    {
-        return Ok(NativeScriptManifestRefresh::NotBuilt {
-            plugin: plugin.package_name.clone(),
-        });
+        .filter(|plugin| plugin.carries_rust_scripts)
+        .count();
+    if scripts == 0 {
+        remove_stale_manifest(&scripts_dir)?;
+        return Ok(NativeScriptManifestRefresh::NoPlugins);
     }
-
-    // The project's engine packages are deliberately *not* applied first: the
-    // manifest is written from the native script registry, which the plugins fill
-    // during `wire`, and no engine package participates in that registration.
-    // Applying them would additionally open a GPU device for any project that
-    // selects the render package - a heavy, failable side effect for a manifest
-    // read.
-    let mut app = app_stack::build_scripting_app();
-    native_play::load_and_wire(&mut app, &plugins)?;
-    native_play::write_manifest(&app, &scripts_dir)?;
-    Ok(NativeScriptManifestRefresh::Written {
-        plugins: plugins.len(),
-    })
+    let image = match ProjectPlayImage::load(project_root) {
+        Ok(image) => image,
+        Err(_) => {
+            return Ok(NativeScriptManifestRefresh::NotBuilt {
+                plugin: plugins
+                    .iter()
+                    .find(|plugin| plugin.carries_rust_scripts)
+                    .unwrap()
+                    .package_name
+                    .clone(),
+            })
+        }
+    };
+    let text = std::fs::read_to_string(&image.manifest).map_err(|error| error.to_string())?;
+    let document: ScriptManifestJson = serde_json::from_str(&text)
+        .map_err(|error| format!("invalid project script metadata: {error}"))?;
+    if document.schema != SCRIPT_MANIFEST_JSON_SCHEMA {
+        return Err(format!("project script metadata has schema {}, expected {SCRIPT_MANIFEST_JSON_SCHEMA}; rebuild native scripts", document.schema));
+    }
+    native_manifest::write_documents(&[document], &scripts_dir)?;
+    Ok(NativeScriptManifestRefresh::Written { plugins: scripts })
 }
 
 fn remove_stale_manifest(scripts_dir: &Path) -> Result<(), String> {

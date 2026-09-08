@@ -50,6 +50,7 @@ members = [
     "crates/acacia-input",
     "crates/acacia-audio",
     "crates/acacia-script-cs",
+    "crates/acacia-script-manifest",
     "crates/acacia-script-rs",
     "crates/acacia-scripting-core",
     "crates/acacia-scripting-ffi",
@@ -127,6 +128,7 @@ members = [
     "crates/acacia-net-derive",
     "crates/acacia-script-rs-derive",
     "crates/acacia-acceptance",
+    "crates/acacia-acceptance/test-support/native-script-probe",
 ]
 
 [workspace.package]

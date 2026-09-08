@@ -154,3 +154,39 @@ pub fn dylib_output_path(
         .join(dir)
         .join(dylib_filename(crate_name))
 }
+
+/// The directory under a plugin's target directory that holds the generated
+/// script-manifest inspection crate for one target triple and profile, and the
+/// document that crate's image emits.
+#[cfg(feature = "std")]
+const SCRIPT_MANIFEST_DIR: &str = "acacia-script-inspect";
+
+/// The document the inspection image writes into that directory.
+#[cfg(feature = "std")]
+const SCRIPT_MANIFEST_NAME: &str = "scripts.json";
+
+/// Derive the full path to the script manifest a plugin's own image publishes.
+///
+/// One rule for the two ends of the document: the build generates the
+/// inspection crate here and runs its image to write the file, and the editor
+/// reads that file back instead of loading the plugin. `target_triple` names the
+/// machine the image runs on and `profile` the artifact layout directory the
+/// plugin was built under - both taken verbatim, so a plugin can carry a
+/// document per host and profile side by side.
+#[cfg(feature = "std")]
+pub fn script_manifest_output_path(
+    crate_dir: &std::path::Path,
+    target_triple: &str,
+    profile: &str,
+) -> std::path::PathBuf {
+    crate_dir
+        .join("target")
+        .join(SCRIPT_MANIFEST_DIR)
+        .join(target_triple)
+        .join(profile)
+        .join(SCRIPT_MANIFEST_NAME)
+}
+
+#[cfg(all(test, feature = "std"))]
+#[path = "tests/paths/mod.rs"]
+mod tests;

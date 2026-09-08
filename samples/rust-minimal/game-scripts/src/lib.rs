@@ -11,11 +11,9 @@
 //! private runtime state that never leaves this crate.
 //!
 //! `acacia.toml`'s `[native_plugins]` section is what points the engine at this
-//! crate; `export_scripts!` and `export_lib!` at the bottom publish the two
-//! symbols it loads.
+//! crate. Every `#[script]` registers itself into the executable's record slice.
 
-use acacia_dylib::export_lib;
-use acacia_script_rs::{export_scripts, script, ScriptCtx, Update};
+use acacia_script_rs::{script, ScriptCtx, Update};
 
 /// Prints a line every `interval` seconds.
 ///
@@ -43,22 +41,4 @@ impl Update for Ticker {
             println!("Ticker: another {} seconds", self.interval);
         }
     }
-}
-
-// Publishes every `#[script]` in this crate to the engine.
-export_scripts!();
-
-/// This crate's own version, readable across the C ABI. The plugin loader
-/// rejects a library whose manifest exports nothing, so a scripts-only crate
-/// still publishes one function.
-#[no_mangle]
-pub extern "C" fn game_scripts_version() -> u32 {
-    1
-}
-
-// The plugin manifest the engine reads when it opens this library.
-export_lib! {
-    name: "game-scripts",
-    version: "0.1.0",
-    exports: [game_scripts_version],
 }

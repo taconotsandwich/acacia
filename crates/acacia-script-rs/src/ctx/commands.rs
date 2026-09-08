@@ -33,7 +33,7 @@
 
 use alloc::vec;
 
-use acacia_ecs::{Entity, World, WorldAccess};
+use acacia_ecs::{Entity, World};
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::StatusCode;
 
@@ -50,7 +50,7 @@ mod tests;
 /// always has one and a plugin author cannot forget to install it. Its layout
 /// and the meaning of each entry are part of the script plugin contract, like
 /// the rest of the seams a `ScriptCtx` points at, so changing either bumps
-/// [`SCRIPT_ABI_REVISION`](crate::abi::SCRIPT_ABI_REVISION).
+/// [`SCRIPT_ABI_REVISION`](crate::registry::records::SCRIPT_ABI_REVISION).
 ///
 /// The entries are plain Rust `fn` pointers, not `extern "C"` ones: host and
 /// plugin are built by the same compiler from the same sources, which is the
@@ -120,7 +120,7 @@ impl Default for CommandSeam {
     }
 }
 
-impl ScriptCtx {
+impl ScriptCtx<'_> {
     /// Instantiate `prototype`: reserve a fresh entity id - returned immediately,
     /// already alive and usable this frame - and enqueue a deep clone of the
     /// prototype's subtree onto it.
@@ -151,23 +151,18 @@ impl ScriptCtx {
         if let Some(view) = self.declared_view() {
             view.structural_violation("instantiate", INSTANTIATE_GUIDANCE);
         }
-        let world = self.world_ptr();
-        // SAFETY: exclusive callback dispatch keeps the world structurally
-        // stable until deferred commands flush after the callback.
-        let status = unsafe {
-            let world = &*world;
-            self.seams()
-                .commands()
-                .preflight_recursive_clone(world, prototype)
-        };
+        // Exclusive callback dispatch keeps the world structurally stable until
+        // deferred commands flush after the callback, so the preflight sees the
+        // prototype it will clone.
+        let status = self
+            .seams()
+            .commands()
+            .preflight_recursive_clone(self.world_ref(), prototype);
         if status != StatusCode::Ok {
             return Err(status);
         }
-        // SAFETY: the exclusive context owns entity-allocator access.
-        let root = unsafe {
-            let world = &*world;
-            WorldAccess::from_shared(world).reserve_entity()
-        };
+        // The exclusive context owns entity-allocator access.
+        let root = self.world_access().reserve_entity();
         self.enqueue(|seam| (seam.clone_recursive_into)(prototype, root));
         Ok(root)
     }
@@ -269,7 +264,7 @@ impl ScriptCtx {
         match self.declared_view() {
             // Exclusive arm: flip the shared table in place.
             None => {
-                let states = self
+                let mut states = self
                     .native_script_states_mut()
                     .expect("NativeScriptStates must be installed before callback dispatch");
                 states.set_enabled(entity, cid, enabled);

@@ -4,11 +4,5 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
-[workspace]
-
-[lib]
-crate-type = ["cdylib"]
-
 [dependencies]
-acacia-dylib = { path = "../../../acacia-dylib" }
-acacia-script-rs = { path = "../../../acacia-script-rs" }
+acacia-script-rs = { path = "../../../acacia-script-rs", default-features = false, features = ["plugin", "std"] }

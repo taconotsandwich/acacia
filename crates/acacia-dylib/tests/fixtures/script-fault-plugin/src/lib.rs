@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_dylib::export_lib;
-use acacia_script_rs::{export_scripts, script, ScriptCtx, Update};
+use acacia_script_rs::{script, ScriptCtx, Update};
 
 static SURVIVOR_COUNT: AtomicUsize = AtomicUsize::new(0);
 
@@ -24,8 +24,6 @@ impl Update for Survivor {
         SURVIVOR_COUNT.fetch_add(1, Ordering::SeqCst);
     }
 }
-
-export_scripts!();
 
 #[no_mangle]
 pub extern "C" fn script_fault_plugin_survivor_count() -> usize {

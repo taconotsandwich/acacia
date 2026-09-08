@@ -16,24 +16,15 @@ pub(crate) fn quality_steps() -> Vec<Step> {
     steps
 }
 
-// Advisory soundness probes: they interpret code the compiler cannot check and
-// report what they find. Nothing here is a gate, so the group is extended only
-// into `all_steps`, where a step the host cannot satisfy is tolerated. Adding a
-// member to `quality_steps` instead would make it a tier gate on Mac and Linux
-// both, which is the opposite of what these steps are for.
+// Explicit soundness validation runs on the host with the pinned Miri toolchain.
 pub(crate) fn soundness_steps() -> Vec<Step> {
     vec![soundness_miri_script_rs_step()]
 }
 
-// Miri interprets the script dispatch suites and reports the aliasing
-// violations a native run tolerates in silence. The subcommand always exits 0,
-// so this step reports rather than gates; it is pinned to Linux because that is
-// where the nightly Miri toolchain is provisioned, and the budget is an hour
-// because interpretation runs orders of magnitude slower than the native suite.
 fn soundness_miri_script_rs_step() -> Step {
     Step::command(
         "soundness.miri-script-rs",
-        "advisory miri interpretation of the script dispatch suites",
+        "miri interpretation of the script dispatch suites",
         "cargo",
         vec!["run", "-p", "acacia-dev", "--", "miri"],
     )
@@ -62,7 +53,7 @@ fn quality_dependency_contract_step() -> Step {
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-dev",
-            CargoTestTarget::IntegrationTest("dependency_contract")
+            CargoTestTarget::IntegrationTest("dependency_contract"),
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
@@ -83,8 +74,8 @@ fn quality_managed_abi_contract_step() -> Step {
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-bindgen",
-            CargoTestTarget::IntegrationTest("managed_abi_contract"))
-    ],
+            CargoTestTarget::IntegrationTest("managed_abi_contract"),
+        )],
     )
     .with_timeout(Duration::from_secs(300))
 }

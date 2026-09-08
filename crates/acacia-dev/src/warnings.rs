@@ -6,6 +6,7 @@ use crate::{run_status, workspace_root};
 /// pulling an editor product into their dependency graph.
 pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia",
+    "acacia-acceptance-native-script-probe",
     "acacia-animation2d",
     "acacia-animation3d",
     "acacia-api-desc",
@@ -76,7 +77,6 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-physics3d",
     "acacia-physics3d-rapier",
     "acacia-pkg",
-    "acacia-play-child",
     "acacia-post",
     "acacia-process-supervisor",
     "acacia-profiler",
@@ -93,6 +93,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-runtime",
     "acacia-runtime-cdylib",
     "acacia-script-cs",
+    "acacia-script-manifest",
     "acacia-script-rs",
     "acacia-script-rs-derive",
     "acacia-scripting-build",
@@ -135,6 +136,7 @@ pub(crate) const EDITOR_PACKAGES: &[&str] = &[
     "acacia-editor-shell",
     "acacia-editor-theme",
     "acacia-launcher",
+    "acacia-play-child",
 ];
 
 /// The package-qualified features that a `required-features` Cargo target needs
@@ -237,6 +239,7 @@ const EDITOR_GATED_TARGET_FEATURES: &[&str] = &[
     "acacia-editor/editor-package-acacia-timeline",
     "acacia-editor/editor-package-acacia-ui",
     "acacia-editor/import-worker-fixtures",
+    "acacia-play-child/play-backend",
 ];
 
 pub(crate) fn warnings(args: Vec<String>) -> Result<(), String> {

@@ -9,6 +9,14 @@ name = "acacia_editor_play"
 path = "src/lib.rs"
 
 [dependencies]
-acacia-node = { path = "../acacia-node" }
+acacia-project = { path = "../acacia-project" }
+# `authoring` carries the hand-written `NodeFile` serde impls, which is what
+# lets a world travel over the IPC wire as JSON.
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
+# The play child's absence is logged where it is discovered, so an editor whose
+# user never presses Play still says in the console that play would refuse.
+tracing.workspace = true
 uuid.workspace = true

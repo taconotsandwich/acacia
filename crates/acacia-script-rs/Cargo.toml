@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [features]
-# The plugin-side surface: the `#[script]` / `export_scripts!` macros and their
+# The plugin-side surface: the `#[script]` / `#[data]` macros and their
 # `__private` support module, including the linkme distributed slice every
 # `#[script]` type registers into. This is executable plugin registration and
 # authored-data deserialization, not editor authoring.
@@ -24,6 +24,11 @@ std = [
     "acacia-ecs/std",
     "acacia-scripting-core/std",
     "acacia-loader?/std",
+    # The JSON manifest renderers. `serde_json` has no bare-target build, so the
+    # document crate and the two constructors over it live behind this gate.
+    "dep:acacia-script-manifest",
+    "dep:serde",
+    "dep:serde_json",
     "uuid/std",
     "uuid/v4",
     "uuid/v5",
@@ -58,8 +63,11 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # seam mirrors; it arrives with the `assets` feature and never otherwise.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
+acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 linkme = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 uuid = { version = "=1.24.0", default-features = false }
 
 [dev-dependencies]
@@ -69,8 +77,7 @@ acacia-binary = { path = "../acacia-binary" }
 # configuration, so that pin runs whether or not `assets` is on.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
-# The parallel-runner tests query the size of the same global rayon pool the
-# schedule executor dispatches on, to guard the real-overlap rendezvous assert.
+# Scheduler tests use dedicated one-worker and two-worker pools.
 rayon = { workspace = true }
 # The deserialize-thunk integration test stages authored `#[field]` values as
 # the TLV wire bytes the runtime actually feeds the thunk, encoded with the same

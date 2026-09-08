@@ -46,7 +46,14 @@ fn resources_read_and_mutate_through_generics() {
     let entity = world.spawn();
 
     let seams = seams_exposing_score();
-    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let mut ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     assert_eq!(ctx.resource::<Score>().unwrap().0, 3);
     ctx.resource_mut::<Score>().unwrap().0 = 9;
@@ -78,7 +85,14 @@ fn unexposed_resource_is_unreachable_even_when_present() {
     let entity = world.spawn();
 
     let seams = seams_exposing_score();
-    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let mut ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     assert!(ctx.resource::<UnexposedResource>().is_none());
     assert!(ctx.resource_mut::<UnexposedResource>().is_none());
@@ -95,7 +109,14 @@ fn resource_seam_is_looked_up_at_most_once_per_type() {
     let entity = world.spawn();
 
     let seams = seams_exposing_score();
-    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let mut ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     assert_eq!(seams.resources().lookups(), 0);
     let _ = ctx.resource::<Score>();
@@ -128,10 +149,13 @@ fn resource_seam_is_looked_up_at_most_once_per_type() {
 /// # Safety
 ///
 /// `world` and `access` must outlive the returned context.
-unsafe fn declared_ctx(world: &mut World, access: &Access, seams: &ScriptSeams) -> ScriptCtx {
+fn declared_ctx<'w>(
+    world: &'w mut World,
+    access: &'w Access,
+    seams: &'w ScriptSeams,
+) -> ScriptCtx<'w> {
     let entity = world.spawn();
-    unsafe {
-        let world = &*(world as *mut World);
+    {
         ScriptCtx::new_declared(
             entity,
             0.0,
@@ -162,7 +186,7 @@ fn a_declared_resource_read_is_allowed_and_reaches_the_value() {
     access.add_resource_read(TypeId::of::<Score>());
 
     // SAFETY: `world`, `access` and `seams` all outlive `ctx`.
-    let ctx = unsafe { declared_ctx(&mut world, &access, &seams) };
+    let ctx = { declared_ctx(&mut world, &access, &seams) };
     assert_eq!(ctx.resource::<Score>().unwrap().0, 5);
 }
 
@@ -178,7 +202,7 @@ fn an_undeclared_resource_read_still_raises_the_designed_violation() {
     let seams = seams_exposing_score();
     let access = Access::new();
     // SAFETY: `world`, `access` and `seams` all outlive `ctx`.
-    let ctx = unsafe { declared_ctx(&mut world, &access, &seams) };
+    let ctx = { declared_ctx(&mut world, &access, &seams) };
     let _ = ctx.resource::<Score>();
 }
 
@@ -198,6 +222,6 @@ fn a_read_declaration_does_not_license_a_resource_write() {
     access.add_resource_read(TypeId::of::<Score>());
 
     // SAFETY: `world`, `access` and `seams` all outlive `ctx`.
-    let mut ctx = unsafe { declared_ctx(&mut world, &access, &seams) };
+    let mut ctx = { declared_ctx(&mut world, &access, &seams) };
     let _ = ctx.resource_mut::<Score>();
 }
