@@ -216,6 +216,9 @@ fn finished_voice_is_reclaimed_only_when_the_game_thread_drains() {
     use crate::test_allocation::measure_memory_operations;
 
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
+    // The first game-thread mutex lock may initialize platform storage. Warm
+    // that receiver before measuring callback work and steady-state draining.
+    assert_eq!(mixer.drain_reclaims(), 0);
     mixer.prepare_render(RenderLimits::new(8, 1), 48_000);
     mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(11),
