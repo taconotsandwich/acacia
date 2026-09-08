@@ -142,7 +142,16 @@ pub trait RhiDevice: Send + Sync {
         surface: SurfaceHandle,
         configuration: &SurfaceConfiguration,
     ) -> RhiResult<()>;
-    fn acquire_surface_frame(&self, surface: SurfaceHandle) -> RhiResult<SurfaceFrame>;
+    /// Acquire the next frame. Deferred backends return Pending and wake the
+    /// latest supplied waker when polling can produce a frame or an error.
+    /// Repeated polls must not enqueue additional acquisitions. Reconfiguration
+    /// cancels the pending generation; callers must poll again after configuring.
+    /// Backends with synchronous native acquisition may return Ready directly.
+    fn acquire_surface_frame(
+        &self,
+        surface: SurfaceHandle,
+        waker: &std::task::Waker,
+    ) -> RhiResult<std::task::Poll<SurfaceFrame>>;
     /// Consumes the frame and invalidates its transient texture handle.
     fn present_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()>;
     /// Consumes the frame without presentation and invalidates its texture.

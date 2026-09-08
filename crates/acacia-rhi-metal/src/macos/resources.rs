@@ -13,7 +13,7 @@ use objc2_metal::{
     MTLBuffer, MTLComputePipelineState, MTLDepthStencilState, MTLLibrary, MTLRenderPipelineState,
     MTLSamplerState, MTLTexture,
 };
-use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer};
+use objc2_quartz_core::CAMetalDrawable;
 use parking_lot::Mutex;
 
 use crate::abi::MetalEntryPointExtension;
@@ -137,20 +137,14 @@ pub(crate) struct NativeQuerySet {
 }
 
 pub(crate) struct NativeSurface {
-    pub(crate) state: Mutex<NativeSurfaceState>,
-    pub(crate) _target: acacia_rhi::SharedSurfaceTarget,
+    pub(crate) configuration: Mutex<Option<SurfaceConfiguration>>,
+    pub(crate) acquisition: crate::acquisition::Acquisition<SurfaceConfiguration, AcquiredDrawable>,
 }
 
-pub(crate) struct NativeSurfaceState {
-    pub(crate) layer: Retained<CAMetalLayer>,
-    pub(crate) configuration: Option<SurfaceConfiguration>,
-}
-
-// CAMetalLayer access is serialized by `state`; the AppKit view is touched
-// only during main-thread surface creation and retained without messaging
-// afterward.
-unsafe impl Send for NativeSurface {}
-unsafe impl Sync for NativeSurface {}
+pub(crate) struct AcquiredDrawable(pub(crate) Retained<ProtocolObject<dyn CAMetalDrawable>>);
+// Metal drawables are passed from acquisition to the encoding thread. Ownership
+// moves through the mailbox; the worker never uses a published drawable again.
+unsafe impl Send for AcquiredDrawable {}
 
 pub(crate) struct NativeSurfaceFrame {
     pub(crate) surface: SurfaceHandle,

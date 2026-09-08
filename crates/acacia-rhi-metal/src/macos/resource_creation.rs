@@ -549,7 +549,9 @@ impl MetalDevice {
                         reason: "surface has an acquired frame".to_string(),
                     });
                 }
-                DeferredResource::Surface(self.surfaces.lock().remove(handle)?)
+                let surface = self.surfaces.lock().remove(handle)?;
+                surface.acquisition.stop();
+                DeferredResource::Surface(surface)
             }
         };
         self.deferred.lock().push(DeferredObject {

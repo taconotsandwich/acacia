@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
+use std::task::{Poll, Waker};
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
 #[cfg(target_arch = "wasm32")]
@@ -78,6 +79,8 @@ pub enum WinitError {
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 enum AcaciaEvent {
     Redraw,
+    #[cfg(not(target_arch = "wasm32"))]
+    SurfaceReady(AcaciaWindowId),
     /// A platform accessibility client woke up, or asked something of a window.
     Accessibility(AccessKitEvent),
 }
@@ -89,6 +92,8 @@ impl From<AccessKitEvent> for AcaciaEvent {
 }
 
 mod frame_timing;
+mod surface_work;
+use surface_work::SurfaceWork;
 mod input;
 #[cfg(target_arch = "wasm32")]
 mod web;
@@ -211,6 +216,7 @@ struct AcaciaApp {
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
     native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
     surfaces: BTreeMap<AcaciaWindowId, Surface>,
+    surface_work: BTreeMap<AcaciaWindowId, SurfaceWork>,
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     event_proxy: EventLoopProxy<AcaciaEvent>,
     input_queue: SharedInputQueue,

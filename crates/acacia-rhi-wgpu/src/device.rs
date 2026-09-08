@@ -328,8 +328,13 @@ impl RhiDevice for WgpuDevice {
     fn configure_surface(&self, s: SurfaceHandle, c: &SurfaceConfiguration) -> RhiResult<()> {
         self.serialized(|| self.configure_surface_impl(s, c))
     }
-    fn acquire_surface_frame(&self, s: SurfaceHandle) -> RhiResult<SurfaceFrame> {
+    fn acquire_surface_frame(
+        &self,
+        s: SurfaceHandle,
+        _waker: &std::task::Waker,
+    ) -> RhiResult<std::task::Poll<SurfaceFrame>> {
         self.serialized(|| self.acquire_surface_frame_impl(s))
+            .map(std::task::Poll::Ready)
     }
     fn present_surface_frame(&self, f: SurfaceFrame) -> RhiResult<()> {
         self.serialized(|| self.finish_surface_frame(f, true))

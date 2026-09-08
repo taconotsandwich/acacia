@@ -219,8 +219,12 @@ impl RhiDevice for MetalDevice {
         self.serialized(|| self.configure_surface_impl(surface, configuration))
     }
 
-    fn acquire_surface_frame(&self, surface: SurfaceHandle) -> RhiResult<SurfaceFrame> {
-        self.serialized(|| self.acquire_surface_frame_impl(surface))
+    fn acquire_surface_frame(
+        &self,
+        surface: SurfaceHandle,
+        waker: &std::task::Waker,
+    ) -> RhiResult<std::task::Poll<SurfaceFrame>> {
+        self.serialized(|| self.acquire_surface_frame_impl(surface, waker))
     }
 
     fn present_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {

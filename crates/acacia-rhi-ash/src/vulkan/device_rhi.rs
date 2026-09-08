@@ -1,12 +1,12 @@
 use acacia_rhi::{
     AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
-    ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, OrderedSubmission, PollMode,
-    QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiDevice,
-    RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle,
-    SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor,
-    SurfaceFrame, SurfaceFrameHandle, SurfaceHandle, TextureDescriptor, TextureHandle,
-    TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
+    ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, OrderedSubmission,
+    PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
+    RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
+    ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration,
+    SurfaceDescriptor, SurfaceFrame, SurfaceFrameHandle, SurfaceHandle, TextureDescriptor,
+    TextureHandle, TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
 };
 
 use super::device::VulkanDevice;
@@ -118,8 +118,13 @@ impl RhiDevice for VulkanDevice {
         self.serialized(|| self.configure_surface_impl(surface, configuration))
     }
 
-    fn acquire_surface_frame(&self, surface: SurfaceHandle) -> RhiResult<SurfaceFrame> {
+    fn acquire_surface_frame(
+        &self,
+        surface: SurfaceHandle,
+        _waker: &std::task::Waker,
+    ) -> RhiResult<std::task::Poll<SurfaceFrame>> {
         self.serialized(|| self.acquire_surface_frame_impl(surface))
+            .map(std::task::Poll::Ready)
     }
 
     fn present_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {

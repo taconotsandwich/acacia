@@ -1,5 +1,8 @@
 mod abi;
 
+#[cfg(any(target_os = "macos", test))]
+mod acquisition;
+
 #[cfg(any(feature = "authoring", test))]
 pub use abi::encode_metal_backend_abi;
 pub use abi::{

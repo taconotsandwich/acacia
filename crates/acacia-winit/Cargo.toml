@@ -57,6 +57,7 @@ web-sys = { workspace = true, features = [
     "HtmlElement",
     "KeyboardEvent",
     "PointerEvent",
+    "Performance",
     "Window",
 ] }
 

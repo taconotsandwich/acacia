@@ -205,6 +205,7 @@ impl AcaciaApp {
 
     fn remove_native_window(&mut self, id: AcaciaWindowId) {
         self.surfaces.remove(&id);
+        self.surface_work.remove(&id);
         self.candidate_areas.remove(&id);
         // A window that is gone takes its meaning with it, so the ids it used
         // are not held against whatever window is opened next.

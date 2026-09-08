@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::task::{Poll, Waker};
 
 use acacia_rhi::{
     CompositeAlphaMode, ObjectHandle, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,
@@ -164,8 +165,10 @@ impl Surface {
         Ok(())
     }
 
-    pub fn acquire(&self) -> Result<SurfaceFrame, GpuError> {
-        let frame = self.owner.acquire_surface_frame(self.raw)?;
+    pub fn acquire(&self, waker: &Waker) -> Result<Poll<SurfaceFrame>, GpuError> {
+        let Poll::Ready(frame) = self.owner.acquire_surface_frame(self.raw, waker)? else {
+            return Ok(Poll::Pending);
+        };
         let texture = Texture::from_surface(
             frame.texture,
             self.owner.clone(),
@@ -178,13 +181,13 @@ impl Surface {
             self.configuration.usage,
         );
         let suboptimal = frame.info.suboptimal;
-        Ok(SurfaceFrame {
+        Ok(Poll::Ready(SurfaceFrame {
             owner: self.owner.clone(),
             raw: Some(frame),
             texture,
             suboptimal,
             presentation_registry: self.presentation_registry.clone(),
-        })
+        }))
     }
 
     pub fn present(mut frame: SurfaceFrame) -> Result<(), GpuError> {
