@@ -92,7 +92,7 @@ fn expected_surfaces(binding: RouteBinding) -> &'static [RouteSurface] {
 
 fn count_kind(kind: RouteKind, mut keep: impl FnMut(&RouteSpec) -> bool) -> usize {
     route_specs()
-        .filter(|spec| spec.kind == kind && keep(*spec))
+        .filter(|spec| spec.kind == kind && keep(spec))
         .count()
 }
 
@@ -216,7 +216,7 @@ fn route_kind_counts_match_the_pinned_totals() {
 
 #[test]
 fn route_surface_counts_match_the_pinned_totals() {
-    let host_bound = route_specs().filter(|spec| is_host_bound(*spec)).count();
+    let host_bound = route_specs().filter(|spec| is_host_bound(spec)).count();
     let live_bound = route_specs()
         .filter(|spec| spec.binding.live().is_some())
         .count();
