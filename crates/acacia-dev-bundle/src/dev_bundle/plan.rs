@@ -3,9 +3,9 @@ use std::path::{Path, PathBuf};
 use acacia_engine_packages::{
     bundle_artifacts_for_packages, cargo_features_for_packages, catalog, editor_build_profile_root,
     editor_cargo_features_for_packages, list_editor_build_profiles, managed_engine_package_defines,
-    package_spec, resolve_editor_build_profile, resolve_editor_engine_packages, BundleArtifact,
-    CargoFeatureContext, EditorBuildPlan, EditorBuildProfileError, EditorPackageBuildManifest,
-    EnginePackageKind, ResolvedEnginePackages,
+    package_spec, resolve_editor_build_plan, resolve_editor_build_profile,
+    resolve_editor_engine_packages, BundleArtifact, CargoFeatureContext, EditorBuildPlan,
+    EditorBuildProfileError, EditorPackageBuildManifest, EnginePackageKind, ResolvedEnginePackages,
 };
 
 use super::file_ops::write_text_file;
@@ -14,6 +14,7 @@ use super::file_ops::write_text_file;
 pub enum BuildSelectorSource {
     Profile,
     Package,
+    Custom,
 }
 
 impl BuildSelectorSource {
@@ -21,6 +22,7 @@ impl BuildSelectorSource {
         match self {
             Self::Profile => "profile",
             Self::Package => "package",
+            Self::Custom => "custom",
         }
     }
 }
@@ -75,6 +77,29 @@ fn resolve_bundle_selector(
 ) -> Result<ResolvedBundleSelector, String> {
     if selector.is_empty() {
         return Err("build selector must not be empty".to_string());
+    }
+
+    let path = Path::new(selector);
+    if path.is_absolute()
+        || path.extension().and_then(|extension| extension.to_str()) == Some("toml")
+        || selector.contains('/')
+        || selector.contains(',')
+    {
+        let plan = resolve_editor_build_plan(profile_root, selector)?;
+        let source = if plan.source == "profile" {
+            BuildSelectorSource::Profile
+        } else {
+            BuildSelectorSource::Custom
+        };
+        return Ok(ResolvedBundleSelector {
+            source,
+            canonical_selector: if source == BuildSelectorSource::Profile {
+                plan.mode.clone()
+            } else {
+                selector.to_string()
+            },
+            plan,
+        });
     }
 
     match resolve_editor_build_profile(profile_root, selector) {

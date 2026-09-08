@@ -4,7 +4,6 @@
 // path is covered by the Rust tween_ffi suite.
 
 using System.Collections.Immutable;
-using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Acacia.Engine.Tweening;

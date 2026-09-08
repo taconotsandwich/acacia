@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Threading;
 using ManagedGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine;

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Acacia.Weaver.Passes;
 using Mono.Cecil;
 using Mono.Cecil.Cil;

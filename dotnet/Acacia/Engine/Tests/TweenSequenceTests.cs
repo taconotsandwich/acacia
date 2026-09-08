@@ -4,8 +4,6 @@
 // End-to-end coverage with a live bridge belongs to the editor harness once
 // it lands; the Rust tween_ffi suite does not cover sequencing (managed concern).
 
-using System.Threading;
-using System.Threading.Tasks;
 using Acacia.Engine.Tweening;
 using Xunit;
 

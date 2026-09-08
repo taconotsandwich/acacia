@@ -268,7 +268,7 @@ public class NavMeshStressTests
         // truncated-code sentinel. Verify the sentinel is a stable
         // non-positive integer the native side cannot accidentally
         // collide with.
-        Assert.True(NavPath3D.TruncatedCode < 0, "TruncatedCode must be negative so write < 0 is an error sentinel.");
+        Assert.True(NavigationGuards.TruncatedCode < 0, "TruncatedCode must be negative so write < 0 is an error sentinel.");
     }
 
     [Fact]

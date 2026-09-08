@@ -297,6 +297,7 @@ acacia-cameras = [
 acacia-timeline = [
     "acacia-animation3d",
     "acacia-audio",
+    "acacia-tweening",
     "acacia-script-cs?/acacia-timeline",
 ]
 internal-navigation = [

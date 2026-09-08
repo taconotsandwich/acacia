@@ -45,6 +45,7 @@ acacia-cameras = [
 acacia-timeline = [
     "acacia-animation3d",
     "acacia-audio",
+    "acacia-tweening",
     "acacia-scripting-ffi/acacia-timeline",
 ]
 internal-navigation = ["acacia-scripting-ffi/internal-navigation"]

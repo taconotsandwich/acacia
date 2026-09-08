@@ -11,24 +11,7 @@
   <PropertyGroup Condition="'$(AcaciaEnginePackageDefines)' != ''">
     <DefineConstants>$(DefineConstants);ACACIA_ENGINE_PACKAGE_FILTERED;$(AcaciaEnginePackageDefines)</DefineConstants>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Remove="Tests/**" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE'))">
-    <Compile Remove="Persistence.cs" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And (!$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI')) Or !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING')))">
-    <Compile Remove="Authoring.cs" />
-    <Compile Remove="EditorAssets.cs" />
-    <Compile Remove="EditorPlugin.cs" />
-    <Compile Remove="EditorPluginBootstrap.cs" />
-    <Compile Remove="ManagedEditorDeclarations.cs" />
-    <Compile Remove="ManagedEditorWindowHost.cs" />
-    <Compile Remove="NativeEditorHost.cs" />
-    <Compile Remove="Undo.cs" />
-    <Compile Remove="Viewports.cs" />
-    <Compile Remove="Windows.cs" />
-  </ItemGroup>
+  <Import Project="Acacia.Editor.PackageSources.props" />
   <ItemGroup>
     <ProjectReference Include="../Engine/Acacia.Engine.csproj" />
   </ItemGroup>

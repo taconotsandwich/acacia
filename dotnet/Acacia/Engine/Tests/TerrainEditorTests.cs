@@ -7,7 +7,6 @@
 // suite in a process that hosts the native FFI.
 using System.Numerics;
 
-using Acacia.Engine;
 using Acacia.Engine.Terrain3D;
 using Xunit;
 

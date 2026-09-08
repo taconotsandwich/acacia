@@ -1,8 +1,6 @@
 
 #nullable enable
 
-using System;
-using System.Collections.Generic;
 using Acacia.Engine.Behavior;
 using Acacia.Engine.Gameplay;
 using static Acacia.Engine.Behavior.LayerStatus;

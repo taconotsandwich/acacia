@@ -2,11 +2,9 @@
 // type = "InputActionMapAsset" and emits a strongly-typed Actions.g.cs.
 
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Text;
 
 namespace Acacia.SourceGenerator
 {

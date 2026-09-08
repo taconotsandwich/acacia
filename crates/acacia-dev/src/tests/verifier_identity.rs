@@ -203,9 +203,19 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         &root.join("crates/acacia-dev/src/verify_steps"),
         &mut expected,
     );
-    collect_validation_production_rust_sources(
+    collect_production_rust_sources(
         &root,
         &root.join("crates/acacia-validation/src"),
+        &mut expected,
+    );
+    collect_production_rust_sources(
+        &root,
+        &root.join("crates/acacia-engine-packages/src"),
+        &mut expected,
+    );
+    collect_production_rust_sources(
+        &root,
+        &root.join("crates/acacia-dev-bundle/src"),
         &mut expected,
     );
     collect_acceptance_production_rust_sources(
@@ -229,6 +239,25 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/actions/catalog/first.rs",
         "crates/acacia-dev/src/actions/catalog/second.rs",
         "crates/acacia-dev/src/complexity.rs",
+        "crates/acacia-dev/src/managed_contract.rs",
+        "dotnet/Acacia/PackageContract/Acacia.PackageContract.csproj",
+        "dotnet/Acacia/PackageContract/CompilerContext.cs",
+        "dotnet/Acacia/PackageContract/Conditions.cs",
+        "dotnet/Acacia/PackageContract/ContractCheck.cs",
+        "dotnet/Acacia/PackageContract/ContractTests.cs",
+        "dotnet/Acacia/PackageContract/Program.cs",
+        "dotnet/Acacia/PackageContract/SourceConditions.cs",
+        "crates/acacia-dev/src/engine_packages.rs",
+        "crates/acacia-dev/src/tasks.rs",
+        "crates/acacia-engine-packages/Cargo.toml",
+        "crates/acacia-engine-packages/catalog/managed-sources.toml",
+        "crates/acacia-engine-packages/catalog/packages.toml",
+        "crates/acacia-engine-packages/profiles/editor/2d.toml",
+        "crates/acacia-engine-packages/profiles/editor/3d.toml",
+        "crates/acacia-engine-packages/profiles/editor/core.toml",
+        "crates/acacia-engine-packages/profiles/editor/editor-core.toml",
+        "crates/acacia-engine-packages/profiles/editor/full.toml",
+        "crates/acacia-engine-packages/profiles/editor/headless.toml",
         "crates/acacia-dev/src/formal.rs",
         "crates/acacia-dev/src/formal/artifacts.rs",
         "crates/acacia-dev/src/formal/bindings.rs",
@@ -247,6 +276,7 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/managed_artifacts.rs",
         "crates/acacia-dev/src/nostd_host_probe.rs",
         "crates/acacia-dev/src/process_helpers.rs",
+        "crates/acacia-dev-bundle/Cargo.toml",
         "crates/acacia-dev/src/test_artifacts.rs",
         "crates/acacia-dev/src/tests/complexity/mod.rs",
         "crates/acacia-dev/src/ui_session.rs",
@@ -428,7 +458,7 @@ fn collect_runtime_rust_sources(
     }
 }
 
-fn collect_validation_production_rust_sources(
+fn collect_production_rust_sources(
     root: &Path,
     directory: &Path,
     output: &mut std::collections::BTreeSet<PathBuf>,
@@ -439,7 +469,7 @@ fn collect_validation_production_rust_sources(
         let relative = path.strip_prefix(root).unwrap();
         if path.is_dir() {
             if path.file_name().and_then(std::ffi::OsStr::to_str) != Some("tests") {
-                collect_validation_production_rust_sources(root, &path, output);
+                collect_production_rust_sources(root, &path, output);
             }
             continue;
         }

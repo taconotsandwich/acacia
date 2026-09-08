@@ -6,13 +6,19 @@ fn catalog_hash_includes_server_runtime_features() {
     let mut changed = original;
     changed.server_runtime_features = &["different-server-feature"];
 
-    assert_ne!(catalog_hash_for(&[original]), catalog_hash_for(&[changed]));
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[changed], "")
+    );
 
     let original = *package_spec("acacia-tilemap").unwrap();
     let mut changed = original;
     changed.managed_feature_inherits_requires = !original.managed_feature_inherits_requires;
 
-    assert_ne!(catalog_hash_for(&[original]), catalog_hash_for(&[changed]));
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[changed], "")
+    );
 }
 
 /// A catalog-independent spec: the facade hash contracts below prove the
@@ -57,7 +63,10 @@ fn catalog_hash_includes_facade_features() {
     let mut changed = original;
     changed.facade_features = &["different-facade-feature"];
 
-    assert_ne!(catalog_hash_for(&[original]), catalog_hash_for(&[changed]));
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[changed], "")
+    );
 }
 
 #[test]
@@ -66,5 +75,16 @@ fn catalog_hash_includes_facade_feature_entries() {
     let mut changed = original;
     changed.facade_feature_entries = &["different-facade-entry"];
 
-    assert_ne!(catalog_hash_for(&[original]), catalog_hash_for(&[changed]));
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[changed], "")
+    );
+}
+
+#[test]
+fn catalog_hash_includes_managed_source_rules() {
+    assert_ne!(
+        catalog_hash_for(&[], "first rules"),
+        catalog_hash_for(&[], "changed rules")
+    );
 }

@@ -12,8 +12,6 @@
 // rejects degenerate grid sizes, inverted height ranges, and
 // resolutions outside the `[1, MaxResolution]` band.
 #nullable enable
-using System;
-using System.Linq;
 
 namespace Acacia.Engine.Terrain3D;
 

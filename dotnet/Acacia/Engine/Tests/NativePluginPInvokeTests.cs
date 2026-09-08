@@ -10,7 +10,6 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
-using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

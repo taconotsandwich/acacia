@@ -8,7 +8,6 @@
 // generator scans for. The pin is enforced by WeaverTests.XxHash64_* reference
 // vectors (empty and "a") plus the facade-namespace parity test.
 
-using System;
 
 namespace Acacia.Weaver;
 

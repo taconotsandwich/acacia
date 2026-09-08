@@ -1,4 +1,3 @@
-using System;
 using Acacia.Engine.Cameras;
 using Xunit;
 

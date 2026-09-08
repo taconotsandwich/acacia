@@ -97,6 +97,7 @@ editor-package-acacia-animation3d = [
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation3d",
     "editor-package-acacia-audio",
+    "editor-package-acacia-tweening",
 ]
 editor-package-acacia-cameras = ["editor-package-acacia-tweening"]
 editor-package-acacia-navigation2d = [

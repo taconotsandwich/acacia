@@ -1,5 +1,4 @@
 #nullable enable
-using System;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 

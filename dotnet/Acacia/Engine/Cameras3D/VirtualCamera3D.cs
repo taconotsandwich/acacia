@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Numerics;
 using Acacia.Engine.Cameras;
 
 namespace Acacia.Engine.Cameras3D;

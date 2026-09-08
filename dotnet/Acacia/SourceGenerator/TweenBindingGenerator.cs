@@ -4,7 +4,6 @@
 // expression walker; this generator's only job is to refuse to compile
 // code whose selector targets a field of the wrong type.
 
-using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;

@@ -1,7 +1,5 @@
 #nullable enable
 using System.Numerics;
-using System.Threading;
-using System.Threading.Tasks;
 using Acacia.Engine.Navigation;
 
 namespace Acacia.Engine.Navigation3D;
@@ -147,7 +145,7 @@ public static class NavMesh3D
                         (IntPtr)(&isComplete),
                         (IntPtr)(&totalLength));
                 }
-                if (written == NavPath3D.TruncatedCode)
+                if (written == NavigationGuards.TruncatedCode)
                 {
                     capacity = GrowCapacity(capacity);
                     continue;
@@ -325,7 +323,7 @@ public static class NavMesh3D
                     (IntPtr)(&isComplete),
                     (IntPtr)(&totalLength));
             }
-            if (written == NavPath3D.TruncatedCode)
+            if (written == NavigationGuards.TruncatedCode)
             {
                 capacity = GrowCapacity(capacity);
                 continue;

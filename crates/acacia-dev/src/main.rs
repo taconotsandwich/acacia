@@ -24,6 +24,7 @@ mod inspect;
 mod line_cap;
 mod machete;
 mod managed_artifacts;
+mod managed_contract;
 mod mutants;
 mod nativeaot_link;
 mod nostd_host_probe;

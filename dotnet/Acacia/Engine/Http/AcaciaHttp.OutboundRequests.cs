@@ -1,5 +1,4 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
-using System.Net;
 using System.Net.Http.Headers;
 using System.Runtime.Loader;
 using System.Text.Json;

@@ -1,0 +1,742 @@
+[[generated_types]]
+name = "Acacia.Engine.GeneratedReferenceFactoryRegistration"
+requirements = []
+
+[[generated_types]]
+name = "Acacia.Engine.ScriptRegistration"
+requirements = []
+
+[[generated_types]]
+name = "Acacia.Engine.DataRegistration"
+requirements = []
+
+[[generated_types]]
+name = "Acacia.Engine.GeneratedScriptSerializer"
+requirements = []
+
+[[projects]]
+project = "dotnet/Acacia/Engine/Acacia.Engine.csproj"
+excluded_directories = ["Tests", "Benchmarks", "bin", "obj"]
+
+[[projects.groups]]
+requirements = []
+files = [
+  "Acacia.cs",
+  "AcaciaAwaitable.cs",
+  "AcaciaData.cs",
+  "AcaciaScript.AggregateFields.cs",
+  "AcaciaScript.AggregateRootCollections.cs",
+  "AcaciaScript.AggregateRootValues.cs",
+  "AcaciaScript.CollectionViews.cs",
+  "AcaciaScript.DynamicArrays.cs",
+  "AcaciaScript.HashSetFields.cs",
+  "AcaciaScript.ReferenceArrays.cs",
+  "AcaciaScript.cs",
+  "AcaciaScriptDictionary.Enumeration.cs",
+  "AcaciaScriptDictionary.cs",
+  "AcaciaScriptHashSet.cs",
+  "AcaciaScriptList.cs",
+  "AcaciaWeavedAttribute.cs",
+  "AcaciaWovenFieldsAttribute.cs",
+  "Application.cs",
+  "AssemblyInfo.cs",
+  "Asset.cs",
+  "AssetGroupHandle.cs",
+  "AssetHandle.cs",
+  "AssetRef.cs",
+  "AssetServerAssets.cs",
+  "Assets.cs",
+  "BitmaskAttribute.cs",
+  "Cameras/CameraRef.cs",
+  "Cameras/CameraViewport.cs",
+  "Component.cs",
+  "ComponentDiscovery.cs",
+  "ComponentRegistry.cs",
+  "ContinuationScheduler.cs",
+  "DataBridge.cs",
+  "Debug.cs",
+  "DirPathAttribute.cs",
+  "Ecs.cs",
+  "EndGroupAttribute.cs",
+  "EngineAccessException.cs",
+  "EngineAccessFatal.cs",
+  "EngineEvents.cs",
+  "EntityFrameCache.cs",
+  "EntityGuards.cs",
+  "EntityRef.cs",
+  "EnumGuards.cs",
+  "EventBus.cs",
+  "EventStream.cs",
+  "Events.cs",
+  "ExecutionOrderAttribute.cs",
+  "FfiAssetRef.cs",
+  "FfiTypes.g.cs",
+  "FilePathAttribute.cs",
+  "GameplayAssemblyLoader.cs",
+  "GameplayRegistrationOwner.cs",
+  "GraphViewAsset.cs",
+  "GroupAttribute.cs",
+  "HideInInspectorAttribute.cs",
+  "Http/AcaciaHttp.Operations.cs",
+  "Http/AcaciaHttp.OutboundRequests.cs",
+  "Http/AcaciaHttp.Verbs.cs",
+  "Http/AcaciaHttp.cs",
+  "Http/HttpContext.cs",
+  "Http/HttpJson.cs",
+  "Http/HttpNativeBackend.cs",
+  "Http/HttpNativeInterop.cs",
+  "Http/HttpNativeRuntime.cs",
+  "Http/HttpNativeWire.cs",
+  "Http/HttpResults.cs",
+  "Http/HttpRouting.Router.cs",
+  "Http/HttpRouting.cs",
+  "Http/HttpServer.Backend.cs",
+  "Http/HttpServer.Lifecycle.cs",
+  "Http/HttpServer.Run.cs",
+  "Http/HttpServer.cs",
+  "Http/NativeHttpRequestCancellations.cs",
+  "Http/NativeHttpServerBackend.Pump.cs",
+  "Http/ServerHttp.cs",
+  "IHandle.cs",
+  "ILifecycle.cs",
+  "InspectorNameAttribute.cs",
+  "InspectorOrderAttribute.cs",
+  "InvalidEntityException.cs",
+  "LayerMask.cs",
+  "LayerSettings.cs",
+  "ManagedAbi.cs",
+  "ManagedComponentKinds.g.cs",
+  "ManagedSha256.cs",
+  "MarshalHelper.cs",
+  "Mathematics/AcaciaMath.cs",
+  "Mathematics/Bounds3D.cs",
+  "Mathematics/Color.cs",
+  "Mathematics/Color32.cs",
+  "Mathematics/RangeInt.cs",
+  "Mathematics/Ray3D.cs",
+  "Mathematics/Rect.cs",
+  "Mathematics/Vector2Int.cs",
+  "NativeComponentCache.cs",
+  "NativeEntry.cs",
+  "NativeErrors.cs",
+  "NativeLibraryResolver.cs",
+  "NativeMethods.cs",
+  "NativeMethods.g.cs",
+  "NativeProcessEnvironment.cs",
+  "Node.Hierarchy.cs",
+  "Node.cs",
+  "NodeAsset.cs",
+  "NodeDimension.cs",
+  "NodeId.cs",
+  "NodePath.cs",
+  "NodePose.cs",
+  "PhysicsGuards.cs",
+  "PlayModeRuntime.Callbacks.cs",
+  "PlayModeRuntime.cs",
+  "PlayerSettings.cs",
+  "PluginError.cs",
+  "Profiler.cs",
+  "ProjectSettings.cs",
+  "ProjectSettingsAttribute.cs",
+  "QueryEnumerator.cs",
+  "RangeAttribute.cs",
+  "ReferenceAttachment.cs",
+  "ReferenceAttribute.cs",
+  "ReloadBridge.cs",
+  "RequireComponentAttribute.cs",
+  "RuntimeReferenceGuards.cs",
+  "ScriptBlobNativeMethods.cs",
+  "ScriptBridge.Lifecycle.cs",
+  "ScriptBridge.Physics.cs",
+  "ScriptBridge.Runtime.cs",
+  "ScriptBridge.cs",
+  "ScriptCollectionStorageBackend.HashSets.cs",
+  "ScriptCollectionStorageBackend.cs",
+  "ScriptDispatchFatalException.cs",
+  "ScriptDispatchPacket.Callbacks.cs",
+  "ScriptDispatchPacket.cs",
+  "ScriptLookup.cs",
+  "ScriptOwnerCache.Batches.cs",
+  "ScriptOwnerCache.Fetch.cs",
+  "ScriptOwnerCache.Validation.cs",
+  "ScriptOwnerCache.cs",
+  "ScriptPacketTransport.Requests.cs",
+  "ScriptPacketTransport.cs",
+  "ScriptPacketWire.Core.cs",
+  "ScriptPacketWire.Dispatch.cs",
+  "ScriptPacketWire.PatchPrepare.cs",
+  "ScriptPacketWire.Validation.cs",
+  "ScriptPacketWire.cs",
+  "ScriptQuarantine.cs",
+  "ScriptQuarantineNativeMethods.cs",
+  "ScriptReferenceCollectionStorageBackend.Decoding.cs",
+  "ScriptReferenceCollectionStorageBackend.Mutations.cs",
+  "ScriptReferenceCollectionStorageBackend.Operations.cs",
+  "ScriptReferenceCollectionStorageBackend.cs",
+  "ScriptReferenceCollectionViews.DualModeBackend.cs",
+  "ScriptReferenceCollectionViews.Registry.cs",
+  "ScriptReferenceCollectionViews.ViewBackend.cs",
+  "ScriptReferenceCollectionViews.cs",
+  "ScriptReferenceGraphCapture.cs",
+  "ScriptReferenceHandleRegistry.FaultScopes.cs",
+  "ScriptReferenceHandleRegistry.cs",
+  "ScriptReferenceMutationWriter.cs",
+  "ScriptReferenceRuntime.Factories.cs",
+  "ScriptReferenceRuntime.ReferenceAggregates.cs",
+  "ScriptReferenceRuntime.Storage.cs",
+  "ScriptReferenceRuntime.cs",
+  "ScriptReferenceTransaction.Protocol.cs",
+  "ScriptReferenceTransaction.cs",
+  "ScriptRuntime.FieldMap.cs",
+  "ScriptRuntime.Lifecycle.cs",
+  "ScriptRuntime.Registration.cs",
+  "ScriptRuntime.cs",
+  "ScriptThread.cs",
+  "Serialization/AcaciaReferencePayloadWriter.CanonicalEncoding.cs",
+  "Serialization/AcaciaReferencePayloadWriter.cs",
+  "Serialization/BinaryValueReader.cs",
+  "Serialization/BinaryValueWriter.cs",
+  "Serialization/DataValueReader.cs",
+  "Serialization/DynamicFieldEncoding.cs",
+  "Serialization/ScriptCollectionCodec.Comparers.cs",
+  "Serialization/ScriptCollectionCodec.cs",
+  "Serialization/ScriptSerializer.Types.cs",
+  "Serialization/ScriptSerializer.cs",
+  "Serialization/TomlReader.cs",
+  "Serialization/UuidConvert.cs",
+  "SerializeFieldAttribute.cs",
+  "SpawnOptions.cs",
+  "TagAttribute.cs",
+  "Time.cs",
+  "TooltipAttribute.cs",
+  "Transform2D.WorldTransform.cs",
+  "Transform2D.cs",
+  "Transform3D.SpaceConversion.cs",
+  "Transform3D.cs",
+  "TransformFrameCache.cs",
+  "UI/UIAssets.cs",
+  "World.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation2d"]]
+files = [
+  "Animation2D/AnimationClip2D.cs",
+  "Animation2D/Animator2D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation3d"]]
+files = [
+  "Animation/AnimationCurve.cs",
+  "Animation3D/AnimationGraph.Binary.cs",
+  "Animation3D/AnimationGraph.BuildersAndAssets.cs",
+  "Animation3D/AnimationGraph.Runtime.cs",
+  "Animation3D/AnimationGraph.cs",
+  "Animation3D/Animator3D.Graph.cs",
+  "Animation3D/Animator3D.cs",
+  "Animation3D/MontageHandle.cs",
+  "Animation3D/RootMotionMode.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation3d"], ["acacia-rendering3d"]]
+files = [
+  "Animation3D/ImportedMorphBinding.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-audio"]]
+files = [
+  "Audio.cs",
+  "AudioBus.cs",
+  "AudioGuards.cs",
+  "AudioListener2D.cs",
+  "AudioListener3D.cs",
+  "AudioMixer.cs",
+  "AudioMixerSettings.cs",
+  "AudioNativeMethods.cs",
+  "AudioSource2D.cs",
+  "AudioSource3D.cs",
+  "AudioTypes.cs",
+  "AudioVoice.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-behavior"]]
+files = [
+  "Behavior/BehaviorDebug.cs",
+  "Behavior/BehaviorDescriptor.cs",
+  "Behavior/BehaviorEnums.cs",
+  "Behavior/BehaviorGraphAsset.cs",
+  "Behavior/BehaviorGraphShapeValidator.cs",
+  "Behavior/BehaviorGuards.cs",
+  "Behavior/BehaviorNativeBinding.cs",
+  "Behavior/BehaviorRunner.Drive.cs",
+  "Behavior/BehaviorRunner.Native.cs",
+  "Behavior/BehaviorRunner.cs",
+  "Behavior/BehaviorSnapshotParser.cs",
+  "Behavior/BehaviorStateChangedEventArgs.cs",
+  "Behavior/Blackboard.cs",
+  "Behavior/BtNode.cs",
+  "Behavior/GraphBuilder.cs",
+  "Behavior/ILeafProvider.cs",
+  "Behavior/LeafAttributes.cs",
+  "Behavior/LeafCatalog.cs",
+  "Behavior/LeafTable.cs",
+  "Gameplay/AgentBrain.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-cameras"]]
+files = [
+  "Cameras/AnimationCurve.cs",
+  "Cameras/CameraChannel.cs",
+  "Cameras/CinemachineGuards.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-cameras"], ["acacia-rendering2d"]]
+files = [
+  "Cameras2D/CameraBlend2D.cs",
+  "Cameras2D/CameraBrain2D.cs",
+  "Cameras2D/CameraConfiner2D.cs",
+  "Cameras2D/CameraFollow2D.cs",
+  "Cameras2D/CameraState2D.cs",
+  "Cameras2D/VirtualCamera2D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-cameras"], ["acacia-rendering3d"]]
+files = [
+  "Cameras3D/CameraBlend3D.cs",
+  "Cameras3D/CameraBrain3D.cs",
+  "Cameras3D/CameraConfiner3D.cs",
+  "Cameras3D/CameraFollow3D.cs",
+  "Cameras3D/CameraState3D.cs",
+  "Cameras3D/SplineMath.cs",
+  "Cameras3D/VirtualCamera3D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-cloth"]]
+files = [
+  "Cloth.cs",
+  "ClothSkinningCoefficient.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-collections"]]
+files = [
+  "Collections/Aabb3D.cs",
+  "Collections/BvhTree.cs",
+  "Collections/Handles.cs",
+  "Collections/KdTree.cs",
+  "Collections/NearestResult.cs",
+  "Collections/OverflowPolicy.cs",
+  "Collections/RayHit.cs",
+  "Collections/RingBuffer.cs",
+  "Collections/SpatialMap.cs",
+  "Collections/ValueMarshal.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-compute"]]
+files = [
+  "Rendering/AsyncGPUReadback.cs",
+  "Rendering/ComputeBuffer.cs",
+  "Rendering/ComputeShader.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input"]]
+files = [
+  "ControlScheme.cs",
+  "Gamepad.cs",
+  "Input.cs",
+  "InputAction.cs",
+  "InputActionContext.cs",
+  "InputActionMapAsset.cs",
+  "InputCallbackDispatcher.cs",
+  "InputContext.cs",
+  "InputControlPath.cs",
+  "InputDevice.cs",
+  "InputGuards.cs",
+  "InputSettings.cs",
+  "InputSystem.cs",
+  "InputValue.cs",
+  "InputValueType.cs",
+  "IntentEntry.cs",
+  "Keyboard.cs",
+  "Mouse.cs",
+  "SchemeChangedDispatcher.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-lighting2d"]]
+files = [
+  "Lighting2D/AmbientLight2D.cs",
+  "Lighting2D/DirectionalLight2D.cs",
+  "Lighting2D/FfiLight2D.cs",
+  "Lighting2D/NativeMethodsLight2D.cs",
+  "Lighting2D/PointLight2D.cs",
+  "Lighting2D/ShadowCaster2D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-navigation2d"]]
+files = [
+  "Navigation2D/NavMesh2D.cs",
+  "Navigation2D/NavMeshAgent2D.cs",
+  "Navigation2D/NavMeshHit2D.cs",
+  "Navigation2D/NavMeshObstacle2D.cs",
+  "Navigation2D/NavMeshSurface2D.cs",
+  "Navigation2D/NavPath2D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-navigation2d", "acacia-navigation3d"]]
+files = [
+  "Navigation/NavMesh.cs",
+  "Navigation/NavigationGuards.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-navigation3d"]]
+files = [
+  "Navigation/NavMeshBuilder3D.cs",
+  "Navigation/NavMeshDebug3D.cs",
+  "Navigation/TiledNavMesh3D.cs",
+  "Navigation3D/NavMesh3D.cs",
+  "Navigation3D/NavMeshAgent3D.cs",
+  "Navigation3D/NavMeshHit3D.cs",
+  "Navigation3D/NavMeshObstacle3D.cs",
+  "Navigation3D/NavMeshSurface3D.cs",
+  "Navigation3D/NavPath3D.cs",
+  "OffMeshLinkData.cs",
+  "TiledNavMeshTestHelpers.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-networking"]]
+files = [
+  "NativeMethodsNet.cs",
+  "Networking/AcaciaNet.SessionAndIdentity.cs",
+  "Networking/AcaciaNet.cs",
+  "Networking/AcaciaNetPostcard.cs",
+  "Networking/ManagedNetWire.cs",
+  "Networking/ManagedWebSocketBudget.cs",
+  "Networking/ManagedWebSocketNetBackend.Connection.cs",
+  "Networking/ManagedWebSocketNetBackend.Inbox.cs",
+  "Networking/ManagedWebSocketNetBackend.Transport.cs",
+  "Networking/ManagedWebSocketNetBackend.Types.cs",
+  "Networking/ManagedWebSocketNetBackend.cs",
+  "Networking/NativeNetBackend.cs",
+  "Networking/NetBackend.cs",
+  "Networking/NetSession.Admission.cs",
+  "Networking/NetSession.Diagnostics.cs",
+  "Networking/NetSession.Events.cs",
+  "Networking/NetSession.Inbox.cs",
+  "Networking/NetSession.Lifecycle.cs",
+  "Networking/NetSession.Outbound.cs",
+  "Networking/NetSession.PumpAndRegistry.cs",
+  "Networking/NetSession.cs",
+  "Networking/NetworkAuthentication.Wire.cs",
+  "Networking/NetworkAuthentication.cs",
+  "Networking/QuicTls.cs",
+  "NetworkingAttributes.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-particles2d"]]
+files = [
+  "Particles2D/ParticleSystem2D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-particles2d", "acacia-particles3d"]]
+files = [
+  "ParticleEventNativeMethods.cs",
+  "Particles/ParticleEventDispatcher.cs",
+  "Particles/Particles.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-particles3d"]]
+files = [
+  "Particles3D/ParticleSystem3D.cs",
+  "Particles3D/ParticleSystemRenderer3D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-persistence"]]
+files = [
+  "Persistence/AutoSaveConfig.cs",
+  "Persistence/Options.cs",
+  "Persistence/OptionsAttribute.cs",
+  "Persistence/PersistenceCodec.cs",
+  "Persistence/PersistenceRegistry.cs",
+  "Persistence/PersistenceSchema.cs",
+  "Persistence/SaveMetadata.cs",
+  "Persistence/SaveReadResult.cs",
+  "Persistence/SaveSlotInfo.cs",
+  "Persistence/SaveSystem.Native.cs",
+  "Persistence/SaveSystem.State.cs",
+  "Persistence/SaveSystem.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-physics2d"]]
+files = [
+  "CharacterController2D.cs",
+  "Collider2D.cs",
+  "DistanceJoint2D.cs",
+  "FixedJoint2D.cs",
+  "Joint2D.cs",
+  "Layers2D.cs",
+  "Physics2D.cs",
+  "PhysicsSettings2D.cs",
+  "PrismaticJoint2D.cs",
+  "RevoluteJoint2D.cs",
+  "Rigidbody2D.cs",
+  "SpringJoint2D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-physics3d"]]
+files = [
+  "BoxCollider3D.cs",
+  "CapsuleCollider3D.cs",
+  "CharacterController3D.cs",
+  "Collider3D.cs",
+  "ConeCollider3D.cs",
+  "CylinderCollider3D.cs",
+  "FixedJoint3D.cs",
+  "HeightfieldCollider3D.cs",
+  "Joint3D.cs",
+  "MeshCollider3D.cs",
+  "Physics3D.cs",
+  "PhysicsHit3D.cs",
+  "PhysicsQuery3D.cs",
+  "PhysicsSettings3D.cs",
+  "PrismaticJoint3D.cs",
+  "RevoluteJoint3D.cs",
+  "Rigidbody3D.cs",
+  "RopeJoint3D.cs",
+  "SphereCollider3D.cs",
+  "SphericalJoint3D.cs",
+  "SpringJoint3D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-post"], ["acacia-rendering2d", "acacia-rendering3d"]]
+files = [
+  "Rendering/AcaciaRenderPipeline.BuiltInFeatures.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering"]]
+files = [
+  "Rendering/Graphics.cs",
+  "Rendering/GraphicsCapabilitiesInfo.cs",
+  "Rendering/GraphicsRuntimeInfo.cs",
+  "Rendering/GraphicsRuntimeInfoJson.cs",
+  "Rendering/RenderTexture.cs",
+  "Rendering/Renderer.cs",
+  "Rendering/Texture.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering2d"]]
+files = [
+  "Cameras2D/Camera2D.cs",
+  "Rendering/Sprite.cs",
+  "Rendering/TextureAtlas.cs",
+  "Rendering2D/AcaciaRenderPipeline.RendererTypes2D.cs",
+  "Rendering2D/SpriteRenderer.cs",
+  "SpriteRendererNativeMethods.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering2d", "acacia-rendering3d"]]
+files = [
+  "Rendering/AcaciaRenderPipeline.NativeConfig.cs",
+  "Rendering/AcaciaRenderPipeline.PipelineFeatures.cs",
+  "Rendering/AcaciaRenderPipeline.RendererTypes.cs",
+  "Rendering/AcaciaRenderPipeline.Validation.cs",
+  "Rendering/AcaciaRenderPipeline.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering3d"]]
+files = [
+  "Cameras3D/Camera3D.cs",
+  "Lighting3D/DirectionalLight3D.cs",
+  "Lighting3D/PointLight3D.cs",
+  "Lighting3D/SpotLight3D.cs",
+  "Rendering/AssetServerRender3DAssets.cs",
+  "Rendering/LitMaterial.cs",
+  "Rendering/Material.cs",
+  "Rendering/Mesh.cs",
+  "Rendering/PbrMaterial.cs",
+  "Rendering/PrimitiveMesh.cs",
+  "Rendering/ProjectMaterial.cs",
+  "Rendering/StylizedMaterial.cs",
+  "Rendering/UnlitMaterial.cs",
+  "Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs",
+  "Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs",
+  "Rendering3D/BillboardRenderer.cs",
+  "Rendering3D/Decal.cs",
+  "Rendering3D/LineRenderer3D.cs",
+  "Rendering3D/MeshFilter3D.cs",
+  "Rendering3D/MeshRenderer3D.cs",
+  "Rendering3D/SkinnedMeshRenderer3D.cs",
+  "Rendering3D/TrailRenderer3D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain3d"]]
+files = [
+  "Terrain3D/StreamingConfig.cs",
+  "Terrain3D/Terrain3D.SamplingAndTiles.cs",
+  "Terrain3D/Terrain3D.cs",
+  "Terrain3D/TerrainAssets.cs",
+  "Terrain3D/TerrainData.cs",
+  "Terrain3D/TerrainEditor.cs",
+  "Terrain3D/TerrainLayer.cs",
+  "Terrain3D/TerrainSettings.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tilemap"]]
+files = [
+  "Tilemap2D/Tilemap2D.cs",
+  "Tilemap2D/TilemapAssets.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-timeline"]]
+files = [
+  "Timeline/AnimationOverrideBinder.cs",
+  "Timeline/AudioTrackBinder.cs",
+  "Timeline/ClipExtrapolation.cs",
+  "Timeline/Generated/TimelineValidator.g.cs",
+  "Timeline/Generated/TrackBinders.g.cs",
+  "Timeline/Generated/TrackTypeIds.g.cs",
+  "Timeline/ITrackBinder.cs",
+  "Timeline/MethodCallBinder.cs",
+  "Timeline/PlaybackState.cs",
+  "Timeline/TimelineActivationClip.cs",
+  "Timeline/TimelineAdvancedBinders.cs",
+  "Timeline/TimelineAdvancedClips.cs",
+  "Timeline/TimelineAnimationOverrideClip.cs",
+  "Timeline/TimelineAsset.cs",
+  "Timeline/TimelineAudioClip.cs",
+  "Timeline/TimelineBindingSet.cs",
+  "Timeline/TimelineBlendCoordinator.cs",
+  "Timeline/TimelineClip.cs",
+  "Timeline/TimelineClipBuilderRegistry.cs",
+  "Timeline/TimelineCurveClip.cs",
+  "Timeline/TimelineIds.cs",
+  "Timeline/TimelineMarker.cs",
+  "Timeline/TimelineMethodCallClip.cs",
+  "Timeline/TimelinePlayer.Controls.cs",
+  "Timeline/TimelinePlayer.cs",
+  "Timeline/TimelineRegistry.cs",
+  "Timeline/TimelineSampler.cs",
+  "Timeline/TimelineTomlLoader.Parser.cs",
+  "Timeline/TimelineTomlLoader.cs",
+  "Timeline/TimelineTomlReaders.cs",
+  "Timeline/TimelineTomlText.cs",
+  "Timeline/TimelineTrack.cs",
+  "Timeline/TimelineValidator.cs",
+  "Timeline/TrackGroup.cs",
+  "Timeline/TrackTypeId.cs",
+  "Timeline/WrapMode.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tweening"]]
+files = [
+  "Tweening/Ease.cs",
+  "Tweening/EaseEvaluator.cs",
+  "Tweening/LoopMode.cs",
+  "Tweening/Tween.cs",
+  "Tweening/TweenBinding.cs",
+  "Tweening/TweenCallbackRegistry.cs",
+  "Tweening/TweenGuards.cs",
+  "Tweening/TweenHandle.cs",
+  "Tweening/TweenMath.cs",
+  "Tweening/TweenPlugin.cs",
+  "Tweening/TweenSequence.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-ui"]]
+files = [
+  "UI/UICanvas.cs",
+  "UI/UIPresentation.cs",
+  "UI/UIWorldPlacement.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-video"]]
+files = [
+  "Video/VideoEvents.cs",
+  "VideoEventNativeMethods.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-window"]]
+files = [
+  "Cursor.cs",
+  "CursorLockMode.cs",
+  "CursorMode.cs",
+  "Window.cs",
+]
+
+[[projects]]
+project = "dotnet/Acacia/Editor/Acacia.Editor.csproj"
+excluded_directories = ["Tests", "bin", "obj"]
+
+[[projects.groups]]
+requirements = []
+files = [
+  "Build.cs",
+  "Diagnostics.cs",
+  "EditorApi.cs",
+  "EditorHostBridge.cs",
+  "EditorRoutes.g.cs",
+  "Inspection.cs",
+  "Launcher.cs",
+  "ManagedBuildProcessors.cs",
+  "Packages.cs",
+  "Properties/AssemblyInfo.cs",
+  "Reflection.cs",
+  "World.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-persistence"]]
+files = [
+  "Persistence.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering"], ["acacia-ui"]]
+files = [
+  "Authoring.cs",
+  "EditorAssets.cs",
+  "EditorPlugin.cs",
+  "EditorPluginBootstrap.cs",
+  "ManagedEditorDeclarations.Validation.cs",
+  "ManagedEditorDeclarations.cs",
+  "ManagedEditorWindowHost.cs",
+  "NativeEditorHost.Conversion.cs",
+  "NativeEditorHost.Decoding.cs",
+  "NativeEditorHost.Serialization.cs",
+  "NativeEditorHost.cs",
+  "Undo.cs",
+  "Viewports.cs",
+  "Windows.cs",
+]

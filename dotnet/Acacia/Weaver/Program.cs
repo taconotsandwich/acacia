@@ -19,8 +19,6 @@
 // The build must fail loudly rather than ship an unwoven assembly, so any
 // failure prints a single-line diagnostic to stderr and exits non-zero.
 
-using System.Collections.Generic;
-using System.IO;
 using Acacia.Weaver;
 
 return WeaverCli.Run(args);

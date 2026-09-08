@@ -1,4 +1,3 @@
-using System;
 using System.Security.Cryptography;
 using Acacia.Engine.Serialization;
 using Xunit;

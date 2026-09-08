@@ -1,0 +1,297 @@
+use std::{collections::BTreeSet, path::Path};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{feature_sync::EnginePackageSyncReport, managed_engine_package_define, package_spec};
+
+pub const CATALOG_PATH: &str = "crates/acacia-engine-packages/catalog/managed-sources.toml";
+pub(crate) const CATALOG_TEXT: &str = include_str!("../catalog/managed-sources.toml");
+pub const PROJECTS: [&str; 2] = [
+    "dotnet/Acacia/Engine/Acacia.Engine.csproj",
+    "dotnet/Acacia/Editor/Acacia.Editor.csproj",
+];
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManagedSourceCatalog {
+    #[serde(default)]
+    pub generated_types: Vec<ManagedGeneratedType>,
+    pub projects: Vec<ManagedProjectSources>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManagedGeneratedType {
+    pub name: String,
+    pub requirements: Vec<Vec<String>>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManagedProjectSources {
+    pub project: String,
+    pub excluded_directories: Vec<String>,
+    pub groups: Vec<ManagedSourceGroup>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManagedSourceGroup {
+    /// Every clause requires at least one of its packages. No clauses means common source.
+    pub requirements: Vec<Vec<String>>,
+    pub files: Vec<String>,
+}
+
+impl ManagedSourceGroup {
+    pub fn enabled(&self, packages: &BTreeSet<String>) -> bool {
+        self.requirements
+            .iter()
+            .all(|clause| clause.iter().any(|package| packages.contains(package)))
+    }
+}
+
+impl ManagedSourceCatalog {
+    pub fn load(root: &Path) -> Result<Self, String> {
+        let path = root.join(CATALOG_PATH);
+        let text = std::fs::read_to_string(&path)
+            .map_err(|error| format!("read {}: {error}", path.display()))?;
+        Self::parse(&text)
+    }
+
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let catalog: Self = toml::from_str(text)
+            .map_err(|error| format!("parse managed source catalog: {error}"))?;
+        let mut projects = BTreeSet::new();
+        let mut generated = BTreeSet::new();
+        for item in &catalog.generated_types {
+            if item.name.is_empty() || !generated.insert(&item.name) {
+                return Err(format!("invalid generated type ownership {}", item.name));
+            }
+            for clause in &item.requirements {
+                if clause.is_empty() || clause.iter().any(|package| package_spec(package).is_none())
+                {
+                    return Err(format!(
+                        "invalid generated type requirements for {}",
+                        item.name
+                    ));
+                }
+            }
+        }
+        for project in &catalog.projects {
+            if !PROJECTS.contains(&project.project.as_str())
+                || !projects.insert(project.project.as_str())
+            {
+                return Err(format!(
+                    "unknown or repeated managed project {}",
+                    project.project
+                ));
+            }
+            let mut files = BTreeSet::new();
+            for directory in &project.excluded_directories {
+                if !valid_path(directory) || directory.contains('/') {
+                    return Err(format!("invalid excluded directory {directory}"));
+                }
+            }
+            for group in &project.groups {
+                if group.files.is_empty() {
+                    return Err(format!("empty source group in {}", project.project));
+                }
+                for clause in &group.requirements {
+                    if clause.is_empty() {
+                        return Err(format!("empty package requirement in {}", project.project));
+                    }
+                    let mut seen = BTreeSet::new();
+                    for package in clause {
+                        if package_spec(package).is_none() || !seen.insert(package) {
+                            return Err(format!("unknown or repeated managed package {package}"));
+                        }
+                    }
+                }
+                for file in &group.files {
+                    if !valid_path(file) || !file.ends_with(".cs") || project.excluded(file) {
+                        return Err(format!(
+                            "invalid managed source {file} in {}",
+                            project.project
+                        ));
+                    }
+                    if !files.insert(file) {
+                        return Err(format!(
+                            "conflicting source ownership: {}: {file}",
+                            project.project
+                        ));
+                    }
+                }
+            }
+        }
+        if projects != PROJECTS.into_iter().collect() {
+            return Err("managed source catalog must cover Engine and Editor".to_string());
+        }
+        Ok(catalog)
+    }
+
+    pub fn inventory_mismatches(&self, root: &Path) -> Result<Vec<String>, String> {
+        let mut mismatches = Vec::new();
+        for project in &self.projects {
+            let directory = root.join(&project.project).parent().unwrap().to_path_buf();
+            let mut actual = BTreeSet::new();
+            inventory(&directory, &directory, project, &mut actual)?;
+            let expected = project.all_files();
+            for file in actual.difference(&expected) {
+                mismatches.push(format!("{}: unclassified source {file}", project.project));
+            }
+            for file in expected.difference(&actual) {
+                mismatches.push(format!("{}: missing owned source {file}", project.project));
+            }
+        }
+        Ok(mismatches)
+    }
+}
+
+impl ManagedProjectSources {
+    pub fn all_files(&self) -> BTreeSet<String> {
+        self.groups
+            .iter()
+            .flat_map(|group| group.files.iter().cloned())
+            .collect()
+    }
+
+    pub fn selected_files(&self, packages: &BTreeSet<String>) -> BTreeSet<String> {
+        self.groups
+            .iter()
+            .filter(|group| group.enabled(packages))
+            .flat_map(|group| group.files.iter().cloned())
+            .collect()
+    }
+
+    pub fn props_path(&self) -> String {
+        self.project.replace(".csproj", ".PackageSources.props")
+    }
+
+    pub fn generated_props(&self) -> String {
+        let mut text = String::from("<Project>\n  <!-- Generated from catalog/managed-sources.toml by the package sync command. -->\n  <PropertyGroup>\n    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>\n  </PropertyGroup>\n");
+        for group in &self.groups {
+            text.push_str("  <ItemGroup");
+            if !group.requirements.is_empty() {
+                let clauses = group
+                    .requirements
+                    .iter()
+                    .map(|clause| {
+                        let terms = clause
+                            .iter()
+                            .map(|package| {
+                                format!(
+                                    "$(AcaciaEnginePackageDefines.Contains('{}'))",
+                                    managed_engine_package_define(package),
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join(" Or ");
+                        format!("({terms})")
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" And ");
+                text.push_str(&format!(
+                    " Condition=\"'$(AcaciaEnginePackageDefines)' == '' Or ({clauses})\""
+                ));
+            }
+            text.push_str(">\n");
+            for file in &group.files {
+                text.push_str(&format!("    <Compile Include=\"{file}\" />\n"));
+            }
+            text.push_str("  </ItemGroup>\n");
+        }
+        text.push_str("</Project>\n");
+        text
+    }
+
+    fn excluded(&self, file: &str) -> bool {
+        file.split('/')
+            .any(|part| self.excluded_directories.iter().any(|dir| dir == part))
+    }
+}
+
+fn valid_path(path: &str) -> bool {
+    !path.is_empty()
+        && path
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"/._-".contains(&byte))
+        && path.split('/').all(|part| !matches!(part, "" | "." | ".."))
+}
+
+fn inventory(
+    root: &Path,
+    directory: &Path,
+    project: &ManagedProjectSources,
+    output: &mut BTreeSet<String>,
+) -> Result<(), String> {
+    for entry in std::fs::read_dir(directory)
+        .map_err(|error| format!("read {}: {error}", directory.display()))?
+    {
+        let entry = entry.map_err(|error| error.to_string())?;
+        let path = entry.path();
+        let relative = path
+            .strip_prefix(root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        if project.excluded(&relative) {
+            continue;
+        }
+        let kind = entry.file_type().map_err(|error| error.to_string())?;
+        if kind.is_symlink() {
+            return Err(format!(
+                "managed source inventory cannot follow symlink {}",
+                path.display()
+            ));
+        }
+        if kind.is_dir() {
+            inventory(root, &path, project, output)?;
+        } else if path.extension().is_some_and(|extension| extension == "cs") {
+            output.insert(relative);
+        }
+    }
+    Ok(())
+}
+
+pub fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, String> {
+    let catalog = ManagedSourceCatalog::load(root)?;
+    let inventory = catalog.inventory_mismatches(root)?;
+    let mut reports = Vec::new();
+    for project in &catalog.projects {
+        let path = root.join(project.props_path());
+        let expected = project.generated_props();
+        let actual = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(error) => return Err(format!("read {}: {error}", path.display())),
+        };
+        let drift = actual != expected;
+        if write && drift {
+            std::fs::write(&path, expected)
+                .map_err(|error| format!("write {}: {error}", path.display()))?;
+        }
+        let mut mismatches = inventory
+            .iter()
+            .filter(|message| message.starts_with(&project.project))
+            .cloned()
+            .collect::<Vec<_>>();
+        if drift && !write {
+            mismatches.push("managed source rules differ; run just packages sync --write".into());
+        }
+        reports.push(EnginePackageSyncReport {
+            name: if project.project == PROJECTS[0] {
+                "managed-engine-sources"
+            } else {
+                "managed-editor-sources"
+            },
+            manifest: path,
+            mismatches,
+            updated: write && drift,
+        });
+    }
+    Ok(reports)
+}
+
+#[cfg(test)]
+#[path = "tests/managed_sources.rs"]
+mod tests;

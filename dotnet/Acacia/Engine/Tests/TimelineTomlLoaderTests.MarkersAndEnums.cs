@@ -1,6 +1,5 @@
 using System.Numerics;
 using Acacia.Engine.Timeline;
-using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

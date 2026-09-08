@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;

@@ -22,7 +22,6 @@
 // loaded tiles, dispatching against each one whose footprint overlaps
 // the brush, and updating the upload-system handshake.
 #nullable enable
-using System;
 using System.Numerics;
 
 namespace Acacia.Engine.Terrain3D;

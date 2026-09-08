@@ -1,4 +1,3 @@
-using System;
 
 using Acacia.Engine.Terrain3D;
 using Xunit;

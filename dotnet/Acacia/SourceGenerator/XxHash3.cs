@@ -10,7 +10,6 @@
 // available, and we need the hash at *generation time*. Implementing the
 // algorithm in pure C# keeps the generator self-contained.
 
-using System;
 
 namespace Acacia.SourceGenerator
 {

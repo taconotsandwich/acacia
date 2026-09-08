@@ -1,6 +1,5 @@
 #if ACACIA_EDITOR
 using System.ComponentModel;
-using System.Linq;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;

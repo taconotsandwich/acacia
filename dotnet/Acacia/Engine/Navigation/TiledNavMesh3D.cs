@@ -1,7 +1,6 @@
 #nullable enable
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Acacia.Engine.Navigation;
@@ -134,7 +133,7 @@ public sealed class TiledNavMesh3D : IDisposable
                         (IntPtr)(&isComplete),
                         (IntPtr)(&totalLength));
                 }
-                if (written == NavPath3D.TruncatedCode)
+                if (written == NavigationGuards.TruncatedCode)
                 {
                     capacity = GrowCapacity(capacity);
                     continue;

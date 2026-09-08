@@ -1,4 +1,5 @@
 pub mod feature_sync;
+pub mod managed_sources;
 
 mod catalog;
 mod editor_build_plan;

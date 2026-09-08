@@ -1,6 +1,5 @@
 #nullable enable
 
-using System;
 using Acacia.Engine.Behavior;
 using Acacia.Engine.Gameplay;
 

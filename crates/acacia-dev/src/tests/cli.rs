@@ -235,8 +235,18 @@ fn parses_engine_package_sync_options() {
 fn bundle_dispatch_is_the_only_bundle_entrypoint() {
     assert!(run(vec!["bundle".into(), "build".into(), "--help".into()]).is_ok());
     assert!(run(vec!["bundle".into(), "install".into(), "--help".into()]).is_ok());
-    assert!(run(vec!["bundle".into(), "list".into(), "--help".into()]).is_ok());
-    assert!(run(vec!["bundle".into(), "use".into(), "--help".into()]).is_ok());
+    assert!(run(vec!["bundle".into(), "reinstall".into(), "--help".into()]).is_ok());
+    for command in ["install", "list", "use", "uninstall"] {
+        assert!(run(vec![
+            "bundle".into(),
+            "dev".into(),
+            command.into(),
+            "--help".into()
+        ])
+        .is_ok());
+    }
+    assert!(run(vec!["bundle".into(), "list".into(), "--help".into()]).is_err());
+    assert!(run(vec!["bundle".into(), "use".into(), "--help".into()]).is_err());
     assert!(run(vec!["bundle".into(), "uninstall".into(), "--help".into()]).is_ok());
     assert!(run(vec!["build".into(), "--help".into()]).is_err());
     assert!(run(vec!["install".into(), "--help".into()]).is_err());
@@ -434,7 +444,7 @@ fn fast_tier_is_a_baseline_repository_gate() {
         .contains(&"FullyQualifiedName~ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated|FullyQualifiedName~Browser_"));
     assert!(steps
         .iter()
-        .any(|step| step.name == "C# Engine package surface verification"));
+        .any(|step| step.name == "managed package composition contract"));
     let managed_editor = steps
         .iter()
         .find(|step| step.name == "C# Editor tests")

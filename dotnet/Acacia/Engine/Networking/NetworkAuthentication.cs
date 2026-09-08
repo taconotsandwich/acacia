@@ -1,5 +1,4 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-using System.Buffers.Binary;
 using System.Security.Cryptography;
 
 namespace Acacia.Engine.Networking;

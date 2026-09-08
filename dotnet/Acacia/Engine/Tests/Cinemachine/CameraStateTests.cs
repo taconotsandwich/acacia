@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Acacia.Engine.Cameras3D;
 using Xunit;

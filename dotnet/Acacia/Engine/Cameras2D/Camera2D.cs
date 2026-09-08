@@ -2,7 +2,6 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Rendering;
-using CameraClearMode = Acacia.Engine.CameraClearMode;
 
 namespace Acacia.Engine.Cameras2D;
 

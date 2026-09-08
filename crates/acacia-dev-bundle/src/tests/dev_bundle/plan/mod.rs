@@ -72,3 +72,18 @@ fn unknown_selector_lists_profiles_and_packages() {
     assert!(err.contains("packages:"));
     assert!(err.contains("ui"));
 }
+
+#[test]
+fn custom_profile_file_and_package_list_use_the_same_resolved_build_plan() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("custom.toml");
+    std::fs::write(&path, "schema = 1\nid = \"custom\"\nname = \"Custom\"\npackages = [\"acacia-rendering2d\", \"acacia-input\"]\n").unwrap();
+    let from_file = resolve_bundle_selector(temp.path(), path.to_str().unwrap()).unwrap();
+    let from_list =
+        resolve_bundle_selector(temp.path(), "acacia-rendering2d,acacia-input").unwrap();
+    assert_eq!(from_file.source, BuildSelectorSource::Profile);
+    assert_eq!(from_list.source, BuildSelectorSource::Custom);
+    assert_eq!(from_file.plan.packages, from_list.plan.packages);
+    assert!(!from_file.plan.packages.contains("acacia-navigation2d"));
+    assert!(!from_file.plan.packages.contains("acacia-navigation3d"));
+}

@@ -1,6 +1,5 @@
 #nullable enable
 using System.Collections.ObjectModel;
-using System.Text;
 using System.Numerics;
 
 namespace Acacia.Engine.Animation3D;

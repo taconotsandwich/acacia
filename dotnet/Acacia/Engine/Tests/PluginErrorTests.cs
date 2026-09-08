@@ -9,7 +9,6 @@
 //
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

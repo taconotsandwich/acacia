@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.IO;
 using Mono.Cecil;
 
 namespace Acacia.Weaver;

@@ -122,10 +122,12 @@ pub fn engine_package_sync_reports(
     root: &Path,
     write: bool,
 ) -> Result<Vec<EnginePackageSyncReport>, String> {
-    ENGINE_PACKAGE_FEATURE_CONTEXTS
+    let mut reports = ENGINE_PACKAGE_FEATURE_CONTEXTS
         .iter()
         .map(|context| engine_package_sync_report(root, *context, write))
-        .collect()
+        .collect::<Result<Vec<_>, _>>()?;
+    reports.extend(crate::managed_sources::sync_reports(root, write)?);
+    Ok(reports)
 }
 
 fn engine_package_sync_report(
