@@ -143,7 +143,7 @@ fn emit_function_bridge_c(model: &ApiModel, func: &FunctionDesc, out: &mut Strin
     out.push_str("), {\n");
     let _ = write!(
         out,
-        "    return globalThis.__acaciaWebBridge.invoke(\"{}\", HEAPU8, _malloc, _free, [",
+        "    return globalThis.__acaciaWebBridge.invoke(\"{}\", () => HEAPU8, _malloc, _free, [",
         func.name
     );
     for (index, param) in lowered.iter().enumerate() {
@@ -209,6 +209,9 @@ fn emit_function_spec_js(model: &ApiModel, func: &FunctionDesc, out: &mut String
         "    result: {},",
         js_string(&js_scalar_type(model, &func.returns))
     );
+    if func.web_release_buffer {
+        out.push_str("    releaseBuffer: true,\n");
+    }
     out.push_str("    params: [\n");
     for param in &lowered {
         match &param.js {
@@ -246,6 +249,9 @@ fn emit_function_spec_js(model: &ApiModel, func: &FunctionDesc, out: &mut String
                 }
                 if spec.string_out {
                     parts.push("stringOut: true".to_string());
+                }
+                if let Some(release) = &spec.buffer_release {
+                    parts.push(format!("bufferRelease: {}", js_string(release)));
                 }
                 if spec.unsupported {
                     parts.push("unsupported: true".to_string());

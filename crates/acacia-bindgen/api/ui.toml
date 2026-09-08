@@ -99,7 +99,7 @@ returns = "i32"
 params = [
     { name = "canvas_entity", type = "Entity" },
     { name = "cursor", type = "u64" },
-    { name = "out_message", type = "*mut *mut u8" },
+    { name = "out_message", type = "*mut u8" },
     { name = "out_capacity", type = "i32" },
 ]
 doc = """Read one UICanvas's retained semantic actions from a cursor as an ActionBatch wire message. \
@@ -112,13 +112,14 @@ returns = "StatusCode"
 params = [
     { name = "input", type = "*const u8" },
     { name = "input_len", type = "i32" },
-    { name = "out_message", type = "*mut u8" },
-    { name = "out_len", type = "*mut i32" },
+    { name = "out_message", type = "*mut *mut u8", web_buffer_release = "acacia_ui_presentation_result_release" },
+    { name = "out_len", type = "*mut i32", web_single_value = true },
 ]
 doc = "Execute one canonical command message exactly once and return an owned DirectResult buffer."
 
 [[functions]]
 name = "acacia_ui_presentation_result_release"
+web_release_buffer = true
 returns = "void"
 params = [
     { name = "message", type = "*mut u8" },

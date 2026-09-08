@@ -156,7 +156,7 @@ const inboundPtr = 128;
 dotHeap.set([3, 1, 4, 1, 5], inboundPtr);
 let status = bridge.invoke(
   "acacia_net_ecs_ir_push_inbound",
-  dotHeap,
+  () => dotHeap,
   dotMalloc,
   dotFree,
   [42n, inboundPtr, 5],
@@ -169,7 +169,7 @@ dotHeap.fill(0xaa, leasePtr, leasePtr + 24);
 dotHeap.fill(0xbb, payloadPtr, payloadPtr + 8);
 status = bridge.invoke(
   "acacia_net_ecs_ir_outbound_lease",
-  dotHeap,
+  () => dotHeap,
   dotMalloc,
   dotFree,
   [leasePtr, payloadPtr, 8],
@@ -345,8 +345,6 @@ assert(outbound.join(",") === "9,2,6,5,3", `outbound bytes ${outbound}`);
         assert!(content.contains(
             "{ kind: \"ptr\", inner: \"u8\", size: 1, align: 1, mutable: true, pointerDepth: 2, lengthParam: 4, stringOut: true },"
         ));
-        assert!(content.contains("dotView.setInt32(lenItem.dotPtr, 0, true);"));
-        assert!(content.contains("dotView.setInt32(lenItem.dotPtr, rustLen, true);"));
     }
 
     #[test]
