@@ -8,7 +8,6 @@
 // Generic methods like `Send<T>` are allowed because the C# source generator
 // (sibling W4c agent) emits concrete instantiations at user call sites.
 
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Acacia.Engine.Networking;

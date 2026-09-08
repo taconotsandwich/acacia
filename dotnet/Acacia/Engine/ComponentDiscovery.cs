@@ -1,7 +1,6 @@
 #if ACACIA_EDITOR
 using System.ComponentModel;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 using Acacia.Engine.Rendering;
 #endif

@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using System.Numerics;
-using Acacia.Engine;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras3D;
 using Xunit;

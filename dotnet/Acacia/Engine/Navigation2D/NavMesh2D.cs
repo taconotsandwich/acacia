@@ -1,7 +1,5 @@
 #nullable enable
 using System.Numerics;
-using System.Threading;
-using System.Threading.Tasks;
 using Acacia.Engine.Navigation;
 
 namespace Acacia.Engine.Navigation2D;

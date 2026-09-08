@@ -2,7 +2,6 @@
 // canonical Acacia.Engine attributes; user projects should not redeclare local
 // compatibility copies.
 
-using System;
 using Acacia.Engine.Networking;
 
 namespace Acacia.Engine;

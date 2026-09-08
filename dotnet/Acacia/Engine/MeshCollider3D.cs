@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine;
 
@@ -9,7 +8,7 @@ public sealed partial class MeshCollider3D : Collider3D
 
     /// <summary>
     /// Replace this collider's geometry with a triangle mesh. <paramref name="vertices"/>
-    /// and <paramref name="indices"/> share the same shape as <see cref="MeshData"/>
+    /// and <paramref name="indices"/> share the same shape as <c>MeshData</c>
     /// (<see cref="ReadOnlySpan{Vector3}"/> positions, <see cref="ReadOnlySpan{UInt32}"/>
     /// triangle-list indices), so render and collision geometry can be fed from one buffer
     /// without an array copy or an index cast.

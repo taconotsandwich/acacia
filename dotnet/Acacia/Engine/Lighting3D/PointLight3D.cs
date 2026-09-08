@@ -1,5 +1,4 @@
 #nullable enable
-using Acacia.Engine;
 
 namespace Acacia.Engine.Lighting3D;
 

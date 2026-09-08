@@ -1,9 +1,5 @@
-using System.Reflection;
-using System.Globalization;
-using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Xml.Linq;
 
 internal sealed partial class DocumentationExtractor
 {

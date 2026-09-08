@@ -10,7 +10,6 @@
 // the optional normal / roughness / height maps — `null` means
 // the shader falls back to the default value documented per field.
 #nullable enable
-using System;
 using System.Numerics;
 
 namespace Acacia.Engine.Terrain3D;

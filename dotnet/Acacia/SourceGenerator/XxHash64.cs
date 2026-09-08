@@ -1,7 +1,6 @@
 // Pure C# implementation of xxHash64 (seed = 0).
 // Matches the xxhash-rust crate's xxh64::xxh64(data, 0) output.
 
-using System;
 
 namespace Acacia.SourceGenerator
 {

@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
 using Mono.Cecil;
-using Mono.Cecil.Cil;
 
 namespace Acacia.Weaver.Passes;
 

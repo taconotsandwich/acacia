@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Acacia.Engine.Behavior;
 using Xunit;
 using static Acacia.Engine.Behavior.Bt;

@@ -1,6 +1,5 @@
 #nullable enable
 
-using System;
 using System.Buffers.Binary;
 
 namespace Acacia.Engine.Behavior;

@@ -1,11 +1,3 @@
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Runtime.Loader;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
-using Acacia.Weaver;
-using Acacia.Weaver.Passes;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;

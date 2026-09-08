@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Acacia.Engine.Cameras;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D

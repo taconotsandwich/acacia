@@ -18,21 +18,7 @@
 //   dotnet/Acacia/Engine/Networking/NetSession.cs        -- the session backing
 //   dotnet/Acacia/Engine/Networking/AcaciaNetPostcard.cs -- the postcard codec
 
-using System;
-using System.Buffers.Binary;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
-using System.Net;
-using System.Net.Sockets;
-using System.Net.WebSockets;
-using System.Runtime.InteropServices;
-using System.Threading;
-using System.Threading.Channels;
-using System.Threading.Tasks;
-using Acacia.Engine;
 using Acacia.Engine.Networking;
-using Acacia.SourceGenerator;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

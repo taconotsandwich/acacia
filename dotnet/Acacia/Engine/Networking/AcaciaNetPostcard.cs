@@ -15,7 +15,6 @@
 // out of scope for W4c; the generator emits a clear compile-time diagnostic
 // when it encounters a field type it can't serialise.
 
-using System;
 using System.Buffers.Binary;
 
 namespace Acacia.Engine.Networking

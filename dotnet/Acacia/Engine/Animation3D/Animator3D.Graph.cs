@@ -1,5 +1,4 @@
 #nullable enable
-using System;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Animation3D;

@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
-using Acacia.Engine.Http;
 using Acacia.Engine.Networking;
 using Xunit;
 

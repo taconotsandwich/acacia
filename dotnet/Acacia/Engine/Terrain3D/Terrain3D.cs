@@ -14,7 +14,6 @@
 // get an InvalidEntityException from sampling and editor APIs
 // instead of silently querying a dangling entity.
 #nullable enable
-using System;
 using System.Numerics;
 
 namespace Acacia.Engine.Terrain3D;

@@ -10,7 +10,6 @@ using Acacia.Engine.Particles3D;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
-using Acacia.Engine.Serialization;
 using Acacia.Engine.UI;
 
 using Xunit;

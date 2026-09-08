@@ -1,5 +1,4 @@
 using Acacia.Editor.Authoring;
-using Acacia.Editor.Assets;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;

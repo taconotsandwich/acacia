@@ -1,6 +1,5 @@
 #nullable enable
 
-using System;
 using Acacia.Engine.Behavior;
 
 namespace Acacia.Engine.Tests;
