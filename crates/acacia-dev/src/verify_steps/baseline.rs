@@ -179,6 +179,14 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         editor_runtime_package_test_step(),
         editor_host_package_test_step(),
         libtest_step(
+            "fast.managed-source-tests",
+            "managed source ownership and profile matrix regression tests",
+            vec!["test", "-p", "acacia-engine-packages", "--lib", "managed_sources::tests::"],
+            LibtestSelection::new(Some("managed_sources::tests::"), false, false),
+            vec![LibtestSuite::new("acacia-engine-packages", CargoTestTarget::Lib)],
+        )
+        .with_timeout(Duration::from_secs(900)),
+        libtest_step(
             "fast.managed-engine-sniff",
             "editor managed engine assembly sniff",
             vec![
@@ -307,84 +315,17 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         dotnet_engine_test_step(),
         dotnet_browser_network_test_step(),
         Step::command(
-            "fast.dotnet-input-package-build",
-            "C# Engine input-only package build",
-            "dotnet",
-            vec![
-                "build",
-                "dotnet/Acacia/Engine/Acacia.Engine.csproj",
-                "--nologo",
-                "--artifacts-path",
-                "target/acacia-dev/managed-package-window-absent",
-                "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT",
-            ],
+            "fast.profile-builds",
+            "profile builds and managed package boundaries",
+            "cargo",
+            vec!["run", "-p", "acacia-dev", "--", "packages", "builds"],
         )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .using_exclusive_resource(StepResource::DotnetOutput)
+        .no_cache()
         .with_artifact_evidence()
-        .producing_workspace_artifact(
-            "target/acacia-dev/managed-package-window-absent/bin/Acacia.Engine/debug/Acacia.Engine.dll",
-        )
-        .with_timeout(Duration::from_secs(300)),
-        Step::command(
-            "fast.dotnet-render-package-build",
-            "C# Engine render-only package build",
-            "dotnet",
-            vec![
-                "build",
-                "dotnet/Acacia/Engine/Acacia.Engine.csproj",
-                "--nologo",
-                "--artifacts-path",
-                "target/acacia-dev/managed-package-render-only",
-                "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDERING",
-            ],
-        )
-        .with_artifact_evidence()
-        .producing_workspace_artifact(
-            "target/acacia-dev/managed-package-render-only/bin/Acacia.Engine/debug/Acacia.Engine.dll",
-        )
-        .with_timeout(Duration::from_secs(300)),
-        Step::command(
-            "fast.dotnet-window-package-build",
-            "C# Engine window package build",
-            "dotnet",
-            vec![
-                "build",
-                "dotnet/Acacia/Engine/Acacia.Engine.csproj",
-                "--nologo",
-                "--artifacts-path",
-                "target/acacia-dev/managed-package-window-present",
-                "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDERING%3BACACIA_ENGINE_PACKAGE_ACACIA_WINDOW",
-            ],
-        )
-        .with_artifact_evidence()
-        .producing_workspace_artifact(
-            "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
-        )
-        .with_timeout(Duration::from_secs(300)),
-        Step::command(
-            "fast.dotnet-package-surface",
-            "C# Engine package surface verification",
-            "dotnet",
-            vec![
-                "run",
-                "--project",
-                "dotnet/Acacia/Engine/PackageSurfaceVerifier/PackageSurfaceVerifier.csproj",
-                "--",
-                "target/acacia-dev/managed-package-window-absent/bin/Acacia.Engine/debug/Acacia.Engine.dll",
-                "target/acacia-dev/managed-package-render-only/bin/Acacia.Engine/debug/Acacia.Engine.dll",
-                "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
-            ],
-        )
-        .with_artifact_evidence()
-        .requiring_workspace_artifact(
-            "target/acacia-dev/managed-package-window-absent/bin/Acacia.Engine/debug/Acacia.Engine.dll",
-        )
-        .requiring_workspace_artifact(
-            "target/acacia-dev/managed-package-render-only/bin/Acacia.Engine/debug/Acacia.Engine.dll",
-        )
-        .requiring_workspace_artifact(
-            "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
-        )
-        .with_timeout(Duration::from_secs(300)),
+        .producing_workspace_artifact("target/acacia-dev/profile-builds/report.json")
+        .with_timeout(Duration::from_secs(7_200)),
         dotnet_editor_test_step(),
         Step::command(
             "fast.dotnet-tool-restore",

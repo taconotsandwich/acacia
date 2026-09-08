@@ -103,32 +103,6 @@ fn managed_engine_package_defines_are_msbuild_safe() {
 }
 
 #[test]
-fn managed_window_sources_follow_the_explicit_package_define() {
-    let project = include_str!("../../../../../dotnet/Acacia/Engine/Acacia.Engine.csproj");
-    let application = include_str!("../../../../../dotnet/Acacia/Engine/Application.cs");
-    let player_settings = include_str!("../../../../../dotnet/Acacia/Engine/PlayerSettings.cs");
-
-    assert!(project.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
-    for source in [
-        "Cursor.cs",
-        "CursorLockMode.cs",
-        "CursorMode.cs",
-        "Window.cs",
-    ] {
-        assert!(
-            project.contains(&format!("<Compile Remove=\"{source}\" />")),
-            "window-free managed builds must remove {source}"
-        );
-    }
-    assert!(application
-        .contains("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
-    assert!(player_settings
-        .contains("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
-    assert!(player_settings
-        .contains("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
-}
-
-#[test]
 fn package_script_projects_join_the_single_entry_build_graph() {
     let build_src = include_str!("../../build.rs");
     let managed_src = include_str!("../../build/managed.rs");

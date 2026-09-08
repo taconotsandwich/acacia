@@ -7,7 +7,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-build/src/tests/build/project_web_tests.rs", "build::tests::browser_managed_builds_are_owned_by_web_managed_module"),
     ("crates/acacia-build/src/tests/build/project_web_tests.rs", "build::tests::content_group_asset_lookup_and_format_are_split_from_orchestrator"),
     ("crates/acacia-build/src/tests/build/project_web_tests.rs", "build::tests::coreclr_builds_are_split_from_managed_orchestrator"),
-    ("crates/acacia-build/src/tests/build/project_web_tests.rs", "build::tests::managed_window_sources_follow_the_explicit_package_define"),
     ("crates/acacia-build/src/tests/build/project_web_tests.rs", "build::tests::package_dependency_conversion_is_split_from_package_checkout"),
     ("crates/acacia-build/src/tests/build/project_web_tests.rs", "build::tests::package_script_projects_join_the_single_entry_build_graph"),
     ("crates/acacia-build/src/tests/build/project_web_tests.rs", "build::tests::web_bridge_and_boot_config_are_split_from_web_managed_orchestrator"),
