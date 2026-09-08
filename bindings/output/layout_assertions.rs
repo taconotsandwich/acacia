@@ -8,6 +8,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiRootMotionDelta, rotation) == 12);
     assert!(std::mem::size_of::<FfiMontageHandle>() == 8);
     assert!(std::mem::offset_of!(FfiMontageHandle, id) == 0);
+    assert!(std::mem::size_of::<FfiAudioDiagnostics>() == 56);
+    assert!(std::mem::offset_of!(FfiAudioDiagnostics, voices_rejected) == 0);
+    assert!(std::mem::offset_of!(FfiAudioDiagnostics, scheduled_rejected) == 8);
+    assert!(std::mem::offset_of!(FfiAudioDiagnostics, commands_dropped) == 16);
+    assert!(std::mem::offset_of!(FfiAudioDiagnostics, callback_overruns) == 24);
+    assert!(std::mem::offset_of!(FfiAudioDiagnostics, stream_starvations) == 32);
+    assert!(std::mem::offset_of!(FfiAudioDiagnostics, stream_underrun_frames) == 40);
+    assert!(std::mem::offset_of!(FfiAudioDiagnostics, reclaim_overflow) == 48);
     assert!(std::mem::size_of::<FfiAudioNotice>() == 40);
     assert!(std::mem::offset_of!(FfiAudioNotice, kind) == 0);
     assert!(std::mem::offset_of!(FfiAudioNotice, instance) == 4);
