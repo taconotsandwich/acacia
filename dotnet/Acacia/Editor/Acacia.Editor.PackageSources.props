@@ -12,10 +12,6 @@
     <Compile Include="Inspection.cs" />
     <Compile Include="Launcher.cs" />
     <Compile Include="ManagedBuildProcessors.cs" />
-    <Compile Include="ManagedEditorDeclarations.Validation.cs" />
-    <Compile Include="NativeEditorHost.Conversion.cs" />
-    <Compile Include="NativeEditorHost.Decoding.cs" />
-    <Compile Include="NativeEditorHost.Serialization.cs" />
     <Compile Include="Packages.cs" />
     <Compile Include="Properties/AssemblyInfo.cs" />
     <Compile Include="Reflection.cs" />
@@ -29,8 +25,12 @@
     <Compile Include="EditorAssets.cs" />
     <Compile Include="EditorPlugin.cs" />
     <Compile Include="EditorPluginBootstrap.cs" />
+    <Compile Include="ManagedEditorDeclarations.Validation.cs" />
     <Compile Include="ManagedEditorDeclarations.cs" />
     <Compile Include="ManagedEditorWindowHost.cs" />
+    <Compile Include="NativeEditorHost.Conversion.cs" />
+    <Compile Include="NativeEditorHost.Decoding.cs" />
+    <Compile Include="NativeEditorHost.Serialization.cs" />
     <Compile Include="NativeEditorHost.cs" />
     <Compile Include="Undo.cs" />
     <Compile Include="Viewports.cs" />
