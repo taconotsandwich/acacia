@@ -58,6 +58,21 @@ fn session_driver(project: Option<&Path>) -> SessionDriver {
     SessionDriver::start(project).unwrap()
 }
 
+#[test]
+fn an_existing_session_with_the_ipc_play_backend_moves_to_its_owner_thread() {
+    let (_host, session) = open_in_process(None).unwrap();
+    let before = session.play_status();
+    let thread = SessionThread::spawn(move || session).unwrap();
+    let handle = thread.handle();
+    let after = handle
+        .with_session(|session| session.play_status())
+        .unwrap();
+    assert_eq!(after, before);
+    let response = handle.dispatch(EditorHostRequest::new(api::HEADLESS_SNAPSHOT));
+    assert!(response.error.is_none(), "snapshot: {response:?}");
+    thread.stop().unwrap();
+}
+
 fn run_lines(driver: &SessionDriver, requests: &[&str]) -> Vec<Value> {
     let input = requests.join("\n");
     let mut output = Vec::new();

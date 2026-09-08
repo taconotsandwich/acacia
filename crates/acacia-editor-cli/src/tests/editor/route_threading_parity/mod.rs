@@ -30,6 +30,8 @@ use crate::editor::{component_manifest_for_project, session_with_manifest, Sessi
 /// table has to fail here rather than pass by comparing nothing.
 const MINIMUM_ROUTES: usize = 150;
 
+mod project_workflow;
+
 /// The session both transports drive: the one the CLI builds for its verbs,
 /// given a recents file of its own so neither side reads or writes the
 /// launcher history of whoever runs the suite.
@@ -37,7 +39,7 @@ fn isolated_session(manifest: DescriptorManifest, recents: PathBuf) -> EditorSes
     let mut session =
         session_with_manifest(manifest).with_launcher(LauncherService::with_recents_path(recents));
     session
-        .install_play_backend(acacia_editor_runtime::RuntimePlayBackend::new())
+        .install_play_backend(acacia_editor_play::PlayChild::new())
         .expect("install the play backend");
     session
 }
