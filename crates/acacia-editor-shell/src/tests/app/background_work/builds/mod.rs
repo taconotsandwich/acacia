@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(unix)]
+mod declaration_reload;
+
 #[test]
 fn finishing_only_releases_the_matching_build() {
     let (tx, _rx) = std::sync::mpsc::channel();
