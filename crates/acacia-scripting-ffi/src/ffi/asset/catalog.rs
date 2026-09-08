@@ -30,6 +30,7 @@ const MATERIAL_REQUEST: &str = "Material";
 const REQUESTED_TYPE_NAMES: &[&str] = &[
     "acacia.loader.bytes",
     "acacia.loader.text",
+    "acacia.uitext.font",
     "acacia.mesh.mesh",
     "acacia.image.texture",
     MATERIAL_REQUEST,

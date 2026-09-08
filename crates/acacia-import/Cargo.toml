@@ -119,6 +119,7 @@ acacia-ui = [
     "dep:acacia-ui-api",
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-core",
+    "dep:acacia-ui-text",
 ]
 acacia-graph = [
     "acacia-ui",
@@ -226,6 +227,7 @@ acacia-animation2d = [
 ]
 
 [dependencies]
+acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"], optional = true }

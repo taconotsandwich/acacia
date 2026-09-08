@@ -5,19 +5,26 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-pub const COPY_IMPORTER_ALGORITHM: &str = "verbatim-acaciadata";
+pub const COPY_IMPORTER_ALGORITHM: &str = "verbatim-typed-fonts";
 
 pub struct CopyImporter;
 
 impl Importer for CopyImporter {
     fn metadata(&self) -> ImporterMetadata {
+        let extensions = vec![
+            "txt", "json", "toml", "yaml", "cur", "eot", "svg", "woff", "woff2",
+        ];
+        #[cfg(feature = "acacia-ui")]
+        let extensions = {
+            let mut extensions = extensions;
+            extensions.extend(["ttf", "otf"]);
+            extensions
+        };
         ImporterMetadata::new(
             "copy",
             COPY_IMPORTER_ALGORITHM,
             "acacia-core",
-            [
-                "txt", "json", "toml", "yaml", "cur", "eot", "otf", "svg", "ttf", "woff", "woff2",
-            ],
+            extensions,
             ImportStage::Source,
         )
     }
@@ -52,6 +59,12 @@ impl Importer for CopyImporter {
         let type_name = match extension.as_str() {
             "txt" | "json" | "toml" | "yaml" => {
                 <acacia_loader::Text as acacia_core::Asset>::TYPE_NAME.to_string()
+            }
+            #[cfg(feature = "acacia-ui")]
+            "ttf" | "otf" => {
+                acacia_ui_text::Font::from_bytes(&fs::read(source)?)
+                    .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
+                <acacia_ui_text::Font as acacia_core::Asset>::TYPE_NAME.to_string()
             }
             _ => <acacia_loader::Bytes as acacia_core::Asset>::TYPE_NAME.to_string(),
         };

@@ -296,8 +296,8 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
     // faces that were registered when the shape was produced.
     let font_id = acacia_core::AssetId::new();
     let mut server = AssetServer::new();
-    server.register_loader(acacia_loader::BytesLoader);
-    let handle = server.load_from_bytes::<acacia_loader::Bytes>(font_id, FONT_BYTES);
+    server.register_loader(acacia_ui_text::FontLoader);
+    let handle = server.load_from_bytes::<acacia_ui_text::Font>(font_id, FONT_BYTES);
     let mut fonts = UiFontAssets::new();
     fonts.catalog_scanned = true;
     fonts.handles.insert(font_id, handle);
@@ -352,7 +352,8 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
 
 #[test]
 fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
-    use acacia_loader::{AssetError, Bytes, Handle, HandleState};
+    use acacia_loader::{AssetError, Handle, HandleState};
+    use acacia_ui_text::Font;
     for terminal in [
         HandleState::Loaded,
         HandleState::Failed,
@@ -360,7 +361,7 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
     ] {
         let (mut world, entity) = input_canvas(PLACEHOLDER_DOC, 300, 100);
         let input = node_index(&world, entity, "#f");
-        let handle = Handle::<Bytes>::new(acacia_core::AssetId::new());
+        let handle = Handle::<Font>::new(acacia_core::AssetId::new());
         let mut fonts = UiFontAssets::new();
         fonts.catalog_scanned = true;
         fonts.handles.insert(handle.id(), handle.clone());
@@ -374,7 +375,10 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
         let faces = world.get_resource::<FontSystem>().unwrap().face_count();
 
         let settled = match terminal {
-            HandleState::Loaded => handle.set_loaded(Bytes { bytes: Vec::new() }),
+            HandleState::Loaded => handle.set_loaded(Font {
+                bytes: Vec::new(),
+                family: String::new(),
+            }),
             HandleState::Failed => handle.set_failed(std::sync::Arc::new(AssetError::Deserialize(
                 "invalid font".into(),
             ))),

@@ -19,6 +19,9 @@ public static class Assets
         RegisterDataAssetType<AcaciaData>("AcaciaData");
         RegisterLoader(new NodeAssetLoader());
         RegisterAssetServerAsset<BytesAsset>("acacia.loader.bytes", static (id, handle) => new BytesAsset(id, handle));
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+        RegisterAssetServerAsset<FontAsset>("acacia.uitext.font", static (id, handle) => new FontAsset(id, handle));
+#endif
         RegisterAssetServerAsset<TextAsset>("acacia.loader.text", static (id, handle) => new TextAsset(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
         RegisterAssetServerAsset<ComputeShader>("acacia.shader.shader", static (id, handle) => new ComputeShader(id, handle));

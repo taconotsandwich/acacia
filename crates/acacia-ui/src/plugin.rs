@@ -152,6 +152,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         register_ui_image_loader(server);
         server.register_loader(CompiledUiDocumentLoader);
         server.register_loader(CssLoader);
+        server.register_loader(acacia_ui_text::FontLoader);
     }
 
     app.world.register_component::<crate::UICanvas>("UICanvas");

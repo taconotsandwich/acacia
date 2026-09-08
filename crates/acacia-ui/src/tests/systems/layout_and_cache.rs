@@ -353,7 +353,7 @@ fn font_asset_sync_discovers_catalog_fonts_once() {
     let mut catalog = acacia_loader::DevelopmentCatalog::new();
     catalog.register(
         first_font,
-        "acacia.loader.bytes",
+        "acacia.uitext.font",
         ".acacia/cache/font.bin",
         Some("assets/fonts/first.ttf"),
     );
@@ -393,7 +393,7 @@ fn font_asset_sync_discovers_catalog_fonts_once() {
         let mut later_catalog = acacia_loader::DevelopmentCatalog::new();
         later_catalog.register(
             second_font,
-            "acacia.loader.bytes",
+            "acacia.uitext.font",
             ".acacia/cache/second-font.bin",
             Some("assets/fonts/second.otf"),
         );

@@ -1160,6 +1160,7 @@ dependencies = [
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-core",
+ "acacia-ui-text",
  "acacia-video",
  "base64 0.23.1",
  "crunch",
@@ -2477,7 +2478,9 @@ dependencies = [
 name = "acacia-ui-text"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-ecs",
+ "acacia-loader",
  "acacia-ui-style",
  "cosmic-text",
  "hashbrown 0.17.1",

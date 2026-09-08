@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_ecs::Resource;
-use acacia_loader::{Bytes, Handle};
+use acacia_loader::Handle;
 use acacia_ui_layout::LayoutResult;
-use acacia_ui_text::{BreakPolicy, Direction, FontStyle};
+use acacia_ui_text::{BreakPolicy, Direction, Font, FontStyle};
 
 use acacia_ui_style::{TextTransform, WhiteSpace};
 
@@ -94,7 +94,7 @@ impl Default for UiDocumentAssets {
 // ---------------------------------------------------------------------------
 
 pub struct UiFontAssets {
-    pub handles: HashMap<AssetId, Handle<Bytes>>,
+    pub handles: HashMap<AssetId, Handle<Font>>,
     pub registered: HashMap<AssetId, bool>,
     pub catalog_scanned: bool,
 }

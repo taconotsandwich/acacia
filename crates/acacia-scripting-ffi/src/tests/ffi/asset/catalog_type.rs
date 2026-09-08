@@ -10,6 +10,7 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
     for name in [
         "acacia.loader.bytes",
         "acacia.loader.text",
+        "acacia.uitext.font",
         "acacia.mesh.mesh",
         "acacia.image.texture",
         "Material",
@@ -53,6 +54,14 @@ fn a_catalog_id_request_is_satisfied_by_that_id_alone() {
     assert!(catalog_type_matches_request(
         "acacia.loader.text",
         "acacia.loader.text"
+    ));
+    assert!(catalog_type_matches_request(
+        "acacia.uitext.font",
+        "acacia.uitext.font"
+    ));
+    assert!(!catalog_type_matches_request(
+        "acacia.loader.bytes",
+        "acacia.uitext.font"
     ));
     assert!(!catalog_type_matches_request(
         "acacia.loader.bytes",

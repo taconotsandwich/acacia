@@ -1,8 +1,8 @@
 use acacia_core::Asset;
 use acacia_ecs::World;
-use acacia_loader::{AssetServer, Bytes, CatalogEntry, HandleState};
+use acacia_loader::{AssetServer, CatalogEntry, HandleState};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText};
+use acacia_ui_text::{Font, FontSystem, GlyphAtlas, ShapedText};
 
 use crate::canvas_state::UiFontAssets;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
@@ -32,7 +32,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
                 font_assets
                     .handles
                     .entry(asset_id)
-                    .or_insert_with(|| server.load::<Bytes>(asset_id));
+                    .or_insert_with(|| server.load::<Font>(asset_id));
             }
             font_assets.catalog_scanned = true;
         }
@@ -80,18 +80,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
 }
 
 fn is_font_entry(entry: &CatalogEntry) -> bool {
-    entry.type_name == Bytes::TYPE_NAME
-        && entry
-            .keys
-            .iter()
-            .any(|key| matches!(asset_extension(key), Some("ttf" | "otf")))
-}
-
-fn asset_extension(key: &str) -> Option<&str> {
-    key.split_once('#')
-        .map_or(key, |(path, _)| path)
-        .rsplit_once('.')
-        .map(|(_, extension)| extension)
+    entry.type_name == Font::TYPE_NAME
 }
 
 /// Invalidate every shaped result after the font database gained faces.
