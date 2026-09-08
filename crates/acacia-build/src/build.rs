@@ -69,6 +69,8 @@ mod progress;
 mod release_profile;
 #[path = "build/runtime.rs"]
 mod runtime;
+#[path = "build/runtime_cache.rs"]
+mod runtime_cache;
 #[path = "build/runtime_manifest.rs"]
 mod runtime_manifest;
 #[path = "build/runtime_stage.rs"]

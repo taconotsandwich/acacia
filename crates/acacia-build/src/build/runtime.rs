@@ -84,7 +84,10 @@ pub(super) fn step_compile_runtime(
         let artifact = ws_target.join(profile_dir);
         (ws_target, artifact)
     } else {
-        let out = ctx.build_dir.join("runtime");
+        let out = super::runtime_cache::engine_source_cache(
+            &ctx.build_dir.join("runtime"),
+            &workspace_root(),
+        )?;
         let artifact = out.join(&target_triple).join(profile_dir);
         (out, artifact)
     };
