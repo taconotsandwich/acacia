@@ -50,9 +50,14 @@ pub(crate) fn ensure(
 
     control.check()?;
     remove_existing(&root)?;
-    let downloaded = download::fetch(&manifest, &identity_dir)?;
+    let downloaded = download::fetch(&manifest, &identity_dir, control)?;
     let mut temporary = TemporaryInstall::create(&identity_dir)?;
-    archive::extract(downloaded.path(), manifest.format, temporary.path())?;
+    archive::extract(
+        downloaded.path(),
+        manifest.format,
+        temporary.path(),
+        control,
+    )?;
     resolved_sdk(temporary.path(), &cli_home, &manifest, control)?;
     control.check()?;
     write_completion_marker(temporary.path(), marker.as_bytes())?;

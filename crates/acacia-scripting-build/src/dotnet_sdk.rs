@@ -13,6 +13,8 @@ pub use control::DotnetSdkControl;
 
 #[path = "dotnet_sdk/archive.rs"]
 mod archive;
+#[path = "dotnet_sdk/download_transport.rs"]
+mod download_transport;
 #[path = "dotnet_sdk/download.rs"]
 mod download;
 #[path = "dotnet_sdk/install.rs"]

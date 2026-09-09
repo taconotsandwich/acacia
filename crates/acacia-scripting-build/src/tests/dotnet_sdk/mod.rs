@@ -17,6 +17,8 @@ const ZERO_SHA512: &str = "00000000000000000000000000000000000000000000000000000
 
 #[cfg(unix)]
 mod cancellation;
+#[cfg(unix)]
+mod download_control;
 
 #[test]
 fn embedded_manifest_covers_every_supported_host_with_official_urls() {
@@ -107,6 +109,7 @@ fn tar_gz_extraction_materializes_only_confined_regular_files() {
         &archive_path,
         super::manifest::ArchiveFormat::TarGz,
         &output,
+        &Default::default(),
     )
     .unwrap();
 
@@ -134,7 +137,13 @@ fn zip_extraction_materializes_only_confined_regular_files() {
     writer.write_all(b"sdk").unwrap();
     writer.finish().unwrap();
 
-    super::archive::extract(&archive_path, super::manifest::ArchiveFormat::Zip, &output).unwrap();
+    super::archive::extract(
+        &archive_path,
+        super::manifest::ArchiveFormat::Zip,
+        &output,
+        &Default::default(),
+    )
+    .unwrap();
 
     assert_eq!(std::fs::read(output.join("dotnet.exe")).unwrap(), b"dotnet");
     assert_eq!(
