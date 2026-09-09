@@ -1,6 +1,52 @@
 using System.Text.Json;
+using Acacia.Engine;
 
 namespace Acacia.Testing;
+
+public sealed partial class TestInput
+{
+    private readonly Action<JsonElement> _enqueue;
+    internal TestInput(Action<JsonElement> enqueue) => _enqueue = enqueue;
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
+    public void Press(Key key) => KeyCommand("press", key);
+    public void Release(Key key) => KeyCommand("release", key);
+    public void PressMouse(MouseButton button) => MouseCommand("press_mouse", button);
+    public void ReleaseMouse(MouseButton button) => MouseCommand("release_mouse", button);
+
+    private void KeyCommand(string operation, Key key)
+    {
+        if (!Enum.IsDefined(key)) throw new ArgumentOutOfRangeException(nameof(key));
+        _enqueue(TestCommandJson.Create(operation, ("key", key.ToString())));
+    }
+
+    private void MouseCommand(string operation, MouseButton button)
+    {
+        string control = button switch
+        {
+            MouseButton.Left => "LeftButton",
+            MouseButton.Right => "RightButton",
+            MouseButton.Middle => "MiddleButton",
+            MouseButton.Back => "Button4",
+            MouseButton.Forward => "Button5",
+            _ => throw new ArgumentOutOfRangeException(nameof(button)),
+        };
+        _enqueue(TestCommandJson.Create(operation, ("button", control)));
+    }
+#endif
+    public void TypeText(string text) => _enqueue(TestCommandJson.Create("type_text", ("text", text)));
+    public void MovePointer(float x, float y) => _enqueue(TestCommandJson.Create("move_pointer", ("x", x), ("y", y)));
+    public void Scroll(float x, float y) => _enqueue(TestCommandJson.Create("scroll", ("x", x), ("y", y)));
+    public void ReleaseAll() => _enqueue(TestCommandJson.Create("release_all"));
+    public void SetGamepadButton(uint device, uint button, bool pressed) =>
+        _enqueue(TestCommandJson.Create("set_gamepad_button", ("device", device), ("button", button), ("pressed", pressed)));
+    public void SetGamepadAxis(uint device, uint axis, float value)
+    {
+        if (!float.IsFinite(value) || value < -1 || value > 1)
+            throw new ArgumentOutOfRangeException(nameof(value), "Gamepad axes must be between -1 and 1.");
+        _enqueue(TestCommandJson.Create("set_gamepad_axis", ("device", device), ("axis", axis), ("value", value)));
+    }
+}
 
 public sealed class TestLogs
 {

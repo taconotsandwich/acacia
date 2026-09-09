@@ -23,12 +23,14 @@ public sealed class TestContext
         _cancellationToken = cancellationToken;
         Fixture = new TestFixture(resolveFixtureNode, () => CancellationToken, RequireOwningThread);
         Wait = new TestWait(() => CancellationToken, RequireOwningThread);
+        Input = new TestInput(Enqueue);
         Logs = new TestLogs(Enqueue);
         Artifacts = new TestArtifacts(Enqueue);
     }
 
     public TestFixture Fixture { get; }
     public TestWait Wait { get; }
+    public TestInput Input { get; }
     public TestLogs Logs { get; }
     public TestArtifacts Artifacts { get; }
     public CancellationToken CancellationToken => _tearingDown ? default : _cancellationToken;
