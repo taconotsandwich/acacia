@@ -133,7 +133,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        [ModuleInitializer]");
             sb.AppendLine("        internal static void RegisterManagedDataTypes()");
             sb.AppendLine("        {");
-            sb.AppendLine("            RegisterManagedTypes();");
+            sb.AppendLine("            if (!ScriptRuntime.IsInEditorPluginContext)");
+            sb.AppendLine("                RegisterManagedTypes();");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        internal static void RegisterAll()");

@@ -384,6 +384,10 @@ acacia-window = [
 scripting-rs = [
     "acacia-core",
     "dep:acacia-script-rs",
+    # The registration surface: the `#[script]` / `#[data]` record slices this
+    # runtime now installs from. Host and scripts are one cargo graph, so the
+    # slices are defined once in the shared rlib and read straight back here.
+    "acacia-script-rs/plugin",
     "dep:acacia-scripting-core",
     "acacia-scripting-core/assets",
     "acacia-node/scripting",
@@ -546,10 +550,11 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 acacia-fs = { path = "../acacia-fs" }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["quic"], optional = true }
 # Native Rust-script host, opt-in behind the `scripting-rs` feature (the
-# `acacia-script-rs` engine package). Native-only: it wires scripts that ride the
-# native plugin vehicle, so it lives with the other native-target dependencies.
-# `default-features = false` drops the crate's `plugin` producer machinery. The
-# host consumes plugin manifests; the embedded plugin is the sole producer.
+# `acacia-script-rs` engine package). Native-only: the record slices it installs
+# from are a native-target linker section, so it lives with the other
+# native-target dependencies. `default-features = false` keeps the bare edge
+# minimal; `scripting-rs` turns `plugin` back on, because the project's scripts
+# are compiled into this same graph and register into those slices.
 acacia-script-rs = { path = "../acacia-script-rs", optional = true, default-features = false, features = ["std"] }
 ctrlc = { workspace = true, optional = true }
 
@@ -572,6 +577,7 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }

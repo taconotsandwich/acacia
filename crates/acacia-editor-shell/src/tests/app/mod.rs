@@ -206,6 +206,7 @@ mod native_menu_contracts;
 mod owner_contract;
 mod panel_drag;
 mod play_and_tooltips;
+mod play_child_lifecycle;
 mod play_presentation;
 mod play_sessions;
 mod production_modules;

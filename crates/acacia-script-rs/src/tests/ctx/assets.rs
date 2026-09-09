@@ -149,9 +149,16 @@ mod with_the_asset_stack {
         ScriptSeams::default().with_assets(AssetSeam::local())
     }
 
-    fn exclusive_ctx(world: &mut World, seams: &ScriptSeams) -> ScriptCtx {
+    fn exclusive_ctx<'w>(world: &'w mut World, seams: &'w ScriptSeams) -> ScriptCtx<'w> {
         let entity = world.spawn();
-        ScriptCtx::new(entity, 0.0, 0.0, 0.0, world, seams)
+        ScriptCtx::new(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(world),
+            seams,
+        )
     }
 
     /// How many entries the host's table holds for `id`.
@@ -341,21 +348,19 @@ mod with_the_asset_stack {
         let access = Access::new();
 
         let cell = WorldAccess::from_world(&mut fixture.world);
-        // SAFETY: `cell` wraps the live world; `access`, `seams` and the name
-        // outlive `ctx`, and nothing else touches the world while it is held.
-        let ctx = unsafe {
-            ScriptCtx::new_declared(
-                entity,
-                0.0,
-                0.0,
-                0.0,
-                cell,
-                &access,
-                &seams,
-                "test_game::Reader",
-                Callback::Update,
-            )
-        };
+        // `cell` wraps the live world; `access`, `seams` and the name outlive
+        // `ctx`, and nothing else touches the world while it is held.
+        let ctx = ScriptCtx::new_declared(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            cell,
+            &access,
+            &seams,
+            "test_game::Reader",
+            Callback::Update,
+        );
 
         let handle = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
         assert_eq!(handle.text().unwrap(), "hello");
@@ -370,7 +375,7 @@ mod with_the_asset_stack {
 #[cfg(not(feature = "assets"))]
 mod without_the_asset_stack {
     use acacia_core::AssetId;
-    use acacia_ecs::World;
+    use acacia_ecs::{World, WorldAccess};
     use acacia_loader::Text;
 
     use crate::ctx::{AssetError, ScriptCtx, ScriptSeams};
@@ -380,7 +385,14 @@ mod without_the_asset_stack {
         let mut world = World::new();
         let entity = world.spawn();
         let seams = ScriptSeams::default();
-        let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+        let ctx = ScriptCtx::new(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        );
         let id = AssetId::new();
 
         assert!(matches!(

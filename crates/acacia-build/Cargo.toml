@@ -15,6 +15,9 @@ acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-core = { path = "../acacia-core" }
+# The path rule for a plugin's emitted script manifest, shared with the editor
+# that reads the document this build writes. No loader: nothing is dlopened here.
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-import = { path = "../acacia-import" }
@@ -29,6 +32,9 @@ acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", features = ["authoring"] }
 acacia-render3d = { path = "../acacia-render3d", features = ["authoring"] }
 acacia-material = { path = "../acacia-material" }
+# The published script-manifest document the inspection image writes and this
+# build reads back; the renderer beside it turns a registry into one.
+acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
@@ -73,7 +79,6 @@ thiserror.workspace = true
 tempfile.workspace = true
 toml.workspace = true
 uuid = { workspace = true }
-libloading.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

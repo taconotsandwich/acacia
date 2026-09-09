@@ -126,6 +126,7 @@ editor-package-acacia-video = [
 ]
 editor-package-acacia-window = ["dep:acacia-window"]
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
+route-samples = ["editor-package-acacia-editor"]
 test-support = ["dep:acacia-gpu-test-support"]
 
 [dependencies]
@@ -163,8 +164,9 @@ acacia-render = { path = "../acacia-render", features = ["profiler-gpu"], option
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
-acacia-runtime = { path = "../acacia-runtime", features = ["scripting-rs"] }
+acacia-runtime = { path = "../acacia-runtime" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
+acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
@@ -182,6 +184,8 @@ toml = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-play-child = { path = "../acacia-play-child", default-features = false }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["authoring"] }
 # Tests author UI documents the way a project does: markup compiled to the
 # bytes an import writes.
@@ -190,6 +194,7 @@ acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-window = { path = "../acacia-window" }
 image = { workspace = true }
+insta = { workspace = true }
 tempfile = { workspace = true }
 uuid = { workspace = true }
 

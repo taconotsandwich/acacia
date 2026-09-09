@@ -1,8 +1,6 @@
 use crate::session::EditorSession;
 mod create;
 mod mutations;
-mod query;
-mod registry;
 #[cfg(feature = "editor-package-acacia-ui")]
 mod ui_documents;
 
@@ -17,7 +15,10 @@ use acacia_editor_protocol::{routes::AssetsRoute, EditorHostRequest, EditorHostR
 ))]
 use acacia_editor_protocol::EditorHostErrorKind;
 
-use crate::{host::command_response, session::EditorCommandResult};
+use crate::{
+    host::{command_response, queries::assets as snapshot_queries},
+    session::EditorCommandResult,
+};
 
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
@@ -56,24 +57,42 @@ pub(in crate::host) fn dispatch(
         #[cfg(not(feature = "editor-package-acacia-timeline"))]
         AssetsRoute::AssetsEditorAssetsCreateTimeline => unavailable("acacia-timeline"),
         AssetsRoute::AssetsAssetImporterRegistryGetImporters => {
-            registry::importer_registry_route(host)
+            snapshot_queries::importer_registry(&host.snapshot())
         }
         AssetsRoute::AssetsEditorAssetsRefresh => host.refresh_assets_route(request),
-        AssetsRoute::AssetsEditorAssetsGetFolders => host.asset_folders_route(request),
-        AssetsRoute::AssetsEditorAssetsGetAssets => host.assets_in_folder_route(request),
-        AssetsRoute::AssetsEditorAssetsGetAsset => host.asset_by_id_route(request),
-        AssetsRoute::AssetsEditorAssetsGetAssetAtPath => host.asset_at_path_route(request),
-        AssetsRoute::AssetsEditorAssetsGetPath => host.asset_path_route(request),
-        AssetsRoute::AssetsEditorAssetsSearch => host.search_assets_route(request),
-        AssetsRoute::AssetsEditorAssetsGetPreview => host.asset_preview_route(request),
-        AssetsRoute::AssetsEditorAssetsGetDependencies => host.asset_dependencies_route(request),
+        AssetsRoute::AssetsEditorAssetsGetFolders => {
+            snapshot_queries::asset_folders(&host.snapshot(), request)
+        }
+        AssetsRoute::AssetsEditorAssetsGetAssets => {
+            snapshot_queries::assets_in_folder(&host.snapshot(), request)
+        }
+        AssetsRoute::AssetsEditorAssetsGetAsset => {
+            snapshot_queries::asset_by_id_route(&host.snapshot(), request)
+        }
+        AssetsRoute::AssetsEditorAssetsGetAssetAtPath => {
+            snapshot_queries::asset_at_path(&host.snapshot(), request)
+        }
+        AssetsRoute::AssetsEditorAssetsGetPath => {
+            snapshot_queries::asset_path(&host.snapshot(), request)
+        }
+        AssetsRoute::AssetsEditorAssetsSearch => {
+            snapshot_queries::search_assets(&host.snapshot(), request)
+        }
+        AssetsRoute::AssetsEditorAssetsGetPreview => {
+            snapshot_queries::asset_preview(&host.snapshot(), request)
+        }
+        AssetsRoute::AssetsEditorAssetsGetDependencies => {
+            snapshot_queries::asset_dependencies(&host.snapshot(), request)
+        }
         AssetsRoute::AssetsEditorAssetsReimport => host.reimport_asset_route(request),
         AssetsRoute::AssetsEditorAssetsRename => host.rename_asset_route(request),
         AssetsRoute::AssetsEditorAssetsMove => host.move_asset_route(request),
         AssetsRoute::AssetsEditorAssetsDelete => host.delete_asset_route(request),
         AssetsRoute::AssetsEditorAssetsCreateFolder => host.create_asset_folder_route(request),
         AssetsRoute::AssetsEditorAssetsDeleteFolder => host.delete_asset_folder_route(request),
-        AssetsRoute::AssetsEditorAssetsGetLabels => host.asset_labels_route(request),
+        AssetsRoute::AssetsEditorAssetsGetLabels => {
+            snapshot_queries::asset_labels(&host.snapshot(), request)
+        }
         AssetsRoute::AssetsEditorAssetsSetLabels => host.set_asset_labels_route(request),
         AssetsRoute::AssetsEditorAssetsSetField => host.set_asset_field_route(request),
         AssetsRoute::AssetsNodeAssetsSetNodeField => host.set_node_asset_node_field_route(request),

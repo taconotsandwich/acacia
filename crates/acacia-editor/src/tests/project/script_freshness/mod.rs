@@ -169,3 +169,32 @@ fn a_build_at_the_same_instant_as_its_sources_is_fresh() {
     assert_eq!(state, ScriptBuildState::Fresh);
     assert!(!state.needs_rebuild());
 }
+
+#[test]
+fn built_assembly_respects_the_selected_entry_project_and_assembly_name() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let manifest = "[project]\nname = \"assembly-selection\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[scripting]\nentry_assembly = \"Chosen.Game\"\n";
+    write_at(&root.join("acacia.toml"), manifest, epoch(1));
+    assert_eq!(built_script_assembly(root).unwrap(), None);
+    for (project, assembly) in [("A", "Other.Game"), ("B", "Chosen.Game")] {
+        write_at(
+            &root.join(SCRIPT_SOURCE_DIR).join(format!("{project}.csproj")),
+            &format!("<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><AssemblyName>{assembly}</AssemblyName></PropertyGroup></Project>"),
+            epoch(2),
+        );
+        write_at(
+            &root
+                .join(EDITOR_SCRIPT_OUTPUT_DIR)
+                .join(format!("{assembly}.dll")),
+            "built assembly fixture",
+            epoch(3),
+        );
+    }
+    assert_eq!(
+        built_script_assembly(root).unwrap(),
+        Some(root.join(EDITOR_SCRIPT_OUTPUT_DIR).join("Chosen.Game.dll"))
+    );
+    std::fs::remove_file(root.join(EDITOR_SCRIPT_OUTPUT_DIR).join("Chosen.Game.dll")).unwrap();
+    assert_eq!(built_script_assembly(root).unwrap(), None);
+}

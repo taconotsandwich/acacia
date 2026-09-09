@@ -18,12 +18,9 @@ const PLUGIN_SOURCE_FILES: [&str; 1] = ["Cargo.lock"];
 /// build products, including the artifact this scan measures against.
 const CARGO_TARGET_DIR: &str = "target";
 
-/// Where a project's native Rust plugins stand against the dev dynamic libraries
-/// play mode loads, measured on the filesystem.
-///
-/// The play backend loads each plugin from `<crate>/target/debug/<lib>`, so that
-/// artifact's modification time is the timestamp of the last cargo build that
-/// produced what play would run. Anything newer in the crate has not reached it.
+/// Where a project's native sources stand against their last completed build.
+/// Rust scripts use the Play image publication time; native extensions use
+/// their compiled library's modification time.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NativePluginBuildState {
     /// The project declares no native plugin crates, so there is nothing to
@@ -55,10 +52,9 @@ impl NativePluginBuildState {
     }
 }
 
-/// Compare each declared native plugin crate against the dev dynamic library play
-/// mode would load from it. Filesystem-only and cheap enough to run on the UI
-/// thread at play-enter: it reads the project manifest, then walks the plugin
-/// crates.
+/// Compare each declared native plugin crate against the build Play would run.
+/// Resolves the host dependency graph through Cargo before comparing source
+/// timestamps with the artifact selected for each plugin.
 ///
 /// The first plugin found unbuilt or stale is the one reported - the prompt asks
 /// a single yes/no question, and one named cause is enough to justify it. A
@@ -80,14 +76,35 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
     }
 
     for plugin in plugins {
-        let artifact =
-            acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug");
+        let artifact = if plugin.carries_rust_scripts {
+            match acacia_project::native_plugins::play_image::ProjectPlayImage::load(project_dir) {
+                // Identical executable bytes reuse an immutable image, whose
+                // timestamp can predate the sources of a successful rebuild.
+                Ok(_) => acacia_project::native_plugins::play_image::image_root(project_dir)
+                    .join("current.json"),
+                Err(_) => {
+                    return NativePluginBuildState::NeverBuilt {
+                        plugin: plugin.package_name,
+                    }
+                }
+            }
+        } else {
+            acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")
+        };
         let Some(built) = modified_time(&artifact) else {
             return NativePluginBuildState::NeverBuilt {
                 plugin: plugin.package_name,
             };
         };
-        if let Some((newest_source, source_modified)) = newest_plugin_source(&plugin.crate_dir) {
+        let workspace_inputs = ["Cargo.toml", "Cargo.lock"].into_iter().filter_map(|name| {
+            let path = plugin.workspace_root.join(name);
+            modified_time(&path).map(|modified| (path, modified))
+        });
+        let newest_source = newest_plugin_source(&plugin.crate_dir)
+            .into_iter()
+            .chain(workspace_inputs)
+            .max_by_key(|(_, modified)| *modified);
+        if let Some((newest_source, source_modified)) = newest_source {
             if source_modified > built {
                 return NativePluginBuildState::Stale {
                     plugin: plugin.package_name,

@@ -1,4 +1,5 @@
 #![cfg_attr(not(feature = "std"), no_std)]
+#![forbid(unsafe_code)]
 #![warn(
     clippy::std_instead_of_core,
     clippy::std_instead_of_alloc,
@@ -31,21 +32,20 @@
 //!   see [`identity`].
 //!
 //! This crate is the runtime-side substrate plus the author-facing macros. It
-//! carries the plugin ABI ([`abi`]) - the single `_acacia_scripts`
-//! symbol, its `repr(C)` manifest, and the `extern "C"` thunk shapes - the
-//! host-side type table that consumes it ([`registry`]), the [`storage`] module
-//! that registers each script type as a dynamic ECS blob column, and the
-//! [`script`] / [`export_scripts`] macros game code actually writes (re-exported
-//! from `acacia-script-rs-derive`; their runtime support lives in the hidden
-//! `__private` module). Runtime boot wiring drives this complete path. Nothing
-//! here depends on the managed lifecycle machinery in
+//! carries the script record shapes and the `extern "C"` thunk shapes
+//! ([`abi`]), the host-side type table that consumes them ([`registry`]), the
+//! [`storage`] module that registers each script type as a dynamic ECS blob
+//! column, and the [`script`] / [`data`] macros game code actually writes
+//! (re-exported from `acacia-script-rs-derive`; their runtime support lives in
+//! the hidden `__private` module). Runtime boot wiring drives this complete
+//! path. Nothing here depends on the managed lifecycle machinery in
 //! `acacia-scripting-ffi`; the only engine deps are [`acacia_ecs`] and
 //! [`acacia_scripting_core`], both strip-survivors.
 //!
 //! # Authoring a script
 //!
 //! ```ignore
-//! use acacia_script_rs::{script, export_scripts, ScriptCtx, Update};
+//! use acacia_script_rs::{script, ScriptCtx, Update};
 //!
 //! #[script]
 //! #[derive(Default, Clone)]
@@ -59,9 +59,6 @@
 //!         self.speed += cx.delta_time();
 //!     }
 //! }
-//!
-//! // Once, in the plugin crate root:
-//! export_scripts!();
 //! ```
 
 extern crate alloc;
@@ -77,7 +74,6 @@ mod test_prelude {
     pub(crate) use alloc::vec::Vec;
 }
 
-pub mod abi;
 pub mod access;
 pub mod application;
 pub mod attach;
@@ -94,6 +90,22 @@ pub mod schedule;
 pub mod storage;
 pub mod teardown;
 
+// The two renderers of the canonical JSON manifest an image publishes about its
+// own scripts - from this image's linked-in records, or from the host tables a
+// loaded plugin's manifest was registered into. The document itself is
+// `acacia-script-manifest`, which carries no engine dependency, so a consumer
+// that only reads a manifest links none of this crate. `serde_json` is std-only,
+// so the renderers are.
+#[cfg(feature = "std")]
+pub mod manifest_json;
+
+// The editor extensions a plugin declares: plain `'static` data appended to
+// a linkme distributed slice the editor host walks at startup. Gated on the
+// same `plugin` feature as `__private` because it carries a `#[used]` slice
+// too, and exactly one image in a process may compile one.
+#[cfg(feature = "plugin")]
+pub mod editor;
+
 // The authored-`#[field]` deserialization support the `#[script]` derive emits
 // paths into. An implementation detail (surfaced only through `__private`), so
 // it carries no stability guarantee. Plugin-only: the host consumes each
@@ -104,6 +116,10 @@ mod fields;
 // The single panic-isolating callback-dispatch primitive shared by attach, the
 // stage runners, and teardown. Crate-internal plumbing, no stability guarantee.
 mod invoke;
+
+// The two lifetime-free handles the `ScriptCtx` is built out of: a stored
+// borrow, and a parked component write guard. Crate-internal plumbing, no
+// stability guarantee.
 
 // Shared test harness (record builder + world/registry setup) used by the
 // runner and teardown integration tests.
@@ -117,36 +133,42 @@ mod test_support;
 #[path = "tests/equivalence/mod.rs"]
 mod equivalence;
 
+// The guard-laundering characterization suite and the provenance suite the
+// soundness lane fills.
+#[cfg(test)]
+#[path = "tests/soundness/mod.rs"]
+mod soundness;
+
+// The bare-target std-surface guard: every `thread_local!`, `std::sync` and
+// `catch_unwind` in this crate's own source must be prose, test-only, or
+// carried by a `#[cfg(feature = "std")]` gate, so the aarch64-unknown-none
+// no_std check keeps linking the record slices.
+#[cfg(all(test, feature = "std"))]
+#[path = "tests/nostd_surface.rs"]
+mod nostd_surface;
+
 // The producer machinery, gated behind the default-on `plugin` feature.
 // This module carries the `#[used]` linkme distributed slice every `#[script]`
 // registers into, so exactly one side of the plugin/host boundary may compile
 // it: the plugin keeps default features, while the host runtime links this
 // crate `default-features = false`. Otherwise a statically linked plugin and
 // the host would both define the slice in the merged executable, and linkme's
-// duplicate-slice guard aborts the process on first manifest read.
+// duplicate-slice guard aborts the process on first slice read.
 #[cfg(feature = "plugin")]
 #[doc(hidden)]
 #[path = "export.rs"]
 pub mod __private;
 
 // The author-facing macros. `#[script]` marks and registers a Rust script;
-// `#[data]` does the same for a data-asset type; `export_scripts!()` emits the
-// plugin's `_acacia_scripts` symbol. All generated paths go through `__private`.
+// `#[data]` does the same for a data-asset type. All generated paths go through
+// `__private`.
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs_derive::{data, export_scripts, script};
+pub use acacia_script_rs_derive::{data, script};
 
-pub use abi::{
-    AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
-    DeserializeStatus, DeserializeThunk, DropThunk, FieldKind, FieldMeta, LayoutClaim,
-    OptCallbackThunk, ScriptManifest, ScriptRecord, ScriptsManifestFn, CLAIM_AXIS_COMPONENT_READ,
-    CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
-    CLAIM_AXIS_RESOURCE_WRITE, FIELD_FLAGS_KNOWN, FIELD_FLAG_LIST, SCRIPTS_MANIFEST_SYMBOL,
-    SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_REVISION,
-};
 pub use access::{
-    event_name, resolve_script_access, resource_name, AccessAxis, AccessResolveError,
-    EventAccessRegistry, EventAccessor, EventReadFn, ResourceAccessRegistry, ResourceAccessor,
-    ResourceReadFn, ResourceWriteFn,
+    event_name, read_component, read_event_stream, read_resource, resolve_script_access,
+    resource_name, write_resource, AccessAxis, AccessResolveError, EventAccessRegistry,
+    EventAccessor, ResourceAccessRegistry, ResourceAccessor,
 };
 pub use application::run_native_application_signal;
 pub use attach::{
@@ -158,18 +180,36 @@ pub use callbacks::{
 };
 pub use ctx::{
     AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, EventIds,
-    ResourceIds, ScriptCtx, ScriptSeams,
+    EventStream, ResourceIds, ScriptCtx, ScriptSeams,
 };
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use lifecycle::NativeScriptStates;
+#[cfg(all(feature = "std", feature = "plugin"))]
+pub use manifest_json::render_manifest_from_registry;
+#[cfg(feature = "std")]
+pub use manifest_json::{
+    access_axis_name, document_script_reference_fields, field_kind_json, field_kind_name,
+    render_manifest_from_registries,
+};
 pub use mask::{combine, Callback};
 pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
 pub use reference::NodeRef;
+pub use registry::records::{
+    AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
+    DeserializeStatus, DeserializeThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
+    ScriptRecord, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
+    CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
+    SCRIPT_ABI_REVISION,
+};
 pub use registry::{
-    register_native_manifest, DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable,
+    register_native_records, DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable,
     ForeignClaims, NativeDataRegistry, NativeScriptRegistry, RegistryError, ScriptFieldInfo,
     ScriptTypeEntry,
 };
+// The self-serving registration entry point, which reads the record slices the
+// `plugin` feature compiles rather than records handed in by a caller.
+#[cfg(feature = "plugin")]
+pub use registry::register_linked_native;
 pub use runners::{
     run_native_fixed_update, run_native_late_update, run_native_update, NativeStageReport,
 };

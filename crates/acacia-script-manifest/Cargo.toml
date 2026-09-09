@@ -1,0 +1,17 @@
+[package]
+name = "acacia-script-manifest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "acacia_script_manifest"
+path = "src/lib.rs"
+
+# The document and nothing else: no engine dependency, so a consumer that only
+# reads what an image published about its scripts links none of the script
+# runtime.
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

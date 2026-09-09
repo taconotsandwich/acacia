@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use acacia_ecs::World;
-use acacia_ui_controls::{TextFieldState, TextSelection};
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UiBackgroundImageLayout,
@@ -20,6 +19,7 @@ use acacia_ui_style::{
     ShapeRadius, Sides, TextAlign, TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
+use acacia_ui_text::{TextFieldState, TextSelection};
 
 use crate::canvas_state::{TextMeasureKey, UiDebugHighlight};
 use crate::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry};

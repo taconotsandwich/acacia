@@ -41,6 +41,26 @@ fn write_plugin_project(project: &Path, manifest_modified: SystemTime) {
         ),
         manifest_modified,
     );
+    write_plugin_source(project, "src/lib.rs", manifest_modified);
+    // Match a real prior build: Cargo has already written its canonical lockfile
+    // before the fixture assigns the source and artifact timestamps.
+    let output =
+        std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+            .args(["generate-lockfile", "--offline"])
+            .current_dir(plugin_dir(project))
+            .output()
+            .expect("generate fixture lockfile");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let lockfile = plugin_dir(project).join("Cargo.lock");
+    write_at(
+        &lockfile,
+        &std::fs::read_to_string(&lockfile).expect("read generated lockfile"),
+        manifest_modified,
+    );
 }
 
 fn write_plugin_source(project: &Path, relative: &str, modified: SystemTime) {
@@ -57,6 +77,112 @@ fn write_plugin_artifact(project: &Path, modified: SystemTime) {
 
 fn epoch(seconds: u64) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(seconds)
+}
+
+#[test]
+fn rust_script_freshness_uses_the_published_project_image() {
+    use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().canonicalize().unwrap();
+    write_plugin_project(&project, epoch(10));
+    let manifest = plugin_dir(&project).join("Cargo.toml");
+    let contents = std::fs::read_to_string(&manifest)
+        .unwrap()
+        .replace("[\"cdylib\"]", "[\"rlib\"]");
+    write_at(
+        &manifest,
+        &format!(
+            "{contents}\n[dependencies]\nacacia-script-rs = {{ path = \"../../script-api\" }}\n"
+        ),
+        epoch(10),
+    );
+    write_at(&project.join("script-api/Cargo.toml"), "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n", epoch(10));
+    write_at(&project.join("script-api/src/lib.rs"), "", epoch(10));
+    write_plugin_source(&project, "src/lib.rs", epoch(10));
+    assert!(matches!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::NeverBuilt { .. }
+    ));
+    std::fs::File::options()
+        .write(true)
+        .open(plugin_dir(&project).join("Cargo.lock"))
+        .unwrap()
+        .set_modified(epoch(10))
+        .unwrap();
+    let root = image_root(&project);
+    let executable = root.join("images/fixture/project-play");
+    let metadata = root.join("images/fixture/scripts.json");
+    let editor_declarations = root.join("images/fixture/editor-declarations.json");
+    write_at(&executable, "fixture", epoch(20));
+    write_at(&metadata, "{}", epoch(20));
+    write_at(&editor_declarations, "{}", epoch(20));
+    let image = ProjectPlayImage {
+        executable,
+        manifest: metadata,
+        editor_declarations,
+        project_root: project.clone(),
+        script_crates: vec![plugin_dir(&project).canonicalize().unwrap()],
+    };
+    let descriptor = serde_json::to_string(&image).unwrap();
+    write_at(&root.join("current.json"), &descriptor, epoch(20));
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Fresh
+    );
+    write_plugin_source(&project, "src/lib.rs", epoch(30));
+    assert!(matches!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Stale { .. }
+    ));
+    write_at(&root.join("current.json"), &descriptor, epoch(40));
+    assert_eq!(modified_time(&image.executable), Some(epoch(20)));
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Fresh
+    );
+}
+
+#[test]
+fn workspace_manifest_changes_invalidate_the_plugin_artifact() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().canonicalize().unwrap();
+    write_plugin_project(&project, epoch(10));
+    let manifest = plugin_dir(&project).join("Cargo.toml");
+    let contents = std::fs::read_to_string(&manifest)
+        .unwrap()
+        .replace("[workspace]", "");
+    write_at(&manifest, &contents, epoch(10));
+    let workspace_manifest = project.join("Cargo.toml");
+    write_at(
+        &workspace_manifest,
+        "[workspace]\nmembers = [\"plugins/sample\"]\nresolver = \"2\"\n",
+        epoch(10),
+    );
+    resolve_native_plugins(&project, &ProjectManifest::load(&project).unwrap()).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(project.join("Cargo.lock"))
+        .unwrap()
+        .set_modified(epoch(10))
+        .unwrap();
+    write_plugin_artifact(&project, epoch(30));
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Fresh
+    );
+    std::fs::File::options()
+        .write(true)
+        .open(&workspace_manifest)
+        .unwrap()
+        .set_modified(epoch(40))
+        .unwrap();
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Stale {
+            plugin: PACKAGE_NAME.to_owned(),
+            newest_source: workspace_manifest
+        }
+    );
 }
 
 #[test]
@@ -165,7 +291,12 @@ fn a_source_newer_than_the_compiled_library_is_stale() {
         native_plugin_build_state(project),
         NativePluginBuildState::Fresh
     );
-    write_plugin_source(project, "Cargo.lock", epoch(80));
+    let lockfile = plugin_dir(project).join("Cargo.lock");
+    write_at(
+        &lockfile,
+        &std::fs::read_to_string(&lockfile).expect("read resolved lockfile"),
+        epoch(80),
+    );
     assert_eq!(
         native_plugin_build_state(project),
         NativePluginBuildState::Stale {

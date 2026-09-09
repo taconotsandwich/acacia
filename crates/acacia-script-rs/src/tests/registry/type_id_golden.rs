@@ -1,0 +1,188 @@
+//! Golden `ScriptTypeId` hashes: the cross-language identity contract.
+//!
+//! A script's id is `xxh64(name, 0)` over the UTF-8 bytes of its name, taken
+//! through the one canonical path,
+//! [`acacia_scripting_core::ScriptTypeId::from_name`]. Rust scripts hash
+//! `<crate>::<TypeIdent>`; C# scripts hash their fully-qualified
+//! `Namespace.TypeName`. The two front-ends share a single hash space, so a
+//! Rust host and a C# assembly agree on ids only while both sides hash exactly
+//! these bytes with exactly this function and seed.
+//!
+//! The C# half of the contract lives in the source generator: the seed-0
+//! xxHash64 implementation in `dotnet/Acacia/SourceGenerator/XxHash64.cs` and
+//! its callers in
+//! `dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.Discovery.cs`,
+//! `BehaviourRegistrationGenerator.ReferenceModel.cs`,
+//! `BehaviourRegistrationGenerator.ReferenceModel.Layout.cs` and
+//! `BehaviourRegistrationGenerator.RegistrationEmission.cs`.
+//!
+//! Every literal below is a wire value, not an implementation detail. A
+//! failure here means the Rust side stopped producing the ids the C# generator
+//! emits, and the fix is on the Rust side. These numbers must never be updated
+//! on their own: changing one is a cross-language break that has to change the
+//! C# generator in the same commit and migrate every already-shipped id. The
+//! empty name is pinned as a bare-hash anchor - it exercises no naming rule,
+//! so it moves only if the hash function or its seed changed underneath us.
+
+use acacia_scripting_core::ScriptTypeId;
+
+use crate::identity::{ScriptName, ScriptNameError};
+
+/// A pinned name and the id its bytes hash to.
+struct Golden {
+    /// The exact string handed to [`ScriptTypeId::from_name`].
+    name: &'static str,
+    /// The pinned id.
+    id: u64,
+}
+
+/// Every pinned name in the shared hash space: Rust script names, C# script
+/// names, and the empty-string anchor.
+const GOLDEN: &[Golden] = &[
+    // The bare-hash anchor: xxh64 of zero bytes with seed 0.
+    Golden {
+        name: "",
+        id: 0xEF46_DB37_51D8_E999,
+    },
+    // Rust script names, as the derive macro formats them. The first three are
+    // the names the rest of the registry tests already register.
+    Golden {
+        name: "test_game::Mover",
+        id: 0x2E12_492B_6FBE_79FF,
+    },
+    Golden {
+        name: "test_game::WeaponData",
+        id: 0x8DB1_FBA5_1525_CB22,
+    },
+    Golden {
+        name: "mygame::settings",
+        id: 0x4FE7_5035_595F_4305,
+    },
+    Golden {
+        name: "my_game::Player",
+        id: 0xA0F3_7483_40AD_9B0A,
+    },
+    Golden {
+        name: "acacia_script_rs::Knob",
+        id: 0x338F_DE0F_DE5A_7DB6,
+    },
+    Golden {
+        name: "_priv::_Type2",
+        id: 0x5142_4F0F_40FB_7383,
+    },
+    // C# script names, hashed straight through `from_name` the way the source
+    // generator hashes a fully-qualified type name.
+    Golden {
+        name: "MyGame.Player",
+        id: 0x309F_3C4F_4154_4003,
+    },
+    Golden {
+        name: "TestGame.Mover",
+        id: 0x1AC2_040E_48C6_9DF1,
+    },
+    Golden {
+        name: "MyGame.Gameplay.Player",
+        id: 0x1CAD_CD16_870C_9774,
+    },
+];
+
+/// The Rust-form names above, split the way the derive macro splits them:
+/// `(crate segment, type identifier, joined name)`.
+const RUST_PARTS: &[(&str, &str, &str)] = &[
+    ("test_game", "Mover", "test_game::Mover"),
+    ("test_game", "WeaponData", "test_game::WeaponData"),
+    ("mygame", "settings", "mygame::settings"),
+    ("my_game", "Player", "my_game::Player"),
+    ("acacia_script_rs", "Knob", "acacia_script_rs::Knob"),
+    ("_priv", "_Type2", "_priv::_Type2"),
+];
+
+/// The C#-form names above. `ScriptName` must reject every one of them: a `.`
+/// name is never a Rust script name, only a foreign inhabitant of the same
+/// hash space.
+const CS_NAMES: &[&str] = &["MyGame.Player", "TestGame.Mover", "MyGame.Gameplay.Player"];
+
+/// Rust and C# spellings of one logical type. Distinct byte strings, so
+/// distinct ids - the two front-ends never collide over "the same" type.
+const CROSS_LANGUAGE_PAIRS: &[(&str, &str)] = &[
+    ("my_game::Player", "MyGame.Player"),
+    ("test_game::Mover", "TestGame.Mover"),
+];
+
+/// The pinned id for `name`, or a panic if the name is not in the table.
+fn pinned(name: &str) -> u64 {
+    for entry in GOLDEN {
+        if entry.name == name {
+            return entry.id;
+        }
+    }
+    panic!("{name:?} is not in the golden table");
+}
+
+#[test]
+fn from_name_matches_every_pinned_id() {
+    for entry in GOLDEN {
+        assert_eq!(
+            ScriptTypeId::from_name(entry.name).0,
+            entry.id,
+            "{:?} no longer hashes to its pinned id",
+            entry.name
+        );
+    }
+}
+
+#[test]
+fn empty_name_anchors_the_hash_space() {
+    assert_eq!(ScriptTypeId::from_name("").0, 0xEF46_DB37_51D8_E999);
+    // An anchor for the hash only: it is not a legal script name.
+    assert_eq!(ScriptName::parse("").unwrap_err(), ScriptNameError::Empty);
+}
+
+#[test]
+fn derived_rust_names_match_their_pinned_ids() {
+    for (crate_name, type_ident, name) in RUST_PARTS {
+        let expected = pinned(name);
+        let from_parts = ScriptName::from_parts(crate_name, type_ident).unwrap();
+        assert_eq!(from_parts.as_str(), *name);
+        assert_eq!(from_parts.type_id().0, expected, "from_parts {name:?}");
+
+        let parsed = ScriptName::parse(name).unwrap();
+        assert_eq!(parsed.type_id().0, expected, "parse {name:?}");
+    }
+}
+
+#[test]
+fn cs_names_hash_here_but_never_parse_as_rust_names() {
+    for name in CS_NAMES {
+        assert_eq!(ScriptTypeId::from_name(name).0, pinned(name), "{name:?}");
+        assert_eq!(
+            ScriptName::parse(name).unwrap_err(),
+            ScriptNameError::CsSeparator,
+            "{name:?}"
+        );
+    }
+}
+
+#[test]
+fn rust_and_cs_forms_of_one_type_differ() {
+    for (rust_name, cs_name) in CROSS_LANGUAGE_PAIRS {
+        let rust_id = pinned(rust_name);
+        let cs_id = pinned(cs_name);
+        assert_eq!(ScriptTypeId::from_name(rust_name).0, rust_id);
+        assert_eq!(ScriptTypeId::from_name(cs_name).0, cs_id);
+        assert_ne!(rust_id, cs_id, "{rust_name:?} and {cs_name:?} collide");
+    }
+}
+
+#[test]
+fn every_pinned_id_is_distinct() {
+    for (index, left) in GOLDEN.iter().enumerate() {
+        for right in &GOLDEN[index + 1..] {
+            assert_ne!(
+                left.id, right.id,
+                "{:?} and {:?} share an id",
+                left.name, right.name
+            );
+        }
+    }
+}

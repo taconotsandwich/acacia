@@ -70,7 +70,7 @@ pub(super) fn should_note_desktop_heap_bytes(
 #[derive(Clone, Debug)]
 pub(super) struct NoStdHostSpec {
     pub(super) shape: NoStdHostShape,
-    pub(super) plugin: Option<EmbeddedNativePlugin>,
+    pub(super) plugins: Vec<EmbeddedNativePlugin>,
     pub(super) acacia_boot_dir: PathBuf,
     pub(super) triple: String,
     pub(super) release: BuildReleaseSection,
@@ -157,7 +157,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
     let triple = ctx.rust_target().to_string();
     let spec = NoStdHostSpec {
         shape,
-        plugin: ctx.embedded_native_plugin.clone(),
+        plugins: ctx.host_plugins.clone(),
         acacia_boot_dir: workspace_root().join("crates/acacia-boot"),
         triple: triple.clone(),
         release: ctx.manifest.build.release.clone(),
@@ -169,7 +169,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
     let host_dir = ctx.build_dir.join("runtime-host");
     generate_no_std_host_crate(&spec, &host_dir)?;
     super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(
-        |error| match spec.plugin.as_ref() {
+        |error| match spec.plugins.first() {
             Some(plugin) => {
                 super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error)
             }
@@ -249,7 +249,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
     })?;
     if !status.success() {
         let error = CliError::Other(format!("no_std host cargo build failed ({status})"));
-        return Err(match spec.plugin.as_ref() {
+        return Err(match spec.plugins.first() {
             Some(plugin) => {
                 super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error)
             }
@@ -303,10 +303,7 @@ fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(
             if obsolete_bins.is_dir() {
                 std::fs::remove_dir_all(obsolete_bins)?;
             }
-            std::fs::write(
-                src_dir.join("main.rs"),
-                render::main_rs(spec.plugin.as_ref()),
-            )?;
+            std::fs::write(src_dir.join("main.rs"), render::main_rs(&spec.plugins))?;
         }
         NoStdHostShape::BareStaticlib => {
             let obsolete_main = src_dir.join("main.rs");

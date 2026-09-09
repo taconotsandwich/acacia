@@ -12,7 +12,7 @@ use acacia_editor_protocol::{
 };
 
 pub(super) fn enter(session: &mut EditorSession) -> EditorHostResponse {
-    command_result(session.enter_play_mode())
+    command_result(session.enter_play_mode().map_err(|error| error.to_string()))
 }
 
 pub(super) fn pause(session: &mut EditorSession) -> EditorHostResponse {

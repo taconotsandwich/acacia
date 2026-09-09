@@ -12,7 +12,7 @@ use super::adapters::{
 #[cfg(unix)]
 use super::adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
 use super::evidence::ScenarioEvidenceDraft;
-use super::native_ffi_fixture::NativeFfiFixture;
+use super::native_worker_fixture::NativeWorkerFixture;
 use super::plan::ScenarioPlan;
 use super::processes::ScenarioProcessRegistry;
 
@@ -280,7 +280,7 @@ pub struct ScenarioScope {
     pub(super) persistence_store: Option<PersistenceStoreAdapter>,
     pub(super) platform_build: Option<PlatformBuildAdapter>,
     pub(super) semantic_ui: Option<SemanticUiAdapter>,
-    pub(super) native_ffi_fixture: Option<NativeFfiFixture>,
+    pub(super) native_worker_fixture: Option<NativeWorkerFixture>,
     pub(super) installed_adapters: InstalledAdapterRegistry,
     pub(super) workspace: Option<ScenarioWorkspace>,
     pub(super) processes: ScenarioProcessRegistry,

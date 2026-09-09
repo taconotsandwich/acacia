@@ -40,7 +40,7 @@ requires = ["acacia-core"]
 crates = []
 runtime_features = ["scripting-rs"]
 editor_features = []
-runtime_feature_entries = ["dep:acacia-script-rs", "dep:acacia-scripting-core", "acacia-scripting-core/assets", "acacia-node/scripting"]
+runtime_feature_entries = ["dep:acacia-script-rs", "acacia-script-rs/plugin", "dep:acacia-scripting-core", "acacia-scripting-core/assets", "acacia-node/scripting"]
 
 [[packages]]
 id = "acacia-editor"

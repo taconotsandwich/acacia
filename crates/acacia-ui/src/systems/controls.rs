@@ -28,11 +28,11 @@ pub(crate) mod panels;
 pub(crate) mod radio;
 pub(crate) mod split;
 
-use acacia_ui_controls::{TextFieldPolicy, TextFieldState, TextSelection};
 use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_paint::UiRectInstance;
 use acacia_ui_style::{Color, ComputedStyle, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
+use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextSelection};
 
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::{MountedDom, MountedUiInstance};

@@ -1,0 +1,257 @@
+//! Editor extensions declared by a Rust plugin.
+//!
+//! A project's plugin crate declares its editor surface the way it declares
+//! scripts: as plain `'static` data appended to a linkme distributed slice.
+//! [`EDITOR_DECLARATIONS`] is the editor twin of
+//! [`crate::__private::SCRIPT_RECORD_BUILDERS`] - a plugin compiled into the
+//! same cargo graph as the host contributes `'static` entries, and the host
+//! walks the slice once at startup.
+//!
+//! Nothing here knows about the editor, serde, or JSON. A declaration is
+//! `&'static str`, `i32` and `&'static [_]` fields only, so this module stays
+//! `no_std`, allocates nothing, and keeps a plugin free of any dependency on an
+//! editor crate. The editor host owns the translation: it turns the slice into
+//! the same declaration document the C# editor emits, so a Rust plugin and a
+//! C# plugin reach the editor through one shape and one decoder.
+//!
+//! A declaration is one `static` element of the slice. `linkme` is re-exported
+//! below so the plugin needs a dependency on this crate only, and
+//! `#[linkme(crate = ...)]` points linkme's generated code back at that
+//! re-export - the same pair the `#[script]` expansion emits:
+//!
+//! ```text
+//! use acacia_script_rs::editor::{
+//!     EditorDeclaration, EditorDeclarationKind, EditorWindow, EDITOR_DECLARATIONS,
+//! };
+//!
+//! #[::acacia_script_rs::editor::linkme::distributed_slice(EDITOR_DECLARATIONS)]
+//! #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+//! static NOTES_WINDOW: EditorDeclaration = EditorDeclaration {
+//!     plugin: "notes",
+//!     kind: EditorDeclarationKind::Window(EditorWindow {
+//!         id: "notes.window",
+//!         title: "Notes",
+//!         category: "General",
+//!         default_dock_area: "Right",
+//!     }),
+//! };
+//! ```
+//!
+//! Like [`crate::__private`], this module carries a `#[used]` slice, so it
+//! rides the same `plugin` feature gate: exactly one image in a process may
+//! compile it, or linkme's duplicate-slice guard rejects the merged binary.
+
+use ::linkme::distributed_slice;
+
+/// The linkme re-export a plugin's `#[linkme(crate = ...)]` names, so declaring
+/// an editor extension needs a dependency on this crate only.
+pub use ::linkme;
+
+/// One editor extension, declared by one plugin.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorDeclaration {
+    /// The declaring plugin's name. A Rust plugin is compiled into the host
+    /// binary and has no assembly file, so this name is what the host reports
+    /// in place of the managed side's loaded assembly name.
+    pub plugin: &'static str,
+    /// What the plugin declares.
+    pub kind: EditorDeclarationKind,
+}
+
+/// The eleven kinds of editor extension, one variant per list in the host's
+/// startup declaration document.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EditorDeclarationKind {
+    /// A dockable editor window.
+    Window(EditorWindow),
+    /// An invocable editor command.
+    Command(EditorCommand),
+    /// A menu entry that invokes a command.
+    MenuItem(EditorMenuItem),
+    /// A keyboard shortcut bound to a command.
+    Shortcut(EditorShortcut),
+    /// A node the create menu can spawn.
+    NodeCreation(EditorNodeCreation),
+    /// A viewport tool.
+    Tool(EditorTool),
+    /// An action offered on an asset.
+    AssetAction(EditorAssetAction),
+    /// A thumbnail provider for an asset kind.
+    AssetPreviewProvider(EditorAssetPreviewProvider),
+    /// A viewport overlay.
+    Overlay(EditorOverlay),
+    /// A custom inspector for a component type.
+    InspectorEditor(EditorInspectorEditor),
+    /// A build-pipeline processor.
+    BuildProcessor(EditorBuildProcessor),
+}
+
+/// A dockable editor window.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorWindow {
+    /// Stable window id.
+    pub id: &'static str,
+    /// Window title.
+    pub title: &'static str,
+    /// Grouping shown in the window menu.
+    pub category: &'static str,
+    /// One of `Left`, `Right`, `Top`, `Bottom`, `Center`, `Floating`.
+    pub default_dock_area: &'static str,
+}
+
+/// An invocable editor command.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorCommand {
+    /// Stable command id, the target of menu items and shortcuts.
+    pub id: &'static str,
+    /// Name shown in menus and the command palette.
+    pub display_name: &'static str,
+    /// Grouping shown in the command palette.
+    pub category: &'static str,
+    /// One-line description.
+    pub description: &'static str,
+}
+
+/// A menu entry that invokes a command.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorMenuItem {
+    /// Slash-separated menu path.
+    pub path: &'static str,
+    /// The command this entry invokes.
+    pub command_id: &'static str,
+    /// Sort order within the menu.
+    pub order: i32,
+}
+
+/// A keyboard shortcut bound to a command.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorShortcut {
+    /// The command this shortcut invokes.
+    pub command_id: &'static str,
+    /// The chord, as the editor spells it.
+    pub shortcut: &'static str,
+}
+
+/// A component type named by a node creation or an inspector editor.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorComponentType {
+    /// The component's stable id, as the registry knows it.
+    pub stable_id: &'static str,
+    /// Name shown in the inspector.
+    pub display_name: &'static str,
+}
+
+/// A node the create menu can spawn.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorNodeCreation {
+    /// Stable creation id.
+    pub id: &'static str,
+    /// Slash-separated create-menu path.
+    pub menu_path: &'static str,
+    /// Name of the created node.
+    pub display_name: &'static str,
+    /// One of `general`, `2d`, `3d`.
+    pub dimension: &'static str,
+    /// Components attached to the created node.
+    pub components: &'static [EditorComponentType],
+    /// Icon shown beside the entry.
+    pub icon_id: &'static str,
+    /// Sort order within the create menu.
+    pub order: i32,
+    /// How the created node is placed in the scene.
+    pub placement: &'static str,
+}
+
+/// A viewport tool.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorTool {
+    /// Stable tool id.
+    pub id: &'static str,
+    /// Name shown in the toolbar.
+    pub display_name: &'static str,
+    /// The tool behaviour this entry selects.
+    pub tool: &'static str,
+    /// The world dimensions the tool applies to.
+    pub dimensions: &'static [&'static str],
+    /// Icon shown in the toolbar.
+    pub icon_id: &'static str,
+    /// Sort order within the toolbar.
+    pub order: i32,
+}
+
+/// An action offered on an asset.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorAssetAction {
+    /// Stable action id.
+    pub id: &'static str,
+    /// Slash-separated context-menu path.
+    pub menu_path: &'static str,
+    /// Name shown in the context menu.
+    pub display_name: &'static str,
+    /// File extensions the action applies to.
+    pub extensions: &'static [&'static str],
+    /// Icon shown beside the entry.
+    pub icon_id: &'static str,
+    /// Sort order within the context menu.
+    pub order: i32,
+}
+
+/// A thumbnail provider for an asset kind.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorAssetPreviewProvider {
+    /// Stable provider id.
+    pub id: &'static str,
+    /// Name shown when the provider is listed.
+    pub display_name: &'static str,
+    /// File extensions the provider renders.
+    pub extensions: &'static [&'static str],
+    /// Priority among providers claiming the same extension.
+    pub order: i32,
+}
+
+/// A viewport overlay.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorOverlay {
+    /// Stable overlay id.
+    pub id: &'static str,
+    /// Overlay title.
+    pub title: &'static str,
+    /// The overlay's presentation mode.
+    pub mode: &'static str,
+    /// Sort order among overlays.
+    pub order: i32,
+}
+
+/// A custom inspector for a component type.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorInspectorEditor {
+    /// Stable inspector id.
+    pub id: &'static str,
+    /// The component type this inspector draws.
+    pub component_type: EditorComponentType,
+    /// Name shown as the inspector's header.
+    pub display_name: &'static str,
+    /// Priority among inspectors claiming the same component type.
+    pub priority: i32,
+}
+
+/// A build-pipeline processor.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorBuildProcessor {
+    /// The processor's type name, as the build pipeline reports it.
+    pub type_name: &'static str,
+}
+
+/// The distributed slice of editor declarations this binary's Rust plugins
+/// contribute, the editor twin of
+/// [`crate::__private::SCRIPT_RECORD_BUILDERS`].
+///
+/// The element is a declaration *value*, not a builder function pointer:
+/// unlike a script record - whose callback slots come from autoref probes that
+/// cannot be `const`-evaluated - an editor declaration is `const` data all the
+/// way down, so there is nothing to defer to runtime.
+///
+/// Link order is not defined, so a reader must sort before it emits anything
+/// order-sensitive.
+#[distributed_slice]
+pub static EDITOR_DECLARATIONS: [EditorDeclaration] = [..];

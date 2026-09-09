@@ -271,7 +271,7 @@ fn game_view_input_is_split_from_world_viewport_input() {
             && !viewport_input_src.contains("playing: &Rc<RefCell<bool>>")
             && !game_view_input_src.contains("playing: &Rc<RefCell<bool>>")
             && !game_view_input_src.contains("Rc<RefCell<PlaySessionState>>")
-            && !game_view_input_src.contains("Rc<RefCell<RuntimePlayBackend>>"),
+            && !game_view_input_src.contains("Rc<RefCell<PlayChild>>"),
         "viewport input wiring must use ActionContext instead of raw play authorities"
     );
     for callback in [
@@ -343,7 +343,7 @@ fn world_actions_are_split_by_domain() {
         !coordinator_src.contains("play_backend")
             && !coordinator_src.contains("playing: &Rc<RefCell<bool>>")
             && !coordinator_src.contains("Rc<RefCell<PlaySessionState>>")
-            && !coordinator_src.contains("Rc<RefCell<RuntimePlayBackend>>"),
+            && !coordinator_src.contains("Rc<RefCell<PlayChild>>"),
         "world authoring wiring must receive the EditorSession, never raw play authorities"
     );
 

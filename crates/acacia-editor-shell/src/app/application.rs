@@ -3,11 +3,11 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use acacia_console::{ConsoleTracingLayer, LogCollector};
+use acacia_editor::play::PlayChild;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::project_window::ProjectWindowCoordinator;
 use acacia_editor_manifest::build_builtin_manifest;
-use acacia_editor_runtime::RuntimePlayBackend;
 use slint::ComponentHandle;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -30,7 +30,7 @@ use super::gpu_context::EditorGpuContext;
 use super::live_control::LiveDispatcher;
 use super::live_endpoint::LiveEndpoint;
 use super::managed_declarations::{
-    load_managed_editor_declarations, managed_menu_entries, managed_window_panels,
+    load_project_editor_declarations, managed_menu_entries, managed_window_panels,
     node_create_menu_entries,
 };
 use super::play_actions::presentation::PlayPresentation;
@@ -116,10 +116,14 @@ impl EditorApplication {
         }
         let session = Rc::new(RefCell::new(session));
         let managed_editor = Rc::new(RefCell::new(
-            load_managed_editor_declarations(None).map_err(|err| {
+            load_project_editor_declarations(&startup_project_root, None).map_err(|err| {
                 std::io::Error::other(format!("managed editor startup failed: {err}"))
             })?,
         ));
+        crate::managed_editor::apply_startup_inspector_editors(
+            &mut session.borrow_mut(),
+            &managed_editor.borrow(),
+        );
         let snapshot = session.borrow().snapshot();
         let project_root = Rc::new(startup_project_root);
 
@@ -185,7 +189,7 @@ impl EditorApplication {
         let profiler_ui = Rc::new(RefCell::new(ProfilerUiState::default()));
         session
             .borrow_mut()
-            .install_play_backend(RuntimePlayBackend::new())
+            .install_play_backend(PlayChild::new())
             .map_err(std::io::Error::other)?;
         sync_play_session_state(
             &window,

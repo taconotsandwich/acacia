@@ -4,9 +4,35 @@
 //! The trait deals only in editor-owned data contracts, so it is object-safe
 //! and adds no engine-package dependency to the editor session aggregate.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acacia_node::{NodeData, NodeFile};
+use serde::{Deserialize, Serialize};
+
+// The backend conformance suite ships in the library -- not behind `cfg(test)`
+// and not behind a cargo feature -- so a crate that owns a backend can run the
+// same cases from its own tests. That is what lets an in-process backend and an
+// out-of-process proxy be held to one contract.
+#[doc(hidden)]
+pub mod backend_contract;
+
+// The wire format the out-of-process play child speaks. It lives beside the
+// trait rather than in the child crate because the child depends on this crate
+// for the trait, so only this direction is free of a dependency cycle.
+pub mod ipc;
+
+// The host side of that wire: a backend that answers every trait call by asking
+// a child process. It sits beside the trait, not behind a feature, so a host
+// installs an out-of-process backend exactly the way it installs an in-process
+// one.
+pub mod ipc_backend;
+
+// Which child a host spawns, and what play is when there is none. Every editor
+// host resolves the child the same way, so they share one resolution rather than
+// each carrying a copy of it.
+mod play_child;
+
+pub use play_child::PlayChild;
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
@@ -72,7 +98,7 @@ impl PlaySessionState {
 }
 
 /// Severity of a [`PlayLog`] line surfaced to the editor console.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub enum PlayLogLevel {
     Info,
     Warn,
@@ -80,7 +106,7 @@ pub enum PlayLogLevel {
 }
 
 /// A log line emitted by the running play session.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct PlayLog {
     pub level: PlayLogLevel,
     pub message: String,
@@ -106,7 +132,7 @@ impl PlayLog {
 }
 
 /// Result of entering play or advancing frames.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct PlayStepResult {
     /// Total frames advanced since `enter` (monotonic across `step` calls).
     pub frame: u64,
@@ -114,7 +140,7 @@ pub struct PlayStepResult {
     pub logs: Vec<PlayLog>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct PlayInputState {
     pub keyboard_down: Vec<String>,
     pub keyboard_held: Vec<String>,
@@ -128,20 +154,20 @@ pub struct PlayInputState {
     pub pending_events: usize,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct PlayUiCanvasSnapshot {
     pub node_id: uuid::Uuid,
     /// Opaque presentation bytes, validated and restored by the UI package.
     pub presentation: Vec<u8>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub enum ScriptReloadMode {
     Patch,
     Full,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub struct ScriptReloadResult {
     pub mode: ScriptReloadMode,
     pub message: String,
@@ -149,7 +175,7 @@ pub struct ScriptReloadResult {
 
 /// Result of rendering a world to an image file. Lets a headless agent confirm
 /// a frame was actually produced (and roughly what is in it) without a display.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct RenderedFrame {
     /// Absolute path of the written image.
     pub path: std::path::PathBuf,
@@ -165,7 +191,7 @@ pub struct RenderedFrame {
 /// Agent + voxel parameters for a navmesh bake. Every field is optional; the
 /// backend fills unset fields with Recast-style defaults. Kept as plain
 /// `Option<f32>`s so the authoring host stays free of any navigation dependency.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct NavBakeParams {
     /// Horizontal voxel size. Smaller = more accurate, slower.
     pub cell_size: Option<f32>,
@@ -187,7 +213,7 @@ pub struct NavBakeParams {
 
 /// Result of baking a navmesh from input geometry: enough for an agent to
 /// confirm the bake produced a usable mesh without reading the binary blob.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct NavBakeReport {
     /// Number of convex polygons in the baked navmesh.
     pub polygon_count: usize,
@@ -200,12 +226,36 @@ pub struct NavBakeReport {
 }
 
 /// Failure modes a [`PlayModeBackend`] can report to the host.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, Deserialize, Serialize)]
 pub enum PlayError {
     #[error("no play session is active")]
     NotActive,
     #[error("a play session is already active")]
     AlreadyActive,
+    /// A native plugin the project declares has no compiled dev dylib, so play
+    /// cannot start until that crate is built.
+    ///
+    /// This refusal is a variant rather than a phrase because a host recovers
+    /// from it: the editor shell offers the plugin build instead of a dead end,
+    /// and it decides that by matching this variant. It carries everything such
+    /// a host needs -- which plugin, which artifact was missing, which crate
+    /// builds it -- and it is serialized like every other variant, so it
+    /// survives the play child's wire unchanged.
+    #[error(
+        "native plugin '{plugin}' has no compiled dylib at {}; build it with `cargo build` in {} before entering play",
+        .dylib.display(),
+        .crate_dir.display()
+    )]
+    NativePluginNotBuilt {
+        plugin: String,
+        dylib: PathBuf,
+        crate_dir: PathBuf,
+    },
+    #[error("project Rust scripts require a build in {}: {reason}", .project_root.display())]
+    NativeScriptsNotBuilt {
+        project_root: PathBuf,
+        reason: String,
+    },
     #[error("{0}")]
     Backend(String),
 }

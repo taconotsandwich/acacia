@@ -1,6 +1,6 @@
 use crate::{
     session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession},
-    state::{ComponentArrayOp, EditorStateError, SerializedReferenceFieldValue},
+    state::{ComponentArrayOp, EditorStateError},
 };
 
 impl EditorSession {
@@ -151,17 +151,6 @@ impl EditorSession {
             Ok(()) => self.component_field_success(component, field),
             Err(err) => self.component_field_failure(err),
         }
-    }
-
-    pub(crate) fn component_reference_value(
-        &self,
-        node_id: &str,
-        component: &str,
-        field: &str,
-    ) -> Result<SerializedReferenceFieldValue, EditorStateError> {
-        self.workspace
-            .state
-            .component_reference_value(node_id, component, field)
     }
 
     fn component_field_success(&self, component: &str, field: &str) -> EditorCommandResult {

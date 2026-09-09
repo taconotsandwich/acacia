@@ -52,10 +52,11 @@ pub(super) fn step_compile_runtime(
     if ctx.target == TargetPlatform::Bare {
         return Err(CliError::BareHostPending);
     }
-    if let Some(plugin) = ctx.embedded_native_plugin.clone() {
+    if !ctx.host_plugins.is_empty() {
+        let plugins = ctx.host_plugins.clone();
         return super::embedded_host::compile_embedded_host_runtime(
             ctx,
-            &plugin,
+            &plugins,
             shader_library,
             node_capabilities,
         );

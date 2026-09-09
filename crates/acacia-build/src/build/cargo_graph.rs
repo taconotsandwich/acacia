@@ -6,26 +6,21 @@ use std::{
 };
 
 use acacia_project::manifest::BuildHostKind;
-use cargo_metadata::{DepKindInfo, DependencyKind, Metadata, Node, NodeDep, PackageId, Resolve};
+use cargo_metadata::{Metadata, PackageId, Resolve};
 
 use crate::platform::{GraphicsBackend, TargetPlatform};
 
 use super::{BuildContext, CliError};
 
-pub(super) struct PluginBuildInfo {
-    pub carries_rust_scripts: bool,
-    pub target_directory: PathBuf,
-}
-
-pub(super) fn plugin_build_info(
+pub(super) fn plugin_target_directory(
     crate_dir: &Path,
     package_name: &str,
     cargo_manifest: &toml::Value,
     target_triple: &str,
     server: bool,
-) -> Result<PluginBuildInfo, CliError> {
+) -> Result<PathBuf, CliError> {
     let mut command = plugin_metadata_command(crate_dir, cargo_manifest, target_triple, server);
-    plugin_build_info_from_command(crate_dir, package_name, &mut command)
+    plugin_target_directory_from_command(crate_dir, package_name, &mut command)
 }
 
 fn plugin_metadata_command(
@@ -45,26 +40,19 @@ fn plugin_metadata_command(
     command
 }
 
-fn plugin_build_info_from_command(
+fn plugin_target_directory_from_command(
     crate_dir: &Path,
     package_name: &str,
     command: &mut Command,
-) -> Result<PluginBuildInfo, CliError> {
+) -> Result<PathBuf, CliError> {
     let manifest_path = crate_dir.join("Cargo.toml");
     let metadata = run_cargo_metadata(
         command,
         &format!("native plugin '{package_name}' dependency graph"),
     )
     .map_err(|error| super::native_plugins::explain_engine_checkout(crate_dir, error))?;
-    let package_id = package_id(&metadata, &manifest_path, package_name)?;
-    Ok(PluginBuildInfo {
-        carries_rust_scripts: has_direct_normal_dependency(
-            &metadata,
-            &package_id,
-            "acacia-script-rs",
-        )?,
-        target_directory: metadata.target_directory.into_std_path_buf(),
-    })
+    package_id(&metadata, &manifest_path, package_name)?;
+    Ok(metadata.target_directory.into_std_path_buf())
 }
 
 pub(super) fn validate_generated_host_graph(
@@ -182,38 +170,6 @@ fn resolve(metadata: &Metadata) -> Result<&Resolve, CliError> {
         .resolve
         .as_ref()
         .ok_or_else(|| CliError::Other("cargo metadata returned no resolve graph".to_string()))
-}
-
-fn node<'a>(metadata: &'a Metadata, id: &PackageId) -> Result<&'a Node, CliError> {
-    resolve(metadata)?
-        .nodes
-        .iter()
-        .find(|node| node.id == *id)
-        .ok_or_else(|| CliError::Other(format!("cargo metadata resolve graph has no node '{id}'")))
-}
-
-fn has_direct_normal_dependency(
-    metadata: &Metadata,
-    package_id: &PackageId,
-    dependency_name: &str,
-) -> Result<bool, CliError> {
-    let package_names = metadata
-        .packages
-        .iter()
-        .map(|package| (package.id.clone(), package.name.as_ref()))
-        .collect::<HashMap<_, _>>();
-    Ok(node(metadata, package_id)?.deps.iter().any(|dependency| {
-        dependency_is_normal(dependency)
-            && package_names.get(&dependency.pkg).copied() == Some(dependency_name)
-    }))
-}
-
-fn dependency_is_normal(dependency: &NodeDep) -> bool {
-    dependency.dep_kinds.is_empty()
-        || dependency
-            .dep_kinds
-            .iter()
-            .any(|kind: &DepKindInfo| kind.kind == DependencyKind::Normal)
 }
 
 #[derive(Debug, Default, Eq, PartialEq)]

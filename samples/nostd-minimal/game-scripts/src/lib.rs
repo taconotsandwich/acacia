@@ -1,8 +1,7 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 use acacia_boot::AppExit;
-use acacia_dylib::export_lib;
-use acacia_script_rs::{export_scripts, script, ScriptCtx, Update};
+use acacia_script_rs::{script, ScriptCtx, Update};
 
 #[script(access(resource_read(AppExit)))]
 #[derive(Clone, Default)]
@@ -21,17 +20,4 @@ impl Update for Ticker {
                 .request_with_code(0);
         }
     }
-}
-
-export_scripts!();
-
-#[no_mangle]
-pub extern "C" fn game_scripts_version() -> u32 {
-    1
-}
-
-export_lib! {
-    name: "game-scripts",
-    version: "0.1.0",
-    exports: [game_scripts_version],
 }

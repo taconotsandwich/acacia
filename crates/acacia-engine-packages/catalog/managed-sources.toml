@@ -778,6 +778,8 @@ files = [
   "EditorAssets.cs",
   "EditorPlugin.cs",
   "EditorPluginBootstrap.cs",
+  "EditorPluginLoadContext.cs",
+  "EditorPluginStartupSession.cs",
   "ManagedEditorDeclarations.Validation.cs",
   "ManagedEditorDeclarations.cs",
   "ManagedEditorWindowHost.cs",

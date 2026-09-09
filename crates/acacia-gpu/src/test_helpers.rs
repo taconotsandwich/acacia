@@ -264,7 +264,6 @@ pub enum GpuProbeEvidence<'a> {
 static GPU: OnceLock<Result<AvailableGpu, GpuProbeFailure>> = OnceLock::new();
 static REPORTED: Once = Once::new();
 static EXIT_TEARDOWNS: Mutex<Vec<fn()>> = Mutex::new(Vec::new());
-static EXIT_HOOK: Once = Once::new();
 
 extern "C" {
     fn atexit(callback: extern "C" fn()) -> std::os::raw::c_int;
@@ -275,12 +274,12 @@ pub fn register_exit_teardown(teardown: fn()) {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .push(teardown);
-    EXIT_HOOK.call_once(|| {
-        // The driver has already loaded, so libc's LIFO order runs this before its atexit teardown.
-        unsafe {
-            let _ = atexit(run_exit_teardowns);
-        }
-    });
+    // Later devices can initialize backend globals with their own exit handlers.
+    // Register after each device so the newest hook drains all masters first;
+    // earlier hooks then find an empty registry.
+    unsafe {
+        let _ = atexit(run_exit_teardowns);
+    }
 }
 
 extern "C" fn run_exit_teardowns() {

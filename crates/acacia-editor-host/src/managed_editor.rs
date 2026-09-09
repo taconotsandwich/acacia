@@ -8,6 +8,11 @@ mod bootstrap;
 mod declarations;
 #[path = "managed_editor/paths.rs"]
 mod paths;
+#[path = "managed_editor/producer.rs"]
+mod producer;
+mod project;
+#[path = "managed_editor/rust_producer.rs"]
+mod rust_producer;
 
 pub use bootstrap::load_startup_declarations;
 pub use declarations::{
@@ -16,6 +21,10 @@ pub use declarations::{
     EditorWindowDeclaration, InspectorEditorDeclaration, ManagedEditorDeclarations,
     ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
 };
+
+pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
+pub use project::{apply_startup_inspector_editors, load_project_startup_declarations};
+pub use rust_producer::RustDeclarationProducer;
 
 use bootstrap::{resolve_callback, StartupShutdownFn, StartupStringFn};
 use paths::resolve_dotnet_dir;
@@ -74,12 +83,10 @@ pub enum ManagedEditorLoadError {
     InvalidBuffer,
     #[error("managed editor bootstrap returned non-UTF8 JSON: {0}")]
     Utf8(#[from] std::str::Utf8Error),
-    #[error("managed editor declaration JSON was invalid: {0}")]
-    Json(#[from] serde_json::Error),
-    #[error("managed editor declaration '{id}' has unsupported node dimension '{dimension}'")]
-    UnsupportedDimension { id: String, dimension: String },
-    #[error("managed editor window '{id}' has unsupported dock area '{area}'")]
-    UnsupportedDockArea { id: String, area: String },
+    #[error(transparent)]
+    Declaration(#[from] acacia_script_manifest::editor::DeclarationError),
+    #[error("project editor declarations could not be loaded: {0}")]
+    Project(String),
     #[error(transparent)]
     Scripting(#[from] acacia_script_cs::hosting::runtime::ScriptingError),
 }
@@ -111,6 +118,9 @@ pub fn close_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
 }
 
 pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
+    let _load = bootstrap::STARTUP_LOAD_GATE
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
     let runtime_config =
         required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;

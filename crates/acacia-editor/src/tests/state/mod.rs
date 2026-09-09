@@ -71,6 +71,8 @@ mod selection_transform;
 mod serialization;
 #[path = "settings.rs"]
 mod settings;
+#[path = "snapshot_handle.rs"]
+mod snapshot_handle;
 #[path = "transforms.rs"]
 mod transforms;
 

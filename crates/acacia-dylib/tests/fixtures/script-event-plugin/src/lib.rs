@@ -1,8 +1,8 @@
 //! Test fixture: a native plugin whose scripts read engine event streams.
 //!
-//! Same shape as the `script-plugin` fixture - it exports both the plugin
-//! manifest (`_acacia_manifest`) and the script payload (`_acacia_scripts`) - but
-//! its two scripts exist to exercise one thing: polling an engine event stream
+//! Same shape as the `script-plugin` fixture - it exports the plugin manifest
+//! (`_acacia_manifest`) and registers its scripts into the linked-in record
+//! slices - but its two scripts exist to exercise one thing: polling an event stream
 //! from inside a real plugin dylib, on both script arms.
 //!
 //! * `Watcher` is exclusive (no declared access) and runs in the world-exclusive
@@ -48,7 +48,7 @@ use acacia_physics3d::events::{
     CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D, TriggerEventKind3D,
 };
 use acacia_physics3d::Rigidbody3D;
-use acacia_script_rs::{export_scripts, script, ScriptCtx, Update};
+use acacia_script_rs::{script, ScriptCtx, Update};
 
 /// "Nothing observed": no valid entity index, kind code or `f32` bit pattern
 /// this fixture ever stores collides with it.
@@ -145,7 +145,7 @@ fn respond_to_contacts(cx: &mut ScriptCtx) -> (usize, usize) {
     let me = cx.entity();
     let mut hits = 0usize;
     let mut contacts = 0usize;
-    for event in cx.events::<CollisionEvent3D>() {
+    for event in cx.events::<CollisionEvent3D>().iter() {
         if event.entity_a != me && event.entity_b != me {
             continue;
         }
@@ -199,9 +199,6 @@ impl Update for Bumper {
         BUMPER_CONTACTS.fetch_add(contacts, Ordering::SeqCst);
     }
 }
-
-// Emit the `_acacia_scripts` script payload symbol for the host to probe.
-export_scripts!();
 
 /// FNV-1a over the layout facts the contact-reading scripts above reinterpret
 /// byte-for-byte across the plugin boundary.

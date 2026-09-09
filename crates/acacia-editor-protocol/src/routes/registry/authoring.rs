@@ -3,7 +3,7 @@ route_group! {
     pub static ROUTES;
     AUTHORING_NAVIGATION_BAKE => AuthoringNavigationBake {
         api: "Acacia.Editor.Authoring.Navigation.Bake",
-        kind: Query,
+        kind: CommandValue,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::AuthoringNavigationBake)),
         description: "Bake a navmesh from triangle geometry and return the resulting mesh's polygon/vertex counts and bounds. A CPU bake that needs no active play session; requires a runtime backend with navigation support.",
         arguments: [

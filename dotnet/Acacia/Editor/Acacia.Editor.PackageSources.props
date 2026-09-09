@@ -25,6 +25,8 @@
     <Compile Include="EditorAssets.cs" />
     <Compile Include="EditorPlugin.cs" />
     <Compile Include="EditorPluginBootstrap.cs" />
+    <Compile Include="EditorPluginLoadContext.cs" />
+    <Compile Include="EditorPluginStartupSession.cs" />
     <Compile Include="ManagedEditorDeclarations.Validation.cs" />
     <Compile Include="ManagedEditorDeclarations.cs" />
     <Compile Include="ManagedEditorWindowHost.cs" />

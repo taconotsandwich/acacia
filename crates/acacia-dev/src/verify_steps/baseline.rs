@@ -33,6 +33,7 @@ pub(crate) fn all_steps() -> Vec<Step> {
     steps.extend(dogfood_steps());
     steps.extend(net_impairment_steps());
     steps.extend(quality_steps());
+    steps.extend(soundness_steps());
     steps.extend(ui_linux_steps());
     steps.extend(ui_mac_steps());
     steps.extend(video_linux_steps());
@@ -85,6 +86,17 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             "source line cap check",
             "cargo",
             vec!["run", "-p", "acacia-dev", "--", "check", "line-cap"],
+        )
+        .no_cache()
+        .requiring_host(HostPlatform::UnixDesktop)
+        // Queues on cargo's artifact-directory lock behind concurrent steps;
+        // the check itself is seconds.
+        .with_timeout(Duration::from_secs(900)),
+        Step::command(
+            "fast.unsafe-budget",
+            "unsafe keyword budget check",
+            "cargo",
+            vec!["run", "-p", "acacia-dev", "--", "unsafe-budget"],
         )
         .no_cache()
         .requiring_host(HostPlatform::UnixDesktop)
@@ -164,6 +176,10 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(1_200)),
         dev_test_step(),
+        ecs_package_test_step(),
+        script_rs_package_test_step(false),
+        script_rs_package_test_step(true),
+        script_rs_doc_test_step(),
         import_fixture_worker_step(),
         import_format_contract_step(),
         libtest_step(
@@ -192,7 +208,12 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         // Queues on cargo's artifact-directory lock behind concurrent steps.
         .with_timeout(Duration::from_secs(900)),
         editor_package_test_step(),
+        play_child_fixture_step(),
+        editor_play_package_test_step(),
         editor_runtime_package_test_step(),
+        play_child_package_test_step(),
+        linked_project_play_step(),
+        editor_managed_declarations_step(),
         editor_host_package_test_step(),
         libtest_step(
             "fast.managed-source-tests",
@@ -301,6 +322,15 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+        .with_workspace_env("ACACIA_PLAY_CHILD_PATH", PLAY_CHILD_FIXTURE)
+        .requiring_workspace_executable(PLAY_CHILD_FIXTURE)
+        .with_workspace_env("ACACIA_EDITOR_DOTNET_DIR", EDITOR_DECLARATIONS_DOTNET_DIR)
+        .requiring_workspace_artifact(EDITOR_DECLARATIONS_ASSEMBLY)
+        .requiring_workspace_artifact(EDITOR_DECLARATIONS_ENGINE)
+        .requiring_workspace_artifact(EDITOR_DECLARATIONS_RUNTIME_CONFIG)
+        .using_exclusive_resource(StepResource::DotnetOutput)
+        .using_exclusive_resource(StepResource::Gpu)
+        .without_env("ACACIA_ENGINE_DIR")
         .with_env("RUST_TEST_THREADS", "1")
         // Viewport tests build their graphics from the adapter env, so the
         // step names the class the fleet provides; these tests measure real
@@ -311,22 +341,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         // both costs land on this one step.
         .with_timeout(Duration::from_secs(1_800)),
         editor_cli_test_step(),
-        libtest_step(
-            "fast.editor-mcp-tests",
-            "MCP protocol tests",
-            vec!["test", "-p", "acacia-editor-mcp"],
-            LibtestSelection::new(None, false, false).with_package_wide(true),
-            vec![LibtestSuite::new(
-                "acacia-editor-mcp",
-                CargoTestTarget::Bin("acacia-editor-mcp"))
-            ],
-        )
-        .requiring_host(HostPlatform::UnixDesktop)
-        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
-        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
-        // Covers queueing on cargo's artifact-directory lock while
-        // concurrent steps hold it; the protocol tests finish in seconds.
-        .with_timeout(Duration::from_secs(900)),
+        editor_mcp_package_test_step(),
         managed_native_ffi_step(),
         dotnet_engine_test_step(),
         dotnet_browser_network_test_step(),
@@ -436,8 +451,8 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("end_to_end"))
-            ],
+                CargoTestTarget::IntegrationTest("end_to_end"),
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -455,8 +470,8 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("collision_integration"))
-            ],
+                CargoTestTarget::IntegrationTest("collision_integration"),
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -474,7 +489,8 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("collision_invalidation"))],
+                CargoTestTarget::IntegrationTest("collision_invalidation"),
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -492,8 +508,8 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-tilemap",
-                CargoTestTarget::IntegrationTest("shader_parse"))
-            ],
+                CargoTestTarget::IntegrationTest("shader_parse"),
+            )],
         )
         .with_timeout(Duration::from_secs(180)),
     ]
@@ -525,8 +541,8 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-physics3d",
-                CargoTestTarget::IntegrationTest("ffi"))
-            ],
+                CargoTestTarget::IntegrationTest("ffi"),
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -553,8 +569,8 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-physics2d",
-                CargoTestTarget::IntegrationTest("ffi"))
-            ],
+                CargoTestTarget::IntegrationTest("ffi"),
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         physics_3d_rapier_test_step(),

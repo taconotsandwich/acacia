@@ -1,0 +1,49 @@
+[package]
+name = "acacia-play-child"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "acacia_play_child"
+path = "src/lib.rs"
+
+[[bin]]
+name = "acacia-play-child"
+path = "src/main.rs"
+# The binary is the served child the editor spawns, so it exists only in the
+# configuration that links a backend for it to serve.
+required-features = ["play-backend"]
+
+[features]
+default = ["play-backend"]
+# The play-mode service half: the `PlayModeBackend` trait, the protocol dispatch
+# and service loop over it, and the editor's live runtime backend behind them.
+# On by default, because the child the editor spawns serves play mode. An image
+# that only publishes what its scripts declare builds without it and links no
+# engine at all - the manifest half needs the registry, not a running world.
+play-backend = [
+    "dep:acacia-editor-play",
+    "dep:acacia-editor-runtime",
+    # The child is the image that loads a project's plugins, so it is the one
+    # that turns the editor runtime's in-process native play back on.
+    "acacia-editor-runtime/native-play",
+]
+
+[dependencies]
+acacia-editor-play = { path = "../acacia-editor-play", optional = true }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", optional = true }
+# The document the child publishes, named where the emission is checked.
+acacia-script-manifest = { path = "../acacia-script-manifest" }
+# The in-graph registry the child renders: `std` for the manifest renderers,
+# `plugin` for the record slices this image's own scripts register into. No
+# dylib is loaded here; the scripts are already linked in.
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+acacia-editor = { path = "../acacia-editor" }
+acacia-project = { path = "../acacia-project" }
+# Only the test doubles name the node-file types the trait passes by reference.
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+tempfile.workspace = true

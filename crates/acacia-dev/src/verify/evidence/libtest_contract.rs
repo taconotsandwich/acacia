@@ -214,7 +214,6 @@ impl LibtestSelection {
         }
     }
 
-    #[cfg(test)]
     pub(crate) const fn with_include_ignored(mut self, include_ignored: bool) -> Self {
         self.include_ignored = include_ignored;
         self

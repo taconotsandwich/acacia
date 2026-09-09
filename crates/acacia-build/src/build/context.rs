@@ -40,12 +40,18 @@ pub struct BuildContext {
     /// by `step_build_native_plugins`, keyed by manifest plugin name. Copied
     /// into `RuntimeManifest::native_plugins` by `step_write_runtime_manifest`.
     pub native_plugin_outputs: std::collections::HashMap<String, String>,
+    /// Output paths (data-dir-relative) of the canonical script manifest
+    /// documents the script-bearing dev/editor plugins published, keyed by
+    /// manifest plugin name. Written beside the plugin snapshot they describe by
+    /// `step_build_native_plugins`, so a consumer can read a plugin's scripts
+    /// without loading the plugin.
+    pub native_plugin_script_manifests: std::collections::HashMap<String, String>,
     /// Release plugin names embedded into the generated host cargo graph and
     /// registered with the scripting resolver under `@main`.
     pub embedded_native_plugins: Vec<String>,
     /// The one release native plugin compiled in the generated host graph.
     /// Dev/editor plugins are represented only by `native_plugin_outputs`.
-    pub(super) embedded_native_plugin: Option<super::embedded_host::EmbeddedNativePlugin>,
+    pub(super) host_plugins: Vec<super::embedded_host::EmbeddedNativePlugin>,
     /// Immutable authored-reference metadata produced by the selected native
     /// Rust-script plugins before node packing. Managed metadata is merged into
     /// a local copy at the pack boundary, so every language uses the same
@@ -195,8 +201,9 @@ impl BuildContext {
             package_dirs: Vec::new(),
             role,
             native_plugin_outputs: std::collections::HashMap::new(),
+            native_plugin_script_manifests: std::collections::HashMap::new(),
             embedded_native_plugins: Vec::new(),
-            embedded_native_plugin: None,
+            host_plugins: Vec::new(),
             script_reference_fields: acacia_scripting_core::ScriptReferenceFieldRegistry::new(),
             managed_mode_override: None,
         })

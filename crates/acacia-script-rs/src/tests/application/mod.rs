@@ -23,7 +23,6 @@ use crate::__private::{
     access_list, access_name, AccessList, AccessName, AuthoredFieldError, AuthoredScriptFields,
     DeserializeFields,
 };
-use crate::abi::ScriptRecord;
 use crate::access::resolve_script_access;
 use crate::attach::attach_pending_native_scripts;
 use crate::callbacks::{
@@ -33,6 +32,7 @@ use crate::ctx::ScriptCtx;
 use crate::lifecycle::states_mut;
 use crate::mask::Callback;
 use crate::parallel::install_declared_script_nodes;
+use crate::registry::records::ScriptRecord;
 use crate::registry::NativeScriptRegistry;
 use crate::runners::run_native_update;
 use crate::teardown::install_native_script_teardown_observer;
@@ -58,7 +58,7 @@ macro_rules! nofields {
 macro_rules! record_reading_position {
     ($ty:ty, $name:expr) => {{
         use crate::__private::*;
-        let slots: [crate::abi::OptCallbackThunk; 11] = [
+        let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).on_enable_slot(),
             (&Probe::<$ty>(::core::marker::PhantomData)).start_slot(),

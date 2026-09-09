@@ -17,6 +17,9 @@ mod complexity;
 mod copyleft;
 mod coverage;
 mod deny;
+#[cfg(test)]
+#[path = "tests/dependency_contract/mod.rs"]
+mod dependency_contract;
 mod engine_packages;
 mod external_texture;
 mod formal;
@@ -27,6 +30,7 @@ mod line_cap;
 mod machete;
 mod managed_artifacts;
 mod managed_contract;
+mod miri;
 mod mutants;
 mod nativeaot_link;
 mod nostd_host_probe;
@@ -39,6 +43,7 @@ mod tasks;
 mod test_artifacts;
 mod toolchain;
 mod ui_session;
+mod unsafe_budget;
 mod verify;
 mod warnings;
 
@@ -105,10 +110,12 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         ),
         "_inspect-one" => inspect::inspect_one(args),
         "managed-native-ffi" => managed_artifacts::stage_managed_native_ffi(args),
+        "miri" => miri::miri(args),
         "mutants" => mutants::mutants(args),
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
         "plan" => verify::plan(args),
         "serve-web" => serve_web::serve_web(args),
+        "unsafe-budget" => unsafe_budget::unsafe_budget(args),
         "help" | "-h" | "--help" => {
             print_help();
             Ok(())

@@ -143,6 +143,13 @@ impl BuildWork {
             set_is_building_surfaces(tick.window, tick.floating_windows, false);
             let mut hints = vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console];
             if let Some(project_dir) = built_project {
+                super::reload_editor_declarations_after_build(
+                    tick.window,
+                    tick.session,
+                    tick.managed_editor,
+                    tick.floating_windows,
+                    None,
+                );
                 for hint in refresh_native_scripts(tick, &project_dir) {
                     if !hints.contains(&hint) {
                         hints.push(hint);
@@ -167,7 +174,7 @@ impl BuildWork {
                         tick.window,
                         tick.session,
                         tick.floating_windows,
-                        error,
+                        error.to_string(),
                         "play",
                     );
                 }
@@ -200,14 +207,14 @@ impl BuildWork {
     }
 }
 
-/// Bring the inspector's Rust script list in line with the plugins that were just
-/// compiled, returning the refresh hints the reload asks for.
+/// Bring the inspector's Rust script list in line with what the project's plugins
+/// publish, returning the refresh hints the reload asks for.
 ///
-/// The manifest the editor reads is rewritten from the freshly built dylibs, which
-/// loads project code into the editor process - the same trust level as entering
-/// play, and the reason this is a host step rather than part of the job. A failure
-/// is reported and leaves the previous list in place; the build itself still
-/// succeeded.
+/// The manifest the editor reads is rewritten from the script manifests those
+/// plugins published, so no project code enters the editor process. Compiling the
+/// plugin crates does not publish one - that is the project build's step - so a
+/// plugin with no document yet leaves the previous list in place, as does a
+/// failure, which is reported. The build itself succeeded either way.
 fn refresh_native_scripts(tick: &BuildTick<'_>, project_dir: &Path) -> Vec<EditorRefreshHint> {
     if let Err(error) = acacia_editor_runtime::refresh_native_script_manifest(project_dir) {
         tick.session

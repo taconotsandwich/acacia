@@ -5,7 +5,7 @@ Feature: Native scripting boundaries
   @oracle:state-transition @independence:independently-derived
   @automation:automated @timestep:1/60 @randomness:none
   @environment:headless @adapter:runtime-play
-  @capability:native-ffi @capability:complete-descendant-containment
+  @capability:complete-descendant-containment
   Scenario: A real native script follows the reviewed self-destroy lifecycle
     Given one real native script whose second update despawns its entity
     When the fixture runs exactly 2 fixed frames through the runtime-play adapter
@@ -31,7 +31,6 @@ Feature: Native scripting boundaries
   @oracle:state-transition @independence:independently-derived
   @automation:automated @timestep:1/60 @randomness:none
   @environment:headless @adapter:runtime-play
-  @capability:native-ffi @capability:complete-descendant-containment
   Scenario: A typed native attachment failure retries on the next frame
     Given native attachment returns ColumnNotRegistered on its first attempt
     And the required column becomes registered before the next frame

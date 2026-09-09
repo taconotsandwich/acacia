@@ -1,10 +1,5 @@
 use super::*;
 
-fn script_fixture_lock() -> std::sync::MutexGuard<'static, ()> {
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
 /// Where the editor reads a project's Rust behaviours from.
 fn native_manifest_path(project: &Path) -> std::path::PathBuf {
     project.join("build/editor/debug/scripts-native/native_behavior_manifest.json")
@@ -123,7 +118,7 @@ fn assert_script_plugin_data_manifest(manifest: &serde_json::Value) {
     assert_eq!(data_type["catalogId"], "script_plugin.weaponstatsv2");
     assert_eq!(
         data_type["typeId"],
-        acacia_script_rs::ScriptTypeId::from_name("script_plugin::WeaponStatsV2").0
+        acacia_scripting_core::ScriptTypeId::from_name("script_plugin::WeaponStatsV2").0
     );
 
     let fields = data_type["fields"].as_array().unwrap();
@@ -145,51 +140,70 @@ fn assert_script_plugin_data_manifest(manifest: &serde_json::Value) {
     assert_eq!(fields[3]["defaultValue"], serde_json::json!([2, 5]));
 }
 
-/// Copy a built fixture plugin into `project` as a crate-shaped directory of its
-/// own.
-///
-/// A script-bearing dylib is retained for the life of the process once it is
-/// loaded, and the shared fixture staging directory is rewritten by every fixture
-/// build - overwriting a file that is still mapped corrupts the running image. A
-/// private copy is the seam that keeps the two apart.
-fn stage_private_plugin_copy(fixture_dir: &Path, project: &Path, name: &str) -> std::path::PathBuf {
-    let crate_dir = project.join("plugins").join(name);
-    let dylib = acacia_dylib::dylib_output_path(&crate_dir, name, "debug");
-    std::fs::create_dir_all(dylib.parent().expect("a staged dylib has a parent")).unwrap();
-    std::fs::copy(fixture_dir.join("Cargo.toml"), crate_dir.join("Cargo.toml"))
-        .expect("copy the fixture manifest");
-    std::fs::copy(
-        acacia_dylib::dylib_output_path(fixture_dir, name, "debug"),
-        &dylib,
+fn published_document(project: &Path, crate_dir: &Path) -> std::path::PathBuf {
+    use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
+    let project = project.canonicalize().unwrap();
+    let root = image_root(&project);
+    let image_dir = root.join("images/fixture");
+    std::fs::create_dir_all(&image_dir).unwrap();
+    let executable = image_dir.join("play-fixture");
+    std::fs::write(&executable, "metadata-only fixture").unwrap();
+    let manifest = image_dir.join("scripts.json");
+    let editor_declarations = image_dir.join("editor-declarations.json");
+    std::fs::write(&editor_declarations, "{}").unwrap();
+    let image = ProjectPlayImage {
+        executable,
+        editor_declarations,
+        manifest: manifest.clone(),
+        project_root: project,
+        script_crates: vec![crate_dir.canonicalize().unwrap()],
+    };
+    std::fs::write(
+        root.join("current.json"),
+        serde_json::to_vec(&image).unwrap(),
     )
-    .expect("copy the fixture dylib");
-    crate_dir
+    .unwrap();
+    manifest
 }
 
-fn fixture_counter(app: &App, symbol: &[u8]) -> usize {
-    let registry = app
-        .world
-        .get_resource::<acacia_app::app::DylibRegistry>()
-        .unwrap();
-    let counter =
-        unsafe { registry.symbol_value::<extern "C" fn() -> usize>("script_plugin", symbol) }
-            .unwrap()
-            .unwrap();
-    counter()
+/// Stage the fixture plugin as a crate of its own inside `project`, carrying the
+/// script manifest its own image published.
+///
+/// Cargo resolves the fixture's own source and dependencies. The script
+/// metadata comes from its publishing image.
+fn stage_published_plugin(project: &Path, name: &str) -> std::path::PathBuf {
+    let publisher = build_fixture_binary(name, "script-plugin-emit");
+    let crate_dir = project.join("plugins").join(name);
+    stage_fixture_manifest(name, &crate_dir);
+    let document = published_document(project, &crate_dir);
+    let output = std::process::Command::new(&publisher)
+        .arg(&document)
+        .output()
+        .unwrap_or_else(|error| panic!("running {}: {error}", publisher.display()));
+    assert!(
+        output.status.success(),
+        "{} exited with {}:\n{}",
+        publisher.display(),
+        output.status,
+        String::from_utf8_lossy(&output.stderr),
+    );
+    crate_dir
 }
 
 /// A project that declares a native plugin whose dev dylib has not been built
 /// must fail to enter play with a fatal, actionable error - and leave the editor
 /// with no active session (never crash it). This proves the manifest resolution
 /// and the editor-side surfacing of the native-play loader's hard error.
+#[cfg(feature = "native-play")]
 #[test]
 fn enter_with_unbuilt_native_plugin_fails_actionably() {
     let project = tempfile::tempdir().unwrap();
     let plugin_dir = project.path().join("plugins/ghost");
-    std::fs::create_dir_all(&plugin_dir).unwrap();
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
     std::fs::write(
         plugin_dir.join("Cargo.toml"),
-        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[lib]\ncrate-type = [\"cdylib\"]\n",
     )
     .unwrap();
     write_test_manifest(
@@ -215,15 +229,54 @@ fn enter_with_unbuilt_native_plugin_fails_actionably() {
     );
 }
 
+/// A build without `native-play` carries no plugin loader, so a project that
+/// declares native plugins is refused by name instead of played without them: a
+/// session that silently dropped the project's scripts looks exactly like a
+/// project whose scripts do nothing.
+#[cfg(not(feature = "native-play"))]
+#[test]
+fn enter_without_native_play_refuses_a_project_that_declares_plugins() {
+    let project = tempfile::tempdir().unwrap();
+    let plugin_dir = project.path().join("plugins/ghost");
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
+    std::fs::write(
+        plugin_dir.join("Cargo.toml"),
+        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[lib]\ncrate-type = [\"cdylib\"]\n",
+    )
+    .unwrap();
+    write_test_manifest(
+        project.path(),
+        &[],
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+    );
+
+    let mut backend = RuntimePlayBackend::new();
+    let err = backend
+        .enter(&falling_body_world(10.0), project.path())
+        .expect_err("a build without native-play must refuse a project with native plugins");
+    let message = err.to_string();
+    assert!(
+        message.contains("built without native-play") && message.contains("ghost"),
+        "the refusal must say why it refused and name the plugin: {message}"
+    );
+    assert!(
+        !backend.is_active(),
+        "a refused native-plugin load must not leave play active"
+    );
+}
+
 /// A plugin crate may rename its library with `[lib].name`, and cargo then emits
 /// `lib<library name>` rather than `lib<package name>`. Play mode must look for
 /// that artifact, or such a plugin can never enter play at all. The user-facing
 /// half of the message still names the package.
+#[cfg(feature = "native-play")]
 #[test]
 fn native_plugin_dylib_path_uses_library_name() {
     let project = tempfile::tempdir().unwrap();
     let plugin_dir = project.path().join("plugins/ghost");
-    std::fs::create_dir_all(&plugin_dir).unwrap();
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
     std::fs::write(
         plugin_dir.join("Cargo.toml"),
         "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\nname = \"phantom\"\ncrate-type = [\"cdylib\"]\n",
@@ -257,6 +310,7 @@ fn native_plugin_dylib_path_uses_library_name() {
 /// A project that declares a built native plugin loads it into the live play
 /// session (the plain fixture is script-less, so it stays in the registry), logs
 /// the load, and - after Stop - loads it again on replay into the fresh session.
+#[cfg(feature = "native-play")]
 #[test]
 fn enter_loads_built_native_plugin_and_replays() {
     let fixture_dir = build_dylib_fixture("test-plugin");
@@ -315,49 +369,6 @@ fn enter_loads_built_native_plugin_and_replays() {
     );
 }
 
-#[test]
-fn rust_script_plugin_attaches_and_ticks_in_editor_play() {
-    let _guard = script_fixture_lock();
-    let fixture_dir = build_dylib_fixture("script-plugin");
-    let dylib = acacia_dylib::dylib_output_path(&fixture_dir, "script-plugin", "debug");
-    let mut probe = App::new();
-    probe.load_dylib_plugin(&dylib).unwrap();
-    let registry = probe
-        .world
-        .get_resource::<acacia_app::app::DylibRegistry>()
-        .unwrap();
-    let reset = unsafe {
-        registry.symbol_value::<extern "C" fn()>("script_plugin", b"script_plugin_reset\0")
-    }
-    .unwrap()
-    .unwrap();
-    reset();
-
-    let project = tempfile::tempdir().unwrap();
-    write_test_manifest(
-        project.path(),
-        &[],
-        &format!(
-            "\n[native_plugins]\nscript = {{ path = {:?}, importers = false }}\n",
-            fixture_dir.to_str().unwrap()
-        ),
-    );
-    let mut world = authored_script_world();
-    world.nodes[0].scripts.clear();
-    world.nodes[0].scripts.insert(
-        "script_plugin::Ticker".to_owned(),
-        acacia_binary::Value::Table(acacia_binary::Table::new()),
-    );
-
-    let mut backend = RuntimePlayBackend::new();
-    backend.enter(&world, project.path()).unwrap();
-    backend.step(1).unwrap();
-    assert_eq!(fixture_counter(&probe, b"script_plugin_update_count\0"), 1);
-    assert_script_plugin_manifest(&read_native_manifest(project.path()));
-    assert_script_plugin_data_manifest(&read_native_data_manifest(project.path()));
-    backend.exit().unwrap();
-}
-
 /// A project with no native plugins must end up with no native manifests:
 /// leftovers would keep offering scripts and data schemas nothing can load.
 #[test]
@@ -393,12 +404,7 @@ fn refreshing_without_native_plugins_removes_stale_manifests() {
 fn refreshing_an_unbuilt_plugin_keeps_the_manifest_on_disk() {
     let project = tempfile::tempdir().unwrap();
     let plugin_dir = project.path().join("plugins/ghost");
-    std::fs::create_dir_all(&plugin_dir).unwrap();
-    std::fs::write(
-        plugin_dir.join("Cargo.toml"),
-        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
-    )
-    .unwrap();
+    write_unbuilt_script_plugin(&plugin_dir);
     write_test_manifest(
         project.path(),
         &[],
@@ -442,14 +448,13 @@ fn refreshing_reports_an_unresolvable_project() {
 }
 
 /// The refresh is what puts a project's Rust scripts in the editor's attach list
-/// before any play session: it loads the built dylibs and writes the same
-/// manifest, at the same path, that entering play writes.
+/// before any play session: it reads the script manifest each plugin published
+/// and writes the same manifest, at the same path, that entering play writes -
+/// with the plugin's own code nowhere near this process.
 #[test]
 fn refreshing_writes_the_manifest_from_a_built_plugin() {
-    let _guard = script_fixture_lock();
-    let fixture_dir = build_dylib_fixture("script-plugin");
     let project = tempfile::tempdir().unwrap();
-    let plugin_dir = stage_private_plugin_copy(&fixture_dir, project.path(), "script-plugin");
+    let plugin_dir = stage_published_plugin(project.path(), "script-plugin");
     write_test_manifest(
         project.path(),
         &[],
@@ -468,6 +473,47 @@ fn refreshing_writes_the_manifest_from_a_built_plugin() {
     assert_script_plugin_data_manifest(&read_native_data_manifest(project.path()));
 }
 
+/// A document written to a schema this editor does not read, and a document that
+/// is not one at all, are both hard failures that name the plugin - and neither
+/// may disturb the manifest the editor already had. Silently keeping a stale
+/// reading, or wiping the attach list because one file went bad, are the two
+/// ways this could mislead someone.
+#[test]
+fn refreshing_reports_an_unreadable_script_manifest() {
+    let project = tempfile::tempdir().unwrap();
+    let plugin_dir = project.path().join("plugins/ghost");
+    write_unbuilt_script_plugin(&plugin_dir);
+    write_test_manifest(
+        project.path(),
+        &[],
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+    );
+    let previous = r#"{"schemaVersion":1,"behaviors":[]}"#;
+    let manifest_path = write_stale_manifest(project.path(), previous);
+    let document = published_document(project.path(), &plugin_dir);
+    std::fs::create_dir_all(document.parent().unwrap()).unwrap();
+
+    for (case, contents) in [
+        (
+            "stale",
+            r#"{"schema":2,"abi_revision":1,"scripts":[],"data":[]}"#,
+        ),
+        ("malformed", "{ not a manifest"),
+    ] {
+        std::fs::write(&document, contents).unwrap();
+
+        let error = refresh_native_script_manifest(project.path())
+            .expect_err("a stale or malformed script manifest must fail the refresh");
+
+        assert!(
+            error.contains("script metadata"),
+            "the {case} document's error must identify invalid script metadata: {error}"
+        );
+        assert_eq!(std::fs::read_to_string(&manifest_path).unwrap(), previous);
+    }
+}
+
+#[cfg(feature = "native-play")]
 #[test]
 fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     const DATA_NAME: &str = "data_only::WeaponStatsV2";
@@ -476,74 +522,43 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     const TEXTURES_FIELD: &str = "textures";
     const ASSET_TYPE: &str = "acacia.image.texture";
 
-    unsafe extern "C" fn construct(dst: *mut core::ffi::c_void) {
-        dst.cast::<u32>().write(7);
-    }
-
-    unsafe extern "C" fn drop_in_place(_: *mut core::ffi::c_void) {}
-
-    unsafe extern "C" fn deserialize(
-        _: *mut core::ffi::c_void,
-        _: *const u8,
-        _: usize,
-    ) -> acacia_script_rs::DeserializeStatus {
-        acacia_script_rs::DeserializeStatus::OK
-    }
-
-    let fields = [
+    static FIELDS: [acacia_script_rs::FieldMeta; 3] = [
         acacia_script_rs::FieldMeta {
-            name_ptr: DAMAGE_FIELD.as_ptr(),
-            name_len: DAMAGE_FIELD.len(),
-            asset_type_ptr: std::ptr::null(),
-            asset_type_len: 0,
-            kind: acacia_script_rs::FieldKind::U32 as u32,
-            flags: 0,
+            name: DAMAGE_FIELD,
+            asset_type: None,
+            kind: acacia_script_rs::FieldKind::U32,
+            list: false,
         },
         acacia_script_rs::FieldMeta {
-            name_ptr: ICON_FIELD.as_ptr(),
-            name_len: ICON_FIELD.len(),
-            asset_type_ptr: ASSET_TYPE.as_ptr(),
-            asset_type_len: ASSET_TYPE.len(),
-            kind: acacia_script_rs::FieldKind::AssetRef as u32,
-            flags: 0,
+            name: ICON_FIELD,
+            asset_type: Some(ASSET_TYPE),
+            kind: acacia_script_rs::FieldKind::AssetRef,
+            list: false,
         },
         acacia_script_rs::FieldMeta {
-            name_ptr: TEXTURES_FIELD.as_ptr(),
-            name_len: TEXTURES_FIELD.len(),
-            asset_type_ptr: ASSET_TYPE.as_ptr(),
-            asset_type_len: ASSET_TYPE.len(),
-            kind: acacia_script_rs::FieldKind::AssetRef as u32,
-            flags: acacia_script_rs::FIELD_FLAG_LIST,
+            name: TEXTURES_FIELD,
+            asset_type: Some(ASSET_TYPE),
+            kind: acacia_script_rs::FieldKind::AssetRef,
+            list: true,
         },
     ];
-    let defaults = acacia_scripting_core::encode_fields(&[(
+    // A record borrows its defaults for as long as the plugin image lives; the
+    // derive leaks them for that reason, and so does this fixture.
+    let defaults: &'static [u8] = Vec::leak(acacia_scripting_core::encode_fields(&[(
         DAMAGE_FIELD.to_owned(),
         acacia_scripting_core::AuthoredValue::Integer(7),
-    )]);
+    )]));
     let records = [acacia_script_rs::DataRecord {
-        name_ptr: DATA_NAME.as_ptr(),
-        name_len: DATA_NAME.len(),
+        name: DATA_NAME,
         size: std::mem::size_of::<u32>(),
         align: std::mem::align_of::<u32>(),
-        construct,
-        drop_in_place,
-        deserialize,
-        fields: fields.as_ptr(),
-        field_count: fields.len(),
-        field_defaults: defaults.as_ptr(),
-        field_defaults_len: defaults.len(),
+        construct: acacia_script_rs::__private::construct_thunk::<u32>,
+        deserialize: acacia_script_rs::__private::deserialize_thunk::<u32>,
+        fields: &FIELDS,
+        field_defaults: defaults,
     }];
-    let manifest = acacia_script_rs::ScriptManifest {
-        abi_revision: acacia_script_rs::SCRIPT_ABI_REVISION,
-        record_count: 0,
-        records: std::ptr::null(),
-        data_record_count: records.len(),
-        data_records: records.as_ptr(),
-    };
     let mut data = acacia_script_rs::NativeDataRegistry::new();
-    // SAFETY: every record span remains live for registration and the thunks
-    // describe u32 storage exactly.
-    unsafe { data.register_manifest(&manifest) }.unwrap();
+    data.register_records(&records).unwrap();
 
     let project = tempfile::tempdir().unwrap();
     let scripts_dir = project.path().join("build/editor/debug/scripts-native");
@@ -571,4 +586,19 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
         !native_manifest_path(project.path()).exists(),
         "a data-only registry must not publish a behavior manifest"
     );
+}
+
+fn write_unbuilt_script_plugin(plugin_dir: &std::path::Path) {
+    let name = plugin_dir.file_name().unwrap().to_str().unwrap();
+    let scripts = plugin_dir.join("script-api");
+    std::fs::create_dir_all(scripts.join("src")).unwrap();
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(scripts.join("src/lib.rs"), "").unwrap();
+    std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
+    std::fs::write(
+        scripts.join("Cargo.toml"),
+        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    std::fs::write(plugin_dir.join("Cargo.toml"), format!("[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = {{ path = \"script-api\" }}\n")).unwrap();
 }

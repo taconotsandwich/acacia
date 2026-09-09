@@ -11,6 +11,15 @@ pub mod managed_editor;
 pub mod project_window;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
+    any(test, feature = "route-samples")
+))]
+pub mod route_samples;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod session_thread;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod snapshot_queries;
+#[cfg(all(
+    feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"
 ))]
 pub mod viewport;

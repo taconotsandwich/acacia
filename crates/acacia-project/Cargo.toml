@@ -5,12 +5,14 @@ edition = "2021"
 publish = false
 
 [dependencies]
+cargo_metadata.workspace = true
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-fs = { path = "../acacia-fs" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-core = { path = "../acacia-core" }
 acacia-paths = { path = "../acacia-paths" }
+acacia-script-manifest = { path = "../acacia-script-manifest" }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true

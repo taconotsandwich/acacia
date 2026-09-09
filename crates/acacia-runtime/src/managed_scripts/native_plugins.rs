@@ -29,13 +29,6 @@ pub(crate) fn load_native_plugins(
         match app.load_dylib_plugin(&path) {
             Ok(loaded) => {
                 tracing::info!("loaded native plugin '{loaded}' from {}", path.display());
-                #[cfg(feature = "scripting-rs")]
-                if crate::NativeScriptHost::plugin_bears_scripts(app, &loaded) {
-                    tracing::info!(
-                        "native plugin '{loaded}' carries Rust scripts; hot-reload disabled for it"
-                    );
-                    continue;
-                }
                 #[cfg(feature = "hot-reload")]
                 if let Err(error) = watcher.watch(&loaded, &path) {
                     let mut message = format!("failed to watch native plugin '{loaded}': {error}");

@@ -1,0 +1,259 @@
+//! Record walking: the authored-field, defaults and layout-claim readers over
+//! one record's metadata.
+
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use acacia_core::__private::collections::{HashMap, HashSet};
+
+use acacia_scripting_core::authored_fields::AuthoredScriptFields;
+use acacia_scripting_core::field_tlv::decode_fields;
+
+use crate::access::AccessAxis;
+use crate::registry::records::{FieldKind, FieldMeta, ScriptRecord, CLAIM_AXIS_COUNT};
+use crate::registry::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo};
+
+use super::decode::check_default_value;
+
+/// Decode one record's authored fields and defaults into their owned host-side
+/// representation. Shared by script and data records; callback, access and
+/// layout-claim validation remains on the script-only path in
+/// [`super::entry::build_entry`].
+pub(in crate::registry) fn decode_record_fields(
+    fields: &[FieldMeta],
+    field_defaults: &[u8],
+    owner_kind: &str,
+    owner_name: &str,
+) -> Result<Vec<ScriptFieldInfo>, RegistryError> {
+    let mut decoded = read_field_metas(fields, owner_kind, owner_name)?;
+    read_field_defaults(field_defaults, owner_kind, owner_name, &mut decoded)?;
+    Ok(decoded)
+}
+
+/// Read a record's authored-field metadata into owned [`ScriptFieldInfo`]s.
+///
+/// The kind and arity arrive typed, so what is left to check is what the type
+/// system cannot say: that a key is non-empty, unreserved and declared once,
+/// and that an asset-type name is present exactly for an
+/// [`AssetRef`](FieldKind::AssetRef) and lexically usable as a catalog key.
+fn read_field_metas(
+    fields: &[FieldMeta],
+    owner_kind: &str,
+    owner_name: &str,
+) -> Result<Vec<ScriptFieldInfo>, RegistryError> {
+    let mut out = Vec::with_capacity(fields.len());
+    let mut names = HashSet::with_capacity(fields.len());
+    for meta in fields {
+        let name = meta.name;
+        if name.is_empty() {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!("{owner_kind} `{owner_name}` has an empty authored field name"),
+            });
+        }
+        if name == "__acacia" {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "{owner_kind} `{owner_name}` field `{name}` uses the reserved {owner_kind} \
+                     metadata name"
+                ),
+            });
+        }
+        if !names.insert(name) {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "{owner_kind} `{owner_name}` declares authored field `{name}` more than once"
+                ),
+            });
+        }
+        let asset_type = read_asset_type(meta, owner_kind, owner_name)?;
+        out.push(ScriptFieldInfo {
+            name: name.to_owned(),
+            kind: meta.kind,
+            asset_type,
+            list: meta.list,
+            default: None,
+        });
+    }
+    Ok(out)
+}
+
+/// Validate one field's asset-type name: present exactly for an
+/// [`AssetRef`](FieldKind::AssetRef), and lexically a usable catalog key.
+fn read_asset_type(
+    meta: &FieldMeta,
+    owner_kind: &str,
+    owner_name: &str,
+) -> Result<Option<String>, RegistryError> {
+    let name = meta.name;
+    if meta.kind != FieldKind::AssetRef {
+        return match meta.asset_type {
+            None => Ok(None),
+            Some(_) => Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "{owner_kind} `{owner_name}` field `{name}` has kind {:?} but carries an \
+                     asset type",
+                    meta.kind
+                ),
+            }),
+        };
+    }
+    let asset_type = meta
+        .asset_type
+        .ok_or_else(|| RegistryError::MalformedManifest {
+            reason: format!(
+                "{owner_kind} `{owner_name}` field `{name}` is AssetRef but names no asset type"
+            ),
+        })?;
+    if asset_type.is_empty() {
+        return Err(RegistryError::MalformedManifest {
+            reason: format!("{owner_kind} `{owner_name}` field `{name}` has an empty asset type"),
+        });
+    }
+    // These are exactly DescriptorKey::new's lexical rules. Enforcing them at
+    // registration leaves manifest publication infallible.
+    if !asset_type.is_ascii() {
+        return Err(RegistryError::MalformedManifest {
+            reason: format!(
+                "{owner_kind} `{owner_name}` field `{name}` asset type `{asset_type}` is not ASCII"
+            ),
+        });
+    }
+    if asset_type.trim_ascii() != asset_type {
+        return Err(RegistryError::MalformedManifest {
+            reason: format!(
+                "{owner_kind} `{owner_name}` field `{name}` asset type `{asset_type}` has leading \
+                 or trailing ASCII whitespace"
+            ),
+        });
+    }
+    if asset_type.chars().any(char::is_control) {
+        return Err(RegistryError::MalformedManifest {
+            reason: format!(
+                "{owner_kind} `{owner_name}` field `{name}` asset type contains a control character"
+            ),
+        });
+    }
+    Ok(Some(asset_type.to_owned()))
+}
+
+/// Read a record's layout claims into owned [`DeclaredLayoutClaim`]s.
+///
+/// Each claim must name a known axis, its name must appear in that axis's
+/// declared access list (a claim on an undeclared name is meaningless), and no
+/// `(axis, name)` pair may repeat. `declared` is the record's five access
+/// lists indexed by the wire `CLAIM_AXIS_*` value.
+pub(super) fn read_layout_claims(
+    record: &ScriptRecord,
+    script: &str,
+    declared: [&[String]; CLAIM_AXIS_COUNT],
+) -> Result<Vec<DeclaredLayoutClaim>, RegistryError> {
+    let claims = record.layout_claims;
+    let mut out = Vec::with_capacity(claims.len());
+    let mut seen = HashSet::with_capacity(claims.len());
+    for claim in claims {
+        let name = claim.name;
+        if name.is_empty() {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!("script `{script}` has an empty layout-claim name"),
+            });
+        }
+        let axis = AccessAxis::from_claim_axis(claim.axis).ok_or_else(|| {
+            RegistryError::MalformedManifest {
+                reason: format!(
+                    "script `{script}` layout claim on `{name}` has unknown axis {}",
+                    claim.axis
+                ),
+            }
+        })?;
+        if !declared[claim.axis].iter().any(|n| n == name) {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "script `{script}` claims a layout for `{name}` on the `{}` axis but does \
+                     not declare `{}` access to it",
+                    axis.label(),
+                    axis.label()
+                ),
+            });
+        }
+        if !seen.insert((claim.axis, name)) {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "script `{script}` claims a layout for `{name}` on the `{}` axis more than \
+                     once",
+                    axis.label()
+                ),
+            });
+        }
+        out.push(DeclaredLayoutClaim {
+            name: name.to_owned(),
+            axis,
+            size: claim.size,
+            align: claim.align,
+        });
+    }
+    Ok(out)
+}
+
+/// Decode a record's field-defaults blob and attach each value to its declared
+/// field's [`ScriptFieldInfo::default`].
+///
+/// The blob's keys must each match a declared `#[field]` name (no unknowns, no
+/// duplicates), and every value must pass the same typed reader the attach
+/// path applies - a default the field could not deserialize is a malformed
+/// manifest, caught at registration instead of first attach.
+fn read_field_defaults(
+    field_defaults: &[u8],
+    owner_kind: &str,
+    owner_name: &str,
+    fields: &mut [ScriptFieldInfo],
+) -> Result<(), RegistryError> {
+    if field_defaults.is_empty() {
+        return Ok(());
+    }
+    let entries = decode_fields(field_defaults).map_err(|e| RegistryError::MalformedManifest {
+        reason: format!(
+            "{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"
+        ),
+    })?;
+    let mut keys = HashSet::with_capacity(entries.len());
+    for (key, _) in &entries {
+        if !keys.insert(key.clone()) {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "{owner_kind} `{owner_name}` field-defaults blob repeats the key `{key}`"
+                ),
+            });
+        }
+        if !fields.iter().any(|f| &f.name == key) {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "{owner_kind} `{owner_name}` field-defaults blob carries unknown key `{key}`: no \
+                     `#[field]` of that name is declared"
+                ),
+            });
+        }
+    }
+    let table = AuthoredScriptFields::parse(field_defaults).map_err(|e| {
+        RegistryError::MalformedManifest {
+            reason: format!(
+                "{owner_kind} `{owner_name}` field-defaults blob is not a valid payload: {e}"
+            ),
+        }
+    })?;
+    let mut defaults: HashMap<String, _> = entries.into_iter().collect();
+    for field in fields.iter_mut() {
+        let Some(value) = defaults.remove(&field.name) else {
+            continue;
+        };
+        check_default_value(&table, field).map_err(|e| RegistryError::MalformedManifest {
+            reason: format!(
+                "{owner_kind} `{owner_name}` default for field `{}` does not fit its declared kind: {e}",
+                field.name
+            ),
+        })?;
+        field.default = Some(value);
+    }
+    Ok(())
+}

@@ -96,7 +96,7 @@ mod package_manifest_refresh;
 mod paths;
 #[path = "project/script_freshness.rs"]
 mod script_freshness;
-#[path = "project/scripts.rs"]
+#[path = "project/scripts/mod.rs"]
 mod scripts;
 #[path = "project/settings.rs"]
 mod settings;
@@ -199,7 +199,7 @@ use paths::apply_asset_file_moves;
 use paths::resolve_asset_source_file;
 pub(crate) use paths::write_project_file_atomically;
 use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
-pub use script_freshness::{script_build_state, ScriptBuildState};
+pub use script_freshness::{built_script_assembly, script_build_state, ScriptBuildState};
 pub(crate) use scripts::load_native_script_behaviors;
 #[cfg(test)]
 use scripts::project_script_namespace;

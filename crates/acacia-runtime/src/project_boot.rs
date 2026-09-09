@@ -126,11 +126,10 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
     }
     #[cfg(feature = "native-plugin-embedded")]
     register_embedded_native_plugins(app, &config.embedded_native_plugins);
-    #[cfg(all(
-        feature = "scripting-rs",
-        any(feature = "native-plugin-dylib", feature = "native-plugin-embedded")
-    ))]
-    if let Err(err) = crate::NativeScriptHost::wire(app, &config.embedded_native_plugins) {
+    // Rust scripts are compiled into this binary, so wiring no longer depends on
+    // a native-plugin vehicle being selected.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
+    if let Err(err) = crate::NativeScriptHost::wire(app) {
         StartupFailure::record(app, format!("failed to wire native Rust scripts: {err}"));
         return;
     }
@@ -215,9 +214,9 @@ fn validate_native_plugin_product(config: &RuntimeConfig) -> Result<(), String> 
                 "embedded runtime product cannot boot native plugin dylib metadata".to_string(),
             );
         }
-        if config.embedded_native_plugins.len() != 1 {
+        if config.embedded_native_plugins.is_empty() {
             return Err(format!(
-                "embedded runtime product requires exactly one native plugin, found {}",
+                "embedded runtime product requires at least one native plugin, found {}",
                 config.embedded_native_plugins.len()
             ));
         }

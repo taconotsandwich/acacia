@@ -260,10 +260,7 @@ fn collect_rust_sources(directory: &std::path::Path, output: &mut Vec<std::path:
     }
 }
 
-fn source_contains_gpu_probe_test(
-    path: &std::path::Path,
-    companions: &RedirectCompanions,
-) -> bool {
+fn source_contains_gpu_probe_test(path: &std::path::Path, companions: &RedirectCompanions) -> bool {
     let functions = gpu_probe_functions(path);
     let probes = probe_names_across_redirect(path, &functions, companions);
     functions.iter().any(|function| {
@@ -273,10 +270,8 @@ fn source_contains_gpu_probe_test(
     })
 }
 
-type RedirectCompanions = std::collections::BTreeMap<
-    std::path::PathBuf,
-    std::collections::BTreeSet<std::path::PathBuf>,
->;
+type RedirectCompanions =
+    std::collections::BTreeMap<std::path::PathBuf, std::collections::BTreeSet<std::path::PathBuf>>;
 
 // A `#[cfg(test)] #[path = "..."] mod tests;` redirect splits what used to be one file in two:
 // the `#[cfg(test)]` probe helpers stay beside the engine code while the tests move under

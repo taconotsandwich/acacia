@@ -1,0 +1,92 @@
+using System.Reflection;
+using Acacia.Editor.Authoring;
+using Acacia.Engine;
+
+namespace Acacia.Editor;
+
+public static partial class EditorPluginBootstrap
+{
+    internal sealed class EditorPluginStartupSession : IDisposable
+    {
+        private IEditorBridge? bridge = new EditorHostBridge(
+            new NativeEditorHost(new BootstrapTransport()));
+        private readonly EditorPluginContext context = new();
+        private readonly List<EditorPlugin> plugins = new();
+        private EditorPluginLoadContext? loadContext;
+
+        private EditorPluginStartupSession(IReadOnlyList<string> pluginPaths)
+        {
+            loadContext = new EditorPluginLoadContext(pluginPaths);
+        }
+
+        public EditorStartupDeclarations Declarations { get; private set; } = null!;
+
+        public static EditorPluginStartupSession Create(IReadOnlyList<string> pluginPaths)
+        {
+            var session = new EditorPluginStartupSession(pluginPaths);
+            try
+            {
+                session.Invoke(() =>
+                {
+                    BuiltinEditorDeclarations.RegisterDefaults();
+                    var assemblies = new List<Assembly> { typeof(EditorPlugin).Assembly };
+                    assemblies.AddRange(pluginPaths.Select(session.loadContext!.LoadPlugin));
+                    foreach (var pluginType in DiscoverPluginTypes(assemblies.Distinct().ToArray()))
+                    {
+                        var plugin = CreatePlugin(pluginType);
+                        session.plugins.Add(plugin);
+                        plugin.OnEnable(session.context);
+                    }
+
+                    session.Declarations = CreateDeclarations(assemblies);
+                });
+                return session;
+            }
+            catch
+            {
+                session.Dispose();
+                throw;
+            }
+        }
+
+        internal void Invoke(Action callback)
+        {
+            ObjectDisposedException.ThrowIf(bridge is null, this);
+            using var scope = EditorApi.InstallBridge(bridge);
+            using var pluginScope = ScriptRuntime.EnterEditorPluginContext();
+            callback();
+        }
+
+        public void Dispose()
+        {
+            if (bridge is null)
+            {
+                return;
+            }
+
+            using var scope = EditorApi.InstallBridge(bridge);
+            using var pluginScope = ScriptRuntime.EnterEditorPluginContext();
+            bridge = null;
+            try
+            {
+                for (var i = plugins.Count - 1; i >= 0; i--)
+                {
+                    try
+                    {
+                        plugins[i].OnDisable(context);
+                    }
+                    catch (Exception error)
+                    {
+                        Console.Error.WriteLine("Acacia editor plugin shutdown failed: " + error);
+                    }
+                }
+            }
+            finally
+            {
+                plugins.Clear();
+                loadContext?.Unload();
+                loadContext = null;
+            }
+        }
+    }
+}

@@ -317,5 +317,29 @@ fn inactive_failed_play_state_does_not_block_project_replacement() {
     assert!(session
         .enter_play_mode()
         .unwrap_err()
+        .to_string()
         .contains("replacement enter failed"));
+}
+
+#[test]
+fn session_snapshot_publishes_through_the_shared_handle() {
+    let session = EditorSession::default();
+    let handle = session.snapshot_handle();
+    let seeded = handle.read();
+
+    let snapshot = session.snapshot();
+
+    let published = handle.read();
+    assert!(
+        published.version > seeded.version,
+        "building a snapshot must publish it through the handle"
+    );
+    assert_eq!(
+        *published.snapshot, snapshot,
+        "the published snapshot must equal the value snapshot() returns"
+    );
+    assert!(std::sync::Arc::ptr_eq(
+        &session.publish_snapshot(),
+        &handle.read().snapshot
+    ));
 }

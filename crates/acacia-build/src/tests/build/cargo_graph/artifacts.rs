@@ -65,13 +65,12 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
             toml::from_str(&std::fs::read_to_string(plugin.join("Cargo.toml")).unwrap()).unwrap();
         let mut metadata_command = plugin_metadata_command(&plugin, &manifest, triple, false);
         configure(&mut metadata_command);
-        let info = plugin_build_info_from_command(&plugin, "artifact-probe", &mut metadata_command)
-            .unwrap();
-        assert!(!info.carries_rust_scripts);
-        assert_eq!(info.target_directory, expected, "layout {layout}");
+        let target_directory =
+            plugin_target_directory_from_command(&plugin, "artifact-probe", &mut metadata_command)
+                .unwrap();
+        assert_eq!(target_directory, expected, "layout {layout}");
 
-        let _lock =
-            acquire_native_plugin_build_lock(&info.target_directory, triple, "debug").unwrap();
+        let _lock = acquire_native_plugin_build_lock(&target_directory, triple, "debug").unwrap();
         assert!(expected
             .join(format!(".acacia-native-plugin-{triple}-debug.lock"))
             .is_file());
@@ -87,7 +86,7 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
             String::from_utf8_lossy(&result.stderr)
         );
         let artifact = native_plugin_dylib_output_path(
-            &info.target_directory,
+            &target_directory,
             "artifact-probe",
             host,
             triple,

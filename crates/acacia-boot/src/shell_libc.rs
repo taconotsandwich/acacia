@@ -8,7 +8,7 @@ use core::panic::PanicInfo;
 use core::ptr;
 use core::time::Duration;
 
-use crate::{run_headless_once, run_ticks, ScriptManifest, TickStatus};
+use crate::{run_headless_once, run_ticks, TickStatus};
 
 const DEFAULT_DELTA_NS: u64 = 16_666_667;
 const MESSAGE_CAPACITY: usize = 512;
@@ -275,13 +275,11 @@ pub fn run(argc: c_int, argv: *const *const c_char) -> c_int {
         write_stderr(b"acacia-boot: content.image could not be read\n");
         return EX_NOINPUT;
     };
-    let manifest = scripts_manifest();
 
     let result = match args.ticks {
-        None => run_headless_once(&image, manifest, args.seed),
+        None => run_headless_once(&image, args.seed),
         Some(ticks) => run_ticks(
             &image,
-            manifest,
             args.seed,
             ticks as usize,
             Duration::from_nanos(args.delta_ns),
@@ -463,29 +461,4 @@ fn last_error_was_interrupted() -> bool {
 fn last_error_was_interrupted() -> bool {
     // SAFETY: libc exposes this thread's errno pointer.
     unsafe { *libc::__error() == libc::EINTR }
-}
-
-fn scripts_manifest() -> &'static ScriptManifest {
-    // SAFETY: the generated host provides this getter for the process lifetime.
-    let manifest = unsafe { host_symbols::acacia_host_scripts_manifest() };
-    if manifest.is_null() {
-        &ScriptManifest::EMPTY
-    } else {
-        // SAFETY: a non-null getter result points to an immutable static manifest.
-        unsafe { &*manifest }
-    }
-}
-
-mod host_symbols {
-    use crate::ScriptManifest;
-
-    extern "C" {
-        pub(super) fn acacia_host_scripts_manifest() -> *const ScriptManifest;
-    }
-}
-
-#[cfg(all(test, not(feature = "bare")))]
-#[no_mangle]
-extern "C" fn acacia_host_scripts_manifest() -> *const ScriptManifest {
-    &ScriptManifest::EMPTY
 }

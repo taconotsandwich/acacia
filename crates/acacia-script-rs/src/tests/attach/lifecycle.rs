@@ -68,7 +68,7 @@ fn native_attach_initializes_fields_consumes_name_and_fires_awake_then_on_enable
 
     // The authored fields landed; the transient member kept its Default.
     // SAFETY: `cid` is Sensor's column and `entity` carries it.
-    let sensor = unsafe { script::<Sensor>(&world, entity, cid) };
+    let sensor = { script::<Sensor>(&world, entity, cid) };
     assert_eq!(sensor.speed, 7.5);
     assert_eq!(sensor.tag, "hi");
     assert_eq!(sensor.boot, 0, "a non-#[field] member stays Default");
@@ -279,7 +279,7 @@ fn multiple_scripts_across_multiple_entities_all_attach() {
     assert!(report.failures.is_empty());
 
     // SAFETY: each `cid` is the named script's column and each entity carries it.
-    unsafe {
+    {
         assert_eq!(script::<Counter>(&world, e0, counter_cid).n, 10);
         assert_eq!(script::<Label>(&world, e0, label_cid).text, "zero");
         assert_eq!(script::<Counter>(&world, e1, counter_cid).n, 11);

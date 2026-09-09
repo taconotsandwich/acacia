@@ -9,9 +9,11 @@ use acacia_asset::{hash_file, Sha256Digest};
 
 use crate::manifest::ProjectManifest;
 
+mod cargo_graph;
+pub mod play_image;
 mod runtime_build;
 
-pub use runtime_build::build_runtime_plugin_dylibs;
+pub use runtime_build::build_runtime_plugins;
 
 #[derive(Clone, Debug)]
 pub struct ResolvedNativePlugin {
@@ -19,7 +21,9 @@ pub struct ResolvedNativePlugin {
     pub package_name: String,
     pub library_name: String,
     pub crate_dir: PathBuf,
+    pub workspace_root: PathBuf,
     pub cargo_manifest: toml::Value,
+    pub carries_rust_scripts: bool,
 }
 
 impl ResolvedNativePlugin {
@@ -75,6 +79,8 @@ pub struct HostPluginArtifact {
 
 #[derive(Debug, thiserror::Error)]
 pub enum NativePluginError {
+    #[error("native plugin '{plugin}': failed to resolve script dependencies: {message}")]
+    ScriptDependencies { plugin: String, message: String },
     #[error(
         "native plugin key '{key}' is invalid; keys must start with an ASCII letter or digit and contain only ASCII letters, digits, '.', '-', or '_'"
     )]
@@ -185,8 +191,26 @@ pub fn resolve_native_plugins(
     project_dir: &Path,
     manifest: &ProjectManifest,
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
+    if manifest.native_plugins.is_empty() {
+        return Ok(Vec::new());
+    }
+    resolve_native_plugins_for_target(project_dir, manifest, &rustc_host_target()?, false)
+}
+
+pub fn resolve_native_plugins_for_target(
+    project_dir: &Path,
+    manifest: &ProjectManifest,
+    target: &str,
+    server: bool,
+) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
     let project_dir = resolve_project_dir(project_dir)?;
-    resolve_native_plugins_at(&project_dir, manifest, true)
+    let mut plugins = resolve_native_plugins_at(&project_dir, manifest, true)?;
+    for plugin in &mut plugins {
+        let (scripts, workspace_root) = cargo_graph::resolve(plugin, target, server)?;
+        plugin.carries_rust_scripts = scripts;
+        plugin.workspace_root = workspace_root;
+    }
+    Ok(plugins)
 }
 
 fn resolve_native_plugins_at(
@@ -248,8 +272,10 @@ fn resolve_native_plugins_at(
                 key: key.clone(),
                 package_name,
                 library_name,
+                workspace_root: crate_dir.clone(),
                 crate_dir,
                 cargo_manifest,
+                carries_rust_scripts: false,
             })
         })
         .collect()

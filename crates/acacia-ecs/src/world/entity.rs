@@ -13,6 +13,7 @@ impl World {
             free_list: Vec::new(),
             alive_count: 0,
             next_index: AtomicU32::new(0),
+            pending_reserved_releases: Mutex::new(Vec::new()),
             entity_ids: HashMap::new(),
             id_to_entity: HashMap::new(),
             archetypes,
@@ -100,98 +101,6 @@ impl World {
         // outstanding raw component pointer.
         self.bump_structural_epoch();
         entity
-    }
-
-    /// Reserve an entity handle without inserting into any archetype.
-    /// The entity is marked alive (generation set, alive_count incremented)
-    /// so `is_alive(e)` returns true immediately. Archetype insertion
-    /// happens when `flush_reserved_entity` is called.
-    pub fn reserve_entity(&mut self) -> Entity {
-        self.materialize_reserved();
-        let entity = if let Some(index) = self.free_list.pop() {
-            let meta = &mut self.entities[index as usize];
-            meta.alive = true;
-            meta.archetype_id = ArchetypeId::EMPTY;
-            meta.row = u32::MAX;
-            Entity::new(index, meta.generation)
-        } else {
-            let index = self.next_index.fetch_add(1, Ordering::Relaxed);
-            debug_assert_eq!(index, self.entities.len() as u32);
-            let meta = EntityMeta {
-                generation: 1,
-                alive: true,
-                archetype_id: ArchetypeId::EMPTY,
-                row: u32::MAX,
-            };
-            self.entities.push(meta);
-            Entity::new(index, 1)
-        };
-        self.alive_count += 1;
-        entity
-    }
-
-    /// Release an entity that was reserved but never inserted into an archetype.
-    ///
-    /// This is rollback, not despawn: no component storage exists and despawn
-    /// observers must not see an attachment that was never committed.
-    #[doc(hidden)]
-    pub fn release_reserved_entity(&mut self, entity: Entity) -> bool {
-        self.materialize_reserved();
-        if !self.is_alive(entity) {
-            return false;
-        }
-        let meta = &mut self.entities[entity.index() as usize];
-        if meta.row != u32::MAX {
-            return false;
-        }
-        meta.generation = meta
-            .generation
-            .checked_add(1)
-            .expect("entity generation exhausted");
-        meta.alive = false;
-        meta.archetype_id = ArchetypeId::EMPTY;
-        self.free_list.push(entity.index());
-        self.alive_count -= 1;
-        self.bump_structural_epoch();
-        true
-    }
-
-    pub(crate) fn reservation_cursor(&self) -> &AtomicU32 {
-        &self.next_index
-    }
-
-    pub(crate) fn materialize_reserved(&mut self) {
-        let target = *self.next_index.get_mut() as usize;
-        if self.entities.len() == target {
-            return;
-        }
-        debug_assert!(self.entities.len() < target);
-        while self.entities.len() < target {
-            self.entities.push(EntityMeta {
-                generation: 1,
-                alive: true,
-                archetype_id: ArchetypeId::EMPTY,
-                row: u32::MAX,
-            });
-            self.alive_count += 1;
-        }
-    }
-
-    /// Insert a previously reserved entity into the empty archetype.
-    /// Called during a command flush. No-op if already flushed.
-    pub fn flush_reserved_entity(&mut self, entity: Entity) {
-        self.materialize_reserved();
-        if !self.is_alive(entity) {
-            return;
-        }
-        let meta = self.entities[entity.index() as usize];
-        if meta.row != u32::MAX {
-            return;
-        }
-        let row = self.archetypes.push_empty_row(entity);
-        self.entities[entity.index() as usize].row = row as u32;
-        // Deferred archetype insertion: the column push may reallocate.
-        self.bump_structural_epoch();
     }
 
     /// Destroy an entity. Returns true if the entity was alive and is now despawned.

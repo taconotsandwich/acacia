@@ -11,9 +11,9 @@ use super::{
     artifact::{
         NativeCodeArtifact, NativeLifecycleArtifact, NativeRuntimeArtifact, NativeTeardownArtifact,
         NativeWorkerArtifact, NativeWorkerCase, RESULT_FILE, RESULT_SCHEMA, RESULT_VERSION,
-        WORKER_PLUGIN_ENV, WORKER_PROBE_ENV, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
+        WORKER_RESULT_ENV, WORKER_ROOT_ENV,
     },
-    fixture::NativeScriptProbeLibrary,
+    fixture,
     lifecycle::{LIFECYCLE_WORLD, SCRIPTED_CHILD_ID},
 };
 use crate::{
@@ -21,8 +21,6 @@ use crate::{
     executable_artifact::capture::MAX_EXECUTABLE_BYTES, scenario::fixed_timestep_seconds,
     ClockControl, FixedTimestep, RandomnessControl, RuntimePlayAdapter,
 };
-
-const PROBE_CRATE_NAME: &str = "acacia-acceptance-native-script-probe";
 
 pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {
     let project_root = canonical_directory(
@@ -41,41 +39,12 @@ pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {
             project_root.join(RESULT_FILE).display()
         ));
     }
-    let plugin_root = canonical_directory(
-        required_path(WORKER_PLUGIN_ENV, "native worker plugin root")?,
-        "native worker plugin root",
-    )?;
-    if !plugin_root.starts_with(&scenario_root) || plugin_root.starts_with(&project_root) {
-        return Err(format!(
-            "native worker plugin root {} is not scenario-owned outside project {}",
-            plugin_root.display(),
-            project_root.display()
-        ));
-    }
-    let probe_path = canonical_file(
-        required_path(WORKER_PROBE_ENV, "native worker probe")?,
-        "native worker probe",
-    )?;
-    let expected_probe = plugin_root
-        .join("target")
-        .join("debug")
-        .join(acacia_dylib::dylib_filename(PROBE_CRATE_NAME));
-    if probe_path != expected_probe {
-        return Err(format!(
-            "native worker probe {} is not the staged plugin output {}",
-            probe_path.display(),
-            expected_probe.display()
-        ));
-    }
-
     let worker = capture_code_artifact(
         std::env::current_exe()
             .map_err(|error| format!("resolve native worker executable: {error}"))?,
         "native worker executable",
     )?;
-    let probe = capture_code_artifact(probe_path.clone(), "native-script probe")?;
-    let probe_library = NativeScriptProbeLibrary::load(&probe_path)?;
-    probe_library.reset()?;
+    fixture::reset();
 
     let timestep = FixedTimestep::parse("1/60").map_err(|error| error.to_string())?;
     let fixed_timestep_seconds = fixed_timestep_seconds(timestep)?;
@@ -110,7 +79,7 @@ pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {
         .iter()
         .filter(|node| node.id.to_string() == SCRIPTED_CHILD_ID)
         .count() as u64;
-    let trace = super::fixture::trace_projection(&probe_library.trace()?);
+    let trace = fixture::trace_projection(&fixture::trace()?);
     runtime
         .exit()
         .map_err(|error| format!("exit reviewed native lifecycle: {error}"))?;
@@ -121,7 +90,6 @@ pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {
         version: RESULT_VERSION,
         case: NativeWorkerCase::Lifecycle,
         worker,
-        probe,
         abi_marker: acacia_script_cs::acacia_ffi_main_program_marker(),
         runtime: NativeRuntimeArtifact {
             fixed_timestep_seconds_bits: fixed_timestep_seconds.to_bits(),

@@ -11,14 +11,14 @@ use acacia_asset::hash_bytes;
 use super::{
     artifact::{
         NativeCodeArtifact, NativeWorkerArtifact, NativeWorkerCase, RESULT_FILE, RESULT_LIMIT,
-        WORKER_PLUGIN_ENV, WORKER_PROBE_ENV, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
+        WORKER_RESULT_ENV, WORKER_ROOT_ENV,
     },
     fixture::trace_projection,
 };
 use crate::{
     bounded_file::read_bounded_nofollow_regular_file,
     bounded_process::{display_output, BoundedPipeCapture},
-    scenario::native_ffi_fixture::NativeFfiFixtureIdentity,
+    scenario::native_worker_fixture::NativeWorkerFixtureIdentity,
     scenario::process_observation::{drain_worker_processes, wait_for_worker_exit},
     FixedTimestep, ScenarioFailure, ScenarioScope,
 };
@@ -65,25 +65,9 @@ pub(super) fn prepare(scope: &ScenarioScope) -> Result<(), String> {
     let (workspace_root, _) = scope
         .workspace_paths()
         .ok_or_else(|| "native lifecycle preparation requires an installed workspace".to_owned())?;
-    let plugin_root = scope.native_ffi_fixture()?.plugin_root()?;
-    let plugin_path = plugin_root.to_str().ok_or_else(|| {
-        format!(
-            "native-script plugin root is not exact UTF-8: {}",
-            plugin_root.display()
-        )
-    })?;
-    if plugin_path.contains('\'') {
-        return Err(
-            "native-script plugin root contains a quote that cannot enter the reviewed TOML literal"
-                .to_owned(),
-        );
-    }
-    let bytes = format!(
-        "[project]\nname = \"native-script-lifecycle\"\nversion = \"0.1.0\"\n\n\
+    let bytes = "[project]\nname = \"native-script-lifecycle\"\nversion = \"0.1.0\"\n\n\
          [engine]\nversion = \"0.1.0\"\n\n\
-         [engine.packages]\nenabled = []\n\n\
-         [native_plugins]\nnative_script_probe = {{ path = '{plugin_path}', importers = false }}\n"
-    );
+         [engine.packages]\nenabled = []\n";
     if bytes.len() > PROJECT_MANIFEST_LIMIT {
         return Err(format!(
             "native lifecycle project manifest exceeds {PROJECT_MANIFEST_LIMIT} bytes"
@@ -115,13 +99,9 @@ pub(super) fn execute(scope: &mut ScenarioScope) -> Result<LifecycleExecution, S
     let result_path = workspace_root.join(RESULT_FILE);
     require_absent(&result_path, "native worker result")?;
 
-    let (mut command, fixture, plugin_root) = {
-        let fixture_adapter = scope.native_ffi_fixture()?;
-        (
-            fixture_adapter.command()?,
-            fixture_adapter.identity()?,
-            fixture_adapter.plugin_root()?,
-        )
+    let (mut command, fixture) = {
+        let fixture_adapter = scope.native_worker_fixture()?;
+        (fixture_adapter.command()?, fixture_adapter.identity()?)
     };
     command
         .args([
@@ -133,8 +113,6 @@ pub(super) fn execute(scope: &mut ScenarioScope) -> Result<LifecycleExecution, S
         ])
         .env(WORKER_ROOT_ENV, &workspace_root)
         .env(WORKER_RESULT_ENV, &result_path)
-        .env(WORKER_PLUGIN_ENV, &plugin_root)
-        .env(WORKER_PROBE_ENV, &fixture.probe_hosted_path)
         .env("RUST_BACKTRACE", "1")
         .stdin(Stdio::null());
     BoundedPipeCapture::configure(&mut command);
@@ -174,7 +152,7 @@ pub(super) fn execute(scope: &mut ScenarioScope) -> Result<LifecycleExecution, S
             display_output(&output.stderr)
         ));
     }
-    scope.native_ffi_fixture()?.identity()?;
+    scope.native_worker_fixture()?.identity()?;
     let status = wait.expect("successful native worker wait retains its exit status");
     if !status.success() {
         let diagnostic = process_diagnostic(status, &output.stdout, &output.stderr);
@@ -196,7 +174,7 @@ pub(super) fn execute(scope: &mut ScenarioScope) -> Result<LifecycleExecution, S
 
 fn read_strict_result(
     result_path: &Path,
-    fixture: &NativeFfiFixtureIdentity,
+    fixture: &NativeWorkerFixtureIdentity,
 ) -> Result<NativeWorkerArtifact, String> {
     let bytes =
         read_bounded_nofollow_regular_file(result_path, "native worker result", RESULT_LIMIT, None)
@@ -218,13 +196,6 @@ fn read_strict_result(
         fixture.worker_byte_length,
         fixture.worker_sha256.as_ref(),
         "acceptance test worker",
-    )?;
-    validate_code_artifact(
-        &artifact.probe,
-        &fixture.probe_hosted_path,
-        fixture.probe_byte_length,
-        fixture.probe_sha256.as_ref(),
-        "native-script probe",
     )?;
     if artifact.abi_marker != acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1 {
         return Err(format!(

@@ -118,7 +118,7 @@ pub enum GraphImportState {
     Failed(String),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct GraphEditorSnapshot {
     pub asset_id: AssetId,
     pub source_path: PathBuf,

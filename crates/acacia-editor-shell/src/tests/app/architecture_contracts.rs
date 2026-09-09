@@ -109,7 +109,7 @@ fn editor_application_constructs_runs_and_shuts_down_one_owned_graph() {
             "ProjectWindowCoordinator::from_current_process()?",
             "create_startup_renderers(",
             "RenderCoordinator::new(",
-            ".install_play_backend(RuntimePlayBackend::new())",
+            ".install_play_backend(PlayChild::new())",
             "BackgroundWorkCoordinator::new(",
             "PlayPresentation::new(&session, &render, &dock)",
             "ActionContext::compose(ActionState {",
@@ -407,7 +407,7 @@ fn asset_actions_are_split_by_domain() {
         !coordinator_src.contains("play_backend")
             && !coordinator_src.contains("playing: &Rc<RefCell<bool>>")
             && !coordinator_src.contains("Rc<RefCell<PlaySessionState>>")
-            && !coordinator_src.contains("Rc<RefCell<RuntimePlayBackend>>"),
+            && !coordinator_src.contains("Rc<RefCell<PlayChild>>"),
         "asset action wiring must receive the EditorSession, never a second play authority"
     );
 

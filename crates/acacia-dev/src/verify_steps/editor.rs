@@ -1,3 +1,27 @@
+const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
+
+fn play_child_fixture_step() -> Step {
+    Step::command(
+        "editor.play-child-fixture",
+        "compiled Play child fixture",
+        "cargo",
+        vec![
+            "build",
+            "-p",
+            "acacia-play-child",
+            "--bin",
+            "acacia-play-child",
+            "--target-dir",
+            "target/acacia-dev/play-child-fixture",
+        ],
+    )
+    .with_artifact_evidence()
+    .requiring_host(HostPlatform::UnixDesktop)
+    .without_env("CARGO_BUILD_TARGET")
+    .producing_workspace_executable(PLAY_CHILD_FIXTURE)
+    .with_timeout(Duration::from_secs(1_200))
+}
+
 fn import_fixture_worker_step() -> Step {
     let mut args = IMPORT_FIXTURE_WORKER_BUILD_ARGS.to_vec();
     args.extend([
@@ -111,11 +135,16 @@ fn editor_cli_test_step() -> Step {
         // concurrent steps hold it.
         Duration::from_secs(1_200),
     )
+    .with_workspace_env("ACACIA_PLAY_CHILD_PATH", PLAY_CHILD_FIXTURE)
+    .requiring_workspace_executable(PLAY_CHILD_FIXTURE)
 }
 
 pub(crate) fn editor_steps() -> Vec<Step> {
     vec![
         import_fixture_worker_step(),
+        play_child_fixture_step(),
+        editor_managed_declarations_step(),
+        editor_declaration_reload_step(),
         editor_workflow_test_step(),
         editor_ux_snapshot_test_step(),
         editor_cli_test_step(),

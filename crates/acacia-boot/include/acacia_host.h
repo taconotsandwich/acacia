@@ -26,12 +26,6 @@ int32_t acacia_host_exit_code(void);
 void acacia_host_on_panic(const uint8_t *msg_ptr, size_t msg_len);
 void acacia_host_log(uint8_t level, const uint8_t *msg_ptr, size_t msg_len);
 
-struct AcaciaScriptManifest;
-
-/* Firmware may define acacia_host_scripts_manifest itself, or link a generated
- * host that defines it. Returning null boots without scripts. */
-const struct AcaciaScriptManifest *acacia_host_scripts_manifest(void);
-
 /* Keep script registry sections when linking by passing -z nostart-stop-gc. */
 /* rust_eh_personality is defined only by the no_std link that has no libstd to
  * supply it; a std link keeps libstd's own definition. */

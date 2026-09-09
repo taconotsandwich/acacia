@@ -1,4 +1,6 @@
-use acacia_editor_protocol::routes::{route_spec, validate_argument_shape, HostRoute, RouteSpec};
+use acacia_editor_protocol::routes::{
+    route_spec, validate_argument_shape, HostRoute, RouteKind, RouteSpec,
+};
 
 use crate::session::EditorSession;
 
@@ -17,7 +19,40 @@ impl EditorHost {
         self.dispatch_spec(session, spec, &request)
     }
 
+    /// Dispatch a validated route.
+    ///
+    /// A `Query` route is answered from the session's published snapshot and
+    /// never reaches [`routes::dispatch`]: the session is only asked to
+    /// publish, and [`EditorHost::answer_query`] returns a response rather than
+    /// an option, so there is no fallback left to take. Every other route runs
+    /// against the session and then publishes, so a query issued after a
+    /// command observes that command's effect.
     pub fn dispatch_spec(
+        &self,
+        session: &mut EditorSession,
+        spec: &RouteSpec,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let route = match self.validate_request_spec(spec, request) {
+            Ok(route) => route,
+            Err(response) => return response,
+        };
+        if spec.kind == RouteKind::Query {
+            return self.answer_query(&session.publish_snapshot(), route, request);
+        }
+        let response = routes::dispatch(session, route, request);
+        session.publish_snapshot();
+        response
+    }
+
+    /// Run `request` against the session route table, skipping the snapshot
+    /// short circuit [`Self::dispatch_spec`] applies to `Query` routes.
+    ///
+    /// The differential test in `acacia-editor-host` calls this to compare, for
+    /// every query route, the answer built from a published snapshot against
+    /// the answer the session still produces, so the two cannot drift apart
+    /// unnoticed.
+    pub fn dispatch_spec_through_session(
         &self,
         session: &mut EditorSession,
         spec: &RouteSpec,

@@ -74,6 +74,7 @@ dependencies = [
 name = "acacia-acceptance"
 version = "0.1.0"
 dependencies = [
+ "acacia-acceptance-native-script-probe",
  "acacia-app",
  "acacia-asset",
  "acacia-binary",
@@ -125,6 +126,13 @@ dependencies = [
  "tree-sitter",
  "tree-sitter-javascript",
  "wasmparser",
+]
+
+[[package]]
+name = "acacia-acceptance-native-script-probe"
+version = "0.1.0"
+dependencies = [
+ "acacia-script-rs",
 ]
 
 [[package]]
@@ -376,6 +384,7 @@ dependencies = [
  "acacia-bindgen",
  "acacia-cloth",
  "acacia-core",
+ "acacia-dylib",
  "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-fs",
@@ -397,6 +406,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-scripting-build",
  "acacia-scripting-core",
@@ -411,7 +421,6 @@ dependencies = [
  "acacia-vfx",
  "cargo_metadata",
  "libc",
- "libloading 0.9.0",
  "plist",
  "semver",
  "serde",
@@ -669,9 +678,10 @@ dependencies = [
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-editor",
+ "acacia-editor-host",
  "acacia-editor-manifest",
+ "acacia-editor-play",
  "acacia-editor-protocol",
- "acacia-editor-runtime",
  "acacia-project",
  "clap",
  "serde_json",
@@ -710,6 +720,7 @@ dependencies = [
  "acacia-navigation3d",
  "acacia-node",
  "acacia-physics2d-rapier",
+ "acacia-play-child",
  "acacia-post",
  "acacia-profiler",
  "acacia-project",
@@ -719,6 +730,8 @@ dependencies = [
  "acacia-rhi-wgpu",
  "acacia-runtime",
  "acacia-script-cs",
+ "acacia-script-manifest",
+ "acacia-script-rs",
  "acacia-scripting-build",
  "acacia-shader",
  "acacia-shader-aot",
@@ -732,6 +745,7 @@ dependencies = [
  "acacia-world-hydrate",
  "glam 0.33.5",
  "image",
+ "insta",
  "pollster 1.0.1",
  "serde",
  "serde_json",
@@ -780,8 +794,11 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-protocol",
  "acacia-editor-test-support",
+ "axum",
+ "rmcp",
  "serde_json",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -789,7 +806,11 @@ name = "acacia-editor-play"
 version = "0.1.0"
 dependencies = [
  "acacia-node",
+ "acacia-project",
+ "serde",
+ "serde_json",
  "thiserror 2.0.20",
+ "tracing",
  "uuid",
 ]
 
@@ -845,6 +866,7 @@ dependencies = [
  "acacia-rhi-wgpu",
  "acacia-runtime",
  "acacia-script-cs",
+ "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -1742,6 +1764,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-play-child"
+version = "0.1.0"
+dependencies = [
+ "acacia-editor",
+ "acacia-editor-play",
+ "acacia-editor-runtime",
+ "acacia-node",
+ "acacia-project",
+ "acacia-script-manifest",
+ "acacia-script-rs",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-post"
 version = "0.1.0"
 dependencies = [
@@ -1792,6 +1829,8 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-paths",
+ "acacia-script-manifest",
+ "cargo_metadata",
  "serde",
  "serde_json",
  "tempfile",
@@ -2004,6 +2043,7 @@ dependencies = [
  "acacia-tilemap",
  "acacia-tween",
  "acacia-ui",
+ "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-vfx",
@@ -2063,6 +2103,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-script-manifest"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+]
+
+[[package]]
 name = "acacia-script-rs"
 version = "0.1.0"
 dependencies = [
@@ -2071,11 +2120,14 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-script-manifest",
  "acacia-script-rs-derive",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "linkme",
  "rayon",
+ "serde",
+ "serde_json",
  "toml",
  "uuid",
 ]
@@ -2443,10 +2495,6 @@ dependencies = [
 [[package]]
 name = "acacia-ui-controls"
 version = "0.1.0"
-dependencies = [
- "acacia-ui-text",
- "unicode-segmentation",
-]
 
 [[package]]
 name = "acacia-ui-core"
@@ -3454,6 +3502,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "axum"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "31b698c5f9a010f6573133b09e0de5408834d0c82f8d7475a89fc1867a71cd90"
+dependencies = [
+ "axum-core",
+ "bytes",
+ "futures-util",
+ "http",
+ "http-body",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "itoa",
+ "matchit",
+ "memchr",
+ "mime",
+ "percent-encoding",
+ "pin-project-lite",
+ "serde_core",
+ "sync_wrapper",
+ "tokio",
+ "tower",
+ "tower-layer",
+ "tower-service",
+]
+
+[[package]]
+name = "axum-core"
+version = "0.5.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "08c78f31d7b1291f7ee735c1c6780ccde7785daae9a9206026862dab7d8792d1"
+dependencies = [
+ "bytes",
+ "futures-core",
+ "http",
+ "http-body",
+ "http-body-util",
+ "mime",
+ "pin-project-lite",
+ "sync_wrapper",
+ "tower-layer",
+ "tower-service",
+]
+
+[[package]]
 name = "base64"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3861,6 +3955,7 @@ dependencies = [
  "iana-time-zone",
  "js-sys",
  "num-traits",
+ "serde",
  "wasm-bindgen",
  "windows-link",
 ]
@@ -4858,6 +4953,12 @@ name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
+
+[[package]]
+name = "dyn-clone"
+version = "1.0.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "earcutr"
@@ -6735,6 +6836,8 @@ checksum = "d466e9454f08e4a911e14806c24e16fba1b4c121d1ea474396f396069cf949d9"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.1",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -7335,6 +7438,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "matchit"
+version = "0.8.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
+
+[[package]]
 name = "matrixmultiply"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7389,6 +7498,12 @@ dependencies = [
  "float-cmp 0.10.0",
  "thiserror 2.0.20",
 ]
+
+[[package]]
+name = "mime"
+version = "0.3.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a"
 
 [[package]]
 name = "minimal-lexical"
@@ -9390,6 +9505,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "futures-core",
+ "futures-util",
  "http",
  "http-body",
  "http-body-util",
@@ -9404,15 +9520,19 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "rustls-platform-verifier",
+ "serde",
+ "serde_json",
  "sync_wrapper",
  "tokio",
  "tokio-rustls",
+ "tokio-util",
  "tower",
  "tower-http",
  "tower-service",
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "wasm-streams",
  "web-sys",
 ]
 
@@ -9481,6 +9601,38 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rmcp"
+version = "3.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42b6914fac0be956fe704a38239c3f44a9f841d1b06a5713d2f638065593f5b5"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bytes",
+ "chrono",
+ "futures",
+ "http",
+ "http-body",
+ "http-body-util",
+ "indexmap",
+ "pastey 0.2.3",
+ "pin-project-lite",
+ "rand 0.10.2",
+ "reqwest",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sse-stream",
+ "thiserror 2.0.20",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
+ "tower-service",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -9776,6 +9928,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "schemars"
+version = "1.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "687274d293b6cdc6e73e0fee520bf2049650090d7164f87672d212a3c530cf4a"
+dependencies = [
+ "chrono",
+ "dyn-clone",
+ "ref-cast",
+ "schemars_derive",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "schemars_derive"
+version = "1.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d98c67716b46af2f0b8cf752abc930f6f9aecfbf671ecfb531db8a31dbe4e2ba"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde_derive_internals",
+ "syn 3.0.3",
+]
+
+[[package]]
 name = "scoped-tls"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9925,6 +10103,17 @@ name = "serde_derive"
 version = "1.0.229"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.3",
+]
+
+[[package]]
+name = "serde_derive_internals"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f852137cce035d6a4df67ccce505ff6b3e9fd3a10e3e52b24dc71e650bb1a9bd"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -10408,6 +10597,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d9571ea910ebd84c86af4b3ed27f9dbdc6ad06f17c5f96146b2b671e2976744f"
 dependencies = [
  "bitflags 2.13.1",
+]
+
+[[package]]
+name = "sse-stream"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c123f296ade4ec4b8b0f6162116e6629f5146922ca5ab40ca9d3c2e73ab4761e"
+dependencies = [
+ "bytes",
+ "futures-util",
+ "http-body",
+ "http-body-util",
+ "pin-project-lite",
 ]
 
 [[package]]
@@ -11032,6 +11234,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-sys 0.61.2",
@@ -11055,6 +11258,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1729aa945f29d91ba541258c8df89027d5792d85a8841fb65e8bf0f4ede4ef61"
 dependencies = [
  "rustls",
+ "tokio",
+]
+
+[[package]]
+name = "tokio-stream"
+version = "0.1.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a3d06f0b082ba57c26b79407372e57cf2a1e28124f78e9479fe80322cf53420b"
+dependencies = [
+ "futures-core",
+ "pin-project-lite",
  "tokio",
 ]
 
@@ -11744,6 +11958,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7ef64dbcc55df09c7e5a46182d181c2cfa3e925f3da937ea764728b4bbb9dcbf"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "wasm-streams"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d1ec4f6517c9e11ae630e200b2b65d193279042e28edd4a2cda233e46670bbb"
+dependencies = [
+ "futures-util",
+ "js-sys",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

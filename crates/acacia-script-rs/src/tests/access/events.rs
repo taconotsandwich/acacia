@@ -3,13 +3,13 @@
 //!
 //! Two halves: resolution (a declared `event_read(..)` name becomes a real host
 //! `TypeId` on the script's `Access`, or a hard error naming the offender) and
-//! the registry's own behaviour (name derivation, and what the host-instantiated
-//! reader hands back over a live world). The declared *gate* those ids feed, and
-//! the reads a `ScriptCtx` performs through them, live in the ctx tests.
+//! the registry's own behaviour (name derivation, and what the scoped reader
+//! hands back over a live world). The declared *gate* those ids feed, and the
+//! reads a `ScriptCtx` performs through them, live in the ctx tests.
 
 use core::any::TypeId;
 
-use acacia_ecs::{Access, World};
+use acacia_ecs::{Access, World, WorldAccess};
 use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
@@ -18,7 +18,7 @@ use super::*;
 
 #[test]
 fn resolves_declared_event_reads_to_host_type_ids() {
-    let er = [an("Bumped"), an("Scored")];
+    let er = ["Bumped", "Scored"];
     let records = [record_ev::<Alpha>(
         "test_game::Alpha",
         &[],
@@ -43,7 +43,7 @@ fn resolves_declared_event_reads_to_host_type_ids() {
 /// run alone by the exclusive runner.
 #[test]
 fn declaring_only_an_event_read_makes_a_script_declared() {
-    let er = [an("Bumped")];
+    let er = ["Bumped"];
     let records = [record_ev::<Alpha>(
         "test_game::Alpha",
         &[],
@@ -73,7 +73,7 @@ fn declaring_only_an_event_read_makes_a_script_declared() {
 /// the read/read rule the scheduler already applies to every other axis.
 #[test]
 fn two_event_readers_do_not_conflict() {
-    let er = [an("Bumped")];
+    let er = ["Bumped"];
     let records = [
         record_ev::<Alpha>("test_game::Alpha", &[], &[], &[], &[], &er),
         record_ev::<Beta>("test_game::Beta", &[], &[], &[], &[], &er),
@@ -87,7 +87,7 @@ fn two_event_readers_do_not_conflict() {
 
 #[test]
 fn unknown_event_names_script_list_and_name() {
-    let er = [an("Mystery")];
+    let er = ["Mystery"];
     let records = [record_ev::<Alpha>(
         "test_game::Alpha",
         &[],
@@ -133,9 +133,10 @@ fn event_registry_maps_derived_names_to_real_type_ids() {
     assert!(e.resolve(core::any::type_name::<Bumped>()).is_none());
 }
 
-/// The reader is instantiated where `register` is called - host side - so it
-/// reaches the world's real queue whoever calls it. It reads without draining and
-/// reports an unregistered stream as absent rather than empty.
+/// The registry mints the host `TypeId` where `register` is called - host side -
+/// and the scoped reader borrows the world's real queue under it, whoever calls
+/// it. It reads without draining and reports an unregistered stream as absent
+/// rather than empty.
 #[test]
 fn event_readers_reach_the_live_stream_without_draining_it() {
     let mut world = World::new();
@@ -147,27 +148,41 @@ fn event_readers_reach_the_live_stream_without_draining_it() {
     let mut e = EventAccessRegistry::new();
     e.register::<Bumped>();
     e.register::<Scored>();
-    let addr = (&mut world as *mut World).cast::<core::ffi::c_void>();
+    assert_eq!(
+        e.resolve("Bumped").map(|a| a.type_id()),
+        Some(TypeId::of::<Bumped>()),
+        "the allowlist answers with the host id the queue is keyed by"
+    );
 
-    let bumped = e.resolve("Bumped").expect("exposed");
-    let read = |len: &mut usize| unsafe { (bumped.read_fn())(addr, len) };
-
-    let mut len = 0usize;
-    let ptr = read(&mut len).expect("stream is registered");
-    assert_eq!(len, 1);
-    // SAFETY: the reader returned `len` live `Bumped`s from the front buffer.
-    assert_eq!(unsafe { &*ptr.as_ptr().cast::<Bumped>() }, &Bumped(7));
+    let view = WorldAccess::from_shared(&world);
+    let batch = read_event_stream::<Bumped>(view).expect("stream is registered");
+    assert_eq!(&batch[..], &[Bumped(7)]);
+    drop(batch);
 
     // A second read sees the same batch: reading never consumes.
-    let mut len2 = 0usize;
-    let ptr2 = read(&mut len2).expect("still registered");
-    assert_eq!(len2, 1);
-    assert_eq!(ptr2, ptr);
+    let again = read_event_stream::<Bumped>(view).expect("still registered");
+    assert_eq!(&again[..], &[Bumped(7)]);
+    drop(again);
 
     // Exposed but never registered in the world: absent, not empty.
-    let scored = e.resolve("Scored").expect("exposed");
-    let mut none_len = 0usize;
-    assert!(unsafe { (scored.read_fn())(addr, &mut none_len) }.is_none());
+    assert!(read_event_stream::<Scored>(view).is_none());
+}
+
+/// The batch a reader holds is the queue's live read guard, so a writer that
+/// would push into the very cell being walked is refused with the borrow cell's
+/// own diagnostic rather than mutating underneath it.
+#[test]
+#[should_panic(expected = "already borrowed")]
+fn a_live_event_guard_refuses_an_overlapping_writer() {
+    let mut world = World::new();
+    world.register_event::<Bumped>();
+    world.send_event(Bumped(1));
+    world.swap_events();
+
+    let view = WorldAccess::from_shared(&world);
+    let outstanding = read_event_stream::<Bumped>(view).expect("stream is registered");
+    let _overlapping = world.events().send_queue::<Bumped>();
+    drop(outstanding);
 }
 
 /// The next frame's swap retires the batch, which is what makes delivery
@@ -181,15 +196,17 @@ fn a_batch_is_visible_for_one_swap_then_retired() {
 
     let mut e = EventAccessRegistry::new();
     e.register::<Bumped>();
-    let addr = (&mut world as *mut World).cast::<core::ffi::c_void>();
-    let bumped = e.resolve("Bumped").expect("exposed");
+    assert!(e.resolve("Bumped").is_some(), "exposed");
 
-    let mut len = 0usize;
-    assert!(unsafe { (bumped.read_fn())(addr, &mut len) }.is_some());
-    assert_eq!(len, 1);
+    {
+        let batch = read_event_stream::<Bumped>(WorldAccess::from_shared(&world))
+            .expect("stream is registered");
+        assert_eq!(batch.len(), 1);
+    }
 
+    // The swap needs the world exclusively, which the guard above has released.
     world.swap_events();
-    let mut len_after = 0usize;
-    assert!(unsafe { (bumped.read_fn())(addr, &mut len_after) }.is_some());
-    assert_eq!(len_after, 0, "the batch is retired by the next swap");
+    let retired = read_event_stream::<Bumped>(WorldAccess::from_shared(&world))
+        .expect("stream is registered");
+    assert!(retired.is_empty(), "the batch is retired by the next swap");
 }

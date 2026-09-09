@@ -47,11 +47,11 @@ fn start_once_stage_order_and_enabled_gating_hold_for_declared_nodes() {
     schedule.run_once(&mut world);
     // SAFETY: both entities carry DeclTicks' column `cid`.
     assert_eq!(
-        unsafe { script::<DeclTicks>(&world, a, cid) }.trace,
+        { script::<DeclTicks>(&world, a, cid) }.trace,
         vec![EV_START, EV_UPDATE, EV_LATE],
         "first FixedUpdate defers to the next frame; first LateUpdate is same-frame"
     );
-    assert!(unsafe { script::<DeclTicks>(&world, gated, cid) }
+    assert!({ script::<DeclTicks>(&world, gated, cid) }
         .trace
         .is_empty());
 
@@ -60,21 +60,22 @@ fn start_once_stage_order_and_enabled_gating_hold_for_declared_nodes() {
     let late_join = spawn_scripted(&mut world, "pt::DeclTicks");
     attach_all(&mut world, &registry, 1);
     schedule.run_once(&mut world);
-    let a_state = unsafe { script::<DeclTicks>(&world, a, cid) };
+    let a_state = { script::<DeclTicks>(&world, a, cid) };
     assert_eq!(
         a_state.trace,
         vec![EV_START, EV_UPDATE, EV_LATE, EV_FIXED, EV_UPDATE, EV_LATE]
     );
     assert_eq!(a_state.starts, 1, "Start fires exactly once");
+    drop(a_state);
     assert_eq!(
-        unsafe { script::<DeclTicks>(&world, late_join, cid) }.trace,
+        { script::<DeclTicks>(&world, late_join, cid) }.trace,
         vec![EV_START, EV_UPDATE, EV_LATE]
     );
 
     // Re-enable the gated entity: it starts fresh on the next frame.
     world.set_active(gated, true);
     schedule.run_once(&mut world);
-    let gated_state = unsafe { script::<DeclTicks>(&world, gated, cid) };
+    let gated_state = { script::<DeclTicks>(&world, gated, cid) };
     assert_eq!(gated_state.trace, vec![EV_START, EV_UPDATE, EV_LATE]);
     assert_eq!(gated_state.starts, 1);
 }
@@ -108,7 +109,7 @@ fn tick_only_declared_type_gets_bookkeeping_then_ticks() {
 
     // SAFETY: `e` carries TickOnly's column.
     assert_eq!(
-        unsafe { script::<TickOnly>(&world, e, cid_of(&registry, "pt::TickOnly")) }.fixed,
+        { script::<TickOnly>(&world, e, cid_of(&registry, "pt::TickOnly")) }.fixed,
         2,
         "first FixedUpdate lands the frame after the started checkpoint"
     );
@@ -166,14 +167,14 @@ fn declared_transitions_fire_for_the_flag_and_for_the_hierarchy_gate() {
     schedule.run_once(&mut world);
     // SAFETY: `e` carries DeclGated's column `cid` (all reads below too).
     assert!(
-        unsafe { script::<DeclGated>(&world, e, cid) }.trace.is_empty(),
+        { script::<DeclGated>(&world, e, cid) }.trace.is_empty(),
         "a disabled instance neither transitions nor starts"
     );
 
     states_mut(&mut world).set_enabled(e, cid, true);
     schedule.run_once(&mut world);
     assert_eq!(
-        unsafe { script::<DeclGated>(&world, e, cid) }.trace,
+        { script::<DeclGated>(&world, e, cid) }.trace,
         vec![EV_ENABLE, EV_START, EV_UPDATE],
         "OnEnable leads the pass that also pays the owed Start"
     );
@@ -182,13 +183,13 @@ fn declared_transitions_fire_for_the_flag_and_for_the_hierarchy_gate() {
     world.set_active(e, false);
     schedule.run_once(&mut world);
     assert_eq!(
-        unsafe { script::<DeclGated>(&world, e, cid) }.trace,
+        { script::<DeclGated>(&world, e, cid) }.trace,
         vec![EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE]
     );
 
     world.set_active(e, true);
     schedule.run_once(&mut world);
-    let state = unsafe { script::<DeclGated>(&world, e, cid) };
+    let state = { script::<DeclGated>(&world, e, cid) };
     assert_eq!(
         state.trace,
         vec![EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE, EV_ENABLE, EV_UPDATE]
@@ -257,7 +258,7 @@ fn a_declared_scripts_own_toggle_lands_at_the_flush_barrier() {
     );
     // SAFETY: `e` carries DeclToggle's column `cid` (all reads below too).
     assert_eq!(
-        unsafe { script::<DeclToggle>(&world, e, cid) }.trace,
+        { script::<DeclToggle>(&world, e, cid) }.trace,
         vec![EV_ENABLE, EV_START, EV_UPDATE],
         "the same frame's LateUpdate already sees the toggle"
     );
@@ -265,14 +266,14 @@ fn a_declared_scripts_own_toggle_lands_at_the_flush_barrier() {
     // Frame 2: the owed OnDisable, and nothing else.
     schedule.run_once(&mut world);
     assert_eq!(
-        unsafe { script::<DeclToggle>(&world, e, cid) }.trace,
+        { script::<DeclToggle>(&world, e, cid) }.trace,
         vec![EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE]
     );
 
     // Re-enabled from outside: OnEnable and the ticks resume, Start does not.
     states_mut(&mut world).set_enabled(e, cid, true);
     schedule.run_once(&mut world);
-    let state = unsafe { script::<DeclToggle>(&world, e, cid) };
+    let state = { script::<DeclToggle>(&world, e, cid) };
     assert_eq!(
         state.trace,
         vec![

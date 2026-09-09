@@ -82,15 +82,7 @@ fn template_rust_minimal_plugin_links_into_the_embedded_host() {
         .filter_map(toml::Value::as_str)
         .collect::<Vec<_>>();
 
-    assert!(
-        crate_types.contains(&"cdylib"),
-        "a dev/editor build loads the plugin as a dynamic library: {crate_types:?}"
-    );
-    assert!(
-        crate_types.contains(&"rlib"),
-        "a release build reaches the plugin through `extern crate`, which a \
-         cdylib alone cannot satisfy: {crate_types:?}"
-    );
+    assert_eq!(crate_types, ["rlib"]);
 }
 
 #[test]
@@ -120,19 +112,20 @@ fn template_nostd_minimal_scaffolds_a_no_std_plugin_crate() {
         &std::fs::read_to_string(project_path.join("game-scripts/Cargo.toml")).unwrap(),
     )
     .unwrap();
-    assert_eq!(manifest_string_array(&crate_manifest["features"]["default"]), ["std"]);
+    assert_eq!(
+        manifest_string_array(&crate_manifest["features"]["default"]),
+        ["std"]
+    );
     assert_eq!(
         manifest_string_array(&crate_manifest["features"]["std"]),
-        ["acacia-script-rs/std", "acacia-dylib/std"]
+        ["acacia-script-rs/std"]
     );
     assert_eq!(
         crate_manifest["dependencies"]["acacia-script-rs"]["default-features"].as_bool(),
         Some(false)
     );
     assert_eq!(
-        manifest_string_array(
-            &crate_manifest["dependencies"]["acacia-script-rs"]["features"],
-        ),
+        manifest_string_array(&crate_manifest["dependencies"]["acacia-script-rs"]["features"],),
         ["plugin"]
     );
 
@@ -171,7 +164,8 @@ fn rust_scripting_selects_the_rust_sample_over_a_renderer() {
     let script_rs = resolve_engine_packages(["acacia-script-rs"]).unwrap();
     assert_eq!(sample_id_for_packages(&script_rs), "rust-minimal");
 
-    let with_renderer = resolve_engine_packages(["acacia-script-rs", "acacia-rendering3d"]).unwrap();
+    let with_renderer =
+        resolve_engine_packages(["acacia-script-rs", "acacia-rendering3d"]).unwrap();
     assert_eq!(sample_id_for_packages(&with_renderer), "rust-minimal");
 }
 
@@ -188,7 +182,11 @@ fn manifest_string_array(value: &toml::Value) -> Vec<&str> {
         .as_array()
         .expect("manifest value must be an array")
         .iter()
-        .map(|entry| entry.as_str().expect("manifest array entry must be a string"))
+        .map(|entry| {
+            entry
+                .as_str()
+                .expect("manifest array entry must be a string")
+        })
         .collect()
 }
 
@@ -246,7 +244,11 @@ fn both_renderers_give_the_plugin_crate_both_dimensions() {
     create_package_project(
         &project_path,
         "script-rs-2d-3d",
-        &["acacia-script-rs", "acacia-rendering2d", "acacia-rendering3d"],
+        &[
+            "acacia-script-rs",
+            "acacia-rendering2d",
+            "acacia-rendering3d",
+        ],
     );
 
     assert_eq!(
@@ -279,7 +281,11 @@ fn a_non_renderer_package_still_implies_its_dimension() {
 fn reapplying_the_dimensions_replaces_the_array_instead_of_growing_it() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("script-rs-rescaffold");
-    let packages = ["acacia-script-rs", "acacia-rendering2d", "acacia-rendering3d"];
+    let packages = [
+        "acacia-script-rs",
+        "acacia-rendering2d",
+        "acacia-rendering3d",
+    ];
 
     create_package_project(&project_path, "script-rs-rescaffold", &packages);
     create_project_with_packages(

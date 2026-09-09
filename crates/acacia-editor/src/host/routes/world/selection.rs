@@ -1,24 +1,18 @@
-use crate::host::command_response;
+use crate::host::{command_response, queries::world as snapshot_queries};
 use crate::session::EditorSession;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
 impl EditorSession {
+    /// Delegates to the snapshot answer so the session surface and the
+    /// snapshot-handle surface cannot report different selections.
     pub(super) fn selection_nodes_route(&mut self) -> EditorHostResponse {
-        let selected = self.snapshot().selected_node_ids;
-        EditorHostResponse::success(Some(EditorHostValue::List(
-            selected.into_iter().map(EditorHostValue::String).collect(),
-        )))
+        snapshot_queries::selection_nodes(&self.snapshot())
     }
 
     pub(super) fn selection_active_route(&mut self) -> EditorHostResponse {
-        let selected = self.snapshot().selected_node_id;
-        EditorHostResponse::success(Some(if selected.is_empty() {
-            EditorHostValue::Null
-        } else {
-            selected.into()
-        }))
+        snapshot_queries::selection_active(&self.snapshot())
     }
 
     pub(super) fn set_selection_route(

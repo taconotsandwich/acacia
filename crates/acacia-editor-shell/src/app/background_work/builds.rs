@@ -17,7 +17,7 @@ use crate::{BuildContract, EditorBridge, MainWindow};
 
 use super::super::console::{push_console_error, push_console_info};
 use super::super::floating_windows::FloatingWindows;
-use super::super::managed_declarations::reload_managed_editor_declarations_after_build;
+use super::super::managed_declarations::reload_editor_declarations_after_build;
 use super::super::play_actions::presentation::PlayPresentation;
 use super::super::project_capabilities::build_target_for_project;
 use super::super::script_build::apply_script_build_result_with_live_reload;
@@ -388,12 +388,12 @@ impl BuildWork {
                             .borrow_mut()
                             .complete_job(job_id, result.message);
                         enter_play = self.deferred_play == Some(job_id);
-                        reload_managed_editor_declarations_after_build(
+                        reload_editor_declarations_after_build(
                             tick.window,
                             tick.session,
                             tick.managed_editor,
                             tick.floating_windows,
-                            &assembly,
+                            Some(&assembly),
                         );
                         if let Some(warning) = warning {
                             tick.toasts.push(tick.window, ToastKind::Warn, warning);
@@ -430,7 +430,7 @@ impl BuildWork {
                         tick.window,
                         tick.session,
                         tick.floating_windows,
-                        error,
+                        error.to_string(),
                         "play",
                     );
                 }

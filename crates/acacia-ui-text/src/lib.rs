@@ -2,6 +2,7 @@ pub mod atlas;
 pub mod decoration;
 pub mod direction;
 pub mod edit;
+mod editing;
 pub mod ellipsis;
 pub mod error;
 mod font_asset;
@@ -19,6 +20,13 @@ pub use atlas::{AtlasRegion, GlyphAtlas, GlyphFallback, GlyphKey};
 pub use decoration::DecorationRun;
 pub use direction::Direction;
 pub use edit::{CaretRect, SelectionRect, TextAffinity, TextHit};
+pub use editing::{
+    accepted_paste, apply_clipboard_action, apply_text_edit, clamp_grapheme_boundary, mask_text,
+    masked_offset, numeric_draft, placeholder_display, unmasked_offset, ClipboardAction,
+    ClipboardEdit, HistoryStep, TextComposition, TextEditHistory, TextEditKeys, TextEditKind,
+    TextEditSnapshot, TextFieldChange, TextFieldOp, TextFieldPolicy, TextFieldState, TextSelection,
+    TEXT_UNDO_DEPTH,
+};
 pub use ellipsis::LineOverflow;
 pub use error::TextError;
 pub use font_asset::{Font, FontLoader};

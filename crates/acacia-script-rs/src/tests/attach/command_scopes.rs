@@ -108,7 +108,7 @@ fn attach_inside_ambient_scope_retains_commands_for_outer_owner() {
     );
 
     // SAFETY: `world` remains live until `ambient` is consumed below.
-    let ambient = unsafe { DeferredCommandScope::enter_raw(&mut world) };
+    let ambient = { DeferredCommandScope::enter_without_write_access(&world) };
     let report = attach_pending_native_scripts(&mut world, &registry);
 
     assert_eq!(report.attached, 1);
@@ -205,7 +205,7 @@ fn attach_unwind_preserves_ambient_command_prefix() {
     let (mut world, registry) = attach_that_panics_after_queueing();
     let prefix_target = world.spawn();
     // SAFETY: `world` remains live until `ambient` is consumed below.
-    let ambient = unsafe { DeferredCommandScope::enter_raw(&mut world) };
+    let ambient = { DeferredCommandScope::enter_without_write_access(&world) };
     script_commands::push_command(CoreCommand::SetActive {
         entity: prefix_target,
         active: false,

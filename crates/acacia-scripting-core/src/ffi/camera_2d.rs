@@ -180,14 +180,22 @@ pub unsafe extern "C" fn acacia_camera2d_set(
             set_last_error("entity has no Camera2D (set requires existing component)");
             return StatusCode::ComponentNotFound;
         }
-        let Some(ptr) = acacia_ecs::WorldAccess::from_shared(world).component_ptr_mut_by_id(e, tid)
-        else {
+        let written = acacia_ecs::WorldAccess::from_shared(world).with_component_mut_by_id(
+            e,
+            tid,
+            |mut slot| {
+                let ptr = slot.as_mut_ptr();
+                // Safety: CameraLayout2D's layout matches the registered Camera2D
+                // component (verified by `bindings/output/layout_assertions.rs`),
+                // and `ptr` is backed by the column guard `slot` holds for this
+                // closure.
+                unsafe { *(ptr as *mut CameraLayout2D) = layout };
+            },
+        );
+        if written.is_none() {
             set_last_error("entity has no Camera2D");
             return StatusCode::ComponentNotFound;
-        };
-        // Safety: CameraLayout2D's layout matches the registered Camera2D component
-        // (verified by `bindings/output/layout_assertions.rs`).
-        unsafe { *(ptr as *mut CameraLayout2D) = layout };
+        }
         StatusCode::Ok
     }) {
         Some(status) => status,

@@ -44,9 +44,9 @@ impl Update for Gated {
 /// # Safety
 ///
 /// `cid` must be `Gated`'s column and `entity` must carry it.
-unsafe fn gated_trace(world: &World, entity: Entity, cid: acacia_ecs::ComponentTypeId) -> Vec<u8> {
+fn gated_trace(world: &World, entity: Entity, cid: acacia_ecs::ComponentTypeId) -> Vec<u8> {
     // SAFETY: forwarded from this function's contract.
-    unsafe { script::<Gated>(world, entity, cid) }.trace.clone()
+    { script::<Gated>(world, entity, cid) }.trace.clone()
 }
 
 #[test]
@@ -64,14 +64,14 @@ fn authored_disabled_instance_stays_dark_until_the_flag_flips() {
     );
     // Attach fires Awake but not OnEnable: the authored flag gates it.
     // SAFETY: `cid` is Gated's column and `e` carries it (all reads below too).
-    assert_eq!(unsafe { gated_trace(&world, e, cid) }, vec![EV_AWAKE]);
+    assert_eq!({ gated_trace(&world, e, cid) }, vec![EV_AWAKE]);
 
     // Two passes change nothing: no transition is owed (it never went enable-side)
     // and a non-effective instance neither starts nor updates.
     let r1 = run_native_update(&mut world, &registry);
     assert_eq!((r1.transitioned, r1.started, r1.invoked), (0, 0, 0));
     run_native_update(&mut world, &registry);
-    assert_eq!(unsafe { gated_trace(&world, e, cid) }, vec![EV_AWAKE]);
+    assert_eq!({ gated_trace(&world, e, cid) }, vec![EV_AWAKE]);
     assert!(
         !is_started(&world, &registry, "test_game::Gated", e),
         "a disabled instance is never marked started"
@@ -82,7 +82,7 @@ fn authored_disabled_instance_stays_dark_until_the_flag_flips() {
     let r2 = run_native_update(&mut world, &registry);
     assert_eq!((r2.transitioned, r2.started, r2.invoked), (1, 1, 1));
     assert_eq!(
-        unsafe { gated_trace(&world, e, cid) },
+        { gated_trace(&world, e, cid) },
         vec![EV_AWAKE, EV_ENABLE, EV_START, EV_UPDATE],
         "OnEnable leads, then the owed Start, then Update - all in one pass"
     );
@@ -105,7 +105,7 @@ fn hierarchy_deactivation_fires_a_disable_transition_and_reactivation_an_enable(
     assert_eq!(r1.transitioned, 0, "attach already left it enable-side");
     // SAFETY: `cid` is Gated's column and `e` carries it (all reads below too).
     assert_eq!(
-        unsafe { gated_trace(&world, e, cid) },
+        { gated_trace(&world, e, cid) },
         vec![EV_AWAKE, EV_ENABLE, EV_START, EV_UPDATE]
     );
 
@@ -113,7 +113,7 @@ fn hierarchy_deactivation_fires_a_disable_transition_and_reactivation_an_enable(
     let r2 = run_native_update(&mut world, &registry);
     assert_eq!((r2.transitioned, r2.started, r2.invoked), (1, 0, 0));
     assert_eq!(
-        unsafe { gated_trace(&world, e, cid) },
+        { gated_trace(&world, e, cid) },
         vec![EV_AWAKE, EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE]
     );
 
@@ -125,7 +125,7 @@ fn hierarchy_deactivation_fires_a_disable_transition_and_reactivation_an_enable(
         "OnEnable fires again; Start does not"
     );
     assert_eq!(
-        unsafe { gated_trace(&world, e, cid) },
+        { gated_trace(&world, e, cid) },
         vec![EV_AWAKE, EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE, EV_ENABLE, EV_UPDATE]
     );
 }
@@ -195,7 +195,7 @@ fn a_self_disabling_script_stops_ticking_and_resumes_without_re_starting() {
     );
     // SAFETY: `cid` is SelfToggle's column and `e` carries it (all reads below).
     assert_eq!(
-        unsafe { script::<SelfToggle>(&world, e, cid) }.trace,
+        { script::<SelfToggle>(&world, e, cid) }.trace,
         vec![EV_ENABLE, EV_START, EV_UPDATE]
     );
 
@@ -204,7 +204,7 @@ fn a_self_disabling_script_stops_ticking_and_resumes_without_re_starting() {
     let r2 = run_native_update(&mut world, &registry);
     assert_eq!((r2.transitioned, r2.started, r2.invoked), (1, 0, 0));
     assert_eq!(
-        unsafe { script::<SelfToggle>(&world, e, cid) }.trace,
+        { script::<SelfToggle>(&world, e, cid) }.trace,
         vec![EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE]
     );
 
@@ -212,7 +212,7 @@ fn a_self_disabling_script_stops_ticking_and_resumes_without_re_starting() {
     set_script_enabled(&mut world, &registry, "test_game::SelfToggle", e, true);
     let r3 = run_native_update(&mut world, &registry);
     assert_eq!((r3.transitioned, r3.started, r3.invoked), (1, 0, 1));
-    let state = unsafe { script::<SelfToggle>(&world, e, cid) };
+    let state = { script::<SelfToggle>(&world, e, cid) };
     assert_eq!(
         state.trace,
         vec![EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE, EV_ENABLE, EV_UPDATE]
@@ -269,7 +269,7 @@ fn disabling_from_start_skips_the_same_pass_update_and_never_re_starts() {
     set_script_enabled(&mut world, &registry, "test_game::StartDisabler", e, true);
     run_native_update(&mut world, &registry);
     // SAFETY: `cid` is StartDisabler's column and `e` carries it.
-    let state = unsafe { script::<StartDisabler>(&world, e, cid) };
+    let state = { script::<StartDisabler>(&world, e, cid) };
     assert_eq!(state.starts, 1, "Start never re-fires");
     assert_eq!(state.updates, 1);
 }

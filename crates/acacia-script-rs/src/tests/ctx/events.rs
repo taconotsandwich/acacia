@@ -71,7 +71,14 @@ fn events_read_back_through_generics() {
     let entity = world.spawn();
 
     let seams = seams_exposing_bumped();
-    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     let seen: Vec<u32> = ctx.events::<Bumped>().iter().map(|e| e.0).collect();
     assert_eq!(seen, vec![1, 2, 3], "the whole batch, in publication order");
@@ -95,7 +102,14 @@ fn unexposed_event_is_unreachable_even_when_published() {
     let entity = world.spawn();
 
     let seams = seams_exposing_bumped();
-    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     assert!(ctx.events::<UnexposedEvent>().is_empty());
     // The exposed one beside it still resolves, so this is not a dead seam.
@@ -110,7 +124,14 @@ fn reading_a_stream_does_not_consume_it() {
     let entity = world.spawn();
 
     let seams = seams_exposing_bumped();
-    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     let first: Vec<u32> = ctx.events::<Bumped>().iter().map(|e| e.0).collect();
     let second: Vec<u32> = ctx.events::<Bumped>().iter().map(|e| e.0).collect();
@@ -127,12 +148,26 @@ fn a_batch_is_visible_for_one_frame_then_gone() {
     let seams = seams_exposing_bumped();
 
     {
-        let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+        let ctx = ScriptCtx::new(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&world),
+            &seams,
+        );
         assert_eq!(ctx.events::<Bumped>().len(), 1);
     }
 
     world.swap_events();
-    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
     assert!(
         ctx.events::<Bumped>().is_empty(),
         "the next frame's swap retires the batch"
@@ -147,7 +182,14 @@ fn event_seam_is_looked_up_at_most_once_per_type() {
     let entity = world.spawn();
 
     let seams = seams_exposing_bumped();
-    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    let ctx = ScriptCtx::new(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&world),
+        &seams,
+    );
 
     assert_eq!(seams.events().lookups(), 0);
     let _ = ctx.events::<Bumped>();
@@ -181,10 +223,13 @@ fn event_seam_is_looked_up_at_most_once_per_type() {
 /// # Safety
 ///
 /// `world` and `access` must outlive the returned context.
-unsafe fn declared_ctx(world: &mut World, access: &Access, seams: &ScriptSeams) -> ScriptCtx {
+fn declared_ctx<'w>(
+    world: &'w mut World,
+    access: &'w Access,
+    seams: &'w ScriptSeams,
+) -> ScriptCtx<'w> {
     let entity = world.spawn();
-    unsafe {
-        let world = &*(world as *mut World);
+    {
         ScriptCtx::new_declared(
             entity,
             0.0,
@@ -213,7 +258,7 @@ fn a_declared_event_read_is_allowed_and_reaches_the_batch() {
     access.add_event_read(TypeId::of::<Bumped>());
 
     // SAFETY: `world`, `access` and `seams` all outlive `ctx`.
-    let ctx = unsafe { declared_ctx(&mut world, &access, &seams) };
+    let ctx = { declared_ctx(&mut world, &access, &seams) };
     let seen: Vec<u32> = ctx.events::<Bumped>().iter().map(|e| e.0).collect();
     assert_eq!(seen, vec![11, 12]);
 }
@@ -229,7 +274,7 @@ fn an_undeclared_event_read_raises_the_designed_violation() {
     let seams = seams_exposing_bumped();
     let access = Access::new();
     // SAFETY: `world`, `access` and `seams` all outlive `ctx`.
-    let ctx = unsafe { declared_ctx(&mut world, &access, &seams) };
+    let ctx = { declared_ctx(&mut world, &access, &seams) };
     let _ = ctx.events::<Bumped>();
 }
 
@@ -242,7 +287,7 @@ fn the_event_violation_names_the_clause_that_would_permit_it() {
     let seams = seams_exposing_bumped();
     let access = Access::new();
     // SAFETY: `world`, `access` and `seams` all outlive `ctx`.
-    let ctx = unsafe { declared_ctx(&mut world, &access, &seams) };
+    let ctx = { declared_ctx(&mut world, &access, &seams) };
     let _ = ctx.events::<Bumped>();
 }
 
@@ -256,6 +301,6 @@ fn declaring_one_event_does_not_license_another() {
     let mut access = Access::new();
     access.add_event_read(TypeId::of::<AbsentEvent>());
     // SAFETY: `world`, `access` and `seams` all outlive `ctx`.
-    let ctx = unsafe { declared_ctx(&mut world, &access, &seams) };
+    let ctx = { declared_ctx(&mut world, &access, &seams) };
     let _ = ctx.events::<Bumped>();
 }

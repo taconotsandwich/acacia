@@ -6,11 +6,11 @@
 //! construct/drop/clone thunks and the extern-"C"->ECS glue bridge are all
 //! exercised end to end (insert, read, mutate, despawn, prototype clone).
 
-use alloc::alloc::alloc;
+use acacia_ecs::WorldAccess;
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
-use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
+use crate::registry::records::ScriptRecord;
 
 /// A no-callback record for `T` built from the crate's real production thunks.
 fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> ScriptRecord {
@@ -24,56 +24,27 @@ fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> Scr
     )
 }
 
-fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
-    ScriptManifest {
-        abi_revision: SCRIPT_ABI_REVISION,
-        record_count: records.len(),
-        records: records.as_ptr(),
-        data_record_count: 0,
-        data_records: core::ptr::null(),
-    }
-}
-
 /// Register `records` through the host registry.
 fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
-    let m = manifest(records);
     let mut registry = NativeScriptRegistry::new();
-    // SAFETY: `records` outlives the call; every thunk and name pointer is valid.
-    unsafe { registry.register_manifest(&m, None) }.expect("manifest must register");
+    registry
+        .register_records(records, None)
+        .expect("records must register");
     registry
 }
 
-/// Attach `T`'s default column value onto `entity` through the type-erased
-/// construct thunk + `add_component_by_id`, seeding it with `seed`.
-///
-/// Mirrors the engine's own move-out pattern: an aligned scratch buffer is
-/// default-constructed in place, then byte-moved into the column (which becomes
-/// the owner). The scratch bytes are then just freed - never dropped as `T` -
-/// so a heap-owning field is moved, not double-freed.
-fn attach<T>(
+fn attach<T: 'static>(
     world: &mut World,
     entity: acacia_ecs::Entity,
     entry: &crate::registry::ScriptTypeEntry,
     seed: impl FnOnce(&mut T),
 ) {
     let cid = entry.component_type_id().expect("column registered");
-    let size = entry.size();
-    let layout = Layout::from_size_align(size, entry.align()).unwrap();
-    let construct = entry.construct();
-    // SAFETY: `buf` is `T`-sized and `T`-aligned; the construct thunk initializes
-    // it to `T::default()`, we seed it, then hand the bytes to the column. `buf`
-    // is freed as raw bytes afterwards, so the moved instance is not dropped here.
-    unsafe {
-        let buf = alloc(layout);
-        assert!(!buf.is_null());
-        construct(buf.cast());
-        seed(&mut *buf.cast::<T>());
-        let bytes = core::slice::from_raw_parts(buf, size);
-        world
-            .add_component_by_id(entity, cid, bytes)
-            .expect("insert must succeed");
-        alloc::alloc::dealloc(buf, layout);
-    }
+    let mut instance = (entry.construct())();
+    seed(instance.downcast_mut::<T>().expect("constructor type"));
+    world
+        .add_boxed_component_by_id(entity, cid, instance)
+        .expect("insert must succeed");
 }
 
 // ---- Id issuance -----------------------------------------------------------
@@ -121,7 +92,7 @@ fn two_types_get_distinct_ids_and_filled_slots() {
         .get(a)
         .expect("Alpha column registered");
     assert_eq!(a_info.layout.size(), core::mem::size_of::<Alpha>());
-    assert!(a_info.drop_fn.is_some() && a_info.clone_fn.is_some());
+    assert!(!a_info.byte_accessible && a_info.clone_supported);
     let b_info = world
         .component_registry()
         .get(b)
@@ -189,19 +160,26 @@ fn insert_read_mutate_then_despawn_runs_drop_thunk() {
     assert_eq!(SPY_DROPS.load(Ordering::SeqCst), 0, "move-in does not drop");
 
     // Read through the column.
-    let p = world.get_component_ptr_by_id(e, cid).expect("present");
-    // SAFETY: `p` points to a live `Spy` in the column.
-    assert_eq!(unsafe { (*p.cast::<Spy>()).hp }, 0);
+    assert_eq!(
+        crate::access::read_component::<Spy>(WorldAccess::from_shared(&world), e, cid)
+            .unwrap()
+            .hp,
+        0
+    );
 
     // Mutate through the column.
-    let m = world.component_ptr_mut_by_id(e, cid).expect("present");
-    // SAFETY: `e` is alive and carries the component; we write a valid field.
-    unsafe {
-        (*m.cast::<Spy>()).hp = 42;
+    {
+        let mut row = WorldAccess::from_shared(&world)
+            .component_row_mut_by_id_unasserted(e, cid)
+            .unwrap();
+        row.typed_mut::<Spy>().unwrap().hp = 42;
     }
-    let p = world.get_component_ptr_by_id(e, cid).unwrap();
-    // SAFETY: live column read.
-    assert_eq!(unsafe { (*p.cast::<Spy>()).hp }, 42);
+    assert_eq!(
+        crate::access::read_component::<Spy>(WorldAccess::from_shared(&world), e, cid)
+            .unwrap()
+            .hp,
+        42
+    );
 
     // Despawn -> the column's drop path runs the drop thunk exactly once.
     assert!(world.despawn(e));
@@ -250,21 +228,21 @@ fn prototype_clone_deep_copies_heap_state() {
 
     // Independent deep copies: mutating the prototype leaves the clone untouched
     // (a shared allocation would surface the mutation on both).
-    let m = world.component_ptr_mut_by_id(proto, cid).unwrap();
-    // SAFETY: both entities are alive and carry the component.
-    unsafe {
-        (*m.cast::<Heapy>()).tag.push_str("-mutated");
+    {
+        let mut row = WorldAccess::from_shared(&world)
+            .component_row_mut_by_id_unasserted(proto, cid)
+            .unwrap();
+        row.typed_mut::<Heapy>().unwrap().tag.push_str("-mutated");
     }
-    let cp = world.get_component_ptr_by_id(clone, cid).unwrap();
-    let pp = world.get_component_ptr_by_id(proto, cid).unwrap();
-    // SAFETY: live column reads of two independent Heapy values.
-    unsafe {
-        assert_eq!(
-            (*cp.cast::<Heapy>()).tag,
-            "original",
-            "clone must be an independent deep copy"
-        );
-        assert_eq!((*pp.cast::<Heapy>()).tag, "original-mutated");
+    {
+        let cp =
+            crate::access::read_component::<Heapy>(WorldAccess::from_shared(&world), clone, cid)
+                .unwrap();
+        let pp =
+            crate::access::read_component::<Heapy>(WorldAccess::from_shared(&world), proto, cid)
+                .unwrap();
+        assert_eq!(cp.tag, "original", "clone must be an independent deep copy");
+        assert_eq!(pp.tag, "original-mutated");
     }
 
     // Despawn both: each Heapy drops exactly once - no double-free of a shared
@@ -278,7 +256,7 @@ fn prototype_clone_deep_copies_heap_state() {
 
 #[test]
 fn invalid_layout_is_reported_and_registers_nothing() {
-    // align 3 is not a power of two, so `Layout` rejects it. `register_manifest`
+    // align 3 is not a power of two, so `Layout` rejects it. `register_records`
     // copies size/align verbatim without forming a layout, so a corrupt record
     // reaches `register_script_components` and fails there.
     let mut rec = record::<Alpha>("test_game::Corrupt");

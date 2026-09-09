@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use acacia_editor::play::PlayError;
 use acacia_editor::session::{EditorCommandResult, EditorSession, PlayStatus};
 use acacia_editor_protocol::routes::PlayAction;
 use slint::ComponentHandle;
@@ -12,7 +13,7 @@ use super::super::floating_windows::FloatingWindows;
 use super::super::game_view_metrics::{
     game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
-use super::super::play_runtime::{enter_play, exit_play};
+use super::super::play_runtime::{enter_play, exit_play, PlayActionError};
 use super::super::play_session::sync_play_session_state;
 use super::super::viewport_surfaces::{game_view_size_from_surfaces, viewport_size_from_surfaces};
 use super::super::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
@@ -63,37 +64,48 @@ impl PlayPresentation {
         Ok(self.status())
     }
 
+    /// Apply one play action, reporting a failure as the play error behind it.
+    /// Enter is the reason the error is not a message: the play flow answers a
+    /// refusal over an unbuilt native plugin by building it, and it recognizes
+    /// that refusal by its variant.
     pub(in crate::app) fn apply(
         &self,
         window: &MainWindow,
         floating_windows: &FloatingWindows,
         action: PlayAction,
-    ) -> Result<PlayStatus, String> {
+    ) -> Result<PlayStatus, PlayActionError> {
         match action {
             PlayAction::Enter => {
                 if !self.session.borrow().play_session_state().can_enter() {
-                    return Err("play session is already active".to_string());
+                    return Err(PlayError::backend("play session is already active").into());
                 }
                 self.enter(window, floating_windows)?;
             }
             PlayAction::Stop => {
                 if self.session.borrow().play_session_state().can_stop() {
-                    self.exit(window, floating_windows)?;
+                    self.exit(window, floating_windows)
+                        .map_err(PlayError::backend)?;
                 } else {
                     self.render.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
                 }
             }
             PlayAction::Pause => {
-                self.pause(window, floating_windows)?;
+                self.pause(window, floating_windows)
+                    .map_err(PlayError::backend)?;
             }
             PlayAction::Resume => {
-                self.resume(window, floating_windows)?;
+                self.resume(window, floating_windows)
+                    .map_err(PlayError::backend)?;
             }
             PlayAction::Step => {
                 if !self.can_step_once() {
-                    return Err("play session must be Paused before it can step".to_string());
+                    return Err(PlayError::backend(
+                        "play session must be Paused before it can step",
+                    )
+                    .into());
                 }
-                self.step(window, floating_windows, 1)?;
+                self.step(window, floating_windows, 1)
+                    .map_err(PlayError::backend)?;
             }
             PlayAction::State => {}
         }
@@ -107,7 +119,7 @@ impl PlayPresentation {
         &self,
         window: &MainWindow,
         floating_windows: &FloatingWindows,
-    ) -> Result<EditorCommandResult, String> {
+    ) -> Result<EditorCommandResult, PlayActionError> {
         let result = enter_play(window, floating_windows, &self.session, &self.render)?;
 
         // Entering play visibly steers every entry point to Game View. Stop is

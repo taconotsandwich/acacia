@@ -115,7 +115,7 @@ fn drag_between(
     input: u32,
     from: usize,
     to: usize,
-) -> acacia_ui_controls::TextSelection {
+) -> acacia_ui_text::TextSelection {
     let start = caret_x_at(world, entity, input, from);
     let end = caret_x_at(world, entity, input, to);
     pointer_frame(world, [start, 14.0], &["LeftButton"]);

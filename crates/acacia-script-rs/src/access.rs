@@ -29,32 +29,32 @@
 //!   `TypeId`-keyed map). So a declared resource name is resolved against a
 //!   [`ResourceAccessRegistry`]: a small, host-supplied allowlist mapping the
 //!   canonical name of each script-facing resource to its real
-//!   `TypeId::of::<R>()` *and* to the host-instantiated accessors a script
-//!   reaches it through. A name absent from it is a hard load error. This keeps
-//!   honest (no synthesized ids) and narrow (a curated, growing set the host
-//!   owns), and mirrors how component names register - without inventing an
-//!   engine-wide resource-name registry.
+//!   `TypeId::of::<R>()` and to the layout the host compiled it with. A name
+//!   absent from it is a hard load error. This keeps resource access honest (no
+//!   synthesized ids) and narrow (a curated, growing set the host owns), and
+//!   mirrors how component names register - without inventing an engine-wide
+//!   resource-name registry.
 //! - **Events (reads).** Event queues are `TypeId`-keyed too, and are a *field*
 //!   of the world rather than a resource, so they get their own allowlist with
 //!   the same shape: an [`EventAccessRegistry`] maps a canonical event name to
-//!   its real `TypeId::of::<E>()` and to the host-instantiated stream reader.
+//!   its real `TypeId::of::<E>()` and the host's element layout.
 //!   Only reads exist - a script observes engine events, it does not publish
 //!   them - so there is one `event_read(..)` list and no write axis.
 //!
-//! # Why the registry carries accessors, not just ids
+//! # Why the registry carries ids, not just names
 //!
-//! A `TypeId` is process-global data only within *one* compilation graph. A
-//! script plugin cdylib is its own graph: a plugin-side `TypeId::of::<R>()` does
-//! not equal the host's, so neither `World::get_resource::<R>()` nor the
-//! `TypeId`-keyed `Resources` map can be driven from plugin code - the lookup
-//! silently misses and every resource reads back as absent. This is the exact
-//! landmine [`ComponentIds`](crate::ComponentIds) fixes for components, and the
-//! fix here is the same shape: the *name* is the cross-boundary identity, and
-//! the host hands back the data. [`ResourceAccessRegistry::register`] is called
-//! on the host, so the accessor fn pointers it stores are monomorphized there
-//! and capture the **host** `TypeId` internally. A plugin resolves its `R` to a
-//! name, looks the name up, and calls the host's accessor - no plugin-local
-//! `TypeId` ever reaches the resource map.
+//! A declared name has to become the *same* id the scheduler's conflict graph
+//! and the world's own maps are keyed by, or the declaration means nothing: a
+//! synthesized id would let two scripts that both declare `resource_write(Time)`
+//! run concurrently. So the host registers each exposed type from its own
+//! `TypeId::of::<R>()`, and resolution either finds that id or fails loudly.
+//! This is the resource/event half of what
+//! [`ComponentIds`](crate::ComponentIds) does on the component axis, where the
+//! host-issued [`ComponentTypeId`] plays the same part. Reading and writing the
+//! values themselves needs nothing further from the table: the scoped accessors
+//! ([`read_resource`], [`write_resource`], [`read_event_stream`]) borrow the
+//! datum out of the world view the caller already holds and hand back the
+//! guard, so no address and no lifetime is ever laundered through the seam.
 //!
 //! # The self-access rule
 //!
@@ -85,12 +85,14 @@ use acacia_ecs::{Access, ComponentTypeId, World};
 
 use crate::registry::NativeScriptRegistry;
 
+mod components;
 mod events;
 mod resources;
 
-pub use events::{event_name, EventAccessRegistry, EventAccessor, EventReadFn};
+pub use components::read_component;
+pub use events::{event_name, read_event_stream, EventAccessRegistry, EventAccessor};
 pub use resources::{
-    resource_name, ResourceAccessRegistry, ResourceAccessor, ResourceReadFn, ResourceWriteFn,
+    read_resource, resource_name, write_resource, ResourceAccessRegistry, ResourceAccessor,
 };
 
 /// The canonical script-facing name of type `T`: the last `::` segment of its
@@ -145,10 +147,10 @@ impl AccessAxis {
         }
     }
 
-    /// Map a wire [`CLAIM_AXIS_*`](crate::abi::CLAIM_AXIS_COUNT) value to its
+    /// Map a wire [`CLAIM_AXIS_*`](crate::registry::records::CLAIM_AXIS_COUNT) value to its
     /// axis, or `None` for an out-of-range value (a malformed manifest).
     pub fn from_claim_axis(raw: usize) -> Option<Self> {
-        use crate::abi::{
+        use crate::registry::records::{
             CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ,
             CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
         };

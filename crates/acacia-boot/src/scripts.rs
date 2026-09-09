@@ -8,12 +8,11 @@ use acacia_script_rs::{
     attach_pending_native_scripts, install_declared_script_nodes,
     install_native_script_teardown_observer, native_script_application_signal_key,
     native_script_fixed_update_key, native_script_late_update_key, native_script_update_key,
-    register_native_manifest, register_script_components, resolve_script_access,
+    register_linked_native, register_script_components, resolve_script_access,
     run_native_application_signal, run_native_fixed_update, run_native_late_update,
     run_native_update, Callback, EventAccessRegistry, NativeDataRegistry, NativeScriptRegistry,
-    ResourceAccessRegistry, ScriptManifest, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
+    ResourceAccessRegistry, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
     NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
-    SCRIPT_ABI_REVISION,
 };
 use acacia_scripting_core::schedule_sets::{
     NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
@@ -36,19 +35,17 @@ impl Resource for NativeDataRegistryHandle {}
 pub struct AttachFailures(pub Vec<String>);
 impl Resource for AttachFailures {}
 
-pub fn wire_scripts(app: &mut App, manifest: &'static ScriptManifest) -> Result<(), BootError> {
-    if manifest.abi_revision != SCRIPT_ABI_REVISION {
-        return Err(BootError::Scripts(alloc::format!(
-            "script ABI revision mismatch: expected {SCRIPT_ABI_REVISION:#010x}, found {:#010x}",
-            manifest.abi_revision
-        )));
-    }
-
+/// Register every `#[script]` and `#[data]` type linked into this host and wire
+/// the surviving registries into `app`.
+///
+/// A no_std host and the game scripts it boots are one cargo graph, so the
+/// records are read straight out of this binary's own slices. There is no ABI
+/// seam to revision-check and no raw manifest pointer to trust: the whole
+/// registration is safe, all-or-nothing code.
+pub fn wire_scripts(app: &mut App) -> Result<(), BootError> {
     let mut registry = NativeScriptRegistry::new();
     let mut data_registry = NativeDataRegistry::new();
-    // SAFETY: the caller supplies a static manifest from the statically linked
-    // game image. Its records and thunks remain live for the host lifetime.
-    unsafe { register_native_manifest(&mut registry, &mut data_registry, manifest, None) }
+    register_linked_native(&mut registry, &mut data_registry, None)
         .map_err(|error| BootError::Scripts(error.to_string()))?;
 
     let data_handle = Arc::new(data_registry);

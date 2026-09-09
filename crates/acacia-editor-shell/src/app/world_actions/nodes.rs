@@ -40,7 +40,7 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
                 );
                 return;
             };
-            let Some(dimension) = declaration.dimension_kind() else {
+            let Some(dimension) = acacia_editor::state::NodeDimension::from_serialized_key(&declaration.dimension) else {
                 push_console_error(
                     &window,
                     context.session(),

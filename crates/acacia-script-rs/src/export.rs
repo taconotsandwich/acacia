@@ -1,5 +1,5 @@
-//! Macro support runtime: the `__private` module the `#[script]` and
-//! `export_scripts!` macros emit paths into.
+//! Macro support runtime: the `__private` module the `#[script]` and `#[data]`
+//! macros emit paths into.
 //!
 //! Everything here is an implementation detail of the derive crate
 //! (`acacia-script-rs-derive`). It is `#[doc(hidden)]` and carries no
@@ -15,19 +15,16 @@
 //!   registers one builder into it; the builder is a plain (non-`const`)
 //!   function so it can use autoref-specialization probes (below) that `const`
 //!   evaluation cannot. [`DATA_RECORD_BUILDERS`] is its data-asset twin, one
-//!   builder per plugin-declared data type. [`scripts_manifest`] walks both
-//!   slices once, calls every builder, and hands back a `'static`
-//!   [`ScriptManifest`] pointer - exactly what the `_acacia_scripts` symbol
-//!   `export_scripts!` emits returns.
+//!   builder per plugin-declared data type. The host walks both slices once,
+//!   calls every builder, and registers the records they return.
 //! - **Callback probes.** For each of the eight lifecycle traits there is a
 //!   [`Probe`]-based autoref-specialization pair (`…Slot` / `…SlotFallback`)
 //!   that resolves, at the *concrete* script type, to `Some(thunk)` when the
 //!   type implements the trait and `None` when it does not - never naming the
 //!   trait method in the `None` path. The mask is derived from the same slots
 //!   in [`make_record`], so mask and slots can never disagree.
-//! - **Fixed thunks.** [`construct_thunk`], [`drop_thunk`], and
-//!   [`deserialize_thunk`] are the always-present `extern "C"` thunks every
-//!   record carries.
+//! - **Construction and fields.** Safe per-type functions construct owned values
+//!   and deserialize authored fields before values enter their typed columns.
 //!
 //! The autoref-specialization trick (dtolnay): a method call on `Probe<T>`
 //! prefers the by-`&self` impl on `Probe<T>` (one autoref, gated on `T: Trait`)
@@ -36,9 +33,8 @@
 //! applies and yields `None`. Impl coherence makes the probe *exact*: every impl
 //! of a callback trait is visible crate-globally at monomorphization.
 
-#![allow(clippy::missing_safety_doc)]
-
-use core::ffi::c_void;
+use alloc::boxed::Box;
+use core::any::Any;
 use core::marker::PhantomData;
 
 use linkme::distributed_slice;
@@ -58,11 +54,11 @@ use crate::mask::Callback;
 // plugin crate depends only on `acacia-script-rs`. The `#[script]` expansion
 // passes `crate = ::acacia_script_rs::__private::linkme` to linkme's element
 // macro, so linkme's own generated code resolves through this re-export too.
-pub use crate::abi::{
-    AccessList, AccessName, CallbackStatus, CallbackThunk, CloneThunk, ConstructThunk, DataRecord,
-    DeserializeStatus, DeserializeThunk, DropThunk, FieldKind, FieldMeta, LayoutClaim,
-    OptCallbackThunk, ScriptManifest, ScriptRecord, CLAIM_AXIS_EVENT_READ,
-    CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, FIELD_FLAG_LIST, SCRIPT_ABI_REVISION,
+pub use crate::registry::records::{
+    AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
+    DeserializeStatus, DeserializeThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
+    ScriptRecord, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
+    SCRIPT_ABI_REVISION,
 };
 pub use ::linkme;
 
@@ -101,7 +97,7 @@ pub use acacia_ecs::Component;
 pub use acacia_core::{Asset, Resource};
 
 /// The distributed slice of per-script record builders. `#[script]` appends one
-/// builder; [`scripts_manifest`] walks the whole slice at manifest time.
+/// builder; the host walks the whole slice at registration time.
 ///
 /// The element is a builder *function pointer* rather than a `ScriptRecord`
 /// value because a record's callback slots are computed by autoref probes,
@@ -111,60 +107,12 @@ pub static SCRIPT_RECORD_BUILDERS: [fn() -> ScriptRecord] = [..];
 
 /// The distributed slice of per-data-type record builders, the data-asset twin
 /// of [`SCRIPT_RECORD_BUILDERS`]. The `#[data]` attribute appends one builder;
-/// [`scripts_manifest`] walks the whole slice at manifest time.
+/// the host walks the whole slice at registration time.
 ///
 /// The two slices are independent: a plugin may declare only scripts, only data
-/// types, or both, and the manifest carries whichever sections are non-empty.
+/// types, or both, and registration takes whichever slices are non-empty.
 #[distributed_slice]
 pub static DATA_RECORD_BUILDERS: [fn() -> DataRecord] = [..];
-
-/// Build (once) and return a pointer to the process-wide `'static`
-/// [`ScriptManifest`] for this plugin, by walking [`SCRIPT_RECORD_BUILDERS`]
-/// and [`DATA_RECORD_BUILDERS`].
-///
-/// `export_scripts!` emits the `_acacia_scripts` symbol as a thin wrapper
-/// around this. The manifest and its record arrays are leaked deliberately:
-/// they must outlive every host read of the manifest, which lasts the whole
-/// process.
-pub fn scripts_manifest() -> *const ScriptManifest {
-    use acacia_core::__private::sync::Once;
-
-    static MANIFEST: Once<ScriptManifest> = Once::new();
-    MANIFEST.get_or_init(|| {
-        let records: Vec<ScriptRecord> =
-            SCRIPT_RECORD_BUILDERS.iter().map(|build| build()).collect();
-        let data_records: Vec<DataRecord> =
-            DATA_RECORD_BUILDERS.iter().map(|build| build()).collect();
-        if records.is_empty() && data_records.is_empty() {
-            return ScriptManifest::EMPTY;
-        }
-        let (record_count, records) = leak_section(records);
-        let (data_record_count, data_records) = leak_section(data_records);
-        ScriptManifest {
-            abi_revision: SCRIPT_ABI_REVISION,
-            record_count,
-            records,
-            data_record_count,
-            data_records,
-        }
-    }) as *const ScriptManifest
-}
-
-/// Leak one built record array into the `(count, pointer)` pair a
-/// [`ScriptManifest`] section is, keeping the ABI's "pointer is null when the
-/// count is zero" encoding that [`ScriptManifest::EMPTY`] establishes - a
-/// zero-length `Vec::leak` would hand back a dangling non-null pointer instead.
-///
-/// The sections are leaked independently so that neither empties the other: a
-/// plugin that declares data types but no scripts still publishes its data
-/// records.
-fn leak_section<T: 'static>(built: Vec<T>) -> (usize, *const T) {
-    if built.is_empty() {
-        return (0, core::ptr::null());
-    }
-    let leaked: &'static [T] = Vec::leak(built);
-    (leaked.len(), leaked.as_ptr())
-}
 
 /// Assemble one script's [`ScriptRecord`] from its name, resolved callback
 /// slots, and declared-access lists.
@@ -211,15 +159,13 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
     }
 
     ScriptRecord {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
+        name,
         callback_mask: mask,
         execution_order: 0,
         size: core::mem::size_of::<T>(),
         align: core::mem::align_of::<T>(),
         construct: construct_thunk::<T>,
-        drop_in_place: drop_thunk::<T>,
-        clone: clone_thunk::<T>,
+        register_column: register_column::<T>,
         deserialize,
         awake: slots[0],
         on_enable: slots[1],
@@ -237,12 +183,9 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         resource_reads: access[2],
         resource_writes: access[3],
         event_reads: access[4],
-        fields: fields.as_ptr(),
-        field_count: fields.len(),
-        field_defaults: core::ptr::null(),
-        field_defaults_len: 0,
-        layout_claims: core::ptr::null(),
-        layout_claim_count: 0,
+        fields,
+        field_defaults: &[],
+        layout_claims: &[],
     }
 }
 
@@ -274,17 +217,13 @@ pub fn make_data_record<T: Default + Send + Sync + 'static>(
     fields: &'static [FieldMeta],
 ) -> DataRecord {
     DataRecord {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
+        name,
         size: core::mem::size_of::<T>(),
         align: core::mem::align_of::<T>(),
         construct: construct_thunk::<T>,
-        drop_in_place: drop_thunk::<T>,
         deserialize,
-        fields: fields.as_ptr(),
-        field_count: fields.len(),
-        field_defaults: core::ptr::null(),
-        field_defaults_len: 0,
+        fields,
+        field_defaults: &[],
     }
 }
 
@@ -292,10 +231,8 @@ pub fn make_data_record<T: Default + Send + Sync + 'static>(
 /// [`ScriptRecord`] points at. The derive builds `entries` from the script
 /// type's `Default` (one entry per `#[field]`, via
 /// [`FieldValue::to_authored`]), and the blob is leaked deliberately: it must
-/// outlive every host read of the manifest, which lasts the whole process -
-/// exactly like the manifest itself in [`scripts_manifest`]. Called at most
-/// once per script type (from its record builder, which the manifest walk runs
-/// once).
+/// outlive every host read of the record, which lasts the whole process.
+/// Called at most once per script type, from its record builder.
 pub fn leak_field_defaults(entries: Vec<(String, AuthoredValue)>) -> &'static [u8] {
     Vec::leak(encode_fields(&entries))
 }
@@ -324,85 +261,53 @@ pub const fn field_meta(
     list: bool,
     asset_type: Option<&'static str>,
 ) -> FieldMeta {
-    let (asset_type_ptr, asset_type_len) = match asset_type {
-        Some(asset_type) => (asset_type.as_ptr(), asset_type.len()),
-        None => (core::ptr::null(), 0),
-    };
     FieldMeta {
-        name_ptr: name.as_ptr(),
-        name_len: name.len(),
-        asset_type_ptr,
-        asset_type_len,
-        kind: kind as u32,
-        flags: if list { FIELD_FLAG_LIST } else { 0 },
+        name,
+        asset_type,
+        kind,
+        list,
     }
 }
 
 /// The empty authored-field metadata array (a script with no `#[field]`s).
 pub const EMPTY_FIELDS: &[FieldMeta] = &[];
 
-/// Wrap a `'static` name string as an [`AccessName`] (a `const` the generated
-/// per-axis static arrays are built from).
+/// Name one declared-access entry (the `const` the generated per-axis static
+/// arrays are built from). An identity on the name now that an [`AccessName`]
+/// *is* the name; the derive keeps naming it so the generated arrays stay
+/// readable and typed.
 pub const fn access_name(s: &'static str) -> AccessName {
-    AccessName {
-        ptr: s.as_ptr(),
-        len: s.len(),
-    }
+    s
 }
 
-/// Wrap a `'static` [`AccessName`] array as an [`AccessList`].
+/// Borrow a `'static` [`AccessName`] array as an [`AccessList`].
 pub const fn access_list(names: &'static [AccessName]) -> AccessList {
-    AccessList {
-        names: names.as_ptr(),
-        count: names.len(),
-    }
+    names
 }
 
 /// The empty declared-access list (an axis with no declared access).
-pub const EMPTY_ACCESS: AccessList = AccessList::EMPTY;
+pub const EMPTY_ACCESS: AccessList = &[];
 
-/// Default-construct a `T` into caller-provided storage. The always-present
-/// construct thunk; requires `T: Default` (the `#[script]` requirement).
-pub unsafe extern "C" fn construct_thunk<T: Default>(dst: *mut c_void) {
-    // SAFETY: `dst` points to `size_of::<T>()` bytes aligned to `align_of::<T>()`
-    // per the ABI; `write` initializes without dropping uninitialized memory.
-    unsafe { core::ptr::write(dst as *mut T, T::default()) }
+pub fn construct_thunk<T: Default + Send + Sync + 'static>() -> Box<dyn Any + Send + Sync> {
+    Box::new(T::default())
 }
 
-/// Drop a `T` in place. The always-present drop thunk.
-pub unsafe extern "C" fn drop_thunk<T>(inst: *mut c_void) {
-    // SAFETY: `inst` points to a live, initialized `T` per the ABI.
-    unsafe { core::ptr::drop_in_place(inst as *mut T) }
+pub fn register_column<T: Clone + Send + Sync + 'static>(
+    world: &mut acacia_ecs::World,
+    id: acacia_ecs::ComponentTypeId,
+    name: &'static str,
+) {
+    world
+        .component_registry_mut()
+        .register_typed_by_id::<T>(id, name);
 }
 
-/// Deep-clone a `T` from `src` into caller-provided storage. The always-present
-/// clone thunk; requires `T: Clone` (the second `#[script]` requirement). Backs
-/// the dynamic component's clone glue so prototype instantiation deep-copies the
-/// script blob column instead of aliasing the source's heap allocations.
-pub unsafe extern "C" fn clone_thunk<T: Clone>(src: *const c_void, dst: *mut c_void) {
-    // SAFETY: `src` points to a live, initialized `T`; `dst` points to
-    // `size_of::<T>()` bytes aligned to `align_of::<T>()` per the ABI. We read a
-    // shared reference to clone `src` (never moving out of it), then `write` the
-    // clone into `dst` without dropping the uninitialized destination bytes.
-    unsafe {
-        let cloned = (*(src as *const T)).clone();
-        core::ptr::write(dst as *mut T, cloned);
+pub fn deserialize_thunk<T: 'static>(instance: &mut dyn Any, _payload: &[u8]) -> DeserializeStatus {
+    if instance.is::<T>() {
+        DeserializeStatus::OK
+    } else {
+        DeserializeStatus::INSTANCE_TYPE_MISMATCH
     }
-}
-
-/// The no-op authored-field deserialize thunk: applies nothing and reports
-/// success, leaving every field at its `Default`.
-///
-/// Real `#[script]`-derived records carry [`field_deserialize_thunk`], which
-/// reads each `#[field]` from the authored payload. This no-op is for records
-/// that carry no field machinery - hand-built manifests in tests, and any
-/// callsite that has no `DeserializeFields` impl to name.
-pub unsafe extern "C" fn deserialize_thunk<T>(
-    _inst: *mut c_void,
-    _payload: *const u8,
-    _payload_len: usize,
-) -> DeserializeStatus {
-    DeserializeStatus::OK
 }
 
 /// The autoref-specialization carrier. `#[script]` writes
@@ -416,19 +321,16 @@ pub struct Probe<T>(pub PhantomData<T>);
 /// the emitted code is a single method call per callback.
 macro_rules! define_callback_probe {
     ($trait:ident, $method:ident, $thunk:ident, $slot_trait:ident, $fallback_trait:ident, $slot_method:ident) => {
-        /// Dispatch thunk: cast `inst` to the concrete type and call its method.
-        ///
-        /// The guard catches in the plugin image, before a user panic can cross
-        /// the dylib boundary into the host's separately linked Rust runtime.
-        pub unsafe extern "C" fn $thunk<T: $trait>(
-            inst: *mut c_void,
-            ctx: *mut ScriptCtx,
+        pub fn $thunk<T: $trait + 'static>(
+            inst: &mut dyn Any,
+            ctx: &mut ScriptCtx,
         ) -> CallbackStatus {
+            let Some(instance) = inst.downcast_mut::<T>() else {
+                return CallbackStatus::FAULT;
+            };
             let outcome =
                 guard_entry_point(concat!("script callback ", stringify!($trait)), || {
-                    // SAFETY: `inst` is a `*mut T` and `ctx` a live `ScriptCtx`,
-                    // per the ABI. The trait bound guarantees the method exists.
-                    unsafe { (&mut *(inst as *mut T)).$method(&mut *ctx) }
+                    instance.$method(ctx)
                 });
             if outcome.is_ok() {
                 CallbackStatus::OK
@@ -443,7 +345,7 @@ macro_rules! define_callback_probe {
             /// Resolve this callback's slot to `Some(thunk)`.
             fn $slot_method(&self) -> OptCallbackThunk;
         }
-        impl<T: $trait> $slot_trait for Probe<T> {
+        impl<T: $trait + 'static> $slot_trait for Probe<T> {
             fn $slot_method(&self) -> OptCallbackThunk {
                 Some($thunk::<T> as CallbackThunk)
             }
@@ -551,52 +453,3 @@ define_callback_probe!(
     OnApplicationFocusLostSlotFallback,
     on_application_focus_lost_slot
 );
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A data type with no script beside it. This crate's own test binary
-    /// declares no `#[script]`, so registering one data builder produces the
-    /// exact asymmetry the manifest walk has to survive: an empty script
-    /// section and a populated data section.
-    #[derive(Default)]
-    struct OnlyData;
-
-    fn build_only_data() -> DataRecord {
-        make_data_record::<OnlyData>(
-            "acacia_script_rs::OnlyData",
-            deserialize_thunk::<OnlyData>,
-            EMPTY_FIELDS,
-        )
-    }
-
-    #[distributed_slice(DATA_RECORD_BUILDERS)]
-    static ONLY_DATA_BUILDER: fn() -> DataRecord = build_only_data;
-
-    #[test]
-    fn manifest_publishes_data_records_without_any_scripts() {
-        // SAFETY: `scripts_manifest` returns a pointer to a `'static` manifest.
-        let manifest = unsafe { &*scripts_manifest() };
-
-        assert_eq!(manifest.record_count, 0);
-        assert!(manifest.records.is_null());
-        assert_eq!(manifest.data_record_count, 1);
-        assert!(!manifest.data_records.is_null());
-
-        // SAFETY: the section holds exactly `data_record_count` records, and
-        // the name span points into a `'static` str of that length.
-        let name = unsafe {
-            let record = &*manifest.data_records;
-            core::slice::from_raw_parts(record.name_ptr, record.name_len)
-        };
-        assert_eq!(name, b"acacia_script_rs::OnlyData");
-    }
-
-    #[test]
-    fn an_empty_section_is_a_null_pointer_not_a_dangling_one() {
-        let (count, ptr) = leak_section(Vec::<DataRecord>::new());
-        assert_eq!(count, 0);
-        assert!(ptr.is_null());
-    }
-}

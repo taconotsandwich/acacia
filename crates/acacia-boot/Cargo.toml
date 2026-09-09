@@ -56,7 +56,14 @@ acacia-node = { path = "../acacia-node", default-features = false, features = [
     "scripting",
     "node-references",
 ] }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
+# `plugin` compiles the record slices the `#[script]` and `#[data]` derives fill
+# and the in-graph registration path that walks them. A no_std host and the game
+# scripts it boots are one cargo graph, so the host reads those slices directly
+# instead of a manifest, and there is exactly one copy of this crate - and so of
+# the `#[used]` slice - in the link.
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = [
+    "plugin",
+] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["host-time"] }
 libc = { workspace = true, optional = true }
 spin = { version = "=0.9.9", default-features = false, features = ["mutex", "spin_mutex"] }

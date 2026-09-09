@@ -56,21 +56,19 @@ fn undeclared_component_read_names_the_component_and_fix_verbatim() {
     let seams = ScriptSeams::default();
 
     let cell = WorldAccess::from_world(&mut world);
-    // SAFETY: `cell` wraps the live `world`; `access` and `seams` outlive
-    // `ctx`, and nothing else touches `world` while the cell is held.
-    let ctx = unsafe {
-        ScriptCtx::new_declared(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            cell,
-            &access,
-            &seams,
-            "test_game::Mover",
-            Callback::Update,
-        )
-    };
+    // `cell` wraps the live `world`; `access` and `seams` outlive `ctx`, and
+    // nothing else touches `world` while the cell is held.
+    let ctx = ScriptCtx::new_declared(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        cell,
+        &access,
+        &seams,
+        "test_game::Mover",
+        Callback::Update,
+    );
 
     let expected = format!(
         "declared Rust script `test_game::Mover` tried to read component `Velocity` in \
@@ -94,19 +92,17 @@ fn undeclared_component_write_names_the_write_clause_verbatim() {
     access.add_component_read(pos);
     let seams = ScriptSeams::default();
     let cell = WorldAccess::from_world(&mut world);
-    let mut ctx = unsafe {
-        ScriptCtx::new_declared(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            cell,
-            &access,
-            &seams,
-            "test_game::Mover",
-            Callback::Update,
-        )
-    };
+    let mut ctx = ScriptCtx::new_declared(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        cell,
+        &access,
+        &seams,
+        "test_game::Mover",
+        Callback::Update,
+    );
 
     let expected = format!(
         "declared Rust script `test_game::Mover` tried to write component `Position` in \
@@ -128,19 +124,17 @@ fn declared_instantiate_raises_the_structural_violation_with_guidance() {
     let access = Access::new();
     let seams = ScriptSeams::default();
     let cell = WorldAccess::from_world(&mut world);
-    let mut ctx = unsafe {
-        ScriptCtx::new_declared(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            cell,
-            &access,
-            &seams,
-            "test_game::Spawner",
-            Callback::Update,
-        )
-    };
+    let mut ctx = ScriptCtx::new_declared(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        cell,
+        &access,
+        &seams,
+        "test_game::Spawner",
+        Callback::Update,
+    );
 
     let msg = caught_message(|| {
         let _ = ctx.instantiate(proto);

@@ -9,7 +9,7 @@
 
 use core::any::TypeId;
 
-use acacia_ecs::{Access, ComponentTypeId, Entity, Name, World, WorldAccess};
+use acacia_ecs::{Access, ComponentTypeId, Entity, WorldAccess};
 
 use crate::mask::Callback;
 
@@ -21,36 +21,26 @@ use super::violation::Violation;
 /// [`Violation`] diagnostic needs - the script's type name, the running callback,
 /// and the instance's entity.
 #[derive(Clone, Copy)]
-pub(super) struct DeclaredView {
-    pub(super) world: *const World,
-    pub(super) access: *const Access,
+pub(super) struct DeclaredView<'w> {
+    pub(super) world: WorldAccess<'w>,
+    pub(super) access: &'w Access,
     /// The script instance's entity, for the diagnostic's "on Entity(..)".
     pub(super) entity: Entity,
     /// The script's type name (e.g. `test_game::Mover`), for the diagnostic.
-    pub(super) script_name: *const str,
+    pub(super) script_name: &'w str,
     /// The callback currently running, for the diagnostic.
     pub(super) callback: Callback,
 }
 
-impl DeclaredView {
+impl DeclaredView<'_> {
     /// The declared access the scheduler is enforcing for this script.
-    ///
-    /// # Safety contract
-    ///
-    /// Relies on the [`ScriptCtx`](ScriptCtx#safety-invariant) invariant that
-    /// `access` points to a live `Access` for as long as the view is reachable.
     pub(super) fn access(&self) -> &Access {
-        unsafe { &*self.access }
+        self.access
     }
 
     /// The script's type name, for diagnostics.
-    ///
-    /// # Safety contract
-    ///
-    /// Relies on the same invariant: `script_name` points to a live `str` for as
-    /// long as the view is reachable (the runner passes `&self.name`).
     pub(super) fn script_name(&self) -> &str {
-        unsafe { &*self.script_name }
+        self.script_name
     }
 
     /// Raise the one designed declared-access violation diagnostic for `op`.
@@ -122,47 +112,6 @@ impl DeclaredView {
     pub(super) fn require_event_read(&self, tid: TypeId, name: &str) {
         if !self.access().event_reads().contains(&tid) {
             self.violation(Violation::EventRead(name));
-        }
-    }
-
-    /// The first live entity whose `Name` (column `id`) equals `name`, ascending
-    /// by entity index - the declared-arm form of [`ScriptCtx::find_node`],
-    /// equivalent to the exclusive arm's `all_entities` scan.
-    ///
-    /// Sound because: the runner widens the node's access with
-    /// `world_structural_allocation_read` and `entity_allocator_read`, so no table
-    /// moves and liveness is serialized against structural writers; reading the
-    /// `Name` column requires `read(Name)`, enforced up front (else the designed
-    /// violation names `Name`). Scanning the `Name`-bearing tables and taking the
-    /// smallest-index match reproduces the exclusive `all_entities().find(..)`
-    /// order exactly.
-    ///
-    /// # Safety
-    ///
-    /// `self.world` points to the live world and `id` is the host `Name` column.
-    pub(super) unsafe fn find_named(&self, id: ComponentTypeId, name: &str) -> Option<Entity> {
-        self.require_readable(id, "Name");
-        // SAFETY: `world_structural_allocation_read` is declared (widened by the
-        // runner), so the archetype set is immutable for this parallel window.
-        unsafe {
-            let world = &*self.world;
-            let cell = WorldAccess::from_shared(world);
-            let archetypes = cell.archetypes();
-            let mut best: Option<Entity> = None;
-            for table in archetypes.tables_iter() {
-                if !table.has_component(id) {
-                    continue;
-                }
-                for &entity in table.entities() {
-                    let is_match = cell
-                        .get_component_ptr_by_id(entity, id)
-                        .is_some_and(|ptr| (*ptr.cast::<Name>()).0.as_str() == name);
-                    if is_match && best.is_none_or(|b| entity.index() < b.index()) {
-                        best = Some(entity);
-                    }
-                }
-            }
-            best
         }
     }
 }

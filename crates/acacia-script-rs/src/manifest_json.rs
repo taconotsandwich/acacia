@@ -1,0 +1,240 @@
+//! The renderers for the canonical JSON manifest: how a script-bearing image
+//! turns its own `#[script]` and `#[data]` records into the document
+//! [`acacia_script_manifest`] defines.
+//!
+//! Two producers render the same document. An image that statically links the
+//! scripts builds it from its in-graph registries
+//! ([`render_manifest_from_registry`]); a tool that holds only a compiled plugin
+//! registers the manifest that plugin exports across the ABI and renders the
+//! resulting host tables through [`render_manifest_from_registries`]. Both paths
+//! end at one renderer over one validated table shape, so the document cannot
+//! drift between them - which is what lets a consumer read the JSON instead of
+//! loading the plugin.
+//!
+//! The rendering is *canonical*, so equality is byte equality:
+//!
+//! - scripts and data types are sorted by name, then by id;
+//! - layout claims are sorted by axis, then by name;
+//! - authored fields and declared-access lists keep declaration order, which is
+//!   the order the derive emits and therefore identical on both paths;
+//! - object keys are sorted, because the document is rendered through
+//!   [`serde_json::Value`], whose maps are ordered;
+//! - every number is a JSON number. A field default that is not a finite float
+//!   has no JSON number, so it renders as its authored text rather than
+//!   silently becoming null - the same choice the editor's manifest makes.
+
+use alloc::borrow::ToOwned;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+use acacia_script_manifest::{
+    DataJson, FieldJson, FieldKind as DocumentFieldKind, LayoutClaimJson, ScriptJson,
+    ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA,
+};
+use acacia_scripting_core::field_tlv::AuthoredValue;
+use acacia_scripting_core::{ScriptReferenceField, ScriptReferenceFieldRegistry};
+
+use crate::access::AccessAxis;
+use crate::registry::records::{FieldKind, SCRIPT_ABI_REVISION};
+use crate::registry::{
+    DataTypeEntry, DeclaredLayoutClaim, NativeDataRegistry, NativeScriptRegistry, ScriptFieldInfo,
+    ScriptTypeEntry,
+};
+
+/// Render two already-registered host tables.
+///
+/// This is the ABI-side constructor: a caller that loaded a plugin registers the
+/// manifest it exports and hands the resulting tables here, so the document is
+/// rendered from records that passed the very same validation the in-graph path
+/// runs.
+pub fn render_manifest_from_registries(
+    scripts: &NativeScriptRegistry,
+    data: &NativeDataRegistry,
+) -> ScriptManifestJson {
+    let mut script_entries: Vec<ScriptJson> = scripts.iter().map(script_json).collect();
+    script_entries.sort_by(|left, right| {
+        left.name
+            .cmp(&right.name)
+            .then(left.type_id.cmp(&right.type_id))
+    });
+    let mut data_entries: Vec<DataJson> = data.iter().map(data_json).collect();
+    data_entries.sort_by(|left, right| {
+        left.name
+            .cmp(&right.name)
+            .then(left.type_id.cmp(&right.type_id))
+    });
+    ScriptManifestJson {
+        schema: SCRIPT_MANIFEST_JSON_SCHEMA,
+        abi_revision: SCRIPT_ABI_REVISION,
+        scripts: script_entries,
+        data: data_entries,
+    }
+}
+
+/// Render the `#[script]` and `#[data]` types linked into *this* image.
+///
+/// The in-graph constructor: it stages this binary's own record slices through
+/// the registries and renders them, with no plugin artifact and no dynamic
+/// loading anywhere in the path.
+#[cfg(feature = "plugin")]
+pub fn render_manifest_from_registry() -> Result<ScriptManifestJson, crate::registry::RegistryError>
+{
+    let mut scripts = NativeScriptRegistry::new();
+    let mut data = NativeDataRegistry::new();
+    crate::registry::register_linked_native(&mut scripts, &mut data, None)?;
+    Ok(render_manifest_from_registries(&scripts, &data))
+}
+
+/// The authored node-reference metadata a document declares.
+///
+/// The same projection
+/// [`NativeScriptRegistry::script_reference_fields`](crate::registry::NativeScriptRegistry::script_reference_fields)
+/// takes off registered host tables, taken off the document instead: every
+/// `node_ref` field of every script, under the script's derived name. A consumer
+/// that reads the JSON therefore learns exactly what a consumer that loaded the
+/// plugin learned, and the differential over the two producers keeps proving the
+/// documents they render identical.
+///
+/// The scripts are already sorted by name, so the registration order - and with
+/// it the message of a duplicate-name error - is the canonical one.
+pub fn document_script_reference_fields(
+    document: &ScriptManifestJson,
+) -> Result<ScriptReferenceFieldRegistry, String> {
+    let node_ref = DocumentFieldKind::NodeRef.as_str();
+    let mut references = ScriptReferenceFieldRegistry::new();
+    for script in &document.scripts {
+        let fields = script
+            .fields
+            .iter()
+            .filter(|field| field.kind == node_ref)
+            .map(|field| ScriptReferenceField::direct(field.name.clone()))
+            .collect();
+        references.register_script(script.name.as_str(), fields)?;
+    }
+    Ok(references)
+}
+
+/// The document kind an ABI [`FieldKind`] renders as. The two vocabularies are
+/// separate on purpose: the document's travels with the document, so a reader
+/// maps a kind name back without the records it was rendered from.
+pub fn field_kind_json(kind: FieldKind) -> DocumentFieldKind {
+    match kind {
+        FieldKind::Bool => DocumentFieldKind::Bool,
+        FieldKind::I8 => DocumentFieldKind::I8,
+        FieldKind::I16 => DocumentFieldKind::I16,
+        FieldKind::I32 => DocumentFieldKind::I32,
+        FieldKind::I64 => DocumentFieldKind::I64,
+        FieldKind::U8 => DocumentFieldKind::U8,
+        FieldKind::U16 => DocumentFieldKind::U16,
+        FieldKind::U32 => DocumentFieldKind::U32,
+        FieldKind::U64 => DocumentFieldKind::U64,
+        FieldKind::F32 => DocumentFieldKind::F32,
+        FieldKind::F64 => DocumentFieldKind::F64,
+        FieldKind::Char => DocumentFieldKind::Char,
+        FieldKind::String => DocumentFieldKind::String,
+        FieldKind::Vec2 => DocumentFieldKind::Vec2,
+        FieldKind::Vec3 => DocumentFieldKind::Vec3,
+        FieldKind::Vec4 => DocumentFieldKind::Vec4,
+        FieldKind::Quat => DocumentFieldKind::Quat,
+        FieldKind::NodeRef => DocumentFieldKind::NodeRef,
+        FieldKind::AssetRef => DocumentFieldKind::AssetRef,
+    }
+}
+
+/// The stable document name of a [`FieldKind`].
+pub fn field_kind_name(kind: FieldKind) -> &'static str {
+    field_kind_json(kind).as_str()
+}
+
+/// The stable document name of an [`AccessAxis`]. Spelled in full rather than
+/// with the authored `read` / `write` keywords, which only disambiguate inside
+/// an `access(..)` list.
+pub fn access_axis_name(axis: AccessAxis) -> &'static str {
+    match axis {
+        AccessAxis::ComponentRead => "component_read",
+        AccessAxis::ComponentWrite => "component_write",
+        AccessAxis::ResourceRead => "resource_read",
+        AccessAxis::ResourceWrite => "resource_write",
+        AccessAxis::EventRead => "event_read",
+    }
+}
+
+fn script_json(entry: &ScriptTypeEntry) -> ScriptJson {
+    let mut layout_claims: Vec<LayoutClaimJson> =
+        entry.layout_claims().iter().map(claim_json).collect();
+    layout_claims
+        .sort_by(|left, right| left.axis.cmp(&right.axis).then(left.name.cmp(&right.name)));
+    ScriptJson {
+        name: entry.name().as_str().to_owned(),
+        type_id: entry.type_id().0,
+        callback_mask: entry.callback_mask().0,
+        execution_order: entry.execution_order(),
+        size: entry.size(),
+        align: entry.align(),
+        component_reads: entry.component_reads().to_vec(),
+        component_writes: entry.component_writes().to_vec(),
+        resource_reads: entry.resource_reads().to_vec(),
+        resource_writes: entry.resource_writes().to_vec(),
+        event_reads: entry.event_reads().to_vec(),
+        fields: entry.fields().iter().map(field_json).collect(),
+        layout_claims,
+    }
+}
+
+fn data_json(entry: &DataTypeEntry) -> DataJson {
+    DataJson {
+        name: entry.name().as_str().to_owned(),
+        type_id: entry.type_id().0,
+        catalog_id: entry.catalog_id(),
+        size: entry.size(),
+        align: entry.align(),
+        fields: entry.fields().iter().map(field_json).collect(),
+    }
+}
+
+fn field_json(field: &ScriptFieldInfo) -> FieldJson {
+    FieldJson {
+        name: field.name.clone(),
+        kind: field_kind_name(field.kind).to_owned(),
+        list: field.list,
+        asset_type: field.asset_type.clone(),
+        default: field.default.as_ref().map(authored_json),
+    }
+}
+
+fn claim_json(claim: &DeclaredLayoutClaim) -> LayoutClaimJson {
+    LayoutClaimJson {
+        name: claim.name.clone(),
+        axis: access_axis_name(claim.axis).to_owned(),
+        size: claim.size,
+        align: claim.align,
+    }
+}
+
+/// One decoded authored default in JSON shape. A non-finite float has no JSON
+/// number, so it keeps its authored text instead of becoming null.
+fn authored_json(value: &AuthoredValue) -> serde_json::Value {
+    match value {
+        AuthoredValue::Bool(value) => serde_json::Value::Bool(*value),
+        AuthoredValue::Integer(value) => serde_json::Value::from(*value),
+        AuthoredValue::Float(value) => serde_json::Number::from_f64(*value)
+            .map(serde_json::Value::Number)
+            .unwrap_or_else(|| serde_json::Value::String(value.to_string())),
+        AuthoredValue::Str(value) | AuthoredValue::Datetime(value) => {
+            serde_json::Value::String(value.clone())
+        }
+        AuthoredValue::Array(values) => {
+            serde_json::Value::Array(values.iter().map(authored_json).collect())
+        }
+        AuthoredValue::Table(entries) => serde_json::Value::Object(
+            entries
+                .iter()
+                .map(|(key, value)| (key.clone(), authored_json(value)))
+                .collect(),
+        ),
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/manifest_json.rs"]
+mod tests;

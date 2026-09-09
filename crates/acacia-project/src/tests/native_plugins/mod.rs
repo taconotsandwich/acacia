@@ -186,7 +186,7 @@ fn runtime_plugin_build_without_declared_plugins_touches_nothing() {
     let project = tempfile::tempdir().unwrap();
     let manifest = importer_manifest("");
 
-    let artifacts = build_runtime_plugin_dylibs(project.path(), &manifest, &|| false).unwrap();
+    let artifacts = build_runtime_plugins(project.path(), &manifest, &|| false).unwrap();
 
     assert!(artifacts.is_empty());
     assert!(
@@ -203,7 +203,7 @@ fn runtime_plugin_build_writes_the_dylib_play_mode_loads() {
     // importer host would skip it.
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
 
-    let artifacts = build_runtime_plugin_dylibs(project.path(), &manifest, &|| false).unwrap();
+    let artifacts = build_runtime_plugins(project.path(), &manifest, &|| false).unwrap();
 
     assert_eq!(artifacts.len(), 1);
     assert_eq!(
@@ -223,7 +223,7 @@ fn runtime_plugin_build_reports_cancellation() {
     write_importer_plugin(project.path(), "sample", "sample-runtime");
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
 
-    let error = build_runtime_plugin_dylibs(project.path(), &manifest, &|| true).unwrap_err();
+    let error = build_runtime_plugins(project.path(), &manifest, &|| true).unwrap_err();
 
     assert!(
         matches!(&error, NativePluginError::BuildCancelled { plugin } if plugin == "sample"),

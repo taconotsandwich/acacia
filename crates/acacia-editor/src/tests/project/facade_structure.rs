@@ -93,7 +93,7 @@ fn project_asset_import_uses_core_results_and_stays_split_from_facade() {
 #[test]
 fn project_script_asset_creation_is_split_into_scripts_module() {
     let project_src = include_str!("../../project.rs");
-    let scripts_src = include_str!("../../project/scripts.rs");
+    let scripts_src = include_str!("../../project/scripts/authoring.rs");
 
     // The facade re-exports the scripts module through several statements, so the
     // pin reads each one rather than a single expected spelling of one of them.

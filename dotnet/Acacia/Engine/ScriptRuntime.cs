@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Threading;
 
 namespace Acacia.Engine;
 
@@ -16,6 +17,30 @@ internal enum ScriptLifecycleAccessMode : byte
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static partial class ScriptRuntime
 {
+    private static readonly AsyncLocal<bool> EditorPluginContext = new();
+
+    public static bool IsInEditorPluginContext => EditorPluginContext.Value;
+
+    public static IDisposable EnterEditorPluginContext()
+    {
+        bool previous = EditorPluginContext.Value;
+        EditorPluginContext.Value = true;
+        return new EditorPluginContextScope(previous);
+    }
+
+    private sealed class EditorPluginContextScope(bool previous) : IDisposable
+    {
+        private bool disposed;
+
+        public void Dispose()
+        {
+            if (disposed)
+                return;
+            EditorPluginContext.Value = previous;
+            disposed = true;
+        }
+    }
+
 #if ACACIA_BROWSER
     private const bool BrowserRegistrationBuild = true;
 #else

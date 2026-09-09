@@ -1,37 +1,36 @@
+use crate::host::queries::authoring as authoring_queries;
 use crate::session::EditorSession;
 use acacia_editor_protocol::{routes::AuthoringRoute, EditorHostRequest, EditorHostResponse};
 
-#[cfg(any(
-    not(any(
-        feature = "editor-package-acacia-navigation2d",
-        feature = "editor-package-acacia-navigation3d"
-    )),
-    not(feature = "editor-package-acacia-rendering3d"),
-    not(feature = "editor-package-acacia-graph")
-))]
+#[cfg(not(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+)))]
 use acacia_editor_protocol::EditorHostErrorKind;
 
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-mod lighting;
 #[cfg(any(
     feature = "editor-package-acacia-navigation2d",
     feature = "editor-package-acacia-navigation3d"
 ))]
 mod navigation;
-#[cfg(feature = "editor-package-acacia-graph")]
-mod shader_graph;
 
+/// Dispatch the authoring routes that still need the session.
+///
+/// Probe baking and shader-graph compilation are pure functions of the
+/// request, so they are answered by the snapshot query module and this table
+/// only forwards to it. Navmesh baking runs against the live play backend and
+/// is therefore a `RouteKind::CommandValue` route.
 pub(in crate::host) fn dispatch(
     _host: &mut EditorSession,
     route: AuthoringRoute,
-    _request: &EditorHostRequest,
+    request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
         #[cfg(any(
             feature = "editor-package-acacia-navigation2d",
             feature = "editor-package-acacia-navigation3d"
         ))]
-        AuthoringRoute::AuthoringNavigationBake => _host.bake_navmesh_route(_request),
+        AuthoringRoute::AuthoringNavigationBake => _host.bake_navmesh_route(request),
         #[cfg(not(any(
             feature = "editor-package-acacia-navigation2d",
             feature = "editor-package-acacia-navigation3d"
@@ -39,27 +38,17 @@ pub(in crate::host) fn dispatch(
         AuthoringRoute::AuthoringNavigationBake => {
             unavailable("a navigation backend (acacia-navigation2d or acacia-navigation3d)")
         }
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
-        AuthoringRoute::AuthoringLightingBakeProbes => _host.lighting_bake_route(_request),
-        #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-        AuthoringRoute::AuthoringLightingBakeProbes => {
-            unavailable("engine package 'acacia-rendering3d'")
+        AuthoringRoute::AuthoringLightingBakeProbes => authoring_queries::lighting_bake(request),
+        AuthoringRoute::AuthoringShaderGraphCompile => {
+            authoring_queries::shader_graph_compile(request)
         }
-        #[cfg(feature = "editor-package-acacia-graph")]
-        AuthoringRoute::AuthoringShaderGraphCompile => _host.shader_graph_compile_route(_request),
-        #[cfg(not(feature = "editor-package-acacia-graph"))]
-        AuthoringRoute::AuthoringShaderGraphCompile => unavailable("engine package 'acacia-graph'"),
     }
 }
 
-#[cfg(any(
-    not(any(
-        feature = "editor-package-acacia-navigation2d",
-        feature = "editor-package-acacia-navigation3d"
-    )),
-    not(feature = "editor-package-acacia-rendering3d"),
-    not(feature = "editor-package-acacia-graph")
-))]
+#[cfg(not(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+)))]
 fn unavailable(requirement: &str) -> EditorHostResponse {
     EditorHostResponse::error(
         EditorHostErrorKind::MissingRoute,

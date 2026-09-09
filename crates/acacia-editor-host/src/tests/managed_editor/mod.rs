@@ -1,5 +1,11 @@
 use super::*;
-use declarations::validate_declarations;
+use declarations::{parse_declarations, validate_declarations};
+
+mod contract_snapshot;
+mod declaration_differential;
+mod project_reload;
+mod rust_fixture;
+mod rust_producer;
 
 #[test]
 fn parses_managed_node_declarations() {
@@ -30,7 +36,7 @@ fn parses_managed_node_declarations() {
     validate_declarations(&declarations).unwrap();
     let creation = declarations.node_creations.first().unwrap();
     assert_eq!(
-        creation.dimension_kind(),
+        acacia_editor::state::NodeDimension::from_serialized_key(&creation.dimension),
         Some(acacia_editor::state::NodeDimension::D2)
     );
     assert_eq!(creation.menu_title(), "Camera2D");
@@ -65,14 +71,14 @@ fn rejects_unknown_node_dimension() {
 
     assert!(matches!(
         validate_declarations(&declarations),
-        Err(ManagedEditorLoadError::UnsupportedDimension { .. })
+        Err(acacia_script_manifest::editor::DeclarationError::UnsupportedDimension { .. })
     ));
 }
 
 #[test]
 fn declarations_and_bootstrap_are_split_from_managed_editor_root() {
     let root_src = include_str!("../../managed_editor.rs");
-    let declarations_src = include_str!("../../managed_editor/declarations.rs");
+    let declarations_src = include_str!("../../../../acacia-script-manifest/src/editor.rs");
     let bootstrap_src = include_str!("../../managed_editor/bootstrap.rs");
 
     assert!(
@@ -124,4 +130,91 @@ fn declarations_and_bootstrap_are_split_from_managed_editor_root() {
             "bootstrap module must own helper `{helper}`"
         );
     }
+}
+
+const PRODUCER_FIXTURE_JSON: &str = r#"{
+        "windows": [{
+            "id": "acacia.window.notes",
+            "title": "Notes",
+            "category": "General",
+            "defaultDockArea": "Right"
+        }],
+        "commands": [{
+            "id": "acacia.command.notes.clear",
+            "displayName": "Clear Notes",
+            "category": "General",
+            "description": "Clear the notes window"
+        }],
+        "menuItems": [{
+            "path": "Managed/Clear Notes",
+            "commandId": "acacia.command.notes.clear",
+            "order": 10
+        }],
+        "shortcuts": [],
+        "nodeCreations": [{
+            "id": "acacia.create.sprite2d",
+            "menuPath": "Create/Sprite2D",
+            "displayName": "Sprite2D",
+            "dimension": "2d",
+            "components": [{ "stableId": "Sprite2D", "displayName": "Sprite2D" }],
+            "iconId": "photo",
+            "order": 20,
+            "placement": "none"
+        }],
+        "tools": [],
+        "assetActions": [],
+        "assetPreviewProviders": [],
+        "overlays": [],
+        "inspectorEditors": [],
+        "loadedPluginAssemblies": ["Acacia.Editor"]
+    }"#;
+
+struct FixedJsonProducer(&'static str);
+
+impl DeclarationProducer for FixedJsonProducer {
+    fn startup_declarations(
+        &self,
+        _extra_plugin_assembly: Option<&Path>,
+    ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+        Ok(parse_declarations(self.0)?)
+    }
+}
+
+#[test]
+fn a_producer_yields_the_same_declarations_as_the_direct_parse() {
+    let producer: &dyn DeclarationProducer = &FixedJsonProducer(PRODUCER_FIXTURE_JSON);
+
+    let produced = producer.startup_declarations(None).unwrap();
+    let parsed_directly = parse_declarations(PRODUCER_FIXTURE_JSON).unwrap();
+
+    assert_eq!(produced, parsed_directly);
+    assert_eq!(produced.windows.len(), 1);
+    assert_eq!(produced.commands.len(), 1);
+    assert_eq!(
+        acacia_editor::state::NodeDimension::from_serialized_key(
+            &produced.node_creations.first().unwrap().dimension
+        ),
+        Some(acacia_editor::state::NodeDimension::D2)
+    );
+    assert_eq!(produced.loaded_plugin_assemblies, vec!["Acacia.Editor"]);
+}
+
+#[test]
+fn the_default_declaration_producer_is_the_coreclr_one() {
+    let producer_src = include_str!("../../managed_editor/producer.rs");
+    let bootstrap_src = include_str!("../../managed_editor/bootstrap.rs");
+
+    assert!(
+        producer_src.contains("impl DeclarationProducer for CoreClrDeclarationProducer"),
+        "the CoreCLR path must be one implementation of the producer trait"
+    );
+    assert!(
+        producer_src.contains("    &CoreClrDeclarationProducer\n}"),
+        "the host's default producer must stay the CoreCLR one"
+    );
+    assert!(
+        bootstrap_src
+            .contains("default_declaration_producer().startup_declarations(extra_plugin_assembly)"),
+        "the host's startup entry point must go through the producer trait"
+    );
 }

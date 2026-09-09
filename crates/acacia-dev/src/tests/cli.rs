@@ -375,6 +375,19 @@ fn fast_tier_is_a_baseline_repository_gate() {
         line_cap.kind,
         StepKind::HostRequired(HostPlatform::UnixDesktop)
     );
+    let unsafe_budget = steps
+        .iter()
+        .find(|step| step.name == "unsafe keyword budget check")
+        .expect("fast verification must enforce the per-crate unsafe budget");
+    assert_eq!(unsafe_budget.program, "cargo");
+    assert_eq!(
+        unsafe_budget.args,
+        vec!["run", "-p", "acacia-dev", "--", "unsafe-budget"]
+    );
+    assert_eq!(
+        unsafe_budget.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
     let complexity = steps
         .iter()
         .find(|step| step.name == "source cyclomatic complexity check")
@@ -414,6 +427,14 @@ fn fast_tier_is_a_baseline_repository_gate() {
     assert!(steps
         .iter()
         .any(|step| step.name == "editor runtime ordinary tests"));
+    assert!(steps.iter().any(|step| step.name == "ECS ordinary tests"));
+    for id in [
+        "fast.script-rs-tests",
+        "fast.script-rs-parallel-tests",
+        "fast.script-rs-doc-tests",
+    ] {
+        assert!(steps.iter().any(|step| step.id.as_str() == id));
+    }
     let editor_shell = steps
         .iter()
         .find(|step| step.name == "editor shell unit tests")

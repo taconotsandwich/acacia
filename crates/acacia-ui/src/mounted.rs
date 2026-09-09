@@ -39,11 +39,11 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_controls::{TextComposition, TextFieldState, TextSelection};
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
 use acacia_ui_text::ShapedText;
+use acacia_ui_text::{TextComposition, TextFieldState, TextSelection};
 
 use crate::canvas_state::{InlineLayoutState, TextMeasureKey};
 use crate::css_loader::CascadingStyleSheets;

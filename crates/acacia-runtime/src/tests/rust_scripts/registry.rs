@@ -1,45 +1,30 @@
-//! What the host-side registry holds after wiring a real plugin dylib: the
-//! manifest metadata that crossed the compilation-graph boundary, the shared
-//! id-space claims wiring publishes, and the cross-language collision error.
+//! What the host-side registry holds after wiring this binary's linked-in
+//! records: the metadata the derives baked, the shared id-space claims wiring
+//! publishes, and the cross-language collision error.
 
-#[cfg(any(feature = "acacia-input", feature = "scripting"))]
-use acacia_app::App;
-#[cfg(feature = "acacia-input")]
 use acacia_scripting_core::field_tlv::AuthoredValue;
-#[cfg(feature = "acacia-input")]
 use acacia_scripting_core::time::TimeResource;
 #[cfg(feature = "scripting")]
 use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
 
-#[cfg(feature = "acacia-input")]
-use super::TRAIL;
-#[cfg(any(feature = "acacia-input", feature = "scripting"))]
-use super::{build_fixture, TICKER};
-#[cfg(any(feature = "acacia-input", feature = "scripting"))]
+use super::fixtures::{TICKER, TRAIL};
 use crate::rust_scripts::wire_native_rust_scripts;
 
-/// The manifest metadata a real plugin dylib ships reaches the host registry
-/// intact. This crosses a genuine compilation-graph boundary: `Ticker`'s
-/// authored `execution_order`, the layout claim its `resource_read(TimeResource)`
-/// declaration bakes (the *plugin's* `size_of`/`align_of` for the type - equal
-/// to the host's here because both build from the same engine sources, which is
-/// exactly the property the resolve-time handshake verifies), and the
-/// `Default`-rendered field defaults for both fixture scripts, including
-/// `Trail`'s hand-written `Default` putting a real element in `tags`.
-#[cfg(feature = "acacia-input")]
+/// Everything the `#[script]` derive bakes into a record reaches the host
+/// registry: `Ticker`'s authored `execution_order`, the layout claim its
+/// `resource_read(TimeResource)` declaration carries (the size and align the
+/// resolve-time handshake verifies), and the `Default`-rendered field defaults
+/// for both fixture scripts, including `Trail`'s hand-written `Default` putting
+/// a real element in `tags`.
 #[test]
-fn a_plugin_dylibs_manifest_metadata_reaches_the_host_registry() {
+fn linked_script_metadata_reaches_the_host_registry() {
     use acacia_script_rs::{AccessAxis, DeclaredLayoutClaim, ScriptTypeId};
 
-    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
-    let dylib = build_fixture("script-plugin");
-    let mut app = App::new();
-    app.load_dylib_plugin(&dylib)
-        .expect("the script plugin should load through the native vehicle");
-    wire_native_rust_scripts(&mut app, &[]).expect("wiring a valid script plugin should succeed");
+    let mut app = super::fixture_app();
+    wire_native_rust_scripts(&mut app).expect("wiring the linked-in scripts should succeed");
 
     let registry = crate::rust_scripts::wiring::native_script_registry(&app)
-        .expect("wiring a script-bearing plugin must store the registry handle");
+        .expect("wiring linked-in scripts must store the registry handle");
 
     let ticker = registry
         .get(ScriptTypeId::from_name(TICKER))
@@ -65,7 +50,6 @@ fn a_plugin_dylibs_manifest_metadata_reaches_the_host_registry() {
             ("speed", Some(&AuthoredValue::Integer(0))),
             ("label", Some(&AuthoredValue::Str(String::new()))),
             ("target", Some(&AuthoredValue::Str(String::new()))),
-            ("texture", Some(&AuthoredValue::Str(String::new()))),
         ]
     );
 
@@ -98,30 +82,25 @@ fn a_plugin_dylibs_manifest_metadata_reaches_the_host_registry() {
 /// which is what a *later* managed registration checks itself against. Without
 /// it the editor Play order (native wires before the C# host registers anything)
 /// leaves the collision seam blind in that direction.
-#[cfg(feature = "acacia-input")]
 #[test]
 fn wiring_publishes_the_rust_script_claims_on_the_shared_id_space() {
     use acacia_script_rs::ScriptTypeId;
     use acacia_scripting_core::NativeScriptClaims;
 
-    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
-    let dylib = build_fixture("script-plugin");
-    let mut app = App::new();
-    app.load_dylib_plugin(&dylib)
-        .expect("the script plugin should load through the native vehicle");
-    wire_native_rust_scripts(&mut app, &[]).expect("wiring a valid script plugin should succeed");
+    let mut app = super::fixture_app();
+    wire_native_rust_scripts(&mut app).expect("wiring the linked-in scripts should succeed");
 
     let claims = app
         .world
         .get_resource::<NativeScriptClaims>()
-        .expect("wiring a script-bearing plugin must publish its shared-space claims");
+        .expect("wiring linked-in scripts must publish their shared-space claims");
     assert_eq!(
         claims.claimant(ScriptTypeId::from_name(TICKER)),
         Some(TICKER)
     );
     assert_eq!(claims.claimant(ScriptTypeId::from_name(TRAIL)), Some(TRAIL));
     assert_eq!(
-        claims.claimant(ScriptTypeId::from_name("script_plugin::Absent")),
+        claims.claimant(ScriptTypeId::from_name("acacia_runtime::Absent")),
         None
     );
 }
@@ -132,17 +111,7 @@ fn wiring_publishes_the_rust_script_claims_on_the_shared_id_space() {
 #[cfg(feature = "scripting")]
 #[test]
 fn cross_language_id_collision_is_a_hard_boot_error() {
-    // Serialize against the other script-plugin tests. This test never asserts the
-    // fixture's counters, but it loads that same process-global resident library
-    // and drops its `App` (a dlclose, since the failed wiring never leaks the lib
-    // out of the session registry). Left unsynchronized, that load/drop races the
-    // reset->read counter windows of the count-asserting tests under cargo's
-    // parallel runner - the coverage hole that made those tests flake.
-    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
-    let dylib = build_fixture("script-plugin");
-    let mut app = App::new();
-    app.load_dylib_plugin(&dylib)
-        .expect("the script plugin should load");
+    let mut app = super::fixture_app();
 
     // Claim the SAME shared-space id as the Rust `Ticker`, under a C# name.
     let mut types = ScriptTypeMap::new();
@@ -154,7 +123,7 @@ fn cross_language_id_collision_is_a_hard_boot_error() {
     );
     app.world.insert_resource(types);
 
-    let err = wire_native_rust_scripts(&mut app, &[])
+    let err = wire_native_rust_scripts(&mut app)
         .expect_err("a cross-language id collision must be a hard boot error");
     assert!(
         err.contains(TICKER),

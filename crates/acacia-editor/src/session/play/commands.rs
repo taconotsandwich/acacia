@@ -1,0 +1,271 @@
+use std::path::{Path, PathBuf};
+
+use crate::{
+    play::{
+        NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayLogLevel,
+        PlayModeBackend, PlaySessionState, RenderedFrame, ScriptReloadResult,
+    },
+    session::{EditorCommandResult, EditorRefreshHint, EditorSession},
+    state::{ConsoleEntry, ConsoleLevel},
+};
+
+use super::{PlayFrame, PlayStatus};
+
+impl EditorSession {
+    pub fn install_play_backend<B>(&mut self, backend: B) -> Result<(), String>
+    where
+        B: PlayModeBackend + Send + 'static,
+    {
+        self.play.install_backend(backend)
+    }
+
+    pub fn play_session_state(&self) -> PlaySessionState {
+        self.play.state()
+    }
+
+    pub fn play_backend_active(&self) -> bool {
+        self.play.is_runtime_active()
+    }
+
+    pub fn play_status(&self) -> PlayStatus {
+        self.play.status()
+    }
+
+    pub fn set_console_error_pause_enabled(&mut self, enabled: bool) {
+        self.play.set_console_error_pause_enabled(enabled);
+    }
+
+    pub fn set_console_collapse_enabled(&mut self, enabled: bool) {
+        self.play.set_console_collapse_enabled(enabled);
+    }
+
+    pub fn console_collapse_enabled(&self) -> bool {
+        self.play.collapse_console_entries()
+    }
+
+    pub fn set_console_clear_on_play(&mut self, enabled: bool) {
+        self.play.set_console_clear_on_play(enabled);
+    }
+
+    pub fn console_clear_on_play(&self) -> bool {
+        self.play.clears_console_on_enter()
+    }
+
+    /// Enter play, reporting a refusal as the [`PlayError`] it was raised as.
+    /// A host that recovers from one kind of refusal - the editor shell offers
+    /// to build a native plugin that was never built - reads the variant, so
+    /// this path must not flatten it into a message on the way out.
+    pub fn enter_play_mode(&mut self) -> Result<EditorCommandResult, PlayError> {
+        let clear_console = self.play.validate_enter().map_err(PlayError::backend)?;
+        if !self.has_world() {
+            return Err(PlayError::backend("No world document is loaded to play."));
+        }
+        if clear_console {
+            let _ = self.clear_console();
+        }
+        let world = self.to_node_file().map_err(|error| {
+            PlayError::backend(format!(
+                "Failed to serialize world document for play: {error}"
+            ))
+        })?;
+        let project_root = PathBuf::from(self.project_path());
+        let logs = self.play.enter(&world, &project_root)?;
+        self.forward_play_logs(logs);
+        self.publish_snapshot();
+        Ok(project_console_command("Entered play mode."))
+    }
+
+    pub fn pause_play_mode(&mut self) -> Result<EditorCommandResult, String> {
+        self.play.pause()?;
+        self.publish_snapshot();
+        Ok(project_command("Paused play mode."))
+    }
+
+    pub fn resume_play_mode(&mut self) -> Result<EditorCommandResult, String> {
+        self.play.resume()?;
+        self.publish_snapshot();
+        Ok(project_command("Resumed play mode."))
+    }
+
+    pub fn set_play_viewport_size(&mut self, width: u32, height: u32) -> Result<(), String> {
+        self.play.set_viewport_size(width, height)
+    }
+
+    pub fn step_play_mode(&mut self, frames: u32) -> Result<EditorCommandResult, String> {
+        let logs = self.play.step(frames)?;
+        self.forward_play_logs(logs);
+        self.publish_snapshot();
+        Ok(project_console_command(&format!(
+            "Stepped {frames} frame(s)."
+        )))
+    }
+
+    pub fn exit_play_mode(&mut self) -> Result<EditorCommandResult, String> {
+        let result = self.play.exit().map(project_command);
+        self.publish_snapshot();
+        result
+    }
+
+    pub fn play_snapshot(&self) -> Result<acacia_node::NodeFile, String> {
+        self.play.snapshot()
+    }
+
+    pub fn play_frame(&self) -> Result<PlayFrame, String> {
+        self.play.frame()
+    }
+
+    pub fn step_play_frame(
+        &mut self,
+        frames: u32,
+        viewport_size: Option<(u32, u32)>,
+    ) -> Result<(EditorCommandResult, PlayFrame), String> {
+        if let Some((width, height)) = viewport_size {
+            self.set_play_viewport_size(width, height)?;
+        }
+        let result = self.step_play_mode(frames)?;
+        let frame = self.play_frame()?;
+        Ok((result, frame))
+    }
+
+    pub fn play_input_state(&self) -> Result<PlayInputState, String> {
+        self.play.input_state()
+    }
+
+    pub fn send_play_command(
+        &mut self,
+        script: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<EditorCommandResult, String> {
+        self.play.send_command(script, field, value)?;
+        self.publish_snapshot();
+        Ok(EditorCommandResult::succeeded(
+            format!("Sent command to {script}.{field}."),
+            "editor",
+            vec![EditorRefreshHint::Console],
+        ))
+    }
+
+    pub fn send_play_input(&mut self, keys: &[String]) -> Result<EditorCommandResult, String> {
+        self.play.send_input(keys)?;
+        let message = if keys.is_empty() {
+            "Released all keys.".to_string()
+        } else {
+            format!("Holding keys: {}.", keys.join(", "))
+        };
+        Ok(EditorCommandResult::succeeded(
+            message,
+            "editor",
+            Vec::new(),
+        ))
+    }
+
+    pub fn send_play_text(&mut self, text: &str) -> Result<EditorCommandResult, String> {
+        self.play.send_text(text)?;
+        Ok(EditorCommandResult::succeeded(
+            format!("Queued text: {text}"),
+            "editor",
+            Vec::new(),
+        ))
+    }
+
+    pub fn send_play_pointer(
+        &mut self,
+        x: f32,
+        y: f32,
+        buttons: &[String],
+    ) -> Result<EditorCommandResult, String> {
+        self.play.send_pointer(x, y, buttons)?;
+        let message = if buttons.is_empty() {
+            format!("Pointer at ({x:.1}, {y:.1}), no buttons.")
+        } else {
+            format!(
+                "Pointer at ({x:.1}, {y:.1}), holding: {}.",
+                buttons.join(", ")
+            )
+        };
+        Ok(EditorCommandResult::succeeded(
+            message,
+            "editor",
+            Vec::new(),
+        ))
+    }
+
+    pub fn render_play_frame(
+        &mut self,
+        output: &Path,
+        width: u32,
+        height: u32,
+    ) -> Result<RenderedFrame, String> {
+        self.play.require_backend()?;
+        let mut world = self
+            .to_node_file()
+            .map_err(|error| format!("Failed to serialize world document for render: {error}"))?;
+        let project_root = PathBuf::from(self.project_path());
+        self.play
+            .render_frame(&mut world, &project_root, width, height, output)
+    }
+
+    pub fn bake_navmesh(
+        &mut self,
+        vertices: &[f32],
+        indices: &[u32],
+        params: &NavBakeParams,
+    ) -> Result<NavBakeReport, String> {
+        self.play.bake_navmesh(vertices, indices, params)
+    }
+
+    pub fn apply_live_node_edit(&mut self, node_id: &str) -> Result<bool, String> {
+        if !self.play_backend_active() {
+            return Ok(false);
+        }
+        let node = self
+            .node_data_for_live_edit(node_id)
+            .map_err(|error| format!("Live edit skipped: {error}"))?;
+        self.play.apply_node(&node)?;
+        Ok(true)
+    }
+
+    pub fn active_play_has_scripts(&self) -> bool {
+        self.play.active_has_scripts()
+    }
+
+    pub fn reload_active_play_scripts(&mut self) -> Result<ScriptReloadResult, String> {
+        let project_root = PathBuf::from(self.project_path());
+        self.play.reload_active_scripts(&project_root)
+    }
+
+    pub fn stop_play_for_script_reload(&mut self) -> Result<(), String> {
+        self.play.stop_for_script_reload()
+    }
+
+    fn forward_play_logs(&mut self, logs: Vec<PlayLog>) {
+        let mut contains_error = false;
+        for log in logs {
+            let level = match log.level {
+                PlayLogLevel::Info => ConsoleLevel::Info,
+                PlayLogLevel::Warn => ConsoleLevel::Warn,
+                PlayLogLevel::Error => ConsoleLevel::Error,
+            };
+            contains_error |= level == ConsoleLevel::Error;
+            self.push_console_entry(ConsoleEntry {
+                level,
+                message: log.message,
+                source: log.source,
+            });
+        }
+        self.play.accept_logs(contains_error);
+    }
+}
+
+fn project_command(message: &str) -> EditorCommandResult {
+    EditorCommandResult::succeeded(message, "editor", vec![EditorRefreshHint::Project])
+}
+
+fn project_console_command(message: &str) -> EditorCommandResult {
+    EditorCommandResult::succeeded(
+        message,
+        "editor",
+        vec![EditorRefreshHint::Project, EditorRefreshHint::Console],
+    )
+}

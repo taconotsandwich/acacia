@@ -99,14 +99,11 @@ fn world_attaches_the_real_rust_script_to_a_2d_node() {
 }
 
 #[test]
-fn fixture_source_exports_a_script_and_native_plugin() {
+fn fixture_source_declares_the_measured_script_behavior() {
     assert!(PLUGIN_SOURCE.contains("#[script(access(write(Camera2D)))]"));
     assert!(PLUGIN_SOURCE.contains("impl Update for BundleProbe"));
     assert!(PLUGIN_SOURCE.contains("get_mut::<Camera2D>()"));
     assert!(PLUGIN_SOURCE.contains("background_color = [0.82, 0.06, 0.18, 1.0]"));
-    assert!(PLUGIN_SOURCE.contains("export_scripts!();"));
-    assert!(PLUGIN_SOURCE.contains("export_lib!"));
-    assert!(PLUGIN_SOURCE.contains("exports: [_acacia_scripts]"));
     for forbidden in [
         "std::env",
         "std::fs",
@@ -121,7 +118,7 @@ fn fixture_source_exports_a_script_and_native_plugin() {
 #[test]
 fn generated_plugin_declares_its_exact_runtime_surface() {
     let engine = tempfile::tempdir().unwrap();
-    for crate_name in ["acacia-dylib", "acacia-render2d", "acacia-script-rs"] {
+    for crate_name in ["acacia-render2d", "acacia-script-rs"] {
         let crate_dir = engine.path().join("crates").join(crate_name);
         fs::create_dir_all(&crate_dir).unwrap();
         fs::write(
@@ -138,11 +135,7 @@ fn generated_plugin_declares_its_exact_runtime_surface() {
         .parse::<toml::Table>()
         .unwrap();
     let dependencies = manifest["dependencies"].as_table().unwrap();
-    assert_eq!(dependencies.len(), 3);
-    assert_eq!(
-        dependencies["acacia-dylib"]["default-features"].as_bool(),
-        Some(false)
-    );
+    assert_eq!(dependencies.len(), 2);
     assert_eq!(
         dependencies["acacia-render2d"]["default-features"].as_bool(),
         Some(false)

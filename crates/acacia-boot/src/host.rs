@@ -3,7 +3,6 @@ use core::time::Duration;
 
 use acacia_app::{App, AppExit, DefaultPlugins, Time};
 use acacia_node::NodePlugin;
-use acacia_script_rs::ScriptManifest;
 
 use crate::scripts::AttachFailures;
 use crate::{
@@ -25,11 +24,7 @@ pub struct Host {
 }
 
 impl Host {
-    pub fn boot(
-        image: &[u8],
-        manifest: &'static ScriptManifest,
-        seed: [u8; 16],
-    ) -> Result<Self, BootError> {
+    pub fn boot(image: &[u8], seed: [u8; 16]) -> Result<Self, BootError> {
         let _boot_guard = BOOT_LOCK.lock();
         acacia_core::set_fresh_id_seed(seed);
         let content = decode_boot_content(image)?;
@@ -43,7 +38,7 @@ impl Host {
         if !settings.is_success() {
             return Err(BootError::Settings(settings.summary()));
         }
-        wire_scripts(&mut app, manifest)?;
+        wire_scripts(&mut app)?;
         if let Some((path, bytes)) = content.startup_node {
             load_startup_node(&mut app, &path, bytes)?;
         }
@@ -104,12 +99,8 @@ impl Host {
     }
 }
 
-pub fn run_headless_once(
-    image: &[u8],
-    manifest: &'static ScriptManifest,
-    seed: [u8; 16],
-) -> Result<i32, RunError> {
-    let status = run_ticks(image, manifest, seed, 1, Duration::ZERO)?;
+pub fn run_headless_once(image: &[u8], seed: [u8; 16]) -> Result<i32, RunError> {
+    let status = run_ticks(image, seed, 1, Duration::ZERO)?;
     Ok(match status {
         TickStatus::Running => 0,
         TickStatus::Exit(code) => code,
@@ -118,12 +109,11 @@ pub fn run_headless_once(
 
 pub fn run_ticks(
     image: &[u8],
-    manifest: &'static ScriptManifest,
     seed: [u8; 16],
     ticks: usize,
     delta: Duration,
 ) -> Result<TickStatus, RunError> {
-    let mut host = Host::boot(image, manifest, seed)?;
+    let mut host = Host::boot(image, seed)?;
     let mut status = TickStatus::Running;
     let mut tick_error = None;
     for _ in 0..ticks {

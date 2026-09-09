@@ -1,7 +1,7 @@
 mod adapters;
 mod containment;
 mod evidence;
-mod native_ffi_fixture;
+mod native_worker_fixture;
 mod oracles;
 mod panic_support;
 mod plan;
@@ -348,9 +348,9 @@ impl ScenarioScope {
                 .plan()
                 .metadata()
                 .capabilities
-                .contains(&crate::ScenarioCapability::NativeFfi)
+                .contains(&crate::ScenarioCapability::CompleteDescendantContainment)
         {
-            self.install_native_ffi_fixture()?;
+            self.install_native_worker_fixture()?;
         }
         Ok(())
     }

@@ -280,7 +280,7 @@ pub(super) fn paint_node_cached(
             || committed.clone(),
             |active| active.display_text(&committed, selection.range()),
         );
-        let mapped = |offset| acacia_ui_controls::masked_offset(&source, offset);
+        let mapped = |offset| acacia_ui_text::masked_offset(&source, offset);
         control_caret = mapped(control_caret);
         control_selection = mapped(control_selection.start)..mapped(control_selection.end);
         composition_range = composition_range.map(|range| mapped(range.start)..mapped(range.end));

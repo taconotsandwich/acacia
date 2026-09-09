@@ -42,14 +42,21 @@ struct AuthoredOnly {
     _label: u32,
 }
 
-fn ctx() -> ScriptCtx {
+fn ctx() -> ScriptCtx<'static> {
     // These callback-dispatch tests never touch the world, so back the
     // context with leaked storage: the returned `ScriptCtx` holds raw
     // pointers, so its `World`/`ScriptSeams` must outlive it (a few bytes
     // leaked per test call is fine in a test binary).
-    let world: &'static mut acacia_ecs::World = Box::leak(Box::new(acacia_ecs::World::new()));
+    let world: &'static acacia_ecs::World = Box::leak(Box::new(acacia_ecs::World::new()));
     let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
-    ScriptCtx::new(acacia_ecs::Entity::new(3, 1), 0.5, 0.02, 12.0, world, seams)
+    ScriptCtx::new(
+        acacia_ecs::Entity::new(3, 1),
+        0.5,
+        0.02,
+        12.0,
+        acacia_ecs::WorldAccess::from_shared(world),
+        seams,
+    )
 }
 
 #[test]

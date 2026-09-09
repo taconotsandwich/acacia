@@ -1,4 +1,4 @@
-use acacia_ui_controls::{TextComposition, TextFieldChange};
+use acacia_ui_text::{TextComposition, TextFieldChange};
 use acacia_window::{WindowComposition, WindowTextEvent};
 
 use super::*;

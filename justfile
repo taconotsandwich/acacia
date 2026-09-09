@@ -25,6 +25,9 @@ external-texture:
 coverage *args:
     @cargo run --quiet -p acacia-dev -- coverage "$@"
 
+miri:
+    @cargo run --quiet -p acacia-dev -- miri
+
 # Run all benchmark sets; `list` shows cases, `check` validates the registry.
 bench *args:
     @cargo run --quiet -p acacia-dev -- bench "$@"

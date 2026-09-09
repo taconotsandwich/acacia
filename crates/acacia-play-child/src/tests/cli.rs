@@ -1,0 +1,73 @@
+//! The child's command line: what each form means, and what it refuses.
+
+use std::ffi::OsString;
+use std::path::PathBuf;
+
+use crate::{ArgError, Command, EMIT_EDITOR_DECLARATIONS, EMIT_SCRIPT_MANIFESTS};
+
+/// The contract the editor's IPC backend spawns the child under: no arguments,
+/// every capability reached through the protocol.
+#[test]
+fn no_arguments_ask_for_a_served_session() {
+    assert_eq!(Command::parse(Vec::<OsString>::new()), Ok(Command::Serve));
+}
+
+#[test]
+fn the_emit_option_carries_the_document_path() {
+    assert_eq!(
+        Command::parse([EMIT_SCRIPT_MANIFESTS, "manifests/scripts.json"]),
+        Ok(Command::EmitScriptManifests(PathBuf::from(
+            "manifests/scripts.json"
+        )))
+    );
+}
+
+#[test]
+fn editor_declaration_emission_requires_exactly_one_path() {
+    assert_eq!(
+        Command::parse([EMIT_EDITOR_DECLARATIONS, "editor-declarations.json"]),
+        Ok(Command::EmitEditorDeclarations(PathBuf::from(
+            "editor-declarations.json"
+        )))
+    );
+    assert_eq!(
+        Command::parse([EMIT_EDITOR_DECLARATIONS]),
+        Err(ArgError::MissingPath)
+    );
+    assert_eq!(
+        Command::parse([
+            EMIT_EDITOR_DECLARATIONS,
+            "editor-declarations.json",
+            "extra"
+        ]),
+        Err(ArgError::Unexpected(OsString::from("extra")))
+    );
+}
+
+#[test]
+fn the_emit_option_without_a_path_is_rejected() {
+    assert_eq!(
+        Command::parse([EMIT_SCRIPT_MANIFESTS]),
+        Err(ArgError::MissingPath)
+    );
+    let message = ArgError::MissingPath.to_string();
+    assert!(message.contains(EMIT_SCRIPT_MANIFESTS), "{message}");
+}
+
+#[test]
+fn an_unknown_argument_is_rejected() {
+    assert_eq!(
+        Command::parse(["--serve"]),
+        Err(ArgError::Unexpected(OsString::from("--serve")))
+    );
+}
+
+/// One option wide means one option wide: a second path is a mistake worth
+/// reporting, not a word to drop on the floor.
+#[test]
+fn an_argument_after_the_path_is_rejected() {
+    assert_eq!(
+        Command::parse([EMIT_SCRIPT_MANIFESTS, "scripts.json", "extra"]),
+        Err(ArgError::Unexpected(OsString::from("extra")))
+    );
+}

@@ -79,11 +79,11 @@ pub(crate) fn step_number(state: &mut MountedUiInstance, control: u32, up: bool)
     if text != formatted {
         let policy = super::text_field_policy(state, control);
         let field = state.text_field_mut(control);
-        field.apply(&text, policy, acacia_ui_controls::TextFieldOp::SelectAll);
+        field.apply(&text, policy, acacia_ui_text::TextFieldOp::SelectAll);
         field.apply(
             &text,
             policy,
-            acacia_ui_controls::TextFieldOp::Commit(&formatted),
+            acacia_ui_text::TextFieldOp::Commit(&formatted),
         );
     }
     super::set_control_value(state, control, next)

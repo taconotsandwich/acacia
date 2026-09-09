@@ -1,0 +1,117 @@
+//! The document's own contract: canonical text has sorted object keys and parses
+//! back to the document it was rendered from, and the field-kind vocabulary is
+//! two-way.
+
+use super::{
+    DataJson, FieldJson, FieldKind, ScriptJson, ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA,
+};
+
+/// The canonical text is what two builds compare, so its object keys are sorted
+/// and rendering it twice gives the same bytes.
+#[test]
+fn canonical_text_sorts_object_keys() {
+    let document = ScriptManifestJson {
+        schema: SCRIPT_MANIFEST_JSON_SCHEMA,
+        abi_revision: 7,
+        scripts: vec![script_json(
+            "fixture::Alpha",
+            &[("target", "node_ref"), ("speed", "f32")],
+        )],
+        data: vec![DataJson {
+            name: "fixture::Palette".to_string(),
+            type_id: 3,
+            catalog_id: "palette".to_string(),
+            size: 4,
+            align: 4,
+            fields: Vec::new(),
+        }],
+    };
+
+    let text = document
+        .to_canonical_json()
+        .expect("canonical text renders");
+    let keys = ["abi_revision", "data", "schema", "scripts"];
+    let positions = keys.map(|key| {
+        text.find(&format!("\"{key}\""))
+            .unwrap_or_else(|| panic!("{key} missing from {text}"))
+    });
+    assert!(
+        positions.windows(2).all(|pair| pair[0] < pair[1]),
+        "top-level keys are not sorted: {text}"
+    );
+    assert_eq!(
+        text,
+        document
+            .to_canonical_json()
+            .expect("canonical text renders"),
+        "rendering is a pure function of the document"
+    );
+}
+
+/// A reader gets back exactly what was written: the text is the whole contract
+/// between the image that rendered it and the tool that reads it.
+#[test]
+fn canonical_text_parses_back_to_the_same_document() {
+    let document = ScriptManifestJson {
+        schema: SCRIPT_MANIFEST_JSON_SCHEMA,
+        abi_revision: 7,
+        scripts: vec![
+            script_json("fixture::Alpha", &[("target", "node_ref")]),
+            script_json("fixture::Zulu", &[("label", "string")]),
+        ],
+        data: Vec::new(),
+    };
+
+    let text = document
+        .to_canonical_json()
+        .expect("canonical text renders");
+    let parsed: ScriptManifestJson =
+        serde_json::from_str(&text).expect("the canonical text parses back");
+    assert_eq!(parsed, document);
+}
+
+/// The field kind names are a two-way vocabulary: a renderer writes them and a
+/// consumer that reads the JSON instead of the records maps them back. Every
+/// kind must survive the round trip, or a field of the missing kind is
+/// unreadable to every JSON consumer.
+#[test]
+fn every_field_kind_name_maps_back_to_its_kind() {
+    for kind in FieldKind::ALL {
+        assert_eq!(
+            FieldKind::from_name(kind.as_str()),
+            Some(kind),
+            "{} must map back to its kind",
+            kind.as_str()
+        );
+    }
+    assert_eq!(FieldKind::ALL.len(), 19);
+    assert_eq!(FieldKind::from_name("entity_ref"), None);
+}
+
+/// A minimal script entry carrying `fields`, given as `(name, kind)` pairs.
+fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
+    ScriptJson {
+        name: name.to_string(),
+        type_id: 0,
+        callback_mask: 0,
+        execution_order: 0,
+        size: 0,
+        align: 1,
+        component_reads: Vec::new(),
+        component_writes: Vec::new(),
+        resource_reads: Vec::new(),
+        resource_writes: Vec::new(),
+        event_reads: Vec::new(),
+        fields: fields
+            .iter()
+            .map(|(name, kind)| FieldJson {
+                name: name.to_string(),
+                kind: kind.to_string(),
+                list: false,
+                asset_type: None,
+                default: None,
+            })
+            .collect(),
+        layout_claims: Vec::new(),
+    }
+}

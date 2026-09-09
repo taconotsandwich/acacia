@@ -66,6 +66,27 @@ impl ScriptBuildState {
     }
 }
 
+/// Resolve the current project's compiled entry assembly using the same
+/// project selection and output directory as Build Scripts.
+pub fn built_script_assembly(
+    project_dir: &Path,
+) -> Result<Option<PathBuf>, super::EditorProjectError> {
+    let manifest = acacia_project::manifest::ProjectManifest::load(project_dir)?;
+    let csproj = match acacia_project::scaffold::resolve_entry_csproj(
+        &project_dir.join(SCRIPT_SOURCE_DIR),
+        manifest.scripting.entry_assembly.as_deref(),
+    ) {
+        Ok(path) => path,
+        Err(acacia_project::scaffold::EntryProjectError::NoCsproj(_)) => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    let assembly = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR).join(format!(
+        "{}.dll",
+        acacia_project::scaffold::csproj_assembly_name(&csproj)
+    ));
+    Ok(assembly.is_file().then_some(assembly))
+}
+
 /// Compare the project's C# script sources against its last completed script
 /// build. Filesystem-only and cheap enough to run on the UI thread at play-enter:
 /// it walks [`SCRIPT_SOURCE_ROOTS`] and stats one manifest.

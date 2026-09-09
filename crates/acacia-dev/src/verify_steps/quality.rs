@@ -17,6 +17,23 @@ pub(crate) fn quality_steps() -> Vec<Step> {
     steps
 }
 
+// Explicit soundness validation runs on the host with the pinned Miri toolchain.
+pub(crate) fn soundness_steps() -> Vec<Step> {
+    vec![soundness_miri_script_rs_step()]
+}
+
+fn soundness_miri_script_rs_step() -> Step {
+    Step::command(
+        "soundness.miri-script-rs",
+        "miri interpretation of the script dispatch suites",
+        "cargo",
+        vec!["run", "-p", "acacia-dev", "--", "miri"],
+    )
+    .no_cache()
+    .requiring_host(HostPlatform::LinuxX86_64)
+    .with_timeout(Duration::from_secs(3_600))
+}
+
 fn quality_toolchain_pin_step() -> Step {
     Step::command(
         "quality.toolchain-pins",
@@ -37,7 +54,7 @@ fn quality_dependency_contract_step() -> Step {
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-dev",
-            CargoTestTarget::IntegrationTest("dependency_contract")
+            CargoTestTarget::IntegrationTest("dependency_contract"),
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
@@ -58,8 +75,8 @@ fn quality_managed_abi_contract_step() -> Step {
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-bindgen",
-            CargoTestTarget::IntegrationTest("managed_abi_contract"))
-    ],
+            CargoTestTarget::IntegrationTest("managed_abi_contract"),
+        )],
     )
     .with_timeout(Duration::from_secs(300))
 }

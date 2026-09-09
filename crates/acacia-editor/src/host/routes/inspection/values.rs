@@ -1,96 +1,14 @@
 use super::{
     args::{component_type_arg, property_path_arg},
     schema::{
-        component_descriptor, missing_component_manifest_response, property_reference_value,
-        property_value_for_field, property_value_to_edit_string, property_value_to_reference_type,
+        component_descriptor, missing_component_manifest_response, property_value_to_edit_string,
+        property_value_to_reference_type,
     },
 };
 use crate::host::{command_response, request_number, string_arg};
 use crate::session::EditorSession;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 impl EditorSession {
-    pub(super) fn inspector_get_value_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let component = match component_type_arg(request) {
-            Ok(component) => component,
-            Err(response) => return response,
-        };
-        let path = match property_path_arg(request) {
-            Ok(path) => path,
-            Err(response) => return response,
-        };
-        let snapshot = self.snapshot();
-        let Some(manifest) = self.component_manifest() else {
-            return missing_component_manifest_response();
-        };
-        let Some(descriptor) = component_descriptor(manifest, &component) else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Component '{component}' is not in the descriptor manifest."),
-            );
-        };
-        let root = path.split(['.', '[']).next().unwrap_or(path.as_str());
-        let Some(field) = descriptor.fields.iter().find(|field| field.name == root) else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Component '{}' has no field '{root}'.", descriptor.name),
-            );
-        };
-        let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Node '{entity}' was not found."),
-            );
-        };
-        let Some(table) = node
-            .components
-            .get(&descriptor.name)
-            .and_then(acacia_binary::Value::as_table)
-        else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!(
-                    "Component '{}' is not attached to node '{entity}'.",
-                    descriptor.name
-                ),
-            );
-        };
-        if field.ty.contains_reference() {
-            return match self.component_reference_value(&entity, &descriptor.name, &path) {
-                Ok(value) => EditorHostResponse::success(Some(property_reference_value(
-                    value.reference_id,
-                    value.concrete_type_id,
-                    &value.declared_type,
-                ))),
-                Err(error) => EditorHostResponse::error(
-                    EditorHostErrorKind::State,
-                    format!("Reference value unavailable: {error}"),
-                ),
-            };
-        }
-        if path != root {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!(
-                    "Component '{}' has no scalar field '{path}'.",
-                    descriptor.name
-                ),
-            );
-        }
-        EditorHostResponse::success(Some(property_value_for_field(
-            &field.ty,
-            table.get(&field.name),
-            field.default_value.as_ref(),
-            Some(&node.refs),
-        )))
-    }
-
     pub(super) fn inspector_array_edit_route(
         &mut self,
         request: &EditorHostRequest,
@@ -167,10 +85,12 @@ impl EditorSession {
         };
         let (descriptor_name, root_ty) = {
             let snapshot = self.snapshot();
-            let Some(manifest) = self.component_manifest() else {
+            if !snapshot.component_manifest_available {
                 return missing_component_manifest_response();
-            };
-            let Some(descriptor) = component_descriptor(manifest, &component) else {
+            }
+            let Some(descriptor) =
+                component_descriptor(&snapshot.component_descriptors, &component)
+            else {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
                     format!("Component '{component}' is not in the descriptor manifest."),

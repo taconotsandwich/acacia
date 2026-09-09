@@ -13,14 +13,17 @@ use crate::verify::Step;
 /// into an unverified allowlist.
 const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-dev",
+    "acacia-ecs",
     "acacia-editor",
     "acacia-editor-mcp",
+    "acacia-editor-play",
     "acacia-editor-runtime",
     "acacia-import-cli",
     "acacia-physics2d",
     "acacia-physics2d-rapier",
     "acacia-physics3d",
     "acacia-physics3d-rapier",
+    "acacia-script-rs",
     "acacia-video",
     "acacia-winit",
 ];

@@ -50,7 +50,7 @@ pub(super) fn wire_play_control_actions(surface: ActionSurface<'_>, context: &Ac
                     &window,
                     context.session(),
                     context.ui().floating_windows(),
-                    error,
+                    error.to_string(),
                     "play",
                 );
             }

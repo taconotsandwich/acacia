@@ -37,7 +37,7 @@ pub(crate) fn text_input_hit(
     );
     let mut hit = shaped.hit_test(text, [position[0] - origin_x, position[1] - layout.y]);
     if field_variant::is_password(state.view(), control) {
-        hit.offset = acacia_ui_controls::unmasked_offset(
+        hit.offset = acacia_ui_text::unmasked_offset(
             &field_variant::display_source(state, control),
             hit.offset,
         );
@@ -186,7 +186,7 @@ pub(crate) fn text_input_caret_rect(
         |active| active.display_caret(selection.range().start),
     );
     let caret = if field_variant::is_password(state.view(), control) {
-        acacia_ui_controls::masked_offset(&field_variant::display_source(state, control), caret)
+        acacia_ui_text::masked_offset(&field_variant::display_source(state, control), caret)
     } else {
         caret
     };
@@ -238,7 +238,7 @@ pub(crate) fn placeholder_display_text<'a>(view: MountedDom<'a>, idx: u32) -> Op
         return None;
     }
     let value = view.direct_text_content(idx).unwrap_or_default();
-    acacia_ui_controls::placeholder_display(
+    acacia_ui_text::placeholder_display(
         view.value(idx, "placeholder").unwrap_or_default(),
         &value,
         view.preedit(idx),
@@ -264,7 +264,7 @@ pub(crate) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Optio
     let display = field_variant::display_source(state, idx);
     if !display.is_empty() {
         return Some(if field_variant::is_password(view, idx) {
-            acacia_ui_controls::mask_text(&display)
+            acacia_ui_text::mask_text(&display)
         } else {
             display
         });

@@ -14,71 +14,71 @@ use crate::{EditorBridge, MainWindow, ManagedMenuEntry, NodeCreateMenuEntry};
 use super::console::push_console_entry_synced;
 use super::floating_windows::FloatingWindows;
 
-pub(super) fn load_managed_editor_declarations(
+pub(super) fn load_project_editor_declarations(
+    project_root: &Path,
     extra_plugin_assembly: Option<&Path>,
 ) -> Result<ManagedEditorDeclarations, managed_editor::ManagedEditorLoadError> {
+    let assembly = match extra_plugin_assembly {
+        Some(path) => Some(path.to_path_buf()),
+        None => acacia_editor::project::built_script_assembly(project_root)
+            .map_err(|error| managed_editor::ManagedEditorLoadError::Project(error.to_string()))?,
+    };
     #[cfg(all(
         feature = "editor-package-acacia-rendering",
         feature = "editor-package-acacia-ui"
     ))]
-    {
-        managed_editor::load_startup_declarations(extra_plugin_assembly)
-    }
-
+    let managed = Some(managed_editor::default_declaration_producer());
     #[cfg(not(all(
         feature = "editor-package-acacia-rendering",
         feature = "editor-package-acacia-ui"
     )))]
-    {
-        let _ = extra_plugin_assembly;
-        Ok(ManagedEditorDeclarations::default())
-    }
+    let managed = None;
+    managed_editor::load_project_startup_declarations(project_root, managed, assembly.as_deref())
 }
 
-/// Reload the managed editor session after a successful Build Scripts
-/// completion (dogfood finding E23): the freshly compiled project script
-/// assembly may define an `EditorPlugin` subclass that registers Managed-menu
-/// commands, which is otherwise never discoverable (an `EditorPlugin` authored
-/// in project scripts can only be found once its assembly exists on disk; see
-/// [`load_managed_editor_declarations`]). Re-pushes the refreshed Managed menu
-/// and Node > Create entries to the bridge. A reload failure does not fail the
-/// (already-succeeded) script build -- it is logged as a console warning and
-/// the previous declarations are left in place.
-pub(super) fn reload_managed_editor_declarations_after_build(
+/// Replace the full startup declaration set after either script build succeeds.
+/// A failed load leaves the current set and its inspector registrations intact.
+pub(super) fn reload_editor_declarations_after_build(
     window: &MainWindow,
     session: &Rc<RefCell<EditorSession>>,
     managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
     floating_windows: &FloatingWindows,
-    script_assembly_path: &Path,
+    script_assembly_path: Option<&Path>,
 ) {
-    match load_managed_editor_declarations(Some(script_assembly_path)) {
-        Ok(declarations) => {
-            let manifest = session.borrow().component_manifest().cloned();
-            let manifest = match manifest {
-                Some(manifest) => manifest,
-                None => match build_builtin_manifest() {
-                    Ok(manifest) => manifest,
-                    Err(err) => {
-                        push_console_entry_synced(
-                            window,
-                            session,
-                            floating_windows,
-                            ConsoleEntry::warn(
-                                format!(
-                                    "Reloading managed editor plugins after Build Scripts failed: {err}"
-                                ),
-                                "managed editor",
-                            ),
-                        );
-                        return;
-                    }
-                },
-            };
+    let project_root = std::path::PathBuf::from(session.borrow().project_path());
+    let loaded: Result<_, managed_editor::ManagedEditorLoadError> = (|| {
+        let manifest = match session.borrow().component_manifest().cloned() {
+            Some(manifest) => manifest,
+            None => build_builtin_manifest().map_err(|error| {
+                managed_editor::ManagedEditorLoadError::Project(error.to_string())
+            })?,
+        };
+        let declarations = load_project_editor_declarations(&project_root, script_assembly_path)?;
+        Ok((declarations, manifest))
+    })();
+    match loaded {
+        Ok((declarations, manifest)) => {
+            managed_editor::apply_startup_inspector_editors(
+                &mut session.borrow_mut(),
+                &declarations,
+            );
             *managed_editor.borrow_mut() = declarations;
-            let bridge = window.global::<EditorBridge>();
             let declarations = managed_editor.borrow();
-            bridge.set_node_create_menu_entries(node_create_menu_entries(&declarations, &manifest));
-            bridge.set_managed_menu_items(managed_menu_entries(&declarations));
+            let entries = node_create_menu_entries(&declarations, &manifest);
+            let menus = managed_menu_entries(&declarations);
+            let bridge = window.global::<EditorBridge>();
+            bridge.set_node_create_menu_entries(entries.clone());
+            bridge.set_managed_menu_items(menus.clone());
+            floating_windows.for_each(|floating| {
+                let bridge = floating.global::<EditorBridge>();
+                bridge.set_node_create_menu_entries(entries.clone());
+                bridge.set_managed_menu_items(menus.clone());
+            });
+            super::surface_sync::sync_inspector_surfaces(
+                window,
+                floating_windows,
+                &session.borrow().snapshot(),
+            );
         }
         Err(err) => {
             push_console_entry_synced(
@@ -86,8 +86,8 @@ pub(super) fn reload_managed_editor_declarations_after_build(
                 session,
                 floating_windows,
                 ConsoleEntry::warn(
-                    format!("Reloading managed editor plugins after Build Scripts failed: {err}"),
-                    "managed editor",
+                    format!("Reloading editor plugins after script rebuild failed: {err}"),
+                    "editor extensions",
                 ),
             );
         }
@@ -127,16 +127,17 @@ fn node_create_entry_supported(
     entry: &managed_editor::NodeCreationDeclaration,
     manifest: &acacia_api_manifest::DescriptorManifest,
 ) -> bool {
-    let supports_dimension = match entry.dimension_kind() {
-        Some(acacia_editor::state::NodeDimension::General) => true,
-        Some(acacia_editor::state::NodeDimension::D2) => {
-            manifest_has_component(manifest, "LocalTransform2D")
-        }
-        Some(acacia_editor::state::NodeDimension::D3) => {
-            manifest_has_component(manifest, "LocalTransform3D")
-        }
-        None => false,
-    };
+    let supports_dimension =
+        match acacia_editor::state::NodeDimension::from_serialized_key(&entry.dimension) {
+            Some(acacia_editor::state::NodeDimension::General) => true,
+            Some(acacia_editor::state::NodeDimension::D2) => {
+                manifest_has_component(manifest, "LocalTransform2D")
+            }
+            Some(acacia_editor::state::NodeDimension::D3) => {
+                manifest_has_component(manifest, "LocalTransform3D")
+            }
+            None => false,
+        };
     supports_dimension
         && entry
             .component_names()

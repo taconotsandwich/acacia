@@ -12,7 +12,7 @@ using Acacia.Engine;
 namespace Acacia.Editor;
 
 /// <summary>CoreCLR entry point used by the native editor shell to load managed editor declarations at startup.</summary>
-public static class EditorPluginBootstrap
+public static partial class EditorPluginBootstrap
 {
     private static readonly object StartupGate = new();
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -22,6 +22,7 @@ public static class EditorPluginBootstrap
 
     private static System.Runtime.InteropServices.GCHandle resultHandle;
     private static EditorPluginStartupSession? startupSession;
+    private static EditorPluginStartupSession? pendingSession;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(LoadStartupDeclarations))]
     public static unsafe int LoadStartupDeclarations(
@@ -44,7 +45,7 @@ public static class EditorPluginBootstrap
             Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_LOAD_ERROR", null);
             Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR", null);
             var pluginPaths = DecodePluginPaths(pluginPathsJsonPtr, pluginPathsJsonLen);
-            var snapshot = StartStartupSession(pluginPaths);
+            var snapshot = PrepareStartupSession(pluginPaths);
             var json = JsonSerializer.Serialize(snapshot, JsonOptions);
             var bytes = Encoding.UTF8.GetBytes(json);
             resultHandle = System.Runtime.InteropServices.GCHandle.Alloc(
@@ -66,7 +67,30 @@ public static class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(FreeStartupDeclarations))]
     public static void FreeStartupDeclarations()
     {
-        FreeResultHandle();
+        lock (StartupGate)
+        {
+            FreeResultHandle();
+            pendingSession?.Dispose();
+            pendingSession = null;
+        }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(CommitStartupDeclarations))]
+    public static int CommitStartupDeclarations()
+    {
+        lock (StartupGate)
+        {
+            if (pendingSession is null)
+            {
+                return -1;
+            }
+
+            var previous = startupSession;
+            startupSession = pendingSession;
+            pendingSession = null;
+            previous?.Dispose();
+            return 0;
+        }
     }
 
     [UnmanagedCallersOnly(EntryPoint = nameof(ExecuteStartupCommand))]
@@ -86,6 +110,8 @@ public static class EditorPluginBootstrap
     {
         lock (StartupGate)
         {
+            pendingSession?.Dispose();
+            pendingSession = null;
             startupSession?.Dispose();
             startupSession = null;
         }
@@ -102,13 +128,14 @@ public static class EditorPluginBootstrap
         IReadOnlyList<string> pluginPaths) =>
         EditorPluginStartupSession.Create(pluginPaths);
 
-    private static EditorStartupDeclarations StartStartupSession(IReadOnlyList<string> pluginPaths)
+    private static EditorStartupDeclarations PrepareStartupSession(IReadOnlyList<string> pluginPaths)
     {
         lock (StartupGate)
         {
-            startupSession?.Dispose();
-            startupSession = EditorPluginStartupSession.Create(pluginPaths);
-            return startupSession.Declarations;
+            pendingSession?.Dispose();
+            pendingSession = null;
+            pendingSession = EditorPluginStartupSession.Create(pluginPaths);
+            return pendingSession.Declarations;
         }
     }
 
@@ -128,7 +155,7 @@ public static class EditorPluginBootstrap
                     throw new InvalidOperationException("No managed editor startup session is loaded.");
                 }
 
-                callback(value);
+                startupSession.Invoke(() => callback(value));
             }
 
             return 0;
@@ -139,79 +166,6 @@ public static class EditorPluginBootstrap
             Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR", message);
             Console.Error.WriteLine("Acacia editor plugin invocation failed: " + message);
             return -2;
-        }
-    }
-
-    internal sealed class EditorPluginStartupSession : IDisposable
-    {
-        private readonly IDisposable bridge;
-        private readonly EditorPluginContext context;
-        private readonly ResolveEventHandler assemblyResolver;
-        private readonly List<EditorPlugin> plugins = new();
-        private bool disposed;
-
-        private EditorPluginStartupSession(
-            IDisposable bridge,
-            EditorPluginContext context,
-            ResolveEventHandler assemblyResolver)
-        {
-            this.bridge = bridge;
-            this.context = context;
-            this.assemblyResolver = assemblyResolver;
-        }
-
-        public EditorStartupDeclarations Declarations { get; private set; } = null!;
-
-        public static EditorPluginStartupSession Create(IReadOnlyList<string> pluginPaths)
-        {
-            var bridge = EditorApi.InstallBridge(
-                new EditorHostBridge(new NativeEditorHost(new BootstrapTransport())));
-            var pluginDirectories = PluginDirectories(pluginPaths);
-            ResolveEventHandler resolver = (_, args) => ResolvePluginAssembly(args, pluginDirectories);
-            AppDomain.CurrentDomain.AssemblyResolve += resolver;
-            var session = new EditorPluginStartupSession(bridge, new EditorPluginContext(), resolver);
-            try
-            {
-                BuiltinEditorDeclarations.RegisterDefaults();
-
-                var pluginAssemblies = LoadPluginAssemblies(pluginPaths);
-                foreach (var pluginType in DiscoverPluginTypes(pluginAssemblies))
-                {
-                    var plugin = CreatePlugin(pluginType);
-                    plugin.OnEnable(session.context);
-                    session.plugins.Add(plugin);
-                }
-
-                session.Declarations = CreateDeclarations(pluginAssemblies);
-                return session;
-            }
-            catch
-            {
-                session.Dispose();
-                throw;
-            }
-        }
-
-        public void Dispose()
-        {
-            if (disposed)
-            {
-                return;
-            }
-
-            disposed = true;
-            try
-            {
-                for (var i = plugins.Count - 1; i >= 0; i--)
-                {
-                    plugins[i].OnDisable(context);
-                }
-            }
-            finally
-            {
-                AppDomain.CurrentDomain.AssemblyResolve -= assemblyResolver;
-                bridge.Dispose();
-            }
         }
     }
 
@@ -252,60 +206,6 @@ public static class EditorPluginBootstrap
         }
 
         return Encoding.UTF8.GetString(valuePtr, valueLen);
-    }
-
-    private static IReadOnlyList<Assembly> LoadPluginAssemblies(IReadOnlyList<string> pluginPaths)
-    {
-        var assemblies = new List<Assembly> { typeof(EditorPlugin).Assembly };
-        foreach (var path in pluginPaths)
-        {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                throw new InvalidOperationException("Editor plugin assembly path cannot be empty.");
-            }
-
-            var fullPath = Path.GetFullPath(path);
-            if (!File.Exists(fullPath))
-            {
-                throw new FileNotFoundException("Editor plugin assembly was not found.", fullPath);
-            }
-
-            assemblies.Add(Assembly.LoadFrom(fullPath));
-        }
-
-        return assemblies;
-    }
-
-    private static IReadOnlyList<string> PluginDirectories(IReadOnlyList<string> pluginPaths) =>
-        pluginPaths
-            .Select(path => Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty)
-            .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-
-    private static Assembly? ResolvePluginAssembly(ResolveEventArgs args, IReadOnlyList<string> pluginDirectories)
-    {
-        var requested = new AssemblyName(args.Name);
-        var loaded = AppDomain.CurrentDomain
-            .GetAssemblies()
-            .FirstOrDefault(assembly => AssemblyName.ReferenceMatchesDefinition(
-                assembly.GetName(),
-                requested));
-        if (loaded is not null)
-        {
-            return loaded;
-        }
-
-        foreach (var directory in pluginDirectories)
-        {
-            var candidate = Path.Combine(directory, $"{requested.Name}.dll");
-            if (File.Exists(candidate))
-            {
-                return Assembly.LoadFrom(candidate);
-            }
-        }
-
-        return null;
     }
 
     private static IEnumerable<Type> DiscoverPluginTypes(IReadOnlyList<Assembly> assemblies)

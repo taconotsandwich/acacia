@@ -11,15 +11,25 @@ ignored = ["acacia-api-desc"]
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-editor = { path = "../acacia-editor" }
+# `SessionThread` and its `Send` handle: the `session` and `replay` verbs run
+# the editor session on a thread of its own. Only the editor package of the host
+# is needed; nothing here draws a frame.
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor"] }
 acacia-editor-manifest = { path = "../acacia-editor-manifest" }
+acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 acacia-project = { path = "../acacia-project" }
 clap = { version = "=4.6.6", features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+# The route sample table the threading differential walks lives in the host, so
+# both differentials over it (session thread, NDJSON wire) read one table.
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = [
+    "editor-package-acacia-editor",
+    "route-samples",
+] }
 tempfile.workspace = true
 
 [features]

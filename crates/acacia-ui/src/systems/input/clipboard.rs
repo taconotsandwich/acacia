@@ -6,7 +6,7 @@
 //! its answer arrives, while a copy or a cut is handed to the window in the
 //! frame the keys fired.
 
-use acacia_ui_controls::ClipboardAction;
+use acacia_ui_text::ClipboardAction;
 use acacia_window::{WindowCommands, WindowId, WindowInputFrames};
 
 use crate::canvas_state::UiPendingPaste;

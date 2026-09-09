@@ -1,63 +1,46 @@
-//! Boot wiring for native Rust-script plugins.
+//! Boot wiring for native Rust scripts.
 //!
-//! Native Rust scripts ride the existing `[native_plugins]` vehicle: a script
-//! plugin is an ordinary acacia-dylib plugin (it exports `_acacia_manifest`, so
-//! the loader accepts it) that *also* exports the script payload symbol
-//! `_acacia_scripts` ([`acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL`]). This
-//! module is the host side that, once the vehicle has loaded every plugin,
-//! probes each one for that optional payload and, for the plugins that carry it,
-//! registers their script and data types, exposes both host registries, mints an
-//! ECS blob column per script type, and installs the three lifecycle runners
-//! plus the despawn-teardown observer when scripts are present.
+//! A project's `#[script]` and `#[data]` types are compiled into the same cargo
+//! graph as this runtime, so the derive-emitted record builders are already
+//! linked into this binary by the time boot runs. There is no boundary to probe
+//! across and no manifest pointer to read: this module walks those linked-in
+//! record slices, registers what they build into the host-side script and data
+//! registries, exposes both, mints an ECS blob column per script type, and
+//! installs the three lifecycle runners plus the despawn-teardown observer when
+//! scripts are present.
 //!
 //! # Where boot calls in
 //!
-//! - [`wire_native_rust_scripts`] runs once in `project_boot`, right after the
-//!   native plugins (dev dylibs and release-embedded plugins) are ready, so every
-//!   script-bearing plugin is already present when it probes.
+//! - [`wire_native_rust_scripts`] runs once in `project_boot`, before any script
+//!   name is routed, so every registered type owns its column first.
 //! - [`route_pending_native_scripts`] is called first by the shared script
 //!   routing pass. It removes each native name from `PendingScriptFields` before
 //!   the managed router sees the remainder.
-//! - [`plugin_bears_scripts`] lets the plugin loader skip hot-reload watching for
-//!   a script-bearing plugin (see the hot-reload note below).
-//!
 //! # Hot reload safety
 //!
-//! The host-side registries hold raw thunk pointers *into* the plugin library,
-//! and every attached script instance is a blob column whose drop/callback
-//! thunks live in that library. If the vehicle hot-reloaded (dlclose'd) a
-//! Rust-manifest plugin, every one of those pointers would dangle. A fully safe
-//! reload (tear every instance down and purge both registries *before* the old
-//! library drops, then re-register and re-attach) is a subsystem of its own and
-//! is unsupported.
-//! [`plugin_bears_scripts`] tells the loader **not to
-//! watch** a script-bearing plugin, so such a plugin is never reloaded, never
-//! dropped, and its thunk pointers never dangle. Its scripts are wired once at
-//! boot and stay put for the life of the process.
+//! A script registered from this binary's own graph is never dlclose'd, so its
+//! thunks cannot dangle, which is the whole of the reload story now that no
+//! plugin dylib carries a script payload symbol.
 //!
 //! The module exists only when the `acacia-script-rs` engine package is selected.
 
 mod wiring {
     use std::sync::Arc;
 
-    #[cfg(feature = "native-plugin-dylib")]
-    use acacia_app::app::DylibRegistry;
     use acacia_app::{App, ApplicationSignal, ApplicationSignalCursor};
     use acacia_ecs::Resource;
     #[cfg(feature = "scripting")]
     use acacia_script_rs::ForeignClaim;
-    #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
-    use acacia_script_rs::SCRIPTS_MANIFEST_SYMBOL;
     use acacia_script_rs::{
         attach_pending_native_scripts, install_declared_script_nodes,
         install_native_script_teardown_observer, native_script_application_signal_key,
         native_script_fixed_update_key, native_script_late_update_key, native_script_update_key,
-        register_native_manifest, register_script_components, resolve_script_access,
+        register_linked_native, register_script_components, resolve_script_access,
         run_native_application_signal, run_native_fixed_update, run_native_late_update,
         run_native_update, Callback, EventAccessRegistry, ForeignClaimTable, NativeDataRegistry,
-        NativeScriptRegistry, ResourceAccessRegistry, ScriptManifest, ScriptsManifestFn,
-        NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
-        NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
+        NativeScriptRegistry, ResourceAccessRegistry, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
+        NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
+        NATIVE_SCRIPT_UPDATE_PHASE,
     };
     use acacia_scripting_core::schedule_sets::{
         NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
@@ -79,55 +62,23 @@ mod wiring {
 
     /// Install-once guard and shared owner of the native data-type registry.
     ///
-    /// Every discovered Rust manifest installs this resource, including a
-    /// plugin that declares data types but no scripts. In that case no script
-    /// registry or schedule node is installed, preserving zero per-frame cost.
+    /// Any registered Rust type installs this resource, including a graph that
+    /// declares data types but no scripts. In that case no script registry or
+    /// schedule node is installed, preserving zero per-frame cost.
     struct NativeDataRegistryHandle(Arc<NativeDataRegistry>);
     impl Resource for NativeDataRegistryHandle {}
 
-    /// Whether the loaded native plugin `lib_name` carries a Rust manifest
-    /// payload (exports `_acacia_scripts`). Used by the plugin loader to skip
-    /// hot-reload watching for plugins whose script or data thunks the host may
-    /// retain (see the module docs on reload safety).
-    #[cfg(feature = "native-plugin-dylib")]
-    pub(crate) fn plugin_bears_scripts(app: &App, lib_name: &str) -> bool {
-        let Some(registry) = app.world.get_resource::<DylibRegistry>() else {
-            return false;
-        };
-        // SAFETY: when present, `_acacia_scripts` is exactly a `ScriptsManifestFn`
-        // by the script-plugin ABI. A plain plugin lacks the symbol, which
-        // `symbol_value` reports as `Ok(None)` rather than an error - so this is a
-        // pure presence probe, never a call.
-        matches!(
-            unsafe {
-                registry.symbol_value::<ScriptsManifestFn>(lib_name, SCRIPTS_MANIFEST_SYMBOL)
-            },
-            Ok(Some(_))
-        )
-    }
-
-    /// Wire every native plugin's Rust script and data types into `app`
-    /// (install-once).
+    /// Wire every native Rust script and data type linked into this binary into
+    /// `app` (install-once).
     ///
-    /// Probes two manifest sources for the `_acacia_scripts` payload and, for
-    /// the plugins that carry it, registers their manifests into one host-side
-    /// registries (all-or-nothing - any ABI mismatch, malformed manifest,
-    /// duplicate, or identity collision returns a hard error naming the
-    /// offender), exposes the data registry, and, when scripts exist, mints ECS
-    /// blob columns and installs the lifecycle systems plus teardown observer. A
-    /// no-op when no plugin exports the ABI, or when already wired.
-    ///
-    /// The two sources are:
-    /// 1. Every dynamically loaded plugin in the [`DylibRegistry`] (dev/editor
-    ///    dylibs), probed via `symbol_value`.
-    /// 2. The release-embedded plugin named in `embedded_plugin_names`. It is a
-    ///    dependency in the host cargo graph and has no `DylibRegistry` entry,
-    ///    so its payload is probed from the host image.
-    pub(crate) fn wire_native_rust_scripts(
-        app: &mut App,
-        embedded_plugin_names: &[String],
-    ) -> Result<(), String> {
-        // Install-once: a second call - or a later reload arrival - is a no-op.
+    /// Registers this binary's own record slices into paired script and data
+    /// registries (all-or-nothing - a malformed record, a duplicate, or an
+    /// identity collision returns a hard error naming the offending type),
+    /// exposes the data registry, and, when scripts exist, mints ECS blob
+    /// columns and installs the lifecycle systems plus teardown observer. A
+    /// no-op when the graph declares neither kind, or when already wired.
+    pub(crate) fn wire_native_rust_scripts(app: &mut App) -> Result<(), String> {
+        // Install-once: a second call is a no-op.
         if app
             .world
             .get_resource::<NativeDataRegistryHandle>()
@@ -136,115 +87,74 @@ mod wiring {
             return Ok(());
         }
 
-        #[cfg(not(feature = "native-plugin-embedded"))]
-        let _ = embedded_plugin_names;
-
-        #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
-        let mut getters: Vec<(String, ScriptsManifestFn)> = Vec::new();
-        #[cfg(not(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded")))]
-        let getters: Vec<(String, ScriptsManifestFn)> = Vec::new();
-
-        #[cfg(feature = "native-plugin-dylib")]
-        {
-            if let Some(registry) = app.world.get_resource::<DylibRegistry>() {
-                let names: Vec<String> = registry
-                    .loaded_libraries()
-                    .map(|meta| meta.name.clone())
-                    .collect();
-                for name in &names {
-                    match unsafe {
-                        registry.symbol_value::<ScriptsManifestFn>(name, SCRIPTS_MANIFEST_SYMBOL)
-                    } {
-                        Ok(Some(getter)) => getters.push((name.clone(), getter)),
-                        Ok(None) => {}
-                        Err(err) => {
-                            return Err(format!(
-                                "failed to probe native plugin '{name}' for Rust scripts: {err}"
-                            ))
-                        }
-                    }
-                }
-            }
-        }
-
-        #[cfg(feature = "native-plugin-embedded")]
-        {
-            if let Some(name) = embedded_plugin_names.first() {
-                match unsafe {
-                    acacia_dylib::main_program_symbol_value::<ScriptsManifestFn>(
-                        SCRIPTS_MANIFEST_SYMBOL,
-                    )
-                } {
-                    Ok(Some(getter)) => getters.push((name.clone(), getter)),
-                    Ok(None) => {}
-                    Err(err) => {
-                        return Err(format!(
-                            "failed to probe host image for embedded native plugin '{name}' Rust scripts: {err}"
-                        ))
-                    }
-                }
-            }
-        }
-
-        if getters.is_empty() {
-            return Ok(()); // no plugin exports the Rust manifest ABI
-        }
-
-        wire_manifest_getters(app, &getters)
-    }
-
-    /// Validate and install the already-discovered Rust manifest getters.
-    /// Kept separate from symbol discovery so every source follows one
-    /// transactional registration and installation path.
-    pub(super) fn wire_manifest_getters(
-        app: &mut App,
-        getters: &[(String, ScriptsManifestFn)],
-    ) -> Result<(), String> {
         // Cross-language collision seam: every C# script id already claimed.
         let foreign = build_foreign_claims(app);
 
-        // Register every plugin manifest into paired script and data registries.
-        // All-or-nothing: on any error nothing is installed (the local registries
-        // are dropped) and boot fails naming the offending plugin.
+        // Register both linked-in sections into paired script and data
+        // registries. All-or-nothing: on any error nothing is installed (the
+        // local registries are dropped) and boot fails naming the offending
+        // type.
         let mut registry = NativeScriptRegistry::new();
         let mut data_registry = NativeDataRegistry::new();
-        for (name, getter) in getters {
-            // SAFETY: the getter is the plugin's `_acacia_scripts`. It returns a
-            // pointer to a `'static` ScriptManifest baked into the plugin, valid for
-            // as long as the plugin stays loaded. Script-bearing plugins are never
-            // hot-reloaded (see `plugin_bears_scripts` / the plugin loader), so
-            // the plugin - and the manifest it points at - lives for the process. The
-            // derive-emitted getter only returns a static address and never panics.
-            let manifest_ptr = unsafe { getter() };
-            if manifest_ptr.is_null() {
-                return Err(format!(
-                    "native plugin '{name}' script entry point `_acacia_scripts` faulted or \
-                     returned a null manifest"
-                ));
-            }
-            // SAFETY: a non-null pointer to a valid, `'static` ScriptManifest
-            // per the contract above.
-            let manifest: &ScriptManifest = unsafe { &*manifest_ptr };
-            // SAFETY: `manifest` uses the current ABI revision and its
-            // script/data record spans reference live embedded plugin bytes. The
-            // plugin ABI requires every represented type to be Send + Sync +
-            // 'static with matching layout and lifecycle glue. These libraries
-            // remain loaded for the process, so retained thunks stay callable.
-            unsafe {
-                register_native_manifest(
-                    &mut registry,
-                    &mut data_registry,
-                    manifest,
-                    Some(&foreign),
-                )
-            }
-            .map_err(|err| format!("native plugin '{name}' has an invalid Rust manifest: {err}"))?;
+        register_linked_native(&mut registry, &mut data_registry, Some(&foreign))
+            .map_err(|err| format!("invalid native Rust-script registration: {err}"))?;
+
+        // Boot's one statement about what the record slices actually carried
+        // into this binary, before the empty graph returns. A release host
+        // embeds its plugin with no symbol left to probe from outside, so this
+        // is the only channel that separates "the plugin's scripts are linked
+        // in" from "the linker dropped them": both boot fine and both return
+        // `Ok`, and only the count tells them apart.
+        report_wired_native_types(&registry, &data_registry);
+
+        if registry.is_empty() && data_registry.is_empty() {
+            return Ok(()); // this graph declares no Rust scripts or data types
         }
 
+        install_registries(app, registry, data_registry)
+    }
+
+    /// Log what the linked-in record slices registered: one line per kind,
+    /// naming every type, so an outside observer reads the wired set rather
+    /// than inferring it from later behaviour.
+    fn report_wired_native_types(scripts: &NativeScriptRegistry, data: &NativeDataRegistry) {
+        tracing::info!(
+            "wired {} native Rust script(s){}",
+            scripts.len(),
+            type_name_suffix(scripts.iter().map(|entry| entry.name().as_str()))
+        );
+        tracing::info!(
+            "wired {} native Rust data type(s){}",
+            data.len(),
+            type_name_suffix(data.iter().map(|entry| entry.name().as_str()))
+        );
+    }
+
+    /// `": a::B, a::C"` for a non-empty set of names and `""` for none, so a
+    /// zero line never trails a bare colon. Sorted, because both registries are
+    /// keyed by hash id and iterate in unspecified order.
+    fn type_name_suffix<'a>(names: impl Iterator<Item = &'a str>) -> String {
+        let mut names: Vec<&str> = names.collect();
+        if names.is_empty() {
+            return String::new();
+        }
+        names.sort_unstable();
+        format!(": {}", names.join(", "))
+    }
+
+    /// Install the two already-registered registries into `app`.
+    ///
+    /// Kept separate from registration so the install is one transactional path
+    /// whatever populated the registries.
+    pub(super) fn install_registries(
+        app: &mut App,
+        mut registry: NativeScriptRegistry,
+        data_registry: NativeDataRegistry,
+    ) -> Result<(), String> {
         let data_handle = Arc::new(data_registry);
 
-        // Data-only plugins still publish their registry for editor inspection,
-        // but install no script scheduling, columns, clock or teardown observer.
+        // A data-only graph still publishes its registry for editor inspection,
+        // but installs no script scheduling, columns, clock or teardown observer.
         if registry.is_empty() {
             app.world
                 .insert_resource(NativeDataRegistryHandle(data_handle));
@@ -470,6 +380,7 @@ mod wiring {
     /// resource, populates the set here.)
     pub(super) fn build_resource_access_registry() -> ResourceAccessRegistry {
         let mut resources = ResourceAccessRegistry::new();
+        resources.register::<acacia_app::AppExit>();
         // Engine frame time - the canonical script-facing resource (a script reads
         // it for delta/elapsed via `cx.resource::<TimeResource>()`).
         resources.register::<TimeResource>();
@@ -555,7 +466,7 @@ mod wiring {
     /// registers) it is absent and this yields an empty table - native Rust scripts
     /// then boot with no foreign claims, exactly as a C#-less build needs. The ids
     /// are inserted directly (the map's keys are already the shared-space ids),
-    /// which is the exact space `register_manifest` checks a Rust id against.
+    /// which is the exact space `register_records` checks a Rust id against.
     ///
     /// This covers the managed-first boot order only - it is a snapshot taken
     /// here, so a C# script registering later is not in it. That direction is
@@ -586,8 +497,6 @@ mod wiring {
     }
 }
 
-#[cfg(feature = "native-plugin-dylib")]
-pub(crate) use wiring::plugin_bears_scripts;
 pub(crate) use wiring::{
     native_data_registry, native_script_registry, route_pending_native_scripts,
     run_native_boot_attach, wire_native_rust_scripts,
@@ -596,13 +505,9 @@ pub(crate) use wiring::{
 pub struct NativeScriptHost;
 
 impl NativeScriptHost {
-    #[cfg(feature = "native-plugin-dylib")]
-    pub fn plugin_bears_scripts(app: &acacia_app::App, library: &str) -> bool {
-        plugin_bears_scripts(app, library)
-    }
-
-    pub fn wire(app: &mut acacia_app::App, embedded_plugins: &[String]) -> Result<(), String> {
-        wire_native_rust_scripts(app, embedded_plugins)
+    /// Wire this binary's linked-in Rust scripts and data types into `app`.
+    pub fn wire(app: &mut acacia_app::App) -> Result<(), String> {
+        wire_native_rust_scripts(app)
     }
 
     pub fn attach_authored(app: &mut acacia_app::App) -> Result<(), String> {

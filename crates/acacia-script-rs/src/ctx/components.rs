@@ -6,11 +6,20 @@
 //! [`instantiate`](super::ScriptCtx::instantiate)); a script mutates existing
 //! component data, it never changes an entity's set of components.
 //!
-//! # SAFETY: the byte-reinterpretation invariant
+//! # Scoped borrows
+//!
+//! A read hands back the ECS's own read guard on the component's column, and a
+//! write hands back a `&mut T` covered by the column's write guard, which the
+//! context parks for exactly as long as the reference lives. Either way the
+//! borrow the ECS checked is still held while the value is used, so an
+//! overlapping borrow of that column raises the borrow cell's designed panic
+//! instead of aliasing the row.
+//!
+//! # The byte-reinterpretation invariant
 //!
 //! [`get`](super::ScriptCtx::get) and friends reinterpret a component column's
-//! raw bytes as `&T` / `&mut T`. This is sound because of a workspace-wide
-//! layout agreement:
+//! rows as `&T` / `&mut T`. This is sound because of a workspace-wide layout
+//! agreement:
 //!
 //! - the id used is the one the host registered the column under `T::name()`
 //!   (resolved by the name seam, never `ComponentTypeId::of`), and that column
@@ -23,13 +32,16 @@
 //! use `<crate>::<Ident>`, so the two spaces never collide and the resolved
 //! column always stores exactly `T`.
 
-use acacia_ecs::{Component, Entity};
+use acacia_ecs::{Borrow, Component, Entity};
 
 use super::ScriptCtx;
 
-impl ScriptCtx {
+impl ScriptCtx<'_> {
     /// Shared access to a `T` component on this script's own node, or `None`.
-    pub fn get<T: Component>(&self) -> Option<&T> {
+    ///
+    /// The guard reads as a `&T` (it derefs to one) and holds `T`'s column
+    /// read-borrowed until it drops.
+    pub fn get<T: Component>(&self) -> Option<Borrow<'_, T>> {
         self.get_on::<T>(self.entity)
     }
 
@@ -58,15 +70,12 @@ impl ScriptCtx {
     /// In a declared-access script, `T` must be declared for reading; otherwise
     /// this raises the designed violation naming `T` (caught by the runner's
     /// panic isolation).
-    pub fn get_on<T: Component>(&self, node: Entity) -> Option<&T> {
+    ///
+    /// The guard reads as a `&T` and holds `T`'s column read-borrowed until it
+    /// drops; it cannot outlive the context it came from.
+    pub fn get_on<T: Component>(&self, node: Entity) -> Option<Borrow<'_, T>> {
         let id = self.resolve::<T>()?;
-        let ptr = self.component_ptr(node, id, T::name())?;
-        // SAFETY: `id` is the column registered under `T::name()`, whose
-        // elements are `T` (module invariant); `ptr` addresses a live element of
-        // that column and stays valid while `&self` - hence the world borrow -
-        // is held and no structural mutation runs. In the declared arm the read
-        // is declared, so no concurrent worker writes this column.
-        Some(unsafe { &*ptr.cast::<T>() })
+        self.component_ref::<T>(node, id, T::name())
     }
 
     /// Exclusive access to a `T` component on `node`, or `None` if the node is
@@ -75,14 +84,12 @@ impl ScriptCtx {
     /// In a declared-access script, `T` must be declared for writing; otherwise
     /// this raises the designed violation naming `T` (caught by the runner's
     /// panic isolation).
+    ///
+    /// The reference is backed by the column's write guard, parked in the
+    /// context for exactly as long as the reference lives, so the whole write
+    /// happens under the borrow the ECS checked.
     pub fn get_on_mut<T: Component>(&mut self, node: Entity) -> Option<&mut T> {
         let id = self.resolve::<T>()?;
-        // SAFETY (call): the per-arm helper returns `None` for a dead node or
-        // absent column; in the declared arm the write is declared, so the
-        // scheduler makes this the unique writer of `id`.
-        // SAFETY (deref): `id`'s column stores `T` (module invariant); `ptr`
-        // addresses a live element, uniquely borrowed via `&mut self`.
-        let ptr = self.component_ptr_mut(node, id, T::name())?;
-        Some(unsafe { &mut *ptr.cast::<T>() })
+        self.component_mut_ref::<T>(node, id, T::name())
     }
 }

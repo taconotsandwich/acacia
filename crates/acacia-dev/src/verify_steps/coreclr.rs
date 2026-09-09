@@ -8,12 +8,37 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
             "scripted_play",
             "coreclr_script_executes_and_mutates_transform",
         ),
-        isolated_coreclr_step(
+        libtest_step(
             "coreclr.mixed-scripted-play",
-            "CoreCLR mixed-language scripted play",
-            "mixed_scripted_play",
-            "managed_and_native_scripts_run_in_one_session",
-        ),
+            "CoreCLR and linked Rust scripts in one project child",
+            vec![
+                "test",
+                "-p",
+                "acacia-play-child",
+                "--test",
+                "project_play",
+                "managed_and_native_scripts_run_in_one_session",
+                "--",
+                "--ignored",
+                "--exact",
+                "--test-threads=1",
+            ],
+            LibtestSelection::new(
+                Some("managed_and_native_scripts_run_in_one_session"),
+                true,
+                true,
+            ),
+            vec![LibtestSuite::new(
+                "acacia-play-child",
+                CargoTestTarget::IntegrationTest("project_play"),
+            )],
+        )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .using_exclusive_resource(StepResource::CoreClr)
+        .using_exclusive_resource(StepResource::DotnetOutput)
+        .using_exclusive_resource(StepResource::ProjectPlayBuild)
+        .no_cache()
+        .with_timeout(Duration::from_secs(3600)),
         isolated_coreclr_step(
             "coreclr.input-injection",
             "CoreCLR input injection",
@@ -45,7 +70,8 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
             ),
             vec![LibtestSuite::new(
                 "acacia-script-cs",
-                CargoTestTarget::IntegrationTest("script_lifecycle"))],
+                CargoTestTarget::IntegrationTest("script_lifecycle"),
+            )],
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .using_exclusive_resource(StepResource::CoreClr)
@@ -148,7 +174,8 @@ pub(crate) fn isolated_coreclr_step(
         LibtestSelection::new(Some(test_name), true, true),
         vec![LibtestSuite::new(
             "acacia-editor-runtime",
-            CargoTestTarget::IntegrationTest(test_file))],
+            CargoTestTarget::IntegrationTest(test_file),
+        )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
     .with_env("RUST_TEST_THREADS", "1")

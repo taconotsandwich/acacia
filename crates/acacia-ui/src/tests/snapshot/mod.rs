@@ -109,7 +109,7 @@ fn keyed_recycling_restores_full_typed_keys_and_compiled_template_identity() {
 
 #[test]
 fn asset_remount_restores_presentation_focus_popup_and_composition() {
-    use acacia_ui_controls::{TextComposition, TextFieldOp, TextFieldPolicy};
+    use acacia_ui_text::{TextComposition, TextFieldOp, TextFieldPolicy};
     let mut source = mount(MARKUP);
     let field_handle = source.element_handle("field").unwrap();
     let field = source.resolve(field_handle).unwrap();

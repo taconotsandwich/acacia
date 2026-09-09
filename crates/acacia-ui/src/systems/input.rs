@@ -15,7 +15,8 @@ use glam::{Mat4, Vec3, Vec4};
 use crate::action_stream::UiActionStream;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
-use acacia_ui_controls::{HistoryStep, StepOp, TextEditKeys, TextFieldOp, TextFieldState};
+use acacia_ui_controls::StepOp;
+use acacia_ui_text::{HistoryStep, TextEditKeys, TextFieldOp, TextFieldState};
 
 use super::controls::{
     self, control_kind, is_within_disabled_control, nearest_interactive_control, ControlKind,

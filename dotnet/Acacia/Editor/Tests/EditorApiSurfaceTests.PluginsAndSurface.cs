@@ -152,62 +152,68 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void EditorPluginBootstrap_LoadsExplicitPluginAndDisablesIt()
     {
-        StartupPlugin.Reset();
-        SampleInspectorEditor.Reset();
-        TestGizmo.Reset();
-        SampleBuildProcessor.Reset();
+        System.Reflection.Assembly? pluginAssembly = null;
+        int Counter(Type fixture, string property) =>
+            (int)pluginAssembly!.GetType(fixture.FullName!)!.GetProperty(property)!.GetValue(null)!;
 
         using (var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
             new[] { typeof(StartupPlugin).Assembly.Location }))
         {
-            Assert.Equal(1, StartupPlugin.EnableCount);
-            Assert.Equal(0, StartupPlugin.DisableCount);
-            Assert.Contains(session.Declarations.Commands, command => command.Id == StartupPlugin.CommandId);
-            Assert.Contains(session.Declarations.MenuItems, menu => menu.CommandId == StartupPlugin.CommandId);
-            Assert.Contains(session.Declarations.Shortcuts, shortcut => shortcut.CommandId == StartupPlugin.CommandId);
-            Assert.Contains(session.Declarations.Windows, window => window.Id == StartupPlugin.WindowId);
-            Assert.Contains(session.Declarations.NodeCreations, creation => creation.Id == StartupPlugin.CreateNodeId);
-            Assert.Contains(session.Declarations.Tools, tool => tool.Id == StartupPlugin.ToolId);
-            Assert.Contains(session.Declarations.AssetActions, action => action.Id == StartupPlugin.AssetActionId);
-            Assert.Contains(session.Declarations.AssetPreviewProviders, provider => provider.Id == "acacia.tests.preview");
-            Assert.Contains(session.Declarations.Overlays, overlay => overlay.Id == StartupPlugin.OverlayId);
-            Assert.Contains(session.Declarations.InspectorEditors, inspector => inspector.Id == StartupPlugin.InspectorId);
-            Assert.Contains(
-                session.Declarations.BuildProcessors,
-                processor => processor.TypeName == typeof(SampleBuildProcessor).FullName);
+            session.Invoke(() =>
+            {
+                pluginAssembly = BuildPipeline.GetRegisteredProcessors()
+                    .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
+                Assert.NotSame(typeof(StartupPlugin).Assembly, pluginAssembly);
+                Assert.True(pluginAssembly.IsCollectible);
+                Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.EnableCount)));
+                Assert.Equal(0, Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCount)));
+                Assert.Contains(session.Declarations.Commands, command => command.Id == StartupPlugin.CommandId);
+                Assert.Contains(session.Declarations.MenuItems, menu => menu.CommandId == StartupPlugin.CommandId);
+                Assert.Contains(session.Declarations.Shortcuts, shortcut => shortcut.CommandId == StartupPlugin.CommandId);
+                Assert.Contains(session.Declarations.Windows, window => window.Id == StartupPlugin.WindowId);
+                Assert.Contains(session.Declarations.NodeCreations, creation => creation.Id == StartupPlugin.CreateNodeId);
+                Assert.Contains(session.Declarations.Tools, tool => tool.Id == StartupPlugin.ToolId);
+                Assert.Contains(session.Declarations.AssetActions, action => action.Id == StartupPlugin.AssetActionId);
+                Assert.Contains(session.Declarations.AssetPreviewProviders, provider => provider.Id == "acacia.tests.preview");
+                Assert.Contains(session.Declarations.Overlays, overlay => overlay.Id == StartupPlugin.OverlayId);
+                Assert.Contains(session.Declarations.InspectorEditors, inspector => inspector.Id == StartupPlugin.InspectorId);
+                Assert.Contains(
+                    session.Declarations.BuildProcessors,
+                    processor => processor.TypeName == typeof(SampleBuildProcessor).FullName);
 
-            EditorCommands.Execute(StartupPlugin.CommandId);
-            Assert.Equal(1, StartupPlugin.CommandCount);
+                EditorCommands.Execute(StartupPlugin.CommandId);
+                Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.CommandCount)));
 
-            EditorWindowRegistry.Open(StartupPlugin.WindowId);
-            Assert.Contains(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
-            EditorWindowRegistry.Close(StartupPlugin.WindowId);
-            Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
+                EditorWindowRegistry.Open(StartupPlugin.WindowId);
+                Assert.Contains(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
+                EditorWindowRegistry.Close(StartupPlugin.WindowId);
+                Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
 
-            InspectorEditorRegistry.Invoke(StartupPlugin.InspectorId, EmptyInspectorContext());
-            Assert.Equal(1, SampleInspectorEditor.Invocations);
+                InspectorEditorRegistry.Invoke(StartupPlugin.InspectorId, EmptyInspectorContext());
+                Assert.Equal(1, Counter(typeof(SampleInspectorEditor), nameof(SampleInspectorEditor.Invocations)));
 
-            var gui = new WorldGuiContext(
-                new Viewport(new ViewportId("test-viewport")),
-                null,
-                Vector2.Zero,
-                IsHotControl: false);
+                var gui = new WorldGuiContext(
+                    new Viewport(new ViewportId("test-viewport")),
+                    null,
+                    Vector2.Zero,
+                    IsHotControl: false);
 
-            EditorGizmos.InvokeWorldGUI(StartupPlugin.ComponentType, gui);
-            EditorGizmos.InvokeDrawGizmos(StartupPlugin.ComponentType, new Viewport(new ViewportId("test-viewport")));
-            Assert.Equal(1, TestGizmo.WorldGuiCalls);
-            Assert.Equal(1, TestGizmo.DrawCalls);
+                EditorGizmos.InvokeWorldGUI(StartupPlugin.ComponentType, gui);
+                EditorGizmos.InvokeDrawGizmos(StartupPlugin.ComponentType, new Viewport(new ViewportId("test-viewport")));
+                Assert.Equal(1, Counter(typeof(TestGizmo), nameof(TestGizmo.WorldGuiCalls)));
+                Assert.Equal(1, Counter(typeof(TestGizmo), nameof(TestGizmo.DrawCalls)));
 
-            var profile = TestBuildProfile();
-            var report = TestBuildReport(profile.Id);
-            BuildPipeline.RunPreprocessProcessors(profile);
-            BuildPipeline.RunPostprocessProcessors(report);
-            Assert.Equal(1, SampleBuildProcessor.PreprocessCalls);
-            Assert.Equal(1, SampleBuildProcessor.PostprocessCalls);
+                var profile = TestBuildProfile();
+                var report = TestBuildReport(profile.Id);
+                BuildPipeline.RunPreprocessProcessors(profile);
+                BuildPipeline.RunPostprocessProcessors(report);
+                Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PreprocessCalls)));
+                Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PostprocessCalls)));
+            });
         }
 
-        Assert.Equal(1, StartupPlugin.DisableCount);
-        Assert.True(StartupPlugin.DisableCommandCount > 0);
+        Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCount)));
+        Assert.True(Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCommandCount)) > 0);
         Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommands.GetRegisteredCommands());
     }
 

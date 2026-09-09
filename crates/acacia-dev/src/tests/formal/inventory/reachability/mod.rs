@@ -232,10 +232,15 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
         .collect::<Vec<_>>();
     assert_eq!(
         source.len(),
-        20,
-        "35 feature-gated roots minus 15 source predicates implied by Cargo required-features"
+        21,
+        "source feature predicates not implied by Cargo required-features"
     );
     for (package, target, label) in [
+        (
+            "acacia-play-child",
+            "integration-test:test:project_play",
+            "source=+play-backend",
+        ),
         (
             "acacia-tilemap",
             "integration-test:test:headless_asset_server",

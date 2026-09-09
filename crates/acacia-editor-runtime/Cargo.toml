@@ -201,6 +201,15 @@ editor-package-acacia-animation2d = [
     "dep:acacia-animation2d",
     "acacia-runtime/acacia-animation2d",
 ]
+# In-process native (Rust) play: loading a project's plugin dylibs into the
+# editor's own play session and wiring the Rust scripts they carry. Off by
+# default, because it is the only thing that puts the script ABI - and with it
+# `acacia-script-rs` - in the editor's dependency closure, and the editor no
+# longer runs project scripts in its own process: play mode belongs to the play
+# child, which links the plugin into its own image. The editor still lists a
+# project's Rust scripts, from the JSON manifests each plugin published, which
+# is what `native_refresh` reads and needs none of this.
+native-play = ["dep:acacia-script-rs", "acacia-runtime/scripting-rs"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
@@ -234,21 +243,23 @@ acacia-post = { path = "../acacia-post", optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
-# Editor play drives both scripting hosts: `scripting` is the C# managed host the
-# backend calls unconditionally (`managed_play_is_loaded`, `setup_managed_play`,
-# ...), and `scripting-rs` adds the native Rust-script host so play mode loads
-# native plugins + their Rust scripts (parity with the C# path). Both are named
-# explicitly - rather than relying on another workspace member unifying the
-# default-on `scripting` in - so `cargo test -p acacia-editor-runtime` builds the
-# crate standalone. The standalone runtime's own default feature set is unchanged.
+# `scripting` is the C# managed host the backend calls unconditionally
+# (`managed_play_is_loaded`, `setup_managed_play`, ...). It is named explicitly -
+# rather than relying on another workspace member unifying the default-on
+# `scripting` in - so `cargo test -p acacia-editor-runtime` builds the crate
+# standalone. The standalone runtime's own default feature set is unchanged.
+# The native Rust-script host (`scripting-rs`) arrives only with `native-play`.
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = [
     "hot-reload",
     "input-maps",
     "parallel",
     "scripting",
-    "scripting-rs",
 ] }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"] }
+# The script ABI, for the in-process native play path alone; see `native-play`.
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"], optional = true }
+# The published script manifest, which the editor reads to list a project's Rust
+# scripts. Document only: it carries no engine dependency at all.
+acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-script-cs = { path = "../acacia-script-cs" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }

@@ -3,9 +3,9 @@ route_group! {
     pub static ROUTES;
     PACKAGES_ENGINE_PACKAGES_GET_PACKAGES => PackagesEnginePackagesGetPackages {
         api: "Acacia.Editor.Packages.EnginePackages.GetPackages",
-        kind: Query,
+        kind: CommandValue,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Packages(PackagesRoute::PackagesEnginePackagesGetPackages)),
-        description: "Return the engine package catalog and the open project's requested/resolved package state.",
+        description: "Recover interrupted package refreshes, then return the engine package catalog and the open project's requested/resolved package state.",
         arguments: [
         ],
         result: "object { requested: list<string>, enabled: list<string>, packages: list<EnginePackage> }",

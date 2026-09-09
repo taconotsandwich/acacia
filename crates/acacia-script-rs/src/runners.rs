@@ -73,10 +73,10 @@ use alloc::vec::Vec;
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::script_commands;
 
-use crate::abi::CallbackThunk;
-use crate::invoke::{invoke_callback, DeferredScope, FrameTiming};
+use crate::invoke::{invoke_callback, FrameTiming};
 use crate::lifecycle::{states_mut, NativeScriptStates};
 use crate::mask::Callback;
+use crate::registry::records::CallbackThunk;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
 
 /// The outcome of one stage-runner pass, for tests and diagnostics.
@@ -116,10 +116,9 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
 
     // One deferred window for the whole pass: structural commands the callbacks
     // issue are buffered and applied at the flush after it closes.
-    let world_ptr = world as *mut World;
-    let owns_deferred_scope = !script_commands::is_deferred_for(world_ptr);
-    // SAFETY: `world` remains live and exclusive through this runner pass.
-    let scope = unsafe { DeferredScope::enter_raw(world_ptr) };
+    let owns_deferred_scope = !script_commands::is_deferred_for(world as *mut World);
+    // The scope owns `world` for the pass; every use below reborrows it back.
+    let mut scope = script_commands::DeferredWorldScope::enter(world);
 
     // Sub-pass 0 - enable/disable transitions, for every instance whose effective
     // gate diverged from the bit its last transition recorded (type-major,
@@ -133,7 +132,7 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
             };
             if let Some(thunk) = thunk {
                 if invoke_callback(
-                    world,
+                    scope.world(),
                     &seams,
                     entity,
                     tp.cid,
@@ -147,7 +146,7 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
                     report.panicked += 1;
                 }
             }
-            states_mut(world).set_lifecycle_active(entity, tp.cid, now_effective);
+            states_mut(scope.world()).set_lifecycle_active(entity, tp.cid, now_effective);
         }
     }
 
@@ -160,11 +159,11 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
     for tp in &plan {
         if let Some(start) = tp.start_thunk {
             for &entity in &tp.unstarted {
-                if !is_enabled_now(world, entity, tp.cid) {
+                if !is_enabled_now(scope.world(), entity, tp.cid) {
                     continue;
                 }
                 if invoke_callback(
-                    world,
+                    scope.world(),
                     &seams,
                     entity,
                     tp.cid,
@@ -177,7 +176,7 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
                 } else {
                     report.panicked += 1;
                 }
-                states_mut(world).mark_started(entity, tp.cid);
+                states_mut(scope.world()).mark_started(entity, tp.cid);
             }
         }
     }
@@ -189,7 +188,7 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
     // instance disabled earlier in this pass is left unstarted, so it takes its
     // `Start` when it comes back.
     {
-        let states = states_mut(world);
+        let states = states_mut(scope.world());
         for tp in &plan {
             for &entity in &tp.active {
                 if states.is_enabled(entity, tp.cid) {
@@ -204,11 +203,11 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
     for tp in &plan {
         if let Some(update) = tp.update_thunk {
             for &entity in &tp.active {
-                if !is_enabled_now(world, entity, tp.cid) {
+                if !is_enabled_now(scope.world(), entity, tp.cid) {
                     continue;
                 }
                 if invoke_callback(
-                    world,
+                    scope.world(),
                     &seams,
                     entity,
                     tp.cid,
@@ -265,14 +264,13 @@ fn run_tick_stage(
     let plan = collect_tick_plan(world, registry, cb);
     report.columns_scanned = plan.len();
 
-    let world_ptr = world as *mut World;
-    let owns_deferred_scope = !script_commands::is_deferred_for(world_ptr);
-    // SAFETY: `world` remains live and exclusive through this runner pass.
-    let scope = unsafe { DeferredScope::enter_raw(world_ptr) };
+    let owns_deferred_scope = !script_commands::is_deferred_for(world as *mut World);
+    // The scope owns `world` for the pass; every use below reborrows it back.
+    let mut scope = script_commands::DeferredWorldScope::enter(world);
     for tp in &plan {
         for &entity in &tp.entities {
             if invoke_callback(
-                world,
+                scope.world(),
                 &seams,
                 entity,
                 tp.cid,
@@ -423,7 +421,11 @@ fn collect_tick_plan<'a>(
 /// `OnDisable` transition).
 fn column_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
     let mut entities = Vec::new();
-    world.for_each_component_bytes(cid, |entity, _| entities.push(entity));
+    for table in world.archetypes().tables_iter() {
+        if table.has_component(cid) {
+            entities.extend_from_slice(table.entities());
+        }
+    }
     entities.sort_by_key(|e| e.index());
     entities
 }

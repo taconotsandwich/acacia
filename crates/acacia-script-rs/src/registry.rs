@@ -8,12 +8,12 @@
 //! [`crate::storage::register_script_components`] registers for each type; that
 //! function also fills in each entry's [`ScriptTypeEntry::component_type_id`].
 //!
-//! [`NativeScriptRegistry::register_manifest`] consumes a [`ScriptManifest`]
-//! read across the plugin ABI, validates every record, and either registers all
-//! of them or none (validation is all-or-nothing, so a bad manifest leaves the
+//! [`NativeScriptRegistry::register_records`] consumes a borrowed run of
+//! [`crate::registry::records::ScriptRecord`]s, validates every one, and either registers all
+//! of them or none (validation is all-or-nothing, so a bad record leaves the
 //! registry untouched). Validation failures are *hard* errors with full context:
 //!
-//! - The callback mask must agree with the null-ness of every thunk slot
+//! - The callback mask must agree with every thunk slot
 //!   ([`RegistryError::MaskThunkMismatch`], checked both directions).
 //! - The name must parse as a valid `<crate>::<TypeIdent>`
 //!   ([`RegistryError::InvalidName`]).
@@ -24,8 +24,12 @@
 //!   seam the boot wiring fills with the managed store's names; a
 //!   collision names both claimants and both languages
 //!   ([`RegistryError::ForeignCollision`]).
+//!
+//! A binary that links its plugin in reaches the same table through
+//! `NativeScriptRegistry::register_linked`, which walks the `#[script]`
+//! derive's own record slice and stages it through the same core, so both
+//! entry points validate identically; see `registry::linked`.
 
-use alloc::borrow::ToOwned;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -38,38 +42,40 @@ use acacia_scripting_core::{
     CallbackMask, ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptTypeId,
 };
 
-use crate::abi::{
-    CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk, FieldKind,
-    ScriptManifest, SCRIPT_ABI_REVISION,
-};
 use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
 use crate::mask::Callback;
+use crate::registry::records::{
+    CallbackThunk, ConstructThunk, DeserializeThunk, FieldKind, RegisterColumnFn, ScriptRecord,
+};
 
 mod data_registry;
 mod error;
+mod linked;
 mod manifest;
+pub mod records;
 
-pub use data_registry::{register_native_manifest, DataTypeEntry, NativeDataRegistry};
+pub use data_registry::{register_native_records, DataTypeEntry, NativeDataRegistry};
 pub use error::RegistryError;
-use manifest::{build_entry, callback_index};
+#[cfg(feature = "plugin")]
+pub use linked::register_linked_native;
+use manifest::callback_index;
 
 /// One authored `#[field]`'s host-side metadata: the safe mirror of a
-/// [`crate::abi::FieldMeta`]. The editor's native behaviour manifest is built
+/// [`crate::registry::records::FieldMeta`]. The editor's native behaviour manifest is built
 /// from these so each carries the field's authored key and its validated
 /// [`FieldKind`].
 #[derive(Clone, PartialEq, Debug)]
 pub struct ScriptFieldInfo {
     /// The field's authored key (the struct member name).
     pub name: String,
-    /// The field's editor kind, recovered and validated via
-    /// [`FieldKind::from_u32`]. For a list field this is the *element* kind.
+    /// The field's editor kind. For a list field this is the *element* kind.
     pub kind: FieldKind,
     /// The validated catalog type targeted by an asset reference. Present
     /// exactly when [`Self::kind`] is [`FieldKind::AssetRef`].
     pub asset_type: Option<String>,
     /// Whether the field holds a `Vec` of [`Self::kind`] rather than a single
-    /// value (the [`FIELD_FLAG_LIST`](crate::abi::FIELD_FLAG_LIST) flag).
+    /// value.
     pub list: bool,
     /// The field's `Default`-rendered authored value, decoded from the record's
     /// defaults blob and validated against [`Self::kind`] at registration.
@@ -80,7 +86,7 @@ pub struct ScriptFieldInfo {
 }
 
 /// A registered script's layout claim on one declared access name: the
-/// host-side mirror of a [`crate::abi::LayoutClaim`], validated at
+/// host-side mirror of a [`crate::registry::records::LayoutClaim`], validated at
 /// registration (known axis, name present in that axis's access list, no
 /// duplicates). Access resolution compares each claim against the host's own
 /// layout for the resolved type and rejects the script on mismatch, turning a
@@ -179,7 +185,7 @@ impl ForeignClaims for ForeignClaimTable {
 }
 
 /// A registered Rust script type: the safe host-side mirror of one
-/// [`crate::abi::ScriptRecord`]. Holds no per-instance state.
+/// [`crate::registry::records::ScriptRecord`]. Holds no per-instance state.
 pub struct ScriptTypeEntry {
     name: ScriptName,
     type_id: ScriptTypeId,
@@ -188,8 +194,7 @@ pub struct ScriptTypeEntry {
     size: usize,
     align: usize,
     construct: ConstructThunk,
-    drop_in_place: DropThunk,
-    clone: CloneThunk,
+    register_column: RegisterColumnFn,
     deserialize: DeserializeThunk,
     callbacks: [Option<CallbackThunk>; 11],
     component_reads: Vec<String>,
@@ -242,14 +247,8 @@ impl ScriptTypeEntry {
         self.construct
     }
 
-    /// The in-place drop thunk.
-    pub fn drop_in_place(&self) -> DropThunk {
-        self.drop_in_place
-    }
-
-    /// The deep-clone thunk (prototype instantiation).
-    pub fn clone_thunk(&self) -> CloneThunk {
-        self.clone
+    pub fn register_column(&self) -> RegisterColumnFn {
+        self.register_column
     }
 
     /// The authored-field deserialize thunk.
@@ -429,111 +428,23 @@ impl NativeScriptRegistry {
         Ok(references)
     }
 
-    /// Register every script declared in `manifest`.
+    /// Register every script in `records`.
     ///
     /// `foreign` is the optional cross-language collision seam (boot wiring passes
     /// the managed store's claimed names). Validation is all-or-nothing: on any
     /// error the registry is left exactly as it was.
     ///
-    /// # Safety
-    ///
-    /// `manifest` must use the current ABI revision for the duration of the
-    /// call: `records` points to `record_count` initialized
-    /// [`crate::abi::ScriptRecord`]s;
-    /// each `name_ptr`/access-name/layout-claim-name pointer references `len`
-    /// valid UTF-8 bytes that outlive the call; each field pointer covers its
-    /// declared count, and every field-name and non-null asset-type span
-    /// references its stated number of readable bytes; each record's
-    /// `field_defaults` span references `field_defaults_len` readable bytes and
-    /// its `layout_claims` pointer `layout_claim_count` initialized
-    /// [`crate::abi::LayoutClaim`]s, both outliving the call; and the recorded
-    /// thunks are the real ABI thunks. Every record's concrete script
-    /// representation must be `Send + Sync + 'static`, and its recorded size,
-    /// alignment, drop thunk, and clone thunk must describe that representation
-    /// exactly. This function retains the thunk pointers: their code must remain
-    /// loaded and callable for the lifetime of this registry, every ECS storage
-    /// column registered from it, and every runner, schedule node, or other
-    /// object derived from those pointers.
-    pub unsafe fn register_manifest(
+    /// Validation and staging are the shared core's: every record is checked and
+    /// owned before anything is committed, so a failure anywhere leaves the
+    /// registry untouched.
+    pub fn register_records(
         &mut self,
-        manifest: &ScriptManifest,
+        records: &[ScriptRecord],
         foreign: Option<&dyn ForeignClaims>,
     ) -> Result<(), RegistryError> {
-        // SAFETY: the caller provides the complete script-section contract above.
-        let staged = unsafe { self.stage_manifest(manifest, foreign) }?;
+        let staged = self.stage_records(records, foreign)?;
         self.by_id.extend(staged);
         Ok(())
-    }
-
-    /// Validate and own a manifest's script section without mutating the registry.
-    ///
-    /// # Safety
-    ///
-    /// The caller must uphold [`Self::register_manifest`]'s safety contract.
-    pub(super) unsafe fn stage_manifest(
-        &self,
-        manifest: &ScriptManifest,
-        foreign: Option<&dyn ForeignClaims>,
-    ) -> Result<HashMap<ScriptTypeId, ScriptTypeEntry>, RegistryError> {
-        if manifest.abi_revision != SCRIPT_ABI_REVISION {
-            return Err(RegistryError::AbiRevisionMismatch {
-                expected: SCRIPT_ABI_REVISION,
-                found: manifest.abi_revision,
-            });
-        }
-        if manifest.record_count == 0 {
-            return Ok(HashMap::new());
-        }
-        if manifest.records.is_null() {
-            return Err(RegistryError::MalformedManifest {
-                reason: "record_count > 0 but records pointer is null".to_owned(),
-            });
-        }
-
-        // SAFETY: the caller guarantees `records` points to `record_count`
-        // initialized ScriptRecords living for the call.
-        let records =
-            unsafe { core::slice::from_raw_parts(manifest.records, manifest.record_count) };
-
-        // Validate and stage every record before mutating `self`, so a failure
-        // anywhere leaves the registry untouched (all-or-nothing).
-        let mut staged: HashMap<ScriptTypeId, ScriptTypeEntry> = HashMap::new();
-        for record in records {
-            // SAFETY: `record` is a valid ScriptRecord whose name/access
-            // pointers are valid per the caller's contract.
-            let entry = unsafe { build_entry(record) }?;
-            let id = entry.type_id;
-
-            // Rust-vs-Rust duplicate: check both the live table and this batch.
-            let existing = self
-                .by_id
-                .get(&id)
-                .or_else(|| staged.get(&id))
-                .map(|e| e.name.as_str().to_owned());
-            if let Some(first) = existing {
-                return Err(RegistryError::DuplicateScript {
-                    id,
-                    first,
-                    second: entry.name.as_str().to_owned(),
-                });
-            }
-
-            // Rust-vs-foreign (e.g. C#) collision via the seam.
-            if let Some(foreign) = foreign {
-                if let Some(claim) = foreign.claimant(id) {
-                    return Err(RegistryError::ForeignCollision {
-                        id,
-                        rust_name: entry.name.as_str().to_owned(),
-                        foreign_name: claim.name,
-                        foreign_language: claim.language,
-                    });
-                }
-            }
-
-            staged.insert(id, entry);
-        }
-
-        Ok(staged)
     }
 
     /// Assign the host-issued [`ComponentTypeId`] for a registered script. Called
@@ -575,3 +486,7 @@ impl NativeScriptRegistry {
 #[cfg(test)]
 #[path = "tests/registry/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/registry/type_id_golden.rs"]
+mod type_id_golden;

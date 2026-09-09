@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, LoadContext};
-use acacia_ui_controls::{TextComposition, TextFieldOp, TextFieldPolicy, TextFieldState};
 use acacia_ui_layout::DirtyFlags;
+use acacia_ui_text::{TextComposition, TextFieldOp, TextFieldPolicy, TextFieldState};
 
 use super::{address, invalid, model::*, UiSnapshotError};
 use crate::mounted::project::ProjectionGeometry;
@@ -388,7 +388,7 @@ fn restore_fields(state: &mut MountedUiInstance, fields: &[Field]) -> Result<(),
         };
         let mut restored = TextFieldState::default();
         for (offset, extend) in [(field.anchor, false), (field.caret, true)] {
-            if acacia_ui_controls::clamp_grapheme_boundary(&value, offset) != offset {
+            if acacia_ui_text::clamp_grapheme_boundary(&value, offset) != offset {
                 return Err(invalid("field selection is not a text boundary"));
             }
             restored.apply(

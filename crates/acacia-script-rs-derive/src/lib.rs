@@ -1,5 +1,4 @@
-//! Author-facing macros for Rust plugins: `#[script]`, `#[data]`, and
-//! `export_scripts!()`.
+//! Author-facing macros for Rust plugins: `#[script]` and `#[data]`.
 //!
 //! This is the surface game code actually touches. It emits *no* runtime types
 //! of its own - every path it generates funnels through
@@ -35,18 +34,10 @@
 //! `Resource` and `Asset`; `Asset::TYPE_NAME` is the catalog id
 //! `<crate>.<ascii-lowercased TypeIdent>`. It does not implement `Component` or
 //! emit script access, scheduling, callback, or dispatch machinery.
-//!
-//! # `export_scripts!()`
-//!
-//! Invoked once in the plugin crate root. Emits the `_acacia_scripts` ABI
-//! symbol, whose body walks the script and data distributed slices and returns
-//! a pointer to the plugin's `'static`
-//! [`ScriptManifest`](acacia_script_rs::abi::ScriptManifest).
 
 extern crate proc_macro;
 
 use proc_macro::TokenStream;
-use syn::parse_macro_input;
 
 mod emit;
 mod parse;
@@ -76,13 +67,4 @@ pub fn data(attr: TokenStream, item: TokenStream) -> TokenStream {
         Ok(input) => emit::data(&input).into(),
         Err(err) => err.to_compile_error().into(),
     }
-}
-
-/// Emit the plugin's `_acacia_scripts` manifest symbol. Invoke once, with no
-/// arguments, in the plugin crate root.
-#[proc_macro]
-pub fn export_scripts(input: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(input as syn::parse::Nothing);
-    let _ = input;
-    emit::export_scripts().into()
 }

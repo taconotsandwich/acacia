@@ -58,12 +58,10 @@ fn canvas(app: &mut App, target_window: WindowId) -> Entity {
 }
 
 #[test]
-fn a_packaged_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
-    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
-    let dylib = build_fixture("script-ui-plugin");
-    let mut app = App::new();
-    assert_eq!(app.load_dylib_plugin(&dylib).unwrap(), LIB);
-    reset_counters(&app, LIB, RESET);
+fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
+    let _fixture_guard = super::super::fixtures::lock_fixtures();
+    let mut app = super::super::fixture_app();
+    script_fixture::script_ui_plugin_reset();
     UiPlugin.build(&mut app);
     let primary = WindowState {
         width: 320,
@@ -95,15 +93,15 @@ fn a_packaged_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
             .len(),
         2
     );
-    wire_native_rust_scripts(&mut app, &[]).unwrap();
+    wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
-    author_on_new(&mut app, "script_ui_plugin::MountedDriver");
+    author_on_new(&mut app, "acacia_runtime::MountedDriver");
     run_native_boot_attach(&mut app).unwrap();
     for _ in 0..7 {
         app.update();
     }
-    assert_eq!(read_u32(&app, LIB, b"script_ui_plugin_mounted_stage\0"), 6);
-    let instance = read_u64(&app, b"script_ui_plugin_mounted_instance\0");
+    assert_eq!(script_fixture::script_ui_plugin_mounted_stage(), 6);
+    let instance = script_fixture::script_ui_plugin_mounted_instance();
     {
         let store = app.world.resource::<UiDocumentStore>();
         for entity in canvases {

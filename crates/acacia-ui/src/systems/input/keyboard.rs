@@ -1,6 +1,7 @@
 use super::{frame::KeyboardFrame, ClipboardIntent};
 use acacia_ui_api::{UiActionModifiers, UiFocusDirection};
-use acacia_ui_controls::{HistoryStep, StepOp, TextEditKeys};
+use acacia_ui_controls::StepOp;
+use acacia_ui_text::{HistoryStep, TextEditKeys};
 use acacia_window::{WindowId, WindowInputFrame, WindowInputFrames};
 
 /// The keys a chord names as modifiers rather than as the key itself.

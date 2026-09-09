@@ -1,17 +1,3 @@
-//! The UI presentation surface, driven from inside a real plugin dylib.
-//!
-//! This is the packaged conformance run the surface is specified against: the
-//! `script-ui-plugin` fixture is its own cargo graph, so every name it declares
-//! - a resource read, a resource write and an event read - is a different
-//! `TypeId` there from the one the host mints, and reaches the host's real state
-//! only through the name-keyed seam. In-process tests share one graph with the
-//! host and pass either way; this is the test that can catch a regression there.
-//!
-//! The frame is assembled by hand rather than by mounting the whole UI plugin,
-//! because what is under test is the script seam and the pass order around it,
-//! not the renderer: the publish pass runs in `EarlyUpdate` and the apply and
-//! snapshot passes in `LateUpdate`, exactly where `UiPlugin` puts them.
-
 use acacia_app::App;
 use acacia_ecs::{Entity, Phase};
 use acacia_scripting_core::PendingScriptFields;
@@ -25,13 +11,12 @@ use acacia_ui::{
     UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
 };
 
-use super::{build_fixture, read_counter, read_u32, reset_counters};
+#[path = "fixtures/ui/mod.rs"]
+mod script_fixture;
 use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 
-const LIB: &str = "script_ui_plugin";
-const RESET: &[u8] = b"script_ui_plugin_reset\0";
-const READER: &str = "script_ui_plugin::Reader";
-const DRIVER: &str = "script_ui_plugin::Driver";
+const READER: &str = "acacia_runtime::Reader";
+const DRIVER: &str = "acacia_runtime::Driver";
 
 #[path = "ui_plugin/mounted.rs"]
 mod mounted;
@@ -41,19 +26,6 @@ mod quit;
 /// A window number no default path produces, so reading it back proves the
 /// action crossed intact rather than arriving zeroed.
 const WINDOW: u64 = 27;
-
-/// Read one of the fixture's `u64`-returning exported observations.
-fn read_u64(app: &App, symbol: &[u8]) -> u64 {
-    let registry = app
-        .world
-        .get_resource::<acacia_app::app::DylibRegistry>()
-        .expect("DylibRegistry is present after a plugin load");
-    // SAFETY: the fixture exports this observation as `extern "C" fn() -> u64`.
-    let getter = unsafe { registry.symbol_value::<extern "C" fn() -> u64>(LIB, symbol) }
-        .expect("symbol lookup should not error")
-        .expect("symbol should be present");
-    getter()
-}
 
 /// Author `script` on a fresh entity, exactly as a node loader stages one.
 fn author_on_new(app: &mut App, script: &str) {
@@ -112,27 +84,14 @@ fn push_click(app: &mut App) {
     assert!(pushed, "the stream accepts a well-formed action");
 }
 
-/// A script packaged in a plugin dylib reads the actions and the committed
-/// snapshot, and writes commands that come back to it as results.
-///
-/// Wiring is half the assertion: `Reader` and `Driver` declare three UI names,
-/// so `wire_native_rust_scripts` only succeeds if all three resolve against the
-/// host's registries *and* the layouts the fixture baked into its manifest match
-/// the host's own. The frames after it are the other half - the state the
-/// scripts actually reached.
 #[test]
-fn a_packaged_script_drives_the_presentation_surface() {
-    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
-    let dylib = build_fixture("script-ui-plugin");
-    let mut app = App::new();
-    let name = app
-        .load_dylib_plugin(&dylib)
-        .expect("the presentation script plugin should load through the native vehicle");
-    assert_eq!(name, LIB);
-    reset_counters(&app, LIB, RESET);
+fn a_linked_script_drives_the_presentation_surface() {
+    let _fixture_guard = super::fixtures::lock_fixtures();
+    let mut app = super::fixture_app();
+    script_fixture::script_ui_plugin_reset();
 
     install_presentation_surface(&mut app);
-    wire_native_rust_scripts(&mut app, &[])
+    wire_native_rust_scripts(&mut app)
         .expect("the plugin's UI names must resolve against the host's registries");
 
     PendingScriptFields::register(&mut app.world);
@@ -145,12 +104,12 @@ fn a_packaged_script_drives_the_presentation_surface() {
 
     // Both scripts ticked, or every assertion below is vacuous.
     assert_eq!(
-        read_counter(&app, LIB, b"script_ui_plugin_reader_updates\0"),
+        script_fixture::script_ui_plugin_reader_updates(),
         1,
         "the snapshot-reading script must have ticked"
     );
     assert_eq!(
-        read_counter(&app, LIB, b"script_ui_plugin_driver_updates\0"),
+        script_fixture::script_ui_plugin_driver_updates(),
         1,
         "the command-writing script must have ticked"
     );
@@ -158,41 +117,40 @@ fn a_packaged_script_drives_the_presentation_surface() {
     // The action the host pushed reached the script in the frame that produced
     // it, payload intact.
     assert_eq!(
-        read_counter(&app, LIB, b"script_ui_plugin_action_count\0"),
+        script_fixture::script_ui_plugin_action_count(),
         1,
-        "the script polled the action stream and saw nothing: the plugin's TypeId \
-         for UiActionEvent is not the host's, so the read must go through the name seam"
+        "the linked script must read the action published by the host"
     );
     assert_eq!(
-        read_u32(&app, LIB, b"script_ui_plugin_action_kind\0"),
+        script_fixture::script_ui_plugin_action_kind(),
         UiActionKind::Click.to_u32(),
         "the script read an action, but not the one the host pushed"
     );
     assert_eq!(
-        read_u64(&app, b"script_ui_plugin_action_window\0"),
+        script_fixture::script_ui_plugin_action_window(),
         WINDOW,
         "the action's payload must survive the crossing intact"
     );
 
     // The write half: the queue the host owns holds what the plugin put there.
     assert_eq!(
-        read_counter(&app, LIB, b"script_ui_plugin_queued\0"),
+        script_fixture::script_ui_plugin_queued(),
         1,
         "the script wrote into its own copy of the queue rather than the host's"
     );
     assert_eq!(
-        read_counter(&app, LIB, b"script_ui_plugin_declared\0"),
+        script_fixture::script_ui_plugin_declared(),
         1,
         "the declared-access set the script wrote is the host's"
     );
-    let command = read_u64(&app, b"script_ui_plugin_first_command\0");
+    let command = script_fixture::script_ui_plugin_first_command();
     assert_ne!(command, 0, "a queued command is handed a real identity");
 
     // Nothing has published a snapshot before this frame's late passes, so the
     // reader saw an empty one - which is what makes the next frame's read proof
     // of a round trip rather than of a resource that was always full.
     assert_eq!(
-        read_counter(&app, LIB, b"script_ui_plugin_snapshot_results\0"),
+        script_fixture::script_ui_plugin_snapshot_results(),
         0,
         "the first frame's reader runs before that frame's snapshot is published"
     );
@@ -209,22 +167,22 @@ fn a_packaged_script_drives_the_presentation_surface() {
     // snapshot the script reads on the next frame. Nothing mounts the element it
     // addressed, so the answer is a refusal - a full round trip either way.
     assert_eq!(
-        read_counter(&app, LIB, b"script_ui_plugin_snapshot_results\0"),
+        script_fixture::script_ui_plugin_snapshot_results(),
         1,
         "the frame's command result must reach the script through the snapshot"
     );
     assert_eq!(
-        read_u64(&app, b"script_ui_plugin_result_command\0"),
+        script_fixture::script_ui_plugin_result_command(),
         command,
         "the result must answer the command the script was handed"
     );
     assert_eq!(
-        read_u32(&app, LIB, b"script_ui_plugin_result_error\0"),
+        script_fixture::script_ui_plugin_result_error(),
         UiCommandError::UnknownElement.to_u32(),
         "nothing mounts the addressed element, so the command is refused as unknown"
     );
     assert_eq!(
-        read_u64(&app, b"script_ui_plugin_snapshot_frame\0"),
+        script_fixture::script_ui_plugin_snapshot_frame(),
         frame,
         "the snapshot the script read must be stamped with the frame that published it"
     );
@@ -232,16 +190,10 @@ fn a_packaged_script_drives_the_presentation_surface() {
     // The action was published once. A second frame republishes nothing, and the
     // driver's guard leaves the queue alone, so neither half replays.
     assert_eq!(
-        read_counter(&app, LIB, b"script_ui_plugin_action_count\0"),
+        script_fixture::script_ui_plugin_action_count(),
         0,
         "an action is published to a cursor once, not on every frame after it"
     );
-    assert_eq!(
-        read_counter(&app, LIB, b"script_ui_plugin_reader_updates\0"),
-        2
-    );
-    assert_eq!(
-        read_counter(&app, LIB, b"script_ui_plugin_driver_updates\0"),
-        2
-    );
+    assert_eq!(script_fixture::script_ui_plugin_reader_updates(), 2);
+    assert_eq!(script_fixture::script_ui_plugin_driver_updates(), 2);
 }

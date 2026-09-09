@@ -1,0 +1,247 @@
+//! Select the project's linked Play executable when its session starts.
+//! Each entry starts a fresh process; stopping or replacing it drops and reaps
+//! the old child through the IPC backend. Viewport settings can arrive before
+//! the project is known and are applied when the child is selected.
+
+use std::path::{Path, PathBuf};
+
+use acacia_node::{NodeData, NodeFile};
+
+use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
+use crate::{
+    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend, PlayStepResult,
+    PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+};
+
+/// The play child's file name, without the platform's executable suffix.
+const CHILD_FILE_NAME: &str = "acacia-play-child";
+
+/// A lazily selected child belonging to the project being played.
+#[derive(Debug, Default)]
+pub struct PlayChild {
+    child: Option<IpcPlayBackend>,
+    viewport: Option<(u32, u32)>,
+    project_root: Option<PathBuf>,
+}
+
+impl PlayChild {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn proxy(&self) -> Result<&IpcPlayBackend, PlayError> {
+        self.child.as_ref().ok_or(PlayError::NotActive)
+    }
+
+    fn proxy_mut(&mut self) -> Result<&mut IpcPlayBackend, PlayError> {
+        self.child.as_mut().ok_or(PlayError::NotActive)
+    }
+
+    fn start_project(&mut self, project_root: &Path) -> Result<(), PlayError> {
+        if let Err(error) = self.exit() {
+            tracing::warn!("previous Play session ended with an error: {error}");
+        }
+        let executable = project_executable(project_root)?;
+        let mut child = IpcPlayBackend::spawn(&executable)?;
+        if let Some((width, height)) = self.viewport {
+            child.set_viewport_size(width, height)?;
+        }
+        self.child = Some(child);
+        self.project_root = Some(
+            project_root
+                .canonicalize()
+                .map_err(|error| PlayError::backend(error.to_string()))?,
+        );
+        Ok(())
+    }
+}
+
+impl PlayModeBackend for PlayChild {
+    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
+        self.viewport = Some((width, height));
+        if let Some(child) = &mut self.child {
+            child.set_viewport_size(width, height)?;
+        }
+        Ok(())
+    }
+
+    fn enter(
+        &mut self,
+        world: &NodeFile,
+        project_root: &Path,
+    ) -> Result<PlayStepResult, PlayError> {
+        self.start_project(project_root)?;
+        let result = self.proxy_mut()?.enter(world, project_root);
+        if result.is_err() {
+            self.child.take();
+            self.project_root = None;
+        }
+        result
+    }
+
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        self.proxy_mut()?.step(frames)
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        self.project_root = None;
+        match self.child.take() {
+            Some(mut child) => child.exit(),
+            None => Ok(()),
+        }
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        self.proxy()?.snapshot()
+    }
+
+    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+        self.proxy()?.ui_canvas_snapshots()
+    }
+
+    fn input_state(&self) -> Result<PlayInputState, PlayError> {
+        self.proxy()?.input_state()
+    }
+
+    fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {
+        self.proxy_mut()?.send_command(script, field, value)
+    }
+
+    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
+        self.proxy_mut()?.send_input(keys)
+    }
+
+    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
+        self.proxy_mut()?.send_text(text)
+    }
+
+    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
+        self.proxy_mut()?.send_pointer(x, y, buttons)
+    }
+
+    fn render_frame(
+        &mut self,
+        world: &NodeFile,
+        project_root: &Path,
+        width: u32,
+        height: u32,
+        output: &Path,
+    ) -> Result<RenderedFrame, PlayError> {
+        let canonical = project_root
+            .canonicalize()
+            .map_err(|error| PlayError::backend(error.to_string()))?;
+        if self.project_root.as_ref() != Some(&canonical) {
+            self.start_project(project_root)?;
+        }
+        self.proxy_mut()?
+            .render_frame(world, project_root, width, height, output)
+    }
+
+    fn bake_navmesh(
+        &mut self,
+        vertices: &[f32],
+        indices: &[u32],
+        params: &NavBakeParams,
+    ) -> Result<NavBakeReport, PlayError> {
+        if self.child.is_none() {
+            self.child = Some(spawn_child()?);
+        }
+        self.proxy_mut()?.bake_navmesh(vertices, indices, params)
+    }
+
+    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
+        self.proxy_mut()?.apply_node(node)
+    }
+
+    fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
+        if project_has_rust_scripts(project_root)? {
+            let world = self.proxy()?.snapshot()?;
+            self.enter(&world, project_root)?;
+            Ok(ScriptReloadResult {
+                mode: crate::ScriptReloadMode::Full,
+                message: "Restarted Play with the project's compiled Rust scripts".to_owned(),
+            })
+        } else {
+            self.proxy_mut()?.reload_scripts(project_root)
+        }
+    }
+
+    fn is_active(&self) -> bool {
+        // Installing a backend asks this first, so an editor with no child has to
+        // be able to answer it: refusing here would refuse to install the very
+        // backend that carries the reason there is no child.
+        self.child.as_ref().is_some_and(|child| child.is_active())
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        self.child
+            .as_ref()
+            .is_some_and(|child| child.scripts_loaded())
+    }
+}
+
+/// Spawn the child this editor is to speak to.
+///
+/// A named child wins: a developer running out of a cargo target directory, and
+/// every harness that builds one, names it through `ACACIA_PLAY_CHILD_PATH`, and
+/// the play crate owns what a named path has to be. With nothing named, the
+/// child is the one beside the editor's own executable -- where a cargo dev
+/// build puts both binaries, and where an installed editor ships its child.
+fn spawn_child() -> Result<IpcPlayBackend, PlayError> {
+    if std::env::var_os(CHILD_PATH_VAR).is_some() {
+        return IpcPlayBackend::from_env();
+    }
+    IpcPlayBackend::spawn(&child_beside_editor()?)
+}
+
+/// The play child next to the running editor.
+///
+/// The absence is reported here rather than left to the spawn, because "no such
+/// file" from the operating system names neither the file that was wanted nor a
+/// way to get one.
+fn child_beside_editor() -> Result<PathBuf, PlayError> {
+    let editor = std::env::current_exe().map_err(|error| {
+        PlayError::backend(format!(
+            "the editor cannot name its own executable, so it cannot find a play child beside it: \
+             {error}"
+        ))
+    })?;
+    let directory = editor.parent().ok_or_else(|| {
+        PlayError::backend(format!(
+            "the editor executable {} is in no directory to look for a play child in",
+            editor.display()
+        ))
+    })?;
+    let child = directory.join(format!("{CHILD_FILE_NAME}{}", std::env::consts::EXE_SUFFIX));
+    if !child.is_file() {
+        return Err(PlayError::backend(format!(
+            "there is no play child at {}; build one with `cargo build -p acacia-play-child`, or \
+             name one with {CHILD_PATH_VAR}",
+            child.display()
+        )));
+    }
+    Ok(child)
+}
+
+fn project_has_rust_scripts(project_root: &Path) -> Result<bool, PlayError> {
+    let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
+        .map_err(|error| PlayError::backend(error.to_string()))?;
+    let plugins = acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest)
+        .map_err(|error| PlayError::backend(error.to_string()))?;
+    Ok(plugins.iter().any(|plugin| plugin.carries_rust_scripts))
+}
+
+fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {
+    if project_has_rust_scripts(project_root)? {
+        return acacia_project::native_plugins::play_image::ProjectPlayImage::load(project_root)
+            .map(|image| image.executable)
+            .map_err(|reason| PlayError::NativeScriptsNotBuilt {
+                project_root: project_root.to_path_buf(),
+                reason,
+            });
+    }
+    if let Some(path) = std::env::var_os(CHILD_PATH_VAR) {
+        return Ok(PathBuf::from(path));
+    }
+    child_beside_editor()
+}

@@ -25,13 +25,10 @@ impl EditorSession {
         )
     }
 
+    /// Delegates to the snapshot answer so the session surface and the
+    /// snapshot-handle surface cannot return different registries.
     pub(super) fn registered_inspector_editors_route(&self) -> EditorHostResponse {
-        EditorHostResponse::success(Some(EditorHostValue::List(
-            self.inspector_editors()
-                .into_iter()
-                .map(inspector_editor_descriptor_value)
-                .collect(),
-        )))
+        super::queries::registered_editors(&self.snapshot())
     }
 }
 

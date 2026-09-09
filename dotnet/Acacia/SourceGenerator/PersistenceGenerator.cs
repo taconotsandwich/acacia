@@ -186,6 +186,12 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("    internal static class PersistenceRegistration");
             sb.AppendLine("    {");
             sb.AppendLine("        [ModuleInitializer]");
+            sb.AppendLine("        internal static void Initialize()");
+            sb.AppendLine("        {");
+            sb.AppendLine("            if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)");
+            sb.AppendLine("                Register();");
+            sb.AppendLine("        }");
+            sb.AppendLine();
             sb.AppendLine("        internal static void Register()");
             sb.AppendLine("        {");
 

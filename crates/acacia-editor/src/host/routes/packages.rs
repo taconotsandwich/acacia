@@ -84,58 +84,7 @@ impl EditorSession {
             }
         };
 
-        let requested = packages
-            .requested()
-            .iter()
-            .cloned()
-            .map(EditorHostValue::String)
-            .collect::<Vec<_>>();
-        let enabled = packages
-            .enabled()
-            .iter()
-            .cloned()
-            .map(EditorHostValue::String)
-            .collect::<Vec<_>>();
-        let package_values = catalog()
-            .iter()
-            .filter(|package| package.domain != EnginePackageDomain::Editor)
-            .map(|package| {
-                object([
-                    ("id", package.id.to_string().into()),
-                    ("displayName", package.display_name.to_string().into()),
-                    ("description", package.description.to_string().into()),
-                    (
-                        "required",
-                        (package.kind == EnginePackageKind::Required).into(),
-                    ),
-                    (
-                        "requested",
-                        packages
-                            .requested()
-                            .iter()
-                            .any(|id| id == package.id)
-                            .into(),
-                    ),
-                    ("enabled", packages.contains(package.id).into()),
-                    (
-                        "requires",
-                        EditorHostValue::List(
-                            package
-                                .requires
-                                .iter()
-                                .map(|id| (*id).to_string().into())
-                                .collect(),
-                        ),
-                    ),
-                ])
-            })
-            .collect::<Vec<_>>();
-
-        EditorHostResponse::success(Some(object([
-            ("requested", EditorHostValue::List(requested)),
-            ("enabled", EditorHostValue::List(enabled)),
-            ("packages", EditorHostValue::List(package_values)),
-        ])))
+        EditorHostResponse::success(Some(engine_packages_value(&packages)))
     }
 
     fn set_engine_packages_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -349,4 +298,61 @@ impl EditorSession {
         }
         EditorHostResponse::success(Some(object(response)))
     }
+}
+
+fn engine_packages_value(
+    packages: &acacia_engine_packages::ResolvedEnginePackages,
+) -> EditorHostValue {
+    let requested = packages
+        .requested()
+        .iter()
+        .cloned()
+        .map(EditorHostValue::String)
+        .collect::<Vec<_>>();
+    let enabled = packages
+        .enabled()
+        .iter()
+        .cloned()
+        .map(EditorHostValue::String)
+        .collect::<Vec<_>>();
+    let package_values = catalog()
+        .iter()
+        .filter(|package| package.domain != EnginePackageDomain::Editor)
+        .map(|package| {
+            object([
+                ("id", package.id.to_string().into()),
+                ("displayName", package.display_name.to_string().into()),
+                ("description", package.description.to_string().into()),
+                (
+                    "required",
+                    (package.kind == EnginePackageKind::Required).into(),
+                ),
+                (
+                    "requested",
+                    packages
+                        .requested()
+                        .iter()
+                        .any(|id| id == package.id)
+                        .into(),
+                ),
+                ("enabled", packages.contains(package.id).into()),
+                (
+                    "requires",
+                    EditorHostValue::List(
+                        package
+                            .requires
+                            .iter()
+                            .map(|id| (*id).to_string().into())
+                            .collect(),
+                    ),
+                ),
+            ])
+        })
+        .collect::<Vec<_>>();
+
+    object([
+        ("requested", EditorHostValue::List(requested)),
+        ("enabled", EditorHostValue::List(enabled)),
+        ("packages", EditorHostValue::List(package_values)),
+    ])
 }

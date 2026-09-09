@@ -2,9 +2,9 @@
 //!
 //! It exports the ordinary plugin manifest (`_acacia_manifest`, via
 //! `export_lib!`) so the acacia-dylib loader accepts it as a native plugin, and
-//! the script payload symbol (`_acacia_scripts`, via `export_scripts!`) so the
-//! runtime's boot wiring probes it, registers the `Ticker` script, mints its ECS
-//! column, and drives its lifecycle. The exported counter getters let the host
+//! its `#[script]` types register into the linked-in record slices, which the
+//! runtime's boot wiring registers, minting the `Ticker` script's ECS column and
+//! driving its lifecycle. The exported counter getters let the host
 //! read - across the FFI boundary - how many times `Ticker::update` and
 //! `Ticker::on_destroy` fired, which is how the end-to-end test observes that the
 //! wired lifecycle systems and teardown observer actually reached this library.
@@ -30,9 +30,7 @@ use std::sync::Mutex;
 use acacia_core::{Asset, AssetRef, Resource};
 use acacia_dylib::export_lib;
 use acacia_input::{ControlId, InputResource};
-use acacia_script_rs::{
-    data, export_scripts, script, NodeRef, OnDestroy, ScriptCtx, TimeResource, Update,
-};
+use acacia_script_rs::{data, script, NodeRef, OnDestroy, ScriptCtx, TimeResource, Update};
 
 // The dylib's statics are process-global and shared across every load of this
 // file in the process; `script_plugin_reset` zeroes them so a test can start from
@@ -229,9 +227,6 @@ impl Update for InputCounter {
         }
     }
 }
-
-// Emit the `_acacia_scripts` script payload symbol for the host to probe.
-export_scripts!();
 
 /// Number of `Ticker::update` calls so far, readable across the FFI boundary.
 #[no_mangle]

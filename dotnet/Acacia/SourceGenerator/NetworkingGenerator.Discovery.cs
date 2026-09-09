@@ -380,7 +380,11 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("    internal static class NetworkRegistrationInitializer");
             sb.AppendLine("    {");
             sb.AppendLine("        [ModuleInitializer]");
-            sb.AppendLine("        internal static void Initialize() => NetworkRegistration.RegisterAll();");
+            sb.AppendLine("        internal static void Initialize()");
+            sb.AppendLine("        {");
+            sb.AppendLine("            if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)");
+            sb.AppendLine("                NetworkRegistration.RegisterAll();");
+            sb.AppendLine("        }");
             sb.AppendLine("    }");
 
             sb.AppendLine("}");

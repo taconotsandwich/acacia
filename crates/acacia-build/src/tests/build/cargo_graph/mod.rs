@@ -4,12 +4,6 @@ mod artifacts;
 
 type NodeSpec<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
 
-fn id(repr: &str) -> PackageId {
-    PackageId {
-        repr: repr.to_string(),
-    }
-}
-
 fn metadata(packages: &[(&str, &str)], nodes: &[NodeSpec<'_>]) -> Metadata {
     let packages = packages
         .iter()
@@ -91,77 +85,6 @@ fn assert_no_std_error(graph: &ReleaseGraph, target: TargetPlatform, finding: &s
     assert_eq!(
         error.to_string(),
         format!("generated no_std host graph contains forbidden std widening: {finding}")
-    );
-}
-
-#[test]
-fn direct_dependency_uses_resolved_package_identity_not_dependency_key() {
-    let graph = metadata(
-        &[("plugin", "gameplay"), ("scripts", "acacia-script-rs")],
-        &[("plugin", &[("scripts", "")], &[]), ("scripts", &[], &[])],
-    );
-    assert!(has_direct_normal_dependency(&graph, &id("plugin"), "acacia-script-rs").unwrap());
-}
-
-#[test]
-fn build_only_script_dependency_is_not_a_script_host() {
-    let graph = metadata(
-        &[("plugin", "gameplay"), ("scripts", "acacia-script-rs")],
-        &[
-            ("plugin", &[("scripts", "build")], &[]),
-            ("scripts", &[], &[]),
-        ],
-    );
-    assert!(!has_direct_normal_dependency(&graph, &id("plugin"), "acacia-script-rs").unwrap());
-}
-
-#[test]
-fn cargo_metadata_detects_a_renamed_target_specific_script_dependency() {
-    let directory = tempfile::tempdir().unwrap();
-    let plugin = directory.path().join("plugin");
-    let scripts = directory.path().join("scripts");
-    std::fs::create_dir_all(plugin.join("src")).unwrap();
-    std::fs::create_dir_all(scripts.join("src")).unwrap();
-    std::fs::write(plugin.join("src/lib.rs"), "").unwrap();
-    std::fs::write(scripts.join("src/lib.rs"), "").unwrap();
-    std::fs::write(
-        scripts.join("Cargo.toml"),
-        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n",
-    )
-    .unwrap();
-    let plugin_manifest = "\
-[package]
-name = \"gameplay\"
-version = \"0.0.0\"
-edition = \"2021\"
-[workspace]
-[target.'cfg(target_os = \"macos\")'.dependencies]
-script-api = { package = \"acacia-script-rs\", path = \"../scripts\" }
-";
-    std::fs::write(plugin.join("Cargo.toml"), plugin_manifest).unwrap();
-    let parsed = toml::from_str(plugin_manifest).unwrap();
-
-    assert!(
-        plugin_build_info(
-            &plugin,
-            "gameplay",
-            &parsed,
-            TargetPlatform::MacOS.fixed_rust_target().unwrap(),
-            false,
-        )
-        .unwrap()
-        .carries_rust_scripts
-    );
-    assert!(
-        !plugin_build_info(
-            &plugin,
-            "gameplay",
-            &parsed,
-            TargetPlatform::Linux.fixed_rust_target().unwrap(),
-            false,
-        )
-        .unwrap()
-        .carries_rust_scripts
     );
 }
 

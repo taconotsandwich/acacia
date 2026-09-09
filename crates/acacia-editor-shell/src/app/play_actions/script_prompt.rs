@@ -28,6 +28,18 @@ impl PendingPlayBuilds {
     }
 }
 
+pub(in crate::app) struct PlayBuildCheck {
+    scripts: ScriptBuildState,
+    native_plugins: NativePluginBuildState,
+}
+
+pub(in crate::app) fn check_play_builds(project_dir: &Path) -> PlayBuildCheck {
+    PlayBuildCheck {
+        scripts: script_build_state(project_dir),
+        native_plugins: native_plugin_build_state(project_dir),
+    }
+}
+
 /// Raise the modal rebuild prompt when the project's compiled output no longer
 /// matches its sources, returning what it found out of date (nothing, when the
 /// prompt was not raised).
@@ -44,10 +56,12 @@ impl PendingPlayBuilds {
 /// touching the bridge.
 pub(in crate::app) fn prompt_play_rebuild_if_needed(
     window: &MainWindow,
-    project_dir: &Path,
+    check: PlayBuildCheck,
 ) -> PendingPlayBuilds {
-    let scripts = script_build_state(project_dir);
-    let native_plugins = native_plugin_build_state(project_dir);
+    let PlayBuildCheck {
+        scripts,
+        native_plugins,
+    } = check;
     let pending = PendingPlayBuilds {
         scripts: scripts.needs_rebuild(),
         native_plugins: native_plugins.needs_rebuild(),

@@ -10,6 +10,7 @@ type ManifestResolver = fn(&Path) -> Result<DescriptorManifest, String>;
 #[derive(Debug, Default)]
 pub(super) struct ExtensionDomain {
     inspector_editors: BTreeMap<String, InspectorEditorDescriptor>,
+    startup_inspector_editors: BTreeMap<String, InspectorEditorDescriptor>,
     component_manifest_fallback: Option<DescriptorManifest>,
     component_manifest_resolver: Option<ManifestResolver>,
 }
@@ -28,7 +29,19 @@ impl ExtensionDomain {
     }
 
     pub(super) fn inspector_editors(&self) -> Vec<InspectorEditorDescriptor> {
-        self.inspector_editors.values().cloned().collect()
+        let mut editors = self.startup_inspector_editors.clone();
+        editors.extend(self.inspector_editors.clone());
+        editors.into_values().collect()
+    }
+
+    pub(super) fn replace_startup_inspector_editors(
+        &mut self,
+        descriptors: Vec<InspectorEditorDescriptor>,
+    ) {
+        self.startup_inspector_editors = descriptors
+            .into_iter()
+            .map(|descriptor| (descriptor.id.clone(), descriptor))
+            .collect();
     }
 
     pub(super) fn set_manifest_fallback(&mut self, manifest: Option<DescriptorManifest>) {

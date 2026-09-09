@@ -67,7 +67,7 @@ fn write_software_adapter_policy(
 fn build_staged_native_plugins(id: &str, project: &Path) -> Result<(), String> {
     let manifest = ProjectManifest::load(project)
         .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
-    acacia_project::native_plugins::build_runtime_plugin_dylibs(project, &manifest, &|| false)
+    acacia_project::native_plugins::build_runtime_plugins(project, &manifest, &|| false)
         .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
     Ok(())
 }

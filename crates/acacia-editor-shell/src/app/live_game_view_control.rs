@@ -31,7 +31,7 @@ pub(super) fn live_game_view_play(
                 "scriptsLoaded": status.scripts_loaded,
             }))
         }
-        Err(err) => live_error_response(&err),
+        Err(err) => live_error_response(&err.to_string()),
     }
 }
 

@@ -3,10 +3,3 @@ name = "acacia-ui-controls"
 version = "0.1.0"
 edition = "2021"
 publish = false
-
-[dependencies]
-# Edit geometry only (cluster edges, caret rects and the affinity the edit
-# state stores). default-features = false keeps the embedded face a choice
-# the crates that actually shape text make.
-acacia-ui-text = { path = "../acacia-ui-text", default-features = false }
-unicode-segmentation.workspace = true

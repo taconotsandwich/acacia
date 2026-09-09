@@ -1,0 +1,113 @@
+---
+source: crates/acacia-editor-host/src/tests/managed_editor/contract_snapshot/mod.rs
+expression: document
+---
+{
+  "windows": [
+    {
+      "id": "fixture.window.notes",
+      "title": "Fixture Notes",
+      "category": "Fixture",
+      "defaultDockArea": "Right"
+    }
+  ],
+  "commands": [
+    {
+      "id": "fixture.command.clear",
+      "displayName": "Clear Fixture Notes",
+      "category": "Fixture",
+      "description": "Clear the fixture notes window"
+    }
+  ],
+  "menuItems": [
+    {
+      "path": "Fixture/Clear Notes",
+      "commandId": "fixture.command.clear",
+      "order": 10
+    }
+  ],
+  "shortcuts": [
+    {
+      "commandId": "fixture.command.clear",
+      "shortcut": "Ctrl+Shift+K"
+    }
+  ],
+  "nodeCreations": [
+    {
+      "id": "fixture.create.sprite",
+      "menuPath": "Create/Fixture Sprite",
+      "displayName": "Fixture Sprite",
+      "dimension": "2d",
+      "components": [
+        {
+          "stableId": "FixtureSprite",
+          "displayName": "Fixture Sprite"
+        }
+      ],
+      "iconId": "photo",
+      "order": 20,
+      "placement": "none"
+    }
+  ],
+  "tools": [
+    {
+      "id": "fixture.tool.move",
+      "displayName": "Fixture Move",
+      "tool": "Move",
+      "dimensions": [
+        "2d"
+      ],
+      "iconId": "move",
+      "order": 30
+    }
+  ],
+  "assetActions": [
+    {
+      "id": "fixture.asset.reimport",
+      "menuPath": "Fixture/Reimport",
+      "displayName": "Reimport",
+      "extensions": [
+        ".png"
+      ],
+      "iconId": "reimport",
+      "order": 40
+    }
+  ],
+  "assetPreviewProviders": [
+    {
+      "id": "fixture.preview.png",
+      "displayName": "Fixture Preview",
+      "extensions": [
+        ".png"
+      ],
+      "order": 50
+    }
+  ],
+  "overlays": [
+    {
+      "id": "fixture.overlay.stats",
+      "title": "Fixture Stats",
+      "mode": "World",
+      "order": 60
+    }
+  ],
+  "inspectorEditors": [
+    {
+      "id": "fixture.inspector.sprite",
+      "componentType": {
+        "stableId": "FixtureSprite",
+        "displayName": "Fixture Sprite"
+      },
+      "displayName": "Fixture Sprite Inspector",
+      "priority": 70
+    }
+  ],
+  "buildProcessors": [
+    {
+      "typeName": "Fixture.Build.StripDebugSymbols"
+    }
+  ],
+  "loadedPluginAssemblies": [
+    "acacia_editor_host_fixture"
+  ]
+}

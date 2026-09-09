@@ -1,11 +1,15 @@
 #![no_std]
 #![no_main]
 
+// The scripts under test reach the image through the linkme record slices, so
+// this crate has to be in the link even though no path here names it.
+extern crate acacia_boot_linkcheck;
+
 #[cfg(target_os = "none")]
 use acacia_boot::ffi::{
     acacia_host_exit_code, acacia_host_init, acacia_host_shutdown, acacia_host_tick,
 };
-use acacia_boot::{ArenaAllocator, ScriptManifest};
+use acacia_boot::ArenaAllocator;
 
 #[global_allocator]
 static HEAP: ArenaAllocator<262_144> = ArenaAllocator::new();
@@ -15,11 +19,6 @@ extern "C" fn acacia_host_on_panic(_msg_ptr: *const u8, _msg_len: usize) {}
 
 #[no_mangle]
 extern "C" fn acacia_host_log(_level: u8, _msg_ptr: *const u8, _msg_len: usize) {}
-
-#[no_mangle]
-extern "C" fn acacia_host_scripts_manifest() -> *const ScriptManifest {
-    acacia_boot_linkcheck::_acacia_scripts()
-}
 
 #[no_mangle]
 #[cfg(target_os = "none")]

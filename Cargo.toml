@@ -51,6 +51,7 @@ members = [
     "crates/acacia-input",
     "crates/acacia-audio",
     "crates/acacia-script-cs",
+    "crates/acacia-script-manifest",
     "crates/acacia-script-rs",
     "crates/acacia-scripting-core",
     "crates/acacia-scripting-ffi",
@@ -74,6 +75,7 @@ members = [
     "crates/acacia-runtime",
     "crates/acacia-runtime-cdylib",
     "crates/acacia-editor-play",
+    "crates/acacia-play-child",
     "crates/acacia-editor-protocol",
     "crates/acacia-editor-theme",
     "crates/acacia-editor",
@@ -133,6 +135,7 @@ members = [
     "crates/acacia-net-derive",
     "crates/acacia-script-rs-derive",
     "crates/acacia-acceptance",
+    "crates/acacia-acceptance/test-support/native-script-probe",
 ]
 
 [workspace.package]
@@ -267,6 +270,7 @@ http = "=1.5.0"
 http-body-util = "=0.1.4"
 hyper = "=1.11.0"
 hyper-util = "=0.1.20"
+rmcp = { version = "=3.2.0", default-features = false, features = ["server", "transport-io"] }
 wasm-bindgen = "=0.2.127"
 wasm-bindgen-futures = "=0.4.77"
 js-sys = "=0.3.104"

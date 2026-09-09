@@ -1,7 +1,7 @@
 use crate::session::EditorSession;
 use acacia_editor_protocol::{routes::UndoRoute, EditorHostRequest, EditorHostResponse};
 
-use crate::host::{command_response, nullable_string_response};
+use crate::host::{command_response, queries::session as snapshot_queries};
 
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
@@ -9,17 +9,13 @@ pub(in crate::host) fn dispatch(
     _request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
-        UndoRoute::UndoEditorUndoCanUndo => {
-            EditorHostResponse::success(Some(host.snapshot().can_undo.into()))
-        }
-        UndoRoute::UndoEditorUndoCanRedo => {
-            EditorHostResponse::success(Some(host.snapshot().can_redo.into()))
-        }
+        UndoRoute::UndoEditorUndoCanUndo => snapshot_queries::can_undo(&host.snapshot()),
+        UndoRoute::UndoEditorUndoCanRedo => snapshot_queries::can_redo(&host.snapshot()),
         UndoRoute::UndoEditorUndoNextUndoLabel => {
-            nullable_string_response(host.snapshot().undo_label)
+            snapshot_queries::next_undo_label(&host.snapshot())
         }
         UndoRoute::UndoEditorUndoNextRedoLabel => {
-            nullable_string_response(host.snapshot().redo_label)
+            snapshot_queries::next_redo_label(&host.snapshot())
         }
         UndoRoute::UndoEditorUndoUndo => command_response(host.undo(), None),
         UndoRoute::UndoEditorUndoRedo => command_response(host.redo(), None),
