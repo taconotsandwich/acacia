@@ -35,12 +35,11 @@ impl TestRunner {
             run_id: run_id.clone(),
         });
         let outcome = (|| {
-            if request.contracts.is_some() {
-                return Err(TestFailure::new(
-                    FailureKind::Capability,
-                    "contract coverage requires the coverage runner",
-                ));
-            }
+            let catalog = request
+                .contracts
+                .as_deref()
+                .map(crate::coverage::read_catalog)
+                .transpose()?;
             if request.target != TestTarget::Native || request.device.is_some() {
                 return Err(TestFailure::new(
                     FailureKind::Capability,
@@ -134,12 +133,19 @@ impl TestRunner {
                 });
                 results.push(result);
             }
-            let report = TestRunReport {
+            let mut report = TestRunReport {
                 run_id: run_id.clone(),
                 discovered,
                 results,
                 artifact_root: root,
+                contract_coverage: None,
             };
+            if let Some(catalog) = catalog {
+                let coverage = crate::contract_coverage(&report, &catalog)?;
+                crate::write_coverage_json(&coverage, &report.artifact_root.join("coverage.json"))
+                    .map_err(infrastructure)?;
+                report.contract_coverage = Some(coverage);
+            }
             crate::write_json(&report, &report.artifact_root.join("results.json"))
                 .map_err(infrastructure)?;
             Ok::<_, TestFailure>(report)

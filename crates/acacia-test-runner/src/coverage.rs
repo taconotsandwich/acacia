@@ -8,6 +8,23 @@ use serde::{Deserialize, Serialize};
 
 use crate::TestRunReport;
 
+pub(super) fn read_catalog(path: &std::path::Path) -> Result<ValidationCatalog, TestFailure> {
+    let bytes = std::fs::read(path).map_err(|error| {
+        TestFailure::new(
+            FailureKind::Setup,
+            format!("read contract catalog {}: {error}", path.display()),
+        )
+    })?;
+    let catalog: ValidationCatalog = serde_json::from_slice(&bytes).map_err(|error| {
+        TestFailure::new(
+            FailureKind::Setup,
+            format!("parse contract catalog {}: {error}", path.display()),
+        )
+    })?;
+    validate_catalog(&catalog)?;
+    Ok(catalog)
+}
+
 pub fn write_coverage_json(
     report: &ContractCoverageReport,
     path: &std::path::Path,

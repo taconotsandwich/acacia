@@ -78,6 +78,7 @@ fn reports_retain_failed_status_failure_details_and_xml_safe_text() {
         discovered: 3,
         results: vec![result],
         artifact_root: directory.path().to_owned(),
+        contract_coverage: None,
     };
     let json = directory.path().join("result.json");
     write_json(&report, &json).unwrap();
@@ -118,6 +119,7 @@ fn cancellation_cannot_hide_failure_details_behind_inconsistent_worker_status() 
         discovered: 2,
         results: vec![result.clone()],
         artifact_root: ".".into(),
+        contract_coverage: None,
     };
     assert_eq!(report.status(), TestStatus::Failed);
     report.results[0].failures.clear();
@@ -146,6 +148,7 @@ fn cancellation_preserves_failed_cases_in_the_aggregate_status() {
         discovered: 2,
         results: vec![result.clone()],
         artifact_root: ".".into(),
+        contract_coverage: None,
     };
     assert_eq!(report.status(), TestStatus::Canceled);
     report.results.push(TestResult {

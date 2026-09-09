@@ -9,6 +9,8 @@ pub struct TestRunReport {
     pub discovered: usize,
     pub results: Vec<TestResult>,
     pub artifact_root: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contract_coverage: Option<crate::ContractCoverageReport>,
 }
 
 impl TestRunReport {
@@ -17,10 +19,15 @@ impl TestRunReport {
         if self.passed() {
             return TestStatus::Passed;
         }
-        if self
-            .results
-            .iter()
-            .any(|result| result.status == TestStatus::Canceled)
+        let coverage_failed = self
+            .contract_coverage
+            .as_ref()
+            .is_some_and(|coverage| coverage.require_coverage().is_err());
+        if !coverage_failed
+            && self
+                .results
+                .iter()
+                .any(|result| result.status == TestStatus::Canceled)
             && self.results.iter().all(|result| {
                 result.passed()
                     || (result.status == TestStatus::Canceled
@@ -37,7 +44,12 @@ impl TestRunReport {
     }
 
     pub fn passed(&self) -> bool {
-        !self.results.is_empty() && self.results.iter().all(TestResult::passed)
+        !self.results.is_empty()
+            && self.results.iter().all(TestResult::passed)
+            && self
+                .contract_coverage
+                .as_ref()
+                .is_none_or(|coverage| coverage.require_coverage().is_ok())
     }
 }
 
@@ -47,8 +59,12 @@ pub fn write_json(report: &TestRunReport, path: &Path) -> Result<(), std::io::Er
 }
 
 pub fn write_junit(report: &TestRunReport, path: &Path) -> Result<(), std::io::Error> {
+    let coverage_failure = report
+        .contract_coverage
+        .as_ref()
+        .and_then(|coverage| coverage.require_coverage().err());
     let mut xml = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Acacia\" tests=\"{}\" failures=\"{}\">\n",
-        report.results.len(), report.results.iter().filter(|result| !result.passed()).count());
+        report.results.len() + usize::from(report.contract_coverage.is_some()), report.results.iter().filter(|result| !result.passed()).count() + usize::from(coverage_failure.is_some()));
     for result in &report.results {
         xml.push_str(&format!(
             "  <testcase name=\"{}\" classname=\"{}\" time=\"{}\">\n",
@@ -72,6 +88,18 @@ pub fn write_junit(report: &TestRunReport, path: &Path) -> Result<(), std::io::E
                 "    <failure message=\"{}\">{}</failure>\n",
                 escape(&message),
                 escape(&format!("{:?}", result.failures))
+            ));
+        }
+        xml.push_str("  </testcase>\n");
+    }
+    if report.contract_coverage.is_some() {
+        xml.push_str(
+            "  <testcase name=\"required-contract-coverage\" classname=\"acacia.contracts\">\n",
+        );
+        if let Some(failure) = coverage_failure {
+            xml.push_str(&format!(
+                "    <failure message=\"{}\" />\n",
+                escape(&failure.message)
             ));
         }
         xml.push_str("  </testcase>\n");

@@ -105,6 +105,7 @@ fn report(results: Vec<TestResult>) -> TestRunReport {
         discovered: 10,
         results,
         artifact_root: "results".into(),
+        contract_coverage: None,
     }
 }
 
@@ -197,4 +198,51 @@ fn passing_status_with_recorded_failures_cannot_supply_contract_evidence() {
     ));
     let coverage = contract_coverage(&report(vec![result]), &catalog()).unwrap();
     assert_eq!(coverage.uncovered_required().len(), 2);
+}
+
+#[test]
+fn unmet_coverage_fails_the_run_and_junit_when_every_executed_case_passed() {
+    let mut report = report(vec![case(
+        "walk",
+        TestStatus::Passed,
+        &["game.movement.walk"],
+    )]);
+    report.contract_coverage = Some(contract_coverage(&report, &catalog()).unwrap());
+    assert!(!report.passed());
+    let directory = tempfile::tempdir().unwrap();
+    let junit = directory.path().join("results.xml");
+    crate::write_junit(&report, &junit).unwrap();
+    let xml = std::fs::read_to_string(junit).unwrap();
+    assert!(xml.contains("tests=\"2\" failures=\"1\""));
+    assert!(xml.contains("name=\"required-contract-coverage\""));
+    assert!(xml.contains("game.movement.stop"));
+}
+
+#[test]
+fn invalid_catalog_emits_terminal_failure_before_building_a_project() {
+    let project = tempfile::tempdir().unwrap();
+    let path = project.path().join("contracts.json");
+    let mut invalid = catalog();
+    invalid.requirements[0].sources.clear();
+    std::fs::write(&path, serde_json::to_vec(&invalid).unwrap()).unwrap();
+    let mut request = crate::TestRunRequest::new(project.path());
+    request.contracts = Some(path);
+    let runner =
+        crate::TestRunner::with_builder(|_, _, _| panic!("invalid catalog must fail before build"));
+    let mut events = Vec::new();
+    let failure = runner
+        .run(&request, |event| events.push(event))
+        .unwrap_err();
+    assert_eq!(failure.kind, FailureKind::Setup);
+    assert!(failure.message.contains("invalid contract catalog"));
+    let [acacia_test::TestEvent::RunStarted { run_id }, acacia_test::TestEvent::RunFailed {
+        run_id: failed_run,
+        failure: terminal,
+    }] = events.as_slice()
+    else {
+        panic!("unexpected events: {events:?}");
+    };
+    assert_eq!(run_id, failed_run);
+    assert_eq!(terminal, &failure);
+    assert!(!runner.cancel(run_id));
 }
