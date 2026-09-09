@@ -42,6 +42,13 @@ impl WorkerClient {
         })
     }
 
+    pub(crate) fn begin_cleanup(&mut self) {
+        self.channel
+            .set_cancellation(Arc::new(AtomicBool::new(false)));
+        self.channel
+            .set_deadline(Instant::now() + Duration::from_secs(3));
+    }
+
     pub(crate) fn test_session(
         &mut self,
         request: TestSessionRequest,

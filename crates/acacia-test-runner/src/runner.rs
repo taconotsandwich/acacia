@@ -1,3 +1,6 @@
+mod case;
+mod execution;
+
 use crate::{worker::WorkerClient, TestBuildRequest, TestImage};
 use acacia_test::{
     FailureKind, TestDescriptor, TestFailure, TestSessionRequest, TestSessionResponse,
