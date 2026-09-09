@@ -40,10 +40,12 @@ impl TestRunner {
                 .as_deref()
                 .map(crate::coverage::read_catalog)
                 .transpose()?;
-            if request.target != TestTarget::Native || request.device.is_some() {
+            if !matches!(request.target, TestTarget::Native | TestTarget::Web)
+                || request.device.is_some()
+            {
                 return Err(TestFailure::new(
                     FailureKind::Capability,
-                    "this runner requires a native target without a device selector",
+                    "this runner requires a native or browser target without a device selector",
                 ));
             }
             if (request.target != TestTarget::Native || request.runtime != TestRuntime::Default)

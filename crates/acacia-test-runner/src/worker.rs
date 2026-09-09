@@ -1,4 +1,5 @@
 use std::{
+    path::Path,
     process::Command,
     sync::{atomic::AtomicBool, Arc},
     time::{Duration, Instant},
@@ -6,8 +7,9 @@ use std::{
 
 use acacia_process_supervisor::LineChannel;
 use acacia_test::{
-    FailureKind, TestFailure, TestSessionRequest, TestSessionResponse, WorkerRequest,
-    WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope,
+    EvidenceRequest, EvidenceResponse, FailureKind, TestFailure, TestResult, TestSessionRequest,
+    TestSessionResponse, WorkerRequest, WorkerRequestEnvelope, WorkerResponse,
+    WorkerResponseEnvelope,
 };
 
 pub(crate) struct WorkerClient {
@@ -75,6 +77,45 @@ impl WorkerClient {
 
     pub(crate) fn is_remote(&self) -> bool {
         !matches!(self.lease, Lease::Native)
+    }
+
+    fn evidence(&mut self, request: EvidenceRequest) -> Result<EvidenceResponse, String> {
+        match self.exchange(WorkerRequest::Evidence(request))? {
+            WorkerResponse::Evidence(result) => result.map_err(|failure| failure.to_string()),
+            response => Err(self
+                .channel
+                .retire(format!("unexpected evidence response: {response:?}"), false)),
+        }
+    }
+
+    pub(crate) fn upload_baselines(&mut self, project: &Path) -> Result<(), String> {
+        if self.is_remote() {
+            crate::evidence::upload_baselines(project, &mut |request| self.evidence(request))?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn retain_evidence(
+        &mut self,
+        project: &Path,
+        artifacts: &Path,
+        update: bool,
+        result: &mut TestResult,
+    ) -> Result<(), String> {
+        if self.is_remote() {
+            self.channel
+                .set_deadline(Instant::now() + Duration::from_secs(30));
+            let retained = crate::evidence::retain_evidence(
+                project,
+                artifacts,
+                update,
+                result,
+                &mut |request| self.evidence(request),
+            );
+            self.begin_cleanup();
+            retained?;
+        }
+        Ok(())
     }
 
     pub(crate) fn begin_cleanup(&mut self) {

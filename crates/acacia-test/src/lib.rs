@@ -21,8 +21,9 @@ mod tests;
 pub use command::{TestCommand, UiTestAction};
 pub use session::{TestProgress, TestSessionRequest, TestSessionResponse};
 pub use worker::{
-    EvidenceFile, EvidenceRequest, EvidenceResponse, EVIDENCE_CHUNK_BYTES,
-    ProjectTestWorker, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope,
+    EvidenceFile, EvidenceRequest, EvidenceResponse, ProjectTestWorker, WorkerRequest,
+    WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope, EVIDENCE_CHUNK_BYTES,
+    EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES,
 };
 
 #[cfg(test)]

@@ -5,13 +5,11 @@ use std::{
 };
 
 use acacia_test::{
-    EvidenceFile, EvidenceRequest, EvidenceResponse, FailureKind, TestFailure, EVIDENCE_CHUNK_BYTES,
+    EvidenceFile, EvidenceRequest, EvidenceResponse, FailureKind, TestFailure,
+    EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES,
 };
 
 use super::{Evidence, EvidenceStore, MemoryEvidenceStore};
-
-const MAX_FILE_BYTES: usize = 64 * 1024 * 1024;
-const MAX_UPLOAD_BYTES: usize = 256 * 1024 * 1024;
 
 /// Bounded file transfer for a browser or device worker. All paths are virtual;
 /// the desktop runner copies reviewed baselines in and retained evidence out.
@@ -54,7 +52,7 @@ impl RemoteEvidence {
                     return Err(failure("only project snapshot baselines may be uploaded"));
                 }
                 if bytes.len() > EVIDENCE_CHUNK_BYTES
-                    || self.uploaded.saturating_add(bytes.len()) > MAX_UPLOAD_BYTES
+                    || self.uploaded.saturating_add(bytes.len()) > EVIDENCE_MAX_TRANSFER_BYTES
                 {
                     return Err(failure("evidence upload exceeds its transfer budget"));
                 }
@@ -64,7 +62,7 @@ impl RemoteEvidence {
                     Vec::new()
                 };
                 if offset != file.len() as u64
-                    || file.len().saturating_add(bytes.len()) > MAX_FILE_BYTES
+                    || file.len().saturating_add(bytes.len()) > EVIDENCE_MAX_FILE_BYTES
                 {
                     return Err(failure("evidence upload is out of order or exceeds 64 MiB"));
                 }

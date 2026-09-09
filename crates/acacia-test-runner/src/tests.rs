@@ -3,7 +3,7 @@ use crate::{write_json, write_junit, TestRunReport};
 use acacia_test::{FailureKind, TestFailure, TestResult, TestStatus};
 use acacia_test::{SourceLocation, TestDescriptor, TestLanguage, TestOptions};
 
-fn descriptor() -> TestDescriptor {
+pub(super) fn descriptor() -> TestDescriptor {
     TestDescriptor {
         id: "movement::jump[fast]".into(),
         name: "Jump fast".into(),

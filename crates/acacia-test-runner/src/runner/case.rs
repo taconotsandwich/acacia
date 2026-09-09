@@ -71,13 +71,27 @@ pub(super) fn run_case(
             }
         };
         let exchange = (|| {
+            backend.upload_baselines(project).map_err(infrastructure)?;
+            let remote = backend.is_remote();
             let mut response = backend
                 .test_session(TestSessionRequest::Start {
-                    project_root: project.to_owned(),
+                    project_root: if remote {
+                        "/project".into()
+                    } else {
+                        project.to_owned()
+                    },
                     id: descriptor.id.clone(),
                     options: descriptor.options.clone(),
-                    artifact_root: artifacts.to_owned(),
-                    user_root: user_data.path().to_owned(),
+                    artifact_root: if remote {
+                        "/artifacts".into()
+                    } else {
+                        artifacts.to_owned()
+                    },
+                    user_root: if remote {
+                        "/user".into()
+                    } else {
+                        user_data.path().to_owned()
+                    },
                     update_baselines,
                 })
                 .map_err(session_failure)?;
@@ -146,6 +160,9 @@ pub(super) fn run_case(
                         });
                     }
                     result = finished;
+                    backend
+                        .retain_evidence(project, artifacts, update_baselines, &mut result)
+                        .map_err(infrastructure)?;
                     Ok(())
                 }
                 _ => Err(infrastructure("test worker omitted its final result")),

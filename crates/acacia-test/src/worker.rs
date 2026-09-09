@@ -17,6 +17,8 @@ pub trait ProjectTestWorker {
 }
 
 pub const EVIDENCE_CHUNK_BYTES: usize = 512 * 1024;
+pub const EVIDENCE_MAX_FILE_BYTES: usize = 64 * 1024 * 1024;
+pub const EVIDENCE_MAX_TRANSFER_BYTES: usize = 256 * 1024 * 1024;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub enum EvidenceRequest {
