@@ -10,12 +10,14 @@ use crate::replication::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
 pub const MAX_SCRIPT_SNAPSHOTS_PER_BATCH: usize = 16_384;
 
 const MAGIC: [u8; 4] = *b"ACIR";
-const ECS_IR_WIRE_VERSION: u8 = 3;
+const ECS_IR_WIRE_VERSION: u8 = 4;
 const HEADER_BYTES: usize = 8;
 const KIND_SCHEMA_OFFER: u8 = 1;
 const KIND_SCHEMA_ACCEPT: u8 = 2;
 const KIND_SNAPSHOT: u8 = 3;
 const KIND_ACK: u8 = 4;
+const KIND_INITIAL_COMPLETE: u8 = 5;
+const KIND_INITIAL_READY: u8 = 6;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EcsIrMessage {
@@ -23,6 +25,8 @@ pub enum EcsIrMessage {
     SchemaAccept(ScriptSchemaAccept),
     Snapshot(EcsIrSnapshotBatch),
     Ack(EcsIrAck),
+    InitialStateComplete(Option<NonZeroU64>),
+    InitialStateReady(Option<NonZeroU64>),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -246,6 +250,8 @@ pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWir
         EcsIrMessage::SchemaAccept(_) => KIND_SCHEMA_ACCEPT,
         EcsIrMessage::Snapshot(_) => KIND_SNAPSHOT,
         EcsIrMessage::Ack(_) => KIND_ACK,
+        EcsIrMessage::InitialStateComplete(_) => KIND_INITIAL_COMPLETE,
+        EcsIrMessage::InitialStateReady(_) => KIND_INITIAL_READY,
     });
     output.extend_from_slice(&0_u16.to_le_bytes());
 
@@ -254,6 +260,10 @@ pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWir
         EcsIrMessage::SchemaAccept(accept) => encode_schema(&mut output, accept)?,
         EcsIrMessage::Snapshot(batch) => encode_snapshot(&mut output, batch)?,
         EcsIrMessage::Ack(ack) => output.extend_from_slice(&ack.sequence.get().to_le_bytes()),
+        EcsIrMessage::InitialStateComplete(sequence)
+        | EcsIrMessage::InitialStateReady(sequence) => {
+            output.extend_from_slice(&sequence.map_or(0, NonZeroU64::get).to_le_bytes())
+        }
     }
     if output.len() > MAX_APPLICATION_PAYLOAD_BYTES {
         return Err(EcsIrWireError::PayloadLimit);
@@ -283,6 +293,16 @@ pub fn decode_ecs_ir_message(bytes: &[u8]) -> Result<EcsIrMessage, EcsIrWireErro
                 NonZeroU64::new(cursor.read_u64()?).ok_or(EcsIrWireError::ZeroSequence)?;
             cursor.finish()?;
             Ok(EcsIrMessage::Ack(EcsIrAck::new(sequence)))
+        }
+        KIND_INITIAL_COMPLETE | KIND_INITIAL_READY => {
+            let mut cursor = Cursor::new(body);
+            let sequence = NonZeroU64::new(cursor.read_u64()?);
+            cursor.finish()?;
+            Ok(if header[5] == KIND_INITIAL_COMPLETE {
+                EcsIrMessage::InitialStateComplete(sequence)
+            } else {
+                EcsIrMessage::InitialStateReady(sequence)
+            })
         }
         kind => Err(EcsIrWireError::UnknownKind(kind)),
     }

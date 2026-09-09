@@ -378,6 +378,12 @@ impl EcsIrServerReplication {
             .and_then(|baseline| baseline.last_retained_sequence)
     }
 
+    pub fn initial_state_emitted(&self, peer: ConnectionId) -> bool {
+        self.peers
+            .get(&peer)
+            .is_some_and(|baseline| baseline.initialized)
+    }
+
     fn prepare_context(
         &mut self,
         catalog: &ScriptReplicationCatalog,

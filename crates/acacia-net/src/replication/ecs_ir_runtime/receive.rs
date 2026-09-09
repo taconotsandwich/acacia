@@ -90,6 +90,7 @@ fn process_client_message(
                 .insert(peer, generation)
                 .is_some_and(|previous| previous != generation);
             if generation_changed {
+                resources.runtime.initial_state.remove_peer(peer);
                 if let Err(error) = resources.client.clear_peer(world, peer) {
                     terminal_disconnect(
                         world,
@@ -144,7 +145,14 @@ fn process_client_message(
                 Err(error) => terminal_disconnect(world, resources, peer, error),
             }
         }
-        EcsIrMessage::SchemaAccept(_) | EcsIrMessage::Ack(_) => terminal_disconnect(
+        EcsIrMessage::InitialStateComplete(sequence) => {
+            if let Err(error) = super::readiness::receive_complete(resources, peer, sequence) {
+                terminal_disconnect(world, resources, peer, error);
+            }
+        }
+        EcsIrMessage::SchemaAccept(_)
+        | EcsIrMessage::Ack(_)
+        | EcsIrMessage::InitialStateReady(_) => terminal_disconnect(
             world,
             resources,
             peer,
@@ -194,7 +202,14 @@ fn process_server_message(
                 terminal_disconnect(world, resources, peer, error.to_string());
             }
         }
-        EcsIrMessage::SchemaOffer(_) | EcsIrMessage::Snapshot(_) => terminal_disconnect(
+        EcsIrMessage::InitialStateReady(sequence) => {
+            if let Err(error) = super::readiness::receive_ready(resources, peer, sequence) {
+                terminal_disconnect(world, resources, peer, error);
+            }
+        }
+        EcsIrMessage::SchemaOffer(_)
+        | EcsIrMessage::Snapshot(_)
+        | EcsIrMessage::InitialStateComplete(_) => terminal_disconnect(
             world,
             resources,
             peer,

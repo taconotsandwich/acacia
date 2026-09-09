@@ -29,6 +29,10 @@ fn every_message_kind_round_trips_exactly() {
             .unwrap(),
         ),
         EcsIrMessage::Ack(EcsIrAck::new(NonZeroU64::new(7).unwrap())),
+        EcsIrMessage::InitialStateComplete(None),
+        EcsIrMessage::InitialStateComplete(Some(NonZeroU64::MAX)),
+        EcsIrMessage::InitialStateReady(None),
+        EcsIrMessage::InitialStateReady(Some(NonZeroU64::MAX)),
     ];
 
     for message in messages {
@@ -123,7 +127,7 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
         Err(EcsIrWireError::InvalidSchema(_))
     ));
 
-    let mut snapshot = Vec::from(&b"ACIR\x03\x03\0\0"[..]);
+    let mut snapshot = Vec::from(&b"ACIR\x04\x03\0\0"[..]);
     snapshot.extend_from_slice(&1_u64.to_le_bytes());
     snapshot.extend_from_slice(&u32::MAX.to_le_bytes());
     assert_eq!(
@@ -131,7 +135,7 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
         Err(EcsIrWireError::StructuralLimit)
     );
 
-    let mut script = Vec::from(&b"ACIR\x03\x03\0\0"[..]);
+    let mut script = Vec::from(&b"ACIR\x04\x03\0\0"[..]);
     script.extend_from_slice(&1_u64.to_le_bytes());
     script.extend_from_slice(&0_u32.to_le_bytes());
     script.extend_from_slice(&0_u32.to_le_bytes());

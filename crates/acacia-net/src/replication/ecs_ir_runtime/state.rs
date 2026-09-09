@@ -128,6 +128,7 @@ impl PendingReplyQueues {
 
 #[derive(Default)]
 pub(super) struct EcsIrRuntimeState {
+    pub(super) initial_state: super::readiness::InitialStateProgress,
     pub(super) session: Option<SessionIdentity>,
     pub(super) catalog_source: Option<CatalogSourceIdentity>,
     pub(super) catalog: Option<ScriptReplicationCatalog>,

@@ -179,6 +179,10 @@ internal static partial class NativeMethods
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_entity_set_owner(Entity entity, ulong owner);
 
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_net_peer_ready(ulong peer);
+
     // -----------------------------------------------------------------------
     // MessageTypeId
     // -----------------------------------------------------------------------

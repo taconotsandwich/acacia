@@ -10,6 +10,7 @@ public sealed class NetworkAbiTests
     private static readonly string[] WorldBackedImports =
     [
         "acacia_net_entity_identity",
+        "acacia_net_peer_ready",
         "acacia_net_entity_set_owner",
         "acacia_net_interest_view",
         "acacia_net_interest_track",

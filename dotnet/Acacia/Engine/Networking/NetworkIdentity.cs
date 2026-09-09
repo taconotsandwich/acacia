@@ -28,6 +28,9 @@ public readonly record struct NetworkIdentity
 
 public static partial class Network
 {
+    /// <summary>True after the peer's initial replicated state and script attachments are hydrated.</summary>
+    public static bool IsPeerReady(ClientId peer) => NativeMethods.acacia_net_peer_ready(peer.Raw) != 0;
+
     public static bool TryGetIdentity(Node node, out NetworkIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(node);

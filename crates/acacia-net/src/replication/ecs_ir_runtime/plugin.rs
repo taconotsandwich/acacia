@@ -94,6 +94,8 @@ pub(super) fn ecs_ir_emit(world: &mut World) {
         return;
     };
     emit_server_snapshots(world, &mut resources);
+    super::emit::flush_pending_replies(world, &mut resources);
+    super::readiness::advance_readiness(world, &mut resources);
     refresh_status(&mut resources);
     resources.restore(world);
 }

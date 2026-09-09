@@ -72,6 +72,13 @@ params = [
     { name = "owner", type = "u64" },
 ]
 
+[[functions]]
+name = "acacia_net_peer_ready"
+returns = "u8"
+skip_csharp = true
+package = "acacia-networking"
+params = [{ name = "peer", type = "u64" }]
+
 [[types]]
 name = "FfiSessionStatus"
 kind = "struct"

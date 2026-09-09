@@ -82,6 +82,7 @@ fn remove_peer_protocol_state(resources: &mut RuntimeResources, peer: Connection
     resources.runtime.offers_sent.remove(&peer);
     resources.runtime.accepted_generations.remove(&peer);
     resources.runtime.pending_replies.remove_peer(peer);
+    resources.runtime.initial_state.remove_peer(peer);
     if let Some(handshake) = resources.runtime.handshake.as_mut() {
         handshake.remove_peer(peer);
     }

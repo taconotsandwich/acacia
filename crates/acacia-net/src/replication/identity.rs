@@ -17,10 +17,19 @@ pub struct NetworkIdentity {
 
 pub trait NetworkScriptExt {
     fn network_identity(&self, entity: Entity) -> Option<NetworkIdentity>;
+    fn network_peer_ready(&self, peer: ConnectionId) -> bool;
 }
 
 #[cfg(feature = "native-script-replication")]
 impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
+    fn network_peer_ready(&self, peer: ConnectionId) -> bool {
+        self.resource::<ReplicationBridgeSession>()
+            .is_some_and(|bridge| {
+                self.resource::<super::EcsIrReplicationStatus>()
+                    .is_some_and(|status| status.current_peer_ready(&bridge, peer))
+            })
+    }
+
     fn network_identity(&self, entity: Entity) -> Option<NetworkIdentity> {
         if !self.is_alive(entity) {
             return None;

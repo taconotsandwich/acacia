@@ -45,6 +45,8 @@ mod interest;
 mod nodes;
 #[path = "native_replication/ownership.rs"]
 mod ownership;
+#[path = "native_replication/readiness.rs"]
+mod readiness;
 
 thread_local! {
     static DESTROYED: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };

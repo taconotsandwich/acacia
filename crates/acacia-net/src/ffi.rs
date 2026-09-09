@@ -77,7 +77,10 @@ pub use ecs_ir::{
     acacia_net_ecs_ir_push_inbound, acacia_net_ecs_ir_set_session,
 };
 pub use events::acacia_net_drain_events;
-pub use identity::{acacia_net_entity_identity, acacia_net_entity_set_owner, FfiNetworkIdentity};
+pub use identity::{
+    acacia_net_entity_identity, acacia_net_entity_set_owner, acacia_net_peer_ready,
+    FfiNetworkIdentity,
+};
 pub use interest::{
     acacia_net_interest_subscribe, acacia_net_interest_track, acacia_net_interest_untrack,
     acacia_net_interest_view,

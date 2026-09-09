@@ -17,6 +17,24 @@ pub struct FfiNetworkIdentity {
     pub owner: u64,
 }
 
+#[no_mangle]
+pub extern "C" fn acacia_net_peer_ready(peer: u64) -> u8 {
+    read_world(|world| {
+        u8::from(
+            world
+                .get_resource::<crate::replication::ReplicationBridgeSession>()
+                .is_some_and(|bridge| {
+                    world
+                        .get_resource::<crate::replication::EcsIrReplicationStatus>()
+                        .is_some_and(|status| {
+                            status.current_peer_ready(&bridge, ConnectionId(peer))
+                        })
+                }),
+        )
+    })
+    .unwrap_or(0)
+}
+
 /// Read the current world identity. A zero network id means the live entity is not replicated.
 ///
 /// # Safety

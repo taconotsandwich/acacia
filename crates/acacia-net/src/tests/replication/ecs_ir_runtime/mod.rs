@@ -1,5 +1,7 @@
 use std::collections::HashSet;
 
+mod readiness;
+
 use acacia_app::App;
 use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::{ScriptMutationJournal, ScriptTypeMap};
@@ -161,7 +163,7 @@ fn host_excludes_the_local_zero_peer_from_runtime_state() {
 }
 
 #[test]
-fn server_handshake_becomes_ready_only_after_the_exact_acceptance() {
+fn schema_acceptance_does_not_mark_initial_state_ready() {
     let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
     ecs_ir_apply(&mut app.world);
 
@@ -182,7 +184,7 @@ fn server_handshake_becomes_ready_only_after_the_exact_acceptance() {
 
     let status = app.world.resource::<EcsIrReplicationStatus>();
     assert_eq!(status.connected_peers(), 1);
-    assert_eq!(status.ready_peers(), 1);
+    assert_eq!(status.ready_peers(), 0);
     assert_eq!(status.terminal_disconnects(), 0);
 }
 
