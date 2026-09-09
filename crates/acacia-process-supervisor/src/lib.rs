@@ -1,10 +1,12 @@
 mod capture;
 mod command;
+mod line_channel;
 
 pub use capture::{
     display_output, BoundedPipeCapture, BoundedPipeOutput, MAX_CAPTURE_BYTES_PER_STREAM,
 };
 pub use command::{run_captured, ProcessRunError, ProcessRunErrorKind};
+pub use line_channel::{LineChannel, MAX_LINE_FRAME_BYTES};
 
 use std::{
     fmt,
