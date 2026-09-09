@@ -7,6 +7,7 @@ mod execution;
 mod failures;
 mod fixtures;
 mod input;
+mod recordings;
 mod waits;
 use std::sync::atomic::{AtomicUsize, Ordering};
 

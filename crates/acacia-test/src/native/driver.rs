@@ -203,6 +203,10 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
         } else if phase == TestPhase::FixedUpdate {
             test.context.fixed_tick += 1;
         }
+        let clock = cx
+            .resource::<acacia_script_rs::TimeResource>()
+            .map(|time| (time.delta_time, time.fixed_delta_time));
+        test.context.input.sync_clock(test.context.frame, clock);
         if phase == TestPhase::Update {
             test.context.capture_events(cx);
         }
@@ -219,6 +223,13 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
             ));
             test.finish(cx);
             return;
+        }
+        if phase == TestPhase::Update {
+            if let Err(failure) = test.context.input.pump() {
+                test.failures.push(failure);
+                test.finish(cx);
+                return;
+            }
         }
         if !test.started {
             if phase != TestPhase::Update {
@@ -291,6 +302,13 @@ impl ActiveTest {
             return;
         }
         self.torn_down = true;
+        if let Err(failure) = self
+            .context
+            .input
+            .finish(self.cancel_requested || !self.failures.is_empty())
+        {
+            self.failures.push(failure);
+        }
         self.context.phase = TestPhase::Teardown;
         if self.started {
             if let Err(mut failure) = guarded(FailureKind::Teardown, || {
@@ -301,6 +319,10 @@ impl ActiveTest {
             }
         }
         self.failures.extend(super::drain_gameplay_faults());
+        if let Err(mut failure) = self.context.input.finish(false) {
+            failure.kind = FailureKind::Teardown;
+            self.failures.push(failure);
+        }
         for failure in &mut self.failures {
             failure.frame.get_or_insert(self.context.frame);
             failure.fixed_tick.get_or_insert(self.context.fixed_tick);
