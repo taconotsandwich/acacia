@@ -83,6 +83,8 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
             payload: bytes,
             generation,
             managed_attachment: Some((ScriptTypeId(script_type), attachment)),
+            #[cfg(feature = "native-script-replication")]
+            native_attachment: None,
         })
     });
     let request = match prepared {

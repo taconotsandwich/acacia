@@ -50,6 +50,9 @@ public sealed partial class NetworkingIntegrationTests
         writer.WriteSeqLen(2);
         writer.WriteI32(-1);
         writer.WriteI32(int.MaxValue);
+        Assert.Equal(new byte[] {
+            255,255,255,255,255,255,255,255,255,1,2,8,9,2,1,254,255,255,255,15,
+        }, writer.ToArray());
         var script = new RpcGameplayFixture();
         ((IGeneratedScriptMethods)script).InvokeScriptMethod(
             XxHash3.HashUtf8("Game.Player::Apply"), RpcArguments(writer.ToArray()));

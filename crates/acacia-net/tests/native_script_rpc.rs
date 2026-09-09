@@ -1,0 +1,295 @@
+#![cfg(feature = "native-script-replication")]
+
+use acacia_app::App;
+use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
+use acacia_net::{
+    authority::NetworkOwner,
+    core::net::ConnectionId,
+    network_methods,
+    replication::{
+        script::NativeScriptReplication, EcsIrReplicationPlugin, EcsIrReplicationStatus,
+        NetworkEntityMappings, NetworkScriptCommands, ReplicationBridgeRole,
+        ReplicationBridgeSession,
+    },
+    rpc::{generated::method_id, ScriptRpcContext, ScriptRpcInbox},
+};
+use acacia_script_rs::{
+    access::ResourceAccessRegistry, attach_pending_native_scripts,
+    install_native_script_teardown_observer, lifecycle::NativeScriptStates, read_component,
+    register_script_components, script, NativeScriptRegistry, ScriptCtx,
+};
+use acacia_scripting_core::{
+    script_commands::{flush_core_commands, DeferredWorldScope},
+    PendingScriptFields, ScriptTypeId,
+};
+use std::sync::Arc;
+
+const PEER: ConnectionId = ConnectionId(7);
+const SCRIPT: &str = concat!(env!("CARGO_CRATE_NAME"), "::Player");
+const GOLDEN: &[u8] = &[
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 1, 2, 8, 9, 2, 1, 254, 255, 255, 255, 15,
+];
+
+#[script]
+#[derive(Clone, Default)]
+struct Player {
+    #[field]
+    #[replicated]
+    number: u64,
+    calls: u32,
+    context: Option<ScriptRpcContext>,
+    values: Vec<u8>,
+    deltas: Vec<i32>,
+    notice: u32,
+}
+
+#[network_methods(contract = "Game.Player")]
+impl Player {
+    #[server_rpc(name = "Apply")]
+    fn apply(
+        &mut self,
+        _ctx: &mut ScriptCtx<'_>,
+        context: ScriptRpcContext,
+        number: u64,
+        values: Vec<u8>,
+        deltas: Vec<i32>,
+    ) {
+        self.calls += 1;
+        self.number = number;
+        self.context = Some(context);
+        self.values = values;
+        self.deltas = deltas;
+    }
+
+    #[server_rpc(name = "Fail")]
+    fn fail(&mut self, ctx: &mut ScriptCtx<'_>) {
+        ctx.destroy(ctx.entity());
+        panic!("native RPC callback failure");
+    }
+
+    #[client_rpc(name = "Notice", target = "single")]
+    fn notice(&mut self, _ctx: &mut ScriptCtx<'_>, notice: u32) {
+        self.notice = notice;
+    }
+}
+
+struct Fixture {
+    app: App,
+    registry: Arc<NativeScriptRegistry>,
+    component: ComponentTypeId,
+}
+
+impl Fixture {
+    fn new(role: ReplicationBridgeRole) -> Self {
+        let mut world = World::new();
+        PendingScriptFields::register(&mut world);
+        world.register_component::<NetworkOwner>("NetworkOwner");
+        let mut resources = ResourceAccessRegistry::new();
+        resources.register::<NativeScriptReplication>();
+        resources.register::<NativeScriptStates>();
+        resources.register::<ReplicationBridgeSession>();
+        resources.register::<NetworkScriptCommands>();
+        resources.register::<ScriptRpcInbox>();
+        resources.register::<ScriptRpcContext>();
+        let mut registry = NativeScriptRegistry::new();
+        registry.set_resource_access(resources);
+        registry.register_linked(None).unwrap();
+        register_script_components(&mut world, &mut registry).unwrap();
+        let component = registry
+            .get(ScriptTypeId::from_name(SCRIPT))
+            .unwrap()
+            .component_type_id()
+            .unwrap();
+        let registry = Arc::new(registry);
+        install_native_script_teardown_observer(&mut world, registry.clone());
+        world.insert_resource(NativeScriptReplication::new(registry.clone()).unwrap());
+        let mut app = App::new();
+        app.world = world;
+        app.add_plugin(EcsIrReplicationPlugin);
+        let bridge = app.world.resource::<ReplicationBridgeSession>();
+        bridge.transition(role, 1).unwrap();
+        bridge.connect_peer(PEER).unwrap();
+        drop(bridge);
+        Self {
+            app,
+            registry,
+            component,
+        }
+    }
+
+    fn spawn(&mut self) -> Entity {
+        let entity = self.app.world.spawn();
+        let mut pending = PendingScriptFields::default();
+        pending.scripts.insert(
+            SCRIPT.into(),
+            acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+        );
+        self.app.world.add_component(entity, pending);
+        self.app.world.add_component(entity, NetworkOwner(PEER));
+        let report = attach_pending_native_scripts(&mut self.app.world, &self.registry);
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_eq!(report.attached, 1);
+        entity
+    }
+
+    fn read(&self, entity: Entity) -> Player {
+        read_component::<Player>(
+            WorldAccess::from_shared(&self.app.world),
+            entity,
+            self.component,
+        )
+        .unwrap()
+        .clone()
+    }
+
+    fn send(&mut self, entity: Entity, commit: bool, send: impl FnOnce(&ScriptCtx<'_>)) {
+        let seams = self.registry.seams();
+        let mut scope = DeferredWorldScope::enter(&mut self.app.world);
+        {
+            let ctx = ScriptCtx::new(
+                entity,
+                0.0,
+                0.0,
+                0.0,
+                WorldAccess::from_shared(scope.world()),
+                &seams,
+            );
+            send(&ctx);
+        }
+        if commit {
+            scope.commit();
+        } else {
+            drop(scope);
+        }
+        flush_core_commands(&mut self.app.world);
+    }
+}
+
+fn transfer(source: &Fixture, target: &Fixture) {
+    let source = source.app.world.resource::<ReplicationBridgeSession>();
+    let target = target.app.world.resource::<ReplicationBridgeSession>();
+    while let Some(length) = source.next_outbound_len().unwrap() {
+        let mut bytes = vec![0; length];
+        let lease = source.lease_outbound_into(&mut bytes).unwrap().unwrap();
+        target.push_inbound(lease.peer, &bytes).unwrap();
+        source.complete_outbound(lease.id, true).unwrap();
+    }
+}
+
+fn pump(server: &mut Fixture, client: &mut Fixture) {
+    for _ in 0..8 {
+        server.app.update();
+        transfer(server, client);
+        client.app.update();
+        let attached = attach_pending_native_scripts(&mut client.app.world, &client.registry);
+        assert!(attached.failures.is_empty());
+        transfer(client, server);
+    }
+}
+
+fn ready_pair() -> (Fixture, Fixture, Entity, Entity) {
+    let mut server = Fixture::new(ReplicationBridgeRole::Server);
+    let mut client = Fixture::new(ReplicationBridgeRole::Client);
+    let entity = server.spawn();
+    pump(&mut server, &mut client);
+    for side in [&server, &client] {
+        assert!(side
+            .app
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(PEER));
+    }
+    let replica = client
+        .app
+        .world
+        .resource::<NetworkEntityMappings>()
+        .pairs(PEER)[0]
+        .1;
+    (server, client, entity, replica)
+}
+
+#[test]
+fn generated_rpc_metadata_and_postcard_arguments_match_the_managed_contract() {
+    use acacia_script_rs::rpc::ScriptRpcMethods;
+    let method = Player::RPC_METHODS
+        .iter()
+        .find(|method| method.id == method_id("Game.Player::Apply"))
+        .unwrap();
+    assert_eq!(
+        method.signature,
+        method_id("acacia.rpc:u64,seq<u8>,seq<i32>")
+    );
+    assert_eq!(method.script_type, ScriptTypeId::from_name(SCRIPT).0);
+    let mut bytes = Vec::new();
+    acacia_net::core::codec::encode_bounded_into_str(
+        &(u64::MAX, vec![8_u8, 9], vec![-1_i32, i32::MAX]),
+        &mut bytes,
+    )
+    .unwrap();
+    assert_eq!(bytes, GOLDEN);
+}
+
+#[test]
+fn generated_native_sender_dispatches_live_instances_and_replicates_result() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    client.send(replica, true, |ctx| {
+        Player::send_apply(ctx, u64::MAX, vec![8, 9], vec![-1, i32::MAX], u32::MAX).unwrap();
+    });
+    pump(&mut server, &mut client);
+    let received = server.read(entity);
+    assert_eq!(received.calls, 1);
+    assert_eq!(received.number, u64::MAX);
+    assert_eq!(received.values, [8, 9]);
+    assert_eq!(received.deltas, [-1, i32::MAX]);
+    let context = received.context.unwrap();
+    assert_eq!(context.sender, PEER);
+    assert_eq!(context.entity, entity);
+    assert_eq!(context.input_tick, u32::MAX);
+    assert_eq!(client.read(replica).number, u64::MAX);
+    assert_eq!(client.read(replica).calls, 0);
+    server.send(entity, true, |ctx| {
+        Player::send_notice(ctx, 42, PEER, 0).unwrap()
+    });
+    pump(&mut server, &mut client);
+    assert_eq!(client.read(replica).notice, 42);
+}
+
+#[test]
+fn cancelled_callback_sends_and_panicking_rpc_commands_do_not_escape() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    client.send(replica, false, |ctx| {
+        Player::send_apply(ctx, 99, vec![], vec![], 0).unwrap()
+    });
+    pump(&mut server, &mut client);
+    assert_eq!(server.read(entity).calls, 0);
+    client.send(replica, true, |ctx| Player::send_fail(ctx, 0).unwrap());
+    pump(&mut server, &mut client);
+    assert!(server.app.world.is_alive(entity));
+    client.send(replica, true, |ctx| {
+        Player::send_apply(ctx, 11, vec![], vec![], 0).unwrap()
+    });
+    pump(&mut server, &mut client);
+    assert_eq!(server.read(entity).number, 11);
+}
+
+#[test]
+fn malformed_arguments_are_rejected_before_the_native_handler_runs() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    for payload in [
+        vec![1, 0, 0, 99],
+        vec![1, 255, 255, 255, 255, 7],
+        vec![1, 0, 255, 255, 255, 255, 7],
+    ] {
+        acacia_net::rpc::queue_script_rpc(
+            &mut client.app.world,
+            replica,
+            method_id("Game.Player::Apply"),
+            0,
+            None,
+            &payload,
+        )
+        .unwrap();
+        pump(&mut server, &mut client);
+        assert_eq!(server.read(entity).calls, 0);
+    }
+}

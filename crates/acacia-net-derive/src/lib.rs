@@ -21,6 +21,18 @@ use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{parse_macro_input, Data, DeriveInput, Fields};
 
+mod network_methods;
+
+/// Generate entity RPC registration, receivers, and senders for native scripts.
+#[proc_macro_attribute]
+pub fn network_methods(args: TokenStream, input: TokenStream) -> TokenStream {
+    let args = parse_macro_input!(args as syn::Meta);
+    let input = parse_macro_input!(input as syn::ItemImpl);
+    network_methods::expand(args, input)
+        .unwrap_or_else(|error| error.to_compile_error())
+        .into()
+}
+
 /// Derive `NetMessage` for a user-defined struct or enum.
 ///
 /// The type must also derive `serde::Serialize` and `serde::Deserialize`.

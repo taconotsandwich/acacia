@@ -1,0 +1,72 @@
+use super::{script_commands::ScriptRpcRequest, RpcTarget, ScriptRpcError, ScriptRpcInbox};
+use crate::replication::{
+    script::NativeScriptReplication, NetworkScriptCommands, ReplicationBridgeSession,
+};
+use acacia_ecs::Component;
+use acacia_script_rs::{lifecycle::NativeScriptStates, rpc::ScriptRpcMethods, ScriptCtx};
+
+pub const fn method_id(name: &str) -> u64 {
+    xxhash_rust::const_xxh3::xxh3_64(name.as_bytes())
+}
+
+pub const fn script_type_id(name: &str) -> u64 {
+    xxhash_rust::const_xxh64::xxh64(name.as_bytes(), 0)
+}
+
+pub fn send<T: Component + ScriptRpcMethods>(
+    ctx: &ScriptCtx<'_>,
+    method: u64,
+    input_tick: u32,
+    target: Option<RpcTarget>,
+    payload: &[u8],
+) -> Result<(), ScriptRpcError> {
+    if payload.len() > super::MAX_SCRIPT_RPC_PAYLOAD_BYTES {
+        return Err(ScriptRpcError::Capacity);
+    }
+    if !ctx.has::<T>() {
+        return Err(ScriptRpcError::UnknownEntity);
+    }
+    let expected = T::RPC_METHODS
+        .iter()
+        .find(|entry| entry.id == method)
+        .ok_or(ScriptRpcError::UnknownMethod)?;
+    if ctx
+        .resource::<ScriptRpcInbox>()
+        .and_then(|inbox| inbox.method(method))
+        != Some(*expected)
+    {
+        return Err(ScriptRpcError::UnknownMethod);
+    }
+    let script_type = acacia_scripting_core::ScriptTypeId(expected.script_type);
+    let component = ctx
+        .resource::<NativeScriptReplication>()
+        .and_then(|native| {
+            native
+                .registry
+                .get(script_type)
+                .and_then(|entry| entry.component_type_id())
+        })
+        .ok_or(ScriptRpcError::UnknownEntity)?;
+    let attachment = ctx
+        .resource::<NativeScriptStates>()
+        .and_then(|states| states.attachment_identity(ctx.entity(), component))
+        .ok_or(ScriptRpcError::UnknownEntity)?;
+    let bridge = ctx
+        .resource::<ReplicationBridgeSession>()
+        .ok_or(ScriptRpcError::PeerNotReady)?;
+    super::entity_send::validate_direction(bridge.status().role, expected.direction, target)?;
+    let generation = bridge.status().generation;
+    drop(bridge);
+    ctx.resource::<NetworkScriptCommands>()
+        .ok_or(ScriptRpcError::CommandsUnavailable)?
+        .send_rpc(ScriptRpcRequest {
+            entity: ctx.entity(),
+            method,
+            input_tick,
+            target,
+            payload: payload.to_vec(),
+            generation,
+            managed_attachment: None,
+            native_attachment: Some((script_type, attachment)),
+        })
+}

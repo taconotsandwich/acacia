@@ -71,15 +71,7 @@ pub fn queue_script_rpc(
         .get_resource::<ScriptRpcInbox>()
         .and_then(|inbox| inbox.method(method))
         .ok_or(ScriptRpcError::UnknownMethod)?;
-    match (status.role, method_info.direction, target) {
-        (ReplicationBridgeRole::Client, ScriptRpcDirection::Server, None)
-        | (
-            ReplicationBridgeRole::Server | ReplicationBridgeRole::Host,
-            ScriptRpcDirection::Client,
-            Some(_),
-        ) => {}
-        _ => return Err(ScriptRpcError::WrongDirection),
-    }
+    validate_direction(status.role, method_info.direction, target)?;
     let recipients = resolve_recipients(world, &bridge, entity, target)?;
     if recipients.is_empty() {
         return Ok(());
@@ -116,6 +108,22 @@ pub fn queue_script_rpc(
         bytes,
     });
     Ok(())
+}
+
+pub(crate) fn validate_direction(
+    role: ReplicationBridgeRole,
+    direction: ScriptRpcDirection,
+    target: Option<RpcTarget>,
+) -> Result<(), ScriptRpcError> {
+    match (role, direction, target) {
+        (ReplicationBridgeRole::Client, ScriptRpcDirection::Server, None)
+        | (
+            ReplicationBridgeRole::Server | ReplicationBridgeRole::Host,
+            ScriptRpcDirection::Client,
+            Some(_),
+        ) => Ok(()),
+        _ => Err(ScriptRpcError::WrongDirection),
+    }
 }
 
 pub(crate) fn flush_script_rpcs(world: &mut World) {

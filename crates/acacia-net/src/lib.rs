@@ -152,6 +152,8 @@ pub use acacia_net_derive::NetMessage;
 pub use acacia_net_derive::Replicated;
 
 // RPC derives + surface, gated on the `rpc` feature.
+#[cfg(feature = "native-script-replication")]
+pub use acacia_net_derive::network_methods;
 #[cfg(feature = "rpc")]
 pub use acacia_net_derive::{ClientRpc, ServerRpc};
 

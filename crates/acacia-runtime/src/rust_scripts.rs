@@ -378,6 +378,10 @@ mod wiring {
             resources.register::<acacia_net::replication::NetworkEntityMappings>();
             resources.register::<acacia_net::replication::EcsIrReplicationStatus>();
             resources.register::<acacia_net::replication::NetworkScriptCommands>();
+            resources.register::<acacia_net::replication::script::NativeScriptReplication>();
+            resources.register::<acacia_net::rpc::ScriptRpcInbox>();
+            resources.register::<acacia_net::rpc::ScriptRpcContext>();
+            resources.register::<acacia_script_rs::lifecycle::NativeScriptStates>();
         }
         #[cfg(feature = "internal-server-http")]
         resources.register::<acacia_http::HttpServer>();

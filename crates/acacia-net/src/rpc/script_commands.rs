@@ -15,6 +15,8 @@ pub(crate) struct ScriptRpcRequest {
     pub payload: Vec<u8>,
     pub generation: u64,
     pub managed_attachment: Option<(ScriptTypeId, u64)>,
+    #[cfg(feature = "native-script-replication")]
+    pub native_attachment: Option<(ScriptTypeId, u64)>,
 }
 
 impl ScriptRpcRequest {
@@ -24,6 +26,18 @@ impl ScriptRpcRequest {
             .is_none_or(|bridge| bridge.status().generation != self.generation)
         {
             return Err(ScriptRpcError::PeerNotReady);
+        }
+        #[cfg(feature = "native-script-replication")]
+        if let Some((script_type, attachment)) = self.native_attachment {
+            if super::dispatch::attachment_identity(world, self.entity, script_type.0)
+                != Some(attachment)
+                || world
+                    .get_resource::<super::ScriptRpcInbox>()
+                    .and_then(|inbox| inbox.method(self.method))
+                    .is_none_or(|method| method.script_type != script_type.0)
+            {
+                return Err(ScriptRpcError::UnknownEntity);
+            }
         }
         if let Some((script_type, attachment)) = self.managed_attachment {
             if world

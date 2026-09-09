@@ -43,6 +43,9 @@
 //! that the RPC layer remains a layer over `NetMessage` rather than a
 //! parallel inbox surface.
 
+#[cfg(feature = "native-script-replication")]
+#[doc(hidden)]
+pub mod generated;
 mod plugin;
 mod sender;
 
