@@ -6,6 +6,12 @@ use acacia_scripting_core::AuthoredValue;
 
 pub type ScriptFieldValues = Vec<(String, AuthoredValue)>;
 pub type PreparedScriptFields = Box<dyn Any + Send + Sync>;
+pub type PrepareScriptFieldsFn = fn(
+    &World,
+    Option<Entity>,
+    ComponentTypeId,
+    &[u8],
+) -> Result<PreparedScriptFields, ScriptFieldAccessError>;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScriptFieldAccessError {
@@ -23,12 +29,7 @@ pub struct ScriptFieldAccess {
     /// `None` constructs a new script; `Some` stages changes to an existing one.
     /// The returned value is detached. The caller commits it only after the
     /// whole incoming update has passed validation.
-    pub prepare: fn(
-        &World,
-        Option<Entity>,
-        ComponentTypeId,
-        &[u8],
-    ) -> Result<PreparedScriptFields, ScriptFieldAccessError>,
+    pub prepare: PrepareScriptFieldsFn,
 }
 
 #[cfg(feature = "plugin")]
