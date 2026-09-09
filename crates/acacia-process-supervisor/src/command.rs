@@ -13,6 +13,41 @@ use crate::{
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 const DESCENDANT_EXIT_GRACE: Duration = Duration::from_millis(250);
 
+pub fn check_cancellation(
+    description: &str,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(), ProcessRunError> {
+    match interrupted(deadline, should_cancel) {
+        Some(kind) => Err(failure(kind, description, true, None)),
+        None => Ok(()),
+    }
+}
+
+/// Acquire a build/publication lock within the same budget as its subprocesses.
+pub fn lock_file(
+    file: &std::fs::File,
+    description: &str,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(), ProcessRunError> {
+    loop {
+        check_cancellation(description, deadline, should_cancel)?;
+        match file.try_lock() {
+            Ok(()) => return Ok(()),
+            Err(std::fs::TryLockError::WouldBlock) => thread::sleep(POLL_INTERVAL),
+            Err(std::fs::TryLockError::Error(error)) => {
+                return Err(failure(
+                    ProcessRunErrorKind::Wait,
+                    &format!("{description}: {error}"),
+                    true,
+                    None,
+                ));
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProcessRunErrorKind {
     Canceled,
@@ -214,3 +249,7 @@ fn failure(
 #[cfg(test)]
 #[path = "tests/command.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/lock.rs"]
+mod lock_tests;
