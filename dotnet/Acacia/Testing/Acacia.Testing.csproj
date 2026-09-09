@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcaciaEnginePackageDefines)' != ''">
+    <DefineConstants>$(DefineConstants);ACACIA_ENGINE_PACKAGE_FILTERED;$(AcaciaEnginePackageDefines)</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcaciaEditor)' == 'true'">
+    <DefineConstants>$(DefineConstants);ACACIA_EDITOR</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Acacia.Testing.Tests" />
+    <ProjectReference Include="../Engine/Acacia.Engine.csproj" Condition="'$(AcaciaTestingEngineDll)' == ''" />
+    <Reference Include="Acacia.Engine" Condition="'$(AcaciaTestingEngineDll)' != ''">
+      <HintPath>$(AcaciaTestingEngineDll)</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
