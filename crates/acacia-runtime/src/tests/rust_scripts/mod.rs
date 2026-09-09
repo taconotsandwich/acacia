@@ -24,6 +24,7 @@
     feature = "dimension-3d"
 ))]
 mod audio;
+mod coroutines;
 mod data;
 #[cfg(feature = "acacia-physics3d")]
 mod events;
