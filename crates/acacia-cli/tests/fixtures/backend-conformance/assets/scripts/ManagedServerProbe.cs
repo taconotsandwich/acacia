@@ -3,7 +3,7 @@ using Acacia.Engine.Networking;
 
 namespace BackendConformance;
 
-public sealed class ManagedServerProbe : AcaciaScript, IUpdate
+public sealed partial class ManagedServerProbe : AcaciaScript, IUpdate
 {
     [Replicated] public uint Ticks;
 

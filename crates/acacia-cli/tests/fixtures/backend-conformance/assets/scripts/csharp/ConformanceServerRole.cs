@@ -144,9 +144,7 @@ internal static class ConformanceServerRole
                     authenticator,
                     host,
                     "/acacia",
-                    secure: false,
-                    credentialTransportPolicy:
-                        NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment));
+                    security: WebSocketServerSecurity.LocalDevelopment()));
                 break;
             default:
                 throw new InvalidOperationException(
