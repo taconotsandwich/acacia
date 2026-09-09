@@ -806,6 +806,7 @@ name = "acacia-editor-play"
 version = "0.1.0"
 dependencies = [
  "acacia-node",
+ "acacia-process-supervisor",
  "acacia-project",
  "serde",
  "serde_json",

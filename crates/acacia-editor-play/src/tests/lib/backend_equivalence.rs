@@ -53,6 +53,7 @@ fn the_play_child_exits_cleanly_after_the_contract_lifecycle() {
 
     let status = backend
         .shutdown()
+        .expect("play child cleanup must succeed")
         .expect("shutting the backend down must reap the play child");
     assert!(
         status.success(),
