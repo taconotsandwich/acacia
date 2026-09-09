@@ -193,6 +193,7 @@ files = [
   "ScriptRuntime.Registration.cs",
   "ScriptRuntime.cs",
   "ScriptThread.cs",
+  "ScriptContinuationScope.cs",
   "Serialization/AcaciaReferencePayloadWriter.CanonicalEncoding.cs",
   "Serialization/AcaciaReferencePayloadWriter.cs",
   "Serialization/BinaryValueReader.cs",
