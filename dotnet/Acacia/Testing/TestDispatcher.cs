@@ -15,6 +15,7 @@ public sealed partial class TestDispatcher
     private TestExecution? _execution;
     private TestContext? _context;
     private CancellationTokenSource? _cancellation;
+    private Func<IDisposable>? _editorScope;
 
     public TestDispatcher(IEnumerable<TestCaseDefinition> cases)
     {
@@ -73,6 +74,9 @@ public sealed partial class TestDispatcher
             ?? throw new ArgumentException("A test request requires an operation.");
         if (operation == "discover")
             return WriteDiscovery();
+        if (operation == "start")
+            _editorScope = CreateEditorScope(request);
+        using IDisposable? editorScope = _editorScope?.Invoke();
         bool completed = false;
         Exception? dispatchError = null;
         ScriptBridge.Guard("project test " + operation, 0, () =>

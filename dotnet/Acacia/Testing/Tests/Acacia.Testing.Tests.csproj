@@ -15,5 +15,6 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <ProjectReference Include="../Acacia.Testing.csproj" />
     <ProjectReference Include="../../SourceGenerator/Acacia.SourceGenerator.csproj" />
+    <ProjectReference Include="../../Editor/Acacia.Editor.csproj" />
   </ItemGroup>
 </Project>

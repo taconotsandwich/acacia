@@ -162,6 +162,9 @@ public sealed class TestExecution
 
     private void Record(string kind, Exception error)
     {
+        // Editor is optional and absent from NativeAOT SDK dependencies.
+        if (kind != "teardown" && error.GetType().FullName == "Acacia.Editor.EditorBridgeUnavailableException")
+            kind = "capability";
         var assertion = error as TestFailure;
         _failures.Add(new TestFailureRecord(
             kind == "script" && assertion is not null ? "assertion" : kind,

@@ -20,14 +20,28 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly ManagedInspectorEditorRegistry inspectorEditors = new();
     private readonly ManagedBuildProcessorRegistry buildProcessors = new();
     private readonly NativeEditorHostEntityMap entities = new();
+    private readonly bool presentWindows;
 
-    public NativeEditorHost(IEditorHostTransport transport)
+    public NativeEditorHost(IEditorHostTransport transport, bool presentWindows = true)
     {
         this.transport = transport ?? throw new ArgumentNullException(nameof(transport));
+        this.presentWindows = presentWindows;
     }
 
     public EditorHostResponse Dispatch(EditorHostRequest request)
     {
+        if (!presentWindows && request.Api is
+            EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN or
+            EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE or
+            EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT or
+            EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE or
+            EditorRoutes.WINDOWS_DOCKING_LOAD_LAYOUT or
+            EditorRoutes.WINDOWS_DOCKING_RESET_LAYOUT or
+            EditorRoutes.WINDOWS_DOCKING_MOVE_WINDOW)
+        {
+            return EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute,
+                $"{request.Api} requires an editor shell capability unavailable in the authoring test host.");
+        }
         if (editorDeclarations.TryDispatch(request, out var declarationResponse))
         {
             return declarationResponse;
