@@ -5,8 +5,7 @@ use acacia_script_rs::NodeRef;
 #[cfg(feature = "native")]
 use acacia_test::native;
 use acacia_test::{
-    FailureKind, TestDescriptor, TestFailure, TestLanguage, TestProgress, TestResult,
-    TestStatus,
+    FailureKind, TestDescriptor, TestFailure, TestLanguage, TestProgress, TestResult, TestStatus,
 };
 
 use crate::{evidence::Evidence, managed, Host};
@@ -100,6 +99,10 @@ impl TestSession {
                     },
                     Err(error) => self.fail(TestFailure::new(FailureKind::Script, error)),
                 }
+                #[cfg(feature = "native")]
+                for failure in native::drain_gameplay_faults() {
+                    self.fail(failure);
+                }
             }
         }
         self.progress()
@@ -141,6 +144,12 @@ impl TestSession {
         }
         host.capture_logs();
         self.evidence.collect();
+        #[cfg(feature = "native")]
+        for failure in native::drain_gameplay_faults() {
+            self.fail(failure);
+        }
+        #[cfg(feature = "native")]
+        native::clear_gameplay_fault_observer();
         #[cfg(feature = "native")]
         if self.descriptor.language == TestLanguage::Rust {
             if let Some(snapshot) = native::snapshot() {
@@ -284,3 +293,7 @@ impl TestSession {
 #[cfg(test)]
 #[path = "tests/session.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "native"))]
+#[path = "tests/session_faults.rs"]
+mod fault_tests;

@@ -2397,6 +2397,7 @@ dependencies = [
  "acacia-console",
  "acacia-ecs",
  "acacia-script-rs",
+ "acacia-scripting-core",
  "acacia-test",
  "serde",
  "serde_json",

@@ -19,4 +19,5 @@ serde_json.workspace = true
 web-time = "1.1.0"
 
 [dev-dependencies]
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
 tempfile.workspace = true
