@@ -1,4 +1,6 @@
 using Acacia.Engine;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Acacia.Testing;
 
@@ -8,6 +10,7 @@ public sealed class TestContext
     private readonly int _ownerThreadId = Environment.CurrentManagedThreadId;
     private readonly CancellationToken _cancellationToken;
     private bool _tearingDown;
+    private readonly Queue<JsonElement> _commands = new();
 
     public TestContext(
         Func<string, Node> resolveFixtureNode,
@@ -20,15 +23,39 @@ public sealed class TestContext
         _cancellationToken = cancellationToken;
         Fixture = new TestFixture(resolveFixtureNode, () => CancellationToken, RequireOwningThread);
         Wait = new TestWait(() => CancellationToken, RequireOwningThread);
+        Logs = new TestLogs(Enqueue);
+        Artifacts = new TestArtifacts(Enqueue);
     }
 
     public TestFixture Fixture { get; }
     public TestWait Wait { get; }
+    public TestLogs Logs { get; }
+    public TestArtifacts Artifacts { get; }
     public CancellationToken CancellationToken => _tearingDown ? default : _cancellationToken;
     public ulong Frame => _clock().Frame;
     public ulong FixedTick => _clock().FixedTick;
     internal void BeginTeardown() => _tearingDown = true;
     internal bool CancellationRequested => _cancellationToken.IsCancellationRequested;
+
+    public void Observe<T>(string name, T value) =>
+        Enqueue(TestCommandJson.Create("observe", ("name", name), ("value", value)));
+
+    public void Observe<T>(string name, T value, JsonTypeInfo<T> typeInfo) =>
+        Enqueue(TestCommandJson.Create("observe", ("name", name),
+            ("value", JsonSerializer.SerializeToElement(value, typeInfo))));
+
+    internal IEnumerable<JsonElement> DrainCommands()
+    {
+        while (_commands.TryDequeue(out JsonElement command))
+            yield return command;
+    }
+
+    private void Enqueue(JsonElement command)
+    {
+        CancellationToken.ThrowIfCancellationRequested();
+        RequireOwningThread();
+        _commands.Enqueue(command);
+    }
 
     private void RequireOwningThread()
     {
