@@ -622,3 +622,6 @@ fn the_compiled_play_child_moves_threads_answers_over_the_wire_and_is_reaped() {
         "the child must leave its loop cleanly on a shutdown request, got {status}"
     );
 }
+
+#[path = "ipc_backend/containment.rs"]
+mod containment;
