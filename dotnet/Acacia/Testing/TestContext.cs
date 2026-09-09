@@ -30,6 +30,7 @@ public sealed class TestContext
         Logs = new TestLogs(Enqueue);
         Artifacts = new TestArtifacts(Enqueue);
         Snapshots = new TestSnapshots(Enqueue);
+        UI = new TestUi(Enqueue);
     }
 
     public TestFixture Fixture { get; }
@@ -38,6 +39,7 @@ public sealed class TestContext
     public TestLogs Logs { get; }
     public TestArtifacts Artifacts { get; }
     public TestSnapshots Snapshots { get; }
+    public TestUi UI { get; }
     public CancellationToken CancellationToken => _tearingDown ? default : _cancellationToken;
     public ulong Frame => _clock().Frame;
     public ulong FixedTick => _clock().FixedTick;
