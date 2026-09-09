@@ -7,13 +7,22 @@ use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use core::task::{Context, Poll};
 
 use acacia_core::__private::sync::Mutex;
-use acacia_ecs::{ComponentTypeId, World};
+use acacia_ecs::{Component, ComponentTypeId, World};
+
+use super::slot::WorldRequestSlot;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoroutineFault {
+    Panicked,
+    PollBudgetExceeded,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoroutineStatus {
     Running,
     Completed,
     Cancelled,
+    Faulted(CoroutineFault),
 }
 
 #[derive(Clone)]
@@ -33,6 +42,8 @@ impl CoroutineHandle {
     pub fn status(&self) -> CoroutineStatus {
         match self.state.load(Ordering::Acquire) {
             1 => CoroutineStatus::Completed,
+            3 => CoroutineStatus::Faulted(CoroutineFault::Panicked),
+            4 => CoroutineStatus::Faulted(CoroutineFault::PollBudgetExceeded),
             0 if self.attachment.load(Ordering::Acquire) => CoroutineStatus::Running,
             _ => CoroutineStatus::Cancelled,
         }
@@ -48,6 +59,8 @@ pub struct CoroutineTask {
     sequence: u64,
     handle: CoroutineHandle,
     future: Pin<Box<dyn Future<Output = ()> + Send + 'static>>,
+    slot: WorldRequestSlot,
+    pub(super) admission: Option<u64>,
 }
 
 impl CoroutineTask {
@@ -61,6 +74,18 @@ impl CoroutineTask {
 
     pub fn handle(&self) -> &CoroutineHandle {
         &self.handle
+    }
+
+    pub fn slot(&self) -> &WorldRequestSlot {
+        &self.slot
+    }
+
+    pub(super) fn fault(&self, fault: CoroutineFault) {
+        let value = match fault {
+            CoroutineFault::Panicked => 3,
+            CoroutineFault::PollBudgetExceeded => 4,
+        };
+        self.handle.state.store(value, Ordering::Release);
     }
 
     pub fn poll(&mut self, context: &mut Context<'_>) -> Poll<()> {
@@ -97,6 +122,12 @@ pub struct Coroutines {
     store: Mutex<Store>,
 }
 
+impl Component for Coroutines {
+    fn name() -> &'static str {
+        "acacia_script_rs::Coroutines"
+    }
+}
+
 impl Clone for Coroutines {
     fn clone(&self) -> Self {
         Self::default()
@@ -105,14 +136,16 @@ impl Clone for Coroutines {
 
 impl Coroutines {
     pub fn register(world: &mut World) -> ComponentTypeId {
-        world.register_clonable_component::<Self>("acacia_script_rs::Coroutines")
+        world.register_clonable_component::<Self>(Self::name())
     }
 
-    pub fn spawn(
+    pub fn spawn<F: Future<Output = ()> + Send + 'static>(
         &self,
         owner: ComponentTypeId,
-        future: impl Future<Output = ()> + Send + 'static,
+        build: impl FnOnce(WorldRequestSlot) -> F,
     ) -> CoroutineHandle {
+        let slot = WorldRequestSlot::default();
+        let future = Box::pin(build(slot.clone()));
         let mut store = self.store.lock();
         let attachment = match store.attachments.iter().find(|(cid, _)| *cid == owner) {
             Some((_, active)) => active.clone(),
@@ -134,7 +167,9 @@ impl Coroutines {
             owner,
             sequence,
             handle: handle.clone(),
-            future: Box::pin(future),
+            future,
+            slot,
+            admission: None,
         });
         handle
     }

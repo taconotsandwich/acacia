@@ -101,6 +101,7 @@ pub struct ScriptCtx<'w> {
     /// ([`set_script_enabled`](ScriptCtx::set_script_enabled)) can name the
     /// instance. `None` on a context built outside a callback dispatch.
     self_cid: Option<ComponentTypeId>,
+    coroutine_owner: Option<ComponentTypeId>,
 }
 
 /// The world view a [`ScriptCtx`] carries. See the type docs.
@@ -137,6 +138,7 @@ impl<'w> ScriptCtx<'w> {
             seams,
             held: Cell::new(None),
             self_cid: None,
+            coroutine_owner: None,
         }
     }
 
@@ -175,6 +177,7 @@ impl<'w> ScriptCtx<'w> {
             seams,
             held: Cell::new(None),
             self_cid: None,
+            coroutine_owner: None,
         }
     }
 
@@ -187,6 +190,11 @@ impl<'w> ScriptCtx<'w> {
     /// instance.
     pub(crate) fn for_instance(mut self, cid: ComponentTypeId) -> Self {
         self.self_cid = Some(cid);
+        self
+    }
+
+    pub(crate) fn for_coroutine(mut self, cid: ComponentTypeId) -> Self {
+        self.coroutine_owner = Some(cid);
         self
     }
 

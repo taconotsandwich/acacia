@@ -258,7 +258,7 @@ impl ScriptCtx<'_> {
     /// instance is named) - unreachable from a script callback.
     pub fn set_script_enabled(&mut self, enabled: bool) {
         let entity = self.entity;
-        let Some(cid) = self.self_cid else {
+        let Some(cid) = self.self_cid.or(self.coroutine_owner) else {
             panic!("set_script_enabled is only available inside a script callback dispatch");
         };
         match self.declared_view() {

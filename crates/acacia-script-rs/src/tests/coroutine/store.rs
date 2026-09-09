@@ -25,7 +25,9 @@ fn despawn_drops_pending_futures_once_and_finishes_handles() {
     let entity = world.spawn();
     let store = Coroutines::default();
     let drops = Arc::new(AtomicUsize::new(0));
-    let handle = store.spawn(ComponentTypeId::next_dynamic(), PendingDrop(drops.clone()));
+    let handle = store.spawn(ComponentTypeId::next_dynamic(), |_| {
+        PendingDrop(drops.clone())
+    });
     world.add_component(entity, store);
     assert_eq!(drops.load(Ordering::SeqCst), 0);
     assert!(world.despawn(entity));
@@ -42,7 +44,9 @@ fn clone_starts_empty_and_does_not_cancel_the_original() {
     let entity = world.spawn();
     let store = Coroutines::default();
     let drops = Arc::new(AtomicUsize::new(0));
-    let handle = store.spawn(ComponentTypeId::next_dynamic(), PendingDrop(drops.clone()));
+    let handle = store.spawn(ComponentTypeId::next_dynamic(), |_| {
+        PendingDrop(drops.clone())
+    });
     world.add_component(entity, store);
     let cloned = world.clone_entity_recursive(entity, None).unwrap();
     assert!(world
@@ -62,11 +66,11 @@ fn removal_cancels_only_its_attachment_including_tasks_outside_the_store() {
     let first = ComponentTypeId::next_dynamic();
     let second = ComponentTypeId::next_dynamic();
     let drops = Arc::new(AtomicUsize::new(0));
-    let cancelled = store.spawn(first, PendingDrop(drops.clone()));
-    let surviving = store.spawn(second, PendingDrop(drops.clone()));
+    let cancelled = store.spawn(first, |_| PendingDrop(drops.clone()));
+    let surviving = store.spawn(second, |_| PendingDrop(drops.clone()));
     let tasks = store.take_tasks();
     store.cancel_owner(first);
-    let replacement = store.spawn(first, PendingDrop(drops.clone()));
+    let replacement = store.spawn(first, |_| PendingDrop(drops.clone()));
     store.restore_tasks(tasks);
     assert_eq!(cancelled.status(), CoroutineStatus::Cancelled);
     assert_eq!(surviving.status(), CoroutineStatus::Running);
@@ -80,8 +84,8 @@ fn completion_and_explicit_cancellation_drop_each_future_once() {
     let store = Coroutines::default();
     let owner = ComponentTypeId::next_dynamic();
     let drops = Arc::new(AtomicUsize::new(0));
-    let pending = store.spawn(owner, PendingDrop(drops.clone()));
-    let complete = store.spawn(owner, async {});
+    let pending = store.spawn(owner, |_| PendingDrop(drops.clone()));
+    let complete = store.spawn(owner, |_| async {});
     pending.cancel();
     let mut tasks = store.take_tasks();
     let mut context = Context::from_waker(Waker::noop());
