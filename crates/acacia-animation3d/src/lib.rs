@@ -25,6 +25,8 @@ pub mod plugin;
 #[cfg(feature = "runtime")]
 pub mod pose;
 #[cfg(feature = "runtime")]
+pub mod retarget;
+#[cfg(feature = "runtime")]
 pub mod root_motion;
 #[cfg(feature = "runtime")]
 pub mod runtime_plugin;
@@ -70,6 +72,11 @@ pub use morph::{
 pub use plugin::AnimationPlugin3D;
 #[cfg(feature = "runtime")]
 pub use pose::{BoneMask, PoseArena, PoseBuffer};
+#[cfg(feature = "runtime")]
+pub use retarget::{
+    BonePath, RetargetBoneMapping, RetargetError, RetargetMap, RetargetMapDescriptor,
+    RetargetRootMotion, RetargetTranslation, UnmappedBonePolicy,
+};
 #[cfg(feature = "runtime")]
 pub use runtime_plugin::AnimationRuntimePlugin;
 #[cfg(feature = "runtime")]

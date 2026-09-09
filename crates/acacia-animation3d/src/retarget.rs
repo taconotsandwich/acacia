@@ -1,0 +1,229 @@
+use acacia_core::{Asset, AssetId, Resource};
+use acacia_loader::{AssetError, AssetLoader, LoadContext};
+use glam::{Mat3, Quat};
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::skeleton::Skeleton;
+
+mod compile;
+mod validation;
+
+#[cfg(test)]
+#[path = "tests/retarget/mod.rs"]
+mod tests;
+
+const FORMAT_VERSION: u32 = 1;
+
+/// An authored hierarchy path. Names are resolved only when compiling the map.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BonePath(pub Vec<String>);
+
+impl BonePath {
+    pub fn new(names: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        Self(names.into_iter().map(Into::into).collect())
+    }
+}
+
+impl std::fmt::Display for BonePath {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{:?}", self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UnmappedBonePolicy {
+    RestPose,
+    Reject,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RetargetTranslation {
+    RestPose,
+    ScaledDelta,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RetargetBoneMapping {
+    pub source: BonePath,
+    pub target: BonePath,
+    pub optional: bool,
+    pub translation: RetargetTranslation,
+    pub relative_scale: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RetargetRootMotion {
+    pub source: BonePath,
+    pub target: BonePath,
+}
+
+/// Source data compiled against the referenced skeleton assets.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RetargetMapDescriptor {
+    pub source_skeleton: AssetId,
+    pub target_skeleton: AssetId,
+    pub mappings: Vec<RetargetBoneMapping>,
+    pub unmapped_bones: UnmappedBonePolicy,
+    pub rest_alignment: Quat,
+    pub translation_scale: f32,
+    /// None discards source root motion; transferring it requires an explicit pair.
+    pub root_motion: Option<RetargetRootMotion>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RetargetBone {
+    pub(crate) source: u16,
+    pub(crate) target: u16,
+    pub(crate) rotation_offset: Quat,
+    pub(crate) translation_basis: Mat3,
+    pub(crate) translation: RetargetTranslation,
+    pub(crate) relative_scale: bool,
+}
+
+impl RetargetBone {
+    pub fn source_bone(&self) -> u16 {
+        self.source
+    }
+    pub fn target_bone(&self) -> u16 {
+        self.target
+    }
+    pub fn translation(&self) -> RetargetTranslation {
+        self.translation
+    }
+    pub fn relative_scale(&self) -> bool {
+        self.relative_scale
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct RootMotionTransfer {
+    pub source: u16,
+    pub target: u16,
+    pub basis: Quat,
+    pub scale: f32,
+}
+
+/// Compiled, index-addressed map. Source clips and skeletons remain immutable.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RetargetMap {
+    format_version: u32,
+    source_skeleton: AssetId,
+    target_skeleton: AssetId,
+    source_signature: u64,
+    target_signature: u64,
+    source_bone_count: u16,
+    target_bone_count: u16,
+    rest_alignment: Quat,
+    bones: Vec<RetargetBone>,
+    root_motion: Option<RootMotionTransfer>,
+}
+
+impl Asset for RetargetMap {
+    const TYPE_NAME: &'static str = "acacia.animation3d.retargetmap";
+}
+impl Resource for RetargetMap {}
+
+impl RetargetMap {
+    pub fn source_skeleton(&self) -> AssetId {
+        self.source_skeleton
+    }
+    pub fn target_skeleton(&self) -> AssetId {
+        self.target_skeleton
+    }
+    pub fn bindings(&self) -> &[RetargetBone] {
+        &self.bones
+    }
+    pub fn transfers_root_motion(&self) -> bool {
+        self.root_motion.is_some()
+    }
+
+    pub fn validate_skeletons(
+        &self,
+        source: &Skeleton,
+        target: &Skeleton,
+    ) -> Result<(), RetargetError> {
+        self.validate()?;
+        for (side, skeleton, expected, count) in [
+            (
+                SkeletonSide::Source,
+                source,
+                self.source_signature,
+                self.source_bone_count,
+            ),
+            (
+                SkeletonSide::Target,
+                target,
+                self.target_signature,
+                self.target_bone_count,
+            ),
+        ] {
+            validation::validate_skeleton(skeleton, side)?;
+            if skeleton.bone_count != count || validation::skeleton_signature(skeleton) != expected
+            {
+                return Err(RetargetError::SkeletonChanged { side });
+            }
+        }
+        Ok(())
+    }
+}
+
+pub struct RetargetMapLoader;
+
+impl AssetLoader for RetargetMapLoader {
+    type Asset = RetargetMap;
+
+    fn load(&self, bytes: &[u8], context: &mut LoadContext) -> Result<RetargetMap, AssetError> {
+        let map: RetargetMap = crate::asset_codec::decode(bytes)
+            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        map.validate()
+            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        context.add_dependency(map.source_skeleton);
+        if map.target_skeleton != map.source_skeleton {
+            context.add_dependency(map.target_skeleton);
+        }
+        Ok(map)
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["acaciadata"]
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SkeletonSide {
+    Source,
+    Target,
+}
+
+impl std::fmt::Display for SkeletonSide {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::Source => "source",
+            Self::Target => "target",
+        })
+    }
+}
+
+#[derive(Debug, Error)]
+pub enum RetargetError {
+    #[error("{side} skeleton is invalid: {reason}")]
+    InvalidSkeleton { side: SkeletonSide, reason: String },
+    #[error("{side} bone path {path} does not exist")]
+    MissingBone { side: SkeletonSide, path: BonePath },
+    #[error("{side} bone path {path} is ambiguous")]
+    AmbiguousBone { side: SkeletonSide, path: BonePath },
+    #[error("target bone {bone} has more than one mapping")]
+    DuplicateTarget { bone: u16 },
+    #[error("target bone {bone} is not mapped and is not explicitly optional")]
+    UnmappedTarget { bone: u16 },
+    #[error("invalid retarget setting '{field}': {reason}")]
+    InvalidSetting {
+        field: &'static str,
+        reason: &'static str,
+    },
+    #[error("{side} skeleton changed; recompile the retarget map against the current asset")]
+    SkeletonChanged { side: SkeletonSide },
+    #[error("invalid compiled retarget map: {0}")]
+    InvalidMap(String),
+}

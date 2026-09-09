@@ -18,6 +18,7 @@ use crate::motion_matching::database::MotionDatabaseLoader;
 use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::node_descriptors::register_animation_node_descriptors;
 use crate::pose::BoneMaskLoader;
+use crate::retarget::RetargetMapLoader;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::SkeletonLoader;
 use crate::skinning::{SkinLoader, SkinningData};
@@ -94,6 +95,7 @@ impl Plugin for AnimationRuntimePlugin {
             server.register_loader(MirrorMappingLoader);
             server.register_loader(MotionDatabaseLoader);
             server.register_loader(BoneMaskLoader);
+            server.register_loader(RetargetMapLoader);
             server.register_loader(MorphTargetLoader);
         }
 
