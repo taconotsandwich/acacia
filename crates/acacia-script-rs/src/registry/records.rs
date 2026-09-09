@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xC386_27A4;
+pub const SCRIPT_ABI_REVISION: u32 = 0x83C6_5EA1;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -272,6 +272,7 @@ pub struct ScriptRecord {
     /// The script's authored-field metadata, in `#[field]` declaration order
     /// (empty when the script declares none).
     pub fields: &'static [FieldMeta],
+    pub field_access: Option<crate::field_access::ScriptFieldAccess>,
     /// The script's authored-field *defaults*: a field-TLV V1 blob (the same
     /// wire format the deserialize thunk consumes) whose keys are the script's
     /// `#[field]` names and whose values render the type's `Default`. Empty

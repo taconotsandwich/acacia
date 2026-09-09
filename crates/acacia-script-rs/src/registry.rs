@@ -204,6 +204,7 @@ pub struct ScriptTypeEntry {
     resource_writes: Vec<String>,
     event_reads: Vec<String>,
     fields: Vec<ScriptFieldInfo>,
+    field_access: Option<crate::field_access::ScriptFieldAccess>,
     layout_claims: Vec<DeclaredLayoutClaim>,
     component_type_id: Option<ComponentTypeId>,
     resolved_access: Option<Access>,
@@ -258,6 +259,10 @@ impl ScriptTypeEntry {
     /// The authored-field deserialize thunk.
     pub fn deserialize(&self) -> DeserializeThunk {
         self.deserialize
+    }
+
+    pub fn field_access(&self) -> Option<crate::field_access::ScriptFieldAccess> {
+        self.field_access
     }
 
     /// The dispatch thunk for `cb`, or `None` if the script does not implement

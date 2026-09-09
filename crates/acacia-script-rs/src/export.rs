@@ -48,6 +48,7 @@ use crate::callbacks::{
     OnApplicationQuit, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
 use crate::ctx::ScriptCtx;
+pub use crate::field_access::{CaptureScriptFields, ScriptFieldAccess, ScriptFieldValues};
 use crate::mask::Callback;
 
 // Re-export the third-party crate and ABI types the generated code names, so a
@@ -185,6 +186,7 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         resource_writes: access[3],
         event_reads: access[4],
         fields,
+        field_access: None,
         field_defaults: &[],
         layout_claims: &[],
     }
@@ -272,6 +274,16 @@ pub const fn field_meta(
 
 /// The empty authored-field metadata array (a script with no `#[field]`s).
 pub const EMPTY_FIELDS: &[FieldMeta] = &[];
+
+pub fn field_access<T>() -> ScriptFieldAccess
+where
+    T: CaptureScriptFields + DeserializeFields + Default + Clone + Send + Sync + 'static,
+{
+    ScriptFieldAccess {
+        capture: crate::field_access::capture::<T>,
+        prepare: crate::field_access::prepare::<T>,
+    }
+}
 
 /// Name one declared-access entry (the `const` the generated per-axis static
 /// arrays are built from). An identity on the name now that an [`AccessName`]

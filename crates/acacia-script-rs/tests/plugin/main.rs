@@ -23,6 +23,7 @@ use acacia_scripting_core::glam::Vec3;
 // baked defaults - is asserted in [`fields`]; that the expansion resolves its
 // own support names rather than the author's is asserted in [`shadowing`].
 mod data;
+mod field_access;
 mod fields;
 mod shadowing;
 

@@ -119,6 +119,7 @@ fn record_ev<T: Default + Clone + Send + Sync + 'static>(
         resource_writes: access(rw),
         event_reads: access(er),
         fields: &[],
+        field_access: None,
         field_defaults: &[],
         layout_claims: &[],
     }

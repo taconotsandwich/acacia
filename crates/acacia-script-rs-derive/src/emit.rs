@@ -26,6 +26,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let (field_idents, field_keys, field_types) = field_parts(&input.fields);
     let field_count = field_idents.len();
     let deserialize_impl = deserialize_fields(ident, &field_idents, &field_keys, &field_types);
+    let capture_impl = capture_fields(ident, &field_idents, &field_keys, &field_types);
     let bound_assertions = bound_assertions(ident, &field_types, true);
     let fields_static = field_metadata(&field_keys, &field_types, field_count);
 
@@ -78,6 +79,8 @@ pub fn script(input: &ScriptInput) -> TokenStream {
 
         #deserialize_impl
 
+        #capture_impl
+
         // All registration lives in an anonymous const so nothing leaks into the
         // enclosing module namespace.
         const _: () = {
@@ -112,6 +115,9 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                 __acacia_record.behavior = (&::acacia_script_rs::__private::Probe::<#ident>(
                     ::core::marker::PhantomData)).behavior_slot();
                 __acacia_record.execution_order = #execution_order;
+                __acacia_record.field_access = ::core::option::Option::Some(
+                    ::acacia_script_rs::__private::field_access::<#ident>(),
+                );
                 #defaults_build
                 #claims_assign
                 __acacia_record
@@ -232,6 +238,30 @@ fn deserialize_fields(
                     }
                 )*
                 ::core::result::Result::Ok(())
+            }
+        }
+    }
+}
+
+fn capture_fields(
+    ident: &syn::Ident,
+    field_idents: &[&syn::Ident],
+    field_keys: &[String],
+    field_types: &[&syn::Type],
+) -> TokenStream {
+    quote! {
+        impl ::acacia_script_rs::__private::CaptureScriptFields for #ident {
+            fn acacia_capture_fields(&self) -> ::acacia_script_rs::__private::ScriptFieldValues {
+                let mut __acacia_fields = ::acacia_script_rs::__private::Vec::new();
+                #(
+                    __acacia_fields.push((
+                        ::acacia_script_rs::__private::String::from(#field_keys),
+                        <#field_types as ::acacia_script_rs::__private::FieldValue>::to_authored(
+                            &self.#field_idents,
+                        ),
+                    ));
+                )*
+                __acacia_fields
             }
         }
     }

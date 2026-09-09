@@ -79,6 +79,7 @@ pub mod ctx;
 #[cfg(feature = "std")]
 #[doc(hidden)]
 pub mod diagnostics;
+pub mod field_access;
 pub mod identity;
 pub mod lifecycle;
 pub mod mask;
@@ -185,6 +186,7 @@ pub use ctx::{
     AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, EventIds,
     EventStream, ResourceIds, ScriptCtx, ScriptSeams,
 };
+pub use field_access::{ScriptFieldAccess, ScriptFieldAccessError, ScriptFieldValues};
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use lifecycle::NativeScriptStates;
 #[cfg(all(feature = "std", feature = "plugin"))]

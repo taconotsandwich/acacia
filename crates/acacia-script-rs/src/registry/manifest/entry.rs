@@ -121,6 +121,7 @@ pub(in crate::registry) fn build_entry(
         resource_writes,
         event_reads,
         fields,
+        field_access: record.field_access,
         layout_claims,
         component_type_id: None,
         resolved_access: None,

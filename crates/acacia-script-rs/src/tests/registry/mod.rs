@@ -70,6 +70,7 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         resource_writes: &[],
         event_reads: &[],
         fields: &[],
+        field_access: None,
         field_defaults: &[],
         layout_claims: &[],
     }
