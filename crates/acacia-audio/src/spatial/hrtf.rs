@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 pub enum Spatializer {
     #[default]
     Panning,
-    StructuralHrtf,
+    Hrtf,
 }
 
 pub trait HrtfSpatializer: Send + 'static {
@@ -55,23 +55,33 @@ impl HrtfSpatializer for PanningSpatializer {
 }
 
 #[cfg(feature = "hrtf")]
-mod structural;
+mod dataset;
 #[cfg(feature = "hrtf")]
-pub use structural::StructuralHrtf;
+mod measured;
+#[cfg(feature = "hrtf")]
+pub use dataset::{HrtfDataset, HrtfMeasurement};
+#[cfg(feature = "hrtf")]
+pub use measured::MeasuredHrtf;
 
 pub(crate) fn build(kind: Spatializer, sample_rate: u32) -> Box<dyn HrtfSpatializer> {
     match kind {
         Spatializer::Panning => Box::new(PanningSpatializer::default()),
-        Spatializer::StructuralHrtf => {
+        Spatializer::Hrtf => {
             #[cfg(feature = "hrtf")]
             {
-                Box::new(StructuralHrtf::new(sample_rate))
+                Box::new(MeasuredHrtf::new(
+                    HrtfDataset::kemar(sample_rate).expect("validated HRTF output rate"),
+                ))
             }
             #[cfg(not(feature = "hrtf"))]
             {
                 let _ = sample_rate;
-                panic!("StructuralHrtf requires the hrtf feature");
+                panic!("Hrtf requires the hrtf feature");
             }
         }
     }
 }
+
+#[cfg(all(test, feature = "hrtf"))]
+#[path = "../tests/spatial/dataset.rs"]
+mod tests;

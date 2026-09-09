@@ -241,12 +241,18 @@ impl AudioConfig {
                 message: "must be finite and greater than zero".to_string(),
             });
         }
-        if !cfg!(feature = "hrtf")
-            && self.spatializer == crate::spatial::hrtf::Spatializer::StructuralHrtf
-        {
+        if !cfg!(feature = "hrtf") && self.spatializer == crate::spatial::hrtf::Spatializer::Hrtf {
             return Err(SettingsError::InvalidValue {
                 field: "spatializer".into(),
-                message: "StructuralHrtf requires the audio_hrtf build feature".into(),
+                message: "Hrtf requires the audio_hrtf build feature".into(),
+            });
+        }
+        if self.spatializer == crate::spatial::hrtf::Spatializer::Hrtf
+            && !(8_000..=192_000).contains(&self.sample_rate)
+        {
+            return Err(SettingsError::InvalidValue {
+                field: "sample_rate".into(),
+                message: "Hrtf requires a sample rate between 8 and 192 kHz".into(),
             });
         }
         let mut names = HashSet::with_capacity(self.buses.len());
@@ -412,12 +418,11 @@ impl AuthoringSettingsProvider for AudioConfig {
                             label: "Spatial Renderer".into(),
                             field_type: SettingsFieldType::Enum,
                             tooltip: Some(
-                                "StructuralHrtf models ear timing and head shadow for headphones"
-                                    .into(),
+                                "Hrtf uses measured MIT KEMAR responses for headphones".into(),
                             ),
                             range: None,
                             variants: Some(if cfg!(feature = "hrtf") {
-                                vec!["Panning".into(), "StructuralHrtf".into()]
+                                vec!["Panning".into(), "Hrtf".into()]
                             } else {
                                 vec!["Panning".into()]
                             }),

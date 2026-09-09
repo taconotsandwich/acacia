@@ -64,7 +64,7 @@ fn panning_renderer_keeps_center_power_and_left_right_orientation() {
 #[cfg(feature = "hrtf")]
 mod hrtf {
     use super::*;
-    use crate::spatial::hrtf::StructuralHrtf;
+    use crate::spatial::hrtf::{HrtfDataset, MeasuredHrtf};
     use crate::test_allocation::{measure_memory_operations, MemoryOperations};
     use crate::{
         AudioCommand, AudioConfig, MixerEngine, SpatialParams, Spatializer, VoiceId, VoiceSource,
@@ -74,30 +74,28 @@ mod hrtf {
 
     #[test]
     fn far_ear_arrives_later_and_direction_reversal_swaps_ears() {
-        let mut right = StructuralHrtf::new(48000);
-        let mut left = StructuralHrtf::new(48000);
+        let mut right = MeasuredHrtf::new(HrtfDataset::kemar(48000).unwrap());
+        let mut left = MeasuredHrtf::new(HrtfDataset::kemar(48000).unwrap());
         right.set_direction(std::f32::consts::FRAC_PI_2, 0.0);
         left.set_direction(-std::f32::consts::FRAC_PI_2, 0.0);
-        let mut first_far = None;
-        let mut first_near = None;
-        for frame in 0..64 {
+        let mut peaks = [(0.0_f32, 0); 2];
+        for frame in 0..160 {
             let input = if frame == 0 { [1.0; 2] } else { [0.0; 2] };
             let a = right.process(input);
             let b = left.process(input);
             assert!((a[0] - b[1]).abs() < 1e-6 && (a[1] - b[0]).abs() < 1e-6);
-            if a[0].abs() > 1e-5 && first_far.is_none() {
-                first_far = Some(frame);
-            }
-            if a[1].abs() > 1e-5 && first_near.is_none() {
-                first_near = Some(frame);
+            for ear in 0..2 {
+                if a[ear].abs() > peaks[ear].0 {
+                    peaks[ear] = (a[ear].abs(), frame);
+                }
             }
         }
-        assert_eq!(first_near, Some(0));
-        assert!((30..=32).contains(&first_far.unwrap()));
+        assert!(peaks[0].1 > peaks[1].1 + 20);
+        assert!(peaks[1].0 > peaks[0].0);
     }
 
     fn ear_energy(frequency: f32) -> [f32; 2] {
-        let mut renderer = StructuralHrtf::new(48000);
+        let mut renderer = MeasuredHrtf::new(HrtfDataset::kemar(48000).unwrap());
         renderer.set_direction(std::f32::consts::FRAC_PI_2, 0.0);
         let mut energy = [0.0; 2];
         for frame in 0..8192 {
@@ -116,15 +114,16 @@ mod hrtf {
     fn head_shadow_attenuates_far_ear_high_frequencies() {
         let low = ear_energy(100.0);
         let high = ear_energy(6000.0);
-        assert!(low[1] / low[0] < 1.5);
-        assert!(high[1] / high[0] > 16.0);
+        // The compact measurement includes the torso and pinna response;
+        // test frequency-dependent head shadow, not the former sphere model.
+        assert!(high[1] / high[0] > 10.0 * low[1] / low[0]);
     }
 
     #[test]
     fn hrtf_tail_survives_callback_boundaries_without_allocating() {
         let config = AudioConfig {
             buffer_size: 8,
-            spatializer: Spatializer::StructuralHrtf,
+            spatializer: Spatializer::Hrtf,
             ..Default::default()
         };
         let mut engine = MixerEngine::new_from_config(&config);

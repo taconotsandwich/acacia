@@ -1,0 +1,18 @@
+MIT KEMAR compact head-related impulse response measurements
+Copyright 1994 MIT Media Laboratory
+Authors: Bill Gardner and Keith Martin
+HRTF Measurements of a KEMAR Dummy-Head Microphone,
+MIT Media Lab Perceptual Computing Technical Report #280, May 1994.
+https://sound.media.mit.edu/resources/KEMAR.html
+
+The authors provide the data free with no restrictions on use, provided
+that they are cited when it is used in research or commercial applications.
+Retain this attribution in applications distributing this data.
+
+Source: https://sound.media.mit.edu/resources/KEMAR/compact.zip
+kemar.bin retains the archive's 368 stereo 128-frame, 44100 Hz signed
+16-bit responses without changing samples. Records sorted by archive path:
+16-bit little-endian elevation (signed degrees), azimuth (unsigned degrees),
+then 128 interleaved signed 16-bit little-endian left/right sample pairs.
+The compact data uses the normal pinna, speaker equalization, and symmetry;
+negative azimuths mirror the measured hemisphere and exchange ears.
