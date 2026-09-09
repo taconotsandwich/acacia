@@ -1,15 +1,17 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use acacia_core::Entity;
-use acacia_ecs::{ChangeRead, ChangeReader, World};
+use acacia_ecs::World;
+#[cfg(feature = "native-script-replication")]
+use acacia_ecs::{ChangeRead, ChangeReader};
 use acacia_scripting_core::script_packet::wire::{OwnerKey, OwnerKind};
 use acacia_scripting_core::{ManagedScriptStore, ScriptMutationBatch, ScriptTypeId, ScriptTypeMap};
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;
 use super::super::entity::{NetworkEntityId, NetworkEntityRegistry, NetworkEntityRegistryDomain};
-use super::super::script::{
-    script_registration_revision, NativeScriptReplication, ScriptReplicationCatalog,
-};
+#[cfg(feature = "native-script-replication")]
+use super::super::script::NativeScriptReplication;
+use super::super::script::{script_registration_revision, ScriptReplicationCatalog};
 use super::errors::EcsIrServerError;
 use super::MAX_ECS_IR_SERVER_SCRIPTS;
 
@@ -82,15 +84,18 @@ pub(super) fn collect_current_scripts(
     }
     let mut attached = {
         let runtime_types = world.get_resource::<ScriptTypeMap>();
+        #[cfg(feature = "native-script-replication")]
         let native = world.get_resource::<NativeScriptReplication>();
-        for schema in catalog.records().filter(|schema| {
-            native.as_ref().is_none_or(|native| {
+        for schema in catalog.records() {
+            #[cfg(feature = "native-script-replication")]
+            if native.as_ref().is_some_and(|native| {
                 native
                     .registry
                     .get(ScriptTypeId(schema.script_type_id().get()))
-                    .is_none()
-            })
-        }) {
+                    .is_some()
+            }) {
+                continue;
+            }
             let type_id = ScriptTypeId(schema.script_type_id().get());
             let runtime = runtime_types
                 .as_ref()
@@ -124,6 +129,7 @@ pub(super) fn collect_current_scripts(
         if let (Some(runtime_types), Some(scripts)) = (runtime_types.as_ref(), scripts.as_ref()) {
             validate_live_required_script_storage(runtime_types, scripts, &attached)?;
         }
+        #[cfg(feature = "native-script-replication")]
         if let Some(native) = native.as_ref() {
             let read = world.change_read(&ChangeReader::from_start());
             for entry in native
@@ -240,6 +246,7 @@ pub(super) fn collect_current_scripts(
     })
 }
 
+#[cfg(feature = "native-script-replication")]
 pub(super) fn collect_native_dirty_scripts(
     world: &World,
     read: ChangeRead,

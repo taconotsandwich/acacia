@@ -187,6 +187,7 @@ pub(super) fn preflight_commit_batch(
             .ok_or(EcsIrClientApplyError::MissingManagedScriptStore)?;
         for storage in &entity_plan.storage_writes {
             let fixed_fields = match &storage.value {
+                #[cfg(feature = "native-script-replication")]
                 ScriptStorageValue::Native { component, .. } => {
                     let present = target_entity.is_some_and(|entity| {
                         world.component_added_at(entity, *component).is_some()
@@ -427,6 +428,7 @@ fn commit_entity_plan(
     }
 
     for removal in &entity_plan.removals {
+        #[cfg(feature = "native-script-replication")]
         if removal.native_component.is_some() {
             let registry = world
                 .resource::<super::super::script::NativeScriptReplication>()
@@ -464,6 +466,7 @@ fn commit_entity_plan(
     }
     for storage in entity_plan.storage_writes {
         let (fixed_fields, callback_mask) = match storage.value {
+            #[cfg(feature = "native-script-replication")]
             ScriptStorageValue::Native {
                 component,
                 instance,

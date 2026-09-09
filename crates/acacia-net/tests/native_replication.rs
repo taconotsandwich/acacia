@@ -1,5 +1,3 @@
-#![cfg(feature = "script-replication")]
-
 use std::cell::RefCell;
 use std::sync::Arc;
 

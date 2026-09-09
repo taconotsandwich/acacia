@@ -13,9 +13,9 @@ use super::super::bridge::{
 use super::super::entity::{NetworkEntityRegistry, MAX_ACTIVE_NETWORK_ENTITIES};
 use super::super::script::ScriptReplicationCatalog;
 use super::baseline::{PeerBaseline, SnapshotMaterializationCache};
-use super::current::{
-    collect_current_scripts, collect_dirty_scripts, collect_native_dirty_scripts,
-};
+#[cfg(feature = "native-script-replication")]
+use super::current::collect_native_dirty_scripts;
+use super::current::{collect_current_scripts, collect_dirty_scripts};
 use super::emission::emit_peer;
 use super::errors::EcsIrServerError;
 use super::membership::{
@@ -167,9 +167,14 @@ impl EcsIrServerReplication {
             return Ok(EcsIrServerEmission::reconciled_empty());
         }
 
-        let mut dirty = collect_dirty_scripts(mutations, catalog, &current)?;
+        let dirty = collect_dirty_scripts(mutations, catalog, &current)?;
         let native_read = world.change_read(&self.native_changes);
-        collect_native_dirty_scripts(world, native_read, &current, &mut dirty);
+        #[cfg(feature = "native-script-replication")]
+        let dirty = {
+            let mut dirty = dirty;
+            collect_native_dirty_scripts(world, native_read, &current, &mut dirty);
+            dirty
+        };
         let mut snapshot_cache = SnapshotMaterializationCache::new();
         let mut retained_chunks = 0usize;
         let mut retained_bytes = 0usize;

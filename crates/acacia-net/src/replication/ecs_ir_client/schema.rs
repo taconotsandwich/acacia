@@ -9,8 +9,7 @@ use acacia_scripting_core::{
 
 use super::super::schema::ScriptSchemaDigest;
 use super::super::script::{
-    script_field_map_identity, script_registration_revision, NativeScriptReplication,
-    ScriptReplicationCatalog,
+    script_field_map_identity, script_registration_revision, ScriptReplicationCatalog,
 };
 use super::plan::RemovalPlan;
 use super::EcsIrClientApplyError;
@@ -213,7 +212,8 @@ pub(super) fn snapshot_metadata(
     }
     let script_types = world.get_resource::<ScriptTypeMap>();
     let field_map = world.get_resource::<FieldMapResource>();
-    let native = world.get_resource::<NativeScriptReplication>();
+    #[cfg(feature = "native-script-replication")]
+    let native = world.get_resource::<super::super::script::NativeScriptReplication>();
     if world.get_resource::<ManagedScriptStore>().is_none() {
         return Err(EcsIrClientApplyError::MissingManagedScriptStore);
     }
@@ -255,6 +255,7 @@ pub(super) fn snapshot_metadata(
             },
         );
     }
+    #[cfg(feature = "native-script-replication")]
     if let Some(native) = native.as_ref() {
         for entry in native.registry.iter() {
             let script_type_id = entry.type_id().0;
@@ -281,15 +282,14 @@ pub(super) fn snapshot_metadata(
             );
         }
     }
-    let reference_schema = field_map
-        .as_ref()
-        .map(|map| map.reference_schema())
-        .or_else(|| {
-            native
-                .as_ref()
-                .map(|native| native.field_map.reference_schema())
-        })
-        .ok_or(EcsIrClientApplyError::MissingFieldMap)?;
+    let reference_schema = field_map.as_ref().map(|map| map.reference_schema());
+    #[cfg(feature = "native-script-replication")]
+    let reference_schema = reference_schema.or_else(|| {
+        native
+            .as_ref()
+            .map(|native| native.field_map.reference_schema())
+    });
+    let reference_schema = reference_schema.ok_or(EcsIrClientApplyError::MissingFieldMap)?;
     Ok(MetadataSnapshot {
         scripts,
         reference_schema,

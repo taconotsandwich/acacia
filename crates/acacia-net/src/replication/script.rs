@@ -2,6 +2,7 @@ mod apply;
 mod catalog;
 mod error;
 mod managed;
+#[cfg(feature = "native-script-replication")]
 mod native;
 mod registration;
 mod requirements;
@@ -17,6 +18,7 @@ pub use catalog::{
     ScriptRecordSchema, ScriptReplicationCatalog,
 };
 pub use error::ScriptReplicationError;
+#[cfg(feature = "native-script-replication")]
 pub use native::NativeScriptReplication;
 pub use registration::{ScriptReplicationType, ScriptReplicationTypes};
 pub use snapshot::{

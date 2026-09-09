@@ -14,6 +14,7 @@ use acacia_scripting_core::{
 use crate::core::net::ConnectionId;
 
 use super::super::entity::{NetworkEntityId, NetworkEntityMappings};
+#[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;
 use super::plan::{BatchPlan, EntityPlan, EntityTarget, TouchedScript};
 use super::{entity_bits, EcsIrClientApplyError};
@@ -194,9 +195,12 @@ pub(super) fn prepare_storage_publication<'a>(
     Ok(StoragePublicationPlan {
         changed,
         store_topology_revision,
+        #[cfg(feature = "native-script-replication")]
         native_change_cursor: world
             .get_resource::<NativeScriptReplication>()
             .map(|_| world.change_cursor()),
+        #[cfg(not(feature = "native-script-replication"))]
+        native_change_cursor: None,
         owner_resyncs,
     })
 }
@@ -237,6 +241,7 @@ fn active_script_storage_on_entity(
             removed: true,
         });
     }
+    #[cfg(feature = "native-script-replication")]
     if let Some(native) = world.get_resource::<NativeScriptReplication>() {
         for entry in native.registry.iter() {
             let component = entry.component_type_id().expect("registered native column");

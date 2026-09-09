@@ -12,9 +12,10 @@ name = "acacia_net"
 
 [features]
 # Game-layer modules.
-default = ["replication", "script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic", "websocket"]
+default = ["replication", "native-script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic", "websocket"]
 replication = []
-script-replication = ["replication", "authority", "dep:acacia-scripting-core", "acacia-scripting-core/managed", "dep:acacia-script-rs"]
+script-replication = ["replication", "authority", "dep:acacia-scripting-core", "acacia-scripting-core/managed"]
+native-script-replication = ["script-replication", "dep:acacia-script-rs"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
 # `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.
@@ -102,6 +103,10 @@ acacia-scripting-core = { path = "../acacia-scripting-core" }
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 criterion = { workspace = true }
 proptest = { workspace = true }
+
+[[test]]
+name = "native_replication"
+required-features = ["native-script-replication"]
 
 [[example]]
 name = "smoke"

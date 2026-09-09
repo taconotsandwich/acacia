@@ -224,6 +224,7 @@ pub(super) fn prepare_entity(
         let script_type_id = script.key.script_type_id();
         let info = &metadata.scripts[&script_type_id];
         if let std::collections::btree_map::Entry::Vacant(entry) = fixed.entry(script_type_id) {
+            #[cfg(feature = "native-script-replication")]
             if info.native_component.is_some() {
                 let entity = existing.ok_or(EcsIrClientApplyError::MissingFixedStorage {
                     entity: network_id,

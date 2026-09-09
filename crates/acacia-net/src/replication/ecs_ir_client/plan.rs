@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::{ComponentTypeId, Entity};
+#[cfg(feature = "native-script-replication")]
 use acacia_script_rs::field_access::PreparedScriptFields;
 use acacia_scripting_core::script_packet::RetirementIdentity;
 use acacia_scripting_core::{DynamicScriptFields, PendingScriptFields, ScriptReferenceTable};
@@ -180,6 +181,7 @@ pub(super) enum ScriptStorageValue {
         fixed_fields: Vec<u8>,
         callback_mask: acacia_scripting_core::CallbackMask,
     },
+    #[cfg(feature = "native-script-replication")]
     Native {
         component: ComponentTypeId,
         instance: PreparedScriptFields,

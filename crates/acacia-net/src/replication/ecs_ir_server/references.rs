@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU64;
 
 use acacia_ecs::World;
+#[cfg(feature = "native-script-replication")]
 use acacia_script_rs::replication::capture_script_fields;
 use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::{
@@ -11,9 +12,11 @@ use acacia_scripting_core::{
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;
 use super::super::entity::NetworkEntityId;
+#[cfg(feature = "native-script-replication")]
+use super::super::script::NativeScriptReplication;
 use super::super::script::{
-    encode_script_snapshot, extract_script_snapshot, NativeScriptReplication, ScriptFieldRecord,
-    ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog,
+    encode_script_snapshot, extract_script_snapshot, ScriptFieldRecord, ScriptFieldStorage,
+    ScriptRecordSchema, ScriptReplicationCatalog,
 };
 use super::super::script_reference::{
     detach_script_reference_fields, NetworkReferenceId, MAX_NETWORK_REFERENCES_PER_ENTITY,
@@ -178,7 +181,9 @@ pub(super) fn materialize_script_snapshot(
                 script_type_id: key.script_type_id(),
             })?;
     let scripts = world.get_resource::<ManagedScriptStore>();
+    #[cfg(feature = "native-script-replication")]
     let native = world.get_resource::<NativeScriptReplication>();
+    #[cfg(feature = "native-script-replication")]
     let native_snapshot = native
         .as_ref()
         .and_then(|native| {
@@ -194,9 +199,12 @@ pub(super) fn materialize_script_snapshot(
                 })
         })
         .transpose()
-        .map_err(EcsIrServerError::NativeStorage)?;
-    let (fixed_fields, dynamic_fields) = if let Some(snapshot) = native_snapshot.as_ref() {
-        (snapshot.fixed.as_slice(), Some(&snapshot.dynamic))
+        .map_err(EcsIrServerError::NativeStorage)?
+        .map(|snapshot| (snapshot.fixed, snapshot.dynamic));
+    #[cfg(not(feature = "native-script-replication"))]
+    let native_snapshot: Option<(Vec<u8>, DynamicScriptFields)> = None;
+    let (fixed_fields, dynamic_fields) = if let Some((fixed, dynamic)) = native_snapshot.as_ref() {
+        (fixed.as_slice(), Some(dynamic))
     } else {
         let scripts = scripts
             .as_ref()

@@ -19,6 +19,7 @@ pub trait NetworkScriptExt {
     fn network_identity(&self, entity: Entity) -> Option<NetworkIdentity>;
 }
 
+#[cfg(feature = "native-script-replication")]
 impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
     fn network_identity(&self, entity: Entity) -> Option<NetworkIdentity> {
         if !self.is_alive(entity) {
