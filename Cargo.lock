@@ -2390,6 +2390,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-test-host"
+version = "0.1.0"
+dependencies = [
+ "acacia-test",
+ "serde_json",
+]
+
+[[package]]
 name = "acacia-tilemap"
 version = "0.1.0"
 dependencies = [

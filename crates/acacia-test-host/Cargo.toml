@@ -1,0 +1,9 @@
+[package]
+name = "acacia-test-host"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-test = { path = "../acacia-test", default-features = false }
+serde_json.workspace = true
