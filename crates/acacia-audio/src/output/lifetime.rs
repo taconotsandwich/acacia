@@ -116,4 +116,62 @@ mod tests {
         assert!(matches!(result, Err(error) if error == "device unavailable"));
         assert!(observed.load(Ordering::Acquire));
     }
+
+    #[test]
+    #[ignore = "requires a real default audio output device"]
+    fn repeated_device_ownership_stops_callbacks_and_releases_playing_sources() {
+        use crate::state::RuntimeAudioCommand;
+        use crate::{AudioCommand, VoiceId, VoiceSource, VoiceStart};
+        use std::time::Duration;
+
+        for cycle in 0..3 {
+            let config = AudioConfig {
+                physical_voices: 2,
+                ..Default::default()
+            };
+            let diagnostics = AudioDiagnostics::default();
+            let control = AudioRuntimeControl::new();
+            let generation = control.begin_generation();
+            let (owner, resources) = OutputLifetime::open(&config, diagnostics.clone(), control)
+                .expect("open the default device on its owner thread");
+            let samples: Arc<[f32]> = vec![0.0; 96_000].into();
+            let weak = Arc::downgrade(&samples);
+            let monitor = crate::VoiceMonitor::default();
+            let submitted = resources.clock.current_samples();
+            resources
+                .commands
+                .try_send(RuntimeAudioCommand {
+                    generation,
+                    command: AudioCommand::PlayVoice {
+                        voice_id: VoiceId(1),
+                        source: VoiceSource::Buffer,
+                        clip_data: samples,
+                        clip_sample_rate: 48_000,
+                        clip_channels: 1,
+                        start: VoiceStart {
+                            monitor: Some(monitor.clone()),
+                            ..Default::default()
+                        },
+                    },
+                })
+                .unwrap();
+            std::thread::sleep(Duration::from_millis(150));
+            assert!(resources.clock.current_samples() > 0);
+            assert_eq!(monitor.read().state, crate::PlaybackState::Playing);
+            let latency = monitor.read().dsp_sample.saturating_sub(submitted);
+            drop(owner);
+            let stopped = resources.clock.current_samples();
+            std::thread::sleep(Duration::from_millis(30));
+            assert_eq!(resources.clock.current_samples(), stopped);
+            assert!(
+                weak.upgrade().is_none(),
+                "shutdown must release the active clip"
+            );
+            eprintln!(
+                "device cycle {cycle}: {} Hz, {stopped} samples, command lead {latency} samples, {:?}",
+                resources.clock.sample_rate(),
+                diagnostics.snapshot()
+            );
+        }
+    }
 }
