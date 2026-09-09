@@ -14,9 +14,20 @@ container_engine=""
 container_id=""
 temporary_dir=""
 cid_file=""
+client_cid_file=""
 
 cleanup() {
     local cleanup_id="$container_id"
+    local client_id=""
+    if [[ -n "$client_cid_file" && -s "$client_cid_file" && -n "$container_engine" ]]; then
+        IFS= read -r client_id <"$client_cid_file" || true
+        if [[ -n "$client_id" ]]; then
+            "$container_engine" rm --force "$client_id" >/dev/null 2>&1 || true
+        fi
+    fi
+    if [[ -n "$client_cid_file" ]]; then
+        rm -f -- "$client_cid_file"
+    fi
     if [[ -z "$cleanup_id" && -n "$cid_file" && -s "$cid_file" ]]; then
         IFS= read -r cleanup_id <"$cid_file" || true
     fi
@@ -52,12 +63,13 @@ finish() {
     exit "$failures"
 }
 
-if (( $# < 1 || $# > 2 )); then
-    fail usage "expected: containers/server/image-smoke-test <image> [rust|coreclr|mixed]"
+if (( $# < 1 || $# > 3 )); then
+    fail usage "expected: containers/server/image-smoke-test <image> [rust|coreclr|mixed] [client-image]"
     finish
 fi
 image_tag="$1"
 script_variant="${2:-}"
+client_image="${3:-}"
 case "$script_variant" in
     "" | rust | coreclr | mixed) ;;
     *) fail usage "unknown script variant: $script_variant"; finish ;;
@@ -263,6 +275,23 @@ if [[ -n "$script_variant" ]]; then
             fi
         fi
     done
+fi
+
+if [[ -n "$client_image" ]]; then
+    client_cid_file="$temporary_dir/client.cid"
+    if client_output="$(timeout --signal=TERM --kill-after=10s 40s "$container_engine" run --rm \
+        --platform linux/amd64 --cidfile "$client_cid_file" --network "container:$container_id" \
+        --env ACACIA_CONFORMANCE_ROLE=runtime-client \
+        --env ACACIA_CONFORMANCE_TRANSPORT=quic \
+        --env ACACIA_CONFORMANCE_CLIENT_NONCE=18446744073709551615 \
+        --env "ACACIA_CONFORMANCE_NETWORK_PORT=$container_network_port" \
+        --env "ACACIA_CONFORMANCE_HTTP_BASE=http://127.0.0.1:$container_http_port" \
+        "$client_image" 2>&1)" && [[ "$client_output" == *'ACACIA_BACKEND_CONFORMANCE_RUNTIME_CLIENT {"Succeeded":true,'* ]]; then
+        pass authenticated-client "packaged CoreCLR client received an authenticated pong"
+    else
+        fail authenticated-client "packaged client did not complete the authenticated protocol"
+    fi
+    printf '%s\n' "$client_output"
 fi
 
 if "$container_engine" kill --signal TERM "$container_id" >/dev/null; then

@@ -52,18 +52,25 @@ fn server_images() {
                 .is_ok_and(|result| result.status.success())
         })
         .expect("a running Docker or Podman engine");
-    let staged = tempfile::Builder::new()
-        .prefix("acacia-server-images-")
-        .tempdir()
-        .expect("server image staging directory");
+    let staged = workspace.join("target/acacia-dev/server-images/projects");
+    fs::create_dir_all(&staged).expect("server image staging directory");
+    let stage_lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(staged.join("build.lock"))
+        .expect("server image build lock");
+    stage_lock.lock().expect("lock staged server builds");
     let run_id = format!("{}-{}", &revision[..12], std::process::id());
     let logs = workspace
         .join("target/acacia-dev/server-images")
         .join(&run_id);
     fs::create_dir_all(&logs).expect("image evidence directory");
     let mut receipts = Vec::new();
-    for variant in ["rust", "coreclr", "mixed"] {
-        let project = staged.path().join(variant);
+    let mut client_image = None;
+    for variant in ["coreclr", "rust", "mixed"] {
+        let project = staged.join(variant);
         stage_project(&workspace, &project, variant);
         let tag = format!("localhost/acacia-server:{run_id}-{variant}");
         run(
@@ -83,12 +90,23 @@ fn server_images() {
             image_id.starts_with("sha256:"),
             "immutable image ID: {image_id}"
         );
+        if variant == "coreclr" {
+            client_image = Some(image_id.clone());
+        }
         run(
             &workspace,
             &logs,
             &format!("{variant}-smoke"),
             "containers/server/image-smoke-test",
-            &[image_id.clone().into(), variant.into()],
+            &[
+                image_id.clone().into(),
+                variant.into(),
+                client_image
+                    .as_ref()
+                    .expect("CoreCLR probe image")
+                    .clone()
+                    .into(),
+            ],
             Duration::from_secs(240),
         );
         receipts.push(json!({"variant": variant, "tag": tag, "image_id": image_id,
@@ -118,13 +136,15 @@ fn run(
     arguments: &[OsString],
     timeout: Duration,
 ) {
+    let temporary = logs.join("tmp");
+    fs::create_dir_all(&temporary).expect("compiler temporary directory");
     let mut process = ProcessGuard::spawn_with_args(
         &workspace.join(executable),
         arguments,
         workspace,
         logs,
         name,
-        &[],
+        &[("TMPDIR", temporary.to_string_lossy().into_owned())],
     );
     let status = process.wait_timeout(timeout);
     if status.is_none() {
@@ -155,6 +175,13 @@ fn output(workspace: &Path, executable: &str, arguments: &[&str]) -> String {
 }
 
 fn stage_project(workspace: &Path, project: &Path, variant: &str) {
+    for authored in ["assets", "native-scripts"] {
+        let path = project.join(authored);
+        if path.exists() {
+            fs::remove_dir_all(&path)
+                .unwrap_or_else(|error| panic!("replace {}: {error}", path.display()));
+        }
+    }
     copy_dir_recursive(&fixture_root("backend-conformance"), project);
     let native = variant != "coreclr";
     let managed = variant != "rust";

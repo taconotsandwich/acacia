@@ -385,6 +385,7 @@ dependencies = [
  "acacia-net",
  "acacia-script-rs",
  "base64 0.23.1",
+ "serde",
  "serde_json",
  "uuid",
 ]

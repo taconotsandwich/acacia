@@ -14,6 +14,8 @@ use acacia_script_rs::{script, ScriptCtx, Start, Update};
 
 mod tickets;
 use tickets::{Tickets, AUDIENCE};
+mod messages;
+use messages::Messages;
 
 #[script]
 #[derive(Clone, Default)]
@@ -23,6 +25,7 @@ struct NativeServerProbe {
     #[replicated]
     ticks: u32,
     tickets: Option<Tickets>,
+    messages: Option<Messages>,
 }
 
 impl Start for NativeServerProbe {
@@ -68,8 +71,9 @@ impl Start for NativeServerProbe {
             Arc::new(auth),
         )
         .expect("shared server listeners");
-        cx.resource::<NetworkSession>()
-            .expect("networking package")
+        let session = cx.resource::<NetworkSession>().expect("networking package");
+        self.messages = Some(Messages::new(&session));
+        session
             .start_server_listeners(listeners, Duration::from_secs(5))
             .expect("server listeners");
         let http = cx
@@ -110,6 +114,10 @@ impl Update for NativeServerProbe {
         if !self.start_server {
             return;
         }
+        self.messages
+            .as_ref()
+            .expect("message service")
+            .update(&cx.resource::<NetworkSession>().expect("networking package"));
         let http = cx.resource::<HttpServer>().expect("HTTP package");
         for _ in 0..64 {
             let Some(request) = http.try_next_request().expect("HTTP request") else {
