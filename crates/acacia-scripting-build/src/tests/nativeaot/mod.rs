@@ -77,6 +77,89 @@ fn build_incremental_skips_when_not_stale() {
 }
 
 #[test]
+fn canceled_incremental_build_does_not_report_a_cached_success() {
+    let directory = tempfile::tempdir().unwrap();
+    CSharpManifest::new(directory.path()).save().unwrap();
+    let result = NativeAotBuilder::new(directory.path())
+        .control(DotnetSdkControl {
+            deadline: Some(std::time::Instant::now()),
+            cancellation: None,
+        })
+        .build_incremental();
+    let Err(NativeAotError::DotnetSdk(DotnetSdkError::Process(error))) = result else {
+        panic!("expired budget reported a cached success: {result:?}");
+    };
+    assert_eq!(
+        error.kind,
+        acacia_process_supervisor::ProcessRunErrorKind::Deadline
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn source_generator_build_obeys_cancellation_after_it_starts() {
+    use std::{
+        os::unix::fs::PermissionsExt,
+        sync::{
+            atomic::{AtomicBool, Ordering},
+            Arc,
+        },
+        time::{Duration, Instant},
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let generator = directory.path().join("SourceGenerator");
+    std::fs::create_dir(&generator).unwrap();
+    std::fs::write(
+        generator.join("Acacia.SourceGenerator.csproj"),
+        "<Project />",
+    )
+    .unwrap();
+    let executable = directory.path().join("dotnet");
+    std::fs::write(
+        &executable,
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > started\nexec sleep 30\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let sdk = DotnetSdk::from_install(
+        directory.path().to_owned(),
+        executable,
+        "fixture".into(),
+        "osx-arm64".into(),
+        directory.path().to_owned(),
+    );
+    let canceled = Arc::new(AtomicBool::new(false));
+    let control = DotnetSdkControl {
+        deadline: Some(Instant::now() + Duration::from_secs(15)),
+        cancellation: Some(Arc::clone(&canceled)),
+    };
+    let started = generator.join("started");
+    let signal = std::thread::spawn(move || {
+        let end = Instant::now() + Duration::from_secs(10);
+        while !started.is_file() && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        canceled.store(true, Ordering::Release);
+        std::fs::read_to_string(started)
+    });
+    let result = ensure_source_generator_dll(directory.path(), &sdk, &control);
+    let arguments = signal
+        .join()
+        .unwrap()
+        .expect("source generator command started");
+    assert!(arguments.starts_with("build\n"), "{arguments}");
+    assert!(arguments.contains("Acacia.SourceGenerator.csproj\n"));
+    let Err(NativeAotError::Process(error)) = result else {
+        panic!("{result:?}")
+    };
+    assert_eq!(
+        error.kind,
+        acacia_process_supervisor::ProcessRunErrorKind::Canceled
+    );
+    assert!(error.cleanup_complete, "{error}");
+}
+
+#[test]
 fn nativeaot_path_prepends_preserve_the_private_command_path() {
     let private = PathBuf::from("private-dotnet-root");
     let ndk = PathBuf::from("android-ndk-bin");

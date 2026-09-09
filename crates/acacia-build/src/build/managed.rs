@@ -221,6 +221,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         reset_metadata_assembly_list(&metadata_assembly_list)?;
         let metadata_assembly_list_arg = msbuild_absolute_path(&metadata_assembly_list)?;
         let builder = acacia_scripting_build::NativeAotBuilder::new(&csproj)
+            .control(ctx.dotnet_control())
             .output_dir(&output_dir)
             .configuration("Release")
             .runtime_identifier(managed_dotnet_rid(ctx.target)?)

@@ -29,7 +29,7 @@ pub enum BuildError {
     ContentImage(#[from] acacia_loader::ContentImageError),
 
     #[error(transparent)]
-    NativeAot(#[from] acacia_scripting_build::NativeAotError),
+    NativeAot(acacia_scripting_build::NativeAotError),
 
     #[error(transparent)]
     Io(#[from] std::io::Error),
@@ -89,3 +89,13 @@ impl From<acacia_scripting_build::DotnetSdkError> for BuildError {
 #[cfg(test)]
 #[path = "tests/error/mod.rs"]
 mod tests;
+
+impl From<acacia_scripting_build::NativeAotError> for BuildError {
+    fn from(error: acacia_scripting_build::NativeAotError) -> Self {
+        match error {
+            acacia_scripting_build::NativeAotError::Process(error) => Self::Process(error),
+            acacia_scripting_build::NativeAotError::DotnetSdk(error) => error.into(),
+            other => Self::NativeAot(other),
+        }
+    }
+}
