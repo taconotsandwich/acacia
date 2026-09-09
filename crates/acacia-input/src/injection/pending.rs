@@ -106,14 +106,6 @@ impl PendingInput {
         &self.events
     }
 
-    pub fn pointer_report(&self) -> Option<([f32; 2], Vec<&str>)> {
-        let position = self.pointer_position?;
-        Some((
-            position,
-            self.mouse_held.iter().map(String::as_str).collect(),
-        ))
-    }
-
     pub fn apply_to(
         &self,
         input: &mut InputResource,

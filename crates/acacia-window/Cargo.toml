@@ -11,8 +11,10 @@ publish = false
 # `src/lib.rs` for the actual gate.
 default = []
 server = []
+input-injection = ["dep:acacia-input"]
 
 [dependencies]
+acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 

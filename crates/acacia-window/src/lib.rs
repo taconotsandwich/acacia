@@ -9,6 +9,9 @@ mod cursor;
 mod input;
 mod text;
 
+#[cfg(feature = "input-injection")]
+pub mod injection;
+
 pub use accessibility::{
     WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityActions,
     WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityOrientation,

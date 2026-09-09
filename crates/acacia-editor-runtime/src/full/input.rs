@@ -57,32 +57,23 @@ pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayE
             .map_err(|error| PlayError::backend(format!("play input frame failed: {error}")))?;
     }
     #[cfg(feature = "editor-package-acacia-window")]
-    report_pointer_to_window(session);
+    report_input_to_window(session);
     session.pending_input.finish_frame();
     Ok(())
 }
 
-/// Report the agent's pointer the way a window backend reports a real one.
-/// UI routing reads the window's pointer facts, so a play session that only
-/// wrote the gameplay input state would point at nothing.
+/// Feed queued events through the same window facts used by UI routing.
 #[cfg(all(
     feature = "editor-package-acacia-input",
     feature = "editor-package-acacia-window"
 ))]
-fn report_pointer_to_window(session: &mut PlaySession) {
-    let report = session.pending_input.pointer_report();
-    let Some(frames) = session
+fn report_input_to_window(session: &mut PlaySession) {
+    if let Some(frames) = session
         .app
         .world
         .get_resource_mut::<acacia_window::WindowInputFrames>()
-    else {
-        return;
-    };
-    // A play frame starts here, so this frame's presses and releases are the
-    // ones the pointer reports, never the previous frame's.
-    frames.begin_frame();
-    if let Some((position, buttons)) = report {
-        frames.drive_pointer(acacia_window::PRIMARY_WINDOW_ID, position, &buttons);
+    {
+        acacia_window::injection::report_frame(frames, session.pending_input.events());
     }
 }
 

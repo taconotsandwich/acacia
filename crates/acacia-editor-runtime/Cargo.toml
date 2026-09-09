@@ -273,7 +273,7 @@ acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 # Video-enabled render apps install UI playback and audio routing.
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
-acacia-window = { path = "../acacia-window", optional = true }
+acacia-window = { path = "../acacia-window", features = ["input-injection"], optional = true }
 acacia-world-hydrate = { path = "../acacia-world-hydrate", optional = true }
 glam = { workspace = true }
 image = { workspace = true }
