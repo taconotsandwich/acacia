@@ -206,6 +206,9 @@ fn run(
         drain_reclaims(&reclaim_rx);
         refilled = set.pump(capacity * DECODE_FRAMES) > 0;
     }
+    // Crossbeam retains buffered requests while the sender is alive, even
+    // after its receiver disconnects. Release their permits before joining.
+    while receiver.try_recv().is_ok() {}
     set.clear();
     drain_reclaims(&reclaim_rx);
 }
