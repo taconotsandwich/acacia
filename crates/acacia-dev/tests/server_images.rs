@@ -40,7 +40,10 @@ fn server_image_projects_stage_with_resolvable_native_dependencies() {
 #[test]
 #[ignore = "builds release Rust, CoreCLR, and mixed Linux server images"]
 fn server_images() {
-    assert!(cfg!(all(target_os = "linux", target_arch = "x86_64")));
+    assert_eq!(
+        (std::env::consts::OS, std::env::consts::ARCH),
+        ("linux", "x86_64")
+    );
     let workspace = workspace_root();
     let revision = output(&workspace, "git", &["rev-parse", "HEAD"]);
     let engine = ["docker", "podman"]
@@ -156,7 +159,10 @@ struct ImageCleanup<'a> {
 #[test]
 #[ignore = "builds release products and verifies their Kubernetes lifecycle"]
 fn server_kubernetes() {
-    assert!(cfg!(all(target_os = "linux", target_arch = "x86_64")));
+    assert_eq!(
+        (std::env::consts::OS, std::env::consts::ARCH),
+        ("linux", "x86_64")
+    );
     let workspace = workspace_root();
     let logs = workspace
         .join("target/acacia-dev/kubernetes")
