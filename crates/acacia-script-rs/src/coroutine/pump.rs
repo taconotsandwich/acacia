@@ -3,13 +3,13 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::task::{Context, Waker};
 
-use acacia_core::__private::panic::AssertUnwindSafe;
-use acacia_ecs::{Entity, Resource, World, WorldAccess};
+use acacia_ecs::{ComponentTypeId, Entity, Resource, World, WorldAccess};
 use acacia_scripting_core::script_commands::{self, DeferredWorldScope};
 
 use crate::invoke::FrameTiming;
 use crate::{NativeScriptRegistry, NativeScriptStates, ScriptCtx, ScriptSeams};
 
+use super::containment::guard;
 use super::store::{CoroutineFault, CoroutineStatus, CoroutineTask, Coroutines};
 
 pub const MAX_POLLS_PER_TASK: usize = 64;
@@ -87,30 +87,35 @@ pub fn pump_coroutines(
     let seams = registry.seams();
     for (entity, mut task) in tasks {
         task.slot().set_tick(tick);
-        let result = acacia_core::__private::panic::catch_unwind(AssertUnwindSafe(|| {
-            run_task(world, &seams, entity, &mut task, timing, &mut report)
-        }));
+        let result = guard(|| run_task(world, &seams, entity, &mut task, timing, &mut report));
         let retained = match result {
             Ok(Ok(retained)) => retained,
             Ok(Err(fault)) => {
-                record_fault(registry, entity, &task, fault, &mut report);
+                task.fault(fault);
                 false
             }
             Err(_) => {
-                record_fault(
-                    registry,
-                    entity,
-                    &task,
-                    CoroutineFault::Panicked,
-                    &mut report,
-                );
+                task.fault(CoroutineFault::Panicked);
                 false
             }
         };
-        if retained {
-            if let Some(store) = world.get_component::<Coroutines>(entity) {
-                store.restore_tasks(vec![task]);
+        let handle = task.handle().clone();
+        let owner = task.owner();
+        if let Some(store) = world
+            .get_component::<Coroutines>(entity)
+            .filter(|_| retained)
+        {
+            store.restore_tasks(vec![task]);
+        } else {
+            drop(task);
+        }
+        match handle.status() {
+            CoroutineStatus::Completed => report.completed += 1,
+            CoroutineStatus::Cancelled => report.cancelled += 1,
+            CoroutineStatus::Faulted(fault) => {
+                record_fault(registry, entity, owner, fault, &mut report)
             }
+            CoroutineStatus::Running => {}
         }
     }
     report
@@ -170,7 +175,6 @@ fn run_task(
     let mut context = Context::from_waker(Waker::noop());
     for _ in 0..MAX_POLLS_PER_TASK {
         if task.handle().is_finished() || !world.has_component_by_id(entity, task.owner()) {
-            report.cancelled += 1;
             return Ok(false);
         }
         let enabled = world
@@ -182,11 +186,6 @@ fn run_task(
         }
         report.polls += 1;
         if task.poll(&mut context).is_ready() {
-            if task.handle().status() == CoroutineStatus::Completed {
-                report.completed += 1;
-            } else {
-                report.cancelled += 1;
-            }
             return Ok(false);
         }
         let mut scope = DeferredWorldScope::enter(world);
@@ -214,14 +213,13 @@ fn run_task(
 fn record_fault(
     registry: &NativeScriptRegistry,
     entity: Entity,
-    task: &CoroutineTask,
+    owner: ComponentTypeId,
     fault: CoroutineFault,
     report: &mut CoroutineReport,
 ) {
-    task.fault(fault);
     let script = registry
         .iter()
-        .find(|entry| entry.component_type_id() == Some(task.owner()))
+        .find(|entry| entry.component_type_id() == Some(owner))
         .map_or("unknown script", |entry| entry.name().as_str())
         .to_string();
     report.failures.push(CoroutineFailure {

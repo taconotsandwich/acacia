@@ -10,6 +10,7 @@ use acacia_core::__private::sync::Mutex;
 
 use crate::ScriptCtx;
 
+use super::containment::guard;
 use super::pump::CoroutineTick;
 use super::CoroutineContext;
 
@@ -26,6 +27,7 @@ struct Request {
 struct Mailbox {
     pending: VecDeque<Request>,
     tick: CoroutineTick,
+    closed: bool,
 }
 
 /// One task's world-request mailbox. Concurrent awaits retain their own typed replies.
@@ -54,6 +56,19 @@ impl WorldRequestSlot {
 
     pub(crate) fn set_tick(&self, tick: CoroutineTick) {
         self.mailbox.lock().tick = tick;
+    }
+
+    pub(super) fn close(&self) -> bool {
+        let requests = {
+            let mut mailbox = self.mailbox.lock();
+            mailbox.closed = true;
+            core::mem::take(&mut mailbox.pending)
+        };
+        let mut panicked = false;
+        for request in requests {
+            panicked |= guard(|| drop(request)).is_err();
+        }
+        panicked
     }
 
     pub(crate) fn poll_request<R: Send + 'static>(
@@ -92,10 +107,13 @@ impl WorldRequestSlot {
                 continue;
             }
             if request.last_attempt != Some(tick.ordinal) {
-                if (request.operation)(context, tick).is_ready() {
-                    return true;
+                if (request.operation)(context, tick).is_pending() {
+                    request.last_attempt = Some(tick.ordinal);
+                    self.mailbox.lock().pending.push_back(request);
                 }
-                request.last_attempt = Some(tick.ordinal);
+                // Even a parked predicate may enqueue commands. Finish this
+                // scope before servicing another request with a fresh context.
+                return true;
             }
             self.mailbox.lock().pending.push_back(request);
         }
@@ -118,7 +136,16 @@ impl<R> Future for WorldRequest<R> {
             return Poll::Ready(value);
         }
         if let Some(request) = self.pending.take() {
-            self.slot.mailbox.lock().pending.push_back(request);
+            let rejected = {
+                let mut mailbox = self.slot.mailbox.lock();
+                if mailbox.closed {
+                    Some(request)
+                } else {
+                    mailbox.pending.push_back(request);
+                    None
+                }
+            };
+            drop(rejected);
         }
         Poll::Pending
     }

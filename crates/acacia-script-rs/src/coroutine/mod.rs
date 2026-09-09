@@ -1,3 +1,4 @@
+mod containment;
 mod facade;
 mod install;
 pub(crate) mod lifecycle;
@@ -17,3 +18,7 @@ pub use store::{CoroutineFault, CoroutineHandle, CoroutineStatus, Coroutines};
 #[cfg(test)]
 #[path = "../tests/coroutine/support.rs"]
 mod test_support;
+
+#[cfg(test)]
+#[path = "../tests/coroutine/determinism.rs"]
+mod determinism;

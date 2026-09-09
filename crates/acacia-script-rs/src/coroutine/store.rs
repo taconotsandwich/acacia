@@ -9,6 +9,7 @@ use core::task::{Context, Poll};
 use acacia_core::__private::sync::Mutex;
 use acacia_ecs::{Component, ComponentTypeId, World};
 
+use super::containment::guard;
 use super::slot::WorldRequestSlot;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,7 +59,7 @@ pub struct CoroutineTask {
     owner: ComponentTypeId,
     sequence: u64,
     handle: CoroutineHandle,
-    future: Pin<Box<dyn Future<Output = ()> + Send + 'static>>,
+    future: Option<Pin<Box<dyn Future<Output = ()> + Send + 'static>>>,
     slot: WorldRequestSlot,
     pub(super) admission: Option<u64>,
 }
@@ -92,7 +93,12 @@ impl CoroutineTask {
         if self.handle.is_finished() {
             return Poll::Ready(());
         }
-        let result = self.future.as_mut().poll(context);
+        let result = self
+            .future
+            .as_mut()
+            .expect("live task has a future")
+            .as_mut()
+            .poll(context);
         if result.is_ready() {
             let _ = self
                 .handle
@@ -106,6 +112,11 @@ impl CoroutineTask {
 impl Drop for CoroutineTask {
     fn drop(&mut self) {
         self.handle.cancel();
+        let requests_panicked = self.slot.close();
+        let future_panicked = guard(|| drop(self.future.take())).is_err();
+        if requests_panicked || future_panicked {
+            self.fault(CoroutineFault::Panicked);
+        }
     }
 }
 
@@ -167,7 +178,7 @@ impl Coroutines {
             owner,
             sequence,
             handle: handle.clone(),
-            future,
+            future: Some(future),
             slot,
             admission: None,
         });
