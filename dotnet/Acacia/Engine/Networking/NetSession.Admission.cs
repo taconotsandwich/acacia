@@ -107,7 +107,7 @@ public sealed partial class NetSession {
                 standaloneNative.AbandonAfterNativeStop();
             lock (_stateLock)
             {
-                SetCachedLocalClientId(-1);
+                SetCachedLocalClientId(0);
                 _connections.Clear();
                 _connectionsView = null;
                 _serverConnection = ClientId.None;
@@ -148,7 +148,7 @@ public sealed partial class NetSession {
         ClearEventHandlers();
         lock (_inboxes) _inboxes.Clear();
         // W10 fix #10: drop the cached local id on dispose.
-        SetCachedLocalClientId(-1);
+        SetCachedLocalClientId(0);
         }
         NetStatus.ThrowIfError(standaloneDestroyStatus, "acacia_net_standalone_destroy");
     }
@@ -222,7 +222,7 @@ public sealed partial class NetSession {
 
             lock (_stateLock)
             {
-                SetCachedLocalClientId(-1);
+                SetCachedLocalClientId(0);
                 _connections.Clear();
                 _connectionsView = null;
                 _serverConnection = ClientId.None;
@@ -272,7 +272,7 @@ public sealed partial class NetSession {
             nativeBackend = _backend is NativeNetBackend;
             if (nativeBackend)
             {
-                SetCachedLocalClientId(-1);
+                SetCachedLocalClientId(0);
                 _connections.Clear();
                 _connectionsView = null;
                 _serverConnection = ClientId.None;

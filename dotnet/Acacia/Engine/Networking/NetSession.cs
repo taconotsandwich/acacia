@@ -175,11 +175,9 @@ public sealed partial class NetSession : IDisposable
     private readonly object _stateLock = new();
     private readonly object _eventLock = new();
 
-    // W10 fix #10: cache the pump-published local client id. -1 means the
-    // authority handshake has not been published yet. We use a signed
-    // backing store so this remains distinct from
-    // `ClientId.None == 0` on servers and hosts.
-    private long _cachedLocalClientId = -1;
+    // Interlocked operates on signed storage; the bits hold the full u64 id.
+    // Zero is unpublished and also represents the local server participant.
+    private long _cachedLocalClientId;
 
     // Typed-message dispatch table. The source generator emits per-type
     // entries via `OnMessage<T>` at startup; subscribers fire in registration

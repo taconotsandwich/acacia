@@ -84,7 +84,7 @@ public sealed partial class NetSession {
             UseBackend(options.Endpoint.Transport);
             PrepareEcsIrTransport();
             RebindBackendRegistrations();
-            SetCachedLocalClientId(-1);
+            SetCachedLocalClientId(0);
             ClientId upstream = _backend.Connect(options);
             lock (_stateLock)
             {
@@ -187,7 +187,7 @@ public sealed partial class NetSession {
         {
             DeactivateEcsIrBridge();
             ClearLocalDeliveries();
-            SetCachedLocalClientId(-1);
+            SetCachedLocalClientId(0);
             return;
         }
         foreach (var c in toClose)
@@ -206,7 +206,7 @@ public sealed partial class NetSession {
         _backend.Stop();
         lock (_stateLock)
         {
-            SetCachedLocalClientId(-1);
+            SetCachedLocalClientId(0);
             _connections.Clear();
             _connectionsView = null;
             _serverConnection = ClientId.None;
@@ -250,7 +250,7 @@ public sealed partial class NetSession {
         }
         lock (_stateLock)
         {
-            SetCachedLocalClientId(-1);
+            SetCachedLocalClientId(0);
             _connections.Clear();
             _connectionsView = null;
             _serverConnection = ClientId.None;

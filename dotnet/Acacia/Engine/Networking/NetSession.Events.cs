@@ -68,7 +68,7 @@ public sealed partial class NetSession {
                                 upstreamDisconnected = true;
                             }
                             if (upstreamDisconnected)
-                                SetCachedLocalClientId(-1);
+                                SetCachedLocalClientId(0);
                             _connections.Remove(client);
                             _connectionsView = null;
                             if (_serverConnection == client)
@@ -133,7 +133,7 @@ public sealed partial class NetSession {
 
             if (stopped)
             {
-                SetCachedLocalClientId(-1);
+                SetCachedLocalClientId(0);
                 _backendActive = false;
                 _isServer = false;
                 _isClient = false;
@@ -220,7 +220,7 @@ public sealed partial class NetSession {
                 }
                 else
                 {
-                    SetCachedLocalClientId(-1);
+                    SetCachedLocalClientId(0);
                     _serverConnection = ClientId.None;
                     _pendingServerConnection = ClientId.None;
                     _isClient = false;
@@ -252,7 +252,7 @@ public sealed partial class NetSession {
         ClientId local = _backend.LocalClientId;
         if (!local.IsValid)
             return false;
-        SetCachedLocalClientId((long)local.Raw);
+        SetCachedLocalClientId(local.Raw);
         return true;
     }
 
@@ -293,7 +293,7 @@ public sealed partial class NetSession {
                 return;
             resetLocalId = !_isServer;
             if (resetLocalId)
-                SetCachedLocalClientId(-1);
+                SetCachedLocalClientId(0);
             _connections.Remove(client);
             _connectionsView = null;
             _serverConnection = ClientId.None;

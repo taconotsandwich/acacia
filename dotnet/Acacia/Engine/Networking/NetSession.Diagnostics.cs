@@ -205,20 +205,18 @@ public sealed partial class NetSession {
             using (admission)
             {
                 long snapshot = Interlocked.Read(ref _cachedLocalClientId);
-                return snapshot >= 0
-                    ? new ClientId((ulong)snapshot)
-                    : ClientId.None;
+                return new ClientId(unchecked((ulong)snapshot));
             }
         }
     }
 
     /// <summary>
     /// Force the cached local client id to a specific value. Set to
-    /// <c>-1</c> to mark it unpublished.
+    /// <c>0</c> to mark it unpublished.
     /// </summary>
-    private void SetCachedLocalClientId(long value)
+    private void SetCachedLocalClientId(ulong value)
     {
-        Interlocked.Exchange(ref _cachedLocalClientId, value);
+        Interlocked.Exchange(ref _cachedLocalClientId, unchecked((long)value));
     }
 
     // -----------------------------------------------------------------------
