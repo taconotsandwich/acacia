@@ -20,7 +20,7 @@ prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
 # `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.
 interpolation = ["replication"]
-interest = []
+interest = ["script-replication"]
 authority = []
 dimension-2d = ["acacia-ecs/dimension-2d", "acacia-scripting-core?/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d", "acacia-scripting-core?/dimension-3d"]
@@ -39,7 +39,7 @@ compress = ["dep:lz4_flex"]
 
 # C ABI for the C# bridge (W4b). The browser uses this core surface for its
 # ECS-IR bridge while its wire transport remains managed WebSocket.
-ffi = ["script-replication"]
+ffi = ["script-replication", "interest"]
 # Native managed hosts additionally expose the authenticated QUIC entrypoints.
 ffi-quic = ["ffi", "quic"]
 

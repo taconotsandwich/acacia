@@ -11,6 +11,10 @@ public sealed class NetworkAbiTests
     [
         "acacia_net_entity_identity",
         "acacia_net_entity_set_owner",
+        "acacia_net_interest_view",
+        "acacia_net_interest_track",
+        "acacia_net_interest_untrack",
+        "acacia_net_interest_subscribe",
         "acacia_net_session_status",
         "acacia_net_session_stats",
         "acacia_net_ecs_ir_message_type_id",

@@ -42,6 +42,14 @@ pub struct SpatialGrid {
 }
 
 impl SpatialGrid {
+    pub fn contains(&self, entity: Entity) -> bool {
+        self.entity_cell.contains_key(&entity)
+    }
+
+    pub fn entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.entity_cell.keys().copied()
+    }
+
     /// Construct with a uniform cubic cell size (in world units).
     ///
     /// A good default is the expected interest radius of a typical entity.

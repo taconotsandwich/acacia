@@ -148,6 +148,31 @@ pub fn net_interest_update(world: &mut acacia_ecs::World) {
         return;
     }
 
+    let entities = world.resource::<InterestTracker>().tracked_entities();
+    let ownership: Vec<_> = entities
+        .into_iter()
+        .map(|entity| {
+            (
+                entity,
+                world.is_alive(entity),
+                world
+                    .get_component::<crate::authority::NetworkOwner>(entity)
+                    .map(|owner| owner.0),
+            )
+        })
+        .collect();
+    let session = world
+        .get_resource::<crate::replication::ReplicationBridgeSession>()
+        .filter(|bridge| bridge.status().generation != 0)
+        .map(|bridge| (bridge.status().generation, bridge.peers()));
+    {
+        let tracker = world.resource_mut::<InterestTracker>();
+        tracker.synchronize_entities(ownership);
+        if let Some((generation, peers)) = session {
+            tracker.synchronize_peers(generation, &peers);
+        }
+    }
+
     // Phase 1: read-only inspection of the tracker. The `&world` borrow
     // taken by `world.resource::<InterestTracker>()` ends with this
     // statement because `plan_update` returns owned data (no lifetime

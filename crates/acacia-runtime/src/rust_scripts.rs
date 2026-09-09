@@ -372,6 +372,8 @@ mod wiring {
         #[cfg(feature = "acacia-networking")]
         {
             resources.register::<acacia_net::NetworkSession>();
+            resources.register::<acacia_net::interest::InterestTracker>();
+            resources.register::<acacia_net::replication::ReplicationBridgeSession>();
             resources.register::<acacia_net::replication::NetworkEntityRegistry>();
             resources.register::<acacia_net::replication::NetworkEntityMappings>();
             resources.register::<acacia_net::replication::EcsIrReplicationStatus>();

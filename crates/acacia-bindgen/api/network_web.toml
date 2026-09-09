@@ -1,3 +1,48 @@
+[[functions]]
+name = "acacia_net_interest_view"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "peer", type = "u64" },
+    { name = "spatial", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_net_interest_track"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "visibility", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_net_interest_untrack"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [{ name = "entity", type = "Entity" }]
+
+[[functions]]
+name = "acacia_net_interest_subscribe"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "peer", type = "u64" },
+    { name = "entity", type = "Entity" },
+    { name = "subscribed", type = "u8" },
+]
+
 [[types]]
 name = "FfiNetworkIdentity"
 kind = "struct"

@@ -37,6 +37,9 @@ use acacia_scripting_core::{
 const PEER: ConnectionId = ConnectionId(7);
 const MANAGED: ScriptTypeId = ScriptTypeId(0xa100_0000_0000_0001);
 
+#[cfg(feature = "interest")]
+#[path = "native_replication/interest.rs"]
+mod interest;
 #[path = "native_replication/ownership.rs"]
 mod ownership;
 

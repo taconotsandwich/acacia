@@ -11,6 +11,9 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
         #[cfg(target_arch = "wasm32")]
         let plugin = plugin.same_thread();
         app.add_plugin(plugin);
+        app.add_plugin(acacia_net::interest::InterestPlugin::new(
+            acacia_net::interest::InterestTracker::new(Default::default()),
+        ));
         #[cfg(any(feature = "scripting", feature = "scripting-rs"))]
         app.add_plugin(acacia_net::EcsIrReplicationPlugin);
     }

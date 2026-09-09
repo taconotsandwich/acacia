@@ -67,11 +67,10 @@ pub(super) fn peer_interest_source(world: &World, peer: ConnectionId) -> Interes
     {
         world
             .get_resource::<InterestTracker>()
-            .filter(|tracker| tracker.has_client(peer))
             .map_or(InterestSourceRevision::AllEntities, |tracker| {
                 let (tracker_instance, client_revision) = tracker
                     .client_source_token(peer)
-                    .expect("registered interest client has a source token");
+                    .unwrap_or((0, 0));
                 InterestSourceRevision::Tracked {
                     tracker_instance,
                     client_revision,

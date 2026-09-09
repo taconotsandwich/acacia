@@ -468,9 +468,11 @@ files = [
 requirements = [["acacia-networking"]]
 files = [
   "NativeMethodsNet.cs",
+  "NativeMethodsNetInterest.cs",
   "NativeMethodsServer.cs",
   "Networking/AcaciaNet.SessionAndIdentity.cs",
   "Networking/NetworkIdentity.cs",
+  "Networking/NetworkInterest.cs",
   "Networking/AcaciaNet.cs",
   "Networking/AcaciaNetPostcard.cs",
   "Networking/ManagedNetWire.cs",

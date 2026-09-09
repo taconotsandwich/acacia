@@ -20,5 +20,9 @@ fn network_package_installs_an_inert_world_session() {
     }
     #[cfg(any(feature = "scripting", feature = "scripting-rs"))]
     assert!(app.world.get_resource::<EcsIrReplicationStatus>().is_some());
+    assert!(app
+        .world
+        .get_resource::<acacia_net::interest::InterestTracker>()
+        .is_some());
     app.shutdown().expect("network package shutdown");
 }
