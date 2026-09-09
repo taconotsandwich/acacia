@@ -1,0 +1,137 @@
+use super::*;
+use acacia_test::{SourceLocation, TestOptions};
+
+#[derive(Default)]
+struct Backend {
+    frame: u64,
+    shutdowns: u32,
+    cancel_frame: Option<u64>,
+    cleanup_frames: u64,
+    fail_shutdown: bool,
+    complete_body: bool,
+}
+
+impl Host for Backend {
+    fn step(&mut self) -> Result<(), String> {
+        self.frame += 1;
+        Ok(())
+    }
+    fn clock(&self) -> (u64, u64) {
+        (self.frame, self.frame / 2)
+    }
+    fn is_active(&self) -> bool {
+        self.shutdowns == 0
+    }
+    fn capture_logs(&mut self) {}
+    fn shutdown(&mut self) -> Result<(), String> {
+        self.shutdowns += 1;
+        if self.fail_shutdown {
+            Err("shutdown failed".into())
+        } else {
+            Ok(())
+        }
+    }
+    fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, String> {
+        if request["op"] == "cancel" {
+            self.cancel_frame = Some(self.frame);
+        }
+        let done = self.cancel_frame.map_or(self.complete_body, |frame| {
+            self.frame - frame >= self.cleanup_frames
+        });
+        Ok(serde_json::json!({"status": if done {"passed"} else {"running"}}).to_string())
+    }
+}
+
+fn session(max_frames: u64) -> (tempfile::TempDir, TestSession) {
+    let directory = tempfile::tempdir().unwrap();
+    let evidence = Evidence::new(directory.path().join("run")).unwrap();
+    let descriptor = TestDescriptor {
+        id: "Cases.Wait".into(),
+        name: "Wait".into(),
+        language: TestLanguage::Csharp,
+        source: SourceLocation {
+            file: "Cases.cs".into(),
+            line: 10,
+        },
+        options: TestOptions {
+            max_frames,
+            ..TestOptions::default()
+        },
+        covers: Vec::new(),
+        parameters: Vec::new(),
+    };
+    (
+        directory,
+        TestSession::new(descriptor, evidence, BTreeMap::new()),
+    )
+}
+
+#[test]
+fn frame_timeout_finishes_async_cleanup_before_releasing_the_host() {
+    let (_directory, mut session) = session(2);
+    let mut host = Backend {
+        cleanup_frames: 2,
+        ..Backend::default()
+    };
+    session.start_managed(&mut host, None).unwrap();
+    assert_eq!(session.advance(&mut host).status, TestStatus::Running);
+    assert_eq!(session.advance(&mut host).status, TestStatus::Running);
+    assert_eq!(session.advance(&mut host).status, TestStatus::Failed);
+    assert_eq!(host.frame, 2);
+    let result = session.finish(&mut host, false);
+    assert_eq!(host.frame, 4);
+    assert_eq!(host.shutdowns, 1);
+    assert_eq!(result.status, TestStatus::Failed);
+    assert_eq!(result.failures.len(), 1);
+    assert_eq!(result.failures[0].kind, FailureKind::Timeout);
+    assert_eq!(result.failures[0].source.as_ref().unwrap().line, 10);
+}
+
+#[test]
+fn cancellation_cannot_hide_cleanup_failure_or_wait_forever() {
+    let (_directory, mut session) = session(1000);
+    let mut host = Backend {
+        cleanup_frames: u64::MAX,
+        fail_shutdown: true,
+        ..Backend::default()
+    };
+    session.start_managed(&mut host, None).unwrap();
+    let result = session.finish(&mut host, true);
+    assert_eq!(host.frame, 120);
+    assert_eq!(host.shutdowns, 1);
+    assert_eq!(result.status, TestStatus::Failed);
+    assert!(result
+        .failures
+        .iter()
+        .any(|failure| failure.kind == FailureKind::Canceled));
+    assert!(result
+        .failures
+        .iter()
+        .any(|failure| failure.message.contains("120 frames")));
+    assert!(result
+        .failures
+        .iter()
+        .any(|failure| failure.message == "shutdown failed"));
+}
+
+#[test]
+fn clean_completion_and_cancellation_have_distinct_results() {
+    for cancel in [false, true] {
+        let (_directory, mut session) = session(10);
+        let mut host = Backend {
+            complete_body: !cancel,
+            ..Backend::default()
+        };
+        session.start_managed(&mut host, None).unwrap();
+        let result = session.finish(&mut host, cancel);
+        assert_eq!(
+            result.status,
+            if cancel {
+                TestStatus::Canceled
+            } else {
+                TestStatus::Passed
+            }
+        );
+        assert_eq!(host.shutdowns, 1);
+    }
+}

@@ -26,6 +26,19 @@ struct Backend {
 }
 
 impl Host for Backend {
+    fn step(&mut self) -> Result<(), String> {
+        panic!("protocol transport cannot advance the host")
+    }
+    fn clock(&self) -> (u64, u64) {
+        (0, 0)
+    }
+    fn shutdown(&mut self) -> Result<(), String> {
+        panic!("protocol transport cannot destroy the host")
+    }
+    fn is_active(&self) -> bool {
+        true
+    }
+    fn capture_logs(&mut self) {}
     fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, String> {
         self.requests.push(request);
         self.replies.pop_front().unwrap()

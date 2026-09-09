@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = ["native"]
+native = ["acacia-test/native"]
+
 [dependencies]
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std", "console"] }
 acacia-console = { path = "../acacia-console" }
@@ -12,6 +16,7 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 acacia-test = { path = "../acacia-test", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
+web-time = "1.1.0"
 
 [dev-dependencies]
 tempfile.workspace = true
