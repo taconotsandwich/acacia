@@ -3,6 +3,7 @@ extern crate self as acacia_test;
 mod command;
 mod descriptor;
 mod observation;
+mod recording;
 mod result;
 mod session;
 mod worker;
@@ -11,6 +12,7 @@ pub use descriptor::{
     SourceLocation, TestDescriptor, TestHost, TestLanguage, TestOptions, TestPresentation,
 };
 pub use observation::Observation;
+pub use recording::{InputRecording, RecordedInput};
 pub use result::{FailureKind, TestEvent, TestFailure, TestLog, TestResult, TestStatus};
 
 #[cfg(test)]
