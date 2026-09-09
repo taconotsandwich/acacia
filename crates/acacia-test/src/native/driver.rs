@@ -203,6 +203,9 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
         } else if phase == TestPhase::FixedUpdate {
             test.context.fixed_tick += 1;
         }
+        if phase == TestPhase::Update {
+            test.context.capture_events(cx);
+        }
         if test.cancel_requested {
             test.failures
                 .push(TestFailure::new(FailureKind::Canceled, "test canceled"));
@@ -302,6 +305,7 @@ impl ActiveTest {
             failure.frame.get_or_insert(self.context.frame);
             failure.fixed_tick.get_or_insert(self.context.fixed_tick);
         }
+        self.context.stop_event_capture(cx);
         self.status = if self.failures.is_empty() {
             TestStatus::Passed
         } else if self

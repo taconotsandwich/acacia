@@ -1,5 +1,6 @@
 mod context;
 mod driver;
+mod events;
 mod expect;
 mod faults;
 mod input;
@@ -10,6 +11,7 @@ pub use context::{Fixture, TestContext};
 pub use driver::{
     begin, cancel, clear, drain_commands, snapshot, NativeTestSnapshot, NATIVE_TEST_DRIVER_NAME,
 };
+pub use events::{EventProbe, ObservedEvent};
 pub use expect::Expect;
 pub use faults::{
     clear_gameplay_fault_observer, drain_gameplay_faults, install_gameplay_fault_observer,

@@ -27,6 +27,7 @@ pub struct TestContext {
     pub(crate) frame: u64,
     pub(crate) fixed_tick: u64,
     commands: CommandQueue,
+    event_probes: Vec<Box<dyn super::events::CaptureEvents>>,
 }
 
 impl TestContext {
@@ -42,11 +43,34 @@ impl TestContext {
             fixed_tick: 0,
             phase: TestPhase::Update,
             commands,
+            event_probes: Vec::new(),
         }
     }
     pub fn phase(&self) -> TestPhase {
         self.phase
     }
+    pub fn watch_events<E: acacia_ecs::Event + Clone>(
+        &mut self,
+        cx: &acacia_script_rs::ScriptCtx<'_>,
+    ) -> super::EventProbe<E> {
+        use super::events::CaptureEvents;
+        let probe = super::EventProbe::new();
+        probe.capture(cx, self.frame, self.fixed_tick);
+        self.event_probes.push(Box::new(probe.clone()));
+        probe
+    }
+
+    pub(crate) fn capture_events(&self, cx: &acacia_script_rs::ScriptCtx<'_>) {
+        for probe in &self.event_probes {
+            probe.capture(cx, self.frame, self.fixed_tick);
+        }
+    }
+
+    pub(crate) fn stop_event_capture(&mut self, cx: &acacia_script_rs::ScriptCtx<'_>) {
+        self.capture_events(cx);
+        self.event_probes.clear();
+    }
+
     pub fn frame(&self) -> u64 {
         self.frame
     }
