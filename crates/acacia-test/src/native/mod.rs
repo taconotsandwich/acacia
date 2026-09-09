@@ -6,12 +6,12 @@ mod faults;
 mod input;
 mod metadata;
 mod ui;
-pub use ui::TestUiElement;
 use crate::{FailureKind, SourceLocation, TestDescriptor, TestFailure, TestLanguage, TestOptions};
 use acacia_script_rs::ScriptCtx;
 pub use context::{Fixture, TestContext};
 pub use driver::{
-    begin, cancel, clear, drain_commands, snapshot, NativeTestSnapshot, NATIVE_TEST_DRIVER_NAME,
+    begin, cancel, clear, drain_commands, install_editor_host, snapshot, NativeTestSnapshot,
+    NATIVE_TEST_DRIVER_NAME,
 };
 pub use events::{EventProbe, ObservedEvent};
 pub use expect::Expect;
@@ -21,6 +21,10 @@ pub use faults::{
 pub use input::TestInput;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
+pub use ui::TestUiElement;
+
+pub type EditorRouteCallback =
+    std::rc::Rc<dyn Fn(&str, serde_json::Value) -> Result<serde_json::Value, TestFailure>>;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TestStep {

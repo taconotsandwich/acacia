@@ -2,6 +2,7 @@ use super::*;
 use crate::{SourceLocation, TestLanguage, TestOptions};
 
 mod attributes;
+mod editor;
 mod events;
 mod execution;
 mod failures;

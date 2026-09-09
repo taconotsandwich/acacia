@@ -27,6 +27,7 @@ pub struct TestContext {
     pub(crate) frame: u64,
     pub(crate) fixed_tick: u64,
     commands: CommandQueue,
+    pub(crate) editor_host: Option<super::EditorRouteCallback>,
     event_probes: Vec<Box<dyn super::events::CaptureEvents>>,
 }
 
@@ -51,11 +52,26 @@ impl TestContext {
             fixed_tick: 0,
             phase: TestPhase::Update,
             commands,
+            editor_host: None,
             event_probes: Vec::new(),
         }
     }
     pub fn phase(&self) -> TestPhase {
         self.phase
+    }
+
+    pub fn editor_route(
+        &self,
+        api: &str,
+        arguments: serde_json::Value,
+    ) -> Result<serde_json::Value, TestFailure> {
+        let host = self.editor_host.as_ref().ok_or_else(|| {
+            TestFailure::new(
+                FailureKind::Capability,
+                "editor routes require an Editor test host",
+            )
+        })?;
+        host(api, arguments)
     }
     pub fn watch_events<E: acacia_ecs::Event + Clone>(
         &mut self,

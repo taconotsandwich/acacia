@@ -96,6 +96,23 @@ pub fn snapshot() -> Option<NativeTestSnapshot> {
     })
 }
 
+pub fn install_editor_host(callback: super::EditorRouteCallback) -> Result<(), TestFailure> {
+    ACTIVE.with(|active| {
+        let mut active = active.borrow_mut();
+        let test = active
+            .as_mut()
+            .filter(|test| !test.started)
+            .ok_or_else(|| {
+                TestFailure::new(
+                    FailureKind::Setup,
+                    "editor host must be installed before the native case starts",
+                )
+            })?;
+        test.context.editor_host = Some(callback);
+        Ok(())
+    })
+}
+
 pub fn drain_commands() -> Vec<TestCommand> {
     ACTIVE.with(|active| {
         active
