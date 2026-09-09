@@ -83,15 +83,17 @@ fn server_images() {
             &[project.into_os_string(), tag.clone().into()],
             Duration::from_secs(3600),
         );
-        let image_id = output(
+        let inspected_id = output(
             &workspace,
             engine,
             &["image", "inspect", "--format", "{{.Id}}", &tag],
         );
+        let digest = inspected_id.strip_prefix("sha256:").unwrap_or(&inspected_id);
         assert!(
-            image_id.starts_with("sha256:"),
-            "immutable image ID: {image_id}"
+            digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "immutable image ID: {inspected_id}"
         );
+        let image_id = format!("sha256:{digest}");
         if variant == "coreclr" {
             client_image = Some(image_id.clone());
         }
