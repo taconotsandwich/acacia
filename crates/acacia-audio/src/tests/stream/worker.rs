@@ -78,3 +78,65 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     drop(control);
     assert!(weak.upgrade().is_none());
 }
+
+#[test]
+#[cfg(feature = "wav")]
+fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let driver = StreamDriver::new(1, AudioDiagnostics::default(), reclaim_rx).unwrap();
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    let mut writer = hound::WavWriter::new(
+        &mut bytes,
+        hound::WavSpec {
+            channels: 1,
+            sample_rate: 48_000,
+            bits_per_sample: 32,
+            sample_format: hound::SampleFormat::Float,
+        },
+    )
+    .unwrap();
+    for _ in 0..128 {
+        writer.write_sample(0.25_f32).unwrap();
+    }
+    writer.finalize().unwrap();
+    let source = StreamSource::Bytes(bytes.into_inner().into());
+    let (consumer, _) = driver
+        .open(
+            source.clone(),
+            AudioCodec::Wav,
+            48_000,
+            48_000,
+            1,
+            20,
+            0,
+            true,
+            None,
+            128,
+        )
+        .unwrap();
+    let (done, finished) = crossbeam_channel::bounded(1);
+    std::thread::spawn(move || {
+        driver.shutdown();
+        assert_eq!(driver.count.load(Ordering::Acquire), 0);
+        assert!(driver
+            .open(
+                source,
+                AudioCodec::Wav,
+                48_000,
+                48_000,
+                1,
+                20,
+                0,
+                false,
+                None,
+                128
+            )
+            .is_err());
+        driver.shutdown();
+        done.send(()).unwrap();
+    });
+    finished
+        .recv_timeout(Duration::from_secs(5))
+        .expect("shutdown must not wait for the retained consumer");
+    drop(consumer);
+}

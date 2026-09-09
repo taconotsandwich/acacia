@@ -165,14 +165,15 @@ impl StreamSet {
         initial_budget - budget_frames
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn finish_all(&mut self) {
-        for stream in self.slots.iter_mut().flatten() {
-            stream.finish();
+    pub(crate) fn clear(&mut self) {
+        for slot in &mut self.slots {
+            if let Some(mut stream) = slot.take() {
+                stream.finish();
+            }
         }
     }
 
-    #[cfg(any(not(target_arch = "wasm32"), test))]
+    #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.slots.iter().all(Option::is_none)
     }

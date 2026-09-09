@@ -91,6 +91,8 @@ pub(super) fn retire_runtime(control: &AudioRuntimeControl, generation: u64) {
         // Keep initialization serialized with teardown. The output thread only
         // touches its runtime control and never takes the process mutex.
         drop(runtime.output);
+        #[cfg(not(target_arch = "wasm32"))]
+        control.shutdown_streams();
         control
             .autoplay_resumed
             .store(false, std::sync::atomic::Ordering::Release);

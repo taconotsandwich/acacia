@@ -114,6 +114,18 @@ impl AudioRuntimeControl {
         self.render.lock().expect("audio render resources").clone()
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn shutdown_streams(&self) {
+        if let Some(driver) = self
+            .streams
+            .lock()
+            .expect("audio stream driver shutdown")
+            .take()
+        {
+            driver.shutdown();
+        }
+    }
+
     pub(crate) fn set_render_resources(&self, engine: &crate::mixer::MixerEngine) {
         *self.render.lock().expect("audio render resources") = Some(engine.render_resources());
     }
