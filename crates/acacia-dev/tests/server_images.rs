@@ -73,7 +73,6 @@ fn server_images() {
     let mut images = ImageCleanup {
         engine,
         tags: Vec::new(),
-        retain: false,
     };
     let mut built = Vec::new();
     for variant in ["coreclr", "rust", "mixed"] {
@@ -137,23 +136,49 @@ fn server_images() {
             logs.join("receipt.json"),
             serde_json::to_vec_pretty(&json!({
                 "revision": revision, "platform": "linux/amd64", "images": receipts,
-                "complete": receipts.len() == 3,
+                "complete": false,
             }))
             .expect("serialize image receipt"),
         )
         .expect("write image receipt");
     }
+    for ((variant, _, image_id), receipt) in built.iter().zip(&mut receipts) {
+        let tag = format!("localhost/acacia-server:tested-{variant}");
+        let previous = Command::new(engine)
+            .args(["image", "inspect", "--format", "{{.Id}}", &tag])
+            .output()
+            .ok()
+            .filter(|result| result.status.success())
+            .map(|result| String::from_utf8_lossy(&result.stdout).trim().to_owned());
+        output(&workspace, engine, &["tag", image_id, &tag]);
+        receipt["tag"] = json!(tag);
+        if let Some(previous) = previous {
+            if previous.trim_start_matches("sha256:") != image_id.trim_start_matches("sha256:") {
+                // Never force removal: another tag or running container may still own it.
+                let _ = Command::new(engine)
+                    .args(["image", "rm", &previous])
+                    .output();
+            }
+        }
+    }
+    fs::write(
+        logs.join("receipt.json"),
+        serde_json::to_vec_pretty(&json!({
+            "revision": revision, "platform": "linux/amd64", "images": receipts,
+            "complete": true,
+        }))
+        .expect("serialize verified image receipt"),
+    )
+    .expect("write verified image receipt");
     println!(
         "server image evidence: {}",
         logs.join("receipt.json").display()
     );
-    images.retain = true;
 }
 
 struct ImageCleanup<'a> {
     engine: &'a str,
     tags: Vec<String>,
-    retain: bool,
 }
 
 #[test]
@@ -180,19 +205,17 @@ fn server_kubernetes() {
 
 impl Drop for ImageCleanup<'_> {
     fn drop(&mut self) {
-        if !self.retain {
-            for tag in &self.tags {
-                match Command::new(self.engine)
-                    .args(["image", "rm", tag])
-                    .output()
-                {
-                    Ok(result) if result.status.success() => {}
-                    Ok(result) => eprintln!(
-                        "could not clean test image {tag}: {}",
-                        String::from_utf8_lossy(&result.stderr)
-                    ),
-                    Err(error) => eprintln!("could not clean test image {tag}: {error}"),
-                }
+        for tag in &self.tags {
+            match Command::new(self.engine)
+                .args(["image", "rm", tag])
+                .output()
+            {
+                Ok(result) if result.status.success() => {}
+                Ok(result) => eprintln!(
+                    "could not clean test image {tag}: {}",
+                    String::from_utf8_lossy(&result.stderr)
+                ),
+                Err(error) => eprintln!("could not clean test image {tag}: {error}"),
             }
         }
     }
