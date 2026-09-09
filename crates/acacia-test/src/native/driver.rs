@@ -79,6 +79,7 @@ pub fn begin(
             wait: None,
             cancel_requested: false,
         });
+        super::faults::begin_capture();
         Ok(descriptor)
     })
 }
@@ -130,6 +131,7 @@ pub fn clear() -> Result<(), TestFailure> {
             ));
         }
         *active = None;
+        super::faults::clear_gameplay_fault_observer();
         Ok(())
     })
 }
@@ -295,6 +297,7 @@ impl ActiveTest {
                 self.failures.push(failure);
             }
         }
+        self.failures.extend(super::drain_gameplay_faults());
         for failure in &mut self.failures {
             failure.frame.get_or_insert(self.context.frame);
             failure.fixed_tick.get_or_insert(self.context.fixed_tick);

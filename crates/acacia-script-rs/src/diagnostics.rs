@@ -14,6 +14,7 @@ pub struct ScriptFault<'a> {
     pub callback: Callback,
     pub entity: Entity,
     pub frame: Option<u64>,
+    pub fixed_tick: Option<u64>,
     pub elapsed_secs: Option<f64>,
 }
 
@@ -85,6 +86,10 @@ pub(crate) fn notify(
         callback,
         entity,
         frame,
+        fixed_tick: world
+            .world()
+            .get_resource::<acacia_ecs::FixedTimestep>()
+            .map(|fixed| fixed.tick_count),
         elapsed_secs,
     };
     if catch_unwind(AssertUnwindSafe(|| (observer.observer)(fault))).is_err() {

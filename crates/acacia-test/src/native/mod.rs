@@ -1,10 +1,16 @@
 mod context;
 mod driver;
+mod expect;
+mod faults;
 use crate::{FailureKind, TestDescriptor, TestFailure};
 use acacia_script_rs::ScriptCtx;
 pub use context::{Fixture, TestContext};
 pub use driver::{
     begin, cancel, clear, drain_commands, snapshot, NativeTestSnapshot, NATIVE_TEST_DRIVER_NAME,
+};
+pub use expect::Expect;
+pub use faults::{
+    clear_gameplay_fault_observer, drain_gameplay_faults, install_gameplay_fault_observer,
 };
 use std::collections::BTreeSet;
 

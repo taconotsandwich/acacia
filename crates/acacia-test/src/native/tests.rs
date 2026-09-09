@@ -2,6 +2,7 @@ use super::*;
 use crate::{SourceLocation, TestLanguage, TestOptions};
 
 mod execution;
+mod failures;
 mod fixtures;
 mod waits;
 use std::sync::atomic::{AtomicUsize, Ordering};
