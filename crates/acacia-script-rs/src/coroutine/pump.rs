@@ -3,14 +3,16 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::task::{Context, Waker};
 
-use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
+use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 
 use crate::invoke::FrameTiming;
 use crate::{NativeScriptRegistry, NativeScriptStates, ScriptSeams};
 
+use super::batch;
 use super::containment::guard;
 use super::store::{CoroutineFault, CoroutineStatus, CoroutineTask, Coroutines};
-use super::world::WorldService;
+use super::system::{declared_entries, node_access, run_declared};
+use super::world::{DeferredEffects, ServiceProgress, WorldService};
 
 pub const MAX_POLLS_PER_TASK: usize = 64;
 
@@ -47,39 +49,52 @@ pub struct CoroutineReport {
     pub failures: Vec<CoroutineFailure>,
 }
 
-#[derive(Default)]
-struct Admissions {
-    next_task: u64,
-    next_tick: u64,
-}
-
-impl Resource for Admissions {}
-
-/// Run cooperative tasks in admission order, borrowing the world only to service requests.
+/// Drive the same ECS coroutine passes sequentially, including their command barriers.
+/// Installed schedules run disjoint declared script types concurrently.
 pub fn pump_coroutines(
     world: &mut World,
     registry: &NativeScriptRegistry,
     phase: CoroutinePhase,
 ) -> CoroutineReport {
-    let tasks = collect_tasks(world, registry);
-    let ordinal = {
-        let admissions = world
-            .get_resource_mut::<Admissions>()
-            .expect("admissions installed");
-        admissions.next_tick = admissions
-            .next_tick
-            .checked_add(1)
-            .expect("coroutine tick exhausted");
-        admissions.next_tick
-    };
-    let tick = CoroutineTick {
+    batch::prepare(world, registry, phase);
+    let mut report = CoroutineReport {
         phase,
-        ordinal,
-        frame: world
-            .get_resource::<crate::TimeResource>()
-            .map_or(0, |time| time.frame_count),
+        ..CoroutineReport::default()
     };
-    run_tasks(&mut WorldService { world }, registry, tasks, tick)
+    let mut effects = Vec::new();
+    for entry in declared_entries(registry) {
+        let mut pending = DeferredEffects::default();
+        let next = run_declared(
+            WorldAccess::from_world(world),
+            registry,
+            entry,
+            &node_access(entry),
+            &mut pending,
+        );
+        report.append(next);
+        effects.push(pending);
+    }
+    for mut pending in effects {
+        pending.flush(world);
+    }
+    report.append(run_exclusive(world, registry));
+    report
+}
+
+impl CoroutineReport {
+    fn append(&mut self, other: Self) {
+        self.polls += other.polls;
+        self.requests += other.requests;
+        self.completed += other.completed;
+        self.cancelled += other.cancelled;
+        self.paused += other.paused;
+        self.failures.extend(other.failures);
+    }
+}
+
+pub(super) fn run_exclusive(world: &mut World, registry: &NativeScriptRegistry) -> CoroutineReport {
+    let (tick, tasks) = batch::take(WorldAccess::from_world(world), None);
+    run_tasks(&mut WorldService::Exclusive(world), registry, tasks, tick)
 }
 
 pub(super) fn run_tasks(
@@ -131,49 +146,6 @@ pub(super) fn run_tasks(
     report
 }
 
-fn collect_tasks(
-    world: &mut World,
-    registry: &NativeScriptRegistry,
-) -> Vec<(Entity, CoroutineTask)> {
-    let mut tasks: Vec<_> = world
-        .all_entities()
-        .flat_map(|entity| {
-            world
-                .get_component::<Coroutines>(entity)
-                .map(|store| store.take_tasks())
-                .unwrap_or_default()
-                .into_iter()
-                .map(move |task| (entity, task))
-        })
-        .collect();
-    // Worker completion order never decides admission order. Within one boundary,
-    // use the same script ordering as callback dispatch, then entity and local FIFO.
-    tasks.sort_by_key(|(entity, task)| {
-        let entry = registry
-            .iter()
-            .find(|entry| entry.component_type_id() == Some(task.owner()));
-        let order = entry.map_or((0, 0), |entry| (entry.execution_order(), entry.type_id().0));
-        (order, entity.index(), entity.generation(), task.sequence())
-    });
-    if world.get_resource::<Admissions>().is_none() {
-        world.insert_resource(Admissions::default());
-    }
-    let admissions = world
-        .get_resource_mut::<Admissions>()
-        .expect("admissions installed");
-    for (_, task) in &mut tasks {
-        if task.admission.is_none() {
-            task.admission = Some(admissions.next_task);
-            admissions.next_task = admissions
-                .next_task
-                .checked_add(1)
-                .expect("coroutine admission exhausted");
-        }
-    }
-    tasks.sort_by_key(|(_, task)| task.admission);
-    tasks
-}
-
 fn run_task(
     world: &mut WorldService<'_>,
     seams: &ScriptSeams,
@@ -199,11 +171,14 @@ fn run_task(
         if task.poll(&mut context).is_ready() {
             return Ok(false);
         }
-        let serviced = world.service(entity, task.owner(), task.slot(), timing, seams);
-        if !serviced {
-            return Ok(true);
+        match world.service(entity, task.owner(), task.slot(), timing, seams) {
+            ServiceProgress::Idle => return Ok(true),
+            ServiceProgress::Barrier => {
+                report.requests += 1;
+                return Ok(true);
+            }
+            ServiceProgress::Serviced => report.requests += 1,
         }
-        report.requests += 1;
     }
     Err(CoroutineFault::PollBudgetExceeded)
 }

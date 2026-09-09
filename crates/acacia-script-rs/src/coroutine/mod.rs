@@ -1,3 +1,4 @@
+mod batch;
 mod containment;
 mod facade;
 mod install;
@@ -5,6 +6,7 @@ pub(crate) mod lifecycle;
 mod pump;
 pub mod slot;
 pub mod store;
+mod system;
 mod waits;
 mod world;
 
@@ -23,3 +25,7 @@ mod test_support;
 #[cfg(test)]
 #[path = "../tests/coroutine/determinism.rs"]
 mod determinism;
+
+#[cfg(all(test, feature = "std"))]
+#[path = "../tests/coroutine/ecs.rs"]
+mod ecs_tests;

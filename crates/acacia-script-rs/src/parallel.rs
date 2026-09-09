@@ -110,6 +110,7 @@ use crate::mask::Callback;
 use crate::registry::records::CallbackThunk;
 use crate::registry::NativeScriptRegistry;
 
+pub(crate) use install::build_declared_node_access;
 pub use install::install_declared_script_nodes;
 
 /// The per-type started-set shared by a declared type's three stage nodes. It is

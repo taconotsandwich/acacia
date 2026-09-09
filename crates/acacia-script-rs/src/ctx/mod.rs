@@ -173,7 +173,7 @@ impl<'w> ScriptCtx<'w> {
                 access,
                 entity,
                 script_name,
-                callback,
+                callback: Some(callback),
             }),
             seams,
             held: Cell::new(None),
@@ -196,6 +196,9 @@ impl<'w> ScriptCtx<'w> {
 
     pub(crate) fn for_coroutine(mut self, cid: ComponentTypeId) -> Self {
         self.coroutine_owner = Some(cid);
+        if let CtxWorld::Declared(ref mut view) = self.world {
+            view.callback = None;
+        }
         self
     }
 
