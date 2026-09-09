@@ -1,3 +1,7 @@
+mod coverage;
+pub use coverage::{
+    contract_coverage, write_coverage_json, ContractCoverage, ContractCoverageReport,
+};
 mod runner;
 mod worker;
 pub use runner::TestRunner;
