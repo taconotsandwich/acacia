@@ -102,13 +102,17 @@ fn serve(
             }
             Err(error) => return Err(error.to_string()),
         };
+        stream.set_nonblocking(false).map_err(error)?;
         stream
             .set_read_timeout(Some(Duration::from_secs(1)))
             .map_err(error)?;
         stream
             .set_write_timeout(Some(Duration::from_secs(1)))
             .map_err(error)?;
-        *connection.lock().map_err(error)? = Some(stream.try_clone().map_err(error)?);
+        {
+            let mut active = connection.lock().map_err(error)?;
+            *active = Some(stream.try_clone().map_err(error)?);
+        }
         if canceled.load(Ordering::Acquire) {
             break;
         }
@@ -356,7 +360,11 @@ mod tests {
             if accepted {
                 break;
             }
-            assert!(std::time::Instant::now() < deadline);
+            assert!(
+                std::time::Instant::now() < deadline,
+                "server did not retain the incomplete request; shutdown result: {:?}",
+                server.close()
+            );
             std::thread::sleep(Duration::from_millis(5));
         }
         let started = std::time::Instant::now();

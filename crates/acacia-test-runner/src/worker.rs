@@ -13,7 +13,21 @@ use acacia_test::{
 pub(crate) struct WorkerClient {
     channel: LineChannel,
     next_id: u64,
+    lease: Lease,
     closed: bool,
+}
+
+enum Lease {
+    Native,
+    Browser(crate::browser::BrowserLease),
+}
+impl Lease {
+    fn close(&mut self) -> Result<(), String> {
+        match self {
+            Self::Native => Ok(()),
+            Self::Browser(lease) => lease.close(),
+        }
+    }
 }
 
 impl WorkerClient {
@@ -23,23 +37,44 @@ impl WorkerClient {
         canceled: Arc<AtomicBool>,
         deadline: Instant,
     ) -> Result<Self, String> {
-        if image.target != crate::TestTarget::Native {
-            return Err("discovery requires a native application worker".into());
+        if canceled.load(std::sync::atomic::Ordering::Acquire) {
+            return Err("test worker startup canceled".into());
         }
-        let executable = image
-            .executable
-            .as_ref()
-            .ok_or("native image has no executable")?;
-        let mut command = Command::new(executable);
-        command.arg("--project-tests");
-        let mut channel = LineChannel::spawn(&mut command, timeout)?;
+        if Instant::now() >= deadline {
+            return Err("test worker startup deadline expired".into());
+        }
+        let (mut channel, lease) = match image.target {
+            crate::TestTarget::Native => {
+                let executable = image
+                    .executable
+                    .as_ref()
+                    .ok_or("native image has no executable")?;
+                let mut command = Command::new(executable);
+                command.arg("--project-tests");
+                (LineChannel::spawn(&mut command, timeout)?, Lease::Native)
+            }
+            crate::TestTarget::Web => {
+                let (lease, socket) =
+                    crate::browser::BrowserLease::launch(&image.artifact, &canceled, deadline)?;
+                (
+                    LineChannel::over_socket(socket, timeout)?,
+                    Lease::Browser(lease),
+                )
+            }
+            _ => return Err("this worker requires a native or browser target".into()),
+        };
         channel.set_cancellation(canceled);
         channel.set_deadline(deadline);
         Ok(Self {
             channel,
             next_id: 1,
+            lease,
             closed: false,
         })
+    }
+
+    pub(crate) fn is_remote(&self) -> bool {
+        !matches!(self.lease, Lease::Native)
     }
 
     pub(crate) fn begin_cleanup(&mut self) {
@@ -77,12 +112,19 @@ impl WorkerClient {
                 response => Err(format!("unexpected test shutdown response: {response:?}")),
             });
         let cleanup = self.channel.close(None).and_then(|status| {
-            if status.is_some_and(|status| status.success()) {
+            if (self.is_remote() && status.is_none())
+                || status.is_some_and(|status| status.success())
+            {
                 Ok(())
             } else {
                 Err(format!("test worker did not exit successfully: {status:?}"))
             }
         });
+        let platform = self.lease.close();
+        let cleanup = match (cleanup, platform) {
+            (Ok(()), result) | (result, Ok(())) => result,
+            (Err(error), Err(platform)) => Err(format!("{error}; browser cleanup: {platform}")),
+        };
         match (response, cleanup) {
             (Ok(()), cleanup) => cleanup,
             (Err(error), Ok(_)) => Err(error),
@@ -130,6 +172,7 @@ impl Drop for WorkerClient {
     fn drop(&mut self) {
         if !self.closed {
             let _ = self.channel.abort();
+            let _ = self.lease.close();
         }
     }
 }
