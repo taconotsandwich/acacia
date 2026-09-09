@@ -124,21 +124,10 @@ impl ProjectTestWorker for PlayerWorker {
     }
 
     fn shutdown_test_worker(&mut self) -> Result<(), TestFailure> {
-        if let Some(session) = self.session.take() {
-            let result = pollster::block_on(session.finish(&mut self.host, true));
-            if let Some(failure) = result
-                .failures
-                .into_iter()
-                .find(|failure| failure.kind == FailureKind::Teardown)
-            {
-                return Err(failure);
-            }
-        }
-        self.host
-            .shutdown()
-            .map_err(|error| TestFailure::new(FailureKind::Teardown, error))?;
-        let result = native::clear();
-        native::clear_gameplay_fault_observer();
+        let result = pollster::block_on(crate::runtime_host::shutdown(
+            &mut self.host,
+            self.session.take(),
+        ));
         self.user = None;
         result
     }
