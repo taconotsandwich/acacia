@@ -49,7 +49,9 @@ fn owner_removal_cancels_and_replacement_gets_a_new_attachment() {
     let mut f = Fixture::new(true, false);
     let handle = f.start(0, Mode::Timer(100.0));
     f.tick(0, BehaviorPhase::Update);
-    f.world.remove_component_by_id(f.entities[0], f.columns[0]).unwrap();
+    f.world
+        .remove_component_by_id(f.entities[0], f.columns[0])
+        .unwrap();
     assert_eq!(handle.status(), BehaviorStatus::Cancelled);
     f.world
         .add_boxed_component_by_id(f.entities[0], f.columns[0], Box::new(Left::default()))

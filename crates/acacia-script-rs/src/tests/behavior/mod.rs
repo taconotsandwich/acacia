@@ -7,6 +7,7 @@ use crate::{NativeScriptRegistry, ResourceAccessRegistry, ScriptCtx, TimeResourc
 use acacia_ecs::{Component, ComponentTypeId, Entity, Schedule, World, WorldAccess};
 use alloc::sync::Arc;
 
+mod barriers;
 mod concurrency;
 mod lifecycle;
 
@@ -21,6 +22,9 @@ enum Mode {
     Destroy(Entity),
     Disable,
     Instantiate(Entity),
+    Missing(Entity),
+    RawInstantiate(Entity),
+    Cancel(BehaviorHandle),
     Violate,
     Duplicate,
     Branch,
@@ -89,6 +93,22 @@ impl State {
                     self.result = Some(entity);
                     BehaviorStep::Complete
                 }
+            }
+            Mode::Missing(target) => {
+                if step == 0 {
+                    BehaviorStep::Instantiate(target)
+                } else {
+                    assert!(input.instantiated.unwrap().is_err());
+                    BehaviorStep::Complete
+                }
+            }
+            Mode::RawInstantiate(target) => {
+                cx.instantiate(target).unwrap();
+                BehaviorStep::Complete
+            }
+            Mode::Cancel(handle) => {
+                handle.cancel();
+                BehaviorStep::Complete
             }
             Mode::Violate => {
                 let _ = cx.get::<Secret>();
