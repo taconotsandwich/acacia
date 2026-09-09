@@ -22,17 +22,7 @@ pub(super) fn run_case(
     event: &mut impl FnMut(TestEvent),
 ) -> TestResult {
     let started = Instant::now();
-    let mut result = TestResult {
-        descriptor: descriptor.clone(),
-        status: TestStatus::Failed,
-        frames: 0,
-        fixed_ticks: 0,
-        elapsed_ms: 0,
-        failures: Vec::new(),
-        observations: Vec::new(),
-        artifacts: Vec::new(),
-        logs: Vec::new(),
-    };
+    let mut result = empty_result(descriptor.clone());
     if canceled.load(Ordering::Acquire) {
         result.status = TestStatus::Canceled;
         result.failures.push(TestFailure::new(
@@ -200,4 +190,18 @@ pub(super) fn run_case(
 
 fn infrastructure(error: impl std::fmt::Display) -> TestFailure {
     TestFailure::new(FailureKind::Infrastructure, error.to_string())
+}
+
+pub(super) fn empty_result(descriptor: TestDescriptor) -> TestResult {
+    TestResult {
+        descriptor,
+        status: TestStatus::Failed,
+        frames: 0,
+        fixed_ticks: 0,
+        elapsed_ms: 0,
+        failures: Vec::new(),
+        observations: Vec::new(),
+        artifacts: Vec::new(),
+        logs: Vec::new(),
+    }
 }

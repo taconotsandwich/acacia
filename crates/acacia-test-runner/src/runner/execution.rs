@@ -109,6 +109,23 @@ impl TestRunner {
                 if let Some(presentation) = request.presentation {
                     descriptor.options.presentation = presentation;
                 }
+                if request.target == TestTarget::Web
+                    && descriptor.language == acacia_test::TestLanguage::Rust
+                {
+                    event(TestEvent::Started {
+                        id: descriptor.id.clone(),
+                    });
+                    let mut failure = TestFailure::new(FailureKind::Capability,
+                        "the Web test host supports managed C# cases; no native Rust test driver is available");
+                    failure.source = Some(descriptor.source.clone());
+                    let mut result = super::case::empty_result(descriptor);
+                    result.failures.push(failure);
+                    event(TestEvent::Finished {
+                        result: result.clone(),
+                    });
+                    results.push(result);
+                    continue;
+                }
                 let image = if descriptor.options.host == TestHost::Player {
                     if player_image.is_none() && !canceled.load(Ordering::Acquire) {
                         player_image = Some((self.build)(

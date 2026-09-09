@@ -84,3 +84,29 @@ fn worker_rejections_keep_their_failure_kind_and_authored_source() {
     let (project, runner) = worker(&responses, 0);
     assert_eq!(runner.discover(project.path()).unwrap_err(), failure);
 }
+
+#[test]
+fn rust_web_cases_report_capability_before_requesting_a_packaged_build() {
+    let (project, _) = worker(&replies(1, vec![descriptor()]), 0);
+    let executable = project.path().join("worker");
+    let runner = TestRunner::with_builder(move |_, request, _| {
+        assert_eq!(request.host, acacia_test::TestHost::App);
+        Ok(TestImage::native(executable.clone()))
+    });
+    let mut request = TestRunRequest::new(project.path());
+    request.target = crate::TestTarget::Web;
+    let mut events = Vec::new();
+    let report = runner.run(&request, |event| events.push(event)).unwrap();
+    assert_eq!(report.status(), TestStatus::Failed);
+    assert_eq!(report.results.len(), 1);
+    let failure = &report.results[0].failures[0];
+    assert_eq!(failure.kind, FailureKind::Capability);
+    assert_eq!(failure.source, Some(descriptor().source));
+    assert!(matches!(
+        events.last(),
+        Some(acacia_test::TestEvent::RunFinished {
+            status: TestStatus::Failed,
+            ..
+        })
+    ));
+}
