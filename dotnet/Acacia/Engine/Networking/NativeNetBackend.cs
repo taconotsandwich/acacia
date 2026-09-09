@@ -562,8 +562,6 @@ internal sealed partial class NativeNetBackend : INetBackend
         ArgumentNullException.ThrowIfNull(options);
         if (options.Transport != transport)
             throw new ArgumentException($"Server options must use {transport}.", nameof(options));
-        if (options.Port == 0)
-            throw new ArgumentException("Server port must be non-zero.", nameof(options));
         ArgumentNullException.ThrowIfNull(options.Authenticator);
     }
 }

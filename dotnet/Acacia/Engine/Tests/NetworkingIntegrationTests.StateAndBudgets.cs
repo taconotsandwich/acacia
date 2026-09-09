@@ -35,9 +35,8 @@ public sealed partial class NetworkingIntegrationTests {
             new NetworkEndpoint(NetworkTransportKind.Unspecified, "127.0.0.1", 7777));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new NetworkEndpoint((NetworkTransportKind)byte.MaxValue, "127.0.0.1", 7777));
-        Assert.Equal(
-            ["Unspecified", "Quic", "WebSocket"],
-            Enum.GetNames<NetworkTransportKind>());
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new NetworkEndpoint(NetworkTransportKind.MultipleListeners, "127.0.0.1", 7777));
     }
 
     [Fact]
@@ -191,7 +190,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         int port = PickFreePort();
         string path = "/acacia-net-test";
-        using var server = new NativeServerHarness();
+        using var server = new NativeNetworkHarness();
         using NetSession client = NetSession.Create();
         var received = new List<uint>();
         ClientId serverObservedClient = ClientId.None;
@@ -232,7 +231,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         int port = PickFreePort();
         string path = "/acacia-net-large-inbox-test";
-        using var server = new NativeServerHarness();
+        using var server = new NativeNetworkHarness();
         using NetSession client = NetSession.Create();
         var received = new List<uint>();
 
@@ -335,7 +334,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         int port = PickFreePort();
         string path = "/acacia-net-invalid-channel";
-        using var server = new NativeServerHarness();
+        using var server = new NativeNetworkHarness();
         using var socket = new ClientWebSocket();
         NetworkCredentials credentials = NewCredentials();
         byte[] credentialSnapshot = credentials.CreateSnapshot();
@@ -413,11 +412,11 @@ public sealed partial class NetworkingIntegrationTests {
             NetworkEndpoint.WebSocket("game.example.test", 443, secure: true),
             NewCredentials());
 
-        Assert.Equal(0u, localServer.WebSocketSecurity!.Mode);
+        Assert.Equal(0u, localServer.Listeners[0].WebSocketSecurity!.Mode);
         Assert.Equal(
             NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
             localClient.CredentialTransportPolicy);
-        Assert.Equal(0u, remoteServer.WebSocketSecurity!.Mode);
+        Assert.Equal(0u, remoteServer.Listeners[0].WebSocketSecurity!.Mode);
         Assert.Equal(
             NetworkCredentialTransportPolicy.RequireEncryption,
             remoteClient.CredentialTransportPolicy);

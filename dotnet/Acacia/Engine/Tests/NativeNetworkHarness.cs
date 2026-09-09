@@ -5,14 +5,14 @@ namespace Acacia.Engine.Tests;
 
 // The native world and every FFI operation stay on the owning engine thread.
 // Managed clients can await sockets on the test thread while this world ticks.
-internal sealed class NativeServerHarness : IDisposable
+internal sealed class NativeNetworkHarness : IDisposable
 {
     private readonly BlockingCollection<Action<NetSession>> _commands = new(64);
     private readonly TaskCompletionSource _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Thread _thread;
     private NetSession? _session;
 
-    internal NativeServerHarness()
+    internal NativeNetworkHarness()
     {
         _thread = new Thread(Run) { IsBackground = true, Name = "Acacia network test server" };
         _thread.Start();
@@ -25,7 +25,6 @@ internal sealed class NativeServerHarness : IDisposable
         {
             using (NetSession session = NetSession.CreateStandalone())
             {
-                NetPump.Unregister(session);
                 _session = session;
                 while (!_commands.IsCompleted)
                 {
@@ -54,7 +53,7 @@ internal sealed class NativeServerHarness : IDisposable
         if (_finished.Task.IsCompleted)
         {
             _finished.Task.GetAwaiter().GetResult();
-            throw new ObjectDisposedException(nameof(NativeServerHarness));
+            throw new ObjectDisposedException(nameof(NativeNetworkHarness));
         }
         return result.Task.GetAwaiter().GetResult();
     }
@@ -62,12 +61,14 @@ internal sealed class NativeServerHarness : IDisposable
     private void Invoke(Action<NetSession> action) => Invoke(session => { action(session); return true; });
 
     internal void StartServer(NetworkServerOptions options) => Invoke(session => session.StartServer(options));
+    internal void StartClient(NetworkClientOptions options) => Invoke(session => session.StartClient(options));
     internal void Stop() => Invoke(session => session.Stop());
     internal void Tick() => Invoke(session => session.Tick());
     internal IReadOnlyCollection<ClientId> Connections => Invoke(session => session.Connections.ToArray());
     internal bool IsServer => Invoke(session => session.IsServer);
     internal bool IsClient => Invoke(session => session.IsClient);
     internal bool IsHost => Invoke(session => session.IsHost);
+    internal ClientId LocalClientId => Invoke(session => session.LocalClientId);
 
     internal IDisposable OnMessage<T>(Action<ClientId, T> handler) where T : struct, INetMessage =>
         Invoke(session => session.OnMessage(handler));
@@ -76,6 +77,12 @@ internal sealed class NativeServerHarness : IDisposable
     {
         T copy = message;
         Invoke(session => session.Send(in copy, target, channel));
+    }
+
+    internal void Send<T>(in T message, SendTarget target) where T : struct, INetMessage
+    {
+        T copy = message;
+        Invoke(session => session.Send(in copy, target));
     }
 
     public void Dispose()

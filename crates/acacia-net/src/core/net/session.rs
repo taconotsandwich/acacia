@@ -156,6 +156,32 @@ impl NetworkSession {
         self.start_authority_and_wait(SessionRole::Host, addr, Some(transport), timeout)
     }
 
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    pub fn start_server_listeners(
+        &self,
+        listeners: crate::core::transport::listeners::ServerListeners,
+        timeout: Duration,
+    ) -> Result<(), NetError> {
+        self.start_server_with_and_wait(
+            listeners.primary_address(),
+            TransportConfig::Listeners(listeners),
+            timeout,
+        )
+    }
+
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    pub fn start_host_listeners(
+        &self,
+        listeners: crate::core::transport::listeners::ServerListeners,
+        timeout: Duration,
+    ) -> Result<(), NetError> {
+        self.start_host_with_and_wait(
+            listeners.primary_address(),
+            TransportConfig::Listeners(listeners),
+            timeout,
+        )
+    }
+
     fn start_authority_and_wait(
         &self,
         role: SessionRole,

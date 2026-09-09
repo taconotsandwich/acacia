@@ -37,6 +37,8 @@ use crate::core::error::DisconnectReason;
 mod auth;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod budget;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+pub mod listeners;
 pub mod loopback;
 #[cfg(feature = "quic")]
 pub mod quic;
@@ -121,6 +123,8 @@ pub trait Transport: Send + 'static {
 /// Restartable endpoint configuration for a
 /// [`crate::core::net::NetworkSession`].
 pub enum TransportConfig {
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    Listeners(listeners::ServerListeners),
     #[cfg(feature = "websocket")]
     WebSocket {
         config: websocket::WebSocketServerConfig,
@@ -173,6 +177,8 @@ impl TransportConfig {
 /// endpoint. Endpoint construction is deferred until the session receives a
 /// start command.
 pub enum TransportChoice {
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    Listeners(listeners::ServerListeners),
     #[cfg(feature = "websocket")]
     WebSocket {
         config: websocket::WebSocketServerConfig,
@@ -198,6 +204,8 @@ pub enum TransportChoice {
 impl From<TransportConfig> for TransportChoice {
     fn from(config: TransportConfig) -> Self {
         match config {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            TransportConfig::Listeners(listeners) => Self::Listeners(listeners),
             #[cfg(feature = "websocket")]
             TransportConfig::WebSocket {
                 config,
@@ -233,6 +241,8 @@ pub(crate) enum EndpointMode {
 /// opaque `u64` connection identifiers, so erasure does not add a lookup or
 /// allocation to send/poll operations.
 pub(crate) enum ActiveTransport {
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    Listeners(listeners::ListenerTransport),
     #[cfg(feature = "websocket")]
     WebSocket(websocket::WebSocketTransport),
     #[cfg(feature = "quic")]
@@ -244,6 +254,8 @@ pub(crate) enum ActiveTransport {
 impl ActiveTransport {
     pub(crate) fn poll(&mut self, ctx: &mut TransportContext<u64>) {
         match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(transport) => transport.poll(ctx),
             #[cfg(feature = "websocket")]
             Self::WebSocket(transport) => transport.poll(ctx),
             #[cfg(feature = "quic")]
@@ -260,6 +272,8 @@ impl ActiveTransport {
         payload: Bytes,
     ) -> Result<(), TransportError> {
         match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(transport) => transport.send(conn, channel, payload),
             #[cfg(feature = "websocket")]
             Self::WebSocket(transport) => transport.send(conn, channel, payload),
             #[cfg(feature = "quic")]
@@ -271,6 +285,8 @@ impl ActiveTransport {
 
     pub(crate) fn disconnect(&mut self, conn: u64) {
         match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(transport) => transport.disconnect(conn),
             #[cfg(feature = "websocket")]
             Self::WebSocket(transport) => transport.disconnect(conn),
             #[cfg(feature = "quic")]
@@ -282,6 +298,10 @@ impl ActiveTransport {
 
     pub(crate) fn connect(&mut self, addr: SocketAddr) -> Result<u64, TransportError> {
         match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(_) => Err(TransportError::Other(
+                "server listeners cannot initiate connections".into(),
+            )),
             #[cfg(feature = "websocket")]
             Self::WebSocket(transport) => transport.connect(addr),
             #[cfg(feature = "quic")]
@@ -293,6 +313,8 @@ impl ActiveTransport {
 
     pub(crate) fn take_client_data(&mut self, _conn: u64) -> Option<ClientData> {
         match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(transport) => transport.take_client_data(_conn),
             #[cfg(feature = "websocket")]
             Self::WebSocket(transport) => transport.take_client_data(_conn),
             #[cfg(feature = "quic")]
@@ -310,6 +332,8 @@ pub(crate) struct EndpointFactory {
 }
 
 enum EndpointChoice {
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    Listeners(listeners::ServerListeners),
     #[cfg(feature = "websocket")]
     WebSocket {
         config: websocket::WebSocketServerConfig,
@@ -342,6 +366,8 @@ impl EndpointFactory {
         auth: Option<std::sync::Arc<dyn AuthHandler>>,
     ) -> Self {
         let choice = match choice {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Some(TransportChoice::Listeners(listeners)) => EndpointChoice::Listeners(listeners),
             #[cfg(feature = "websocket")]
             Some(TransportChoice::WebSocket {
                 config,
@@ -408,6 +434,13 @@ impl EndpointFactory {
         addr: SocketAddr,
     ) -> Result<ActiveTransport, TransportError> {
         match &mut self.choice {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            EndpointChoice::Listeners(listeners) => match mode {
+                EndpointMode::Server => listeners.open().map(ActiveTransport::Listeners),
+                EndpointMode::Client => Err(TransportError::Other(
+                    "server listeners cannot start a client".into(),
+                )),
+            },
             #[cfg(feature = "websocket")]
             EndpointChoice::WebSocket {
                 config,

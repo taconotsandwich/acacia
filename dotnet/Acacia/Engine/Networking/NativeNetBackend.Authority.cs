@@ -10,31 +10,45 @@ internal sealed partial class NativeNetBackend
     private void StartAuthority(NetworkServerOptions options, bool hostMode)
     {
         ValidateServerOptions(options, Kind);
-        string host = string.IsNullOrWhiteSpace(options.Host) ? "[::]" : options.Host.Trim();
-        string addr = QuicEndpointResolver.ResolveOne(host, options.Port).ToString();
-        byte[] utf8 = RuntimeReferenceGuards.GetUtf8Bytes(addr, nameof(options));
+        using var pins = new ConfigurationPins();
+        var credentials = new List<NetworkServerCredentialSnapshot>();
         RuntimeGCHandle handle = RuntimeGCHandle.Alloc(options.Authenticator);
         try
         {
+            var listeners = new FfiServerListener[options.Listeners.Count];
+            for (int index = 0; index < listeners.Length; index++)
+            {
+                NetworkListener listener = options.Listeners[index];
+                string address = QuicEndpointResolver.ResolveOne(listener.Host, listener.Port).ToString();
+                NetworkServerIdentity? identity = listener.Identity ?? listener.WebSocketSecurity?.Identity;
+                NetworkServerCredentialSnapshot? snapshot = identity?.CreateCredentialSnapshot();
+                if (snapshot is not null) credentials.Add(snapshot);
+                var origins = listener.AllowedOrigins.Select(Encoding.UTF8.GetBytes).ToArray();
+                listeners[index] = new FfiServerListener
+                {
+                    Transport = (uint)listener.Transport,
+                    Address = pins.Bytes(RuntimeReferenceGuards.GetUtf8Bytes(address, nameof(options))),
+                    Path = listener.Transport == NetworkTransportKind.Quic ? default
+                        : pins.Bytes(RuntimeReferenceGuards.GetUtf8Bytes(listener.Path, nameof(options))),
+                    Origins = pins.Slices(origins),
+                    OriginCount = origins.Length,
+                    Security = listener.Transport == NetworkTransportKind.Quic ? 1u : listener.WebSocketSecurity!.Mode,
+                    Certificates = snapshot is null ? IntPtr.Zero : pins.Slices(snapshot.Certificates),
+                    CertificateCount = snapshot?.CertificateCount ?? 0,
+                    PrivateKey = snapshot is null ? default : pins.Bytes(snapshot.PrivateKey),
+                };
+            }
             unsafe
             {
                 ulong validatorLease = 0;
                 delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int, byte> validator = &ValidateJoinTicket;
-                uint status;
-                if (options.Transport == NetworkTransportKind.WebSocket)
+                fixed (FfiServerListener* pointer = listeners)
                 {
-                    status = StartWebSocket(options, utf8, hostMode, (IntPtr)validator,
-                        RuntimeGCHandle.ToIntPtr(handle), &validatorLease);
+                    uint status = NativeMethods.acacia_net_server_start((IntPtr)pointer, listeners.Length,
+                        hostMode ? (byte)1 : (byte)0, (IntPtr)validator,
+                        RuntimeGCHandle.ToIntPtr(handle), (IntPtr)(&validatorLease));
+                    NetStatus.ThrowIfError(status, "acacia_net_server_start");
                 }
-                else
-                {
-                    NetworkServerIdentity identity = options.QuicIdentity
-                        ?? throw new ArgumentException("QUIC server identity is required.", nameof(options));
-                    using NetworkServerCredentialSnapshot credentials = identity.CreateCredentialSnapshot();
-                    status = credentials.StartAuthority(utf8, hostMode, (IntPtr)validator,
-                        RuntimeGCHandle.ToIntPtr(handle), &validatorLease);
-                }
-                NetStatus.ThrowIfError(status, "native network authority start");
                 if (validatorLease == 0)
                 {
                     // A retained callback must keep its GCHandle even if a
@@ -49,33 +63,9 @@ internal sealed partial class NativeNetBackend
         }
         finally
         {
-            if (handle.IsAllocated)
-                handle.Free();
+            if (handle.IsAllocated) handle.Free();
+            foreach (NetworkServerCredentialSnapshot snapshot in credentials) snapshot.Dispose();
         }
-    }
-
-    private static unsafe uint StartWebSocket(
-        NetworkServerOptions options, byte[] address, bool hostMode,
-        IntPtr validator, IntPtr context, ulong* output)
-    {
-        WebSocketServerSecurity security = options.WebSocketSecurity
-            ?? throw new ArgumentException("WebSocket server security is required.", nameof(options));
-        using NetworkServerCredentialSnapshot? identity = security.Identity?.CreateCredentialSnapshot();
-        using var pins = new ConfigurationPins();
-        var origins = options.AllowedOrigins.Select(Encoding.UTF8.GetBytes).ToArray();
-        var ffi = new FfiWebSocketServerOptions
-        {
-            Address = pins.Bytes(address),
-            Path = pins.Bytes(RuntimeReferenceGuards.GetUtf8Bytes(options.Path, nameof(options))),
-            Origins = pins.Slices(origins),
-            OriginCount = origins.Length,
-            Security = security.Mode,
-            Certificates = identity is null ? IntPtr.Zero : pins.Slices(identity.Certificates),
-            CertificateCount = identity?.CertificateCount ?? 0,
-            PrivateKey = identity is null ? default : pins.Bytes(identity.PrivateKey),
-        };
-        return NativeMethods.acacia_net_websocket_start(
-            in ffi, hostMode ? (byte)1 : (byte)0, validator, context, (IntPtr)output);
     }
 
     private sealed class ConfigurationPins : IDisposable

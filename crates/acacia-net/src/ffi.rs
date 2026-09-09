@@ -56,15 +56,15 @@ mod events;
 mod messaging;
 #[cfg(feature = "quic")]
 mod quic;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+mod server;
 mod session;
 mod standalone;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod validator;
-#[cfg(feature = "websocket")]
-mod websocket;
 
-#[cfg(feature = "websocket")]
-pub use websocket::{acacia_net_websocket_start, FfiWebSocketServerOptions};
+#[cfg(any(feature = "quic", feature = "websocket"))]
+pub use server::{acacia_net_server_start, FfiServerListener};
 
 pub use common::{acacia_net_authenticated_abi_v1, acacia_net_message_type_id_from_path};
 pub use ecs_ir::{

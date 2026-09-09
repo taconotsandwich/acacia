@@ -99,7 +99,7 @@ public sealed partial class NetSession {
 
     private void ObserveSessionStatus()
     {
-        if (_backend.Kind != NetworkTransportKind.Quic)
+        if (_backend is not NativeNetBackend)
         {
             ObserveManagedBackendStatus();
             return;

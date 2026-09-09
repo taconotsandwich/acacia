@@ -49,6 +49,8 @@ internal static class NetPump
 
         foreach (var session in snapshot)
         {
+            if (!session.CanPumpOnCurrentThread)
+                continue;
             try
             {
                 session.DrainEvents();

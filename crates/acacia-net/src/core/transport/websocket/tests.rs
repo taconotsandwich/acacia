@@ -96,6 +96,35 @@ fn authenticated(
 }
 
 #[test]
+fn principal_survives_connected_and_disconnected_in_one_poll_batch() {
+    let (mut server, _, runtime) = listener();
+    runtime.block_on(async {
+        let mut socket = connect(server.local_addr(), "https://game.example")
+            .await
+            .unwrap();
+        socket
+            .send(Message::Binary(authentication(7)))
+            .await
+            .unwrap();
+        socket.close(None).await.unwrap();
+    });
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while server.inbound.len() < 2 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let batch = events(&mut server);
+    let [TransportEvent::Connected { conn, .. }, TransportEvent::Disconnected { .. }] =
+        batch.as_slice()
+    else {
+        panic!("unexpected events {batch:?}");
+    };
+    assert!(server.take_client_data(*conn).is_some());
+    let mut next = Vec::new();
+    server.poll(&mut TransportContext::new(&mut next, Duration::ZERO));
+    assert!(server.peers.is_empty());
+}
+
+#[test]
 fn full_server_rejects_before_redeeming_ticket_and_recovers_after_disconnect() {
     let (mut server, verifier, runtime) = listener();
     let peers: Vec<_> = (0..MAX_PEERS)

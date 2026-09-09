@@ -103,7 +103,6 @@ public sealed partial class NetSession {
                 throw new BadImageFormatException(
                     "acacia_net_standalone_destroy returned success without consuming the standalone handle.");
             }
-            _standaloneOwnerThreadId = 0;
             if (_backend is NativeNetBackend standaloneNative)
                 standaloneNative.AbandonAfterNativeStop();
             lock (_stateLock)
@@ -239,7 +238,6 @@ public sealed partial class NetSession {
         if (_standaloneHandle != 0)
         {
             _standaloneHandle = 0;
-            _standaloneOwnerThreadId = 0;
         }
 
         try

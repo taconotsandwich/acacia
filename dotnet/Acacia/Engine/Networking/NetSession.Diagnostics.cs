@@ -87,7 +87,7 @@ public sealed partial class NetSession {
 
     private void ObserveNetStats()
     {
-        if (_backend.Kind != NetworkTransportKind.Quic)
+        if (_backend is not NativeNetBackend)
         {
             lock (_stateLock) _stats = default;
             return;

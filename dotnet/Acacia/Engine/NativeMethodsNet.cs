@@ -246,32 +246,6 @@ internal static partial class NativeMethods
 
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_quic_listen_authenticated_v1(
-        IntPtr addr_ptr,
-        int addr_len,
-        IntPtr certificates,
-        int certificate_count,
-        IntPtr private_key_ptr,
-        int private_key_len,
-        IntPtr validator,
-        IntPtr validator_context,
-        IntPtr out_validator_lease);
-
-    [LibraryImport(NetLibName)]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_quic_host_authenticated_v1(
-        IntPtr addr_ptr,
-        int addr_len,
-        IntPtr certificates,
-        int certificate_count,
-        IntPtr private_key_ptr,
-        int private_key_len,
-        IntPtr validator,
-        IntPtr validator_context,
-        IntPtr out_validator_lease);
-
-    [LibraryImport(NetLibName)]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_quic_connect_webpki_authenticated_v1(
         IntPtr addr_ptr,
         int addr_len,

@@ -400,7 +400,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING'))))">
     <Compile Include="NativeMethodsNet.cs" />
-    <Compile Include="NativeMethodsWebSocket.cs" />
+    <Compile Include="NativeMethodsServer.cs" />
     <Compile Include="Networking/AcaciaNet.SessionAndIdentity.cs" />
     <Compile Include="Networking/AcaciaNet.cs" />
     <Compile Include="Networking/AcaciaNetPostcard.cs" />
@@ -414,6 +414,7 @@
     <Compile Include="Networking/NativeNetBackend.cs" />
     <Compile Include="Networking/NativeNetBackend.Authority.cs" />
     <Compile Include="Networking/NetBackend.cs" />
+    <Compile Include="Networking/NetworkListener.cs" />
     <Compile Include="Networking/NetSession.Admission.cs" />
     <Compile Include="Networking/NetSession.Diagnostics.cs" />
     <Compile Include="Networking/NetSession.Events.cs" />

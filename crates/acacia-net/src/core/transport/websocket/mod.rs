@@ -57,6 +57,7 @@ pub struct WebSocketTransport {
     shutdown: watch::Sender<bool>,
     inbound: flume::Receiver<Inbound>,
     peers: HashMap<u64, Peer>,
+    retired: Vec<u64>,
 }
 
 impl WebSocketTransport {
@@ -100,6 +101,7 @@ impl WebSocketTransport {
             shutdown,
             inbound,
             peers: HashMap::new(),
+            retired: Vec::new(),
         })
     }
 
@@ -116,7 +118,9 @@ impl WebSocketTransport {
             self.peers
                 .insert(*conn, inbound.accepted.expect("accepted WebSocket sender"));
         } else if let TransportEvent::Disconnected { conn, .. } = &inbound.event {
-            self.peers.remove(conn);
+            // The runtime consumes authentication data after polling the whole
+            // batch, including a peer that connected and closed in that batch.
+            self.retired.push(*conn);
         }
         ctx.push(inbound.event);
     }
@@ -126,6 +130,9 @@ impl Transport for WebSocketTransport {
     type ConnectionId = u64;
 
     fn poll(&mut self, ctx: &mut TransportContext<u64>) {
+        for conn in self.retired.drain(..) {
+            self.peers.remove(&conn);
+        }
         if let Ok(event) = self.inbound.recv_timeout(ctx.timeout()) {
             self.publish(event, ctx);
         }

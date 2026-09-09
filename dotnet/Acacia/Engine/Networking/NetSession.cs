@@ -166,6 +166,9 @@ public sealed partial class NetSession : IDisposable
     private ulong _standaloneHandle;
     private int _standaloneOwnerThreadId;
 
+    internal bool CanPumpOnCurrentThread => _standaloneOwnerThreadId == 0
+        || _standaloneOwnerThreadId == Environment.CurrentManagedThreadId;
+
     private readonly HashSet<ClientId> _connections = new();
     private IReadOnlyCollection<ClientId>? _connectionsView;
 

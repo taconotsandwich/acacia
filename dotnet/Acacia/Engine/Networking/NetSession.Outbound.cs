@@ -174,6 +174,7 @@ public sealed partial class NetSession {
         _backend = transport switch
         {
             NetworkTransportKind.Quic => new NativeNetBackend(),
+            NetworkTransportKind.MultipleListeners when authority => new NativeNetBackend { Kind = transport },
             NetworkTransportKind.WebSocket => authority
                 ? new NativeNetBackend { Kind = transport }
                 : new ManagedWebSocketNetBackend(),

@@ -20,7 +20,7 @@ public sealed partial class NetworkAuthenticationTests
             ValidationOptions(Audience));
         using IssuedJoinTicket ticket = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(30));
         using NetworkCredentials credentials = ticket.CreateCredentials();
-        using var server = new NativeServerHarness();
+        using var server = new NativeNetworkHarness();
         using NetSession client = NetSession.Create();
         ClientId identityInsideCallback = ClientId.None;
         client.ClientConnected += _ => identityInsideCallback = client.LocalClientId;
@@ -61,7 +61,7 @@ public sealed partial class NetworkAuthenticationTests
         using JoinTicketIssuer wrongIssuer = JoinTicketIssuer.Create(wrongKey, Audience);
         using IssuedJoinTicket wrongTicket = wrongIssuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(30));
         using NetworkCredentials wrongCredentials = wrongTicket.CreateCredentials();
-        using var server = new NativeServerHarness();
+        using var server = new NativeNetworkHarness();
         using NetSession rejectedClient = NetSession.Create();
         DisconnectReason? rejectedReason = null;
         rejectedClient.ClientDisconnected += (_, reason) => rejectedReason = reason;
@@ -153,7 +153,7 @@ public sealed partial class NetworkAuthenticationTests
             NetworkEndpoint.WebSocket("game.example", (ushort)port),
             credentials);
 
-        Assert.Equal(0u, server.WebSocketSecurity!.Mode);
+        Assert.Equal(0u, server.Listeners[0].WebSocketSecurity!.Mode);
         Assert.Equal(
             NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
             localClient.CredentialTransportPolicy);

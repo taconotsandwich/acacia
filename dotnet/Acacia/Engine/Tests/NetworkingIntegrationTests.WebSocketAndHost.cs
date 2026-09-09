@@ -281,7 +281,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         int port = PickFreePort();
         string path = "/acacia-net-identity-test";
-        using var server = new NativeServerHarness();
+        using var server = new NativeNetworkHarness();
         using NetSession first = NetSession.Create();
 
         server.StartServer(WebSocketServer((ushort)port, "127.0.0.1", path));
@@ -342,7 +342,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         int port = PickFreePort();
         string path = "/acacia-net-restart-test";
-        using var server = new NativeServerHarness();
+        using var server = new NativeNetworkHarness();
         using NetSession client = NetSession.Create();
         NetworkEndpoint endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path);
         NetworkClientOptions options = WebSocketClient(endpoint);

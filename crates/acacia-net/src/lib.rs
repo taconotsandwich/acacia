@@ -119,6 +119,8 @@ pub use crate::core::net::{
 };
 pub use crate::core::plugin::NetPlugin;
 pub use crate::core::sender::Sender;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+pub use crate::core::transport::listeners::{ServerListener, ServerListeners};
 #[cfg(feature = "quic")]
 pub use crate::core::transport::quic::{
     QuicClientTrust, QuicConfigError, QuicEndpointConfig, QuicLocalDevelopmentIdentity,

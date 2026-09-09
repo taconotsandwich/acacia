@@ -38,6 +38,7 @@ public enum NetworkTransportKind : byte
     Unspecified = 0,
     Quic = 1,
     WebSocket = 2,
+    MultipleListeners = 3,
 }
 
 /// <summary>Network endpoint with an explicit transport kind.</summary>
@@ -245,49 +246,32 @@ public sealed class NetworkClientOptions
 /// <summary>Explicit server startup options.</summary>
 public sealed class NetworkServerOptions
 {
-    public required NetworkTransportKind Transport { get; init; }
-    public string Host { get; init; } = "";
-    public ushort Port { get; init; }
-    public string Path { get; init; } = "/";
-    public NetworkServerIdentity? QuicIdentity { get; init; }
-    public required JoinTicketAuthenticator Authenticator { get; init; }
-    public WebSocketServerSecurity? WebSocketSecurity { get; init; }
-    public IReadOnlyList<string> AllowedOrigins { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<NetworkListener> Listeners { get; }
+    public JoinTicketAuthenticator Authenticator { get; }
+    public NetworkTransportKind Transport => Listeners.Count == 1
+        ? Listeners[0].Transport : NetworkTransportKind.MultipleListeners;
 
-    public static NetworkServerOptions Quic(
-        ushort port,
-        NetworkServerIdentity identity,
-        JoinTicketAuthenticator authenticator,
-        string host = "[::]") => new()
-        {
-            Transport = NetworkTransportKind.Quic,
-            Host = host,
-            Port = port,
-            QuicIdentity = identity ?? throw new ArgumentNullException(nameof(identity)),
-            Authenticator = authenticator ?? throw new ArgumentNullException(nameof(authenticator)),
-        };
-
-    public static NetworkServerOptions WebSocket(
-        ushort port,
-        JoinTicketAuthenticator authenticator,
-        string host = "127.0.0.1",
-        string path = "/",
-        WebSocketServerSecurity? security = null,
-        IReadOnlyList<string>? allowedOrigins = null)
+    private NetworkServerOptions(JoinTicketAuthenticator authenticator, NetworkListener[] listeners)
     {
         ArgumentNullException.ThrowIfNull(authenticator);
-        string resolvedHost = string.IsNullOrWhiteSpace(host) ? "127.0.0.1" : host.Trim();
-        return new NetworkServerOptions
-        {
-            Transport = NetworkTransportKind.WebSocket,
-            Host = resolvedHost,
-            Port = port,
-            Path = path,
-            WebSocketSecurity = security ?? WebSocketServerSecurity.LocalDevelopment(),
-            AllowedOrigins = allowedOrigins?.ToArray() ?? Array.Empty<string>(),
-            Authenticator = authenticator,
-        };
+        ArgumentNullException.ThrowIfNull(listeners);
+        if (listeners.Length is < 1 or > 8 || listeners.Any(listener => listener is null))
+            throw new ArgumentException("A server requires 1 to 8 listeners.", nameof(listeners));
+        Authenticator = authenticator;
+        Listeners = Array.AsReadOnly(listeners.ToArray());
     }
+
+    public static NetworkServerOptions Listen(JoinTicketAuthenticator authenticator,
+        params NetworkListener[] listeners) => new(authenticator, listeners);
+
+    public static NetworkServerOptions Quic(ushort port, NetworkServerIdentity identity,
+        JoinTicketAuthenticator authenticator, string host = "[::]") =>
+        Listen(authenticator, NetworkListener.Quic(port, identity, host));
+
+    public static NetworkServerOptions WebSocket(ushort port, JoinTicketAuthenticator authenticator,
+        string host = "127.0.0.1", string path = "/", WebSocketServerSecurity? security = null,
+        IReadOnlyList<string>? allowedOrigins = null) =>
+        Listen(authenticator, NetworkListener.WebSocket(port, host, path, security, allowedOrigins));
 }
 
 /// <summary>
