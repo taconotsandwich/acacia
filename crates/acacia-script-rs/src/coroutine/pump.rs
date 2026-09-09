@@ -3,14 +3,14 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::task::{Context, Waker};
 
-use acacia_ecs::{ComponentTypeId, Entity, Resource, World, WorldAccess};
-use acacia_scripting_core::script_commands::{self, DeferredWorldScope};
+use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 
 use crate::invoke::FrameTiming;
-use crate::{NativeScriptRegistry, NativeScriptStates, ScriptCtx, ScriptSeams};
+use crate::{NativeScriptRegistry, NativeScriptStates, ScriptSeams};
 
 use super::containment::guard;
 use super::store::{CoroutineFault, CoroutineStatus, CoroutineTask, Coroutines};
+use super::world::WorldService;
 
 pub const MAX_POLLS_PER_TASK: usize = 64;
 
@@ -61,10 +61,6 @@ pub fn pump_coroutines(
     registry: &NativeScriptRegistry,
     phase: CoroutinePhase,
 ) -> CoroutineReport {
-    let mut report = CoroutineReport {
-        phase,
-        ..CoroutineReport::default()
-    };
     let tasks = collect_tasks(world, registry);
     let ordinal = {
         let admissions = world
@@ -83,7 +79,20 @@ pub fn pump_coroutines(
             .get_resource::<crate::TimeResource>()
             .map_or(0, |time| time.frame_count),
     };
-    let timing = FrameTiming::read(world);
+    run_tasks(&mut WorldService { world }, registry, tasks, tick)
+}
+
+pub(super) fn run_tasks(
+    world: &mut WorldService<'_>,
+    registry: &NativeScriptRegistry,
+    tasks: Vec<(Entity, CoroutineTask)>,
+    tick: CoroutineTick,
+) -> CoroutineReport {
+    let mut report = CoroutineReport {
+        phase: tick.phase,
+        ..CoroutineReport::default()
+    };
+    let timing = FrameTiming::read_cell(world.view());
     let seams = registry.seams();
     for (entity, mut task) in tasks {
         task.slot().set_tick(tick);
@@ -102,6 +111,7 @@ pub fn pump_coroutines(
         let handle = task.handle().clone();
         let owner = task.owner();
         if let Some(store) = world
+            .view()
             .get_component::<Coroutines>(entity)
             .filter(|_| retained)
         {
@@ -165,7 +175,7 @@ fn collect_tasks(
 }
 
 fn run_task(
-    world: &mut World,
+    world: &mut WorldService<'_>,
     seams: &ScriptSeams,
     entity: Entity,
     task: &mut CoroutineTask,
@@ -174,13 +184,14 @@ fn run_task(
 ) -> Result<bool, CoroutineFault> {
     let mut context = Context::from_waker(Waker::noop());
     for _ in 0..MAX_POLLS_PER_TASK {
-        if task.handle().is_finished() || !world.has_component_by_id(entity, task.owner()) {
+        if task.handle().is_finished() || !world.view().has_component_by_id(entity, task.owner()) {
             return Ok(false);
         }
         let enabled = world
+            .view()
             .get_resource::<NativeScriptStates>()
             .is_none_or(|states| states.is_enabled(entity, task.owner()));
-        if !enabled || !world.is_active_in_hierarchy(entity) {
+        if !enabled || !world.is_active(entity) {
             report.paused += 1;
             return Ok(true);
         }
@@ -188,20 +199,7 @@ fn run_task(
         if task.poll(&mut context).is_ready() {
             return Ok(false);
         }
-        let mut scope = DeferredWorldScope::enter(world);
-        let mut script_context = ScriptCtx::new(
-            entity,
-            timing.delta_time,
-            timing.fixed_delta_time,
-            timing.elapsed,
-            WorldAccess::from_shared(scope.world()),
-            seams,
-        )
-        .for_coroutine(task.owner());
-        let serviced = task.slot().service(&mut script_context);
-        drop(script_context);
-        scope.commit();
-        script_commands::flush_core_commands(world);
+        let serviced = world.service(entity, task.owner(), task.slot(), timing, seams);
         if !serviced {
             return Ok(true);
         }

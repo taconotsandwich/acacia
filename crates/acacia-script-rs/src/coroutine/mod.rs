@@ -6,6 +6,7 @@ mod pump;
 pub mod slot;
 pub mod store;
 mod waits;
+mod world;
 
 pub use facade::CoroutineContext;
 
