@@ -1,0 +1,55 @@
+mod context;
+use crate::{FailureKind, TestDescriptor, TestFailure};
+use acacia_script_rs::ScriptCtx;
+pub use context::TestContext;
+use std::collections::BTreeSet;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TestStep {
+    Complete,
+}
+
+pub trait ScriptTest: 'static {
+    fn resume(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<TestStep, TestFailure>;
+}
+
+pub struct TestRegistration {
+    pub descriptor: TestDescriptor,
+    pub create: fn() -> Box<dyn ScriptTest>,
+}
+
+#[linkme::distributed_slice]
+pub static TEST_REGISTRATIONS: [fn() -> TestRegistration];
+
+pub fn discover() -> Result<Vec<TestDescriptor>, TestFailure> {
+    discover_registrations(TEST_REGISTRATIONS.iter().map(|build| build()))
+}
+
+fn discover_registrations(
+    registrations: impl IntoIterator<Item = TestRegistration>,
+) -> Result<Vec<TestDescriptor>, TestFailure> {
+    let mut identities = BTreeSet::new();
+    let mut descriptors = Vec::new();
+    for registration in registrations {
+        let descriptor = registration.descriptor;
+        descriptor
+            .validate()
+            .map_err(|message| TestFailure::new(FailureKind::Setup, message))?;
+        if !identities.insert(descriptor.id.clone()) {
+            return Err(TestFailure::new(
+                FailureKind::Setup,
+                format!("duplicate test identity: {}", descriptor.id),
+            ));
+        }
+        descriptors.push(descriptor);
+    }
+    descriptors.sort_by(|left, right| left.id.cmp(&right.id));
+    Ok(descriptors)
+}
+
+#[cfg(test)]
+mod tests;

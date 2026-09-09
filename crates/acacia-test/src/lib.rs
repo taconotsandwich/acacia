@@ -22,3 +22,8 @@ pub use worker::{
 
 #[cfg(test)]
 mod protocol_tests;
+
+#[cfg(feature = "native")]
+pub mod native;
+#[cfg(feature = "native")]
+pub use native::{ScriptTest, TestContext, TestStep};

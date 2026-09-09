@@ -2381,6 +2381,8 @@ dependencies = [
 name = "acacia-test"
 version = "0.1.0"
 dependencies = [
+ "acacia-script-rs",
+ "linkme",
  "serde",
  "serde_json",
 ]

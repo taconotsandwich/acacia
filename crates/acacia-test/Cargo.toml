@@ -6,7 +6,10 @@ publish = false
 
 [features]
 default = []
+native = ["dep:acacia-script-rs", "dep:linkme"]
 
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+acacia-script-rs = { path = "../acacia-script-rs", optional = true }
+linkme = { workspace = true, optional = true }
