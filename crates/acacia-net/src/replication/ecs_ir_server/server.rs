@@ -384,6 +384,16 @@ impl EcsIrServerReplication {
             .is_some_and(|baseline| baseline.initialized)
     }
 
+    pub(crate) fn peer_knows_entity(
+        &self,
+        peer: ConnectionId,
+        entity: super::super::NetworkEntityId,
+    ) -> bool {
+        self.peers
+            .get(&peer)
+            .is_some_and(|baseline| baseline.known_entities.contains(&entity))
+    }
+
     fn prepare_context(
         &mut self,
         catalog: &ScriptReplicationCatalog,

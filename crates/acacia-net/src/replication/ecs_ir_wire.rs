@@ -18,6 +18,7 @@ const KIND_SNAPSHOT: u8 = 3;
 const KIND_ACK: u8 = 4;
 const KIND_INITIAL_COMPLETE: u8 = 5;
 const KIND_INITIAL_READY: u8 = 6;
+const KIND_RPC: u8 = 7;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EcsIrMessage {
@@ -27,6 +28,7 @@ pub enum EcsIrMessage {
     Ack(EcsIrAck),
     InitialStateComplete(Option<NonZeroU64>),
     InitialStateReady(Option<NonZeroU64>),
+    Rpc(crate::rpc::ScriptRpcCall),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -239,6 +241,8 @@ pub enum EcsIrWireError {
     EmptyScriptSnapshot,
     #[error("ECS IR encoded length overflows its wire field")]
     LengthOverflow,
+    #[error("ECS IR entity RPC is invalid: {0}")]
+    InvalidRpc(String),
 }
 
 pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWireError> {
@@ -252,6 +256,7 @@ pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWir
         EcsIrMessage::Ack(_) => KIND_ACK,
         EcsIrMessage::InitialStateComplete(_) => KIND_INITIAL_COMPLETE,
         EcsIrMessage::InitialStateReady(_) => KIND_INITIAL_READY,
+        EcsIrMessage::Rpc(_) => KIND_RPC,
     });
     output.extend_from_slice(&0_u16.to_le_bytes());
 
@@ -260,6 +265,7 @@ pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWir
         EcsIrMessage::SchemaAccept(accept) => encode_schema(&mut output, accept)?,
         EcsIrMessage::Snapshot(batch) => encode_snapshot(&mut output, batch)?,
         EcsIrMessage::Ack(ack) => output.extend_from_slice(&ack.sequence.get().to_le_bytes()),
+        EcsIrMessage::Rpc(call) => checked_extend(&mut output, &call.encode())?,
         EcsIrMessage::InitialStateComplete(sequence)
         | EcsIrMessage::InitialStateReady(sequence) => {
             output.extend_from_slice(&sequence.map_or(0, NonZeroU64::get).to_le_bytes())
@@ -284,6 +290,9 @@ pub fn decode_ecs_ir_message(bytes: &[u8]) -> Result<EcsIrMessage, EcsIrWireErro
     }
     let body = &bytes[HEADER_BYTES..];
     match header[5] {
+        KIND_RPC => crate::rpc::ScriptRpcCall::decode(body)
+            .map(EcsIrMessage::Rpc)
+            .map_err(|error| EcsIrWireError::InvalidRpc(error.to_string())),
         KIND_SCHEMA_OFFER => decode_schema(body).map(EcsIrMessage::SchemaOffer),
         KIND_SCHEMA_ACCEPT => decode_schema(body).map(EcsIrMessage::SchemaAccept),
         KIND_SNAPSHOT => decode_snapshot(body).map(EcsIrMessage::Snapshot),

@@ -231,6 +231,12 @@ pub(super) fn reset_protocol_state(
     client: &mut EcsIrClientReplication,
     server: &mut EcsIrServerReplication,
 ) -> Result<(), String> {
+    if let Some(inbox) = world.get_resource_mut::<crate::rpc::ScriptRpcInbox>() {
+        inbox.clear_pending();
+    }
+    if let Some(outbox) = world.get_resource_mut::<crate::rpc::entity_send::ScriptRpcOutbox>() {
+        outbox.clear_pending();
+    }
     let client_result = client
         .reset(world)
         .map_err(|error| format!("failed to reset ECS IR client state: {error}"));

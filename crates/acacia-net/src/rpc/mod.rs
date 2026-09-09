@@ -46,6 +46,22 @@
 mod plugin;
 mod sender;
 
+#[cfg(feature = "script-replication")]
+pub(crate) mod entity;
+#[cfg(feature = "script-replication")]
+mod entity_dispatch;
+#[cfg(feature = "script-replication")]
+pub(crate) mod entity_send;
+#[cfg(feature = "script-replication")]
+pub use entity::{
+    ScriptRpcCall, ScriptRpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInbox,
+    ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcWireError, MAX_SCRIPT_RPC_PAYLOAD_BYTES,
+};
+#[cfg(feature = "script-replication")]
+pub use entity_dispatch::take_script_rpc;
+#[cfg(feature = "script-replication")]
+pub use entity_send::queue_script_rpc;
+
 pub use plugin::{register_client_rpc, register_server_rpc, RpcPlugin, RpcRole};
 pub use sender::{
     broadcast_rpc, client_rpc_sender_for, send_rpc, ClientRpcSender, RpcDispatchError, RpcTarget,

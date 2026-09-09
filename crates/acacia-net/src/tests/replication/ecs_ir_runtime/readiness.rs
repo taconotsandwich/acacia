@@ -1,6 +1,6 @@
 use super::*;
 
-fn transfer(source: &App, target: &App) {
+pub(super) fn transfer(source: &App, target: &App) {
     let source = source.world.resource::<ReplicationBridgeSession>();
     let target = target.world.resource::<ReplicationBridgeSession>();
     while let Some(length) = source.next_outbound_len().unwrap() {

@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 mod readiness;
+mod rpc;
 
 use acacia_app::App;
 use acacia_scripting_core::field_map::FieldMapResource;

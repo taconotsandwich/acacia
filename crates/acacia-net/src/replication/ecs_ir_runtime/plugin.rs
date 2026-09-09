@@ -28,6 +28,8 @@ impl Plugin for EcsIrReplicationPlugin {
         ensure_resource(app, NetworkEntityMappings::new);
         ensure_resource(app, NetworkEntityRegistry::new);
         ensure_resource(app, super::super::NetworkScriptCommands::default);
+        ensure_resource(app, crate::rpc::ScriptRpcInbox::default);
+        ensure_resource(app, crate::rpc::entity_send::ScriptRpcOutbox::default);
         ensure_resource(app, EcsIrClientReplication::default);
         ensure_resource(app, EcsIrServerReplication::new);
         ensure_resource(app, ManagedScriptStore::new);
@@ -78,7 +80,15 @@ pub(super) fn ecs_ir_apply(world: &mut World) {
     let Some(mut resources) = RuntimeResources::take(world) else {
         return;
     };
-    if !synchronize_session(world, &mut resources) || !synchronize_catalog(world, &mut resources) {
+    let session_ready = synchronize_session(world, &mut resources);
+    let generation = resources.bridge.status().generation;
+    if let Some(inbox) = world.get_resource_mut::<crate::rpc::ScriptRpcInbox>() {
+        inbox.synchronize(generation, &resources.bridge.peers());
+    }
+    if let Some(outbox) = world.get_resource_mut::<crate::rpc::entity_send::ScriptRpcOutbox>() {
+        outbox.synchronize(generation);
+    }
+    if !session_ready || !synchronize_catalog(world, &mut resources) {
         refresh_status(&mut resources);
         resources.restore(world);
         return;
@@ -99,4 +109,5 @@ pub(super) fn ecs_ir_emit(world: &mut World) {
     super::readiness::advance_readiness(world, &mut resources);
     refresh_status(&mut resources);
     resources.restore(world);
+    crate::rpc::entity_send::flush_script_rpcs(world);
 }

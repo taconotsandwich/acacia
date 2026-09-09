@@ -65,6 +65,7 @@ fn process_client_message(
     message: EcsIrMessage,
 ) {
     match message {
+        EcsIrMessage::Rpc(call) => process_rpc(world, resources, peer, call),
         EcsIrMessage::SchemaOffer(offer) => {
             let generation = offer.generation();
             let acceptance = resources
@@ -168,6 +169,7 @@ fn process_server_message(
     message: EcsIrMessage,
 ) {
     match message {
+        EcsIrMessage::Rpc(call) => process_rpc(world, resources, peer, call),
         EcsIrMessage::SchemaAccept(acceptance) => {
             let result = resources
                 .runtime
@@ -215,5 +217,39 @@ fn process_server_message(
             peer,
             "server received a client-incompatible ECS IR message".to_owned(),
         ),
+    }
+}
+
+fn process_rpc(
+    world: &mut World,
+    resources: &mut RuntimeResources,
+    peer: ConnectionId,
+    call: crate::rpc::ScriptRpcCall,
+) {
+    use crate::rpc::{entity::ScriptRpcReceipt, ScriptRpcError, ScriptRpcInbox};
+    let result = (|| {
+        if !resources.runtime.initial_state.hydrated.contains(&peer) {
+            return Err(ScriptRpcError::PeerNotReady);
+        }
+        let entity = crate::replication::network_entity(world, call.entity())
+            .ok_or(ScriptRpcError::UnknownEntity)?;
+        let owner = crate::replication::network_identity(world, entity)
+            .ok_or(ScriptRpcError::UnknownEntity)?
+            .owner;
+        let received_frame = world
+            .get_resource::<acacia_scripting_core::time::TimeResource>()
+            .map_or(0, |time| time.frame_count);
+        let receipt = ScriptRpcReceipt {
+            sender: peer,
+            entity,
+            received_frame,
+        };
+        world
+            .get_resource_mut::<ScriptRpcInbox>()
+            .ok_or(ScriptRpcError::UnknownMethod)?
+            .receive(resources.runtime.role(), receipt, owner, call)
+    })();
+    if let Err(error) = result {
+        terminal_disconnect(world, resources, peer, error.to_string());
     }
 }
