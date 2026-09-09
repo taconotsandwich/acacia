@@ -11,7 +11,7 @@ mod store;
 use acacia_test::{FailureKind, Observation, TestCommand, TestFailure};
 use logs::CapturedLogs;
 pub use logs::{capture_logs, observes_logs, prepare_frame};
-pub use store::{EvidenceStore, FileEvidenceStore};
+pub use store::{EvidenceStore, FileEvidenceStore, MemoryEvidenceStore};
 
 pub struct Evidence {
     pub root: PathBuf,
