@@ -1,0 +1,229 @@
+#[allow(dead_code)]
+#[path = "product_harness/process.rs"]
+mod process;
+#[allow(dead_code)]
+#[path = "product_harness/support.rs"]
+mod support;
+
+use std::{ffi::OsString, fs, path::Path, process::Command, time::Duration};
+
+use process::ProcessGuard;
+use serde_json::json;
+use support::{copy_dir_recursive, fixture_root, workspace_root};
+use toml::{Table, Value};
+
+#[test]
+#[ignore = "builds release Rust, CoreCLR, and mixed Linux server images"]
+fn server_images() {
+    assert!(cfg!(all(target_os = "linux", target_arch = "x86_64")));
+    let workspace = workspace_root();
+    let revision = output(&workspace, "git", &["rev-parse", "HEAD"]);
+    let engine = ["docker", "podman"]
+        .into_iter()
+        .find(|engine| {
+            Command::new(engine)
+                .arg("info")
+                .output()
+                .is_ok_and(|result| result.status.success())
+        })
+        .expect("a running Docker or Podman engine");
+    let staged = tempfile::Builder::new()
+        .prefix("acacia-server-images-")
+        .tempdir()
+        .expect("server image staging directory");
+    let run_id = format!("{}-{}", &revision[..12], std::process::id());
+    let logs = workspace
+        .join("target/acacia-dev/server-images")
+        .join(&run_id);
+    fs::create_dir_all(&logs).expect("image evidence directory");
+    let mut receipts = Vec::new();
+    for variant in ["rust", "coreclr", "mixed"] {
+        let project = staged.path().join(variant);
+        stage_project(&workspace, &project, variant);
+        let tag = format!("localhost/acacia-server:{run_id}-{variant}");
+        run(
+            &workspace,
+            &logs,
+            &format!("{variant}-build"),
+            "containers/server/build-image",
+            &[project.into_os_string(), tag.clone().into()],
+            Duration::from_secs(3600),
+        );
+        let image_id = output(
+            &workspace,
+            engine,
+            &["image", "inspect", "--format", "{{.Id}}", &tag],
+        );
+        assert!(
+            image_id.starts_with("sha256:"),
+            "immutable image ID: {image_id}"
+        );
+        run(
+            &workspace,
+            &logs,
+            &format!("{variant}-smoke"),
+            "containers/server/image-smoke-test",
+            &[image_id.clone().into(), variant.into()],
+            Duration::from_secs(240),
+        );
+        receipts.push(json!({"variant": variant, "tag": tag, "image_id": image_id,
+            "passed": true, "build_log": logs.join(format!("{variant}-build.stdout.log")),
+            "smoke_log": logs.join(format!("{variant}-smoke.stdout.log"))}));
+        fs::write(
+            logs.join("receipt.json"),
+            serde_json::to_vec_pretty(&json!({
+                "revision": revision, "platform": "linux/amd64", "images": receipts,
+                "complete": receipts.len() == 3,
+            }))
+            .expect("serialize image receipt"),
+        )
+        .expect("write image receipt");
+    }
+    println!(
+        "server image evidence: {}",
+        logs.join("receipt.json").display()
+    );
+}
+
+fn run(
+    workspace: &Path,
+    logs: &Path,
+    name: &str,
+    executable: &str,
+    arguments: &[OsString],
+    timeout: Duration,
+) {
+    let mut process = ProcessGuard::spawn_with_args(
+        &workspace.join(executable),
+        arguments,
+        workspace,
+        logs,
+        name,
+        &[],
+    );
+    let status = process.wait_timeout(timeout);
+    if status.is_none() {
+        process.terminate(Duration::from_secs(30));
+    }
+    assert!(
+        status.is_some_and(|status| status.success()),
+        "{name} failed or timed out ({status:?})\n{}",
+        process.logs()
+    );
+}
+
+fn output(workspace: &Path, executable: &str, arguments: &[&str]) -> String {
+    let result = Command::new(executable)
+        .args(arguments)
+        .current_dir(workspace)
+        .output()
+        .unwrap_or_else(|error| panic!("launch {executable}: {error}"));
+    assert!(
+        result.status.success(),
+        "{executable} failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    String::from_utf8(result.stdout)
+        .expect("UTF-8 command output")
+        .trim()
+        .to_owned()
+}
+
+fn stage_project(workspace: &Path, project: &Path, variant: &str) {
+    copy_dir_recursive(&fixture_root("backend-conformance"), project);
+    let native = variant != "coreclr";
+    let managed = variant != "rust";
+    let manifest_path = project.join("acacia.toml");
+    let mut manifest = read_toml(&manifest_path);
+    let mut packages = vec![
+        "acacia-networking",
+        "acacia-http",
+        "acacia-platform-build",
+        "acacia-platform-linux",
+    ];
+    if native {
+        packages.push("acacia-script-rs");
+    }
+    if managed {
+        packages.push("acacia-script-cs");
+    }
+    manifest["engine"]["packages"]["enabled"] = Value::Array(
+        packages
+            .into_iter()
+            .map(|value| Value::String(value.into()))
+            .collect(),
+    );
+    if native {
+        let plugin = Table::from_iter([
+            ("path".into(), Value::String("native-scripts".into())),
+            ("importers".into(), Value::Boolean(false)),
+        ]);
+        manifest.as_table_mut().expect("manifest table").insert(
+            "native_plugins".into(),
+            Value::Table(Table::from_iter([(
+                "conformance-native".into(),
+                Value::Table(plugin),
+            )])),
+        );
+        let cargo_path = project.join("native-scripts/Cargo.toml");
+        let mut cargo = read_toml(&cargo_path);
+        for dependency in ["acacia-script-rs", "acacia-net", "acacia-http"] {
+            cargo["dependencies"][dependency]["path"] = Value::String(
+                workspace
+                    .join("crates")
+                    .join(dependency)
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+        write_toml(&cargo_path, &cargo);
+    } else {
+        fs::remove_dir_all(project.join("native-scripts"))
+            .expect("remove unused native source from staged project");
+    }
+    if !managed {
+        manifest
+            .as_table_mut()
+            .expect("manifest table")
+            .remove("scripting");
+        fs::remove_dir_all(project.join("assets/scripts"))
+            .expect("remove unused managed source from staged project");
+    }
+    write_toml(&manifest_path, &manifest);
+    let scene_path = project.join("assets/worlds/main.acacia");
+    let mut scene = read_toml(&scene_path);
+    let scripts = scene["node"].as_array_mut().expect("nodes")[0]["scripts"]
+        .as_table_mut()
+        .expect("scripts");
+    if !managed {
+        scripts.clear();
+    }
+    if managed {
+        scripts.insert(
+            "BackendConformance.ManagedServerProbe".into(),
+            Value::Table(Table::new()),
+        );
+    }
+    if native {
+        scripts.insert(
+            "conformance_native::NativeServerProbe".into(),
+            Value::Table(Table::from_iter([(
+                "start_server".into(),
+                Value::Boolean(!managed),
+            )])),
+        );
+    }
+    write_toml(&scene_path, &scene);
+}
+
+fn read_toml(path: &Path) -> Value {
+    fs::read_to_string(path)
+        .unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+        .parse()
+        .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()))
+}
+
+fn write_toml(path: &Path, value: &Value) {
+    fs::write(path, toml::to_string_pretty(value).expect("serialize TOML"))
+        .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+}

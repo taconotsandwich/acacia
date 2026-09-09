@@ -31,6 +31,8 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 
 pass() {
     printf 'ok    %-18s %s\n' "$1" "$2"
@@ -50,11 +52,16 @@ finish() {
     exit "$failures"
 }
 
-if (( $# != 1 )); then
-    fail usage "expected: containers/server/image-smoke-test <image-tag>"
+if (( $# < 1 || $# > 2 )); then
+    fail usage "expected: containers/server/image-smoke-test <image> [rust|coreclr|mixed]"
     finish
 fi
 image_tag="$1"
+script_variant="${2:-}"
+case "$script_variant" in
+    "" | rust | coreclr | mixed) ;;
+    *) fail usage "unknown script variant: $script_variant"; finish ;;
+esac
 
 if command -v docker >/dev/null 2>&1; then
     container_engine=docker
@@ -235,6 +242,19 @@ if wait_for_status /health/ready 200 30; then
     pass health-ready "GET /health/ready returned 200"
 else
     fail health-ready "GET /health/ready did not return 200 within 30s"
+fi
+
+if [[ -n "$script_variant" ]]; then
+    script_logs="$("$container_engine" logs "$container_id" 2>&1)"
+    for language in rust managed; do
+        if [[ "$script_variant" == mixed || "$script_variant:$language" == rust:rust || "$script_variant:$language" == coreclr:managed ]]; then
+            if [[ "$script_logs" == *"ACACIA_SCRIPT_PROBE $language tick=1"* ]]; then
+                pass script-update "$language script executed in the server world"
+            else
+                fail script-update "$language script did not execute in the server world"
+            fi
+        fi
+    done
 fi
 
 if "$container_engine" kill --signal TERM "$container_id" >/dev/null; then
