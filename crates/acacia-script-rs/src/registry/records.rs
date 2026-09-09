@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xA786_B915;
+pub const SCRIPT_ABI_REVISION: u32 = 0xBC04_7E32;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -258,6 +258,8 @@ pub struct ScriptRecord {
     pub on_application_focus_gained: OptCallbackThunk,
     /// `OnApplicationFocusLost` thunk, if implemented.
     pub on_application_focus_lost: OptCallbackThunk,
+    pub rpc_methods: &'static [crate::rpc::ScriptRpcMethod],
+    pub invoke_rpc: Option<crate::rpc::RpcThunk>,
     /// Components the script declares it reads.
     pub component_reads: AccessList,
     /// Components the script declares it writes.

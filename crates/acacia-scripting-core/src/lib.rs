@@ -71,6 +71,7 @@ pub mod script_commands;
 #[cfg(feature = "managed")]
 pub mod script_fatal;
 pub mod script_host;
+pub mod script_rpc;
 pub use replication_policy::ReplicationPolicy;
 #[cfg(feature = "managed")]
 pub mod script_mutation;

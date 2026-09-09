@@ -199,6 +199,8 @@ pub struct ScriptTypeEntry {
     register_column: RegisterColumnFn,
     deserialize: DeserializeThunk,
     callbacks: [Option<CallbackThunk>; 11],
+    rpc_methods: Vec<crate::rpc::ScriptRpcMethod>,
+    invoke_rpc: Option<crate::rpc::RpcThunk>,
     component_reads: Vec<String>,
     component_writes: Vec<String>,
     resource_reads: Vec<String>,
@@ -270,6 +272,14 @@ impl ScriptTypeEntry {
     /// it (in which case [`Self::callback_mask`] also lacks the bit).
     pub fn callback(&self, cb: Callback) -> Option<CallbackThunk> {
         self.callbacks[callback_index(cb)]
+    }
+
+    pub fn rpc_methods(&self) -> &[crate::rpc::ScriptRpcMethod] {
+        &self.rpc_methods
+    }
+
+    pub fn rpc_thunk(&self) -> Option<crate::rpc::RpcThunk> {
+        self.invoke_rpc
     }
 
     /// Components the script declared it reads (empty => none).

@@ -1,0 +1,15 @@
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum ScriptRpcDirection {
+    Server = 0,
+    Client = 1,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ScriptRpcMethod {
+    pub id: u64,
+    pub script_type: u64,
+    pub signature: u64,
+    pub direction: ScriptRpcDirection,
+    pub require_owner: bool,
+}

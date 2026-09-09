@@ -85,6 +85,32 @@ pub(crate) fn invoke_callback(
     script_name: &str,
     callback: Callback,
 ) -> bool {
+    invoke_instance(
+        world,
+        seams,
+        entity,
+        cid,
+        timing,
+        script_name,
+        callback.trait_name(),
+        thunk,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn invoke_instance(
+    world: &mut World,
+    seams: &ScriptSeams,
+    entity: Entity,
+    cid: ComponentTypeId,
+    timing: FrameTiming,
+    script_name: &str,
+    operation: &str,
+    invoke: impl FnOnce(
+        &mut dyn core::any::Any,
+        &mut ScriptCtx<'_>,
+    ) -> crate::registry::records::CallbackStatus,
+) -> bool {
     let completed = {
         // The single shared provenance of everything below. Shadowing the unique
         // reference makes it unreachable for the rest of the dispatch.
@@ -97,7 +123,7 @@ pub(crate) fn invoke_callback(
             return false;
         };
         let Some(value) = instance.any_mut() else {
-            log_script_fault(world, script_name, callback, entity);
+            log_script_fault(world, script_name, operation, entity);
             return false;
         };
         let mut ctx = ScriptCtx::new(
@@ -110,11 +136,11 @@ pub(crate) fn invoke_callback(
         )
         .for_instance(cid);
 
-        let status = thunk(value, &mut ctx);
+        let status = invoke(value, &mut ctx);
         if status.is_ok() {
             true
         } else {
-            log_script_fault(world, script_name, callback, entity);
+            log_script_fault(world, script_name, operation, entity);
             false
         }
     };
@@ -154,7 +180,7 @@ pub(crate) fn invoke_callback_declared(
         return false;
     };
     let Some(value) = instance.any_mut() else {
-        log_script_fault(cell, script_name, callback, entity);
+        log_script_fault(cell, script_name, callback.trait_name(), entity);
         return false;
     };
     // The caller's contract makes `cell`/`access`/`seams` live and
@@ -176,28 +202,22 @@ pub(crate) fn invoke_callback_declared(
     if status.is_ok() {
         true
     } else {
-        log_script_fault(cell, script_name, callback, entity);
+        log_script_fault(cell, script_name, callback.trait_name(), entity);
         false
     }
 }
 
 /// Log a script entry-point fault under the one Tier-1 policy message.
 #[cfg(feature = "std")]
-fn log_script_fault(world: WorldAccess<'_>, script_name: &str, callback: Callback, entity: Entity) {
-    crate::diagnostics::notify(world, script_name, callback, entity);
+fn log_script_fault(world: WorldAccess<'_>, script_name: &str, operation: &str, entity: Entity) {
+    crate::diagnostics::notify(world, script_name, operation, entity);
     eprintln!(
         "acacia-script-rs: script `{script_name}` faulted in callback entry point `{}` on \
          {entity:?}; \
          skipping this callback (other scripts continue)",
-        callback.trait_name(),
+        operation,
     );
 }
 
 #[cfg(not(feature = "std"))]
-fn log_script_fault(
-    _world: WorldAccess<'_>,
-    _script_name: &str,
-    _callback: Callback,
-    _entity: Entity,
-) {
-}
+fn log_script_fault(_world: WorldAccess<'_>, _script_name: &str, _operation: &str, _entity: Entity) {}

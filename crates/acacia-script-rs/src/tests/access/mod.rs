@@ -113,6 +113,8 @@ fn record_ev<T: Default + Clone + Send + Sync + 'static>(
         on_application_quit: None,
         on_application_focus_gained: None,
         on_application_focus_lost: None,
+        rpc_methods: &[],
+        invoke_rpc: None,
         component_reads: access(cr),
         component_writes: access(cw),
         resource_reads: access(rr),

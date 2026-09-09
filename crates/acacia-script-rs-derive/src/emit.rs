@@ -103,6 +103,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             // concrete type, which `const` context cannot express.
             fn __acacia_build() -> ::acacia_script_rs::__private::ScriptRecord {
                 #probe_traits
+                use ::acacia_script_rs::__private::{RpcSlot as _, RpcSlotFallback as _};
                 let mut __acacia_record = ::acacia_script_rs::__private::make_record::<#ident>(
                     __ACACIA_SCRIPT_NAME,
                     ::acacia_script_rs::__private::field_deserialize_thunk::<#ident>,
@@ -115,6 +116,10 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                 __acacia_record.behavior = (&::acacia_script_rs::__private::Probe::<#ident>(
                     ::core::marker::PhantomData)).behavior_slot();
                 __acacia_record.execution_order = #execution_order;
+                let (__acacia_rpc_methods, __acacia_rpc_thunk) =
+                    (&::acacia_script_rs::__private::Probe::<#ident>(::core::marker::PhantomData)).rpc_slot();
+                __acacia_record.rpc_methods = __acacia_rpc_methods;
+                __acacia_record.invoke_rpc = __acacia_rpc_thunk;
                 __acacia_record.field_access = ::core::option::Option::Some(
                     ::acacia_script_rs::__private::field_access::<#ident>(),
                 );

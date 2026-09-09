@@ -8,12 +8,10 @@ use std::sync::Mutex;
 use acacia_ecs::{Entity, Resource, World, WorldAccess};
 use acacia_scripting_core::time::TimeResource;
 
-use crate::Callback;
-
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptFault<'a> {
     pub script_name: &'a str,
-    pub callback: Callback,
+    pub callback: &'a str,
     pub entity: Entity,
     pub frame: Option<u64>,
     pub fixed_tick: Option<u64>,
@@ -62,7 +60,7 @@ pub fn install_fault_observer(
 pub(crate) fn notify(
     world: WorldAccess<'_>,
     script_name: &str,
-    callback: Callback,
+    callback: &str,
     entity: Entity,
 ) {
     let observer = {

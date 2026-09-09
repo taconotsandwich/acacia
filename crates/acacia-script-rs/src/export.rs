@@ -181,6 +181,8 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         on_application_quit: slots[8],
         on_application_focus_gained: slots[9],
         on_application_focus_lost: slots[10],
+        rpc_methods: &[],
+        invoke_rpc: None,
         component_reads: access[0],
         component_writes: access[1],
         resource_reads: access[2],
@@ -335,6 +337,61 @@ pub fn deserialize_thunk<T: 'static>(instance: &mut dyn Any, _payload: &[u8]) ->
 /// the unconditional `…SlotFallback` impl otherwise.
 pub struct Probe<T>(pub PhantomData<T>);
 pub use crate::behavior::export::{behavior_thunk, BehaviorSlot, BehaviorSlotFallback};
+
+pub trait RpcSlot {
+    fn rpc_slot(
+        &self,
+    ) -> (
+        &'static [crate::rpc::ScriptRpcMethod],
+        Option<crate::rpc::RpcThunk>,
+    );
+}
+
+pub trait RpcSlotFallback {
+    fn rpc_slot(
+        &self,
+    ) -> (
+        &'static [crate::rpc::ScriptRpcMethod],
+        Option<crate::rpc::RpcThunk>,
+    );
+}
+
+impl<T: crate::rpc::ScriptRpcMethods + 'static> RpcSlot for Probe<T> {
+    fn rpc_slot(
+        &self,
+    ) -> (
+        &'static [crate::rpc::ScriptRpcMethod],
+        Option<crate::rpc::RpcThunk>,
+    ) {
+        (T::RPC_METHODS, Some(rpc_thunk::<T>))
+    }
+}
+
+impl<T> RpcSlotFallback for &Probe<T> {
+    fn rpc_slot(
+        &self,
+    ) -> (
+        &'static [crate::rpc::ScriptRpcMethod],
+        Option<crate::rpc::RpcThunk>,
+    ) {
+        (&[], None)
+    }
+}
+
+fn rpc_thunk<T: crate::rpc::ScriptRpcMethods + 'static>(
+    instance: &mut dyn Any,
+    ctx: &mut ScriptCtx<'_>,
+    method: u64,
+    arguments: &[u8],
+) -> CallbackStatus {
+    let Some(instance) = instance.downcast_mut::<T>() else {
+        return CallbackStatus::FAULT;
+    };
+    match guard_entry_point("script RPC", || instance.invoke_rpc(ctx, method, arguments)) {
+        Ok(Ok(())) => CallbackStatus::OK,
+        _ => CallbackStatus::FAULT,
+    }
+}
 
 /// Generate, for one callback trait, its dispatch thunk plus the autoref
 /// `…Slot` / `…SlotFallback` probe pair. All three items live in this module so

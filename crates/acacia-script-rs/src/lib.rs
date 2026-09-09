@@ -162,6 +162,8 @@ mod nostd_surface;
 #[path = "export.rs"]
 pub mod __private;
 
+pub mod rpc;
+
 // The author-facing macros. `#[script]` marks and registers a Rust script;
 // `#[data]` does the same for a data-asset type. All generated paths go through
 // `__private`.
