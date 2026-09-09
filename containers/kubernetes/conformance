@@ -323,8 +323,8 @@ wait_for_killing_event() {
     done
     return 1
 }
-if (( $# != 0 )); then
-    fail usage "expected: containers/kubernetes/conformance"
+if (( $# > 1 )); then
+    fail usage "expected: containers/kubernetes/conformance [evidence-dir]"
     finish
 fi
 if ! script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)"; then
@@ -333,10 +333,6 @@ if ! script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd 
 fi
 if ! workspace_root="$(cd -- "$script_dir/../.." 2>/dev/null && pwd -P)"; then
     fail workspace-root "cannot resolve the repository root"
-    finish
-fi
-if (( $# > 1 )); then
-    fail usage "expected: containers/kubernetes/conformance [evidence-dir]"
     finish
 fi
 evidence_dir="${1:-$workspace_root/target/acacia-dev/kubernetes/latest}"
