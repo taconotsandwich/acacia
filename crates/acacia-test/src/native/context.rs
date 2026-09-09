@@ -31,6 +31,14 @@ pub struct TestContext {
 }
 
 impl TestContext {
+    pub fn ui_element(
+        &self,
+        canvas: impl Into<String>,
+        authored_id: impl Into<String>,
+    ) -> super::TestUiElement {
+        super::TestUiElement::new(canvas.into(), authored_id.into(), self.commands.clone())
+    }
+
     pub(crate) fn drain_commands(&mut self) -> Vec<TestCommand> {
         std::mem::take(&mut *self.commands.0.borrow_mut())
     }

@@ -18,7 +18,7 @@ pub use result::{FailureKind, TestEvent, TestFailure, TestLog, TestResult, TestS
 #[cfg(test)]
 mod tests;
 
-pub use command::TestCommand;
+pub use command::{TestCommand, UiTestAction};
 pub use session::{TestProgress, TestSessionRequest, TestSessionResponse};
 pub use worker::{
     ProjectTestWorker, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope,

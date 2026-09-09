@@ -5,6 +5,8 @@ mod expect;
 mod faults;
 mod input;
 mod metadata;
+mod ui;
+pub use ui::TestUiElement;
 use crate::{FailureKind, SourceLocation, TestDescriptor, TestFailure, TestLanguage, TestOptions};
 use acacia_script_rs::ScriptCtx;
 pub use context::{Fixture, TestContext};

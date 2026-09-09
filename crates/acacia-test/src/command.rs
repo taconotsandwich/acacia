@@ -4,6 +4,13 @@ use serde_json::Value;
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum TestCommand {
+    Ui {
+        canvas: String,
+        element: String,
+        action: UiTestAction,
+        #[serde(default)]
+        source: Option<crate::SourceLocation>,
+    },
     MatchSnapshot {
         name: String,
         value: Value,
@@ -63,4 +70,14 @@ pub enum TestCommand {
         name: String,
         path: String,
     },
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum UiTestAction {
+    Click,
+    ExpectText { value: String },
+    ExpectVisible { value: bool },
+    ExpectEnabled { value: bool },
+    ExpectChecked { value: bool },
 }
