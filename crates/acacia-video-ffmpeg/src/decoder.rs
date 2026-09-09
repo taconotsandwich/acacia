@@ -150,12 +150,9 @@ impl FfmpegDecoder {
         let timeline = facts.timeline;
 
         // Keep the validation passes sequential so the video decoder need not
-        // stay allocated while the audio track is scanned. The AV1 corruption
-        // once blamed on opening a second demuxer was actually ELF symbol
-        // interposition: the Linux executable exported the vendored Rust
-        // port's `dav1d_*` C ABI, so libavcodec called it with system-libdav1d
-        // layouts. The port now exports those names only with its opt-in `capi`
-        // feature, and the Linux executable-symbol test guards that boundary.
+        // stay allocated while the audio track is scanned. The Linux symbol
+        // test separately guards against rav1d's C ABI shadowing libavcodec's
+        // system libdav1d.
         if validate_audio {
             let ictx_audio = ff::format::input(source.file_path())
                 .map_err(|e| VideoError::Decode(format!("open input (audio): {e}")))?;
@@ -529,12 +526,8 @@ fn frame_range(frame: &ff::frame::Video) -> ColorRange {
 /// The primaries, merged exactly as far as the engine's own backend merges
 /// them and no further.
 ///
-/// FFmpeg can separate BT.470BG from SMPTE 170M and `re_rav1d` cannot, so this
-/// deliberately throws that distinction away. Keeping it would put two
-/// backends on different answers for one file, and the conformance suite
-/// compares them frame by frame -- a disagreement there reads as a decoder bug
-/// and would be neither backend's. The engine's colour model is bounded by the
-/// decoder that has to be correct on every device.
+/// Both backends map BT.470BG and SMPTE 170M to the engine's `Bt601` variant.
+/// Keeping the same mapping makes their colour output agree frame by frame.
 fn frame_primaries(primaries: ff::util::color::Primaries) -> ColorPrimaries {
     use ff::util::color::Primaries;
 

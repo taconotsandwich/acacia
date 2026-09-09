@@ -246,18 +246,15 @@ impl FrameColor {
     /// 3x3 column-major, taking linear RGB in the source's primaries to linear
     /// RGB in [`Self::OUTPUT_PRIMARIES`].
     ///
-    /// [`ColorPrimaries::Bt601`] returns the identity, deliberately, and the
-    /// reason is measured rather than assumed. `re_rav1d` reports H.273
-    /// primaries 5 (BT.470 System B, G -- the 625-line PAL set) and 6 (SMPTE
-    /// 170M -- the 525-line NTSC set) as one value, so the runtime decoder
-    /// cannot tell which of the two a source means, and the two are far apart.
+    /// [`ColorPrimaries::Bt601`] combines H.273 primaries 5 (the 625-line PAL
+    /// set) and 6 (the 525-line NTSC set). It returns the identity because the
+    /// engine's colour model does not retain that distinction.
     /// Over a uniform sample of encoded colours, against the truth for SMPTE
     /// 170M content: ignoring primaries costs 4.4 levels of mean error, and
     /// applying the 625-line set's matrix costs 6.9. Guessing is worse than
     /// not guessing, so the engine does not guess -- and says so, rather than
-    /// leaving a reader to assume the case was missed. Splitting the variant
-    /// is what happens the day the sequence header's `color_config` is parsed
-    /// here instead.
+    /// leaving a reader to assume the case was missed. Separate conversion
+    /// matrices would require separate variants in the engine's colour model.
     ///
     /// BT.2020 has no such ambiguity and is not close to the output space:
     /// ignoring it costs 19.9 levels of mean error and 167 at worst.

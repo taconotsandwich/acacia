@@ -21,9 +21,9 @@ use crate::decode::{
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
-use re_rav1d::dav1d::{
-    pixel, Decoder, Error as Rav1dError, PixelLayout, PlanarImageComponent, Settings,
-};
+use rav1d::include::dav1d::headers;
+
+use super::native::NativeDecoder;
 
 /// Where the decoder is in the source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,7 +38,7 @@ enum Feeding {
 
 pub(crate) struct Av1Decoder {
     demuxer: Demuxer,
-    decoder: Decoder,
+    decoder: NativeDecoder,
     feeding: Feeding,
     /// A packet rav1d accepted only partly, to be re-offered before any new one.
     has_pending: bool,
@@ -97,17 +97,17 @@ impl Av1Decoder {
         let duration = timeline.track_duration(demuxer.duration().unwrap_or(0.0));
         limits::validate_timing(track.width, track.height, frame_rate, duration)?;
 
-        let mut settings = Settings::new();
-        settings.set_apply_grain(APPLY_FILM_GRAIN);
-        settings.set_frame_size_limit(limits::MAX_PIXELS_PER_FRAME);
         // Left alone this is zero, which rav1d reads as one thread per logical
         // processor -- and it does that per decoder, so a document with four
         // video elements would run four times the machine's worth of decode
         // threads. Measured on a 27-processor host: one open decoder took the
         // process from 2 threads to 29.
-        settings.set_n_threads(threads.get());
-        let decoder = Decoder::with_settings(&settings)
-            .map_err(|error| VideoError::Decode(format!("open AV1 decoder: {error}")))?;
+        let decoder = NativeDecoder::open(
+            threads.get(),
+            limits::MAX_PIXELS_PER_FRAME,
+            APPLY_FILM_GRAIN,
+        )
+        .map_err(|error| decode_error("open AV1 decoder", error))?;
 
         let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
 
@@ -131,11 +131,11 @@ impl Av1Decoder {
     /// Hand rav1d more input, reporting whether any remains after this.
     fn feed(&mut self) -> Result<(), VideoError> {
         if self.has_pending {
-            match self.decoder.send_pending_data() {
+            match self.decoder.retry() {
                 Ok(()) => self.has_pending = false,
                 // Still not all consumed. The next `get_picture` drains what is
                 // blocking it, which is what makes the caller's loop progress.
-                Err(error) if error.is_again() => {}
+                Err(error) if error == -libc::EAGAIN => {}
                 Err(error) => return Err(decode_error("resend packet", error)),
             }
             return Ok(());
@@ -155,50 +155,47 @@ impl Av1Decoder {
         let duration = packet
             .duration
             .map(|duration| (duration * TIMESTAMP_TICKS_PER_SECOND).round() as i64);
-        match self
-            .decoder
-            .send_data(packet.data, None, timestamp, duration)
-        {
+        match self.decoder.send(&packet.data, timestamp, duration) {
             Ok(()) => {}
-            Err(error) if error.is_again() => self.has_pending = true,
+            Err(error) if error == -libc::EAGAIN => self.has_pending = true,
             Err(error) => return Err(decode_error("send packet", error)),
         }
         Ok(())
     }
 
     fn take_picture(&mut self) -> Result<Option<VideoFrame>, VideoError> {
-        let picture = match self.decoder.get_picture() {
+        let picture = match self.decoder.picture() {
             Ok(picture) => picture,
             // rav1d uses `Again` for an empty drain as well as for an ordinary
             // request for more input. Every other error still describes the
             // bitstream; treating it as end-of-stream would make corruption in
             // the last buffered frame look like a clean file.
-            Err(error) if error.is_again() => return Ok(None),
+            Err(error) if error == -libc::EAGAIN => return Ok(None),
             Err(error) => return Err(decode_error("decode frame", error)),
         };
 
-        if picture.pixel_layout() != PixelLayout::I420 {
+        if picture.0.p.layout != headers::DAV1D_PIXEL_LAYOUT_I420 {
             return Err(VideoError::Unsupported(format!(
                 "AV1 chroma layout {:?} is not 4:2:0",
-                picture.pixel_layout()
+                picture.0.p.layout
             )));
         }
-        if picture.bit_depth() != 8 {
+        if picture.0.p.bpc != 8 {
             return Err(VideoError::Unsupported(format!(
                 "AV1 bit depth {} is not 8",
-                picture.bit_depth()
+                picture.0.p.bpc
             )));
         }
 
-        let width = picture.width();
-        let height = picture.height();
+        let width = picture.0.p.w as u32;
+        let height = picture.0.p.h as u32;
         // rav1d states a zero duration for a packet that carried none, which
         // is not a claim that the frame is shown for no time.
         let placed = self.timeline.place(
-            picture
-                .timestamp()
+            (picture.0.m.timestamp != i64::MIN)
+                .then_some(picture.0.m.timestamp)
                 .map(|ticks| ticks as f64 / TIMESTAMP_TICKS_PER_SECOND),
-            Some(picture.duration() as f64 / TIMESTAMP_TICKS_PER_SECOND),
+            Some(picture.0.m.duration as f64 / TIMESTAMP_TICKS_PER_SECOND),
         );
 
         // rav1d owns its plane memory and lends it out; `Yuv420Planes` owns
@@ -208,33 +205,32 @@ impl Av1Decoder {
         // Vulkan and GLES in the pinned wgpu, so the planes are uploaded from
         // owned rows on every backend.
         let (y, u, v) = (
-            picture.plane(PlanarImageComponent::Y),
-            picture.plane(PlanarImageComponent::U),
-            picture.plane(PlanarImageComponent::V),
+            picture.plane(0, height as usize),
+            picture.plane(1, height.div_ceil(2) as usize),
+            picture.plane(2, height.div_ceil(2) as usize),
         );
         let planes = Yuv420Planes::copy_from(
-            y.as_ref(),
-            u.as_ref(),
-            v.as_ref(),
-            picture.stride(PlanarImageComponent::Y) as usize,
-            picture.stride(PlanarImageComponent::U) as usize,
+            y,
+            u,
+            v,
+            picture.0.stride[0] as usize,
+            picture.0.stride[1] as usize,
         )?;
+        let header = picture.header();
 
         Ok(Some(VideoFrame {
             payload: FramePayload::Yuv420Planar(planes),
             width,
             height,
             color: FrameColor {
-                matrix: color_matrix(picture.matrix_coefficients(), width, height),
-                range: color_range(picture.color_range()),
-                primaries: color_primaries(picture.color_primaries()),
-                transfer: transfer_function(picture.transfer_characteristic())?,
+                matrix: color_matrix(header.mtrx, width, height),
+                range: color_range(header.color_range),
+                primaries: color_primaries(header.pri),
+                transfer: transfer_function(header.trc)?,
             },
             // Track-wide display dimensions and rotation come from the
-            // bounded Matroska header reader. AV1 also has per-frame render
-            // dimensions, but rav1d does not expose those on `Picture`; they
-            // remain a separate codec-level concern rather than a reason to
-            // discard the geometry the container does state.
+            // bounded Matroska header reader. Codec-level render dimensions
+            // remain separate from the geometry the container states.
             geometry: self.geometry,
             pts: placed.pts,
             duration: placed.duration,
@@ -361,8 +357,11 @@ const APPLY_FILM_GRAIN: bool = true;
 /// the one that makes two backends disagree about when a frame is shown.
 const TIMESTAMP_TICKS_PER_SECOND: f64 = 1e6;
 
-fn decode_error(what: &str, error: Rav1dError) -> VideoError {
-    VideoError::Decode(format!("{what}: {error}"))
+fn decode_error(what: &str, error: i32) -> VideoError {
+    VideoError::Decode(format!(
+        "{what}: {}",
+        std::io::Error::from_raw_os_error(-error)
+    ))
 }
 
 /// Pick the conversion matrix, falling back the way the FFmpeg backend does.
@@ -372,22 +371,21 @@ fn decode_error(what: &str, error: Rav1dError) -> VideoError {
 /// than an edge. It has to match the FFmpeg backend's exactly: the two decode
 /// the same fixtures during conformance and a disagreement here would read as
 /// a decoder bug.
-fn color_matrix(matrix: pixel::MatrixCoefficients, width: u32, height: u32) -> ColorMatrix {
+fn color_matrix(matrix: headers::Dav1dMatrixCoefficients, width: u32, height: u32) -> ColorMatrix {
     match matrix {
-        pixel::MatrixCoefficients::BT470M
-        | pixel::MatrixCoefficients::BT470BG
-        | pixel::MatrixCoefficients::ST240M => ColorMatrix::Bt601,
-        pixel::MatrixCoefficients::Unspecified if width < 1280 && height <= 576 => {
-            ColorMatrix::Bt601
-        }
+        headers::DAV1D_MC_FCC
+        | headers::DAV1D_MC_BT470BG
+        | headers::DAV1D_MC_BT601
+        | headers::DAV1D_MC_SMPTE240 => ColorMatrix::Bt601,
+        headers::DAV1D_MC_UNKNOWN if width < 1280 && height <= 576 => ColorMatrix::Bt601,
         _ => ColorMatrix::Bt709,
     }
 }
 
-fn color_range(range: pixel::YUVRange) -> ColorRange {
+fn color_range(range: u8) -> ColorRange {
     match range {
-        pixel::YUVRange::Full => ColorRange::Full,
-        pixel::YUVRange::Limited => ColorRange::Limited,
+        1 => ColorRange::Full,
+        _ => ColorRange::Limited,
     }
 }
 
@@ -400,18 +398,16 @@ fn color_range(range: pixel::YUVRange) -> ColorRange {
 /// likely to have been graded on an sRGB monitor than on a CRT -- so guessing
 /// there would rotate a gamut that was never rotated.
 ///
-/// `re_rav1d` reports H.273 values 5 (the 625-line PAL set) and 6 (SMPTE
-/// 170M, the 525-line NTSC set) as one `BT470BG`, so the two standard-
-/// definition primary sets arrive here already merged; see
-/// [`crate::decode::FrameColor::gamut_conversion_matrix`] for what the engine
-/// does with that and why.
-pub(super) fn color_primaries(primaries: pixel::ColorPrimaries) -> ColorPrimaries {
+/// Both standard-definition primary sets map to the engine's `Bt601` variant.
+/// See [`crate::decode::FrameColor::gamut_conversion_matrix`] for its policy.
+pub(super) fn color_primaries(primaries: headers::Dav1dColorPrimaries) -> ColorPrimaries {
     match primaries {
-        pixel::ColorPrimaries::BT470M
-        | pixel::ColorPrimaries::BT470BG
-        | pixel::ColorPrimaries::ST240M
-        | pixel::ColorPrimaries::Tech3213 => ColorPrimaries::Bt601,
-        pixel::ColorPrimaries::BT2020 => ColorPrimaries::Bt2020,
+        headers::DAV1D_COLOR_PRI_BT470M
+        | headers::DAV1D_COLOR_PRI_BT470BG
+        | headers::DAV1D_COLOR_PRI_BT601
+        | headers::DAV1D_COLOR_PRI_SMPTE240
+        | headers::DAV1D_COLOR_PRI_EBU3213 => ColorPrimaries::Bt601,
+        headers::DAV1D_COLOR_PRI_BT2020 => ColorPrimaries::Bt2020,
         _ => ColorPrimaries::Bt709,
     }
 }
@@ -429,21 +425,22 @@ pub(super) fn color_primaries(primaries: pixel::ColorPrimaries) -> ColorPrimarie
 /// xvYCC oddities: they are SDR, they are vanishingly rare, and a clip that
 /// plays slightly wrong beats a clip that does not play.
 pub(super) fn transfer_function(
-    transfer: pixel::TransferCharacteristic,
+    transfer: headers::Dav1dTransferCharacteristics,
 ) -> Result<TransferFunction, VideoError> {
     match transfer {
-        pixel::TransferCharacteristic::PerceptualQuantizer
-        | pixel::TransferCharacteristic::HybridLogGamma => Err(VideoError::Unsupported(format!(
-            "high dynamic range video is not supported: this source signals the {} transfer \
+        headers::DAV1D_TRC_SMPTE2084 | headers::DAV1D_TRC_HLG => {
+            Err(VideoError::Unsupported(format!(
+                "high dynamic range video is not supported: this source signals the {} transfer \
              function, which carries absolute luminance an SDR surface cannot show",
-            match transfer {
-                pixel::TransferCharacteristic::PerceptualQuantizer => "SMPTE ST 2084 (PQ)",
-                _ => "ARIB STD-B67 (HLG)",
-            }
-        ))),
-        pixel::TransferCharacteristic::BT470M => Ok(TransferFunction::Gamma22),
-        pixel::TransferCharacteristic::BT470BG => Ok(TransferFunction::Gamma28),
-        pixel::TransferCharacteristic::Linear => Ok(TransferFunction::Linear),
+                match transfer {
+                    headers::DAV1D_TRC_SMPTE2084 => "SMPTE ST 2084 (PQ)",
+                    _ => "ARIB STD-B67 (HLG)",
+                }
+            )))
+        }
+        headers::DAV1D_TRC_BT470M => Ok(TransferFunction::Gamma22),
+        headers::DAV1D_TRC_BT470BG => Ok(TransferFunction::Gamma28),
+        headers::DAV1D_TRC_LINEAR => Ok(TransferFunction::Linear),
         _ => Ok(TransferFunction::Srgb),
     }
 }

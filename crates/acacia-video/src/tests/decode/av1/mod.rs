@@ -270,9 +270,8 @@ fn pulling_the_interrupt_handle_stops_the_next_decode_as_interrupted() {
 /// The colour metadata the bitstream signals, mapped rather than assumed.
 ///
 /// Two of these say the engine deliberately does less than it could.
-/// `re_rav1d` reports H.273 primaries 5 (the 625-line PAL set) and 6 (SMPTE
-/// 170M, the 525-line NTSC set) as one `BT470BG` value, so the two standard-
-/// definition sets are indistinguishable by the time they arrive here.
+/// H.273 primaries 5 (the 625-line PAL set) and 6 (the 525-line NTSC set) both
+/// map to the engine's `Bt601` variant, preserving its existing gamut policy.
 /// Measured over 200,000 random colours, ignoring 601 primaries costs 4.41
 /// levels of mean error on 170M content while applying the 625-line set's
 /// matrix to it costs 6.92 -- so the merged value maps to the identity, and
@@ -280,18 +279,19 @@ fn pulling_the_interrupt_handle_stops_the_next_decode_as_interrupted() {
 #[test]
 fn the_signalled_primaries_choose_a_gamut() {
     use crate::decode::ColorPrimaries;
-    use re_rav1d::dav1d::pixel;
+    use rav1d::include::dav1d::headers;
 
     for signalled in [
-        pixel::ColorPrimaries::BT470M,
-        pixel::ColorPrimaries::BT470BG,
-        pixel::ColorPrimaries::ST240M,
-        pixel::ColorPrimaries::Tech3213,
+        headers::DAV1D_COLOR_PRI_BT470M,
+        headers::DAV1D_COLOR_PRI_BT470BG,
+        headers::DAV1D_COLOR_PRI_BT601,
+        headers::DAV1D_COLOR_PRI_SMPTE240,
+        headers::DAV1D_COLOR_PRI_EBU3213,
     ] {
         assert_eq!(color_primaries(signalled), ColorPrimaries::Bt601);
     }
     assert_eq!(
-        color_primaries(pixel::ColorPrimaries::BT2020),
+        color_primaries(headers::DAV1D_COLOR_PRI_BT2020),
         ColorPrimaries::Bt2020
     );
     // Unspecified falls back to the output's own primaries rather than to a
@@ -299,8 +299,8 @@ fn the_signalled_primaries_choose_a_gamut() {
     // with a matrix; they say nothing about which display a colourist graded
     // on, and guessing there rotates a gamut that was never rotated.
     for signalled in [
-        pixel::ColorPrimaries::BT709,
-        pixel::ColorPrimaries::Unspecified,
+        headers::DAV1D_COLOR_PRI_BT709,
+        headers::DAV1D_COLOR_PRI_UNKNOWN,
     ] {
         assert_eq!(color_primaries(signalled), ColorPrimaries::Bt709);
     }
@@ -309,21 +309,25 @@ fn the_signalled_primaries_choose_a_gamut() {
 #[test]
 fn the_signalled_transfer_chooses_a_curve_or_refuses_the_source() {
     use crate::decode::TransferFunction;
-    use re_rav1d::dav1d::pixel::TransferCharacteristic as Curve;
+    use rav1d::include::dav1d::headers;
 
     assert_eq!(
-        transfer_function(Curve::BT470M).expect("gamma 2.2 is SDR"),
+        transfer_function(headers::DAV1D_TRC_BT470M).expect("gamma 2.2 is SDR"),
         TransferFunction::Gamma22
     );
     assert_eq!(
-        transfer_function(Curve::BT470BG).expect("gamma 2.8 is SDR"),
+        transfer_function(headers::DAV1D_TRC_BT470BG).expect("gamma 2.8 is SDR"),
         TransferFunction::Gamma28
     );
     assert_eq!(
-        transfer_function(Curve::Linear).expect("linear is SDR"),
+        transfer_function(headers::DAV1D_TRC_LINEAR).expect("linear is SDR"),
         TransferFunction::Linear
     );
-    for signalled in [Curve::BT1886, Curve::SRGB, Curve::Unspecified] {
+    for signalled in [
+        headers::DAV1D_TRC_BT709,
+        headers::DAV1D_TRC_SRGB,
+        headers::DAV1D_TRC_UNKNOWN,
+    ] {
         assert_eq!(
             transfer_function(signalled).expect("SDR"),
             TransferFunction::Srgb
@@ -334,8 +338,8 @@ fn the_signalled_transfer_chooses_a_curve_or_refuses_the_source() {
     // point: a game can act on "this source signals PQ" and cannot act on a
     // flat grey picture.
     for (signalled, named) in [
-        (Curve::PerceptualQuantizer, "SMPTE ST 2084 (PQ)"),
-        (Curve::HybridLogGamma, "ARIB STD-B67 (HLG)"),
+        (headers::DAV1D_TRC_SMPTE2084, "SMPTE ST 2084 (PQ)"),
+        (headers::DAV1D_TRC_HLG, "ARIB STD-B67 (HLG)"),
     ] {
         let error = transfer_function(signalled).expect_err("HDR is refused");
         let message = error.to_string();

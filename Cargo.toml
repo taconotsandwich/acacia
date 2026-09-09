@@ -278,11 +278,6 @@ web-sys = "=0.3.104"
 cucumber = "=0.23.0"
 futures = "=0.3.33"
 
-# The released decoder strands one empty picture reference on both failed
-# output and picture teardown; keep the ownership repair local and locked.
-[patch.crates-io]
-re_rav1d = { path = "third_party/re_rav1d" }
-
 [profile.dev]
 debug = 1
 opt-level = 1

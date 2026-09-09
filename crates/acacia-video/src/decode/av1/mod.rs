@@ -10,6 +10,7 @@
 
 mod backend;
 mod decoder;
+mod native;
 
 pub use backend::Av1Backend;
 

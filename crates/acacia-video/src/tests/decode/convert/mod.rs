@@ -261,9 +261,8 @@ fn every_gamut_matrix_leaves_white_where_it_is() {
 
 /// BT.2020 is wide enough that ignoring it is visible, and the matrix is what
 /// says so: a saturated primary moves by most of the range. BT.601's is the
-/// identity on purpose rather than by omission -- `re_rav1d` reports H.273
-/// values 5 and 6 as one enum, so the two SD primary sets are indistinguishable
-/// by the time they arrive, and applying either one's matrix to the other's
+/// identity on purpose: the engine's colour model combines H.273 values 5 and
+/// 6 in one variant. Applying either SD primary set's matrix to the other's
 /// content is measurably worse than applying none.
 #[test]
 fn bt2020_earns_a_matrix_and_bt601_deliberately_does_not() {
