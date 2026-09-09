@@ -11,7 +11,7 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
         #[cfg(target_arch = "wasm32")]
         let plugin = plugin.same_thread();
         app.add_plugin(plugin);
-        #[cfg(feature = "scripting")]
+        #[cfg(any(feature = "scripting", feature = "scripting-rs"))]
         app.add_plugin(acacia_net::EcsIrReplicationPlugin);
     }
     #[cfg(feature = "internal-server-http")]

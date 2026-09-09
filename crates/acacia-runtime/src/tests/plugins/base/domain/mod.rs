@@ -1,4 +1,4 @@
-#[cfg(feature = "scripting")]
+#[cfg(any(feature = "scripting", feature = "scripting-rs"))]
 use acacia_net::EcsIrReplicationStatus;
 use acacia_net::NetworkSession;
 
@@ -18,7 +18,7 @@ fn network_package_installs_an_inert_world_session() {
         let session = app.world.resource::<NetworkSession>();
         assert_eq!(session.status(), acacia_net::SessionStatus::default());
     }
-    #[cfg(feature = "scripting")]
+    #[cfg(any(feature = "scripting", feature = "scripting-rs"))]
     assert!(app.world.get_resource::<EcsIrReplicationStatus>().is_some());
     app.shutdown().expect("network package shutdown");
 }
