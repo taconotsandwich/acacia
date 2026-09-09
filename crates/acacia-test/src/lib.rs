@@ -34,3 +34,6 @@ pub use native::{ScriptTest, TestContext, TestStep};
 
 #[cfg(feature = "native")]
 pub use acacia_test_derive::{acacia_test, after_each, before_each};
+
+mod snapshot;
+pub use snapshot::{compare_snapshot, SnapshotDifference, SnapshotTolerance};
