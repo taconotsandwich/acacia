@@ -1,7 +1,7 @@
 mod capture;
-pub use capture::{
-    display_output, run_bounded, BoundedPipeCapture, BoundedPipeOutput, CapturedOutput,
-};
+mod command;
+pub use capture::{display_output, BoundedPipeCapture, BoundedPipeOutput};
+pub use command::{run_bounded, CapturedOutput};
 
 use std::{
     fmt,

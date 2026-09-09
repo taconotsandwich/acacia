@@ -10,10 +10,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{read_bounded_pipe, run_bounded};
+use super::run_bounded;
+use crate::capture::{
+    read_bounded_pipe, MAX_CAPTURE_BYTES_PER_STREAM, MAX_DISPLAY_BYTES_PER_STREAM,
+};
 
 const CHILD_MODE: &str = "ACACIA_C11_BOUNDED_CHILD_MODE";
-const CHILD_FILTER: &str = "capture::tests::c11_bounded_subprocess_child";
+const CHILD_FILTER: &str = "command::tests::c11_bounded_subprocess_child";
 
 #[test]
 fn bounded_subprocess_captures_both_streams() {
@@ -56,7 +59,7 @@ fn bounded_subprocess_rejects_floods_on_each_output_stream() {
             "child {stream} exceeded the 8388608-byte capture limit"
         )));
         assert!(
-            failure.len() < 2 * super::MAX_DISPLAY_BYTES_PER_STREAM + 4096,
+            failure.len() < 2 * MAX_DISPLAY_BYTES_PER_STREAM + 4096,
             "overflow diagnostic must use bounded output previews"
         );
     }
@@ -66,16 +69,16 @@ fn bounded_subprocess_rejects_floods_on_each_output_stream() {
 fn pipe_reader_stores_the_limit_and_consumes_only_one_overflow_byte() {
     let consumed = Arc::new(AtomicUsize::new(0));
     let capture = read_bounded_pipe(CountingFlood {
-        remaining: super::MAX_CAPTURE_BYTES_PER_STREAM + 4096,
+        remaining: MAX_CAPTURE_BYTES_PER_STREAM + 4096,
         consumed: Arc::clone(&consumed),
     });
 
     assert!(capture.overflowed);
     assert!(capture.failure.is_none());
-    assert_eq!(capture.bytes.len(), super::MAX_CAPTURE_BYTES_PER_STREAM);
+    assert_eq!(capture.bytes.len(), MAX_CAPTURE_BYTES_PER_STREAM);
     assert_eq!(
         consumed.load(Ordering::SeqCst),
-        super::MAX_CAPTURE_BYTES_PER_STREAM + 1
+        MAX_CAPTURE_BYTES_PER_STREAM + 1
     );
 }
 
@@ -115,12 +118,12 @@ fn c11_bounded_subprocess_child() {
     }
     if mode == "oversize-stdout" {
         io::stdout()
-            .write_all(&vec![b'x'; super::MAX_CAPTURE_BYTES_PER_STREAM])
+            .write_all(&vec![b'x'; MAX_CAPTURE_BYTES_PER_STREAM])
             .unwrap();
     }
     if mode == "oversize-stderr" {
         io::stderr()
-            .write_all(&vec![b'x'; super::MAX_CAPTURE_BYTES_PER_STREAM])
+            .write_all(&vec![b'x'; MAX_CAPTURE_BYTES_PER_STREAM])
             .unwrap();
     }
 }
