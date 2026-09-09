@@ -1,6 +1,4 @@
 use std::collections::HashSet;
-#[cfg(target_arch = "wasm32")]
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::sync::Mutex;
 
@@ -17,7 +15,6 @@ use crate::components::{AudioListener3D, AudioSource3D};
 use crate::config::AudioConfig;
 use crate::event::{AudioEventLoader, AudioSnapshotLoader};
 use crate::mixer::diagnostics::AudioDiagnostics;
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 use crate::mixer::reclaim::drain_reclaims;
 use crate::mixer::reclaim::{reclaim_channel, ReclaimReceiver};
 use crate::mixer::{AudioMixer, MixerEngine};
@@ -29,7 +26,7 @@ use crate::node_descriptors::{
 use crate::node_descriptors::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
-use crate::output::AudioOutputStream;
+use crate::output::OutputLifetime;
 #[cfg(test)]
 use crate::state::RuntimeAudioCommand;
 use crate::state::{AudioClock, AudioRuntimeControl, AudioState};
@@ -57,14 +54,9 @@ use spatial_systems::{
     AudioCleanupScratch,
 };
 
-#[cfg(target_arch = "wasm32")]
-static PROCESS_AUDIO_RECLAIM_DRAINER_STARTED: AtomicBool = AtomicBool::new(false);
-
 mod process;
 mod runtime;
 use process::process_lifetime_audio_runtime;
-#[cfg(target_arch = "wasm32")]
-use runtime::start_process_audio_reclaim_drainer;
 use runtime::{drain_audio_reclaims, drain_no_output_audio_commands};
 
 pub struct AudioPlugin;
@@ -90,11 +82,7 @@ impl acacia_ecs::Resource for ProcessAudioRuntimeLifecycle {}
 
 impl Drop for ProcessAudioRuntimeLifecycle {
     fn drop(&mut self) {
-        self.control.retire(self.generation);
-        #[cfg(target_arch = "wasm32")]
-        if let Err(error) = start_process_audio_reclaim_drainer() {
-            eprintln!("warning: failed to start process audio reclaim drainer: {error}");
-        }
+        process::retire_runtime(&self.control, self.generation);
     }
 }
 
@@ -312,7 +300,7 @@ fn audio_stream_pump(state: Option<acacia_ecs::ResMut<'_, AudioState>>) {
 fn register_process_audio_lifecycle(app: &mut App, control: AudioRuntimeControl, generation: u64) {
     if let Some(lifecycle) = app.world.get_resource_mut::<ProcessAudioRuntimeLifecycle>() {
         if lifecycle.generation != generation || !lifecycle.control.is_same_runtime(&control) {
-            lifecycle.control.retire(lifecycle.generation);
+            process::retire_runtime(&lifecycle.control, lifecycle.generation);
         }
         lifecycle.control = control;
         lifecycle.generation = generation;
@@ -327,10 +315,8 @@ fn register_process_audio_lifecycle(app: &mut App, control: AudioRuntimeControl,
             state.request_stop_all();
         }
         if let Some(lifecycle) = world.get_resource::<ProcessAudioRuntimeLifecycle>() {
-            lifecycle.control.retire(lifecycle.generation);
+            process::retire_runtime(&lifecycle.control, lifecycle.generation);
         }
-        #[cfg(target_arch = "wasm32")]
-        start_process_audio_reclaim_drainer()?;
         Ok(())
     });
 }

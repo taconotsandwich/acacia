@@ -7,6 +7,12 @@ use std::time::Instant;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod web;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub(crate) use web::OutputLifetime;
+#[cfg(not(target_arch = "wasm32"))]
+mod lifetime;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use lifetime::OutputLifetime;
 
 use crate::config::AudioConfig;
 use crate::mixer::diagnostics::AudioDiagnostics;
@@ -40,8 +46,7 @@ pub fn audio_has_error() -> bool {
 /// Holds the cpal output stream and keeps it alive.
 ///
 /// `cpal::Stream` is intentionally not `Send + Sync`, so this type cannot
-/// implement `Resource`. The plugin installs it as a leaked process-lifetime
-/// handle so output cannot stop when the setup thread exits.
+/// implement `Resource`. `OutputLifetime` owns it on its creation thread.
 pub struct AudioOutputStream {
     _stream: cpal::Stream,
     web_autoplay_resumed: std::sync::Arc<AtomicBool>,
@@ -415,23 +420,6 @@ impl AudioOutputStream {
     /// on the web it reflects AudioContext clock progress observed every 100 ms.
     pub fn web_autoplay_resumed(&self) -> bool {
         self.web_autoplay_resumed.load(Ordering::Acquire)
-    }
-
-    /// Keep this stream alive for the rest of the process.
-    ///
-    /// CPAL stream handles are not `Send + Sync`, so ECS resources and normal
-    /// process-global containers cannot own them. Leaking this handle is the
-    /// narrow process-lifetime ownership model that keeps playback alive after
-    /// plugin setup returns.
-    pub fn install_process_lifetime(self) {
-        #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-        {
-            web::install_process_lifetime(self);
-            return;
-        }
-
-        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-        let _ = Box::leak(Box::new(self));
     }
 }
 

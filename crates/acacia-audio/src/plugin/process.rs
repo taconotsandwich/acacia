@@ -1,10 +1,16 @@
 use super::*;
 
-static PROCESS_AUDIO_RUNTIME: Mutex<Option<AudioRuntimeHandles>> = Mutex::new(None);
+static PROCESS_AUDIO_RUNTIME: Mutex<Option<ProcessRuntime>> = Mutex::new(None);
+
+struct ProcessRuntime {
+    handles: AudioRuntimeHandles,
+    output: OutputLifetime,
+}
 
 pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRuntimeHandles {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
     if let Some(runtime) = process.as_mut() {
+        let runtime = &mut runtime.handles;
         runtime.generation = runtime.runtime_control.begin_generation();
         let resources = runtime
             .runtime_control
@@ -25,7 +31,7 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
     let generation = runtime_control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
     let mut effective_config = config.clone();
-    let opened = AudioOutputStream::open(config, diagnostics.clone(), runtime_control.clone())
+    let opened = OutputLifetime::open(config, diagnostics.clone(), runtime_control.clone())
         .and_then(|(stream, resources)| {
             #[cfg(not(target_arch = "wasm32"))]
             runtime_control
@@ -40,7 +46,6 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
     match opened {
         Ok((stream, resources)) => {
             effective_config.sample_rate = resources.clock.sample_rate();
-            stream.install_process_lifetime();
             let runtime = AudioRuntimeHandles {
                 command_tx: resources.commands,
                 clock: resources.clock,
@@ -50,7 +55,10 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
                 generation,
                 effective_config,
             };
-            *process = Some(runtime.clone());
+            *process = Some(ProcessRuntime {
+                handles: runtime.clone(),
+                output: stream,
+            });
             runtime
         }
         Err(err) => {
@@ -70,11 +78,22 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-pub(super) fn reclaim_receiver() -> Result<Option<ReclaimReceiver>, String> {
-    Ok(PROCESS_AUDIO_RUNTIME
-        .lock()
-        .map_err(|_| "process audio runtime lock poisoned".to_string())?
-        .as_ref()
-        .map(|runtime| runtime.reclaim_rx.clone()))
+pub(super) fn retire_runtime(control: &AudioRuntimeControl, generation: u64) {
+    control.retire(generation);
+    let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
+    // Compare the installed owner's generation: request_stop_all may already
+    // have advanced the control generation before the shutdown hook runs.
+    if process.as_ref().is_some_and(|runtime| {
+        runtime.handles.generation == generation
+            && runtime.handles.runtime_control.is_same_runtime(control)
+    }) {
+        let runtime = process.take().expect("matched runtime");
+        // Keep initialization serialized with teardown. The output thread only
+        // touches its runtime control and never takes the process mutex.
+        drop(runtime.output);
+        control
+            .autoplay_resumed
+            .store(false, std::sync::atomic::Ordering::Release);
+        drain_reclaims(&runtime.handles.reclaim_rx);
+    }
 }
