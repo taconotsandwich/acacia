@@ -1,4 +1,6 @@
 pub mod evidence;
+#[cfg(feature = "input")]
+pub mod input;
 pub mod worker;
 
 pub mod managed;
@@ -13,5 +15,6 @@ pub trait Host {
     fn shutdown(&mut self) -> Result<(), String>;
     fn is_active(&self) -> bool;
     fn capture_logs(&mut self);
+    fn queue_input(&mut self, command: &acacia_test::TestCommand) -> Result<(), String>;
     fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, String>;
 }

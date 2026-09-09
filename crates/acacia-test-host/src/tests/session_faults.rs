@@ -32,6 +32,9 @@ struct GameplayHost {
 }
 
 impl Host for GameplayHost {
+    fn queue_input(&mut self, _: &acacia_test::TestCommand) -> Result<(), String> {
+        Err("fixture has no input".into())
+    }
     fn step(&mut self) -> Result<(), String> {
         self.frame += 1;
         run_native_update(&mut self.world, &self.registry);

@@ -1,0 +1,107 @@
+use super::*;
+use acacia_input::{injection::InputQueue, ControlId};
+
+#[test]
+fn invalid_commands_leave_queued_controls_unchanged() {
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(InputResource::new());
+    let mut pending = PendingInput::default();
+    queue(
+        &world,
+        &mut pending,
+        &TestCommand::Press {
+            key: "Space".into(),
+        },
+    )
+    .unwrap();
+    let original = pending.clone();
+    for command in [
+        TestCommand::Press {
+            key: "Unknown".into(),
+        },
+        TestCommand::PressMouse {
+            button: "Unknown".into(),
+        },
+        TestCommand::MovePointer {
+            x: f32::NAN,
+            y: 0.0,
+        },
+        TestCommand::SetGamepadButton {
+            device: u32::MAX,
+            button: 0,
+            pressed: true,
+        },
+        TestCommand::SetGamepadButton {
+            device: 1,
+            button: 999,
+            pressed: true,
+        },
+        TestCommand::SetGamepadAxis {
+            device: 1,
+            axis: 4,
+            value: -0.5,
+        },
+        TestCommand::SetGamepadAxis {
+            device: 1,
+            axis: 0,
+            value: f32::INFINITY,
+        },
+    ] {
+        assert!(queue(&world, &mut pending, &command).is_err());
+        assert_eq!(pending, original);
+    }
+}
+
+#[test]
+fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
+    let mut world = acacia_ecs::World::new();
+    let mut input = InputResource::new();
+    let provider = InputQueue::install(&mut input);
+    world.insert_resource(input);
+    let mut pending = PendingInput::default();
+    for command in [
+        TestCommand::Press {
+            key: "Space".into(),
+        },
+        TestCommand::TypeText {
+            text: "hello".into(),
+        },
+        TestCommand::MovePointer { x: 10.0, y: 20.0 },
+        TestCommand::SetGamepadButton {
+            device: 7,
+            button: 0,
+            pressed: true,
+        },
+        TestCommand::SetGamepadAxis {
+            device: 7,
+            axis: 0,
+            value: 0.75,
+        },
+        TestCommand::Scroll { x: 0.0, y: 2.0 },
+    ] {
+        queue(&world, &mut pending, &command).unwrap();
+    }
+    pending
+        .apply_to(world.resource_mut::<InputResource>(), &provider)
+        .unwrap();
+    pending.finish_frame();
+    let input = world.resource::<InputResource>();
+    let space = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
+    let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
+    let axis = ControlId(input.interner.lookup("Gamepad/LeftStickX").unwrap());
+    assert!(input.raw_state.keyboard.is_down(space));
+    assert_eq!(input.raw_state.keyboard.text_this_frame(), "hello");
+    assert_eq!(input.raw_state.mouse.position, [10.0, 20.0]);
+    assert_eq!(input.raw_state.mouse.scroll_delta, [0.0, 2.0]);
+    assert!(input.raw_state.gamepads[0].is_held(south));
+    assert_eq!(input.raw_state.gamepads[0].axis(axis), 0.75);
+    drop(input);
+    queue(&world, &mut pending, &TestCommand::ReleaseAll).unwrap();
+    pending
+        .apply_to(world.resource_mut::<InputResource>(), &provider)
+        .unwrap();
+    let input = world.resource::<InputResource>();
+    assert!(input.raw_state.keyboard.is_up(space));
+    assert!(input.raw_state.gamepads[0].is_up(south));
+    assert_eq!(input.raw_state.gamepads[0].axis(axis), 0.0);
+}

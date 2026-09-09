@@ -180,6 +180,22 @@ impl Evidence {
     }
 }
 
+pub fn is_input(command: &TestCommand) -> bool {
+    matches!(
+        command,
+        TestCommand::Press { .. }
+            | TestCommand::Release { .. }
+            | TestCommand::TypeText { .. }
+            | TestCommand::MovePointer { .. }
+            | TestCommand::PressMouse { .. }
+            | TestCommand::ReleaseMouse { .. }
+            | TestCommand::Scroll { .. }
+            | TestCommand::SetGamepadButton { .. }
+            | TestCommand::SetGamepadAxis { .. }
+            | TestCommand::ReleaseAll
+    )
+}
+
 fn host_error(message: impl Into<String>) -> String {
     message.into()
 }

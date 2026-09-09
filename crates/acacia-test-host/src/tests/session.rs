@@ -1,5 +1,5 @@
 use super::*;
-use acacia_test::{SourceLocation, TestOptions};
+use acacia_test::{SourceLocation, TestCommand, TestOptions};
 
 #[derive(Default)]
 struct Backend {
@@ -12,6 +12,9 @@ struct Backend {
 }
 
 impl Host for Backend {
+    fn queue_input(&mut self, _: &TestCommand) -> Result<(), String> {
+        Err("fixture has no input".into())
+    }
     fn step(&mut self) -> Result<(), String> {
         self.frame += 1;
         Ok(())

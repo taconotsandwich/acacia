@@ -26,6 +26,9 @@ struct Backend {
 }
 
 impl Host for Backend {
+    fn queue_input(&mut self, _: &TestCommand) -> Result<(), String> {
+        Err("fixture has no input".into())
+    }
     fn step(&mut self) -> Result<(), String> {
         panic!("protocol transport cannot advance the host")
     }

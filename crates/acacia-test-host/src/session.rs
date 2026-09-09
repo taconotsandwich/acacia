@@ -273,7 +273,7 @@ impl TestSession {
         }
     }
 
-    fn accept(&mut self, _host: &mut dyn Host, progress: TestProgress) -> Result<(), String> {
+    fn accept(&mut self, host: &mut dyn Host, progress: TestProgress) -> Result<(), String> {
         self.status = if self.failures.is_empty() {
             progress.status
         } else {
@@ -283,8 +283,12 @@ impl TestSession {
             self.fail(failure);
         }
         for command in progress.commands {
-            self.evidence
-                .accept(command, self.frames, self.fixed_ticks)?;
+            if crate::evidence::is_input(&command) {
+                host.queue_input(&command)?;
+            } else {
+                self.evidence
+                    .accept(command, self.frames, self.fixed_ticks)?;
+            }
         }
         Ok(())
     }

@@ -2406,6 +2406,7 @@ dependencies = [
  "acacia-app",
  "acacia-console",
  "acacia-ecs",
+ "acacia-input",
  "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-test",
