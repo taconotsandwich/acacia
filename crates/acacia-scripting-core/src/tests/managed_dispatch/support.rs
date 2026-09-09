@@ -12,6 +12,7 @@ use crate::script_packet::{
 
 #[derive(Default)]
 pub(super) struct Capture {
+    pub(super) methods: Vec<(crate::script_packet::DispatchMethodEntry, Vec<u8>)>,
     pub(super) capacities: Vec<usize>,
     pub(super) headers: Vec<PacketHeader>,
     pub(super) phases: Vec<(DispatchPhaseRecord, Vec<DispatchPhaseEntry>)>,
@@ -103,6 +104,24 @@ pub(super) unsafe extern "C" fn mock_dispatch(packet_ptr: *mut u8, packet_len: u
 fn capture_control_payloads(view: &PacketView<'_>, controls: &[DispatchControlRecord]) {
     for control in controls {
         match control.control {
+            ScriptDispatchControl::InvokeMethod => {
+                let entry = view
+                    .records::<crate::script_packet::DispatchMethodEntry>(
+                        control.entries_offset,
+                        control.entry_count,
+                        "method entries",
+                    )
+                    .unwrap()[0];
+                let arguments = view
+                    .byte_range(
+                        entry.arguments_offset,
+                        entry.arguments_length,
+                        "method arguments",
+                    )
+                    .unwrap()
+                    .to_vec();
+                CAPTURE.with(|capture| capture.borrow_mut().methods.push((entry, arguments)));
+            }
             ScriptDispatchControl::Collision3D => {
                 let entries = view
                     .records::<DispatchCollisionEntry>(

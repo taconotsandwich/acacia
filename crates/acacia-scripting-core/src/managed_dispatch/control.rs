@@ -238,6 +238,7 @@ fn defer_controls_during_active_dispatch(
 fn deferred_control_work_items(controls: &[DispatchControlBatch]) -> Option<usize> {
     controls.iter().try_fold(controls.len(), |total, control| {
         let payload_items = match control {
+            DispatchControlBatch::Method { payload, .. } => 1 + payload.len().div_ceil(8),
             DispatchControlBatch::Empty(_) | DispatchControlBatch::EntityDestroyed { .. } => 0,
             DispatchControlBatch::Lifecycle { entries, .. } => entries.len(),
             DispatchControlBatch::Attachments { entries } => entries.len(),
@@ -343,6 +344,14 @@ fn control_layout(
     control: &DispatchControlBatch,
 ) -> (ScriptDispatchControl, usize, usize, usize, usize, u64) {
     match control {
+        DispatchControlBatch::Method { payload, .. } => (
+            ScriptDispatchControl::InvokeMethod,
+            1,
+            crate::script_packet::DispatchMethodEntry::SIZE,
+            1,
+            payload.len(),
+            0,
+        ),
         DispatchControlBatch::Empty(kind) => {
             assert!(matches!(
                 kind,

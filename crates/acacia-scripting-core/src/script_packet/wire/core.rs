@@ -191,7 +191,8 @@ wire_enum! {
         BindAttachment = 13,
         ApplicationQuit = 14,
         ApplicationFocusGained = 15,
-        ApplicationFocusLost = 16
+        ApplicationFocusLost = 16,
+        InvokeMethod = 17
     }
     field = "dispatch control"
 }

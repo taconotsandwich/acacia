@@ -84,6 +84,7 @@
     <Compile Include="Http/ServerHttp.cs" />
     <Compile Include="IEnableableComponent.cs" />
     <Compile Include="IHandle.cs" />
+    <Compile Include="IGeneratedScriptMethods.cs" />
     <Compile Include="ILifecycle.cs" />
     <Compile Include="InspectorNameAttribute.cs" />
     <Compile Include="InspectorOrderAttribute.cs" />
@@ -137,6 +138,7 @@
     <Compile Include="RuntimeReferenceGuards.cs" />
     <Compile Include="ScriptBlobNativeMethods.cs" />
     <Compile Include="ScriptBridge.Lifecycle.cs" />
+    <Compile Include="ScriptBridge.Methods.cs" />
     <Compile Include="ScriptBridge.Physics.cs" />
     <Compile Include="ScriptBridge.Runtime.cs" />
     <Compile Include="ScriptBridge.cs" />
@@ -144,6 +146,7 @@
     <Compile Include="ScriptCollectionStorageBackend.cs" />
     <Compile Include="ScriptDispatchFatalException.cs" />
     <Compile Include="ScriptDispatchPacket.Callbacks.cs" />
+    <Compile Include="ScriptDispatchPacket.Methods.cs" />
     <Compile Include="ScriptDispatchPacket.cs" />
     <Compile Include="ScriptLookup.cs" />
     <Compile Include="ScriptOwnerCache.Batches.cs" />
@@ -154,6 +157,7 @@
     <Compile Include="ScriptPacketTransport.cs" />
     <Compile Include="ScriptPacketWire.Core.cs" />
     <Compile Include="ScriptPacketWire.Dispatch.cs" />
+    <Compile Include="ScriptPacketWire.Method.cs" />
     <Compile Include="ScriptPacketWire.PatchPrepare.cs" />
     <Compile Include="ScriptPacketWire.Validation.cs" />
     <Compile Include="ScriptPacketWire.cs" />

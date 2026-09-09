@@ -33,6 +33,7 @@ internal static partial class ScriptPacketWire
     internal const int DispatchControlSize = 32;
     internal const int DispatchLifecycleEntrySize = 24;
     internal const int DispatchAttachmentEntrySize = 40;
+    internal const int DispatchMethodEntrySize = 48;
     internal const int DispatchCollisionEntrySize = 48;
     internal const int DispatchTriggerEntrySize = 32;
     internal const int DispatchContactPoint3DSize = 32;

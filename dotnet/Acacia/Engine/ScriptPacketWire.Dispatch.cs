@@ -110,7 +110,7 @@ internal static partial class ScriptPacketWire
     {
         RequireSource(source, DispatchControlSize, nameof(source));
         ushort kindValue = BinaryPrimitives.ReadUInt16LittleEndian(source);
-        if (kindValue > (ushort)ScriptDispatchControlKind.ApplicationFocusLost ||
+        if (kindValue > (ushort)ScriptDispatchControlKind.InvokeMethod ||
             BinaryPrimitives.ReadUInt16LittleEndian(source[2..]) != 0 ||
             BinaryPrimitives.ReadUInt32LittleEndian(source[4..]) != 0)
         {

@@ -25,6 +25,8 @@ internal static partial class ScriptDispatchPacket
     {
         switch (control.Kind)
         {
+            case ScriptDispatchControlKind.InvokeMethod:
+                return DispatchMethod(packet, control);
             case ScriptDispatchControlKind.BeginFrame:
                 ScriptBridge.InvokeBeginScriptFrame();
                 return null;

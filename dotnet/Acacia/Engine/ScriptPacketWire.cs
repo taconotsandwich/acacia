@@ -159,6 +159,7 @@ internal enum ScriptDispatchControlKind : ushort
     ApplicationQuit = 14,
     ApplicationFocusGained = 15,
     ApplicationFocusLost = 16,
+    InvokeMethod = 17,
 }
 
 internal readonly record struct ScriptDispatchPhaseRecord(
