@@ -25,6 +25,7 @@ mod backend_equivalence;
 mod cleanup;
 mod configuration;
 mod enter_hydration;
+mod logs;
 mod native_plugins;
 mod preview_lifecycle;
 mod stepping;

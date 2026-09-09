@@ -1,4 +1,4 @@
-use acacia_app::console_plugin::LogStoreResource;
+use acacia_app::console_plugin::collect_logs_since;
 use acacia_console::{LogLevel, LogSource};
 use acacia_editor_play::{PlayLog, PlayLogLevel};
 
@@ -8,23 +8,30 @@ use super::session::PlaySession;
 /// scripting session and convert them to [`PlayLog`]s for the editor console.
 /// Returns empty for physics-only sessions.
 pub(super) fn drain_session_logs(session: &mut PlaySession) -> Vec<PlayLog> {
-    if session.scripting.is_none() {
+    let Some(scripting) = session.scripting.as_mut() else {
         return Vec::new();
-    }
-    let last_id = session.scripting.as_ref().unwrap().last_log_id;
-    let mut max_id = last_id;
-    let mut out = Vec::new();
-    if let Some(store) = session.app.world.get_resource::<LogStoreResource>() {
-        for entry in store.0.entries_since(last_id) {
-            max_id = max_id.max(entry.id);
-            out.push(PlayLog::new(
+    };
+    let captured = collect_logs_since(&mut session.app.world, scripting.next_log_id);
+    scripting.next_log_id = captured.next_id;
+    let mut out = captured
+        .entries
+        .into_iter()
+        .map(|entry| {
+            PlayLog::new(
                 map_log_level(entry.level),
                 entry.message.to_string(),
                 log_source_label(&entry.source),
-            ));
-        }
+            )
+        })
+        .collect::<Vec<_>>();
+    if !captured.complete && !scripting.log_loss_reported {
+        scripting.log_loss_reported = true;
+        out.push(PlayLog::new(
+            PlayLogLevel::Error,
+            "Runtime log capture is incomplete; some console entries were discarded.",
+            "engine",
+        ));
     }
-    session.scripting.as_mut().unwrap().last_log_id = max_id;
     out
 }
 

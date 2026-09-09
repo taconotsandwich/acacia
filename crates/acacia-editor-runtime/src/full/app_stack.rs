@@ -185,7 +185,7 @@ pub(super) fn setup_scripting(
     app.world.insert_resource(LogReceiverResource(receiver));
 
     match acacia_runtime::setup_managed_play(app, scripts_dir) {
-        Ok(true) => Ok(Some(ScriptingState { last_log_id: 0 })),
+        Ok(true) => Ok(Some(ScriptingState::default())),
         Ok(false) => Ok(None),
         Err(err) => Err(err.to_string()),
     }

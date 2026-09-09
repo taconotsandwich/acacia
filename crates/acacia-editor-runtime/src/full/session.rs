@@ -19,7 +19,7 @@ pub(super) struct PlaySession {
     pub(super) pending_input: input::PendingInput,
     /// Frames advanced since `enter`, monotonic.
     pub(super) frame: u64,
-    /// `Some` when C# scripts are running; tracks the last drained console id.
+    /// `Some` when C# scripts are running; tracks the next unread console id.
     pub(super) scripting: Option<ScriptingState>,
     /// Held only for its `Drop`: the staged native-payload directory stays
     /// published in process state for exactly as long as this session runs.
@@ -28,10 +28,10 @@ pub(super) struct PlaySession {
 }
 
 /// Per-session managed-scripting state.
+#[derive(Default)]
 pub(super) struct ScriptingState {
-    /// Highest `LogStore` entry id already forwarded to the editor console, so
-    /// each `step` only emits newly produced log lines.
-    pub(super) last_log_id: u64,
+    pub(super) next_log_id: u64,
+    pub(super) log_loss_reported: bool,
 }
 
 type ManagedCleanup = fn(&mut acacia_ecs::World) -> Result<(), String>;
