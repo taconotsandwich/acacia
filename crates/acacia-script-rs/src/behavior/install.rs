@@ -11,19 +11,19 @@ use crate::NativeScriptRegistry;
 
 use super::batch;
 use super::pump::run_exclusive;
-use super::system::{declared_entries, log_failures, CoroutineSystem};
-use super::CoroutinePhase;
+use super::system::{declared_entries, log_failures, BehaviorSystem};
+use super::BehaviorPhase;
 
 const NAMESPACE: u64 = u64::from_be_bytes(*b"ACRSCRTN");
-const COROUTINES: &str = "acacia_native_coroutines";
-const PREPARE: &str = "acacia_prepare_coroutines";
-const DECLARED: &str = "acacia_declared_coroutines";
+const BEHAVIORS: &str = "acacia_native_behaviors";
+const PREPARE: &str = "acacia_prepare_behaviors";
+const DECLARED: &str = "acacia_declared_behaviors";
 
-pub fn install_coroutine_systems(schedule: &mut Schedule, registry: Arc<NativeScriptRegistry>) {
-    for (phase, coroutine_phase, predecessors) in [
+pub fn install_behavior_systems(schedule: &mut Schedule, registry: Arc<NativeScriptRegistry>) {
+    for (phase, behavior_phase, predecessors) in [
         (
             Phase::Update,
-            CoroutinePhase::Update,
+            BehaviorPhase::Update,
             &[
                 NATIVE_SCRIPTS_UPDATE_SET,
                 NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
@@ -31,7 +31,7 @@ pub fn install_coroutine_systems(schedule: &mut Schedule, registry: Arc<NativeSc
         ),
         (
             Phase::FixedUpdate,
-            CoroutinePhase::FixedUpdate,
+            BehaviorPhase::FixedUpdate,
             &[
                 NATIVE_SCRIPTS_FIXED_UPDATE_SET,
                 NATIVE_SCRIPTS_DECLARED_FIXED_SET,
@@ -39,38 +39,38 @@ pub fn install_coroutine_systems(schedule: &mut Schedule, registry: Arc<NativeSc
         ),
         (
             Phase::PostRender,
-            CoroutinePhase::EndOfFrame,
+            BehaviorPhase::EndOfFrame,
             &[NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET][..],
         ),
     ] {
         let prepared_registry = registry.clone();
         schedule.upsert_exclusive_system(
             phase,
-            ScheduleNodeKey::new(NAMESPACE, coroutine_phase as u64),
+            ScheduleNodeKey::new(NAMESPACE, behavior_phase as u64),
             PREPARE,
-            move |world| batch::prepare(world, &prepared_registry, coroutine_phase),
+            move |world| batch::prepare(world, &prepared_registry, behavior_phase),
         );
         for entry in declared_entries(&registry) {
             schedule.upsert_boxed_system(
                 phase,
-                ScheduleNodeKey::new(NAMESPACE + 1 + coroutine_phase as u64, entry.type_id().0),
+                ScheduleNodeKey::new(NAMESPACE + 1 + behavior_phase as u64, entry.type_id().0),
                 DECLARED,
                 ExecutionPlacement::AnyWorker,
-                Box::new(CoroutineSystem::new(entry, registry.clone())),
+                Box::new(BehaviorSystem::new(entry, registry.clone())),
             );
         }
         let exclusive_registry = registry.clone();
         schedule.upsert_exclusive_system(
             phase,
-            ScheduleNodeKey::new(NAMESPACE, 3 + coroutine_phase as u64),
-            COROUTINES,
+            ScheduleNodeKey::new(NAMESPACE, 3 + behavior_phase as u64),
+            BEHAVIORS,
             move |world| log_failures(run_exclusive(world, &exclusive_registry)),
         );
         for predecessor in predecessors {
             schedule.configure_set_order(phase, predecessor, PREPARE);
         }
         schedule.configure_set_order(phase, PREPARE, DECLARED);
-        schedule.configure_set_order(phase, DECLARED, COROUTINES);
-        schedule.configure_set_order(phase, PREPARE, COROUTINES);
+        schedule.configure_set_order(phase, DECLARED, BEHAVIORS);
+        schedule.configure_set_order(phase, PREPARE, BEHAVIORS);
     }
 }

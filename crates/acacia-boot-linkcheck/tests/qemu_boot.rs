@@ -275,14 +275,14 @@ fn format_command_failure(description: &str, output: &Output) -> String {
 }
 
 #[test]
-fn qemu_runs_the_coroutine_sequence_and_returns_its_exit_code() {
+fn qemu_runs_the_behavior_sequence_and_returns_its_exit_code() {
     let Some(output) = run_fixture(&fixture_image()) else {
         return;
     };
     assert_eq!(
         output.status.code(),
-        Some(acacia_boot_linkcheck::COROUTINE_EXIT_CODE),
-        "QEMU should finish every coroutine wait and mutation:\n{}",
+        Some(acacia_boot_linkcheck::BEHAVIOR_EXIT_CODE),
+        "QEMU should finish every behavior wait and mutation:\n{}",
         format_command_failure("QEMU boot", &output)
     );
     let stdout = String::from_utf8_lossy(&output.stdout);

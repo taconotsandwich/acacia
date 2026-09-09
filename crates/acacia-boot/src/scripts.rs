@@ -88,7 +88,7 @@ pub fn wire_scripts(app: &mut App) -> Result<(), BootError> {
     let handle = Arc::new(registry);
     install_native_script_teardown_observer(&mut app.world, handle.clone());
     install_lifecycle_systems(app, &handle);
-    acacia_script_rs::coroutine::install_coroutine_systems(&mut app.schedule, handle.clone());
+    acacia_script_rs::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
     app.world
         .insert_resource(NativeScriptRegistryHandle(handle));
     app.world

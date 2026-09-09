@@ -194,6 +194,7 @@ pub struct ScriptTypeEntry {
     size: usize,
     align: usize,
     construct: ConstructThunk,
+    behavior: Option<crate::behavior::BehaviorThunk>,
     register_column: RegisterColumnFn,
     deserialize: DeserializeThunk,
     callbacks: [Option<CallbackThunk>; 11],
@@ -209,6 +210,9 @@ pub struct ScriptTypeEntry {
 }
 
 impl ScriptTypeEntry {
+    pub fn behavior(&self) -> Option<crate::behavior::BehaviorThunk> {
+        self.behavior
+    }
     /// The derived `<crate>::<TypeIdent>` name.
     pub fn name(&self) -> &ScriptName {
         &self.name

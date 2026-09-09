@@ -77,8 +77,8 @@ mod test_prelude {
 pub mod access;
 pub mod application;
 pub mod attach;
+pub mod behavior;
 pub mod callbacks;
-pub mod coroutine;
 pub mod ctx;
 pub mod identity;
 pub mod lifecycle;
@@ -175,11 +175,13 @@ pub use application::run_native_application_signal;
 pub use attach::{
     attach_pending_native_scripts, NativeAttachError, NativeAttachFailure, NativeAttachReport,
 };
+pub use behavior::{
+    Behavior, BehaviorFault, BehaviorHandle, BehaviorInput, BehaviorStatus, BehaviorStep,
+};
 pub use callbacks::{
     Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost,
     OnApplicationQuit, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
-pub use coroutine::{CoroutineContext, CoroutineFault, CoroutineHandle, CoroutineStatus};
 pub use ctx::{
     AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, EventIds,
     EventStream, ResourceIds, ScriptCtx, ScriptSeams,

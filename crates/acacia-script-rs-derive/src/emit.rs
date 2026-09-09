@@ -105,6 +105,10 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                     [ #cr_expr, #cw_expr, #rr_expr, #rw_expr, #er_expr ],
                     &__ACACIA_FIELDS,
                 );
+                #[allow(unused_imports)]
+                use ::acacia_script_rs::__private::{BehaviorSlot, BehaviorSlotFallback};
+                __acacia_record.behavior = (&::acacia_script_rs::__private::Probe::<#ident>(
+                    ::core::marker::PhantomData)).behavior_slot();
                 __acacia_record.execution_order = #execution_order;
                 #defaults_build
                 #claims_assign

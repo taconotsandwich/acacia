@@ -111,6 +111,7 @@ pub(in crate::registry) fn build_entry(
         size: record.size,
         align: record.align,
         construct: record.construct,
+        behavior: record.behavior,
         register_column: record.register_column,
         deserialize: record.deserialize,
         callbacks,

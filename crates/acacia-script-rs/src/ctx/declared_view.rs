@@ -52,7 +52,7 @@ impl DeclaredView<'_> {
         let script = self.script_name();
         let callback = self
             .callback
-            .map_or("coroutine", |callback| callback.trait_name());
+            .map_or("behavior", |callback| callback.trait_name());
         let entity = self.entity;
         let (attempt, clause) = op.describe();
         panic!(
@@ -68,7 +68,7 @@ impl DeclaredView<'_> {
         let script = self.script_name();
         let callback = self
             .callback
-            .map_or("coroutine", |callback| callback.trait_name());
+            .map_or("behavior", |callback| callback.trait_name());
         let entity = self.entity;
         panic!(
             "declared Rust script `{script}` called `{op}` in {callback} on {entity:?}, which has \

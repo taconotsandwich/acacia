@@ -8,9 +8,9 @@ use acacia_ecs::{Access, ComponentTypeId, Disabled, DisabledByParent, System, Wo
 use crate::registry::ScriptTypeEntry;
 use crate::{NativeScriptRegistry, ScriptTypeId};
 
-use super::batch::{self, CoroutineBatch};
+use super::batch::{self, BehaviorBatch};
 use super::effects::DeferredEffects;
-use super::pump::{run_tasks, CoroutineReport};
+use super::pump::{run_tasks, BehaviorReport};
 use super::world::WorldService;
 
 pub(super) fn declared_entries(registry: &NativeScriptRegistry) -> Vec<&ScriptTypeEntry> {
@@ -28,7 +28,7 @@ pub(super) fn node_access(entry: &ScriptTypeEntry) -> Access {
         ComponentTypeId::of::<Disabled>(),
         ComponentTypeId::of::<DisabledByParent>(),
     );
-    access.add_resource_read(TypeId::of::<CoroutineBatch>());
+    access.add_resource_read(TypeId::of::<BehaviorBatch>());
     access
 }
 
@@ -38,7 +38,7 @@ pub(super) fn run_declared(
     entry: &ScriptTypeEntry,
     access: &Access,
     pending: &mut DeferredEffects,
-) -> CoroutineReport {
+) -> BehaviorReport {
     let (tick, tasks) = batch::take(world, entry.component_type_id());
     run_tasks(
         &mut WorldService::Declared {
@@ -53,7 +53,7 @@ pub(super) fn run_declared(
     )
 }
 
-pub(super) struct CoroutineSystem {
+pub(super) struct BehaviorSystem {
     name: String,
     script: ScriptTypeId,
     registry: Arc<NativeScriptRegistry>,
@@ -61,10 +61,10 @@ pub(super) struct CoroutineSystem {
     pending: DeferredEffects,
 }
 
-impl CoroutineSystem {
+impl BehaviorSystem {
     pub fn new(entry: &ScriptTypeEntry, registry: Arc<NativeScriptRegistry>) -> Self {
         Self {
-            name: alloc::format!("{}::coroutines", entry.name().as_str()),
+            name: alloc::format!("{}::behaviors", entry.name().as_str()),
             script: entry.type_id(),
             registry,
             access: node_access(entry),
@@ -73,7 +73,7 @@ impl CoroutineSystem {
     }
 }
 
-impl System for CoroutineSystem {
+impl System for BehaviorSystem {
     fn name(&self) -> &str {
         &self.name
     }
@@ -99,11 +99,11 @@ impl System for CoroutineSystem {
     }
 }
 
-pub(super) fn log_failures(report: CoroutineReport) {
+pub(super) fn log_failures(report: BehaviorReport) {
     #[cfg(feature = "std")]
     for failure in report.failures {
         eprintln!(
-            "acacia-script-rs: coroutine owned by script `{}` on {:?}: {:?}",
+            "acacia-script-rs: behavior owned by script `{}` on {:?}: {:?}",
             failure.script, failure.entity, failure.fault
         );
     }

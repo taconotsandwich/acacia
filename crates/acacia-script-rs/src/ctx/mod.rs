@@ -39,9 +39,9 @@
 //! `fixed_delta_time` are `f32` seconds, `elapsed` is `f64` seconds.
 
 mod assets;
+mod behavior;
 mod commands;
 mod components;
-mod coroutine;
 mod declared_view;
 mod events;
 mod hierarchy;
@@ -102,7 +102,7 @@ pub struct ScriptCtx<'w> {
     /// ([`set_script_enabled`](ScriptCtx::set_script_enabled)) can name the
     /// instance. `None` on a context built outside a callback dispatch.
     self_cid: Option<ComponentTypeId>,
-    coroutine_owner: Option<ComponentTypeId>,
+    behavior_owner: Option<ComponentTypeId>,
 }
 
 /// The world view a [`ScriptCtx`] carries. See the type docs.
@@ -139,7 +139,7 @@ impl<'w> ScriptCtx<'w> {
             seams,
             held: Cell::new(None),
             self_cid: None,
-            coroutine_owner: None,
+            behavior_owner: None,
         }
     }
 
@@ -178,7 +178,7 @@ impl<'w> ScriptCtx<'w> {
             seams,
             held: Cell::new(None),
             self_cid: None,
-            coroutine_owner: None,
+            behavior_owner: None,
         }
     }
 
@@ -194,8 +194,9 @@ impl<'w> ScriptCtx<'w> {
         self
     }
 
-    pub(crate) fn for_coroutine(mut self, cid: ComponentTypeId) -> Self {
-        self.coroutine_owner = Some(cid);
+    pub(crate) fn for_behavior(mut self, cid: ComponentTypeId) -> Self {
+        self.self_cid = Some(cid);
+        self.behavior_owner = Some(cid);
         if let CtxWorld::Declared(ref mut view) = self.world {
             view.callback = None;
         }

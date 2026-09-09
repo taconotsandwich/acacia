@@ -15,7 +15,3 @@ pub(super) fn guard<R>(operation: impl FnOnce() -> R) -> Result<R, ()> {
         }
     }
 }
-
-#[cfg(all(test, feature = "std"))]
-#[path = "../tests/coroutine/containment.rs"]
-mod tests;
