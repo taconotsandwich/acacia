@@ -39,12 +39,16 @@ pub mod ecs_ir_wire;
 pub mod entity;
 #[cfg(feature = "script-replication")]
 pub mod identity;
+#[cfg(feature = "script-replication")]
+mod lookup;
 pub mod plugin;
 pub mod registry;
 #[cfg(feature = "script-replication")]
 pub mod schema;
 #[cfg(feature = "script-replication")]
 pub mod script;
+#[cfg(feature = "script-replication")]
+mod script_commands;
 #[cfg(feature = "script-replication")]
 pub mod script_reference;
 pub mod systems;
@@ -90,6 +94,8 @@ pub use entity::{
 pub use identity::{
     network_identity, set_network_owner, NetworkIdentity, NetworkIdentityError, NetworkScriptExt,
 };
+#[cfg(feature = "script-replication")]
+pub use lookup::network_entity;
 pub use plugin::{Replicated, ReplicationPlugin, ReplicationRole};
 pub use registry::{ReplicatedTypeRecord, ReplicationRegistry};
 #[cfg(feature = "script-replication")]
@@ -109,6 +115,8 @@ pub use script::{
     MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES,
     MAX_SCRIPT_SNAPSHOT_BYTES,
 };
+#[cfg(feature = "script-replication")]
+pub use script_commands::NetworkScriptCommands;
 #[cfg(feature = "script-replication")]
 pub use script_reference::{
     detach_script_reference_fields, resolve_script_reference_fields,

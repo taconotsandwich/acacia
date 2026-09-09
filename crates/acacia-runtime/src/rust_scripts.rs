@@ -377,6 +377,7 @@ mod wiring {
             resources.register::<acacia_net::replication::NetworkEntityRegistry>();
             resources.register::<acacia_net::replication::NetworkEntityMappings>();
             resources.register::<acacia_net::replication::EcsIrReplicationStatus>();
+            resources.register::<acacia_net::replication::NetworkScriptCommands>();
         }
         #[cfg(feature = "internal-server-http")]
         resources.register::<acacia_http::HttpServer>();

@@ -17,11 +17,43 @@ pub struct NetworkIdentity {
 
 pub trait NetworkScriptExt {
     fn network_identity(&self, entity: Entity) -> Option<NetworkIdentity>;
+    fn network_entity(&self, id: NetworkEntityId) -> Option<Entity>;
     fn network_peer_ready(&self, peer: ConnectionId) -> bool;
+    fn set_network_owner(
+        &self,
+        entity: Entity,
+        owner: Option<ConnectionId>,
+    ) -> Result<(), NetworkIdentityError>;
 }
 
 #[cfg(feature = "native-script-replication")]
 impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
+    fn network_entity(&self, id: NetworkEntityId) -> Option<Entity> {
+        super::lookup::resolve_id(
+            self.resource::<NetworkEntityRegistry>().as_deref(),
+            self.resource::<NetworkEntityMappings>().as_deref(),
+            id,
+        )
+        .filter(|entity| self.is_alive(*entity))
+    }
+
+    fn set_network_owner(
+        &self,
+        entity: Entity,
+        owner: Option<ConnectionId>,
+    ) -> Result<(), NetworkIdentityError> {
+        let generation = validate_owner_change(
+            self.is_alive(entity),
+            self.resource::<NetworkEntityRegistry>()
+                .is_some_and(|registry| registry.id_for(entity).is_some()),
+            self.resource::<ReplicationBridgeSession>().as_deref(),
+            owner,
+        )?;
+        self.resource::<super::NetworkScriptCommands>()
+            .ok_or(NetworkIdentityError::CommandsUnavailable)?
+            .set_owner(entity, owner, generation)
+    }
+
     fn network_peer_ready(&self, peer: ConnectionId) -> bool {
         self.resource::<ReplicationBridgeSession>()
             .is_some_and(|bridge| {
@@ -78,6 +110,8 @@ pub enum NetworkIdentityError {
     NotReplicated,
     #[error("owner is not a connected client")]
     OwnerNotConnected,
+    #[error("network script commands require an active host script scope")]
+    CommandsUnavailable,
 }
 
 pub fn set_network_owner(
@@ -85,29 +119,7 @@ pub fn set_network_owner(
     entity: Entity,
     owner: Option<ConnectionId>,
 ) -> Result<(), NetworkIdentityError> {
-    let bridge = world
-        .get_resource::<ReplicationBridgeSession>()
-        .ok_or(NetworkIdentityError::NotAuthority)?;
-    if !matches!(
-        bridge.status().role,
-        ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
-    ) {
-        return Err(NetworkIdentityError::NotAuthority);
-    }
-    if !world.is_alive(entity) {
-        return Err(NetworkIdentityError::EntityDead);
-    }
-    if world
-        .get_resource::<NetworkEntityRegistry>()
-        .and_then(|registry| registry.id_for(entity))
-        .is_none()
-    {
-        return Err(NetworkIdentityError::NotReplicated);
-    }
-    if owner.is_some_and(|owner| owner.0 == 0 || !bridge.peers().contains(&owner)) {
-        return Err(NetworkIdentityError::OwnerNotConnected);
-    }
-    drop(bridge);
+    validate_world_owner_change(world, entity, owner)?;
     if let Some(owner) = owner {
         world.register_component::<NetworkOwner>("NetworkOwner");
         world.add_component(entity, NetworkOwner(owner));
@@ -115,4 +127,44 @@ pub fn set_network_owner(
         world.remove_component::<NetworkOwner>(entity);
     }
     Ok(())
+}
+
+pub(crate) fn validate_world_owner_change(
+    world: &World,
+    entity: Entity,
+    owner: Option<ConnectionId>,
+) -> Result<u64, NetworkIdentityError> {
+    validate_owner_change(
+        world.is_alive(entity),
+        world
+            .get_resource::<NetworkEntityRegistry>()
+            .is_some_and(|registry| registry.id_for(entity).is_some()),
+        world.get_resource::<ReplicationBridgeSession>().as_deref(),
+        owner,
+    )
+}
+
+fn validate_owner_change(
+    alive: bool,
+    replicated: bool,
+    bridge: Option<&ReplicationBridgeSession>,
+    owner: Option<ConnectionId>,
+) -> Result<u64, NetworkIdentityError> {
+    let bridge = bridge.ok_or(NetworkIdentityError::NotAuthority)?;
+    if !matches!(
+        bridge.status().role,
+        ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
+    ) {
+        return Err(NetworkIdentityError::NotAuthority);
+    }
+    if !alive {
+        return Err(NetworkIdentityError::EntityDead);
+    }
+    if !replicated {
+        return Err(NetworkIdentityError::NotReplicated);
+    }
+    if owner.is_some_and(|owner| owner.0 == 0 || !bridge.peers().contains(&owner)) {
+        return Err(NetworkIdentityError::OwnerNotConnected);
+    }
+    Ok(bridge.status().generation)
 }

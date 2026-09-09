@@ -1,0 +1,54 @@
+use acacia_core::{Entity, Resource};
+use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
+
+use crate::core::net::ConnectionId;
+
+use super::{set_network_owner, NetworkIdentityError, ReplicationBridgeSession};
+
+/// Host entrypoints into the existing script command queue, shared by both scripting languages.
+pub struct NetworkScriptCommands {
+    set_owner: fn(Entity, Option<ConnectionId>, u64) -> Result<(), NetworkIdentityError>,
+}
+
+impl Resource for NetworkScriptCommands {}
+
+impl Default for NetworkScriptCommands {
+    fn default() -> Self {
+        Self {
+            set_owner: enqueue_owner_change,
+        }
+    }
+}
+
+impl NetworkScriptCommands {
+    pub(crate) fn set_owner(
+        &self,
+        entity: Entity,
+        owner: Option<ConnectionId>,
+        generation: u64,
+    ) -> Result<(), NetworkIdentityError> {
+        (self.set_owner)(entity, owner, generation)
+    }
+}
+
+pub(crate) fn enqueue_owner_change(
+    entity: Entity,
+    owner: Option<ConnectionId>,
+    generation: u64,
+) -> Result<(), NetworkIdentityError> {
+    if !is_deferred() {
+        return Err(NetworkIdentityError::CommandsUnavailable);
+    }
+    push_world_command(move |world| {
+        if world
+            .get_resource::<ReplicationBridgeSession>()
+            .is_none_or(|bridge| bridge.status().generation != generation)
+        {
+            return;
+        }
+        if let Err(error) = set_network_owner(world, entity, owner) {
+            tracing::debug!(?entity, ?owner, %error, "discarded invalid deferred ownership change");
+        }
+    });
+    Ok(())
+}

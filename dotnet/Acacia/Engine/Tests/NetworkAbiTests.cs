@@ -11,6 +11,7 @@ public sealed class NetworkAbiTests
     [
         "acacia_net_entity_identity",
         "acacia_net_peer_ready",
+        "acacia_net_entity_find",
         "acacia_net_entity_set_owner",
         "acacia_net_interest_view",
         "acacia_net_interest_track",

@@ -39,6 +39,7 @@ fn rust_script_context_queries_the_live_mapping_and_owner() {
             &seams,
         );
         let identity = ctx.network_identity(entity).unwrap();
+        assert_eq!(ctx.network_entity(id), Some(entity));
         assert_eq!(identity.network_id, id);
         assert_eq!(identity.owner, Some(ConnectionId(1 << 63)));
     }

@@ -27,6 +27,7 @@ impl Plugin for EcsIrReplicationPlugin {
         ensure_resource(app, ReplicationBridgeSession::new);
         ensure_resource(app, NetworkEntityMappings::new);
         ensure_resource(app, NetworkEntityRegistry::new);
+        ensure_resource(app, super::super::NetworkScriptCommands::default);
         ensure_resource(app, EcsIrClientReplication::default);
         ensure_resource(app, EcsIrServerReplication::new);
         ensure_resource(app, ManagedScriptStore::new);

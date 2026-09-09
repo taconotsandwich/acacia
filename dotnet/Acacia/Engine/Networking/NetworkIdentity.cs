@@ -31,6 +31,13 @@ public static partial class Network
     /// <summary>True after the peer's initial replicated state and script attachments are hydrated.</summary>
     public static bool IsPeerReady(ClientId peer) => NativeMethods.acacia_net_peer_ready(peer.Raw) != 0;
 
+    public static bool TryFind(ulong networkId, out Node? node)
+    {
+        NetStatus.ThrowIfError(NativeMethods.acacia_net_entity_find(networkId, out Entity entity), "acacia_net_entity_find");
+        node = Node.TryFromEntity(entity);
+        return node is not null;
+    }
+
     public static bool TryGetIdentity(Node node, out NetworkIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(node);

@@ -79,6 +79,16 @@ skip_csharp = true
 package = "acacia-networking"
 params = [{ name = "peer", type = "u64" }]
 
+[[functions]]
+name = "acacia_net_entity_find"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out_entity", type = "*mut Entity", web_single_value = true },
+]
+
 [[types]]
 name = "FfiSessionStatus"
 kind = "struct"
