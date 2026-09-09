@@ -244,13 +244,11 @@ pub fn script_swap_events(world: &mut World) {
 pub(crate) fn flush_script_commands(world: &mut World) {
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
-    script_commands::flush_world_commands(world);
 }
 
 pub fn discard_script_commands() {
     script_commands::abort_core_commands();
     crate::domain_commands::clear_domain_commands();
-    script_commands::clear_world_commands();
 }
 
 pub(crate) fn run_script_dispatch_scope(

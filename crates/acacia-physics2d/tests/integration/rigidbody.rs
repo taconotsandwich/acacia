@@ -21,9 +21,7 @@ use acacia_physics2d::ffi::types::{
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{Collider2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-use acacia_scripting_core::script_commands::{
-    clear_world_commands, flush_world_commands, take_world_commands,
-};
+use acacia_scripting_core::script_commands::{clear_commands, flush_core_commands, take_commands};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 
 fn setup_world() -> World {
@@ -183,7 +181,7 @@ fn reset_dispatch_state() {
     clear_world_ptr();
     exit_deferred();
     end_script_overlay();
-    clear_world_commands();
+    clear_commands();
 }
 
 fn rb_2d(gravity_scale: f32) -> FfiRigidbody2D {
@@ -283,7 +281,7 @@ fn deferred_cross_script_rigidbody_sees_snapshot_2d() {
 }
 
 /// Cross-phase visibility: a deferred rigidbody write is NOT live during the
-/// dispatch scope, but after `flush_world_commands` the live component
+/// dispatch scope, but after `flush_core_commands` the live component
 /// reflects it (the next phase observes the write). The per-script overlay
 /// is also cleared once the scope ends, so no pending write survives the
 /// flush.
@@ -317,7 +315,7 @@ fn deferred_rigidbody_write_becomes_live_after_flush_2d() {
     );
 
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     assert_eq!(
         world.get_component::<Rigidbody2D>(e).unwrap().gravity_scale,
@@ -349,10 +347,7 @@ fn non_deferred_rigidbody_2d_writes_are_immediate() {
         6.0,
         "live world reflects write immediately"
     );
-    assert!(
-        take_world_commands().is_empty(),
-        "immediate path must not defer"
-    );
+    assert!(take_commands().is_empty(), "immediate path must not defer");
 
     reset_dispatch_state();
 }
@@ -404,7 +399,7 @@ fn deferred_force_and_velocity_setters_enqueue_2d() {
     );
 
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     // After flush, the two force/impulse entries plus the two torque
     // entries are in the buffer (4 total). Velocity / wake-up resolve a
@@ -594,7 +589,7 @@ fn deferred_at_point_commands_enqueue_and_flush_2d() {
     );
 
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     assert_eq!(
         world.get_resource::<ForceBuffer2D>().unwrap().len(),

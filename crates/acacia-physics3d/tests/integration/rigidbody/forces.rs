@@ -1,7 +1,7 @@
 use super::*;
 
 use acacia_scripting_core::script_commands::{
-    clear_world_commands, enter_deferred, exit_deferred, flush_world_commands,
+    clear_commands, enter_deferred, exit_deferred, flush_core_commands,
 };
 
 #[test]
@@ -318,7 +318,7 @@ fn deferred_add_force_at_point_enqueues_command() {
     world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
     set_world_ptr(&mut world as *mut World);
     exit_deferred();
-    clear_world_commands();
+    clear_commands();
 
     let entity = acacia_entity_create();
     let force = FfiVec3 {
@@ -346,7 +346,7 @@ fn deferred_add_force_at_point_enqueues_command() {
         0
     );
 
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
     assert_eq!(
         world
             .get_resource::<acacia_physics3d::ForceBuffer3D>()
@@ -364,7 +364,7 @@ fn deferred_add_impulse_at_point_enqueues_command() {
     world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
     set_world_ptr(&mut world as *mut World);
     exit_deferred();
-    clear_world_commands();
+    clear_commands();
 
     let entity = acacia_entity_create();
     let impulse = FfiVec3 {
@@ -392,7 +392,7 @@ fn deferred_add_impulse_at_point_enqueues_command() {
         0
     );
 
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
     assert_eq!(
         world
             .get_resource::<acacia_physics3d::ForceBuffer3D>()

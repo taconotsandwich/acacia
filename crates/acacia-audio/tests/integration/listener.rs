@@ -6,7 +6,7 @@ use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_world_commands,
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::StatusCode;
 
@@ -81,7 +81,7 @@ fn deferred_listener_volume_reads_through_and_flushes() {
 
     end_script_overlay();
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     assert!(
         (world.get_component::<AudioListener3D>(e).unwrap().volume - 0.75).abs() < f32::EPSILON

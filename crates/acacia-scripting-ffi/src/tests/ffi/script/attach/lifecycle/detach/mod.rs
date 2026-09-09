@@ -248,7 +248,7 @@ fn detach_inside_an_outer_deferred_scope_leaves_the_flush_to_the_scope_owner() {
     scope.commit();
 
     // The commands were deferred, not dropped.
-    script_commands::flush_world_commands(&mut world);
+    script_commands::flush_core_commands(&mut world);
     assert!(world.get_resource::<PostCleanupCommandApplied>().is_some());
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
 }

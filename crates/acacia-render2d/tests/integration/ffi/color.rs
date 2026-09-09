@@ -59,7 +59,7 @@ fn tint_and_alpha_round_trip_immediately_and_during_script_dispatch() {
     );
     end_script_overlay();
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
     assert_eq!(
         world.get_component::<SpriteRenderer>(e).unwrap().color,
         [1.0, 0.0, 0.0, 0.0]
@@ -111,7 +111,7 @@ fn invalid_color_and_missing_renderer_never_enqueue_a_write() {
         unsafe { acacia_render2d_sprite_renderer_get_color(entity, std::ptr::null_mut()) },
         StatusCode::InvalidArgument
     );
-    assert!(take_world_commands().is_empty());
+    assert!(().is_empty());
     clear_world_ptr();
     reset_dispatch_state();
 }

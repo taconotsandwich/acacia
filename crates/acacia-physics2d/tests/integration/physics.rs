@@ -26,8 +26,8 @@ use acacia_physics2d::{
 };
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred, exit_deferred,
-    flush_world_commands, take_commands,
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
+    flush_core_commands,
 };
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
@@ -52,8 +52,7 @@ fn setup_world() -> World {
 fn reset_dispatch_state() {
     exit_deferred();
     end_script_overlay();
-    let _ = take_commands();
-    clear_world_commands();
+    clear_commands();
 }
 
 fn query_2d() -> FfiPhysicsQuery2D {
@@ -287,7 +286,7 @@ fn deferred_box_collider_2d_reads_through_and_flushes() {
 
     end_script_overlay();
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     match world.get_component::<Collider2D>(e).as_deref() {
         Some(Collider2D::Box { half_extents }) => assert_eq!(half_extents.x, 3.0),
@@ -343,7 +342,7 @@ fn deferred_collider_filter_2d_reads_through_and_flushes() {
 
     end_script_overlay();
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     assert_eq!(
         world
@@ -426,7 +425,7 @@ fn deferred_joint_2d_reads_through_and_flushes() {
 
     end_script_overlay();
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     match world.get_component::<Joint2D>(e).as_deref() {
         Some(Joint2D {

@@ -72,7 +72,6 @@ pub(crate) fn abort_lifecycle_dispatch(world: &mut World) {
     abort_deferred_controls(world);
     script_commands::abort_core_commands();
     let _ = crate::domain_commands::take_domain_commands();
-    script_commands::clear_world_commands();
 }
 
 fn refresh_storage_epoch(world: &mut World) {

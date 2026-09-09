@@ -109,6 +109,8 @@ pub fn apply_core_commands(
     while let Some(cmd) = commands.pop_front() {
         match cmd {
             #[cfg(feature = "managed")]
+            CoreCommand::World(command) => (command.0)(world),
+            #[cfg(feature = "managed")]
             CoreCommand::Despawn(entity) => {
                 // Managed script teardown fires via the World despawn observer,
                 // inside `despawn`, before the entity's storage is removed.

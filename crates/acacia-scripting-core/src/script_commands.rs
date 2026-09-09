@@ -60,9 +60,11 @@ impl DeferredComponentValue {
     }
 }
 
-/// A deferred command recorded during script dispatch (core ECS operations only).
+/// A deferred mutation recorded during script dispatch.
 #[derive(Debug)]
 pub enum CoreCommand {
+    #[cfg(feature = "managed")]
+    World(WorldCommand),
     #[cfg(feature = "managed")]
     Despawn(Entity),
     DespawnRecursive(Entity),
@@ -165,11 +167,6 @@ thread_local! {
     static CORE_COMMANDS: RefCell<CoreCommandBuffer> = const { RefCell::new(CoreCommandBuffer::new()) };
 }
 
-#[cfg(feature = "managed")]
-thread_local! {
-    static WORLD_COMMANDS: RefCell<Vec<WorldCommand>> = const { RefCell::new(Vec::new()) };
-}
-
 struct CoreCommandBuffer {
     commands: Vec<CoreCommand>,
     generation: u64,
@@ -220,7 +217,14 @@ fn with_core_commands<R>(f: impl FnOnce(&RefCell<CoreCommandBuffer>) -> R) -> R 
 }
 
 #[cfg(feature = "managed")]
-pub type WorldCommand = Box<dyn FnOnce(&mut acacia_ecs::World)>;
+pub struct WorldCommand(Box<dyn FnOnce(&mut acacia_ecs::World) + Send + Sync>);
+
+#[cfg(feature = "managed")]
+impl core::fmt::Debug for WorldCommand {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter.write_str("WorldCommand")
+    }
+}
 
 /// Validate that a recursive clone can run without missing component clone glue.
 pub fn preflight_recursive_clone(world: &acacia_ecs::World, source: Entity) -> StatusCode {
@@ -447,39 +451,14 @@ pub fn take_leaked_reserved_roots() -> Vec<Entity> {
 /// [`CoreCommand`]. This is used by crates that cannot depend on
 /// `acacia-scripting-ffi`'s domain command enum.
 #[cfg(feature = "managed")]
-pub fn push_world_command(command: impl FnOnce(&mut acacia_ecs::World) + 'static) {
-    WORLD_COMMANDS.with(|c| c.borrow_mut().push(Box::new(command)));
-}
-
-/// Take all buffered domain-specific world commands, leaving the buffer empty.
-#[cfg(feature = "managed")]
-pub fn take_world_commands() -> Vec<WorldCommand> {
-    WORLD_COMMANDS.with(|c| {
-        let mut commands = c.borrow_mut();
-        let mut drained = Vec::with_capacity(commands.len());
-        drained.extend(commands.drain(..));
-        drained
-    })
-}
-
-/// Drop all buffered domain-specific world commands without applying them.
-#[cfg(feature = "managed")]
-pub fn clear_world_commands() {
-    WORLD_COMMANDS.with(|c| c.borrow_mut().clear());
+pub fn push_world_command(command: impl FnOnce(&mut acacia_ecs::World) + Send + Sync + 'static) {
+    push_command(CoreCommand::World(WorldCommand(Box::new(command))));
 }
 
 /// Flush all buffered core commands.
 pub fn flush_core_commands(world: &mut acacia_ecs::World) -> StatusCode {
     let commands = take_commands_for(world as *mut acacia_ecs::World);
     apply_core_commands(world, commands)
-}
-
-/// Flush all buffered domain-specific world commands.
-#[cfg(feature = "managed")]
-pub fn flush_world_commands(world: &mut acacia_ecs::World) {
-    for command in take_world_commands() {
-        command(world);
-    }
 }
 
 #[cfg(all(test, feature = "managed"))]

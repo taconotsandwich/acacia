@@ -152,7 +152,7 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
     );
     end_script_overlay();
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
     let renderer = world.get_component::<SpriteRenderer>(e).unwrap();
     assert_eq!(renderer.sprite.id(), second);
     assert_eq!(renderer.color, [1.0, 0.0, 0.0, 0.25]);

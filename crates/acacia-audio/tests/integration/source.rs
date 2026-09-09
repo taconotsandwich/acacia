@@ -15,7 +15,7 @@ use acacia_ecs::world::World;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_world_commands,
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiAudioSource, StatusCode};
 use glam::{Vec2, Vec3};
@@ -144,7 +144,7 @@ fn deferred_source3d_set_reads_through_and_flushes() {
 
     end_script_overlay();
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     let flushed = world.get_component::<AudioSource3D>(e).unwrap();
     assert_eq!(flushed.volume, 0.8);
@@ -193,7 +193,7 @@ fn deferred_source2d_set_reads_through_and_flushes() {
 
     end_script_overlay();
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     let flushed = world.get_component::<AudioSource2D>(e).unwrap();
     assert_eq!(flushed.volume, 0.8);

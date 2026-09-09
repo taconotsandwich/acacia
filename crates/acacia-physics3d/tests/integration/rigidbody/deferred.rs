@@ -2,15 +2,15 @@ use super::*;
 
 use acacia_physics3d::ffi::conversions::rigidbody_from_ffi;
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred, exit_deferred,
-    flush_world_commands, take_world_commands,
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
+    flush_core_commands, take_commands,
 };
 
 fn reset_dispatch_state() {
     clear_world_ptr();
     exit_deferred();
     end_script_overlay();
-    clear_world_commands();
+    clear_commands();
 }
 
 fn live_rigidbody(gravity_scale: f32) -> FfiRigidbody3D {
@@ -62,7 +62,7 @@ fn deferred_read_your_writes_gravity_scale() {
 
     end_script_overlay();
     exit_deferred();
-    clear_world_commands();
+    clear_commands();
     clear_world_ptr();
 }
 
@@ -99,7 +99,7 @@ fn deferred_rigidbody_write_merges_over_live() {
 
     end_script_overlay();
     exit_deferred();
-    clear_world_commands();
+    clear_commands();
     clear_world_ptr();
 }
 
@@ -132,12 +132,12 @@ fn deferred_cross_script_rigidbody_sees_snapshot() {
     end_script_overlay();
 
     exit_deferred();
-    clear_world_commands();
+    clear_commands();
     clear_world_ptr();
 }
 
 /// Cross-phase visibility: a deferred rigidbody write is NOT live during the
-/// dispatch scope, but after `flush_world_commands` the live component
+/// dispatch scope, but after `flush_core_commands` the live component
 /// reflects it (the next phase observes the write). The per-script overlay is
 /// also cleared once the scope ends, so no pending write survives the flush.
 #[test]
@@ -173,7 +173,7 @@ fn deferred_rigidbody_write_becomes_live_after_flush() {
     );
 
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     assert_eq!(
         world
@@ -209,10 +209,7 @@ fn non_deferred_rigidbody_writes_are_immediate() {
         live.gravity_scale, 6.0,
         "live world reflects write immediately"
     );
-    assert!(
-        take_world_commands().is_empty(),
-        "immediate path must not defer"
-    );
+    assert!(take_commands().is_empty(), "immediate path must not defer");
 
     clear_world_ptr();
 }

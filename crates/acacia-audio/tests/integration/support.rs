@@ -22,9 +22,7 @@ use acacia_ecs::world::World;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::assets::alloc_asset_handle;
-use acacia_scripting_core::script_commands::{
-    clear_world_commands, end_script_overlay, exit_deferred, take_commands,
-};
+use acacia_scripting_core::script_commands::{clear_commands, end_script_overlay, exit_deferred};
 use crossbeam_channel::Receiver;
 
 fn world_with_audio_state(config: &AudioConfig) -> (World, Receiver<AudioCommand>) {
@@ -91,8 +89,7 @@ pub fn source_world_with_queue_capacity(capacity: usize) -> (World, Receiver<Aud
 pub fn reset_dispatch_state() {
     exit_deferred();
     end_script_overlay();
-    let _ = take_commands();
-    clear_world_commands();
+    clear_commands();
 }
 
 /// Publish a tiny loaded buffer clip and return the raw handle the C ABI takes.
