@@ -2430,6 +2430,7 @@ dependencies = [
  "acacia-test",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

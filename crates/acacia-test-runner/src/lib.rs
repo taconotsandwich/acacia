@@ -1,3 +1,5 @@
+mod report;
+pub use report::{write_json, write_junit, TestRunReport};
 mod request;
 mod target;
 pub use request::TestRunRequest;

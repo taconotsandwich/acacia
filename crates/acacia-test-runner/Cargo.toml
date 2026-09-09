@@ -8,3 +8,6 @@ publish = false
 acacia-test = { path = "../acacia-test", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

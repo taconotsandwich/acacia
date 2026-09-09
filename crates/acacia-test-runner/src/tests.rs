@@ -1,4 +1,6 @@
 use crate::TestRunRequest;
+use crate::{write_json, write_junit, TestRunReport};
+use acacia_test::{FailureKind, TestFailure, TestResult, TestStatus};
 use acacia_test::{SourceLocation, TestDescriptor, TestLanguage, TestOptions};
 
 fn descriptor() -> TestDescriptor {
@@ -52,4 +54,103 @@ fn platform_and_runtime_selection_survive_serialization_without_changing_case_se
     assert_eq!(encoded["update_baselines"], true);
     assert!("ios-device".parse::<crate::TestTarget>().is_err());
     assert!("mono".parse::<crate::TestRuntime>().is_err());
+}
+#[test]
+fn reports_retain_failed_status_failure_details_and_xml_safe_text() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut failure = TestFailure::assertion("expected <ready> & \"visible\"\0");
+    failure.frame = Some(4);
+    failure.expected = Some(serde_json::json!("ready"));
+    failure.actual = Some(serde_json::json!("loading"));
+    let result = TestResult {
+        descriptor: descriptor(),
+        status: TestStatus::Failed,
+        frames: 4,
+        fixed_ticks: 2,
+        elapsed_ms: 125,
+        failures: vec![failure],
+        observations: vec![],
+        artifacts: vec![],
+        logs: vec![],
+    };
+    let mut report = TestRunReport {
+        run_id: "run".into(),
+        discovered: 3,
+        results: vec![result],
+        artifact_root: directory.path().to_owned(),
+    };
+    let json = directory.path().join("result.json");
+    write_json(&report, &json).unwrap();
+    let decoded: TestRunReport = serde_json::from_slice(&std::fs::read(json).unwrap()).unwrap();
+    assert_eq!(decoded.results[0].failures[0].kind, FailureKind::Assertion);
+    assert_eq!(decoded.results[0].failures[0].frame, Some(4));
+    assert!(!decoded.passed());
+    assert_eq!(decoded.status(), TestStatus::Failed);
+    let junit = directory.path().join("junit.xml");
+    write_junit(&report, &junit).unwrap();
+    let xml = std::fs::read_to_string(&junit).unwrap();
+    assert!(xml.contains("&lt;ready&gt; &amp; &quot;visible&quot;"));
+    assert!(!xml.contains('\0'));
+    assert!(xml.contains("time=\"0.125\""));
+    report.results[0].failures.clear();
+    write_junit(&report, &junit).unwrap();
+    assert!(std::fs::read_to_string(junit).unwrap().contains("<failure"));
+    report.results.clear();
+    assert!(!report.passed());
+    assert_eq!(report.status(), TestStatus::Failed);
+}
+
+#[test]
+fn cancellation_cannot_hide_failure_details_behind_inconsistent_worker_status() {
+    let result = TestResult {
+        descriptor: descriptor(),
+        status: TestStatus::Canceled,
+        frames: 0,
+        fixed_ticks: 0,
+        elapsed_ms: 0,
+        failures: vec![TestFailure::new(FailureKind::Teardown, "cleanup failed")],
+        observations: vec![],
+        artifacts: vec![],
+        logs: vec![],
+    };
+    let mut report = TestRunReport {
+        run_id: "run".into(),
+        discovered: 2,
+        results: vec![result.clone()],
+        artifact_root: ".".into(),
+    };
+    assert_eq!(report.status(), TestStatus::Failed);
+    report.results[0].failures.clear();
+    report.results.push(TestResult {
+        status: TestStatus::Passed,
+        ..result
+    });
+    assert_eq!(report.status(), TestStatus::Failed);
+}
+
+#[test]
+fn cancellation_preserves_failed_cases_in_the_aggregate_status() {
+    let result = TestResult {
+        descriptor: descriptor(),
+        status: TestStatus::Canceled,
+        frames: 0,
+        fixed_ticks: 0,
+        elapsed_ms: 0,
+        failures: vec![],
+        observations: vec![],
+        artifacts: vec![],
+        logs: vec![],
+    };
+    let mut report = TestRunReport {
+        run_id: "run".into(),
+        discovered: 2,
+        results: vec![result.clone()],
+        artifact_root: ".".into(),
+    };
+    assert_eq!(report.status(), TestStatus::Canceled);
+    report.results.push(TestResult {
+        status: TestStatus::Failed,
+        ..result
+    });
+    assert_eq!(report.status(), TestStatus::Failed);
 }
