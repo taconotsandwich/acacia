@@ -16,7 +16,7 @@ pub(super) struct PlaySession {
     pub(super) node_name: String,
     pub(super) entities: Vec<Entity>,
     #[cfg(feature = "editor-package-acacia-input")]
-    pub(super) pending_input: input::PendingPlayInput,
+    pub(super) pending_input: input::PendingInput,
     /// Frames advanced since `enter`, monotonic.
     pub(super) frame: u64,
     /// `Some` when C# scripts are running; tracks the last drained console id.

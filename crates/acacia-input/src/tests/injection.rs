@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn pending_play_input_preserves_click_edges_until_frame_apply() {
     let mut input = InputResource::new();
-    let mut pending = PendingPlayInput::default();
+    let mut pending = PendingInput::default();
 
     pending.queue_pointer_held([10.0, 20.0], &["LeftButton".to_string()]);
     pending.queue_pointer_held([10.0, 20.0], &[]);
@@ -47,7 +47,7 @@ fn pending_play_input_preserves_click_edges_until_frame_apply() {
 #[test]
 fn pending_play_input_holds_keyboard_without_repeating_edges() {
     let mut input = InputResource::new();
-    let mut pending = PendingPlayInput::default();
+    let mut pending = PendingInput::default();
 
     pending.queue_keyboard_held(&["W".to_string()]);
     pending.apply_to(&mut input);
@@ -71,7 +71,7 @@ fn pending_play_input_holds_keyboard_without_repeating_edges() {
 #[test]
 fn pending_play_input_splits_fast_keyboard_tap_across_frames() {
     let mut input = InputResource::new();
-    let mut pending = PendingPlayInput::default();
+    let mut pending = PendingInput::default();
 
     pending.queue_keyboard_held(&["Space".to_string()]);
     pending.queue_keyboard_held(&[]);
@@ -92,7 +92,7 @@ fn pending_play_input_splits_fast_keyboard_tap_across_frames() {
 #[test]
 fn pending_play_input_applies_text_for_one_frame() {
     let mut input = InputResource::new();
-    let mut pending = PendingPlayInput::default();
+    let mut pending = PendingInput::default();
 
     pending.queue_keyboard_text("Hero");
     pending.apply_to(&mut input);

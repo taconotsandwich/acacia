@@ -6,9 +6,7 @@ use super::session::PlaySession;
 use acacia_input::{ControlId, InputResource};
 
 #[cfg(feature = "editor-package-acacia-input")]
-mod pending;
-#[cfg(feature = "editor-package-acacia-input")]
-pub(super) use pending::PendingPlayInput;
+pub(super) use acacia_input::injection::PendingInput;
 
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn install_input_resource(app: &mut acacia_app::App) {

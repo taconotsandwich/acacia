@@ -274,7 +274,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             node_name: load.node_name,
             entities: load.all_entities,
             #[cfg(feature = "editor-package-acacia-input")]
-            pending_input: input::PendingPlayInput::default(),
+            pending_input: input::PendingInput::default(),
             frame: 0,
             scripting,
             _native_payload: native_payload,

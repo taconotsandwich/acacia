@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
-use acacia_input::{ControlId, InputResource};
+use crate::{ControlId, InputResource};
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct PendingPlayInput {
+pub struct PendingInput {
     keyboard_held: BTreeSet<String>,
     keyboard_down: BTreeSet<String>,
     keyboard_up: BTreeSet<String>,
@@ -21,8 +21,8 @@ pub(crate) struct PendingPlayInput {
     pointer_position: Option<[f32; 2]>,
 }
 
-impl PendingPlayInput {
-    pub(super) fn queue_keyboard_held(&mut self, keys: &[String]) {
+impl PendingInput {
+    pub fn queue_keyboard_held(&mut self, keys: &[String]) {
         let desired = keys.iter().cloned().collect::<BTreeSet<_>>();
         let newly_pressed: Vec<String> = desired.difference(&self.keyboard_held).cloned().collect();
         for key in newly_pressed {
@@ -41,11 +41,11 @@ impl PendingPlayInput {
         }
     }
 
-    pub(super) fn queue_keyboard_text(&mut self, text: &str) {
+    pub fn queue_keyboard_text(&mut self, text: &str) {
         self.keyboard_text.push_str(text);
     }
 
-    pub(super) fn queue_pointer_held(&mut self, position: [f32; 2], buttons: &[String]) {
+    pub fn queue_pointer_held(&mut self, position: [f32; 2], buttons: &[String]) {
         let desired = buttons.iter().cloned().collect::<BTreeSet<_>>();
         self.mouse_position = Some(position);
         self.pointer_position = Some(position);
@@ -66,7 +66,7 @@ impl PendingPlayInput {
         }
     }
 
-    pub(super) fn pending_event_count(&self) -> usize {
+    pub fn pending_event_count(&self) -> usize {
         self.keyboard_down.len()
             + self.keyboard_up.len()
             + self.keyboard_deferred_up.len()
@@ -80,7 +80,7 @@ impl PendingPlayInput {
     /// The report a window backend would have produced for this frame: where
     /// the pointer is and which buttons it holds. `None` until an agent has
     /// pointed at all, so a session that never points reports no pointer.
-    pub(super) fn pointer_report(&self) -> Option<([f32; 2], Vec<&str>)> {
+    pub fn pointer_report(&self) -> Option<([f32; 2], Vec<&str>)> {
         let position = self.pointer_position?;
         Some((
             position,
@@ -88,7 +88,7 @@ impl PendingPlayInput {
         ))
     }
 
-    pub(super) fn apply_to(&mut self, input: &mut InputResource) {
+    pub fn apply_to(&mut self, input: &mut InputResource) {
         input.raw_state.begin_frame();
 
         if let Some(position) = self.mouse_position {
@@ -128,6 +128,7 @@ impl PendingPlayInput {
             input.raw_state.mouse.up_this_frame.insert(id);
         }
 
+        #[cfg(feature = "action-maps")]
         input.resolve_current_raw_state();
         self.keyboard_down.clear();
         self.keyboard_up.clear();
@@ -155,5 +156,5 @@ fn mouse_control_id(input: &mut InputResource, button: &str) -> ControlId {
 }
 
 #[cfg(test)]
-#[path = "../../tests/full/input/pending/mod.rs"]
+#[path = "../tests/injection.rs"]
 mod tests;
