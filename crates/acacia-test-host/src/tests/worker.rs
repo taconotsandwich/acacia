@@ -134,3 +134,26 @@ fn explicit_shutdown_failure_is_reported_once() {
     ));
     assert_eq!(worker.shutdowns, 1);
 }
+
+#[test]
+fn local_workers_reject_remote_evidence_without_advancing_the_case() {
+    let input = serde_json::to_vec(&WorkerRequestEnvelope {
+        id: 5,
+        request: WorkerRequest::Evidence(acacia_test::EvidenceRequest::List),
+    })
+    .unwrap();
+    let mut worker = Worker::default();
+    let mut output = Vec::new();
+    serve(Cursor::new(input), &mut output, &mut worker).unwrap();
+    let response: WorkerResponseEnvelope = serde_json::from_slice(&output).unwrap();
+    assert_eq!(response.id, Some(5));
+    assert!(matches!(
+        response.response,
+        WorkerResponse::Evidence(Err(TestFailure {
+            kind: FailureKind::Capability,
+            ..
+        }))
+    ));
+    assert_eq!(worker.calls, 0);
+    assert_eq!(worker.shutdowns, 1);
+}

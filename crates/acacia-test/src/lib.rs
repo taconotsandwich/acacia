@@ -21,6 +21,7 @@ mod tests;
 pub use command::{TestCommand, UiTestAction};
 pub use session::{TestProgress, TestSessionRequest, TestSessionResponse};
 pub use worker::{
+    EvidenceFile, EvidenceRequest, EvidenceResponse, EVIDENCE_CHUNK_BYTES,
     ProjectTestWorker, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope,
 };
 

@@ -47,6 +47,14 @@ pub fn serve(
                 ),
                 Ok(WorkerRequestEnvelope {
                     id,
+                    request: WorkerRequest::Evidence(request),
+                }) => (
+                    Some(id),
+                    WorkerResponse::Evidence(worker.evidence(request)),
+                    false,
+                ),
+                Ok(WorkerRequestEnvelope {
+                    id,
                     request: WorkerRequest::Shutdown,
                 }) => {
                     stopped = true;

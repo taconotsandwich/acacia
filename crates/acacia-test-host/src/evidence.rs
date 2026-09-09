@@ -6,11 +6,13 @@ use std::{
 use acacia_test::TestLog;
 
 mod logs;
+mod remote;
 mod snapshots;
 mod store;
 use acacia_test::{FailureKind, Observation, TestCommand, TestFailure};
 use logs::CapturedLogs;
 pub use logs::{capture_logs, observes_logs, prepare_frame};
+pub use remote::RemoteEvidence;
 pub use store::{EvidenceStore, FileEvidenceStore, MemoryEvidenceStore};
 
 pub struct Evidence {
