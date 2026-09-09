@@ -10,6 +10,7 @@ publish = false
 crate-type = ["rlib"]
 
 [dependencies]
+acacia-app = { path = "../../../../../acacia-app" }
 acacia-script-rs = { path = "../../../../../acacia-script-rs", features = ["plugin", "replication"] }
 acacia-net = { path = "../../../../../acacia-net", default-features = false, features = ["quic", "websocket", "native-script-replication", "dimension-2d"] }
 acacia-http = { path = "../../../../../acacia-http" }
@@ -17,3 +18,4 @@ base64 = "=0.23.1"
 serde_json = "=1.0.151"
 serde = { version = "=1.0.229", features = ["derive"] }
 uuid = { version = "=1.24.0", features = ["v4"] }
+ureq = { version = "=3.4.0", default-features = false }

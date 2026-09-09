@@ -16,6 +16,8 @@ mod tickets;
 use tickets::{Tickets, AUDIENCE};
 mod messages;
 use messages::Messages;
+mod client;
+use client::ClientProbe;
 
 #[script]
 #[derive(Clone, Default)]
@@ -26,11 +28,17 @@ struct NativeServerProbe {
     ticks: u32,
     tickets: Option<Tickets>,
     messages: Option<Messages>,
+    client: Option<ClientProbe>,
 }
 
 impl Start for NativeServerProbe {
     fn start(&mut self, cx: &mut ScriptCtx) {
         if !self.start_server {
+            return;
+        }
+        if std::env::var("ACACIA_CONFORMANCE_ROLE").as_deref() == Ok("runtime-client") {
+            let session = cx.resource::<NetworkSession>().expect("networking package");
+            self.client = Some(ClientProbe::start(&session));
             return;
         }
         let mut secret = [0; 32];
@@ -99,6 +107,15 @@ impl Start for NativeServerProbe {
 
 impl Update for NativeServerProbe {
     fn update(&mut self, cx: &mut ScriptCtx) {
+        if let Some(client) = &mut self.client {
+            let session = cx.resource::<NetworkSession>().expect("networking package");
+            if client.update(&session) {
+                cx.resource::<acacia_app::AppExit>()
+                    .expect("application exit resource")
+                    .request();
+            }
+            return;
+        }
         let role = cx
             .resource::<NetworkSession>()
             .expect("networking package")

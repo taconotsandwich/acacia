@@ -5,17 +5,17 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Serialize, Deserialize, NetMessage)]
 #[net_message(namespace = "BackendConformance")]
-struct ConformancePing {
-    client_nonce: u64,
-    sequence: u32,
+pub struct ConformancePing {
+    pub client_nonce: u64,
+    pub sequence: u32,
 }
 
 #[derive(Clone, Serialize, Deserialize, NetMessage)]
 #[net_message(namespace = "BackendConformance")]
-struct ConformancePong {
-    client_nonce: u64,
-    sequence: u32,
-    authenticated: u8,
+pub struct ConformancePong {
+    pub client_nonce: u64,
+    pub sequence: u32,
+    pub authenticated: u8,
 }
 
 #[derive(Clone)]

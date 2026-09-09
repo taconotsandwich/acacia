@@ -296,7 +296,7 @@ if [[ -n "$client_image" ]]; then
         --env "ACACIA_CONFORMANCE_NETWORK_PORT=$container_network_port" \
         --env "ACACIA_CONFORMANCE_HTTP_BASE=http://127.0.0.1:$container_http_port" \
         "$client_image" 2>&1)" && [[ "$client_output" == *'ACACIA_BACKEND_CONFORMANCE_RUNTIME_CLIENT {"Succeeded":true,'* ]]; then
-        pass authenticated-client "packaged CoreCLR client received an authenticated pong"
+        pass authenticated-client "packaged runtime client received an authenticated pong"
     else
         fail authenticated-client "packaged client did not complete the authenticated protocol"
     fi

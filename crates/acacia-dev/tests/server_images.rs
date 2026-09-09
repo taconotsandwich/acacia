@@ -69,12 +69,17 @@ fn server_images() {
         .join("target/acacia-dev/server-images")
         .join(&run_id);
     fs::create_dir_all(&logs).expect("image evidence directory");
-    let mut receipts = Vec::new();
-    let mut client_image = None;
+    let mut images = ImageCleanup {
+        engine,
+        tags: Vec::new(),
+        retain: false,
+    };
+    let mut built = Vec::new();
     for variant in ["coreclr", "rust", "mixed"] {
         let project = staged.join(variant);
         stage_project(&workspace, &project, variant);
         let tag = format!("localhost/acacia-server:{run_id}-{variant}");
+        images.tags.push(tag.clone());
         run(
             &workspace,
             &logs,
@@ -88,34 +93,37 @@ fn server_images() {
             engine,
             &["image", "inspect", "--format", "{{.Id}}", &tag],
         );
-        let digest = inspected_id.strip_prefix("sha256:").unwrap_or(&inspected_id);
+        let digest = inspected_id
+            .strip_prefix("sha256:")
+            .unwrap_or(&inspected_id);
         assert!(
             digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()),
             "immutable image ID: {inspected_id}"
         );
         let image_id = format!("sha256:{digest}");
-        if variant == "coreclr" {
-            client_image = Some(image_id.clone());
+        built.push((variant, tag, image_id));
+    }
+    let mut receipts = Vec::new();
+    for (variant, tag, image_id) in &built {
+        let mut clients = Vec::new();
+        for (client_language, _, client_image) in &built[..2] {
+            let name = format!("{variant}-{client_language}-smoke");
+            run(
+                &workspace,
+                &logs,
+                &name,
+                "containers/server/image-smoke-test",
+                &[image_id.into(), (*variant).into(), client_image.into()],
+                Duration::from_secs(240),
+            );
+            clients.push(
+                json!({"language": client_language, "image_id": client_image,
+                "passed": true, "log": logs.join(format!("{name}.stdout.log"))}),
+            );
         }
-        run(
-            &workspace,
-            &logs,
-            &format!("{variant}-smoke"),
-            "containers/server/image-smoke-test",
-            &[
-                image_id.clone().into(),
-                variant.into(),
-                client_image
-                    .as_ref()
-                    .expect("CoreCLR probe image")
-                    .clone()
-                    .into(),
-            ],
-            Duration::from_secs(240),
-        );
         receipts.push(json!({"variant": variant, "tag": tag, "image_id": image_id,
             "passed": true, "build_log": logs.join(format!("{variant}-build.stdout.log")),
-            "smoke_log": logs.join(format!("{variant}-smoke.stdout.log"))}));
+            "clients": clients}));
         fs::write(
             logs.join("receipt.json"),
             serde_json::to_vec_pretty(&json!({
@@ -130,6 +138,33 @@ fn server_images() {
         "server image evidence: {}",
         logs.join("receipt.json").display()
     );
+    images.retain = true;
+}
+
+struct ImageCleanup<'a> {
+    engine: &'a str,
+    tags: Vec<String>,
+    retain: bool,
+}
+
+impl Drop for ImageCleanup<'_> {
+    fn drop(&mut self) {
+        if !self.retain {
+            for tag in &self.tags {
+                match Command::new(self.engine)
+                    .args(["image", "rm", tag])
+                    .output()
+                {
+                    Ok(result) if result.status.success() => {}
+                    Ok(result) => eprintln!(
+                        "could not clean test image {tag}: {}",
+                        String::from_utf8_lossy(&result.stderr)
+                    ),
+                    Err(error) => eprintln!("could not clean test image {tag}: {error}"),
+                }
+            }
+        }
+    }
 }
 
 fn run(
@@ -225,7 +260,12 @@ fn stage_project(workspace: &Path, project: &Path, variant: &str) {
         );
         let cargo_path = project.join("native-scripts/Cargo.toml");
         let mut cargo = read_toml(&cargo_path);
-        for dependency in ["acacia-script-rs", "acacia-net", "acacia-http"] {
+        for dependency in [
+            "acacia-app",
+            "acacia-script-rs",
+            "acacia-net",
+            "acacia-http",
+        ] {
             cargo["dependencies"][dependency]["path"] = Value::String(
                 workspace
                     .join("crates")
