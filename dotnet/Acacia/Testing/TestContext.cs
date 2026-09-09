@@ -29,6 +29,7 @@ public sealed class TestContext
         Input = new TestInput(Enqueue, () => Frame, runtimeClock ?? ScriptBridge.ReadRuntimeClock, Wait, RequireOwningThread);
         Logs = new TestLogs(Enqueue);
         Artifacts = new TestArtifacts(Enqueue);
+        Snapshots = new TestSnapshots(Enqueue);
     }
 
     public TestFixture Fixture { get; }
@@ -36,6 +37,7 @@ public sealed class TestContext
     public TestInput Input { get; }
     public TestLogs Logs { get; }
     public TestArtifacts Artifacts { get; }
+    public TestSnapshots Snapshots { get; }
     public CancellationToken CancellationToken => _tearingDown ? default : _cancellationToken;
     public ulong Frame => _clock().Frame;
     public ulong FixedTick => _clock().FixedTick;

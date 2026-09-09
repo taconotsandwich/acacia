@@ -42,7 +42,7 @@ public sealed class CommandTests
     public void CustomValuesUseAnExplicitGeneratedSerializationContract()
     {
         TestContext context = TestExecutionTests.Context();
-        context.Observe("state", new SelectedState("Counter", 2), CommandJsonContext.Default.SelectedState);
+        context.Observe("state", new CommandState("Counter", 2), CommandJsonContext.Default.CommandState);
         JsonElement value = Assert.Single(context.DrainCommands()).GetProperty("value");
         Assert.Equal("Counter", value.GetProperty("Name").GetString());
         Assert.Equal(2, value.GetProperty("Count").GetInt32());
@@ -78,7 +78,7 @@ public sealed class CommandTests
     }
 }
 
-public sealed record SelectedState(string Name, int Count);
+public sealed record CommandState(string Name, int Count);
 
-[JsonSerializable(typeof(SelectedState))]
+[JsonSerializable(typeof(CommandState))]
 internal partial class CommandJsonContext : JsonSerializerContext;
