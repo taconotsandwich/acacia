@@ -148,7 +148,13 @@ async fn build_web_app(
         acacia_engine_identity::report_runtime(&config.engine_identity);
         apply_project_name(app, &config);
         #[cfg(feature = "acacia-persistence")]
-        configure_persistence(app, &config).map_err(RuntimeError::Web)?;
+        configure_persistence(
+            app,
+            &config,
+            #[cfg(feature = "project-tests")]
+            None,
+        )
+        .map_err(RuntimeError::Web)?;
         mount_asset_data_web(app, catalog, provider);
         let settings_report =
             acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
@@ -158,7 +164,7 @@ async fn build_web_app(
                 settings_report.summary()
             )));
         }
-        configure_fixed_timestep(app, &config).map_err(RuntimeError::Web)?;
+        configure_fixed_timestep(app, &config.engine_packages).map_err(RuntimeError::Web)?;
 
         #[cfg(feature = "scripting")]
         {

@@ -24,6 +24,8 @@
     feature = "dimension-3d"
 ))]
 mod audio;
+#[cfg(all(feature = "project-tests", not(feature = "native-plugin-embedded")))]
+mod boot_hook;
 mod data;
 #[cfg(feature = "acacia-physics3d")]
 mod events;
