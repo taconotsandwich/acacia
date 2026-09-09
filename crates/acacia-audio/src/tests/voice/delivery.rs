@@ -1,0 +1,74 @@
+use crate::voice::monitor::delivery::DeliveryQueue;
+use crate::*;
+use std::sync::Arc;
+
+#[test]
+fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consumption() {
+    let config = AudioConfig {
+        physical_voices: 1,
+        ..Default::default()
+    };
+    let mut mixer = MixerEngine::new_from_config(&config);
+    let delivery = DeliveryQueue::default();
+    mixer.defer_publications(delivery.clone());
+    let monitor = VoiceMonitor::new(&[0.0, 4.0 / 48_000.0], 48_000, 0.0, 0.0);
+    mixer
+        .apply_command(AudioCommand::PlayVoice {
+            voice_id: VoiceId(1),
+            source: VoiceSource::Buffer,
+            clip_data: Arc::from([1.0; 8]),
+            clip_sample_rate: 48_000,
+            clip_channels: 1,
+            start: VoiceStart {
+                monitor: Some(monitor.clone()),
+                start_at: Some(4),
+                ..Default::default()
+            },
+        })
+        .unwrap();
+    mixer.render(&mut [0.0; 32], 16, 2, 48_000);
+    mixer.advance_clock(16);
+    mixer.drain_reclaims();
+    assert_eq!(monitor.read().state, PlaybackState::Pending);
+    assert_eq!(monitor.position_seconds(), 0.0);
+    assert!(monitor.poll_marker().is_none());
+    delivery.deliver_through(3);
+    assert_eq!(monitor.read().state, PlaybackState::Scheduled);
+    delivery.deliver_through(4);
+    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    delivery.deliver_through(11);
+    assert!(!monitor.read().state.is_terminal());
+    delivery.deliver_through(12);
+    assert_eq!(
+        monitor.read(),
+        VoiceStatus {
+            state: PlaybackState::Finished,
+            dsp_sample: 12
+        }
+    );
+    assert_eq!(monitor.position_seconds(), 8.0 / 48_000.0);
+    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 4);
+    assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 8);
+    assert!(monitor.poll_marker().is_none());
+}
+
+#[test]
+fn retirement_stops_queued_voices_and_discards_unheard_markers() {
+    let mut monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0);
+    let public = monitor.clone();
+    let delivery = DeliveryQueue::default();
+    monitor.route_delivery(delivery.clone());
+    monitor.update(PlaybackState::Playing, 128);
+    monitor.update(PlaybackState::Finished, 256);
+    delivery.retire(32);
+    assert_eq!(
+        public.read(),
+        VoiceStatus {
+            state: PlaybackState::Stopped,
+            dsp_sample: 32
+        }
+    );
+    delivery.deliver_through(512);
+    assert!(public.poll_marker().is_none());
+    assert_eq!(public.read().state, PlaybackState::Stopped);
+}

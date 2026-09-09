@@ -3,6 +3,7 @@ use std::sync::{
     Arc,
 };
 
+pub(crate) mod delivery;
 mod timeline;
 pub(crate) use timeline::MarkerWriter;
 use timeline::PlaybackTimeline;
@@ -39,7 +40,7 @@ pub struct VoiceStatus {
 }
 
 #[derive(Clone)]
-pub struct VoiceMonitor(Arc<MonitorData>);
+pub struct VoiceMonitor(Arc<MonitorData>, Option<Arc<delivery::DeliveryRoute>>);
 
 struct MonitorData {
     status: AtomicU64,
@@ -66,10 +67,13 @@ impl PartialEq for VoiceMonitor {
 
 impl VoiceMonitor {
     pub(crate) fn new(markers: &[f32], rate: u32, start: f64, offset: f64) -> Self {
-        Self(Arc::new(MonitorData {
-            status: AtomicU64::new(0),
-            timeline: PlaybackTimeline::new(markers, rate, start, offset),
-        }))
+        Self(
+            Arc::new(MonitorData {
+                status: AtomicU64::new(0),
+                timeline: PlaybackTimeline::new(markers, rate, start, offset),
+            }),
+            None,
+        )
     }
 
     pub fn position_seconds(&self) -> f64 {
@@ -89,6 +93,9 @@ impl VoiceMonitor {
     }
 
     pub(crate) fn take_marker_writer(&self) -> Option<MarkerWriter> {
+        if self.1.is_some() {
+            return None;
+        }
         self.0.timeline.take_marker_writer()
     }
 
@@ -97,6 +104,10 @@ impl VoiceMonitor {
         progress: RenderProgress,
         writer: Option<&mut MarkerWriter>,
     ) {
+        if self.1.is_some() {
+            self.defer_progress(progress);
+            return;
+        }
         self.0.timeline.record(progress, writer);
     }
 
@@ -120,6 +131,9 @@ impl VoiceMonitor {
     }
 
     pub(crate) fn update(&self, state: PlaybackState, sample: u64) {
+        if self.defer_status(state, sample) {
+            return;
+        }
         let next = (sample.min(u64::MAX >> 4) << 4) | state as u64;
         let mut current = self.0.status.load(Ordering::Acquire);
         loop {

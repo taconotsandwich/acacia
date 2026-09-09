@@ -73,6 +73,13 @@ impl Default for VoiceStart {
 }
 
 impl AudioCommand {
+    pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
+        if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self {
+            if let Some(monitor) = &mut start.monitor {
+                monitor.route_delivery(queue);
+            }
+        }
+    }
     pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
         if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self {
             if let Some(monitor) = &start.monitor {

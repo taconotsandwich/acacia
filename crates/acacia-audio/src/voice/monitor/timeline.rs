@@ -11,6 +11,7 @@ pub struct VoiceMarker {
     pub dsp_sample: u64,
 }
 
+#[derive(Clone)]
 pub(crate) struct RenderProgress {
     pub start: f64,
     pub end: f64,

@@ -9,9 +9,12 @@ const MIN_PITCH: f32 = 1.0 / 16.0;
 
 impl MixerEngine {
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
-    pub fn apply_command(&mut self, command: AudioCommand) -> Result<(), AudioCommand> {
+    pub fn apply_command(&mut self, mut command: AudioCommand) -> Result<(), AudioCommand> {
         if !self.can_accept_command() {
             return Err(command);
+        }
+        if let Some(queue) = &self.delivery {
+            command.route_delivery(queue.clone());
         }
         if self.command_exceeds_render_limits(&command) {
             self.diagnostics.reject_voice();
