@@ -3,24 +3,63 @@ use acacia_editor_play::{PlayError, PlayInputState};
 use super::session::PlaySession;
 
 #[cfg(feature = "editor-package-acacia-input")]
-use acacia_input::{injection::controls, ControlId, InputResource};
+use acacia_input::{ControlId, InputResource};
 
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) use acacia_input::injection::PendingInput;
+#[cfg(feature = "editor-package-acacia-input")]
+use acacia_input::injection::{controls, InputQueue};
 
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn install_input_resource(app: &mut acacia_app::App) {
-    app.world.insert_resource(InputResource::new());
-    app.register_settings::<acacia_input::InputSettings>();
+    if app.world.get_resource::<InputQueue>().is_some() {
+        return;
+    }
+    let queue = if let Some(input) = app.world.get_resource_mut::<InputResource>() {
+        InputQueue::install(input)
+    } else {
+        let mut input = InputResource::new();
+        let queue = InputQueue::install(&mut input);
+        app.world.insert_resource(input);
+        queue
+    };
+    app.world.insert_resource(queue);
+    if app
+        .world
+        .get_resource::<acacia_input::InputSettings>()
+        .is_none()
+    {
+        app.register_settings::<acacia_input::InputSettings>();
+    }
 }
 
 #[cfg(feature = "editor-package-acacia-input")]
-pub(super) fn apply_pending_input(session: &mut PlaySession) {
+pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayError> {
+    let queue = session
+        .app
+        .world
+        .get_resource::<InputQueue>()
+        .map(|queue| queue.clone());
+    let delta = session
+        .app
+        .world
+        .get_resource::<acacia_app::Time>()
+        .map(|time| time.delta_secs());
+    if let Some(input) = session.app.world.get_resource_mut::<InputResource>() {
+        let queue =
+            queue.ok_or_else(|| PlayError::backend("play input provider is not installed"))?;
+        if let Some(delta) = delta.filter(|delta| delta.is_finite() && *delta > 0.0) {
+            input.tick_rate = f64::from(delta);
+        }
+        session
+            .pending_input
+            .apply_to(input, &queue)
+            .map_err(|error| PlayError::backend(format!("play input frame failed: {error}")))?;
+    }
     #[cfg(feature = "editor-package-acacia-window")]
     report_pointer_to_window(session);
-    if let Some(input) = session.app.world.get_resource_mut::<InputResource>() {
-        session.pending_input.apply_to(input);
-    }
+    session.pending_input.finish_frame();
+    Ok(())
 }
 
 /// Report the agent's pointer the way a window backend reports a real one.
@@ -48,7 +87,9 @@ fn report_pointer_to_window(session: &mut PlaySession) {
 }
 
 #[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn apply_pending_input(_session: &mut PlaySession) {}
+pub(super) fn apply_pending_input(_session: &mut PlaySession) -> Result<(), PlayError> {
+    Ok(())
+}
 
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayError> {

@@ -303,7 +303,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 viewport_height,
                 resized,
             );
-            input::apply_pending_input(session);
+            input::apply_pending_input(session)?;
             // Stamp the frame number so captured logs carry it, then tick.
             if session.scripting.is_some() {
                 set_current_frame(session.frame + 1);
