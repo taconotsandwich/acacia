@@ -4,6 +4,13 @@ use serde_json::Value;
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum TestCommand {
+    CaptureFrame {
+        name: String,
+        #[serde(default)]
+        compare: Option<crate::ImageTolerance>,
+        #[serde(default)]
+        source: Option<crate::SourceLocation>,
+    },
     Ui {
         canvas: String,
         element: String,

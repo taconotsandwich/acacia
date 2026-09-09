@@ -38,3 +38,6 @@ pub use acacia_test_derive::{acacia_test, after_each, before_each};
 
 mod snapshot;
 pub use snapshot::{compare_snapshot, SnapshotDifference, SnapshotTolerance};
+
+mod image;
+pub use image::ImageTolerance;

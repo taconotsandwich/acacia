@@ -2418,6 +2418,7 @@ dependencies = [
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-window",
+ "image",
  "serde",
  "serde_json",
  "sha2",

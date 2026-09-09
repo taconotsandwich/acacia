@@ -7,6 +7,7 @@ mod events;
 mod execution;
 mod failures;
 mod fixtures;
+mod images;
 mod input;
 mod recordings;
 mod waits;

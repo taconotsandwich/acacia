@@ -5,6 +5,7 @@ use std::{
 
 use acacia_test::TestLog;
 
+mod images;
 mod logs;
 mod remote;
 mod snapshots;

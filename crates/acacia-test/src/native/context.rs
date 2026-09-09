@@ -160,6 +160,27 @@ impl TestContext {
         });
     }
 
+    #[track_caller]
+    pub fn capture_frame(
+        &mut self,
+        name: impl Into<String>,
+        compare: Option<crate::ImageTolerance>,
+    ) -> Result<(), TestFailure> {
+        if let Some(tolerance) = compare {
+            tolerance.validate().map_err(TestFailure::assertion)?;
+        }
+        let caller = std::panic::Location::caller();
+        self.commands.push(TestCommand::CaptureFrame {
+            name: name.into(),
+            compare,
+            source: Some(crate::SourceLocation {
+                file: caller.file().into(),
+                line: caller.line(),
+            }),
+        });
+        Ok(())
+    }
+
     pub fn attach_file(&mut self, name: impl Into<String>, path: impl Into<String>) {
         self.commands.push(TestCommand::AttachFile {
             name: name.into(),
