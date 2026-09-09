@@ -101,7 +101,7 @@ pub fn drain_commands() -> Vec<TestCommand> {
         active
             .borrow_mut()
             .as_mut()
-            .map(|test| std::mem::take(&mut test.context.commands))
+            .map(|test| test.context.drain_commands())
             .unwrap_or_default()
     })
 }

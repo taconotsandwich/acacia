@@ -85,6 +85,8 @@ impl Evidence {
                 self.artifacts
                     .push(destination.to_string_lossy().into_owned());
             }
+            TestCommand::ReleaseAll => {}
+            _ => return Err("runtime command cannot execute after the host has stopped".into()),
         }
         Ok(())
     }

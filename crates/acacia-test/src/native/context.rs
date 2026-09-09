@@ -1,8 +1,9 @@
+use super::TestInput;
 use super::TestPhase;
 use crate::{FailureKind, TestCommand, TestFailure};
 use acacia_script_rs::NodeRef;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 #[derive(Default)]
 pub struct Fixture {
@@ -19,20 +20,28 @@ impl Fixture {
     }
 }
 
-#[derive(Default)]
 pub struct TestContext {
+    pub input: TestInput,
     pub fixture: Fixture,
     pub(crate) phase: TestPhase,
     pub(crate) frame: u64,
     pub(crate) fixed_tick: u64,
-    pub(crate) commands: Vec<TestCommand>,
+    commands: CommandQueue,
 }
 
 impl TestContext {
+    pub(crate) fn drain_commands(&mut self) -> Vec<TestCommand> {
+        std::mem::take(&mut *self.commands.0.borrow_mut())
+    }
     pub(crate) fn new(aliases: BTreeMap<String, NodeRef>) -> Self {
+        let commands = CommandQueue::default();
         Self {
             fixture: Fixture { aliases },
-            ..Self::default()
+            input: TestInput::new(commands.clone()),
+            frame: 0,
+            fixed_tick: 0,
+            phase: TestPhase::Update,
+            commands,
         }
     }
     pub fn phase(&self) -> TestPhase {
@@ -81,5 +90,19 @@ impl TestContext {
             name: name.into(),
             path: path.into(),
         });
+    }
+}
+
+impl Default for TestContext {
+    fn default() -> Self {
+        Self::new(BTreeMap::new())
+    }
+}
+
+#[derive(Clone, Default)]
+pub(super) struct CommandQueue(Rc<RefCell<Vec<TestCommand>>>);
+impl CommandQueue {
+    pub(super) fn push(&self, command: TestCommand) {
+        self.0.borrow_mut().push(command);
     }
 }

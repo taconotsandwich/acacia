@@ -5,6 +5,7 @@ mod attributes;
 mod execution;
 mod failures;
 mod fixtures;
+mod input;
 mod waits;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -63,7 +64,7 @@ fn authored_observations_and_attachments_retain_their_values_until_drained() {
     let mut context = TestContext::default();
     context.observe("position", [1, 2]).unwrap();
     context.attach_text("note.txt", "ready");
-    let commands = std::mem::take(&mut context.commands);
+    let commands = context.drain_commands();
     assert_eq!(
         commands[0],
         crate::TestCommand::Observe {
@@ -78,5 +79,5 @@ fn authored_observations_and_attachments_retain_their_values_until_drained() {
             text: "ready".into(),
         }
     );
-    assert!(context.commands.is_empty());
+    assert!(context.drain_commands().is_empty());
 }

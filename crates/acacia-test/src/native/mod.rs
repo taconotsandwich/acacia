@@ -2,6 +2,7 @@ mod context;
 mod driver;
 mod expect;
 mod faults;
+mod input;
 mod metadata;
 use crate::{FailureKind, SourceLocation, TestDescriptor, TestFailure, TestLanguage, TestOptions};
 use acacia_script_rs::ScriptCtx;
@@ -13,6 +14,7 @@ pub use expect::Expect;
 pub use faults::{
     clear_gameplay_fault_observer, drain_gameplay_faults, install_gameplay_fault_observer,
 };
+pub use input::TestInput;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 

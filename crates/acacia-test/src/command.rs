@@ -4,8 +4,55 @@ use serde_json::Value;
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum TestCommand {
-    ExpectLog { message: String, count: u32 },
-    Observe { name: String, value: Value },
-    AttachText { name: String, text: String },
-    AttachFile { name: String, path: String },
+    Press {
+        key: String,
+    },
+    Release {
+        key: String,
+    },
+    TypeText {
+        text: String,
+    },
+    MovePointer {
+        x: f32,
+        y: f32,
+    },
+    PressMouse {
+        button: String,
+    },
+    ReleaseMouse {
+        button: String,
+    },
+    Scroll {
+        x: f32,
+        y: f32,
+    },
+    SetGamepadButton {
+        device: u32,
+        button: u32,
+        pressed: bool,
+    },
+    SetGamepadAxis {
+        device: u32,
+        axis: u32,
+        value: f32,
+    },
+    ReleaseAll,
+
+    ExpectLog {
+        message: String,
+        count: u32,
+    },
+    Observe {
+        name: String,
+        value: Value,
+    },
+    AttachText {
+        name: String,
+        text: String,
+    },
+    AttachFile {
+        name: String,
+        path: String,
+    },
 }
