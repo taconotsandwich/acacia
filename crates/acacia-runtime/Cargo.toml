@@ -470,6 +470,7 @@ acacia-animation2d = [
 ]
 
 [dependencies]
+acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
 acacia-api-desc = { path = "../acacia-api-desc" }

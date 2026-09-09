@@ -200,6 +200,8 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
 
     remove_runtime_build_receipt(&ctx.build_dir)?;
     let mut command = std::process::Command::new("cargo");
+    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
+        .map_err(CliError::Other)?;
     command
         .arg("build")
         .arg("--locked")
@@ -266,7 +268,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
     }
     let cargo_features = (!spec.features.is_empty()).then(|| spec.features.join(","));
     write_runtime_build_receipt(
-        &ctx.build_dir,
+        ctx,
         "acacia-runtime-host",
         "build",
         cargo_features.as_deref(),

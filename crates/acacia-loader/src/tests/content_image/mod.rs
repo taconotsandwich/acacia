@@ -14,6 +14,7 @@ fn encoded_image() -> Vec<u8> {
 
 fn manifest() -> RuntimeManifest {
     RuntimeManifest {
+        engine_identity: acacia_engine_identity::compiled(),
         project_name: "Content Image Test".to_string(),
         startup_world: Some("worlds/main.acacia".to_string()),
         startup_node_bin: Some("nodes/main.bin".to_string()),

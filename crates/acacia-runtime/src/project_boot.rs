@@ -61,6 +61,7 @@ fn load_project_from_data_dir(
 }
 
 pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: RuntimeConfig) {
+    acacia_engine_identity::report_runtime(&config.engine_identity);
     if let Err(error) = validate_native_plugin_product(&config) {
         StartupFailure::record(app, error);
         return;
@@ -249,6 +250,7 @@ pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
         GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
     };
     acacia_loader::binary_manifest::encode(&RuntimeManifest {
+        engine_identity: acacia_engine_identity::compiled(),
         project_name: String::new(),
         startup_world: None,
         startup_node_bin: None,

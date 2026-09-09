@@ -53,6 +53,7 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
     }
 
     let manifest = RuntimeManifest {
+        engine_identity: ctx.engine_identity.clone(),
         project_name: ctx.manifest.project.name.clone(),
         startup_world,
         startup_node_bin,

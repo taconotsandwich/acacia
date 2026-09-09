@@ -2,6 +2,7 @@ use super::*;
 
 fn full_manifest() -> RuntimeManifest {
     RuntimeManifest {
+        engine_identity: acacia_engine_identity::compiled(),
         project_name: "Demo Project".to_string(),
         startup_world: Some("worlds/main.acacia".to_string()),
         startup_node_bin: Some("worlds/main.bin".to_string()),
@@ -26,6 +27,7 @@ fn full_manifest() -> RuntimeManifest {
 
 fn minimal_manifest() -> RuntimeManifest {
     RuntimeManifest {
+        engine_identity: acacia_engine_identity::compiled(),
         project_name: String::new(),
         startup_world: None,
         startup_node_bin: None,
@@ -59,6 +61,48 @@ fn minimal_round_trip() {
     let bytes = encode(&manifest);
     let decoded = from_bytes(&bytes).expect("from_bytes failed");
     assert_eq!(decoded, manifest);
+}
+
+#[test]
+fn engine_identity_round_trips_clean_and_dirty_builds() {
+    for dirty in [false, true] {
+        let mut manifest = minimal_manifest();
+        manifest.engine_identity = EngineBuildIdentity::new(
+            "0.7.0".into(),
+            "1234567890abcdef1234567890abcdef12345678".into(),
+            dirty,
+        )
+        .unwrap();
+        assert_eq!(
+            from_bytes(&encode(&manifest)).unwrap().engine_identity,
+            manifest.engine_identity
+        );
+    }
+}
+
+#[test]
+fn rejects_invalid_engine_identity_and_unstamped_manifest_format() {
+    let original = encode(&minimal_manifest());
+    let mut invalid_commit = original.clone();
+    let last_commit_byte = invalid_commit.len() - 3;
+    invalid_commit[last_commit_byte] = b'!';
+    assert!(from_bytes(&invalid_commit)
+        .unwrap_err()
+        .to_string()
+        .contains("engine commit"));
+    let mut invalid_dirty = original.clone();
+    let dirty_byte = invalid_dirty.len() - 2;
+    invalid_dirty[dirty_byte] = 2;
+    assert!(from_bytes(&invalid_dirty)
+        .unwrap_err()
+        .to_string()
+        .contains("engine dirty tag"));
+    let mut old_format = original;
+    old_format[4..8].copy_from_slice(&3u32.to_le_bytes());
+    assert!(from_bytes(&old_format)
+        .unwrap_err()
+        .to_string()
+        .contains("unsupported version"));
 }
 
 #[test]

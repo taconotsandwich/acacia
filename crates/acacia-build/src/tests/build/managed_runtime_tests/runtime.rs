@@ -76,19 +76,25 @@ fn step4_compile_runtime_uses_rustc_only_for_ios() {
 #[test]
 fn runtime_build_receipt_records_exact_locked_cargo_input() {
     let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        "[project]\nname = \"receipt\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    ).unwrap();
+    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
     write_runtime_build_receipt(
-        dir.path(),
+        &ctx,
         "acacia-runtime",
         "build",
         Some("acacia-core,acacia-networking,server"),
     )
         .unwrap();
 
-    let encoded = std::fs::read_to_string(dir.path().join(RUNTIME_BUILD_RECEIPT)).unwrap();
+    let encoded = std::fs::read_to_string(ctx.build_dir.join(RUNTIME_BUILD_RECEIPT)).unwrap();
     let receipt: RuntimeBuildReceipt = toml::from_str(&encoded).unwrap();
     assert_eq!(
         receipt,
         RuntimeBuildReceipt {
+            engine_identity: ctx.engine_identity.clone(),
             version: RUNTIME_BUILD_RECEIPT_VERSION,
             package: "acacia-runtime".to_string(),
             subcommand: "build".to_string(),
@@ -98,8 +104,8 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
         }
     );
 
-    remove_runtime_build_receipt(dir.path()).unwrap();
-    assert!(!dir.path().join(RUNTIME_BUILD_RECEIPT).exists());
+    remove_runtime_build_receipt(&ctx.build_dir).unwrap();
+    assert!(!ctx.build_dir.join(RUNTIME_BUILD_RECEIPT).exists());
 }
 
 #[test]

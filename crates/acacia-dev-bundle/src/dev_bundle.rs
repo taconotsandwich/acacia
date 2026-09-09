@@ -215,6 +215,8 @@ fn build_bundle_with_options(
         }
     }
 
+    let engine_identity = acacia_engine_identity::capture::from_source(&root)?;
+    println!("engine: {engine_identity}");
     build_dotnet(&root, dotnet_config, &plan.managed_defines, &plan.artifacts)?;
     build_bundle_bins(
         &root,
@@ -222,7 +224,9 @@ fn build_bundle_with_options(
         &plan.cargo_features,
         &plan.import_features,
         &plan.artifacts,
+        &engine_identity,
     )?;
+    acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
 
     let profile_dir = cargo_target_dir(&root).join(profile);
     let cli_bin = profile_dir.join(binary_name("acacia"));
@@ -232,6 +236,7 @@ fn build_bundle_with_options(
         let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
         let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
         let stage = AcaciaBundleStage {
+            identity: &engine_identity,
             root: &root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -278,6 +283,7 @@ fn build_bundle_with_options(
             &import_worker_bin,
             dotnet_config,
             &plan.artifacts,
+            &engine_identity,
         )?;
         if target == TargetPlatform::MacOs {
             // Same stable-identity signing for the headless macOS CLI bundle so

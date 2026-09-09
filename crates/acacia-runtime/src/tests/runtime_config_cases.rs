@@ -51,6 +51,7 @@ fn persistence_protection_rejects_noncanonical_tokens() {
 #[cfg(not(target_arch = "wasm32"))]
 fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
     acacia_loader::RuntimeManifest {
+        engine_identity: acacia_engine_identity::compiled(),
         project_name: String::new(),
         startup_world: None,
         startup_node_bin: None,
@@ -75,6 +76,8 @@ fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
 fn runtime_config_load_maps_binary_manifest_fields() {
     let data_dir = tempfile::tempdir().expect("temporary data directory");
     let mut manifest = minimal_binary_manifest();
+    manifest.engine_identity =
+        EngineBuildIdentity::new("0.7.0".into(), "b".repeat(40), true).unwrap();
     manifest.project_name = "Mapped".to_string();
     manifest.engine_packages = vec!["acacia-core".to_string()];
     manifest.graphics.device_preference = acacia_loader::GraphicsPreference::Efficiency;
@@ -88,6 +91,7 @@ fn runtime_config_load_maps_binary_manifest_fields() {
     .expect("write runtime metadata");
 
     let config = RuntimeConfig::load(data_dir.path()).expect("manifest should load");
+    assert_eq!(config.engine_identity, manifest.engine_identity);
     assert_eq!(config.project_name, "Mapped");
     assert_eq!(
         config.graphics.device_preference,

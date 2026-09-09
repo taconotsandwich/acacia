@@ -11,6 +11,35 @@ fn decode_runtime_manifest(ctx: &BuildContext) -> RuntimeManifest {
 }
 
 #[test]
+fn game_outputs_preserve_engine_identity() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        "[project]\nname = \"identity\"\n[engine]\nversion = \"99.0.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+    write_runtime_build_receipt(&ctx, "acacia-runtime", "build", None).unwrap();
+    let manifest = decode_runtime_manifest(&ctx);
+    let receipt: RuntimeBuildReceipt = toml::from_str(
+        &std::fs::read_to_string(ctx.build_dir.join(RUNTIME_BUILD_RECEIPT)).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(manifest.engine_identity, ctx.engine_identity);
+    assert_eq!(receipt.engine_identity, manifest.engine_identity);
+    assert_ne!(manifest.engine_identity.version(), "99.0.0");
+    let image =
+        acacia_loader::ContentImageBuilder::new(acacia_loader::binary_manifest::encode(&manifest));
+    let encoded = image.encode().unwrap();
+    let decoded = acacia_loader::ContentImage::from_bytes(&encoded).unwrap();
+    assert_eq!(
+        decoded.runtime_manifest().unwrap().engine_identity,
+        ctx.engine_identity
+    );
+}
+
+#[test]
 fn runtime_manifest_points_to_packed_startup_node() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();

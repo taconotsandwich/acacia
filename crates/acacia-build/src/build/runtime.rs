@@ -26,10 +26,12 @@ use super::{
 };
 
 pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
-pub(super) const RUNTIME_BUILD_RECEIPT_VERSION: u32 = 1;
+pub(super) const RUNTIME_BUILD_RECEIPT_VERSION: u32 = 2;
 
 #[derive(Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct RuntimeBuildReceipt {
+    pub(super) engine_identity: acacia_engine_identity::EngineBuildIdentity,
     pub(super) version: u32,
     pub(super) package: String,
     pub(super) subcommand: String,
@@ -104,6 +106,8 @@ pub(super) fn step_compile_runtime(
     let cargo_package = runtime_cargo_package(ctx.target)?;
     let cargo_subcommand = runtime_cargo_subcommand(ctx.target)?;
     let mut command = std::process::Command::new("cargo");
+    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
+        .map_err(CliError::Other)?;
     command
         .arg(cargo_subcommand)
         .arg("--locked")
@@ -204,7 +208,7 @@ pub(super) fn step_compile_runtime(
         cargo_artifact_dir
     };
     write_runtime_build_receipt(
-        &ctx.build_dir,
+        ctx,
         cargo_package,
         cargo_subcommand,
         cargo_features.as_deref(),
@@ -224,12 +228,16 @@ pub(super) fn remove_runtime_build_receipt(build_dir: &Path) -> Result<(), CliEr
 }
 
 pub(super) fn write_runtime_build_receipt(
-    build_dir: &Path,
+    ctx: &BuildContext,
     package: &str,
     subcommand: &str,
     cargo_features: Option<&str>,
 ) -> Result<(), CliError> {
+    acacia_engine_identity::capture::require_unchanged(&workspace_root(), &ctx.engine_identity)
+        .map_err(CliError::Other)?;
+    let build_dir = &ctx.build_dir;
     let receipt = RuntimeBuildReceipt {
+        engine_identity: ctx.engine_identity.clone(),
         version: RUNTIME_BUILD_RECEIPT_VERSION,
         package: package.to_string(),
         subcommand: subcommand.to_string(),

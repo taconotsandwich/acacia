@@ -341,6 +341,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-engine-identity",
  "acacia-loader",
  "acacia-node",
  "acacia-script-rs",
@@ -375,6 +376,7 @@ dependencies = [
  "acacia-bindgen",
  "acacia-cloth",
  "acacia-core",
+ "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-graph-view-ui",
@@ -427,6 +429,7 @@ dependencies = [
  "acacia-asset",
  "acacia-build",
  "acacia-editor-cli",
+ "acacia-engine-identity",
  "acacia-import-cli",
  "acacia-node",
  "acacia-pkg",
@@ -553,6 +556,7 @@ dependencies = [
 name = "acacia-dev-bundle"
 version = "0.1.0"
 dependencies = [
+ "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-scripting-build",
@@ -937,6 +941,18 @@ version = "0.1.0"
 [[package]]
 name = "acacia-editor-theme"
 version = "0.1.0"
+
+[[package]]
+name = "acacia-engine-identity"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
 
 [[package]]
 name = "acacia-engine-packages"
@@ -1371,6 +1387,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-engine-identity",
  "arc-swap",
  "dashmap",
  "flume",
@@ -1954,6 +1971,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-engine-identity",
  "acacia-fs",
  "acacia-gpu",
  "acacia-graph-view-ui",

@@ -8,6 +8,7 @@ publish = false
 dotnet-sdk-acceptance = ["acacia-scripting-build/dotnet-sdk-acceptance"]
 
 [dependencies]
+acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }

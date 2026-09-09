@@ -35,6 +35,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-editor-play",
     "acacia-editor-protocol",
     "acacia-editor-test-support",
+    "acacia-engine-identity",
     "acacia-engine-packages",
     "acacia-fbx",
     "acacia-gizmos",

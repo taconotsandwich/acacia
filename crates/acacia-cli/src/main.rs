@@ -24,7 +24,7 @@ use acacia_import_cli::{cmd_import, cmd_import_model};
 use acacia_run::{cmd_run, cmd_run_server};
 
 #[derive(Parser)]
-#[command(name = "acacia", about = "Acacia game engine CLI")]
+#[command(name = "acacia", about = "Acacia game engine CLI", version = acacia_engine_identity::ENGINE_DESCRIPTION)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,

@@ -241,6 +241,7 @@ pub fn cmd_build_with_options(
             ctx.profile.cargo_profile().to_string()
         },
     );
+    eprintln!("engine: {}", ctx.engine_identity);
     eprintln!(
         "engine components ({}):",
         ctx.engine_packages.enabled().len()

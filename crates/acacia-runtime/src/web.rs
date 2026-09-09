@@ -145,6 +145,7 @@ async fn build_web_app(
             #[cfg(feature = "acacia-rendering2d")]
             plugins::tail::add_2d_tail_plugins(app, &config);
         }
+        acacia_engine_identity::report_runtime(&config.engine_identity);
         apply_project_name(app, &config);
         #[cfg(feature = "acacia-persistence")]
         configure_persistence(app, &config).map_err(RuntimeError::Web)?;
