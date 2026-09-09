@@ -1,7 +1,10 @@
 mod capture;
 mod command;
-pub use capture::{display_output, BoundedPipeCapture, BoundedPipeOutput};
-pub use command::{run_bounded, CapturedOutput};
+
+pub use capture::{
+    display_output, BoundedPipeCapture, BoundedPipeOutput, MAX_CAPTURE_BYTES_PER_STREAM,
+};
+pub use command::{run_captured, ProcessRunError, ProcessRunErrorKind};
 
 use std::{
     fmt,

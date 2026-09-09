@@ -1,4 +1,4 @@
-use acacia_process_supervisor::{display_output, run_bounded};
+use acacia_process_supervisor::{display_output, run_captured};
 #[cfg(test)]
 use std::ffi::OsString;
 use std::{
@@ -132,7 +132,13 @@ fn run_git_output_with_environment(
     let (mut command, executable) = isolated_git_command(repository, global_config)?;
     command.args(arguments);
     command.envs(environment.iter().copied());
-    let execution = run_bounded(&mut command, description, GIT_TIMEOUT);
+    let execution = run_captured(
+        &mut command,
+        description,
+        Some(std::time::Instant::now() + GIT_TIMEOUT),
+        &|| false,
+    )
+    .map_err(|error| error.to_string());
     let validation = executable
         .validate_unchanged()
         .map_err(|error| format!("Git executable changed during {description}: {error}"));

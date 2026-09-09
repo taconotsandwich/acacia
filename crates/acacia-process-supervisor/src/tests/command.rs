@@ -10,13 +10,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::run_bounded;
+use super::{run_captured, ProcessRunErrorKind};
 use crate::capture::{
     read_bounded_pipe, MAX_CAPTURE_BYTES_PER_STREAM, MAX_DISPLAY_BYTES_PER_STREAM,
 };
 
 const CHILD_MODE: &str = "ACACIA_C11_BOUNDED_CHILD_MODE";
-const CHILD_FILTER: &str = "command::tests::c11_bounded_subprocess_child";
+const CHILD_FILTER: &str = "command::tests::contained_subprocess_child";
 
 #[test]
 fn bounded_subprocess_captures_both_streams() {
@@ -33,7 +33,7 @@ fn bounded_subprocess_force_kills_and_reaps_timeout() {
     let failure =
         run_child("timeout", Duration::from_millis(200)).expect_err("child should time out");
     assert!(started.elapsed() < Duration::from_secs(5));
-    assert!(failure.contains("timed out after 200 ms"));
+    assert!(failure.contains("timed out at process deadline"));
     assert!(failure.contains("stdout:"));
     assert!(failure.contains("stderr:"));
 }
@@ -46,6 +46,66 @@ fn bounded_subprocess_contains_a_descendant_that_retains_output_handles() {
     assert!(started.elapsed() < Duration::from_secs(5));
     assert!(failure.contains("descendant processes remained"));
     assert!(failure.contains("bounded-child-stdout"));
+}
+
+#[test]
+fn cancellation_interrupts_a_hung_command_and_its_descendant() {
+    let directory = tempfile::tempdir().unwrap();
+    let ready = directory.path().join("descendant-ready");
+    let mut command = child_command("spawn-hung-descendant");
+    command.env("ACACIA_CONTAINED_CHILD_READY", &ready);
+    let started = Instant::now();
+    let failure = run_captured(
+        &mut command,
+        "canceled build",
+        Some(started + Duration::from_secs(5)),
+        &|| ready.exists(),
+    )
+    .expect_err("cancellation must stop the process group");
+    assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
+    assert!(failure.cleanup_complete, "{failure}");
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(String::from_utf8_lossy(&failure.stdout).contains("bounded-child-stdout"));
+}
+
+#[test]
+fn expired_deadline_or_prior_cancellation_does_not_spawn() {
+    let mut command = Command::new("acacia-command-that-does-not-exist");
+    let deadline = Instant::now();
+    let failure =
+        run_captured(&mut command, "expired build", Some(deadline), &|| false).unwrap_err();
+    assert_eq!(failure.kind, ProcessRunErrorKind::Deadline);
+    assert!(failure.cleanup_complete);
+    let failure = run_captured(&mut command, "canceled build", None, &|| true).unwrap_err();
+    assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
+    assert!(failure.cleanup_complete);
+}
+
+#[cfg(unix)]
+#[test]
+fn escaped_descendant_holding_a_pipe_reports_incomplete_cleanup() {
+    let directory = tempfile::tempdir().unwrap();
+    let ready = directory.path().join("escaped-child");
+    let mut command = child_command("spawn-escaped-descendant");
+    command.env("ACACIA_CONTAINED_CHILD_READY", &ready);
+    let started = Instant::now();
+    let result = run_captured(
+        &mut command,
+        "escaped child",
+        Some(started + Duration::from_secs(2)),
+        &|| false,
+    );
+    let process_id: i32 = std::fs::read_to_string(&ready).unwrap().parse().unwrap();
+    // Unix process groups cannot contain a descendant that creates a session.
+    // The fixture owns this escaped process and must clean it up explicitly.
+    unsafe {
+        libc::kill(process_id, libc::SIGKILL);
+    }
+    let failure = result.expect_err("inherited pipe handles must not look like successful capture");
+    assert_eq!(failure.kind, ProcessRunErrorKind::Capture);
+    assert!(!failure.cleanup_complete, "{failure}");
+    assert!(failure.to_string().contains("output pipes did not close"));
+    assert!(started.elapsed() < Duration::from_secs(7));
 }
 
 #[test]
@@ -88,7 +148,7 @@ fn pipe_reader_stores_the_limit_and_consumes_only_one_overflow_byte() {
     clippy::zombie_processes,
     reason = "the fixture exits without waiting so process containment must reap its descendant"
 )]
-fn c11_bounded_subprocess_child() {
+fn contained_subprocess_child() {
     let Some(mode) = env::var_os(CHILD_MODE) else {
         return;
     };
@@ -96,7 +156,34 @@ fn c11_bounded_subprocess_child() {
     io::stdout().flush().unwrap();
     io::stderr().write_all(b"bounded-child-stderr\n").unwrap();
     io::stderr().flush().unwrap();
-    if mode == "spawn-descendant" {
+    #[cfg(unix)]
+    if mode == "spawn-escaped-descendant" {
+        child_command("escaped-descendant")
+            .env(
+                "ACACIA_CONTAINED_CHILD_READY",
+                env::var_os("ACACIA_CONTAINED_CHILD_READY").unwrap(),
+            )
+            .spawn()
+            .unwrap();
+        let ready = std::path::PathBuf::from(env::var_os("ACACIA_CONTAINED_CHILD_READY").unwrap());
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !ready.exists() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(ready.exists());
+        return;
+    }
+    #[cfg(unix)]
+    if mode == "escaped-descendant" {
+        assert!(unsafe { libc::setsid() } >= 0);
+        std::fs::write(
+            env::var_os("ACACIA_CONTAINED_CHILD_READY").unwrap(),
+            std::process::id().to_string(),
+        )
+        .unwrap();
+        thread::sleep(Duration::from_secs(30));
+    }
+    if mode == "spawn-descendant" || mode == "spawn-hung-descendant" {
         Command::new(env::current_exe().expect("current test executable"))
             .args([
                 "--exact",
@@ -111,6 +198,14 @@ fn c11_bounded_subprocess_child() {
             .stderr(Stdio::inherit())
             .spawn()
             .expect("spawn bounded descendant");
+        if mode == "spawn-hung-descendant" {
+            std::fs::write(
+                env::var_os("ACACIA_CONTAINED_CHILD_READY").unwrap(),
+                b"ready",
+            )
+            .unwrap();
+            thread::sleep(Duration::from_secs(30));
+        }
         return;
     }
     if mode == "timeout" {
@@ -143,7 +238,17 @@ impl io::Read for CountingFlood {
     }
 }
 
-fn run_child(mode: &str, timeout: Duration) -> Result<super::CapturedOutput, String> {
+fn run_child(mode: &str, timeout: Duration) -> Result<std::process::Output, String> {
+    run_captured(
+        &mut child_command(mode),
+        "bounded child fixture",
+        Some(Instant::now() + timeout),
+        &|| false,
+    )
+    .map_err(|error| error.to_string())
+}
+
+fn child_command(mode: &str) -> Command {
     let mut command = Command::new(env::current_exe().expect("current test executable"));
     command
         .args([
@@ -154,5 +259,5 @@ fn run_child(mode: &str, timeout: Duration) -> Result<super::CapturedOutput, Str
             "--test-threads=1",
         ])
         .env(CHILD_MODE, mode);
-    run_bounded(&mut command, "bounded child fixture", timeout)
+    command
 }

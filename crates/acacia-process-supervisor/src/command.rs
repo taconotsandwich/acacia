@@ -1,203 +1,213 @@
-use crate::{display_output, BoundedPipeCapture, ProcessContainment};
 use std::{
-    process::{Command, ExitStatus},
+    fmt,
+    process::{Child, Command, Output},
     thread,
     time::{Duration, Instant},
 };
+
+use crate::{
+    abort_attached_child, bounded_containment_empty, display_output, BoundedPipeCapture,
+    BoundedPipeOutput, ProcessContainment,
+};
+
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 const DESCENDANT_EXIT_GRACE: Duration = Duration::from_millis(250);
-const CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
 
-#[derive(Debug)]
-pub struct CapturedOutput {
-    pub status: ExitStatus,
-    pub stdout: Vec<u8>,
-    pub stderr: Vec<u8>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProcessRunErrorKind {
+    Canceled,
+    Deadline,
+    Spawn,
+    Capture,
+    Wait,
+    Descendants,
 }
 
-pub fn run_bounded(
+#[derive(Debug)]
+pub struct ProcessRunError {
+    pub kind: ProcessRunErrorKind,
+    /// Whether the contained processes exited and output readers finished.
+    pub cleanup_complete: bool,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+    message: String,
+}
+
+impl fmt::Display for ProcessRunError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{}; cleanup-complete={}; stdout: {}; stderr: {}",
+            self.message,
+            self.cleanup_complete,
+            display_output(&self.stdout),
+            display_output(&self.stderr)
+        )
+    }
+}
+
+impl std::error::Error for ProcessRunError {}
+
+/// Run one contained command, capturing bounded output and checking a shared
+/// absolute deadline and cancellation throughout execution. With no deadline,
+/// ordinary builds retain unlimited execution time; cleanup remains bounded.
+pub fn run_captured(
     command: &mut Command,
     description: &str,
-    timeout: Duration,
-) -> Result<CapturedOutput, String> {
-    if timeout.is_zero() {
-        return Err(format!("{description}: timeout must be greater than zero"));
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<Output, ProcessRunError> {
+    if let Some(kind) = interrupted(deadline, should_cancel) {
+        return Err(failure(kind, description, true, None));
     }
     BoundedPipeCapture::configure(command);
-    let started = Instant::now();
-    let (mut child, containment) =
-        ProcessContainment::spawn(command).map_err(|error| format!("{description}: {error}"))?;
+    let (mut child, containment) = ProcessContainment::spawn(command).map_err(|error| {
+        failure(
+            ProcessRunErrorKind::Spawn,
+            &format!("{description}: {error}"),
+            error.cleanup_complete(),
+            None,
+        )
+    })?;
     let mut capture = match BoundedPipeCapture::attach(&mut child, description) {
         Ok(capture) => capture,
         Err(error) => {
-            let cleanup = terminate_and_reap(&mut child, &containment, description);
-            return Err(format!("{error}; cleanup: {}", cleanup_detail(&cleanup)));
+            let cleanup = abort_attached_child(&mut child, &containment);
+            return Err(failure(
+                ProcessRunErrorKind::Capture,
+                &format!("{error}; cleanup: {}", cleanup.detail),
+                cleanup.complete,
+                None,
+            ));
         }
     };
-
     loop {
+        if let Some(kind) = interrupted(deadline, should_cancel) {
+            return Err(abort(&mut child, &containment, capture, kind, description));
+        }
         if let Some(detail) = capture.poll_issue(description) {
-            return Err(terminate_after_capture_failure(
+            return Err(abort(
                 &mut child,
                 &containment,
                 capture,
-                description,
+                ProcessRunErrorKind::Capture,
                 &detail,
             ));
         }
         match child.try_wait() {
             Ok(Some(status)) => {
-                let descendant_failure =
-                    contain_descendants_after_root_exit(&containment, description);
-                let finished = capture.finish(description);
-                let mut failures = Vec::new();
-                if let Some(failure) = descendant_failure {
-                    failures.push(failure);
-                }
-                failures.extend(finished.issues);
-                if !failures.is_empty() {
-                    return Err(format!(
-                        "{}; stdout: {}; stderr: {}",
-                        failures.join("; "),
-                        display_output(&finished.stdout),
-                        display_output(&finished.stderr)
+                let grace = Instant::now() + DESCENDANT_EXIT_GRACE;
+                let descendants = loop {
+                    match containment.is_empty() {
+                        Ok(true) => break None,
+                        Ok(false)
+                            if Instant::now() < grace
+                                && interrupted(deadline, should_cancel).is_none() =>
+                        {
+                            thread::sleep(POLL_INTERVAL);
+                        }
+                        result => break Some(result),
+                    }
+                };
+                if let Some(result) = descendants {
+                    let terminate = containment.terminate();
+                    let empty = bounded_containment_empty(&containment);
+                    let finished = capture.finish(description);
+                    let detail = format!("{description}: root exited while descendant processes remained; \
+                        inspect={result:?}; forced containment termination={terminate:?}; containment-empty={empty}");
+                    return Err(failure(
+                        ProcessRunErrorKind::Descendants,
+                        &detail,
+                        terminate.is_ok() && empty && finished.cleanup_complete,
+                        Some(finished),
                     ));
                 }
-                return Ok(CapturedOutput {
+                let finished = capture.finish(description);
+                if !finished.issues.is_empty() {
+                    return Err(failure(
+                        ProcessRunErrorKind::Capture,
+                        description,
+                        finished.cleanup_complete,
+                        Some(finished),
+                    ));
+                }
+                return Ok(Output {
                     status,
                     stdout: finished.stdout,
                     stderr: finished.stderr,
                 });
             }
-            Ok(None) if started.elapsed() < timeout => {
-                thread::sleep(POLL_INTERVAL.min(timeout.saturating_sub(started.elapsed())));
-            }
-            Ok(None) => {
-                let containment_failures =
-                    terminate_and_reap(&mut child, &containment, description);
-                let finished = capture.finish(description);
-                let containment = if containment_failures.is_empty() {
-                    String::new()
-                } else {
-                    format!("; {}", containment_failures.join("; "))
-                };
-                let capture = finished.issue_suffix();
-                return Err(format!(
-                    "{description} timed out after {} ms{containment}{capture}; stdout: {}; \
-                     stderr: {}",
-                    timeout.as_millis(),
-                    display_output(&finished.stdout),
-                    display_output(&finished.stderr)
-                ));
-            }
+            Ok(None) => thread::sleep(deadline.map_or(POLL_INTERVAL, |end| {
+                POLL_INTERVAL.min(end.saturating_duration_since(Instant::now()))
+            })),
             Err(error) => {
-                let cleanup = terminate_and_reap(&mut child, &containment, description);
-                let finished = capture.finish(description);
-                return Err(format!(
-                    "{description}: query child status: {error}; cleanup: {};{} stdout: {}; \
-                     stderr: {}",
-                    cleanup_detail(&cleanup),
-                    finished.issue_suffix(),
-                    display_output(&finished.stdout),
-                    display_output(&finished.stderr)
-                ));
+                return Err(abort(
+                    &mut child,
+                    &containment,
+                    capture,
+                    ProcessRunErrorKind::Wait,
+                    &format!("{description}: query child status: {error}"),
+                ))
             }
         }
     }
 }
 
-fn terminate_after_capture_failure(
-    child: &mut std::process::Child,
+fn interrupted(
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Option<ProcessRunErrorKind> {
+    if should_cancel() {
+        Some(ProcessRunErrorKind::Canceled)
+    } else if deadline.is_some_and(|end| Instant::now() >= end) {
+        Some(ProcessRunErrorKind::Deadline)
+    } else {
+        None
+    }
+}
+
+fn abort(
+    child: &mut Child,
     containment: &ProcessContainment,
     capture: BoundedPipeCapture,
+    kind: ProcessRunErrorKind,
     description: &str,
-    detail: &str,
-) -> String {
-    let cleanup = terminate_and_reap(child, containment, description);
+) -> ProcessRunError {
+    let cleanup = abort_attached_child(child, containment);
     let finished = capture.finish(description);
-    format!(
-        "{detail}; cleanup: {};{} stdout: {}; stderr: {}",
-        cleanup_detail(&cleanup),
-        finished.issue_suffix_except(detail),
-        display_output(&finished.stdout),
-        display_output(&finished.stderr)
+    failure(
+        kind,
+        &format!("{description}; cleanup: {}", cleanup.detail),
+        cleanup.complete && finished.cleanup_complete,
+        Some(finished),
     )
 }
 
-fn contain_descendants_after_root_exit(
-    containment: &ProcessContainment,
+fn failure(
+    kind: ProcessRunErrorKind,
     description: &str,
-) -> Option<String> {
-    if wait_for_containment_empty(containment, DESCENDANT_EXIT_GRACE).is_ok() {
-        return None;
-    }
-    let terminate = containment.terminate();
-    let drained = wait_for_containment_empty(containment, CLEANUP_TIMEOUT);
-    Some(format!(
-        "{description}: root exited while descendant processes remained; \
-         forced containment termination={terminate:?}; containment-drain={drained:?}"
-    ))
-}
-
-fn terminate_and_reap(
-    child: &mut std::process::Child,
-    containment: &ProcessContainment,
-    description: &str,
-) -> Vec<String> {
-    let mut failures = Vec::new();
-    if let Err(error) = containment.terminate() {
-        failures.push(format!("terminate process containment: {error}"));
-    }
-    if let Err(error) = child.kill() {
-        failures.push(format!("force-kill root: {error}"));
-    }
-    let deadline = Instant::now() + CLEANUP_TIMEOUT;
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if Instant::now() < deadline => thread::sleep(POLL_INTERVAL),
-            Ok(None) => {
-                failures.push(format!(
-                    "{description}: root did not reap within {CLEANUP_TIMEOUT:?}"
-                ));
-                break;
-            }
-            Err(error) => {
-                failures.push(format!("{description}: reap root: {error}"));
-                break;
-            }
+    cleanup_complete: bool,
+    output: Option<BoundedPipeOutput>,
+) -> ProcessRunError {
+    let mut message = match kind {
+        ProcessRunErrorKind::Canceled => format!("{description}: canceled"),
+        ProcessRunErrorKind::Deadline => format!("{description}: timed out at process deadline"),
+        _ => description.to_owned(),
+    };
+    let (stdout, stderr) = if let Some(output) = output {
+        if !output.issues.is_empty() {
+            message.push_str(&format!("; capture: {}", output.issues.join("; ")));
         }
-    }
-    if let Err(error) = wait_for_containment_empty(containment, CLEANUP_TIMEOUT) {
-        failures.push(format!("{description}: {error}"));
-    }
-    failures
-}
-
-fn wait_for_containment_empty(
-    containment: &ProcessContainment,
-    timeout: Duration,
-) -> Result<(), String> {
-    let deadline = Instant::now() + timeout;
-    loop {
-        match containment.is_empty() {
-            Ok(true) => return Ok(()),
-            Ok(false) if Instant::now() < deadline => thread::sleep(POLL_INTERVAL),
-            Ok(false) => {
-                return Err(format!(
-                    "process containment did not empty within {timeout:?}"
-                ))
-            }
-            Err(error) => return Err(format!("inspect process containment: {error}")),
-        }
-    }
-}
-
-fn cleanup_detail(failures: &[String]) -> String {
-    if failures.is_empty() {
-        "complete".to_owned()
+        (output.stdout, output.stderr)
     } else {
-        failures.join("; ")
+        (Vec::new(), Vec::new())
+    };
+    ProcessRunError {
+        kind,
+        cleanup_complete,
+        stdout,
+        stderr,
+        message,
     }
 }
 

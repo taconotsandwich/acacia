@@ -1,4 +1,4 @@
-use acacia_process_supervisor::run_bounded;
+use acacia_process_supervisor::run_captured;
 use std::{
     ffi::OsString,
     io,
@@ -134,11 +134,13 @@ impl ProbeSystem for HostProbeSystem {
         let mut command = Command::new(program);
         command.args(arguments);
         host_environment::prepare_host_tool_command(&mut command)?;
-        let output = run_bounded(
+        let output = run_captured(
             &mut command,
             &format!("toolchain probe `{}`", program.display()),
-            Duration::from_secs(30),
+            Some(std::time::Instant::now() + Duration::from_secs(30)),
+            &|| false,
         )
+        .map_err(|error| error.to_string())
         .map_err(|error| {
             let kind = if error.contains("timed out") {
                 io::ErrorKind::TimedOut

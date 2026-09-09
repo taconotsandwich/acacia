@@ -170,6 +170,7 @@ impl BoundedPipeCapture {
         }
 
         let capture_wait_timed_out = !self.complete() && !self.channel_disconnected;
+        let readers_finished = reader_failures.is_empty();
         let mut failures = reader_failures;
         if capture_wait_timed_out {
             failures.push(format!(
@@ -210,6 +211,7 @@ impl BoundedPipeCapture {
         BoundedPipeOutput {
             stdout: stdout.bytes,
             stderr: stderr.bytes,
+            cleanup_complete: capture_complete && readers_finished,
             issues: failures,
         }
     }
@@ -270,33 +272,10 @@ impl BoundedPipeCapture {
 
 #[derive(Debug)]
 pub struct BoundedPipeOutput {
+    pub cleanup_complete: bool,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
     pub issues: Vec<String>,
-}
-
-impl BoundedPipeOutput {
-    pub(super) fn issue_suffix(&self) -> String {
-        if self.issues.is_empty() {
-            String::new()
-        } else {
-            format!("; capture: {}", self.issues.join("; "))
-        }
-    }
-
-    pub(super) fn issue_suffix_except(&self, existing: &str) -> String {
-        let issues = self
-            .issues
-            .iter()
-            .filter(|issue| issue.as_str() != existing)
-            .cloned()
-            .collect::<Vec<_>>();
-        if issues.is_empty() {
-            String::new()
-        } else {
-            format!("; capture: {}", issues.join("; "))
-        }
-    }
 }
 
 pub(super) fn read_bounded_pipe(mut reader: impl Read) -> StreamCapture {
