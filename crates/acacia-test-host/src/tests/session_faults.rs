@@ -32,6 +32,18 @@ struct GameplayHost {
 }
 
 impl Host for GameplayHost {
+    fn execute_ui(
+        &mut self,
+        _: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,
+        _: &str,
+        _: &str,
+        _: acacia_test::UiTestAction,
+    ) -> Result<(), acacia_test::TestFailure> {
+        Err(acacia_test::TestFailure::new(
+            acacia_test::FailureKind::Capability,
+            "fixture has no UI",
+        ))
+    }
     fn queue_input(&mut self, _: &acacia_test::TestCommand) -> Result<(), String> {
         Err("fixture has no input".into())
     }

@@ -1,6 +1,8 @@
 pub mod evidence;
 #[cfg(feature = "input")]
 pub mod input;
+#[cfg(feature = "ui")]
+pub mod ui;
 pub mod worker;
 
 pub mod managed;
@@ -10,6 +12,13 @@ mod session;
 pub use session::TestSession;
 
 pub trait Host {
+    fn execute_ui(
+        &mut self,
+        aliases: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,
+        canvas: &str,
+        element: &str,
+        action: acacia_test::UiTestAction,
+    ) -> Result<(), acacia_test::TestFailure>;
     fn step(&mut self) -> Result<(), String>;
     fn clock(&self) -> (u64, u64);
     fn shutdown(&mut self) -> Result<(), String>;

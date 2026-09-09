@@ -26,6 +26,18 @@ struct Backend {
 }
 
 impl Host for Backend {
+    fn execute_ui(
+        &mut self,
+        _: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,
+        _: &str,
+        _: &str,
+        _: acacia_test::UiTestAction,
+    ) -> Result<(), acacia_test::TestFailure> {
+        Err(acacia_test::TestFailure::new(
+            acacia_test::FailureKind::Capability,
+            "fixture has no UI",
+        ))
+    }
     fn queue_input(&mut self, _: &TestCommand) -> Result<(), String> {
         Err("fixture has no input".into())
     }

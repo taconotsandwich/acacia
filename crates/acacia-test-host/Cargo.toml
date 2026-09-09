@@ -8,8 +8,12 @@ publish = false
 default = ["native"]
 native = ["acacia-test/native"]
 input = ["dep:acacia-input"]
+window = ["input", "dep:acacia-window"]
+ui = ["window", "dep:acacia-ui"]
 
 [dependencies]
+acacia-window = { path = "../acacia-window", features = ["input-injection"], optional = true }
+acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std", "console"] }
 acacia-console = { path = "../acacia-console" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
@@ -22,5 +26,6 @@ sha2.workspace = true
 web-time = "1.1.0"
 
 [dev-dependencies]
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
 tempfile.workspace = true

@@ -283,7 +283,19 @@ impl TestSession {
             self.fail(failure);
         }
         for command in progress.commands {
-            if crate::evidence::is_input(&command) {
+            if let acacia_test::TestCommand::Ui {
+                canvas,
+                element,
+                action,
+                source,
+            } = command
+            {
+                if let Err(mut failure) = host.execute_ui(&self.aliases, &canvas, &element, action)
+                {
+                    failure.source = source;
+                    self.fail(failure);
+                }
+            } else if crate::evidence::is_input(&command) {
                 host.queue_input(&command)?;
             } else {
                 self.evidence

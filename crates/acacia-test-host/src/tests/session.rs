@@ -12,6 +12,18 @@ struct Backend {
 }
 
 impl Host for Backend {
+    fn execute_ui(
+        &mut self,
+        _: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,
+        _: &str,
+        _: &str,
+        _: acacia_test::UiTestAction,
+    ) -> Result<(), acacia_test::TestFailure> {
+        Err(acacia_test::TestFailure::new(
+            acacia_test::FailureKind::Capability,
+            "fixture has no UI",
+        ))
+    }
     fn queue_input(&mut self, _: &TestCommand) -> Result<(), String> {
         Err("fixture has no input".into())
     }
@@ -143,4 +155,41 @@ fn clean_completion_and_cancellation_have_distinct_results() {
         );
         assert_eq!(host.shutdowns, 1);
     }
+}
+
+#[test]
+fn ui_failure_retains_its_call_site_and_still_finishes_scoped_cleanup() {
+    let (_directory, mut session) = session(10);
+    let mut host = Backend {
+        cleanup_frames: 2,
+        ..Backend::default()
+    };
+    session
+        .accept(
+            &mut host,
+            TestProgress {
+                status: TestStatus::Passed,
+                commands: vec![TestCommand::Ui {
+                    canvas: "Hud".into(),
+                    element: "choice".into(),
+                    action: acacia_test::UiTestAction::Click,
+                    source: Some(SourceLocation {
+                        file: "Cases.cs".into(),
+                        line: 24,
+                    }),
+                }],
+                frames: 0,
+                fixed_ticks: 0,
+                failures: Vec::new(),
+                logs: Vec::new(),
+            },
+        )
+        .unwrap();
+    let result = session.finish(&mut host, false);
+    assert_eq!(result.status, TestStatus::Failed);
+    assert_eq!(result.failures.len(), 1);
+    assert_eq!(result.failures[0].kind, FailureKind::Capability);
+    assert_eq!(result.failures[0].source.as_ref().unwrap().line, 24);
+    assert_eq!(host.frame, 2);
+    assert_eq!(host.shutdowns, 1);
 }
