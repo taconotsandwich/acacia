@@ -57,16 +57,12 @@ use spatial_systems::{
     AudioCleanupScratch,
 };
 
-static PROCESS_AUDIO_COMMAND_TX: Mutex<Option<RuntimeSender>> = Mutex::new(None);
-static PROCESS_AUDIO_CLOCK: Mutex<Option<Arc<DspClock>>> = Mutex::new(None);
-static PROCESS_AUDIO_DIAGNOSTICS: Mutex<Option<AudioDiagnostics>> = Mutex::new(None);
-static PROCESS_AUDIO_RECLAIM_RX: Mutex<Option<ReclaimReceiver>> = Mutex::new(None);
-static PROCESS_AUDIO_RUNTIME_CONTROL: Mutex<Option<AudioRuntimeControl>> = Mutex::new(None);
-static PROCESS_AUDIO_CONFIG: Mutex<Option<AudioConfig>> = Mutex::new(None);
 #[cfg(target_arch = "wasm32")]
 static PROCESS_AUDIO_RECLAIM_DRAINER_STARTED: AtomicBool = AtomicBool::new(false);
 
+mod process;
 mod runtime;
+use process::process_lifetime_audio_runtime;
 #[cfg(target_arch = "wasm32")]
 use runtime::start_process_audio_reclaim_drainer;
 use runtime::{drain_audio_reclaims, drain_no_output_audio_commands};
@@ -113,6 +109,7 @@ impl acacia_ecs::Resource for AudioNoOutputSink {}
 struct AudioOutputDisabled;
 impl acacia_ecs::Resource for AudioOutputDisabled {}
 
+#[derive(Clone)]
 struct AudioRuntimeHandles {
     command_tx: RuntimeSender,
     clock: Arc<DspClock>,
@@ -416,119 +413,6 @@ fn audio_runtime(
                 effective_config: config.clone(),
             }
         }
-    }
-}
-
-fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRuntimeHandles {
-    let mut process_command_tx = PROCESS_AUDIO_COMMAND_TX
-        .lock()
-        .expect("process audio command sender lock poisoned");
-    let mut process_clock = PROCESS_AUDIO_CLOCK
-        .lock()
-        .expect("process audio clock lock poisoned");
-    let mut process_diagnostics = PROCESS_AUDIO_DIAGNOSTICS
-        .lock()
-        .expect("process audio diagnostics lock poisoned");
-    let mut process_reclaim_rx = PROCESS_AUDIO_RECLAIM_RX
-        .lock()
-        .expect("process audio reclaim receiver lock poisoned");
-    let mut process_runtime_control = PROCESS_AUDIO_RUNTIME_CONTROL
-        .lock()
-        .expect("process audio runtime control lock poisoned");
-    let mut process_config = PROCESS_AUDIO_CONFIG
-        .lock()
-        .expect("process audio config lock poisoned");
-
-    if process_command_tx.is_some() {
-        let runtime_control = process_runtime_control
-            .as_ref()
-            .expect("process audio runtime has generation control")
-            .clone();
-        let generation = runtime_control.begin_generation();
-        let resources = runtime_control
-            .render_resources()
-            .expect("installed audio resources");
-        let effective = process_config.as_ref().expect("installed audio config");
-        let (command_tx, command_rx) = runtime_channel(effective.command_queue_capacity);
-        let graph = AudioMixer::reset_graph(effective, &resources).expect("installed audio graph");
-        runtime_control
-            .updates
-            .publish(generation, command_rx, graph);
-        *process_command_tx = Some(command_tx.clone());
-        return AudioRuntimeHandles {
-            command_tx,
-            clock: process_clock
-                .clone()
-                .expect("process audio runtime has a DSP clock"),
-            diagnostics: process_diagnostics
-                .clone()
-                .expect("process audio runtime has diagnostics"),
-            reclaim_rx: process_reclaim_rx
-                .as_ref()
-                .expect("process audio runtime has a reclaim receiver")
-                .clone(),
-            runtime_control,
-            generation,
-            effective_config: process_config
-                .as_ref()
-                .expect("process audio runtime has an effective config")
-                .clone(),
-        };
-    }
-
-    let runtime_control = AudioRuntimeControl::new();
-    let generation = runtime_control.begin_generation();
-    let diagnostics = AudioDiagnostics::default();
-    let mut effective_config = config.clone();
-
-    let (clock, command_tx, reclaim_rx) =
-        match AudioOutputStream::open(config, diagnostics.clone(), runtime_control.clone())
-            .and_then(|(stream, resources)| {
-                #[cfg(not(target_arch = "wasm32"))]
-                runtime_control
-                    .stream_driver(
-                        config.max_stream_voices as usize,
-                        diagnostics.clone(),
-                        resources.reclaims.clone(),
-                    )
-                    .map_err(|error| error.to_string())?;
-                Ok((stream, resources))
-            }) {
-            Ok((stream, resources)) => {
-                let crate::output::OutputResources {
-                    clock,
-                    commands: command_tx,
-                    reclaims: reclaim_rx,
-                } = resources;
-                effective_config.sample_rate = clock.sample_rate();
-                stream.install_process_lifetime();
-                *process_command_tx = Some(command_tx.clone());
-                *process_clock = Some(Arc::clone(&clock));
-                *process_diagnostics = Some(diagnostics.clone());
-                *process_reclaim_rx = Some(reclaim_rx.clone());
-                *process_runtime_control = Some(runtime_control.clone());
-                *process_config = Some(effective_config.clone());
-                (clock, command_tx, reclaim_rx)
-            }
-            Err(err) => {
-                eprintln!("warning: audio output unavailable: {err}");
-                let (command_tx, _command_rx) = runtime_channel(config.command_queue_capacity);
-                let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
-                (
-                    Arc::new(DspClock::new(config.sample_rate)),
-                    command_tx,
-                    reclaim_rx,
-                )
-            }
-        };
-    AudioRuntimeHandles {
-        command_tx,
-        clock,
-        diagnostics,
-        reclaim_rx,
-        runtime_control,
-        generation,
-        effective_config,
     }
 }
 

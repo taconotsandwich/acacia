@@ -2,10 +2,7 @@ use super::*;
 
 #[cfg(target_arch = "wasm32")]
 pub(super) fn start_process_audio_reclaim_drainer() -> Result<(), String> {
-    let receiver = PROCESS_AUDIO_RECLAIM_RX
-        .lock()
-        .map_err(|_| "process audio reclaim receiver lock poisoned".to_string())?
-        .clone();
+    let receiver = super::process::reclaim_receiver()?;
     let Some(receiver) = receiver else {
         return Ok(());
     };
