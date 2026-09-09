@@ -2384,9 +2384,19 @@ dependencies = [
  "acacia-ecs",
  "acacia-script-rs",
  "acacia-scripting-core",
+ "acacia-test-derive",
  "linkme",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "acacia-test-derive"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.118",
 ]
 
 [[package]]

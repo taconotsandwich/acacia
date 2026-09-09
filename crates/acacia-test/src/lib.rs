@@ -1,3 +1,5 @@
+extern crate self as acacia_test;
+
 mod command;
 mod descriptor;
 mod observation;
@@ -27,3 +29,6 @@ mod protocol_tests;
 pub mod native;
 #[cfg(feature = "native")]
 pub use native::{ScriptTest, TestContext, TestStep};
+
+#[cfg(feature = "native")]
+pub use acacia_test_derive::{acacia_test, after_each, before_each};

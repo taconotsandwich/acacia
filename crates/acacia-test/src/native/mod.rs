@@ -2,7 +2,8 @@ mod context;
 mod driver;
 mod expect;
 mod faults;
-use crate::{FailureKind, TestDescriptor, TestFailure};
+mod metadata;
+use crate::{FailureKind, SourceLocation, TestDescriptor, TestFailure, TestLanguage, TestOptions};
 use acacia_script_rs::ScriptCtx;
 pub use context::{Fixture, TestContext};
 pub use driver::{
@@ -12,6 +13,7 @@ pub use expect::Expect;
 pub use faults::{
     clear_gameplay_fault_observer, drain_gameplay_faults, install_gameplay_fault_observer,
 };
+use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -85,6 +87,41 @@ fn discover_registrations(
     }
     descriptors.sort_by(|left, right| left.id.cmp(&right.id));
     Ok(descriptors)
+}
+
+#[doc(hidden)]
+pub fn registration_descriptor(
+    id: &str,
+    name: &str,
+    file: &str,
+    line: u32,
+    options: TestOptions,
+    covers: &[&str],
+    parameters: Map<String, Value>,
+) -> TestDescriptor {
+    TestDescriptor {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        language: TestLanguage::Rust,
+        source: SourceLocation {
+            file: file.to_owned(),
+            line,
+        },
+        options,
+        covers: covers.iter().map(|name| (*name).to_owned()).collect(),
+        parameters: if parameters.is_empty() {
+            Vec::new()
+        } else {
+            vec![Value::Object(parameters)]
+        },
+    }
+}
+
+#[doc(hidden)]
+pub mod __private {
+    pub use super::metadata::parameter;
+    pub use linkme;
+    pub use serde_json;
 }
 
 #[cfg(test)]
