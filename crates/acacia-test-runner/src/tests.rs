@@ -154,3 +154,42 @@ fn cancellation_preserves_failed_cases_in_the_aggregate_status() {
     });
     assert_eq!(report.status(), TestStatus::Failed);
 }
+
+#[test]
+fn cancel_all_reaches_discovery_build_and_releases_registration_after_cleanup() {
+    use std::sync::{atomic::Ordering, mpsc, Arc, Mutex};
+    use std::time::Duration;
+
+    let project = tempfile::tempdir().unwrap();
+    let (started, ready) = mpsc::sync_channel(1);
+    let (release, released) = mpsc::sync_channel(1);
+    let released = Mutex::new(released);
+    let runner = Arc::new(crate::TestRunner::with_builder(move |_, _, canceled| {
+        started.send(Arc::clone(canceled)).unwrap();
+        released
+            .lock()
+            .unwrap()
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap();
+        assert!(canceled.load(Ordering::Acquire));
+        Err(TestFailure::new(FailureKind::Canceled, "build canceled"))
+    }));
+    let discovery = {
+        let runner = Arc::clone(&runner);
+        std::thread::spawn(move || runner.discover(project.path()))
+    };
+    let canceled = ready.recv_timeout(Duration::from_secs(5)).unwrap();
+    runner.cancel_all();
+    release.send(()).unwrap();
+    assert_eq!(
+        discovery.join().unwrap().unwrap_err().kind,
+        FailureKind::Canceled
+    );
+
+    canceled.store(false, Ordering::Release);
+    runner.cancel_all();
+    assert!(!canceled.load(Ordering::Acquire));
+}
+
+#[cfg(unix)]
+mod discovery;

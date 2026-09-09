@@ -1,0 +1,120 @@
+use crate::{worker::WorkerClient, TestBuildRequest, TestImage};
+use acacia_test::{
+    FailureKind, TestDescriptor, TestFailure, TestSessionRequest, TestSessionResponse,
+};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
+    time::{Duration, Instant},
+};
+
+pub struct TestRunner {
+    active: Mutex<BTreeMap<String, Arc<AtomicBool>>>,
+    build: Arc<ProjectImageBuilder>,
+}
+
+type ProjectImageBuilder = dyn Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure>
+    + Send
+    + Sync;
+
+impl TestRunner {
+    pub fn with_builder(
+        build: impl Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure>
+            + Send
+            + Sync
+            + 'static,
+    ) -> Self {
+        Self {
+            active: Mutex::new(BTreeMap::new()),
+            build: Arc::new(build),
+        }
+    }
+
+    pub fn discover(&self, project: &Path) -> Result<Vec<TestDescriptor>, TestFailure> {
+        let project = project.canonicalize().map_err(infrastructure)?;
+        let canceled = Arc::new(AtomicBool::new(false));
+        let discovery_id = uuid::Uuid::new_v4().to_string();
+        self.active
+            .lock()
+            .map_err(infrastructure)?
+            .insert(discovery_id.clone(), Arc::clone(&canceled));
+        let _registration = Registration {
+            active: &self.active,
+            run_id: &discovery_id,
+        };
+        let image = (self.build)(&project, TestBuildRequest::default(), &canceled)?;
+        discover_image(&image, &project, canceled)
+    }
+
+    pub fn cancel_all(&self) {
+        if let Ok(active) = self.active.lock() {
+            for canceled in active.values() {
+                canceled.store(true, Ordering::Release);
+            }
+        }
+    }
+}
+
+struct Registration<'a> {
+    active: &'a Mutex<BTreeMap<String, Arc<AtomicBool>>>,
+    run_id: &'a str,
+}
+impl Drop for Registration<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut active) = self.active.lock() {
+            active.remove(self.run_id);
+        }
+    }
+}
+
+fn discover_image(
+    image: &TestImage,
+    project: &Path,
+    canceled: Arc<AtomicBool>,
+) -> Result<Vec<TestDescriptor>, TestFailure> {
+    let timeout = Duration::from_secs(60);
+    let mut backend = WorkerClient::spawn(image, timeout, canceled, Instant::now() + timeout)
+        .map_err(infrastructure)?;
+    let response = backend.test_session(TestSessionRequest::Discover {
+        project_root: project.to_owned(),
+    });
+    let shutdown = backend.shutdown();
+    let response = match (response, shutdown) {
+        (Ok(response), Ok(())) => response,
+        (Err(failure), Ok(())) => return Err(failure),
+        (Ok(_), Err(error)) => return Err(infrastructure(error)),
+        (Err(mut failure), Err(shutdown)) => {
+            failure.kind = FailureKind::Infrastructure;
+            failure.message = format!("{}; worker shutdown: {shutdown}", failure.message);
+            return Err(failure);
+        }
+    };
+    match response {
+        TestSessionResponse::Discovered { tests } => {
+            let mut identities = BTreeSet::new();
+            for test in &tests {
+                test.validate()
+                    .map_err(|error| TestFailure::new(FailureKind::Setup, error))?;
+                if !identities.insert(&test.id) {
+                    return Err(TestFailure::new(
+                        FailureKind::Setup,
+                        format!("duplicate test identity: {}", test.id),
+                    ));
+                }
+            }
+            Ok(tests)
+        }
+        TestSessionResponse::Rejected { failure } => Err(failure),
+        _ => Err(infrastructure(
+            "test worker did not return discovery results",
+        )),
+    }
+}
+
+fn infrastructure(error: impl std::fmt::Display) -> TestFailure {
+    TestFailure::new(FailureKind::Infrastructure, error.to_string())
+}

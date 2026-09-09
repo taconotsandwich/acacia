@@ -1,3 +1,6 @@
+mod runner;
+mod worker;
+pub use runner::TestRunner;
 mod report;
 pub use report::{write_json, write_junit, TestRunReport};
 mod request;
