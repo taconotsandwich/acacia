@@ -2393,8 +2393,12 @@ dependencies = [
 name = "acacia-test-host"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
+ "acacia-console",
+ "acacia-ecs",
  "acacia-test",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
