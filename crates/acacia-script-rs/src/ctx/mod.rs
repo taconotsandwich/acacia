@@ -41,6 +41,7 @@
 mod assets;
 mod commands;
 mod components;
+mod coroutine;
 mod declared_view;
 mod events;
 mod hierarchy;

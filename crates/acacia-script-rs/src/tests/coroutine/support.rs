@@ -2,7 +2,6 @@ use alloc::boxed::Box;
 
 use acacia_ecs::{Component, ComponentTypeId, Entity, World};
 
-use crate::coroutine::Coroutines;
 use crate::{NativeScriptRegistry, TimeResource};
 
 #[derive(Default, Clone)]
@@ -32,7 +31,6 @@ pub(crate) fn setup() -> (World, NativeScriptRegistry, Entity, ComponentTypeId) 
     world
         .add_boxed_component_by_id(entity, cid, Box::new(Owner::default()))
         .unwrap();
-    world.add_component(entity, Coroutines::default());
     crate::lifecycle::states_mut(&mut world).mark_started(entity, cid);
     world.insert_resource(TimeResource {
         delta_time: 0.25,

@@ -1,9 +1,12 @@
+use core::future::Future;
+
 use acacia_ecs::{Component, Entity};
 use acacia_scripting_core::StatusCode;
 
 use crate::ScriptCtx;
 
 use super::slot::{WorldRequest, WorldRequestSlot};
+use super::CoroutineHandle;
 
 /// Owned coroutine capabilities; all world borrows belong to the servicing pump.
 #[derive(Clone)]
@@ -46,6 +49,15 @@ impl CoroutineContext {
 
     pub fn destroy(&self, entity: Entity) -> WorldRequest<()> {
         self.with_world(move |context| context.destroy(entity))
+    }
+
+    /// Admit an independent child at the next pump boundary. Cancelling this
+    /// task does not cancel the child; removing their owner cancels both.
+    pub fn spawn_coroutine<F: Future<Output = ()> + Send + 'static>(
+        &self,
+        build: impl FnOnce(CoroutineContext) -> F + Send + 'static,
+    ) -> WorldRequest<CoroutineHandle> {
+        self.with_world(move |context| context.spawn_coroutine(build))
     }
 }
 

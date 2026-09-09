@@ -1,5 +1,6 @@
 mod facade;
 mod install;
+pub(crate) mod lifecycle;
 mod pump;
 pub mod slot;
 pub mod store;

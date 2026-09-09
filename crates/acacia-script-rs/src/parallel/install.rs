@@ -65,7 +65,11 @@ fn build_declared_node_access(
         }
     }
 
-    for cid in [disabled_cid, dbp_cid] {
+    for cid in [
+        disabled_cid,
+        dbp_cid,
+        ComponentTypeId::of::<crate::coroutine::Coroutines>(),
+    ] {
         if !access.component_writes().contains(&cid) {
             access.add_component_read(cid);
         }

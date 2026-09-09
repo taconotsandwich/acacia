@@ -179,6 +179,7 @@ pub use callbacks::{
     Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost,
     OnApplicationQuit, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
+pub use coroutine::{CoroutineContext, CoroutineFault, CoroutineHandle, CoroutineStatus};
 pub use ctx::{
     AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, EventIds,
     EventStream, ResourceIds, ScriptCtx, ScriptSeams,
