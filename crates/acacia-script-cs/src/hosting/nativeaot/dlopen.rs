@@ -26,6 +26,17 @@ fn load_symbol<T: Copy>(
 }
 
 impl NativeAotRuntime {
+    /// Resolve the generated static test bootstrap only for an explicit test run.
+    /// Ordinary managed builds do not export it and never call this method.
+    pub fn test_dispatch(&self) -> Result<super::ManagedTestDispatchFn, ScriptingError> {
+        load_symbol(
+            &self._library,
+            b"managed_test_dispatch\0",
+            "GeneratedTestBootstrap",
+            "managed_test_dispatch",
+        )
+    }
+
     /// Load a NativeAOT-compiled shared library and resolve its entry points.
     pub fn load(lib_path: &Path) -> Result<Self, ScriptingError> {
         // A bare soname (no directory component) is resolved by the dynamic

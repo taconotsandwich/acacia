@@ -1,7 +1,7 @@
 use acacia_app::App;
 
 pub(super) struct ManagedNativeRuntimeResource {
-    _runtime: acacia_script_cs::hosting::nativeaot::NativeAotRuntime,
+    pub(super) runtime: acacia_script_cs::hosting::nativeaot::NativeAotRuntime,
 }
 
 impl acacia_ecs::Resource for ManagedNativeRuntimeResource {}
@@ -40,7 +40,7 @@ pub(super) fn load_native_scripts(
     let (register, unregister) = runtime.plugin_library_hooks();
     app.world.insert_resource(play_dispatcher);
     app.world
-        .insert_resource(ManagedNativeRuntimeResource { _runtime: runtime });
+        .insert_resource(ManagedNativeRuntimeResource { runtime });
 
     let Some(_world_guard) =
         acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
@@ -71,7 +71,7 @@ pub(super) fn load_native_scripts(
     let initialization = app
         .world
         .resource::<ManagedNativeRuntimeResource>()
-        ._runtime
+        .runtime
         .initialize(acacia_script_cs::hosting::abi::ManagedHostKind::Player);
     drop(_world_guard);
     let (dispatcher, data_dispatcher) = match initialization {

@@ -122,6 +122,8 @@ pub use coreclr_host::{
 pub(crate) use error::RuntimeError;
 #[cfg(feature = "scripting")]
 pub use ffi_exports::retain_managed_pinvoke_exports;
+#[cfg(all(feature = "scripting", feature = "project-tests"))]
+pub use managed_scripts::{dispatch_managed_test, managed_test_host_loaded};
 pub use logging::init_logging;
 pub use project_time::{apply_controlled_clock, configure_fixed_timestep};
 

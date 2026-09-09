@@ -17,6 +17,7 @@ mod static_link;
 /// Function pointer type for the NativeAOT managed init entry point.
 pub type ManagedInitFn = unsafe extern "C" fn() -> i32;
 pub type ManagedVersionFn = unsafe extern "C" fn() -> i32;
+pub type ManagedTestDispatchFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
 
 /// Function pointer types for the managed native-plugin library registration
 /// entry points. `nint` maps to a raw pointer and `int` to `i32`.

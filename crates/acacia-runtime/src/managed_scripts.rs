@@ -3,6 +3,10 @@ use acacia_app::App;
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 mod coreclr;
+#[cfg(all(feature = "scripting", feature = "project-tests"))]
+mod testing;
+#[cfg(all(feature = "scripting", feature = "project-tests"))]
+pub use testing::{dispatch_managed_test, managed_test_host_loaded};
 #[cfg(not(target_arch = "wasm32"))]
 mod native_plugins;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]

@@ -5,6 +5,8 @@ use crate::coreclr_host::{claim_coreclr_play_session, shared_coreclr_host, CoreC
 pub(super) struct ManagedCoreClrRuntimeResource {
     pub(super) host: &'static acacia_script_cs::hosting::bridge::CoreClrHost,
     pub(super) engine_dll: std::path::PathBuf,
+    #[cfg(feature = "project-tests")]
+    pub(super) entry_assembly: Option<std::path::PathBuf>,
     pub(super) play_lease: Option<CoreClrPlayLease>,
     pub(super) unload_gameplay_assembly: bool,
 }
@@ -65,6 +67,8 @@ pub(super) fn load_coreclr_scripts(
     app.world.insert_resource(ManagedCoreClrRuntimeResource {
         host,
         engine_dll,
+        #[cfg(feature = "project-tests")]
+        entry_assembly: Some(assembly.clone()),
         play_lease: Some(play_lease),
         unload_gameplay_assembly: false,
     });
