@@ -74,6 +74,9 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
         CatalogSourceIdentity {
             field_map_instance,
             registration_revision,
+            rpc_schema_digest: world
+                .get_resource::<crate::rpc::ScriptRpcInbox>()
+                .map_or(0, |inbox| inbox.schema_digest()),
         }
     };
     if resources.runtime.catalog_source == Some(source) {
@@ -95,7 +98,10 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
     }
     let discovered = discover_world_script_replication_catalog(world);
     match discovered {
-        Ok(catalog) => activate_catalog(world, resources, source, catalog),
+        Ok(mut catalog) => {
+            catalog.set_rpc_schema_digest(source.rpc_schema_digest);
+            activate_catalog(world, resources, source, catalog)
+        }
         Err(error) => reject_local_catalog(world, resources, source, error),
     }
 }

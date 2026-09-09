@@ -23,6 +23,7 @@ pub(super) struct SessionIdentity {
 pub(super) struct CatalogSourceIdentity {
     pub(super) field_map_instance: u64,
     pub(super) registration_revision: u64,
+    pub(super) rpc_schema_digest: u128,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -288,6 +288,79 @@ fn entity_rpc_send_reports_unready_recipient_without_queuing() {
 }
 
 #[test]
+fn entity_rpc_contract_mismatch_prevents_peer_readiness() {
+    for mismatch in 0..5 {
+        let mut server = empty_metadata_app(ReplicationBridgeRole::Server);
+        let mut client = empty_metadata_app(ReplicationBridgeRole::Client);
+        register(&mut server, ScriptRpcDirection::Server);
+        let mut method = ScriptRpcMethod {
+            id: 1,
+            script_type: 2,
+            signature: 3,
+            direction: ScriptRpcDirection::Server,
+            require_owner: true,
+        };
+        match mismatch {
+            0 => method.signature = 4,
+            1 => method.script_type = 4,
+            2 => method.id = 4,
+            3 => method.require_owner = false,
+            _ => {
+                method.direction = ScriptRpcDirection::Client;
+                method.require_owner = false;
+            }
+        }
+        client
+            .world
+            .resource_mut::<ScriptRpcInbox>()
+            .register(method)
+            .unwrap();
+        ecs_ir_apply(&mut server.world);
+        transfer(&server, &client);
+        ecs_ir_apply(&mut client.world);
+        assert!(!client
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(ConnectionId(7)));
+        assert_eq!(
+            client
+                .world
+                .resource::<EcsIrReplicationStatus>()
+                .terminal_disconnects(),
+            1
+        );
+    }
+}
+
+#[test]
+fn entity_rpc_registration_change_restarts_handshake_and_discards_pending_calls() {
+    let (mut server, mut client) = pair();
+    let (_, _) = target(&mut server, 7);
+    let (entity, _) = target(&mut client, 7);
+    queue_script_rpc(&mut client.world, entity, 1, 0, None, &[]).unwrap();
+    ecs_ir_emit(&mut client.world);
+    transfer(&client, &server);
+    ecs_ir_apply(&mut server.world);
+    server
+        .world
+        .resource_mut::<ScriptRpcInbox>()
+        .register(ScriptRpcMethod {
+            id: 4,
+            script_type: 2,
+            signature: 3,
+            direction: ScriptRpcDirection::Server,
+            require_owner: true,
+        })
+        .unwrap();
+    ecs_ir_apply(&mut server.world);
+    assert!(!server
+        .world
+        .resource::<EcsIrReplicationStatus>()
+        .peer_ready(ConnectionId(7)));
+    assert!(crate::rpc::take_script_rpc(&mut server.world).is_none());
+}
+
+#[test]
 fn entity_rpc_cannot_bypass_readiness_or_ownership() {
     for before_ready in [true, false] {
         let mut server = if before_ready {

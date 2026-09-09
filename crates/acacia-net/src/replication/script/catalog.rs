@@ -163,6 +163,10 @@ impl ScriptReplicationCatalog {
         &self.schema
     }
 
+    pub(crate) fn set_rpc_schema_digest(&mut self, digest: u128) {
+        self.schema.set_rpc_schema_digest(digest);
+    }
+
     pub fn record(&self, script_type_id: u64) -> Option<&ScriptRecordSchema> {
         self.records.get(&script_type_id)
     }

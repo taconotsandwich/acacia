@@ -63,6 +63,7 @@ struct PeerProgress {
 #[derive(Default)]
 pub struct ScriptRpcInbox {
     methods: BTreeMap<u64, ScriptRpcMethod>,
+    schema_digest: u128,
     generation: u64,
     next_sequence: u64,
     peers: HashMap<ConnectionId, PeerProgress>,
@@ -116,7 +117,20 @@ impl ScriptRpcInbox {
             return Err(ScriptRpcError::Capacity);
         }
         self.methods.insert(method.id, method);
+        let mut digest = xxhash_rust::xxh3::Xxh3::new();
+        digest.update(b"acacia.script-rpc-schema\0");
+        for method in self.methods.values() {
+            digest.update(&method.id.to_le_bytes());
+            digest.update(&method.script_type.to_le_bytes());
+            digest.update(&method.signature.to_le_bytes());
+            digest.update(&[method.direction as u8, u8::from(method.require_owner)]);
+        }
+        self.schema_digest = digest.digest128();
         Ok(())
+    }
+
+    pub(crate) fn schema_digest(&self) -> u128 {
+        self.schema_digest
     }
 
     pub fn method(&self, id: u64) -> Option<ScriptRpcMethod> {
