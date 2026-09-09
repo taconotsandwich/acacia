@@ -28,7 +28,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let deserialize_impl = deserialize_fields(ident, &field_idents, &field_keys, &field_types);
     let capture_impl = capture_fields(ident, &field_idents, &field_keys, &field_types);
     let bound_assertions = bound_assertions(ident, &field_types, true);
-    let fields_static = field_metadata(&field_keys, &field_types, field_count);
+    let fields_static = field_metadata(&field_keys, &field_types, field_count, &input.fields);
 
     let rr_names: Vec<String> = input
         .access
@@ -145,7 +145,7 @@ pub fn data(input: &DataInput) -> TokenStream {
     let field_count = field_idents.len();
     let deserialize_impl = deserialize_fields(ident, &field_idents, &field_keys, &field_types);
     let bound_assertions = bound_assertions(ident, &field_types, false);
-    let fields_static = field_metadata(&field_keys, &field_types, field_count);
+    let fields_static = field_metadata(&field_keys, &field_types, field_count, &input.fields);
     let defaults_build = field_defaults(&field_keys, &field_idents, &field_types, ident);
 
     quote! {
@@ -304,7 +304,16 @@ fn field_metadata(
     field_keys: &[String],
     field_types: &[&syn::Type],
     field_count: usize,
+    fields: &[FieldSpec],
 ) -> TokenStream {
+    let policies = fields.iter().map(|field| {
+        if field.replicated {
+            let predict = field.predict;
+            quote!(::acacia_script_rs::__private::ReplicationPolicy::replicated(#predict))
+        } else {
+            quote!(::acacia_script_rs::__private::ReplicationPolicy::NONE)
+        }
+    });
     quote! {
         static __ACACIA_FIELDS:
             [::acacia_script_rs::__private::FieldMeta; #field_count] = [
@@ -314,6 +323,7 @@ fn field_metadata(
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::KIND,
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::IS_LIST,
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::ASSET_TYPE,
+                    #policies,
                 )
             ),*
         ];

@@ -47,6 +47,15 @@ fn read_field_metas(
     let mut names = HashSet::with_capacity(fields.len());
     for meta in fields {
         let name = meta.name;
+        if (meta.replication.predict && !meta.replication.replicated)
+            || (owner_kind == "data" && meta.replication.replicated)
+        {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "{owner_kind} `{owner_name}` field `{name}` has invalid replication policy"
+                ),
+            });
+        }
         if name.is_empty() {
             return Err(RegistryError::MalformedManifest {
                 reason: format!("{owner_kind} `{owner_name}` has an empty authored field name"),
@@ -69,6 +78,7 @@ fn read_field_metas(
         }
         let asset_type = read_asset_type(meta, owner_kind, owner_name)?;
         out.push(ScriptFieldInfo {
+            replication: meta.replication,
             name: name.to_owned(),
             kind: meta.kind,
             asset_type,

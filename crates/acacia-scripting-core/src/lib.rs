@@ -65,11 +65,13 @@ pub mod node_guard;
 pub mod pending_script_fields;
 #[cfg(feature = "managed-data")]
 pub mod reference_table;
+mod replication_policy;
 pub mod schedule_sets;
 pub mod script_commands;
 #[cfg(feature = "managed")]
 pub mod script_fatal;
 pub mod script_host;
+pub use replication_policy::ReplicationPolicy;
 #[cfg(feature = "managed")]
 pub mod script_mutation;
 #[cfg(feature = "managed-data")]

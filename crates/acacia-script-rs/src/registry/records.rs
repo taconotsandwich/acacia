@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x83C6_5EA1;
+pub const SCRIPT_ABI_REVISION: u32 = 0xA786_B915;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -139,6 +139,7 @@ pub enum FieldKind {
 /// borrows it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FieldMeta {
+    pub replication: acacia_scripting_core::ReplicationPolicy,
     /// The field's authored key (the struct member name).
     pub name: &'static str,
     /// The referenced asset type's catalog name, or `None` when this field is

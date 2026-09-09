@@ -90,6 +90,15 @@ pub(in crate::registry) fn build_entry(
         name.as_str(),
     )?;
 
+    if fields.iter().any(|field| field.replication.replicated) && record.field_access.is_none() {
+        return Err(RegistryError::MalformedManifest {
+            reason: alloc::format!(
+                "script `{}` declares replicated fields without generated field access",
+                name.as_str()
+            ),
+        });
+    }
+
     let layout_claims = read_layout_claims(
         record,
         name.as_str(),

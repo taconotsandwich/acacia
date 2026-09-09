@@ -125,3 +125,72 @@ fn captured_dynamic_fields_initialize_a_new_typed_script() {
         fields
     );
 }
+
+#[cfg(feature = "replication")]
+#[test]
+fn native_fields_round_trip_through_the_canonical_script_codec() {
+    use acacia_script_rs::replication::{
+        capture_script_fields, prepare_script_fields, script_field_metadata,
+    };
+    use acacia_scripting_core::field_map::{
+        canonical_network_schema_id, canonical_script_layout_fingerprint,
+    };
+    let mut registry = load();
+    let mut world = World::new();
+    register_script_components(&mut world, &mut registry).unwrap();
+    let entry = registry.get(id_of(&derived("Holder"))).unwrap();
+    let metadata = script_field_metadata(entry).unwrap();
+    assert_eq!(
+        metadata.layout_fingerprint,
+        canonical_script_layout_fingerprint(&metadata).unwrap()
+    );
+    assert_eq!(
+        metadata.network_schema_id,
+        canonical_network_schema_id(&metadata).unwrap()
+    );
+    assert_ne!(metadata.network_schema_id, 0);
+    assert!(
+        metadata
+            .fields
+            .iter()
+            .find(|field| field.name == "label")
+            .unwrap()
+            .replication
+            .replicated
+    );
+    assert!(!metadata.dynamic_fields[0].replication.replicated);
+    let component = entry.component_type_id().unwrap();
+    let entity = world.spawn();
+    world
+        .add_boxed_component_by_id(
+            entity,
+            component,
+            Box::new(Holder {
+                label: 42,
+                name: "local label".into(),
+                _internal: true,
+                ..Holder::default()
+            }),
+        )
+        .unwrap();
+    let mut snapshot = capture_script_fields(&world, entity, entry, &metadata).unwrap();
+    snapshot.fixed[..4].copy_from_slice(&19u32.to_le_bytes());
+    let staged = prepare_script_fields(&world, Some(entity), entry, &metadata, &snapshot).unwrap();
+    let staged = staged.downcast_ref::<Holder>().unwrap();
+    assert_eq!(staged.label, 19);
+    assert_eq!(staged.name, "local label");
+    assert!(staged._internal);
+    assert_eq!(
+        (entry.field_access().unwrap().capture)(&world, entity, component).unwrap()[0].1,
+        AuthoredValue::Integer(42)
+    );
+
+    let collector = registry.get(id_of(&derived("Collector"))).unwrap();
+    let metadata = script_field_metadata(collector).unwrap();
+    let weights = metadata
+        .dynamic_fields
+        .iter()
+        .find(|field| field.name == "weights")
+        .unwrap();
+    assert!(weights.replication.replicated && weights.replication.predict);
+}

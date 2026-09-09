@@ -68,12 +68,14 @@ fn data_record(
 
 static FIELD_METADATA: [FieldMeta; 2] = [
     FieldMeta {
+        replication: acacia_scripting_core::ReplicationPolicy::NONE,
         name: "damage",
         asset_type: None,
         kind: FieldKind::U32,
         list: false,
     },
     FieldMeta {
+        replication: acacia_scripting_core::ReplicationPolicy::NONE,
         name: "title",
         asset_type: None,
         kind: FieldKind::String,
@@ -116,6 +118,7 @@ fn data_records_round_trip_layout_fields_and_defaults() {
         entry.fields(),
         [
             ScriptFieldInfo {
+                replication: acacia_scripting_core::ReplicationPolicy::NONE,
                 name: "damage".to_owned(),
                 kind: FieldKind::U32,
                 asset_type: None,
@@ -123,6 +126,7 @@ fn data_records_round_trip_layout_fields_and_defaults() {
                 default: Some(AuthoredValue::Integer(11)),
             },
             ScriptFieldInfo {
+                replication: acacia_scripting_core::ReplicationPolicy::NONE,
                 name: "title".to_owned(),
                 kind: FieldKind::String,
                 asset_type: None,

@@ -68,6 +68,7 @@ pub use ::linkme;
 // field traits below are re-exported).
 pub use acacia_dylib::guard_entry_point;
 pub use acacia_scripting_core::field_tlv::{encode_fields, AuthoredValue};
+pub use acacia_scripting_core::ReplicationPolicy;
 
 // The authored-`#[field]` deserialization surface the derive emits paths into:
 // the per-type `DeserializeFields` impl it generates, the `FieldValue` bound it
@@ -263,8 +264,10 @@ pub const fn field_meta(
     kind: FieldKind,
     list: bool,
     asset_type: Option<&'static str>,
+    replication: ReplicationPolicy,
 ) -> FieldMeta {
     FieldMeta {
+        replication,
         name,
         asset_type,
         kind,

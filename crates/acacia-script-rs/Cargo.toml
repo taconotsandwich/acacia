@@ -35,6 +35,7 @@ std = [
     "uuid/js",
 ]
 plugin = ["dep:acacia-dylib", "dep:acacia-script-rs-derive", "dep:linkme"]
+replication = ["std", "acacia-scripting-core/managed-data"]
 # The asset seam's local arm. With this on, `AssetSeam::local` points the eleven
 # entries at this image's own copy of `acacia_scripting_core::assets`, which is
 # what the image that owns the process-global asset handle table wants. A plugin

@@ -68,6 +68,7 @@ fn the_combined_entry_point_stages_exactly_as_the_script_path_does() {
     // layout claim, authored fields and an execution order - so the entry
     // comparison has something to compare on the script side too.
     static FIELDS: [FieldMeta; 1] = [FieldMeta {
+        replication: acacia_scripting_core::ReplicationPolicy::NONE,
         name: "speed",
         asset_type: None,
         kind: FieldKind::F32,

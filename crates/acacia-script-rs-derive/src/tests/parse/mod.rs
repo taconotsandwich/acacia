@@ -2,6 +2,29 @@ use super::*;
 use quote::quote;
 
 #[test]
+fn replication_requires_a_script_and_a_known_policy() {
+    assert!(DataInput::parse(
+        TokenStream::new(),
+        quote! {
+            struct Asset { #[replicated] health: i32 }
+        }
+    )
+    .is_err());
+    for marker in [
+        quote!(#[replicated(unknown)]),
+        quote!(#[replicated] #[replicated]),
+    ] {
+        assert!(ScriptInput::parse(
+            TokenStream::new(),
+            quote! {
+                struct Player { #marker health: i32 }
+            }
+        )
+        .is_err());
+    }
+}
+
+#[test]
 fn reserved_script_metadata_field_is_rejected() {
     let result = ScriptInput::parse(
         TokenStream::new(),

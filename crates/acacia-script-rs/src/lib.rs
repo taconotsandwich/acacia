@@ -86,6 +86,8 @@ pub mod mask;
 pub mod parallel;
 pub mod reference;
 pub mod registry;
+#[cfg(feature = "replication")]
+pub mod replication;
 pub mod runners;
 pub mod schedule;
 pub mod storage;

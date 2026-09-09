@@ -67,6 +67,7 @@ use manifest::callback_index;
 /// [`FieldKind`].
 #[derive(Clone, PartialEq, Debug)]
 pub struct ScriptFieldInfo {
+    pub replication: acacia_scripting_core::ReplicationPolicy,
     /// The field's authored key (the struct member name).
     pub name: String,
     /// The field's editor kind. For a list field this is the *element* kind.

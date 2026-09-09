@@ -42,6 +42,8 @@ pub struct ClaimedName {
 /// One authored `#[field]` member: the field name (the key its value is
 /// authored under) and its Rust type (the [`FieldValue`] impl to read it with).
 pub struct FieldSpec {
+    pub replicated: bool,
+    pub predict: bool,
     /// The field identifier - also the TOML key the value is authored under.
     pub ident: syn::Ident,
     /// The field's declared type.
@@ -111,6 +113,12 @@ impl DataInput {
             "#[data]",
             "a data type needs one concrete layout and a stable derived name",
         )?;
+        if let Some(field) = parsed.fields.iter().find(|field| field.replicated) {
+            return Err(syn::Error::new_spanned(
+                &field.ident,
+                "#[replicated] requires a #[script] field",
+            ));
+        }
         Ok(Self {
             ident: parsed.ident,
             item: parsed.item,
@@ -352,6 +360,8 @@ fn strip_field_markers<'a>(
     let mut marked = Vec::new();
     for field in fields {
         let mut is_field = false;
+        let mut replicated = false;
+        let mut predict = false;
         for attr in &field.attrs {
             if attr.path().is_ident("field") {
                 if !matches!(attr.meta, Meta::Path(_)) {
@@ -362,8 +372,27 @@ fn strip_field_markers<'a>(
                 }
                 is_field = true;
             }
+            if attr.path().is_ident("replicated") {
+                if replicated {
+                    return Err(syn::Error::new_spanned(attr, "duplicate #[replicated]"));
+                }
+                replicated = true;
+                is_field = true;
+                match &attr.meta {
+                    Meta::Path(_) => {}
+                    Meta::List(list) if list.tokens.to_string() == "predict" => predict = true,
+                    _ => {
+                        return Err(syn::Error::new_spanned(
+                            attr,
+                            "expected #[replicated] or #[replicated(predict)]",
+                        ))
+                    }
+                }
+            }
         }
-        field.attrs.retain(|attr| !attr.path().is_ident("field"));
+        field
+            .attrs
+            .retain(|attr| !attr.path().is_ident("field") && !attr.path().is_ident("replicated"));
         if is_field {
             // Authored field values are keyed by name, so a `#[field]` needs one.
             let ident = field.ident.clone().ok_or_else(|| {
@@ -379,6 +408,8 @@ fn strip_field_markers<'a>(
                 ));
             }
             marked.push(FieldSpec {
+                replicated,
+                predict,
                 ident,
                 ty: field.ty.clone(),
             });

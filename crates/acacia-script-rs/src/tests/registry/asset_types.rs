@@ -5,6 +5,7 @@ const FIELD: &str = "target";
 
 fn field_meta(kind: FieldKind, asset_type: Option<&'static str>) -> FieldMeta {
     FieldMeta {
+        replication: acacia_scripting_core::ReplicationPolicy::NONE,
         name: FIELD,
         asset_type,
         kind,

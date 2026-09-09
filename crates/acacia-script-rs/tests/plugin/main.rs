@@ -120,7 +120,7 @@ impl OnDestroy for Mover {
 #[script]
 #[derive(Default, Clone)]
 struct Holder {
-    #[field]
+    #[replicated]
     label: u32,
     #[field]
     name: String,
@@ -139,7 +139,7 @@ struct Holder {
 #[script]
 #[derive(Default, Clone)]
 struct Collector {
-    #[field]
+    #[replicated(predict)]
     weights: Vec<f32>,
     #[field]
     tags: Vec<String>,
