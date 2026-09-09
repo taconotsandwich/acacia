@@ -1,6 +1,10 @@
 #[allow(dead_code)]
 #[path = "product_harness/process.rs"]
 mod process;
+#[path = "server_images/publish.rs"]
+mod publish;
+#[path = "server_images/registry.rs"]
+mod registry;
 #[allow(dead_code)]
 #[path = "product_harness/support.rs"]
 mod support;
