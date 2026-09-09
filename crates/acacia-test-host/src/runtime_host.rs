@@ -1,3 +1,5 @@
+#[cfg(feature = "player")]
+pub(crate) mod fixtures;
 use acacia_app::{App, ControlledClock, Time};
 use acacia_ecs::FixedTimestep;
 use acacia_test::{TestCommand, TestFailure, TestPresentation, UiTestAction};

@@ -9,12 +9,16 @@ default = ["native"]
 native = ["acacia-test/native"]
 application = ["dep:acacia-runtime"]
 managed = ["application", "acacia-runtime/scripting"]
+player = ["application", "native", "acacia-runtime/scripting-rs", "dep:acacia-scripting-core", "dep:tempfile", "dep:pollster"]
 input = ["dep:acacia-input"]
 rendering = ["dep:acacia-gpu", "dep:acacia-render"]
 window = ["input", "dep:acacia-window"]
 ui = ["window", "dep:acacia-ui"]
 
 [dependencies]
+pollster = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["project-tests"], optional = true }
 image.workspace = true
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
