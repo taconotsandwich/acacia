@@ -10,10 +10,15 @@
 # host-native.
 set -euo pipefail
 
-if [ "$#" -ne 0 ]; then
-    echo "usage: .config/just/managed-native-ffi" >&2
+profile=full
+case "$*" in
+"") ;;
+--network) profile=network ;;
+*)
+    echo "usage: .config/just/managed-native-ffi [--network]" >&2
     exit 2
-fi
+    ;;
+esac
 cd "$(dirname "$0")/../.."
 
 case $(uname -s) in
@@ -26,6 +31,9 @@ Linux) extension=so ;;
 esac
 
 out=target/acacia-dev/managed-native-ffi
+if [ "$profile" = network ]; then
+    out=target/acacia-dev/managed-network-ffi
+fi
 mkdir -p "$out"
 rm -f "$out/libacacia_http.$extension" "$out/libacacia_net.$extension" \
     "$out/libacacia_runtime.$extension" "$out/libtest_plugin.$extension" \
@@ -76,7 +84,17 @@ done
 
 stage acacia_http -p acacia-http-cdylib --features acacia-http/ffi
 stage acacia_net -p acacia-net-cdylib --features acacia-net/ffi
-stage acacia_runtime -p acacia-runtime-cdylib --features "$runtime_features"
+if [ "$profile" = network ]; then
+    stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
+        acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/scripting-rs,acacia-runtime/acacia-networking,acacia-runtime/acacia-http,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/parallel
+else
+    stage acacia_runtime -p acacia-runtime-cdylib --features "$runtime_features"
+fi
+.config/just/require-produced "$out/libacacia_http.$extension" "$out/libacacia_net.$extension" \
+    "$out/libacacia_runtime.$extension"
+if [ "$profile" = network ]; then
+    exit 0
+fi
 stage test_plugin --manifest-path crates/acacia-dylib/tests/fixtures/test-plugin/Cargo.toml
 stage error_plugin --manifest-path crates/acacia-dylib/tests/fixtures/error-plugin/Cargo.toml
 .config/just/require-produced "$out/libacacia_http.$extension" "$out/libacacia_net.$extension" \
