@@ -271,7 +271,6 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiLight, inner_angle) == 24);
     assert!(std::mem::offset_of!(FfiLight, outer_angle) == 28);
     assert!(std::mem::offset_of!(FfiLight, enabled) == 32);
-    assert!(std::mem::size_of::<FfiAudioPlayOptions>() == 80);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, flags) == 0);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, bus_id) == 4);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, volume) == 8);

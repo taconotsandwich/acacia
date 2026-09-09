@@ -460,8 +460,12 @@ fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip(
     use crate::spatial::hrtf::PanningSpatializer;
     let mut h = Harness::new(32);
     h.clip("tone", 4);
-    h.audio.register_spatializer("unusable-default", |_| Err(AudioError::InvalidClipMetadata)).unwrap();
-    h.audio.set_default_spatializer(Some("unusable-default")).unwrap();
+    h.audio
+        .register_spatializer("unusable-default", |_| Err(AudioError::InvalidClipMetadata))
+        .unwrap();
+    h.audio
+        .set_default_spatializer(Some("unusable-default"))
+        .unwrap();
     h.audio
         .register_spatializer("event-pan", |_| Ok(Box::new(PanningSpatializer::default())))
         .unwrap();

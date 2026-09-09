@@ -25,6 +25,8 @@ fields = [
     { name = "occlusion", type = "f32" },
     { name = "obstruction", type = "f32" },
     { name = "start_sample", type = "u64" },
+    { name = "spatializer_name", type = "*const u8" },
+    { name = "spatializer_length", type = "u32" },
 
 ]
 

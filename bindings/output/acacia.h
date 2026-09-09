@@ -469,6 +469,8 @@ struct acacia_audio_play_options {
     float occlusion;
     float obstruction;
     uint64_t start_sample;
+    const uint8_t* spatializer_name;
+    uint32_t spatializer_length;
 };
 
 struct acacia_ffi_session_status {

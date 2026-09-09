@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
-public enum AudioSpatializer
+public readonly record struct AudioSpatializer(string Name)
 {
-    Panning,
-    Hrtf,
+    public static AudioSpatializer Panning => new("panning");
+    public static AudioSpatializer Hrtf => new("hrtf");
 }

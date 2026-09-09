@@ -169,6 +169,7 @@ fn start_stream_voice(
         stream: consumer,
         release: None,
         start: VoiceStart {
+            spatializer: None,
             monitor: None,
             bus: BusId(settings.bus()),
             priority: settings.priority(),

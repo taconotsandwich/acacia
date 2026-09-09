@@ -32,17 +32,23 @@ public sealed class AudioSource2D : Component2D
         AudioGuards.RequirePlayOptions(options, nameof(options));
         unsafe
         {
-            FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
-            uint voiceId;
-            StatusCode status = NativeMethods.acacia_audio_source2d_play(
-                Entity.Inner,
-                0,
-                (nint)(&ffiOptions),
-                (nint)(&voiceId));
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio source 2D play failed", status));
+            byte[]? spatializerBytes = options.Spatializer is { } renderer
+                ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
+            fixed (byte* spatializerName = spatializerBytes)
+            {
+                FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
+                ffiOptions.SpatializerName = (IntPtr)spatializerName;
+                uint voiceId;
+                StatusCode status = NativeMethods.acacia_audio_source2d_play(
+                    Entity.Inner,
+                    0,
+                    (nint)(&ffiOptions),
+                    (nint)(&voiceId));
+                if (status != StatusCode.Ok)
+                    throw new InvalidOperationException(NativeErrors.Describe("Audio source 2D play failed", status));
 
-            return new AudioVoice(voiceId);
+                return new AudioVoice(voiceId);
+            }
         }
     }
 
