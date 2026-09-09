@@ -202,6 +202,24 @@ impl Coroutines {
         core::mem::take(&mut self.store.lock().tasks)
     }
 
+    pub(super) fn take_runnable_tasks(&self) -> Vec<CoroutineTask> {
+        self.store
+            .lock()
+            .tasks
+            .extract_if(.., |task| {
+                if task.handle.is_finished() {
+                    return true;
+                }
+                let schedule = &task.slot.schedule;
+                if !schedule.active.load(Ordering::Acquire) {
+                    return false;
+                }
+                let ready = schedule.take_ready();
+                ready || task.slot.needs_service()
+            })
+            .collect()
+    }
+
     pub fn restore_tasks(&self, mut tasks: Vec<CoroutineTask>) {
         tasks.retain(|task| !task.handle.is_finished());
         let mut store = self.store.lock();

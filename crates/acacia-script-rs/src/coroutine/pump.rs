@@ -157,7 +157,8 @@ fn run_task(
     timing: FrameTiming,
     report: &mut CoroutineReport,
 ) -> Result<bool, CoroutineFault> {
-    let mut context = Context::from_waker(Waker::noop());
+    let waker = Waker::from(task.slot().schedule.clone());
+    let mut context = Context::from_waker(&waker);
     for _ in 0..MAX_POLLS_PER_TASK {
         if task.handle().is_finished() || !world.view().has_component_by_id(entity, task.owner()) {
             return Ok(false);
@@ -167,6 +168,7 @@ fn run_task(
             .get_resource::<NativeScriptStates>()
             .is_none_or(|states| states.is_enabled(entity, task.owner()));
         if !enabled || !world.is_active(entity) {
+            task.slot().schedule.notify();
             report.paused += 1;
             return Ok(true);
         }

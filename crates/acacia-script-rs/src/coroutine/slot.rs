@@ -51,6 +51,7 @@ struct Mailbox {
 #[derive(Clone, Default)]
 pub struct WorldRequestSlot {
     mailbox: Arc<Mutex<Mailbox>>,
+    pub(super) schedule: Arc<super::wait_state::TaskSchedule>,
 }
 
 impl WorldRequestSlot {
@@ -91,6 +92,11 @@ impl WorldRequestSlot {
 
     pub(crate) fn set_tick(&self, tick: CoroutineTick) {
         self.mailbox.lock().tick = tick;
+        self.schedule.set_tick(tick);
+    }
+
+    pub(super) fn needs_service(&self) -> bool {
+        !self.mailbox.lock().pending.is_empty()
     }
 
     pub(super) fn close(&self) -> bool {
@@ -120,6 +126,7 @@ impl WorldRequestSlot {
     ) -> WorldRequest<R> {
         let reply = Arc::new(Mutex::new(None));
         let output = reply.clone();
+        let schedule = self.schedule.clone();
         let live = Arc::new(AtomicBool::new(true));
         WorldRequest {
             slot: self.clone(),
@@ -127,6 +134,7 @@ impl WorldRequestSlot {
                 operation: Box::new(move |context, tick| {
                     operation(context, tick).map(|value| {
                         *output.lock() = Some(value);
+                        schedule.notify();
                     })
                 }),
                 live: live.clone(),
