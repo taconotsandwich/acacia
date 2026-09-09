@@ -39,6 +39,7 @@ use acacia_paths::AcaciaPaths;
 
 mod app_stack;
 mod backend;
+mod clock;
 mod imported_assets;
 mod input;
 mod logs;
@@ -58,6 +59,7 @@ mod ui_bridge;
 mod viewport;
 mod world_node;
 
+pub use clock::ControlledClock;
 pub use native_refresh::{refresh_native_script_manifest, NativeScriptManifestRefresh};
 use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
 
@@ -72,7 +74,7 @@ pub struct RuntimePlayBackend {
     session: Option<PlaySession>,
     user_paths: Option<AcaciaPaths>,
     cleanup_pending: Option<CleanupPendingSession>,
-    controlled_timestep_secs: Option<f32>,
+    controlled_clock: Option<ControlledClock>,
     viewport_width: u32,
     viewport_height: u32,
     viewport_resized_pending: bool,
@@ -96,7 +98,7 @@ impl Default for RuntimePlayBackend {
             session: None,
             user_paths: None,
             cleanup_pending: None,
-            controlled_timestep_secs: None,
+            controlled_clock: None,
             viewport_width: DEFAULT_PLAY_VIEWPORT_WIDTH,
             viewport_height: DEFAULT_PLAY_VIEWPORT_HEIGHT,
             viewport_resized_pending: true,
@@ -114,29 +116,24 @@ impl RuntimePlayBackend {
         self
     }
 
-    /// Drive every runtime frame from one explicit timestep instead of sampling
-    /// the host clock. The same value feeds variable-rate `Time`, the fixed-step
-    /// accumulator, and the physics configuration.
+    /// Drive frames from an explicit delta, preserving authored fixed settings
+    /// unless the clock supplies a fixed-step override.
     ///
     /// This must be configured while play mode is inactive. Normal editor play
     /// remains wall-clock driven when no controlled timestep is installed.
-    pub fn set_controlled_timestep(&mut self, timestep_secs: f32) -> Result<(), PlayError> {
+    pub fn set_controlled_clock(&mut self, clock: ControlledClock) -> Result<(), PlayError> {
         self.ensure_drivable()?;
         if self.session.is_some() {
             return Err(PlayError::AlreadyActive);
         }
-        if !timestep_secs.is_finite() || !(1.0e-5..=0.1).contains(&timestep_secs) {
-            return Err(PlayError::backend(format!(
-                "controlled runtime timestep must be finite and between 0.00001 and 0.1 seconds, found {timestep_secs}"
-            )));
-        }
-        self.controlled_timestep_secs = Some(timestep_secs);
+        clock.validate().map_err(PlayError::backend)?;
+        self.controlled_clock = Some(clock);
         Ok(())
     }
 
     #[must_use]
-    pub const fn controlled_timestep(&self) -> Option<f32> {
-        self.controlled_timestep_secs
+    pub const fn controlled_clock(&self) -> Option<ControlledClock> {
+        self.controlled_clock
     }
 
     fn ensure_drivable(&self) -> Result<(), PlayError> {

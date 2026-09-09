@@ -31,6 +31,19 @@ fn load_manifest(project_root: &Path, context: &str) -> Result<ProjectManifest, 
     Ok(manifest)
 }
 
+pub(super) fn configure_fixed_timestep(
+    app: &mut App,
+    project_root: &Path,
+) -> Result<(), PlayError> {
+    let manifest = load_manifest(project_root, "the play-mode clock")?;
+    let packages = manifest.resolve_engine_packages().map_err(|error| {
+        PlayError::backend(format!(
+            "failed to resolve play-mode clock packages: {error}"
+        ))
+    })?;
+    acacia_runtime::configure_fixed_timestep(app, packages.enabled()).map_err(PlayError::backend)
+}
+
 /// Mirror the project's `[bundle]` declarations into the editor-play native
 /// payload directory before the play world boots.
 ///

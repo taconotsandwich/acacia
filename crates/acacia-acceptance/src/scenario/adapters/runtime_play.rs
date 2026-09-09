@@ -6,7 +6,7 @@ use std::{
 use acacia_app::App;
 use acacia_ecs::FixedTimestep;
 use acacia_editor_play::{PlayError, PlayModeBackend, PlayStepResult};
-use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
 use acacia_node::NodeFile;
 use acacia_paths::AcaciaPaths;
 
@@ -67,9 +67,14 @@ impl RuntimePlayAdapter {
             ClockControl::None => {}
             ClockControl::Fixed(timestep) => {
                 let seconds = fixed_timestep_seconds(timestep)?;
-                backend.set_controlled_timestep(seconds).map_err(|error| {
-                    format!("install runtime-play timestep `{timestep}`: {error}")
-                })?;
+                backend
+                    .set_controlled_clock(ControlledClock {
+                        frame_delta_secs: seconds,
+                        fixed_delta_secs: Some(seconds),
+                    })
+                    .map_err(|error| {
+                        format!("install runtime-play timestep `{timestep}`: {error}")
+                    })?;
             }
             ClockControl::Wall => {
                 return Err(
@@ -90,14 +95,14 @@ impl RuntimePlayAdapter {
 
     #[must_use]
     pub fn installation(&self) -> InstalledAdapterReport {
-        let clock =
-            self.backend
-                .controlled_timestep()
-                .map_or(InstalledClockControl::None, |seconds| {
-                    InstalledClockControl::FixedSeconds {
-                        seconds_bits: seconds.to_bits(),
-                    }
-                });
+        let clock = self
+            .backend
+            .controlled_clock()
+            .map_or(InstalledClockControl::None, |clock| {
+                InstalledClockControl::FixedSeconds {
+                    seconds_bits: clock.frame_delta_secs.to_bits(),
+                }
+            });
         InstalledAdapterReport::observed(
             ScenarioAdapter::RuntimePlay,
             self.filesystem_root.clone(),
@@ -166,9 +171,13 @@ impl RuntimePlayAdapter {
                 "constructed runtime-play execution requires at least one frame".to_owned(),
             );
         }
-        let timestep = self.backend.controlled_timestep().ok_or_else(|| {
-            "constructed runtime-play execution requires an installed fixed timestep".to_owned()
-        })?;
+        let timestep = self
+            .backend
+            .controlled_clock()
+            .and_then(|clock| clock.fixed_delta_secs)
+            .ok_or_else(|| {
+                "constructed runtime-play execution requires an installed fixed timestep".to_owned()
+            })?;
         let mut app = App::new();
         app.world
             .insert_resource(FixedTimestep::with_fixed_delta(timestep));
