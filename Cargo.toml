@@ -90,6 +90,7 @@ members = [
     "crates/acacia-dev",
     "crates/acacia-dev-bundle",
     "crates/acacia-validation",
+    "crates/acacia-test",
     "crates/acacia-benchmark-support",
     "crates/acacia-ui-api",
     "crates/acacia-ui-style",
