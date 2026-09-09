@@ -58,20 +58,23 @@ fn http_package_keeps_native_server_code_out_of_client_builds() {
 }
 
 #[test]
-fn dedicated_server_keeps_explicit_csharp_scripting() {
-    let packages = acacia_engine_packages::resolve_engine_packages([
-        "acacia-script-cs",
-        "acacia-networking",
-        "acacia-http",
-    ])
-    .unwrap();
-
-    let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
-
-    assert!(features.contains(&"server".to_string()));
-    assert!(features.contains(&"scripting".to_string()));
-    assert!(features.contains(&"acacia-networking".to_string()));
-    assert!(features.contains(&"internal-server-http".to_string()));
+fn dedicated_server_keeps_selected_scripting_hosts() {
+    for (rust, managed) in [(true, false), (false, true), (true, true)] {
+        let mut selected = vec!["acacia-networking", "acacia-http"];
+        if rust {
+            selected.push("acacia-script-rs");
+        }
+        if managed {
+            selected.push("acacia-script-cs");
+        }
+        let packages = acacia_engine_packages::resolve_engine_packages(selected).unwrap();
+        let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
+        assert!(features.contains(&"server".to_string()));
+        assert_eq!(features.contains(&"scripting-rs".to_string()), rust);
+        assert_eq!(features.contains(&"scripting".to_string()), managed);
+        assert!(features.contains(&"acacia-networking".to_string()));
+        assert!(features.contains(&"internal-server-http".to_string()));
+    }
 }
 
 #[test]
