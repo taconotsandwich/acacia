@@ -78,6 +78,7 @@ pub mod access;
 pub mod application;
 pub mod attach;
 pub mod callbacks;
+pub mod coroutine;
 pub mod ctx;
 pub mod identity;
 pub mod lifecycle;

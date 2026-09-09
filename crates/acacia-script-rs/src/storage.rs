@@ -72,6 +72,7 @@ pub fn register_script_components(
     }
 
     let registered = pending.len();
+    crate::coroutine::Coroutines::register(world);
     for item in pending {
         // The host owns id issuance; plugin code never runs the id statics.
         let id = ComponentTypeId::next_dynamic();

@@ -1,0 +1,198 @@
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::future::Future;
+use core::pin::Pin;
+use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use core::task::{Context, Poll};
+
+use acacia_core::__private::sync::Mutex;
+use acacia_ecs::{ComponentTypeId, World};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoroutineStatus {
+    Running,
+    Completed,
+    Cancelled,
+}
+
+#[derive(Clone)]
+pub struct CoroutineHandle {
+    state: Arc<AtomicU8>,
+    attachment: Arc<AtomicBool>,
+}
+
+impl CoroutineHandle {
+    /// Cancellation takes effect before the next poll; dropping a handle detaches it.
+    pub fn cancel(&self) {
+        let _ = self
+            .state
+            .compare_exchange(0, 2, Ordering::AcqRel, Ordering::Acquire);
+    }
+
+    pub fn status(&self) -> CoroutineStatus {
+        match self.state.load(Ordering::Acquire) {
+            1 => CoroutineStatus::Completed,
+            0 if self.attachment.load(Ordering::Acquire) => CoroutineStatus::Running,
+            _ => CoroutineStatus::Cancelled,
+        }
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.status() != CoroutineStatus::Running
+    }
+}
+
+pub struct CoroutineTask {
+    owner: ComponentTypeId,
+    sequence: u64,
+    handle: CoroutineHandle,
+    future: Pin<Box<dyn Future<Output = ()> + Send + 'static>>,
+}
+
+impl CoroutineTask {
+    pub fn owner(&self) -> ComponentTypeId {
+        self.owner
+    }
+
+    pub fn sequence(&self) -> u64 {
+        self.sequence
+    }
+
+    pub fn handle(&self) -> &CoroutineHandle {
+        &self.handle
+    }
+
+    pub fn poll(&mut self, context: &mut Context<'_>) -> Poll<()> {
+        if self.handle.is_finished() {
+            return Poll::Ready(());
+        }
+        let result = self.future.as_mut().poll(context);
+        if result.is_ready() {
+            let _ = self
+                .handle
+                .state
+                .compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire);
+        }
+        result
+    }
+}
+
+impl Drop for CoroutineTask {
+    fn drop(&mut self) {
+        self.handle.cancel();
+    }
+}
+
+#[derive(Default)]
+struct Store {
+    tasks: Vec<CoroutineTask>,
+    attachments: Vec<(ComponentTypeId, Arc<AtomicBool>)>,
+    next_sequence: u64,
+}
+
+/// Entity-owned execution state. Clones intentionally start with an empty store.
+#[derive(Default)]
+pub struct Coroutines {
+    store: Mutex<Store>,
+}
+
+impl Clone for Coroutines {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl Coroutines {
+    pub fn register(world: &mut World) -> ComponentTypeId {
+        world.register_clonable_component::<Self>("acacia_script_rs::Coroutines")
+    }
+
+    pub fn spawn(
+        &self,
+        owner: ComponentTypeId,
+        future: impl Future<Output = ()> + Send + 'static,
+    ) -> CoroutineHandle {
+        let mut store = self.store.lock();
+        let attachment = match store.attachments.iter().find(|(cid, _)| *cid == owner) {
+            Some((_, active)) => active.clone(),
+            None => {
+                let active = Arc::new(AtomicBool::new(true));
+                store.attachments.push((owner, active.clone()));
+                active
+            }
+        };
+        let handle = CoroutineHandle {
+            state: Arc::new(AtomicU8::new(0)),
+            attachment,
+        };
+        let sequence = store.next_sequence;
+        store.next_sequence = sequence
+            .checked_add(1)
+            .expect("coroutine sequence exhausted");
+        store.tasks.push(CoroutineTask {
+            owner,
+            sequence,
+            handle: handle.clone(),
+            future: Box::pin(future),
+        });
+        handle
+    }
+
+    pub fn len(&self) -> usize {
+        self.store.lock().tasks.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Release the store lock before polling user futures or servicing world requests.
+    pub fn take_tasks(&self) -> Vec<CoroutineTask> {
+        core::mem::take(&mut self.store.lock().tasks)
+    }
+
+    pub fn restore_tasks(&self, mut tasks: Vec<CoroutineTask>) {
+        tasks.retain(|task| !task.handle.is_finished());
+        let mut store = self.store.lock();
+        store.tasks.append(&mut tasks);
+        store.tasks.sort_by_key(CoroutineTask::sequence);
+    }
+
+    pub fn cancel_owner(&self, owner: ComponentTypeId) {
+        let removed = {
+            let mut store = self.store.lock();
+            if let Some(index) = store.attachments.iter().position(|(cid, _)| *cid == owner) {
+                store
+                    .attachments
+                    .remove(index)
+                    .1
+                    .store(false, Ordering::Release);
+            }
+            let mut retained = Vec::new();
+            let mut removed = Vec::new();
+            for task in core::mem::take(&mut store.tasks) {
+                if task.owner == owner {
+                    removed.push(task);
+                } else {
+                    retained.push(task);
+                }
+            }
+            store.tasks = retained;
+            removed
+        };
+        drop(removed);
+    }
+}
+
+impl Drop for Coroutines {
+    fn drop(&mut self) {
+        for (_, active) in &self.store.get_mut().attachments {
+            active.store(false, Ordering::Release);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/coroutine/store.rs"]
+mod tests;
