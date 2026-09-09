@@ -13,4 +13,6 @@ crate-type = ["rlib"]
 acacia-script-rs = { path = "../../../../../acacia-script-rs", features = ["plugin", "replication"] }
 acacia-net = { path = "../../../../../acacia-net", default-features = false, features = ["quic", "websocket", "native-script-replication", "dimension-2d"] }
 acacia-http = { path = "../../../../../acacia-http" }
-
+base64 = "=0.23.1"
+serde_json = "=1.0.151"
+uuid = { version = "=1.24.0", features = ["v4"] }

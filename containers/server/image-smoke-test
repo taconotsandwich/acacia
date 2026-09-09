@@ -245,6 +245,14 @@ else
 fi
 
 if [[ -n "$script_variant" ]]; then
+    ticket_pattern='"Ticket"[[:space:]]*:[[:space:]]*"[A-Za-z0-9_-]+"'
+    if ticket_response="$(curl --silent --show-error --fail --max-time 5 --max-filesize 16384 \
+        --header 'Content-Type: application/json' --data '{"ClientNonce":18446744073709551615}' \
+        "$base_url/ticket")" && [[ "$ticket_response" =~ $ticket_pattern ]]; then
+        pass ticket-service "issued a join ticket for a full-width client nonce"
+    else
+        fail ticket-service "POST /ticket did not return a join ticket"
+    fi
     script_logs="$("$container_engine" logs "$container_id" 2>&1)"
     for language in rust managed; do
         if [[ "$script_variant" == mixed || "$script_variant:$language" == rust:rust || "$script_variant:$language" == coreclr:managed ]]; then

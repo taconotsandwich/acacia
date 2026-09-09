@@ -12,6 +12,9 @@ use acacia_net::{
 };
 use acacia_script_rs::{script, ScriptCtx, Start, Update};
 
+mod tickets;
+use tickets::{Tickets, AUDIENCE};
+
 #[script]
 #[derive(Clone, Default)]
 struct NativeServerProbe {
@@ -19,6 +22,7 @@ struct NativeServerProbe {
     start_server: bool,
     #[replicated]
     ticks: u32,
+    tickets: Option<Tickets>,
 }
 
 impl Start for NativeServerProbe {
@@ -33,12 +37,13 @@ impl Start for NativeServerProbe {
         let key = JoinTicketSigningKey::from_bytes(1, &secret).expect("ticket key");
         secret.fill(0);
         let auth = JoinTicketAuthenticator::new(
-            key,
-            JoinTicketValidationOptions::new(b"acacia-backend-conformance".to_vec()),
+            key.clone(),
+            JoinTicketValidationOptions::new(AUDIENCE.as_bytes().to_vec()),
         )
         .expect("ticket authenticator");
         let identity =
             QuicLocalDevelopmentIdentity::generate("localhost").expect("test TLS identity");
+        self.tickets = Some(Tickets::new(key, identity.certificate_der()));
         let address = service_address(
             "ACACIA_CONFORMANCE_GAME_HOST",
             "ACACIA_CONFORMANCE_NETWORK_PORT",
@@ -74,6 +79,8 @@ impl Start for NativeServerProbe {
             .expect("ready route");
         http.register_route(Method::GET, "/native-state", ExecutionKind::World)
             .expect("state route");
+        http.register_route(Method::POST, "/ticket", ExecutionKind::World)
+            .expect("ticket route");
         http.start(HttpServerConfig {
             bind_addr: service_address(
                 "ACACIA_CONFORMANCE_HTTP_HOST",
@@ -109,6 +116,11 @@ impl Update for NativeServerProbe {
                 break;
             };
             let response = match request.path() {
+                "/ticket" => self
+                    .tickets
+                    .as_ref()
+                    .expect("ticket service")
+                    .issue(&request.body),
                 "/control/ready" => {
                     http.set_ready(true).expect("open admission");
                     HttpResponse::new(StatusCode::ACCEPTED, "")
