@@ -194,7 +194,7 @@ if (
         --platform linux/amd64 \
         -f containers/server/Containerfile \
         --target server \
-        --build-arg "ACACIA_SERVER_BINARY=${project_name}Server" \
+        --build-arg "ACACIA_BUNDLE_BINARY=${project_name}Server" \
         --build-arg "ACACIA_RUNTIME_IMAGE=${ACACIA_RUNTIME_IMAGE:-$runtime_stage}" \
         --build-arg "ACACIA_REVISION=$revision" \
         -t "$image_tag" \

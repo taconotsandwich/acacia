@@ -24,8 +24,10 @@ USER acacia:acacia
 
 FROM ${ACACIA_RUNTIME_IMAGE} AS server
 ARG ACACIA_REVISION
-ARG ACACIA_SERVER_BINARY
+ARG ACACIA_BUNDLE_BINARY
 LABEL org.opencontainers.image.revision="${ACACIA_REVISION}"
-ENV ACACIA_SERVER_BINARY=${ACACIA_SERVER_BINARY}
+ENV ACACIA_SERVER_BINARY=${ACACIA_BUNDLE_BINARY}
 COPY --chown=acacia:acacia . /opt/acacia/
-RUN rm -f /opt/acacia/scripts/libcoreclrtraceptprovider.so
+RUN test -n "$ACACIA_SERVER_BINARY" \
+    && test -x "/opt/acacia/$ACACIA_SERVER_BINARY" \
+    && rm -f /opt/acacia/scripts/libcoreclrtraceptprovider.so
