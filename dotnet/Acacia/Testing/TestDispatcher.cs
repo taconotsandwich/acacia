@@ -92,6 +92,7 @@ public sealed partial class TestDispatcher
                         if (_execution is null)
                             throw new InvalidOperationException("No test case is active.");
                         _execution.RethrowFatalFailure();
+                        _context?.CaptureEvents();
                         break;
                     default: throw new ArgumentException($"Unknown test operation '{operation}'.");
                 }

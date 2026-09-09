@@ -125,8 +125,15 @@ public sealed class TestExecution
 
     private async Task Teardown()
     {
-        foreach (Func<TestContext, Task> teardown in _invocation!.AfterEach)
-            await Invoke(teardown, "teardown");
+        try
+        {
+            foreach (Func<TestContext, Task> teardown in _invocation!.AfterEach)
+                await Invoke(teardown, "teardown");
+        }
+        finally
+        {
+            _context.StopEventCapture();
+        }
     }
 
     private async Task<bool> Invoke(Func<TestContext, Task> callback, string kind)

@@ -11,6 +11,8 @@ public sealed class TestContext
     private readonly CancellationToken _cancellationToken;
     private bool _tearingDown;
     private readonly Queue<JsonElement> _commands = new();
+    private readonly List<ITestEventProbe> _eventProbes = [];
+    private bool _eventCaptureStopped;
 
     public TestContext(
         Func<string, Node> resolveFixtureNode,
@@ -38,6 +40,33 @@ public sealed class TestContext
     public ulong FixedTick => _clock().FixedTick;
     internal void BeginTeardown() => _tearingDown = true;
     internal bool CancellationRequested => _cancellationToken.IsCancellationRequested;
+
+    public EventProbe<T> WatchEvents<T>()
+    {
+        RequireOwningThread();
+        CancellationToken.ThrowIfCancellationRequested();
+        if (_eventCaptureStopped)
+            throw new InvalidOperationException("The test case has completed event capture.");
+        var probe = new EventProbe<T>(_clock, RequireOwningThread);
+        ((ITestEventProbe)probe).Capture();
+        _eventProbes.Add(probe);
+        return probe;
+    }
+
+    internal void CaptureEvents()
+    {
+        foreach (ITestEventProbe probe in _eventProbes)
+            probe.Capture();
+    }
+
+    internal void StopEventCapture()
+    {
+        CaptureEvents();
+        foreach (ITestEventProbe probe in _eventProbes)
+            probe.Dispose();
+        _eventProbes.Clear();
+        _eventCaptureStopped = true;
+    }
 
     public void Observe<T>(string name, T value) =>
         Enqueue(TestCommandJson.Create("observe", ("name", name), ("value", value)));
