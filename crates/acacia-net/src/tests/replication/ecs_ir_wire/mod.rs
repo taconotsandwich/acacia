@@ -123,7 +123,7 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
         Err(EcsIrWireError::InvalidSchema(_))
     ));
 
-    let mut snapshot = Vec::from(&b"ACIR\x02\x03\0\0"[..]);
+    let mut snapshot = Vec::from(&b"ACIR\x03\x03\0\0"[..]);
     snapshot.extend_from_slice(&1_u64.to_le_bytes());
     snapshot.extend_from_slice(&u32::MAX.to_le_bytes());
     assert_eq!(
@@ -131,7 +131,7 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
         Err(EcsIrWireError::StructuralLimit)
     );
 
-    let mut script = Vec::from(&b"ACIR\x02\x03\0\0"[..]);
+    let mut script = Vec::from(&b"ACIR\x03\x03\0\0"[..]);
     script.extend_from_slice(&1_u64.to_le_bytes());
     script.extend_from_slice(&0_u32.to_le_bytes());
     script.extend_from_slice(&0_u32.to_le_bytes());
@@ -172,5 +172,34 @@ fn ownership_round_trips_full_width_ids_and_rejects_invalid_structure() {
             .unwrap()
             .with_owners(vec![owner]),
         Err(EcsIrWireError::OwnerForDespawn)
+    );
+}
+
+#[test]
+fn node_metadata_requires_a_spawn_and_valid_dimension() {
+    let node = EcsIrNode {
+        entity: id(u64::MAX),
+        dimension: acacia_node::NodeDimension::D2,
+    };
+    let batch = EcsIrSnapshotBatch::new(NonZeroU64::MIN, vec![node.entity], vec![], vec![], vec![])
+        .unwrap()
+        .with_nodes(vec![node])
+        .unwrap();
+    let message = EcsIrMessage::Snapshot(batch.clone());
+    let mut bytes = encode_ecs_ir_message(&message).unwrap();
+    assert_eq!(decode_ecs_ir_message(&bytes).unwrap(), message);
+    for length in bytes.len() - 9..bytes.len() {
+        assert!(decode_ecs_ir_message(&bytes[..length]).is_err());
+    }
+    *bytes.last_mut().unwrap() = 255;
+    assert_eq!(
+        decode_ecs_ir_message(&bytes),
+        Err(EcsIrWireError::InvalidNodeDimension)
+    );
+    assert!(batch.with_nodes(vec![node, node]).is_err());
+    let empty = EcsIrSnapshotBatch::new(NonZeroU64::MIN, vec![], vec![], vec![], vec![]).unwrap();
+    assert_eq!(
+        empty.with_nodes(vec![node]),
+        Err(EcsIrWireError::NodeWithoutSpawn)
     );
 }

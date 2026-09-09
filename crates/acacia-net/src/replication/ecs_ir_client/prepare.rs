@@ -421,9 +421,18 @@ pub(super) fn prepare_batch(
                 }
             },
         };
+        let dimension = batch
+            .nodes()
+            .binary_search_by_key(network_id, |node| node.entity)
+            .ok()
+            .map(|index| batch.nodes()[index].dimension);
+        if let Some(dimension) = dimension {
+            acacia_node::validate_node_initialization(world, entity, dimension)?;
+        }
         spawns.push(SpawnPlan {
             network_id: *network_id,
             lease,
+            dimension,
         });
         if current_ownership.is_some_and(|ownership| ownership.contains_key(network_id)) {
             return Err(EcsIrClientApplyError::CommitInvariant(

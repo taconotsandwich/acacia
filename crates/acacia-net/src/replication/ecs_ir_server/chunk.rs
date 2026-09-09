@@ -14,7 +14,7 @@ use super::errors::EcsIrServerError;
 use super::report::PeerEmission;
 
 pub(super) enum Change {
-    Spawn(EcsIrEntityOwner),
+    Spawn(EcsIrEntityOwner, Option<acacia_node::NodeDimension>),
     Owner(EcsIrEntityOwner),
     Despawn(NetworkEntityId),
     Remove(EcsIrScriptKey),
@@ -57,6 +57,7 @@ pub(super) fn flush_chunk(
         script_fingerprints,
         scripts,
         mut owners,
+        nodes,
         scan_cursor_after,
         encoded_bytes: _,
     } = std::mem::replace(pending, PendingChunk::new());
@@ -79,7 +80,8 @@ pub(super) fn flush_chunk(
         .map(|(key, _)| *key)
         .collect::<Vec<_>>();
     let batch = EcsIrSnapshotBatch::new(sequence, spawns, despawns, removals, scripts)?
-        .with_owners(owners)?;
+        .with_owners(owners)?
+        .with_nodes(nodes)?;
     baseline.preflight_retained(&batch, &script_keys)?;
     let message = EcsIrMessage::Snapshot(batch);
     let payload = encode_ecs_ir_message(&message)?;
@@ -114,6 +116,7 @@ pub(super) struct PendingChunk {
     pub(super) script_fingerprints: Vec<(EcsIrScriptKey, ScriptSnapshotFingerprint)>,
     pub(super) scripts: Vec<Vec<u8>>,
     pub(super) owners: Vec<EcsIrEntityOwner>,
+    pub(super) nodes: Vec<super::super::ecs_ir_wire::EcsIrNode>,
     pub(super) scan_cursor_after: Option<EcsIrScriptKey>,
     pub(super) encoded_bytes: usize,
 }
@@ -127,8 +130,9 @@ impl PendingChunk {
             script_fingerprints: Vec::new(),
             scripts: Vec::new(),
             owners: Vec::new(),
+            nodes: Vec::new(),
             scan_cursor_after: None,
-            encoded_bytes: 36,
+            encoded_bytes: 40,
         }
     }
 
@@ -144,13 +148,13 @@ impl PendingChunk {
         let structural = self.spawns.len() + self.despawns.len();
         let scripts = self.removals.len() + self.scripts.len();
         let additional = match change {
-            Change::Spawn(_) => {
+            Change::Spawn(_, dimension) => {
                 if structural >= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
                     || self.owners.len() >= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
                 {
                     return false;
                 }
-                24
+                24 + usize::from(dimension.is_some()) * 9
             }
             Change::Owner(_) => {
                 if self.owners.len() >= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE {
@@ -187,10 +191,17 @@ impl PendingChunk {
 
     pub(super) fn push(&mut self, change: Change) {
         match change {
-            Change::Spawn(entity) => {
+            Change::Spawn(entity, dimension) => {
                 self.spawns.push(entity.entity());
                 self.owners.push(entity);
                 self.encoded_bytes += 24;
+                if let Some(dimension) = dimension {
+                    self.nodes.push(super::super::ecs_ir_wire::EcsIrNode {
+                        entity: entity.entity(),
+                        dimension,
+                    });
+                    self.encoded_bytes += 9;
+                }
             }
             Change::Owner(owner) => {
                 self.owners.push(owner);

@@ -141,10 +141,10 @@ pub(super) fn emit_peer(
     }
     for entity in spawns {
         push_change(
-            Change::Spawn(super::super::EcsIrEntityOwner::new(
-                entity,
-                current.owners[&entity],
-            )?),
+            Change::Spawn(
+                super::super::EcsIrEntityOwner::new(entity, current.owners[&entity])?,
+                acacia_node::node_dimension(world, current.local_entities[&entity]),
+            ),
             peer,
             baseline,
             &mut pending,

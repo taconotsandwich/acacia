@@ -10,7 +10,7 @@ use crate::replication::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
 pub const MAX_SCRIPT_SNAPSHOTS_PER_BATCH: usize = 16_384;
 
 const MAGIC: [u8; 4] = *b"ACIR";
-const ECS_IR_WIRE_VERSION: u8 = 2;
+const ECS_IR_WIRE_VERSION: u8 = 3;
 const HEADER_BYTES: usize = 8;
 const KIND_SCHEMA_OFFER: u8 = 1;
 const KIND_SCHEMA_ACCEPT: u8 = 2;
@@ -48,6 +48,13 @@ pub struct EcsIrSnapshotBatch {
     removed_scripts: Vec<EcsIrScriptKey>,
     scripts: Vec<Vec<u8>>,
     owners: Vec<EcsIrEntityOwner>,
+    nodes: Vec<EcsIrNode>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EcsIrNode {
+    pub entity: NetworkEntityId,
+    pub dimension: acacia_node::NodeDimension,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -113,6 +120,7 @@ impl EcsIrSnapshotBatch {
             removed_scripts,
             scripts,
             owners: Vec::new(),
+            nodes: Vec::new(),
         })
     }
 
@@ -137,6 +145,29 @@ impl EcsIrSnapshotBatch {
 
     pub fn owners(&self) -> &[EcsIrEntityOwner] {
         &self.owners
+    }
+
+    pub fn with_nodes(mut self, nodes: Vec<EcsIrNode>) -> Result<Self, EcsIrWireError> {
+        if nodes.len() > MAX_STRUCTURAL_ENTITIES_PER_MESSAGE {
+            return Err(EcsIrWireError::StructuralLimit);
+        }
+        for (index, node) in nodes.iter().enumerate() {
+            if index > 0 && nodes[index - 1].entity >= node.entity {
+                return Err(EcsIrWireError::UnsortedStructuralIdentity {
+                    kind: "node",
+                    index,
+                });
+            }
+            if self.spawns.binary_search(&node.entity).is_err() {
+                return Err(EcsIrWireError::NodeWithoutSpawn);
+            }
+        }
+        self.nodes = nodes;
+        Ok(self)
+    }
+
+    pub fn nodes(&self) -> &[EcsIrNode] {
+        &self.nodes
     }
 
     pub const fn sequence(&self) -> NonZeroU64 {
@@ -192,6 +223,10 @@ pub enum EcsIrWireError {
     ZeroOwnerIdentity,
     #[error("ECS IR ownership update targets a despawned entity")]
     OwnerForDespawn,
+    #[error("ECS IR node metadata requires a spawn in the same batch")]
+    NodeWithoutSpawn,
+    #[error("ECS IR node has an invalid dimension")]
+    InvalidNodeDimension,
     #[error("ECS IR script removals are not strictly sorted at index {index}")]
     UnsortedScriptRemoval { index: usize },
     #[error("ECS IR script removal conflicts with an entity structural change")]
@@ -306,6 +341,11 @@ fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) -> Result<(
         output.extend_from_slice(&owner.entity().get().to_le_bytes());
         output.extend_from_slice(&owner.owner().map_or(0, |owner| owner.0).to_le_bytes());
     }
+    write_count(output, batch.nodes.len())?;
+    for node in &batch.nodes {
+        output.extend_from_slice(&node.entity.get().to_le_bytes());
+        output.push(node.dimension.as_u8());
+    }
     Ok(())
 }
 
@@ -364,9 +404,25 @@ fn decode_snapshot(bytes: &[u8]) -> Result<EcsIrSnapshotBatch, EcsIrWireError> {
         let owner = (raw != 0).then_some(crate::core::net::ConnectionId(raw));
         owners.push(EcsIrEntityOwner::new(entity, owner)?);
     }
+    let node_count = cursor.read_count(
+        MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+        EcsIrWireError::StructuralLimit,
+    )?;
+    if cursor.remaining() < node_count * 9 {
+        return Err(EcsIrWireError::Truncated);
+    }
+    let mut nodes = Vec::with_capacity(node_count);
+    for _ in 0..node_count {
+        let entity =
+            NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
+        let dimension = acacia_node::NodeDimension::from_u8(cursor.read_array::<1>()?[0])
+            .ok_or(EcsIrWireError::InvalidNodeDimension)?;
+        nodes.push(EcsIrNode { entity, dimension });
+    }
     cursor.finish()?;
     EcsIrSnapshotBatch::new(sequence, spawns, despawns, removed_scripts, scripts)?
-        .with_owners(owners)
+        .with_owners(owners)?
+        .with_nodes(nodes)
 }
 
 fn validate_structural_ids(

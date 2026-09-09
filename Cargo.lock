@@ -1637,6 +1637,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-net-derive",
+ "acacia-node",
  "acacia-script-rs",
  "acacia-scripting-core",
  "bytes",

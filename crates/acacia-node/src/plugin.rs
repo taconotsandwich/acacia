@@ -8,6 +8,8 @@ use acacia_ecs::World;
 mod console;
 #[path = "plugin/descriptors.rs"]
 mod descriptors;
+#[path = "plugin/initialize.rs"]
+mod initialize;
 #[path = "plugin/lifecycle.rs"]
 mod lifecycle;
 #[path = "plugin/registry.rs"]
@@ -20,6 +22,7 @@ mod world_io;
 
 #[cfg(feature = "console")]
 pub use console::register_node_console_commands;
+pub use initialize::{initialize_node, validate_node_initialization, NodeInitializationError};
 #[cfg(feature = "std")]
 pub use lifecycle::load_node_async;
 pub use lifecycle::{

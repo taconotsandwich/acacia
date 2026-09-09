@@ -114,6 +114,7 @@ pub(super) struct ClientReplicationState<'a> {
 pub(super) struct SpawnPlan {
     pub(super) network_id: NetworkEntityId,
     pub(super) lease: SpawnLeasePlan,
+    pub(super) dimension: Option<acacia_node::NodeDimension>,
 }
 
 pub(super) struct DespawnPlan {

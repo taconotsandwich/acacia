@@ -80,6 +80,15 @@ pub(super) fn preflight_commit_batch(
     let mut spawn_targets = BTreeMap::new();
     let mut new_spawn_count = 0usize;
     for spawn in &plan.spawns {
+        if let Some(dimension) = spawn.dimension {
+            let entity = match spawn.lease {
+                SpawnLeasePlan::Reserved(entity) | SpawnLeasePlan::ExistingPhysical(entity) => {
+                    Some(entity)
+                }
+                SpawnLeasePlan::NewPhysical => None,
+            };
+            acacia_node::validate_node_initialization(world, entity, dimension)?;
+        }
         if spawn_targets
             .insert(spawn.network_id, spawn.lease)
             .is_some()
@@ -397,6 +406,10 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
                 entity
             }
         };
+        if let Some(dimension) = spawn.dimension {
+            acacia_node::initialize_node(world, entity, dimension)
+                .expect("node initialization changed after commit preflight");
+        }
         spawned_entities.insert(spawn.network_id, entity);
     }
 

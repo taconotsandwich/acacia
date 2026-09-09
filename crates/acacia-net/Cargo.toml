@@ -14,7 +14,7 @@ name = "acacia_net"
 # Game-layer modules.
 default = ["replication", "native-script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic", "websocket"]
 replication = []
-script-replication = ["replication", "authority", "dep:acacia-scripting-core", "acacia-scripting-core/managed"]
+script-replication = ["replication", "authority", "dep:acacia-node", "dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 native-script-replication = ["script-replication", "dep:acacia-script-rs"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
@@ -22,8 +22,8 @@ prediction = []
 interpolation = ["replication"]
 interest = ["script-replication"]
 authority = []
-dimension-2d = ["acacia-ecs/dimension-2d", "acacia-scripting-core?/dimension-2d"]
-dimension-3d = ["acacia-ecs/dimension-3d", "acacia-scripting-core?/dimension-3d"]
+dimension-2d = ["acacia-ecs/dimension-2d", "acacia-node?/dimension-2d", "acacia-scripting-core?/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d", "acacia-node?/dimension-3d", "acacia-scripting-core?/dimension-3d"]
 rpc = []
 
 # QUIC/TLS transport (quinn + rustls + rcgen + webpki-roots + tokio), on by
@@ -62,6 +62,7 @@ acacia-app = { path = "../acacia-app" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-core = { path = "../acacia-core" }
 acacia-net-derive = { path = "../acacia-net-derive" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["replication"], optional = true }
 
