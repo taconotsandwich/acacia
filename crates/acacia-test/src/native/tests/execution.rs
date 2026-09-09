@@ -48,7 +48,14 @@ static LIVE: fn() -> TestRegistration = live_registration;
 #[linkme::distributed_slice(TEST_REGISTRATIONS)]
 static PANIC: fn() -> TestRegistration = panic_registration;
 
-fn setup(id: &str) -> (World, Arc<NativeScriptRegistry>, Entity) {
+pub(super) fn setup(id: &str) -> (World, Arc<NativeScriptRegistry>, Entity) {
+    setup_configured(id, |_, _| {})
+}
+
+pub(super) fn setup_configured(
+    id: &str,
+    configure: impl FnOnce(&mut World, &mut NativeScriptRegistry),
+) -> (World, Arc<NativeScriptRegistry>, Entity) {
     begin(id, TestOptions::default()).unwrap();
     let mut registry = NativeScriptRegistry::new();
     registry.register_linked(None).unwrap();
@@ -65,6 +72,7 @@ fn setup(id: &str) -> (World, Arc<NativeScriptRegistry>, Entity) {
         true,
     );
     world.add_component(entity, fields);
+    configure(&mut world, &mut registry);
     let registry = Arc::new(registry);
     install_native_script_teardown_observer(&mut world, Arc::clone(&registry));
     let attached = attach_pending_native_scripts(&mut world, &registry);

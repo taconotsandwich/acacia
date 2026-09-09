@@ -1,7 +1,7 @@
-use super::{ScriptTest, TestContext, TEST_REGISTRATIONS};
+use super::{ScriptTest, TestContext, TestPhase, TestStep, TEST_REGISTRATIONS};
 use crate::{FailureKind, TestCommand, TestDescriptor, TestFailure, TestOptions, TestStatus};
 use acacia_ecs::Entity;
-use acacia_script_rs::{script, OnDestroy, ScriptCtx, Update};
+use acacia_script_rs::{script, FixedUpdate, OnDestroy, ScriptCtx, Update};
 use serde::{Deserialize, Serialize};
 use std::{
     cell::RefCell,
@@ -27,6 +27,7 @@ struct ActiveTest {
     failures: Vec<TestFailure>,
     owner: Option<Entity>,
     started: bool,
+    wait: Option<(TestPhase, u64)>,
     cancel_requested: bool,
 }
 
@@ -68,6 +69,7 @@ pub fn begin(id: &str, options: TestOptions) -> Result<TestDescriptor, TestFailu
             failures: Vec::new(),
             owner: None,
             started: false,
+            wait: None,
             cancel_requested: false,
         });
         Ok(descriptor)
@@ -131,42 +133,13 @@ struct NativeTestDriver;
 
 impl Update for NativeTestDriver {
     fn update(&mut self, cx: &mut ScriptCtx<'_>) {
-        ACTIVE.with(|active| {
-            let mut active = active.borrow_mut();
-            let Some(test) = active
-                .as_mut()
-                .filter(|test| test.status == TestStatus::Running)
-            else {
-                return;
-            };
-            if test.owner.is_some_and(|owner| owner != cx.entity()) {
-                test.failures.push(TestFailure::new(
-                    FailureKind::Infrastructure,
-                    "multiple native test drivers in one session",
-                ));
-                test.finish();
-                return;
-            }
-            test.owner = Some(cx.entity());
-            test.context.frame = cx
-                .resource::<acacia_script_rs::TimeResource>()
-                .map_or(test.context.frame + 1, |time| time.frame_count);
-            test.context.fixed_tick = cx
-                .resource::<acacia_ecs::FixedTimestep>()
-                .map_or(0, |fixed| fixed.tick_count);
-            if test.cancel_requested {
-                test.failures
-                    .push(TestFailure::new(FailureKind::Canceled, "test canceled"));
-            } else {
-                test.started = true;
-                if let Err(failure) = guarded(FailureKind::Script, || {
-                    test.case.resume(cx, &mut test.context)
-                }) {
-                    test.failures.push(failure);
-                }
-            }
-            test.finish();
-        });
+        dispatch(cx, TestPhase::Update);
+    }
+}
+
+impl FixedUpdate for NativeTestDriver {
+    fn fixed_update(&mut self, cx: &mut ScriptCtx<'_>) {
+        dispatch(cx, TestPhase::FixedUpdate);
     }
 }
 
@@ -192,7 +165,107 @@ impl OnDestroy for NativeTestDriver {
     }
 }
 
+fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
+    ACTIVE.with(|active| {
+        let mut active = active.borrow_mut();
+        let Some(test) = active
+            .as_mut()
+            .filter(|test| test.status == TestStatus::Running)
+        else {
+            return;
+        };
+        if test.owner.is_some_and(|owner| owner != cx.entity()) {
+            test.failures.push(TestFailure::new(
+                FailureKind::Infrastructure,
+                "multiple native test drivers in one session",
+            ));
+            test.finish();
+            return;
+        }
+        test.owner = Some(cx.entity());
+        test.context.phase = phase;
+        if let Some(time) = cx.resource::<acacia_script_rs::TimeResource>() {
+            test.context.frame = time.frame_count;
+        } else if phase == TestPhase::Update {
+            test.context.frame += 1;
+        }
+        if let Some(fixed) = cx.resource::<acacia_ecs::FixedTimestep>() {
+            test.context.fixed_tick = fixed.tick_count;
+        } else if phase == TestPhase::FixedUpdate {
+            test.context.fixed_tick += 1;
+        }
+        if test.cancel_requested {
+            test.failures
+                .push(TestFailure::new(FailureKind::Canceled, "test canceled"));
+            test.finish();
+            return;
+        }
+        if test.context.frame > test.descriptor.options.max_frames {
+            test.failures.push(TestFailure::new(
+                FailureKind::Timeout,
+                "native test exceeded its frame budget",
+            ));
+            test.finish();
+            return;
+        }
+        if !test.started {
+            if phase != TestPhase::Update {
+                return;
+            }
+            test.started = true;
+        } else if !test.ready(phase) {
+            return;
+        }
+        match guarded(FailureKind::Script, || {
+            test.case.resume(cx, &mut test.context)
+        }) {
+            Ok(TestStep::Complete) => test.finish(),
+            Ok(TestStep::WaitFrames(0) | TestStep::WaitFixedTicks(0)) => {
+                test.failures.push(TestFailure::new(
+                    FailureKind::Script,
+                    "wait count must be greater than zero",
+                ));
+                test.finish();
+            }
+            Ok(step) => {
+                let (phase, current, count) = match step {
+                    TestStep::WaitFrames(count) => (TestPhase::Update, test.context.frame, count),
+                    TestStep::WaitFixedTicks(count) => {
+                        (TestPhase::FixedUpdate, test.context.fixed_tick, count)
+                    }
+                    TestStep::Complete => unreachable!(),
+                };
+                if let Some(target) = current.checked_add(count) {
+                    test.wait = Some((phase, target));
+                } else {
+                    test.failures.push(TestFailure::new(
+                        FailureKind::Script,
+                        "test wait clock overflow",
+                    ));
+                    test.finish();
+                }
+            }
+            Err(failure) => {
+                test.failures.push(failure);
+                test.finish();
+            }
+        }
+    });
+}
+
 impl ActiveTest {
+    fn ready(&mut self, phase: TestPhase) -> bool {
+        match self.wait {
+            Some((TestPhase::Update, target)) if phase == TestPhase::Update => {
+                self.context.frame >= target
+            }
+            Some((TestPhase::FixedUpdate, target)) if phase == TestPhase::FixedUpdate => {
+                self.context.fixed_tick >= target
+            }
+            _ => false,
+        }
+    }
+
     fn finish(&mut self) {
         for failure in &mut self.failures {
             failure.frame.get_or_insert(self.context.frame);

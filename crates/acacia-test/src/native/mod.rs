@@ -10,7 +10,16 @@ use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TestStep {
+    WaitFrames(u64),
+    WaitFixedTicks(u64),
     Complete,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TestPhase {
+    #[default]
+    Update,
+    FixedUpdate,
 }
 
 pub trait ScriptTest: 'static {

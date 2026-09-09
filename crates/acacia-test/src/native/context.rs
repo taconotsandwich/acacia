@@ -1,14 +1,19 @@
+use super::TestPhase;
 use crate::{FailureKind, TestCommand, TestFailure};
 use serde::Serialize;
 
 #[derive(Default)]
 pub struct TestContext {
+    pub(crate) phase: TestPhase,
     pub(crate) frame: u64,
     pub(crate) fixed_tick: u64,
     pub(crate) commands: Vec<TestCommand>,
 }
 
 impl TestContext {
+    pub fn phase(&self) -> TestPhase {
+        self.phase
+    }
     pub fn frame(&self) -> u64 {
         self.frame
     }

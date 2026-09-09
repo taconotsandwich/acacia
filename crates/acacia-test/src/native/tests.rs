@@ -2,6 +2,7 @@ use super::*;
 use crate::{SourceLocation, TestLanguage, TestOptions};
 
 mod execution;
+mod waits;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static CONSTRUCTIONS: AtomicUsize = AtomicUsize::new(0);
