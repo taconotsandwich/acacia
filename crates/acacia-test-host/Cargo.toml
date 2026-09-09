@@ -8,7 +8,9 @@ publish = false
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std", "console"] }
 acacia-console = { path = "../acacia-console" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"] }
 acacia-test = { path = "../acacia-test", default-features = false }
+serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
