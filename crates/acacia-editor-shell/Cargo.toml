@@ -41,7 +41,6 @@ acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-console = { path = "../acacia-console", features = ["tracing-layer"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -50,14 +49,10 @@ acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"], optional =
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
-acacia-input = { path = "../acacia-input", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-navigation-core = { path = "../acacia-navigation-core", features = ["authoring"], optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
-acacia-physics3d = { path = "../acacia-physics3d", optional = true }
-acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", features = ["profiler-gpu"], optional = true }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-project = { path = "../acacia-project" }
@@ -156,8 +151,6 @@ default = [
     "editor-package-acacia-particles3d",
 ]
 editor-package-acacia-input = [
-    "dep:acacia-input",
-    "acacia-input/authoring",
     "acacia-editor?/editor-package-acacia-input",
     "acacia-editor-host/editor-package-acacia-input",
     "acacia-editor-manifest/editor-package-acacia-input",
@@ -181,7 +174,6 @@ editor-package-acacia-ui = [
     "acacia-editor-runtime/editor-package-acacia-ui",
 ]
 editor-package-acacia-audio = [
-    "dep:acacia-audio",
     "acacia-editor?/editor-package-acacia-audio",
     "acacia-editor-host/editor-package-acacia-audio",
     "acacia-editor-manifest/editor-package-acacia-audio",
@@ -198,14 +190,12 @@ editor-package-acacia-video = [
     "acacia-editor-runtime/editor-package-acacia-video",
 ]
 editor-package-acacia-physics2d = [
-    "dep:acacia-physics2d",
     "acacia-editor?/editor-package-acacia-physics2d",
     "acacia-editor-host/editor-package-acacia-physics2d",
     "acacia-editor-manifest/editor-package-acacia-physics2d",
     "acacia-editor-runtime/editor-package-acacia-physics2d",
 ]
 editor-package-acacia-physics3d = [
-    "dep:acacia-physics3d",
     "acacia-editor?/editor-package-acacia-physics3d",
     "acacia-editor-host/editor-package-acacia-physics3d",
     "acacia-editor-manifest/editor-package-acacia-physics3d",
@@ -242,14 +232,12 @@ editor-package-acacia-cameras = [
     "acacia-editor-runtime/editor-package-acacia-cameras",
 ]
 editor-package-acacia-navigation2d = [
-    "dep:acacia-navigation-core",
     "acacia-editor?/editor-package-acacia-navigation2d",
     "acacia-editor-host/editor-package-acacia-navigation2d",
     "acacia-editor-manifest/editor-package-acacia-navigation2d",
     "acacia-editor-runtime/editor-package-acacia-navigation2d",
 ]
 editor-package-acacia-navigation3d = [
-    "dep:acacia-navigation-core",
     "acacia-editor?/editor-package-acacia-navigation3d",
     "acacia-editor-host/editor-package-acacia-navigation3d",
     "acacia-editor-manifest/editor-package-acacia-navigation3d",

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
-use acacia_editor_manifest::{build_builtin_manifest, build_builtin_manifest_for_packages};
+use acacia_editor_manifest::{build_builtin_manifest, build_project_component_manifest};
 use acacia_editor_runtime::NativeScriptManifestRefresh;
 use acacia_paths::bundle::bundled_macos_contents_dir_from_executable;
 
@@ -23,7 +23,7 @@ pub(super) fn build_startup_editor(
             // as a successful open: it has to be told the world never loaded.
             report_startup_failed(&err.to_string());
             let mut session = EditorSession::new();
-            session.set_component_manifest_resolver(resolve_component_manifest_for_project);
+            session.set_component_manifest_resolver(build_project_component_manifest);
             session.set_component_manifest(build_builtin_manifest()?);
             session.push_console_entry(ConsoleEntry::error(
                 format!("Startup project failed to load: {err}"),
@@ -56,8 +56,8 @@ fn build_editor(
     })?;
     let mut session = session.with_settings_categories(project_settings_categories());
     report_native_script_refresh(&mut session, refresh);
-    session.set_component_manifest_resolver(resolve_component_manifest_for_project);
-    session.set_component_manifest(resolve_component_manifest_for_project(project_root)?);
+    session.set_component_manifest_resolver(build_project_component_manifest);
+    session.set_component_manifest(build_project_component_manifest(project_root)?);
     Ok((EditorHost::new(), session))
 }
 
@@ -87,17 +87,6 @@ fn report_native_script_refresh(
             ));
         }
     }
-}
-
-fn resolve_component_manifest_for_project(
-    project_root: &Path,
-) -> Result<acacia_api_manifest::DescriptorManifest, String> {
-    let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
-        .map_err(|err| err.to_string())?;
-    let packages = manifest
-        .resolve_engine_packages()
-        .map_err(|err| err.to_string())?;
-    build_builtin_manifest_for_packages(&packages).map_err(|error| error.to_string())
 }
 
 /// Resolve the startup project. A positional CLI path wins for direct shell
