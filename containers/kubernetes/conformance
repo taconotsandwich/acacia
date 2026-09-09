@@ -339,7 +339,7 @@ evidence_dir="${1:-$workspace_root/target/acacia-dev/kubernetes/latest}"
 # shellcheck source=containers/kubernetes/conformance-client
 source "$workspace_root/containers/kubernetes/conformance-client"
 trap cleanup EXIT
-for required in cargo curl kind kubectl; do
+for required in cargo curl git kind kubectl; do
     require_command "$required"
 done
 if [[ "$failures" -ne 0 ]]; then
@@ -367,10 +367,11 @@ if [[ "$kind_config_contents" == *REPLACE_WITH_LINUX_AMD64_MANIFEST_DIGEST* ]]; 
     finish
 fi
 host_identity="$(uname -s)/$(uname -m)"
-scratch_root="${CARGO_TARGET_DIR:-$workspace_root/target}/acacia-dev/kubernetes"
-if [[ "$scratch_root" != /* ]]; then
-    scratch_root="$workspace_root/$scratch_root"
+if ! git_common_dir="$(git -C "$workspace_root" rev-parse --path-format=absolute --git-common-dir)"; then
+    fail temporary-dir "cannot locate the Acacia repository"
+    finish
 fi
+scratch_root="$(dirname -- "$git_common_dir")/target/acacia-dev/kubernetes"
 if ! mkdir -p -- "$scratch_root"; then
     fail temporary-dir "cannot create $scratch_root"
     finish
