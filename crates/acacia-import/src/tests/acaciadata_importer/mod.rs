@@ -15,6 +15,8 @@ use std::fs;
 use std::path::Path;
 
 mod authored_values;
+#[cfg(feature = "acacia-animation3d")]
+mod retarget;
 mod shape_profile;
 #[cfg(feature = "acacia-tilemap3d")]
 mod tile_data3d;

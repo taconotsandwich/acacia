@@ -2,6 +2,9 @@ use super::*;
 use crate::skeleton::BoneTransform;
 use glam::{Mat4, Vec3};
 
+mod runtime;
+mod sampling;
+
 fn skeleton() -> Skeleton {
     Skeleton::new(
         vec!["root".into(), "arm".into(), "finger".into()],

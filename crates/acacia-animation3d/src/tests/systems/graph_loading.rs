@@ -31,12 +31,12 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
 
     let graph_id = AssetId::new();
     let clip_id = AssetId::new();
-    let clip = make_translation_clip(clip_id, 4.0);
+    let clip = make_translation_clip(AssetId::NIL, 4.0);
     let graph = AnimationGraph {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
@@ -102,7 +102,7 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset,
                 speed_param: None,
                 out: 0,
@@ -129,7 +129,7 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
     let initial_graph = make_graph(0);
     let reloaded_graph = make_graph(4);
     let loader_graph = std::sync::Arc::new(std::sync::RwLock::new(initial_graph.clone()));
-    let clip = make_translation_clip(clip_id, 4.0);
+    let clip = make_translation_clip(AssetId::NIL, 4.0);
     {
         let server = app.world.resource_mut::<AssetServer>();
         server.register_loader(ReloadingGraphLoader {
@@ -207,12 +207,12 @@ fn test_animation_evaluate_rejects_graph_authored_for_different_skeleton() {
     let clip_id = AssetId::new();
     let authored_skeleton_id = AssetId::new();
     let entity_skeleton_id = AssetId::new();
-    let clip = make_translation_clip(clip_id, 4.0);
+    let clip = make_translation_clip(AssetId::NIL, 4.0);
     let graph = AnimationGraph {
         skeleton_id: authored_skeleton_id,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,

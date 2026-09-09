@@ -43,7 +43,7 @@ fn play_clip_round_trips() {
         decoded.nodes,
         vec![AnimationNodeDescriptor::Clip {
             id: AnimationNodeId(1),
-            clip_id: clip,
+            clip: (clip).into(),
             speed_parameter: Some(AnimationParameterId(1)),
         }]
     );
@@ -108,7 +108,7 @@ fn blend_space_1d_round_trips() {
             parameter: AnimationParameterId(1),
             entries: vec![AnimationBlendSpace1DEntry {
                 position: -0.75,
-                clip_id: clip,
+                clip: (clip).into(),
             }],
         }
     );
@@ -146,7 +146,7 @@ fn blend_space_2d_round_trips() {
             y_parameter: AnimationParameterId(2),
             entries: vec![AnimationBlendSpace2DEntry {
                 position: [0.25, -0.5],
-                clip_id: clip,
+                clip: (clip).into(),
             }],
         }
     );

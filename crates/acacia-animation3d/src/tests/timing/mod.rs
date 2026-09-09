@@ -41,12 +41,16 @@ fn scene(mode: AnimationUpdateMode) -> (App, Entity) {
             collect_animation_controller_outputs,
         );
     }
-    let skeleton = loaded(Skeleton::new(
-        vec!["root".into()],
-        vec![-1],
-        vec![BoneTransform::IDENTITY],
-        vec![Mat4::IDENTITY],
-    ));
+    let skeleton = crate::test_assets::load(
+        app.world.resource_mut::<AssetServer>(),
+        AssetId::new(),
+        &Skeleton::new(
+            vec!["root".into()],
+            vec![-1],
+            vec![BoneTransform::IDENTITY],
+            vec![Mat4::IDENTITY],
+        ),
+    );
     let translations = AnimationCurve::new(
         vec![
             Keyframe {
@@ -102,19 +106,12 @@ fn scene(mode: AnimationUpdateMode) -> (App, Entity) {
         payload: TagPayload::None,
     });
     let clip_id = AssetId::new();
-    let bytes = crate::asset_codec::encode(&clip).unwrap();
-    assert!(
-        app.world
-            .resource::<AssetServer>()
-            .load_from_bytes::<AnimationClip3D>(clip_id, &bytes)
-            .get()
-            .is_some()
-    );
+    crate::test_assets::load(app.world.resource_mut::<AssetServer>(), clip_id, &clip);
     let graph = loaded(AnimationGraph {
         skeleton_id: skeleton.id(),
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,

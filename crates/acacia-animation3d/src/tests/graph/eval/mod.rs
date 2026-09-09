@@ -19,6 +19,7 @@ fn make_skeleton(bone_count: u16) -> Skeleton {
 
 fn make_ctx(skeleton: &Skeleton) -> EvalContext<'_> {
     EvalContext {
+        sampling: Default::default(),
         delta_time: 1.0 / 60.0,
         skeleton,
         asset_server: None,
@@ -519,14 +520,24 @@ fn test_evaluate_state_machine_interruptible_transition_accepts_higher_priority(
 #[test]
 fn test_evaluate_sample_clip_advances_cursor() {
     let skel = make_skeleton(1);
-    let ctx = make_ctx(&skel);
+    let clip_id = AssetId::new();
+    let mut server = acacia_loader::AssetServer::new();
+    server.register_loader(crate::clip::AnimationClipLoader3D);
+    let clip = crate::clip::AnimationClip3D::new(AssetId::NIL, 1.0, 30.0);
+    let handle = server.load_from_bytes::<crate::clip::AnimationClip3D>(
+        clip_id,
+        &crate::asset_codec::encode(&clip).unwrap(),
+    );
+    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    let mut ctx = make_ctx(&skel);
+    ctx.asset_server = Some(&server);
     let layout = ParameterLayout::default();
     let params = AnimationParameters::new(&layout);
     let mut arena = PoseArena::new(1, 1);
 
     let nodes = vec![
         GraphNode::SampleClip {
-            clip_id: AssetId::default(),
+            clip: clip_id.into(),
             cursor_offset: 0,
             speed_param: None,
             out: 0,
@@ -559,7 +570,7 @@ fn test_evaluate_sample_clip_rest_pose_fallback_is_explicit() {
 
     let nodes = vec![
         GraphNode::SampleClip {
-            clip_id: AssetId::default(),
+            clip: (AssetId::default()).into(),
             cursor_offset: 0,
             speed_param: None,
             out: 0,

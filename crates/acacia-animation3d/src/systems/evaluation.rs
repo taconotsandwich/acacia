@@ -15,6 +15,7 @@ pub struct AnimationEvalTargets<'a> {
 }
 
 struct AnimationRuntimeInputs<'a, 'w> {
+    skeleton_id: AssetId,
     physics_world: Option<&'a PhysicsWorld3D>,
     entity_global: Option<Mat4>,
     tag_events: Option<&'a mut EventWriter<'w, AnimationTagEvent>>,
@@ -100,6 +101,8 @@ impl AnimationGraphSkeletonMismatchReports {
 impl acacia_core::Resource for AnimationGraphSkeletonMismatchReports {}
 
 struct AnimationEntityEvaluationScratch {
+    clip_sampling: crate::clip_source::ClipSamplingScratch,
+    reported_sampling_errors: HashSet<String>,
     arena: PoseArena,
     model_space: Vec<Mat4>,
     active_montages: HashMap<String, ActiveMontageSample>,
@@ -121,6 +124,8 @@ struct AnimationEntityEvaluationScratch {
 impl Default for AnimationEntityEvaluationScratch {
     fn default() -> Self {
         Self {
+            clip_sampling: Default::default(),
+            reported_sampling_errors: HashSet::new(),
             arena: PoseArena::new(0, 0),
             model_space: Vec::new(),
             active_montages: HashMap::new(),
@@ -369,6 +374,7 @@ pub fn evaluate_single_entity_with_outputs(
         options,
         entity,
         AnimationRuntimeInputs {
+            skeleton_id: graph.skeleton_id,
             physics_world: None,
             entity_global: None,
             tag_events: None,
@@ -390,6 +396,7 @@ fn evaluate_single_entity_with_runtime(
     runtime: AnimationRuntimeInputs<'_, '_>,
 ) {
     let AnimationRuntimeInputs {
+        skeleton_id,
         physics_world,
         entity_global,
         tag_events,
@@ -419,6 +426,10 @@ fn evaluate_single_entity_with_runtime(
     );
 
     let ctx = EvalContext {
+        sampling: crate::clip_source::ClipSamplingContext::new(
+            skeleton_id,
+            std::mem::take(&mut scratch.clip_sampling),
+        ),
         delta_time: effective_dt,
         skeleton,
         asset_server: options.asset_server,
@@ -440,6 +451,23 @@ fn evaluate_single_entity_with_runtime(
         &mut scratch.arena,
         &ctx,
     );
+
+    scratch.clip_sampling = ctx.sampling.into_scratch();
+    let mut current_errors = HashSet::new();
+    for diagnostic in &eval_result.diagnostics {
+        if matches!(diagnostic.error, crate::ClipSampleError::Unavailable { .. }) {
+            continue;
+        }
+        let message = format!(
+            "clip {} (retarget {:?}): {}",
+            diagnostic.clip.clip_id, diagnostic.clip.retarget_map, diagnostic.error
+        );
+        if !scratch.reported_sampling_errors.contains(&message) {
+            tracing::error!(?entity, graph = %animator.graph_instance.graph_id(), "animation sampling failed: {message}");
+        }
+        current_errors.insert(message);
+    }
+    scratch.reported_sampling_errors = current_errors;
 
     emit_sampled_clip_tag_events(
         animator,

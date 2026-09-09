@@ -117,11 +117,11 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
     match node {
         AnimationNodeDescriptor::Clip {
             id,
-            clip_id,
+            clip,
             speed_parameter,
         } => {
             write_node_header(writer, 0, *id);
-            writer.write_asset_id(*clip_id);
+            write_clip_source(writer, *clip);
             write_optional_parameter(writer, *speed_parameter);
         }
         AnimationNodeDescriptor::Blend {
@@ -145,7 +145,7 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
             writer.write_u32(entries.len() as u32);
             for entry in entries {
                 writer.write_f32(entry.position);
-                writer.write_asset_id(entry.clip_id);
+                write_clip_source(writer, entry.clip);
             }
         }
         AnimationNodeDescriptor::BlendSpace2D {
@@ -161,7 +161,7 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
             for entry in entries {
                 writer.write_f32(entry.position[0]);
                 writer.write_f32(entry.position[1]);
-                writer.write_asset_id(entry.clip_id);
+                write_clip_source(writer, entry.clip);
             }
         }
         AnimationNodeDescriptor::AdditiveBlend {
@@ -440,6 +440,14 @@ fn write_node_id(writer: &mut GraphWriter, id: AnimationNodeId) {
 
 fn write_parameter_id(writer: &mut GraphWriter, id: AnimationParameterId) {
     writer.write_u32(id.0);
+}
+
+fn write_clip_source(writer: &mut GraphWriter, clip: crate::ClipSource) {
+    writer.write_asset_id(clip.clip_id);
+    writer.write_bool(clip.retarget_map.is_some());
+    if let Some(map) = clip.retarget_map {
+        writer.write_asset_id(map);
+    }
 }
 
 fn write_optional_parameter(writer: &mut GraphWriter, parameter: Option<AnimationParameterId>) {

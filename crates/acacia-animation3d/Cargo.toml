@@ -59,6 +59,7 @@ xxhash-rust = { workspace = true }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 proptest = { workspace = true }

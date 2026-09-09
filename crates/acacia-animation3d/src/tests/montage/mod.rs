@@ -14,7 +14,7 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage {
         sections: vec![
             MontageSection {
                 name: "WindUp".to_string(),
-                clip_id: clip_id(),
+                clip: (clip_id()).into(),
                 clip_start: 0.0,
                 clip_end: 1.0,
                 next_section: Some("Strike".to_string()),
@@ -22,7 +22,7 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage {
             },
             MontageSection {
                 name: "Strike".to_string(),
-                clip_id: clip_id(),
+                clip: (clip_id()).into(),
                 clip_start: 1.0,
                 clip_end: 2.0,
                 next_section: Some("Recover".to_string()),
@@ -30,7 +30,7 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage {
             },
             MontageSection {
                 name: "Recover".to_string(),
-                clip_id: clip_id(),
+                clip: (clip_id()).into(),
                 clip_start: 2.0,
                 clip_end: 3.0,
                 next_section: None,

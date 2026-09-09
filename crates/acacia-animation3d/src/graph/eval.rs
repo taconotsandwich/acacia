@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use crate::blend;
 use crate::clip::AnimationClip3D;
+use crate::clip_source::{ClipSampleDiagnostic, ClipSamplingContext, ClipSource};
 use crate::fbik;
 use crate::graph::node::*;
 use crate::graph::parameter::AnimationParameters;
@@ -48,6 +49,7 @@ use state_blob::*;
 
 /// Immutable context passed into graph evaluation for a single entity.
 pub struct EvalContext<'a> {
+    pub sampling: ClipSamplingContext,
     pub delta_time: f32,
     pub skeleton: &'a Skeleton,
     pub asset_server: Option<&'a AssetServer>,
@@ -62,7 +64,7 @@ pub struct EvalContext<'a> {
 
 #[derive(Debug, Clone, Copy)]
 pub struct ActiveMontageSample {
-    pub clip_id: AssetId,
+    pub clip: ClipSource,
     pub previous_cursor: f32,
     pub cursor: f32,
     pub weight: f32,
@@ -82,6 +84,7 @@ pub struct EvalResult {
     pub output_slot: Option<u8>,
     pub root_motion: RootMotionDelta,
     pub sampled_clips: Vec<SampledClipRange>,
+    pub diagnostics: Vec<ClipSampleDiagnostic>,
 }
 
 // ---------------------------------------------------------------------------
@@ -213,6 +216,7 @@ struct Evaluation<'graph, 'run, 'context, 'assets> {
 impl Evaluation<'_, '_, '_, '_> {
     fn finish(self) -> EvalResult {
         EvalResult {
+            diagnostics: self.ctx.sampling.take_diagnostics(),
             output_slot: self.output_slot,
             root_motion: self
                 .output_slot

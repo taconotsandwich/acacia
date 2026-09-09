@@ -1,3 +1,4 @@
+use crate::clip_source::ClipSource;
 use acacia_core::AssetId;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::{Vec2, Vec3};
@@ -42,7 +43,7 @@ impl Default for TrajectoryFeature {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MotionDatabase {
     pub skeleton_id: AssetId,
-    pub clip_ids: Vec<AssetId>,
+    pub clips: Vec<ClipSource>,
     pub pose_features: Vec<PoseFeature>,
     pub trajectory_features: Vec<TrajectoryFeature>,
     pub clip_indices: Vec<u16>,
@@ -69,9 +70,11 @@ impl AssetLoader for MotionDatabaseLoader {
         if database.skeleton_id != AssetId::NIL {
             ctx.add_dependency(database.skeleton_id);
         }
-        for clip_id in &database.clip_ids {
-            if *clip_id != AssetId::NIL {
-                ctx.add_dependency(*clip_id);
+        for clip in &database.clips {
+            for asset in clip.dependencies() {
+                if asset != AssetId::NIL {
+                    ctx.add_dependency(asset);
+                }
             }
         }
         Ok(database)
@@ -86,7 +89,7 @@ impl MotionDatabase {
     pub fn new(skeleton_id: AssetId, sample_rate: f32) -> Self {
         Self {
             skeleton_id,
-            clip_ids: Vec::new(),
+            clips: Vec::new(),
             pose_features: Vec::new(),
             trajectory_features: Vec::new(),
             clip_indices: Vec::new(),

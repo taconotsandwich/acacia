@@ -273,6 +273,7 @@ files = [
 requirements = [["acacia-animation3d"]]
 files = [
   "Animation/AnimationCurve.cs",
+  "Animation3D/AnimationClipSource.cs",
   "Animation3D/AnimationGraph.Binary.cs",
   "Animation3D/AnimationGraph.BuildersAndAssets.cs",
   "Animation3D/AnimationGraph.Runtime.cs",

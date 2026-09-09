@@ -16,12 +16,11 @@ public sealed class AnimationBlendSpace1DBuilder
         _parameter = parameter;
     }
 
-    public AnimationBlendSpace1DBuilder Entry(float position, AssetRef<AnimationClip3DAsset> clip)
+    public AnimationBlendSpace1DBuilder Entry(float position, AnimationClipSource clip)
     {
         EnsureNotBuilt();
         AnimationGraph.RequireFinite(position, nameof(position));
-        if (clip.IsEmpty)
-            throw new ArgumentException("Clip reference must not be empty.", nameof(clip));
+        clip.Validate(nameof(clip));
         _entries.Add(new AnimationBlendSpace1DEntry(position, clip));
         return this;
     }
@@ -52,12 +51,11 @@ public sealed class AnimationBlendSpace2DBuilder
         _y = y;
     }
 
-    public AnimationBlendSpace2DBuilder Entry(Vector2 position, AssetRef<AnimationClip3DAsset> clip)
+    public AnimationBlendSpace2DBuilder Entry(Vector2 position, AnimationClipSource clip)
     {
         EnsureNotBuilt();
         AnimationGraph.RequireFinite(position, nameof(position));
-        if (clip.IsEmpty)
-            throw new ArgumentException("Clip reference must not be empty.", nameof(clip));
+        clip.Validate(nameof(clip));
         _entries.Add(new AnimationBlendSpace2DEntry(position, clip));
         return this;
     }

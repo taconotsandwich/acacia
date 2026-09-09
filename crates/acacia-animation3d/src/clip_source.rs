@@ -1,0 +1,187 @@
+use std::sync::Arc;
+
+use acacia_core::{Asset, AssetId};
+use acacia_loader::AssetServer;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::clip::AnimationClip3D;
+use crate::pose::PoseBuffer;
+use crate::retarget::{RetargetError, RetargetMap, RetargetScratch};
+use crate::root_motion::RootMotionDelta;
+use crate::skeleton::Skeleton;
+
+mod context;
+pub use context::{ClipSampleDiagnostic, ClipSamplingContext};
+
+/// A clip reference and its explicit source-to-target conversion, if required.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClipSource {
+    pub clip_id: AssetId,
+    pub retarget_map: Option<AssetId>,
+}
+
+impl From<AssetId> for ClipSource {
+    fn from(clip_id: AssetId) -> Self {
+        Self {
+            clip_id,
+            retarget_map: None,
+        }
+    }
+}
+
+impl ClipSource {
+    pub fn validate(self) -> Result<(), ClipSampleError> {
+        if self.clip_id == AssetId::NIL || self.retarget_map == Some(AssetId::NIL) {
+            return Err(ClipSampleError::InvalidAssetReference);
+        }
+        Ok(())
+    }
+
+    pub fn retargeted(clip_id: AssetId, retarget_map: AssetId) -> Self {
+        Self {
+            clip_id,
+            retarget_map: Some(retarget_map),
+        }
+    }
+
+    pub fn dependencies(self) -> impl Iterator<Item = AssetId> {
+        std::iter::once(self.clip_id).chain(self.retarget_map)
+    }
+
+    pub fn resolve(
+        self,
+        server: &AssetServer,
+        target_id: AssetId,
+    ) -> Result<LoadedClipSource, ClipSampleError> {
+        self.validate()?;
+        let clip = resolve_asset::<AnimationClip3D>(server, self.clip_id)?;
+        let retarget = if let Some(id) = self.retarget_map {
+            let map = resolve_asset::<RetargetMap>(server, id)?;
+            if map.source_skeleton() != clip.skeleton_id {
+                return Err(ClipSampleError::SourceMismatch {
+                    clip: clip.skeleton_id,
+                    map: map.source_skeleton(),
+                });
+            }
+            if map.target_skeleton() != target_id {
+                return Err(ClipSampleError::TargetMismatch {
+                    target: target_id,
+                    map: map.target_skeleton(),
+                });
+            }
+            let source = resolve_asset::<Skeleton>(server, map.source_skeleton())?;
+            Some((map, source))
+        } else {
+            if clip.skeleton_id != AssetId::NIL
+                && target_id != AssetId::NIL
+                && clip.skeleton_id != target_id
+            {
+                return Err(ClipSampleError::MapRequired {
+                    source_skeleton: clip.skeleton_id,
+                    target: target_id,
+                });
+            }
+            None
+        };
+        Ok(LoadedClipSource { clip, retarget })
+    }
+}
+
+/// Loaded assets used by both graph sampling and motion-database generation.
+pub struct LoadedClipSource {
+    pub clip: Arc<AnimationClip3D>,
+    retarget: Option<(Arc<RetargetMap>, Arc<Skeleton>)>,
+}
+
+#[derive(Default)]
+pub struct ClipSamplingScratch {
+    source_pose: Vec<crate::skeleton::BoneTransform>,
+    retarget: RetargetScratch,
+}
+
+impl LoadedClipSource {
+    pub fn sample(
+        &self,
+        target: &Skeleton,
+        time: f32,
+        output: &mut PoseBuffer,
+        scratch: &mut ClipSamplingScratch,
+    ) -> Result<(), ClipSampleError> {
+        if let Some((map, source)) = &self.retarget {
+            let binding = map.bind(source, target)?;
+            scratch.source_pose.clone_from(&source.rest_pose);
+            let mut source_pose = PoseBuffer {
+                transforms: std::mem::take(&mut scratch.source_pose),
+            };
+            self.clip.sample(time, source, &mut source_pose);
+            let result = binding.apply(&source_pose, output, &mut scratch.retarget);
+            scratch.source_pose = source_pose.transforms;
+            result?;
+        } else {
+            output.transforms.clone_from(&target.rest_pose);
+            self.clip.sample(time, target, output);
+        }
+        Ok(())
+    }
+
+    pub fn root_motion_delta(
+        &self,
+        previous: f32,
+        cursor: f32,
+    ) -> Result<RootMotionDelta, ClipSampleError> {
+        let delta = self.clip.root_motion_delta(previous, cursor);
+        match &self.retarget {
+            Some((map, _)) => Ok(map.transfer_root_motion(delta)?),
+            None => Ok(delta),
+        }
+    }
+}
+
+pub(crate) fn resolve_asset<T: Asset>(
+    server: &AssetServer,
+    id: AssetId,
+) -> Result<Arc<T>, ClipSampleError> {
+    if id == AssetId::NIL {
+        return Err(ClipSampleError::InvalidAssetReference);
+    }
+    let handle = server
+        .get_handle::<T>(id)
+        .or_else(|| server.has_catalog_entry(id).then(|| server.load::<T>(id)))
+        .ok_or(ClipSampleError::Missing { asset: id })?;
+    if let Some(error) = handle.error() {
+        return Err(ClipSampleError::LoadFailed {
+            asset: id,
+            reason: error.to_string(),
+        });
+    }
+    handle
+        .get()
+        .ok_or(ClipSampleError::Unavailable { asset: id })
+}
+
+#[derive(Debug, Clone, Error)]
+pub enum ClipSampleError {
+    #[error("a clip or retarget reference is empty")]
+    InvalidAssetReference,
+    #[error("animation dependency {asset} is not loaded")]
+    Unavailable { asset: AssetId },
+    #[error("animation dependency {asset} is absent from the loaded assets and catalogs")]
+    Missing { asset: AssetId },
+    #[error("animation dependency {asset} failed to load: {reason}")]
+    LoadFailed { asset: AssetId, reason: String },
+    #[error(
+        "clip skeleton {source_skeleton} differs from target {target}; assign an explicit retarget map"
+    )]
+    MapRequired {
+        source_skeleton: AssetId,
+        target: AssetId,
+    },
+    #[error("clip skeleton {clip} differs from the retarget map source {map}")]
+    SourceMismatch { clip: AssetId, map: AssetId },
+    #[error("target skeleton {target} differs from the retarget map target {map}")]
+    TargetMismatch { target: AssetId, map: AssetId },
+    #[error(transparent)]
+    Retarget(#[from] RetargetError),
+}

@@ -58,10 +58,16 @@ fn test_build_database_samples_clips() {
         trajectory_time_offsets: [0.25, 0.5, 0.75, 1.0],
     };
 
-    let db = build_database(skeleton_id, &skeleton, &[(clip_id, &clip)], &config);
+    let mut server = AssetServer::new();
+    server.register_loader(crate::clip::AnimationClipLoader3D);
+    server.register_loader(crate::skeleton::SkeletonLoader);
+    crate::test_assets::load(&mut server, skeleton_id, &skeleton);
+    let clip_handle = crate::test_assets::load(&mut server, clip_id, &clip);
+    assert!(clip_handle.get().is_some());
+    let db = build_database(skeleton_id, &skeleton, &[clip_id.into()], &server, &config).unwrap();
 
     assert_eq!(db.skeleton_id, skeleton_id);
-    assert_eq!(db.clip_ids, vec![clip_id]);
+    assert_eq!(db.clips, vec![clip_id.into()]);
     assert_eq!(db.sample_rate, 2.0);
     assert_eq!(db.frame_count, 2);
     assert_eq!(db.pose_features.len(), 2);

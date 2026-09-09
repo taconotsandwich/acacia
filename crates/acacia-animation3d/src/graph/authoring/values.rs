@@ -18,6 +18,12 @@ pub(super) fn required_asset(node: &GraphNode, key: &str) -> ValueResult<AssetId
     value_asset(required_property(node, key)?, node, key)
 }
 
+pub(super) fn optional_asset(node: &GraphNode, key: &str) -> ValueResult<Option<AssetId>> {
+    property(node, key)
+        .map(|value| value_asset(value, node, key))
+        .transpose()
+}
+
 pub(super) fn required_parameter(
     node: &GraphNode,
     key: &str,

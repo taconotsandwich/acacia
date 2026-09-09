@@ -448,6 +448,16 @@ fn action_records_current_dependency_object_digest_and_propagates_changes() {
     );
     assert!(initial.iter().all(|outcome| outcome.executed));
 
+    let root_id = pipeline
+        .registry()
+        .lookup_by_path("assets/a-root.chain")
+        .unwrap()
+        .id();
+    assert_eq!(
+        fs::read(resolved_output_path(&pipeline, root_id)).unwrap(),
+        b"root:middle:v1"
+    );
+
     let leaf_id = pipeline
         .registry()
         .lookup_by_path("assets/c-leaf.chain")
@@ -483,6 +493,10 @@ fn action_records_current_dependency_object_digest_and_propagates_changes() {
     assert!(action_executed(&changed, "c-leaf.chain"));
     assert!(action_executed(&changed, "b-middle.chain"));
     assert!(action_executed(&changed, "a-root.chain"));
+    assert_eq!(
+        fs::read(resolved_output_path(&pipeline, root_id)).unwrap(),
+        b"root:middle:v2"
+    );
 
     fs::write(&leaf_source, b"same:v1").expect("set stable dependency output");
     pipeline

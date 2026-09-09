@@ -3,6 +3,7 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+use crate::clip_source::ClipSource;
 use crate::graph::parameter::ParameterLayout;
 use crate::pose::BoneMask;
 use crate::sync::SyncGroupConfig;
@@ -23,7 +24,7 @@ pub const LOOK_AT_BONE_STATE_BYTES: u32 = 16;
 #[derive(Debug, Clone)]
 pub enum GraphNode {
     SampleClip {
-        clip_id: AssetId,
+        clip: ClipSource,
         cursor_offset: u32,
         speed_param: Option<u16>,
         out: u8,
@@ -242,7 +243,7 @@ pub enum CompareOp {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlendEntry1D {
     pub position: f32,
-    pub clip_id: AssetId,
+    pub clip: ClipSource,
     pub cursor_offset: u32,
 }
 
@@ -250,7 +251,7 @@ pub struct BlendEntry1D {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlendEntry2D {
     pub position: [f32; 2],
-    pub clip_id: AssetId,
+    pub clip: ClipSource,
     pub cursor_offset: u32,
 }
 

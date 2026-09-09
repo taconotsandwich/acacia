@@ -1,5 +1,7 @@
 use super::*;
 
+mod dependency_objects;
+
 fn source_key() -> AssetKey {
     AssetKey::project("source.bin").unwrap()
 }

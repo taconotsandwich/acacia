@@ -1,7 +1,5 @@
-use acacia_core::AssetId;
 use glam::Vec3;
 use thiserror::Error;
-use uuid::Uuid;
 
 use crate::graph::node::*;
 use crate::pose::BoneMask;
@@ -48,92 +46,8 @@ pub(crate) enum AnimationGraphDecodeError {
     UnknownRootBehavior(u8),
 }
 
-struct GraphReader<'a> {
-    bytes: &'a [u8],
-    offset: usize,
-}
-
-impl<'a> GraphReader<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, offset: 0 }
-    }
-
-    fn read_exact<const N: usize>(&mut self) -> Result<[u8; N], AnimationGraphDecodeError> {
-        let end = self
-            .offset
-            .checked_add(N)
-            .ok_or(AnimationGraphDecodeError::UnexpectedEof)?;
-        if end > self.bytes.len() {
-            return Err(AnimationGraphDecodeError::UnexpectedEof);
-        }
-        let mut out = [0u8; N];
-        out.copy_from_slice(&self.bytes[self.offset..end]);
-        self.offset = end;
-        Ok(out)
-    }
-
-    fn read_u8(&mut self) -> Result<u8, AnimationGraphDecodeError> {
-        Ok(self.read_exact::<1>()?[0])
-    }
-
-    fn read_bool(&mut self) -> Result<bool, AnimationGraphDecodeError> {
-        match self.read_u8()? {
-            0 => Ok(false),
-            1 => Ok(true),
-            value => Err(AnimationGraphDecodeError::InvalidBool(value)),
-        }
-    }
-
-    fn read_u16(&mut self) -> Result<u16, AnimationGraphDecodeError> {
-        Ok(u16::from_le_bytes(self.read_exact::<2>()?))
-    }
-
-    fn read_i16(&mut self) -> Result<i16, AnimationGraphDecodeError> {
-        Ok(i16::from_le_bytes(self.read_exact::<2>()?))
-    }
-
-    fn read_u32(&mut self) -> Result<u32, AnimationGraphDecodeError> {
-        Ok(u32::from_le_bytes(self.read_exact::<4>()?))
-    }
-
-    fn read_i32(&mut self) -> Result<i32, AnimationGraphDecodeError> {
-        Ok(i32::from_le_bytes(self.read_exact::<4>()?))
-    }
-
-    fn read_f32(&mut self) -> Result<f32, AnimationGraphDecodeError> {
-        Ok(f32::from_le_bytes(self.read_exact::<4>()?))
-    }
-
-    fn read_string(&mut self) -> Result<String, AnimationGraphDecodeError> {
-        let len = self.read_u32()? as usize;
-        let end = self
-            .offset
-            .checked_add(len)
-            .ok_or(AnimationGraphDecodeError::UnexpectedEof)?;
-        if end > self.bytes.len() {
-            return Err(AnimationGraphDecodeError::UnexpectedEof);
-        }
-        let text = std::str::from_utf8(&self.bytes[self.offset..end])
-            .map_err(|_| AnimationGraphDecodeError::InvalidUtf8)?
-            .to_string();
-        self.offset = end;
-        Ok(text)
-    }
-
-    fn read_asset_id(&mut self) -> Result<AssetId, AnimationGraphDecodeError> {
-        Ok(AssetId::from_uuid(Uuid::from_bytes(
-            self.read_exact::<16>()?,
-        )))
-    }
-
-    fn finish(&self) -> Result<(), AnimationGraphDecodeError> {
-        if self.offset == self.bytes.len() {
-            Ok(())
-        } else {
-            Err(AnimationGraphDecodeError::TrailingBytes)
-        }
-    }
-}
+mod reader;
+use reader::GraphReader;
 
 pub(crate) fn decode_animation_graph_descriptor(
     bytes: &[u8],
@@ -210,7 +124,7 @@ fn read_node_descriptor(
     Ok(match kind {
         0 => AnimationNodeDescriptor::Clip {
             id,
-            clip_id: reader.read_asset_id()?,
+            clip: read_clip_source(reader)?,
             speed_parameter: read_optional_parameter(reader)?,
         },
         1 => AnimationNodeDescriptor::Blend {
@@ -281,7 +195,7 @@ fn read_blend_space_node(
             for _ in 0..entry_count {
                 entries.push(AnimationBlendSpace1DEntry {
                     position: reader.read_f32()?,
-                    clip_id: reader.read_asset_id()?,
+                    clip: read_clip_source(reader)?,
                 });
             }
             AnimationNodeDescriptor::BlendSpace1D {
@@ -298,7 +212,7 @@ fn read_blend_space_node(
             for _ in 0..entry_count {
                 entries.push(AnimationBlendSpace2DEntry {
                     position: [reader.read_f32()?, reader.read_f32()?],
-                    clip_id: reader.read_asset_id()?,
+                    clip: read_clip_source(reader)?,
                 });
             }
             AnimationNodeDescriptor::BlendSpace2D {
@@ -567,6 +481,19 @@ fn read_parameter_id(
     reader: &mut GraphReader<'_>,
 ) -> Result<AnimationParameterId, AnimationGraphDecodeError> {
     Ok(AnimationParameterId(reader.read_u32()?))
+}
+
+fn read_clip_source(
+    reader: &mut GraphReader<'_>,
+) -> Result<crate::ClipSource, AnimationGraphDecodeError> {
+    Ok(crate::ClipSource {
+        clip_id: reader.read_asset_id()?,
+        retarget_map: if reader.read_bool()? {
+            Some(reader.read_asset_id()?)
+        } else {
+            None
+        },
+    })
 }
 
 fn read_optional_parameter(

@@ -49,8 +49,7 @@ pub(super) fn sample_synced_entries_1d(
     };
     let leader_previous = read_f32(state, leader.cursor_offset);
     let leader_cursor = leader_previous + ctx.delta_time;
-    write_f32(state, leader.cursor_offset, leader_cursor);
-    let leader_clip = resolve_clip_asset(ctx.asset_server, leader.clip_id);
+    let leader_clip = resolve_clip_asset(ctx.asset_server, leader.clip.clip_id);
     let leader_time = leader_clip
         .as_ref()
         .map(|clip| clip.wrap_time(leader_cursor))
@@ -70,16 +69,16 @@ pub(super) fn sample_synced_entries_1d(
             leader_cursor
         } else if let (Some(leader_clip), Some(follower_clip)) = (
             leader_clip.as_ref(),
-            resolve_clip_asset(ctx.asset_server, entry.clip_id),
+            resolve_clip_asset(ctx.asset_server, entry.clip.clip_id),
         ) {
             synced_follower_cursor(previous, leader_time, leader_clip, &follower_clip, sync)
         } else {
             previous + ctx.delta_time
         };
-        write_f32(state, entry.cursor_offset, cursor);
         let mut pose = PoseBuffer::from_rest_pose(ctx.skeleton);
-        let sample = sample_clip_at_cursor(entry.clip_id, previous, cursor, ctx, &mut pose);
+        let sample = sample_clip_at_cursor(entry.clip, previous, cursor, ctx, &mut pose);
         if let Some(range) = sample.range {
+            write_f32(state, entry.cursor_offset, cursor);
             ranges.push((vec![range], *weight));
         }
         poses.push((pose, *weight));
@@ -103,8 +102,7 @@ pub(super) fn sample_synced_entries_2d(
     };
     let leader_previous = read_f32(state, leader.cursor_offset);
     let leader_cursor = leader_previous + ctx.delta_time;
-    write_f32(state, leader.cursor_offset, leader_cursor);
-    let leader_clip = resolve_clip_asset(ctx.asset_server, leader.clip_id);
+    let leader_clip = resolve_clip_asset(ctx.asset_server, leader.clip.clip_id);
     let leader_time = leader_clip
         .as_ref()
         .map(|clip| clip.wrap_time(leader_cursor))
@@ -124,16 +122,16 @@ pub(super) fn sample_synced_entries_2d(
             leader_cursor
         } else if let (Some(leader_clip), Some(follower_clip)) = (
             leader_clip.as_ref(),
-            resolve_clip_asset(ctx.asset_server, entry.clip_id),
+            resolve_clip_asset(ctx.asset_server, entry.clip.clip_id),
         ) {
             synced_follower_cursor(previous, leader_time, leader_clip, &follower_clip, sync)
         } else {
             previous + ctx.delta_time
         };
-        write_f32(state, entry.cursor_offset, cursor);
         let mut pose = PoseBuffer::from_rest_pose(ctx.skeleton);
-        let sample = sample_clip_at_cursor(entry.clip_id, previous, cursor, ctx, &mut pose);
+        let sample = sample_clip_at_cursor(entry.clip, previous, cursor, ctx, &mut pose);
         if let Some(range) = sample.range {
+            write_f32(state, entry.cursor_offset, cursor);
             ranges.push((vec![range], *weight));
         }
         poses.push((pose, *weight));

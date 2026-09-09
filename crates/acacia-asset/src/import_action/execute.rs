@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
@@ -9,6 +9,8 @@ use super::{
     path_scope,
 };
 use crate::{AssetKey, ImportTarget, ImporterSettings};
+
+mod dependencies;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -55,6 +57,7 @@ pub struct ImportExecuteRequest {
     source_path: String,
     output_dir: String,
     asset_root: String,
+    dependency_objects: HashMap<AssetId, PathBuf>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -64,6 +67,7 @@ struct ImportExecuteRequestFields {
     source_path: String,
     output_dir: String,
     asset_root: String,
+    dependency_objects: HashMap<AssetId, PathBuf>,
 }
 
 impl ImportExecuteRequest {
@@ -78,6 +82,7 @@ impl ImportExecuteRequest {
             source_path: source_path.into(),
             output_dir: output_dir.into(),
             asset_root: asset_root.into(),
+            dependency_objects: HashMap::new(),
         };
         request.validate()?;
         Ok(request)
@@ -185,6 +190,7 @@ impl ImportExecuteRequest {
     }
 
     fn validate(&self) -> Result<(), ImportExecuteRequestError> {
+        self.validate_dependency_objects()?;
         if self.source_path.is_empty() {
             return Err(ImportExecuteRequestError::EmptySourcePath);
         }
@@ -216,6 +222,7 @@ impl TryFrom<ImportExecuteRequestFields> for ImportExecuteRequest {
             fields.output_dir,
             fields.asset_root,
         )
+        .and_then(|request| request.with_dependency_objects(fields.dependency_objects))
     }
 }
 
@@ -226,12 +233,18 @@ impl From<ImportExecuteRequest> for ImportExecuteRequestFields {
             source_path: request.source_path,
             output_dir: request.output_dir,
             asset_root: request.asset_root,
+            dependency_objects: request.dependency_objects,
         }
     }
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImportExecuteRequestError {
+    #[error("import dependency object {asset_id} is invalid: {reason}")]
+    InvalidDependencyObject {
+        asset_id: AssetId,
+        reason: &'static str,
+    },
     #[error("import execute source path must not be empty")]
     EmptySourcePath,
     #[error("import execute output directory must not be empty")]

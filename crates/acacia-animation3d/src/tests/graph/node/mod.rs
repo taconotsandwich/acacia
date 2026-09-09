@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn test_graph_node_sample_clip() {
     let node = GraphNode::SampleClip {
-        clip_id: AssetId::default(),
+        clip: (AssetId::default()).into(),
         cursor_offset: 0,
         speed_param: Some(3),
         out: 0,

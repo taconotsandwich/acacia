@@ -6,8 +6,15 @@ use thiserror::Error;
 
 use crate::skeleton::Skeleton;
 
+mod apply;
 mod compile;
+#[cfg(feature = "authoring")]
+mod source;
 mod validation;
+
+pub use apply::{RetargetBinding, RetargetScratch};
+#[cfg(feature = "authoring")]
+pub use source::RetargetMapSource;
 
 #[cfg(test)]
 #[path = "tests/retarget/mod.rs"]
@@ -44,6 +51,7 @@ pub enum RetargetTranslation {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RetargetBoneMapping {
     pub source: BonePath,
     pub target: BonePath,
@@ -53,6 +61,7 @@ pub struct RetargetBoneMapping {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RetargetRootMotion {
     pub source: BonePath,
     pub target: BonePath,
@@ -60,6 +69,7 @@ pub struct RetargetRootMotion {
 
 /// Source data compiled against the referenced skeleton assets.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RetargetMapDescriptor {
     pub source_skeleton: AssetId,
     pub target_skeleton: AssetId,
@@ -205,8 +215,14 @@ impl std::fmt::Display for SkeletonSide {
     }
 }
 
-#[derive(Debug, Error)]
+#[derive(Debug, Clone, Error)]
 pub enum RetargetError {
+    #[error("invalid {side} pose at bone {bone:?}: {reason}")]
+    InvalidPose {
+        side: SkeletonSide,
+        bone: Option<u16>,
+        reason: &'static str,
+    },
     #[error("{side} skeleton is invalid: {reason}")]
     InvalidSkeleton { side: SkeletonSide, reason: String },
     #[error("{side} bone path {path} does not exist")]

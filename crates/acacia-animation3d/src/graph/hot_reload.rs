@@ -111,8 +111,7 @@ fn copy_node_state(
         ) => {
             for new_entry in new_entries {
                 let Some(old_entry) = old_entries.iter().find(|old_entry| {
-                    old_entry.clip_id == new_entry.clip_id
-                        && old_entry.position == new_entry.position
+                    old_entry.clip == new_entry.clip && old_entry.position == new_entry.position
                 }) else {
                     continue;
                 };
@@ -137,8 +136,7 @@ fn copy_node_state(
         ) => {
             for new_entry in new_entries {
                 let Some(old_entry) = old_entries.iter().find(|old_entry| {
-                    old_entry.clip_id == new_entry.clip_id
-                        && old_entry.position == new_entry.position
+                    old_entry.clip == new_entry.clip && old_entry.position == new_entry.position
                 }) else {
                     continue;
                 };

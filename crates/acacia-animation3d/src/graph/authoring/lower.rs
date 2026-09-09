@@ -125,7 +125,10 @@ fn lower_node(
     Ok(match node.kind.key.as_str() {
         Keys::NODE_PLAY_CLIP => AnimationNodeDescriptor::Clip {
             id,
-            clip_id: required_asset(node, Keys::PROPERTY_CLIP)?,
+            clip: crate::ClipSource {
+                clip_id: required_asset(node, Keys::PROPERTY_CLIP)?,
+                retarget_map: optional_asset(node, Keys::PROPERTY_RETARGET_MAP)?,
+            },
             speed_parameter: optional_parameter(
                 node,
                 Keys::PROPERTY_SPEED_PARAM,

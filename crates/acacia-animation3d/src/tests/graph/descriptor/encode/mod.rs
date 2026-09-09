@@ -79,7 +79,7 @@ fn assert_round_trip(nodes: Vec<AnimationNodeDescriptor>) {
 fn clip_node() -> AnimationNodeDescriptor {
     AnimationNodeDescriptor::Clip {
         id: AnimationNodeId(1),
-        clip_id: asset("clip:run"),
+        clip: (asset("clip:run")).into(),
         speed_parameter: Some(AnimationParameterId(1)),
     }
 }
@@ -106,15 +106,15 @@ fn blend_space_1d_node() -> AnimationNodeDescriptor {
         entries: vec![
             AnimationBlendSpace1DEntry {
                 position: -1.0,
-                clip_id: asset("clip:left"),
+                clip: (asset("clip:left")).into(),
             },
             AnimationBlendSpace1DEntry {
                 position: 0.25,
-                clip_id: asset("clip:center"),
+                clip: (asset("clip:center")).into(),
             },
             AnimationBlendSpace1DEntry {
                 position: 2.0,
-                clip_id: asset("clip:right"),
+                clip: (asset("clip:right")).into(),
             },
         ],
     }
@@ -128,15 +128,15 @@ fn blend_space_2d_node() -> AnimationNodeDescriptor {
         entries: vec![
             AnimationBlendSpace2DEntry {
                 position: [-1.0, 0.5],
-                clip_id: asset("clip:back-left"),
+                clip: (asset("clip:back-left")).into(),
             },
             AnimationBlendSpace2DEntry {
                 position: [0.0, 0.0],
-                clip_id: asset("clip:idle"),
+                clip: (asset("clip:idle")).into(),
             },
             AnimationBlendSpace2DEntry {
                 position: [1.5, -0.75],
-                clip_id: asset("clip:forward-right"),
+                clip: (asset("clip:forward-right")).into(),
             },
         ],
     }
@@ -518,6 +518,37 @@ fn all_eighteen_node_kinds_round_trip_together() {
 fn encoded_descriptor_starts_with_acag_magic_and_version_one() {
     let bytes = encode_animation_graph_descriptor(&descriptor(vec![clip_node()]));
     assert_eq!(&bytes[..6], b"ACAG\x01\x00");
+}
+
+#[test]
+fn retargeted_clip_reference_round_trips_and_declares_map_dependencies() {
+    let source =
+        crate::ClipSource::retargeted(asset("clip:source"), asset("retarget:source-target"));
+    let graph = descriptor(vec![AnimationNodeDescriptor::Clip {
+        id: AnimationNodeId(1),
+        clip: source,
+        speed_parameter: None,
+    }]);
+    let bytes = encode_animation_graph_descriptor(&graph);
+    assert_eq!(decode_animation_graph_descriptor(&bytes).unwrap(), graph);
+    let dependencies = crate::graph::descriptor::asset::referenced_assets(&graph);
+    assert!(dependencies.contains(&source.clip_id));
+    assert!(dependencies.contains(&source.retarget_map.unwrap()));
+    let compiled = crate::graph::descriptor::compile_descriptor(&graph).unwrap();
+    assert!(
+        matches!(compiled.nodes[0], crate::graph::node::GraphNode::SampleClip { clip, .. } if clip == source)
+    );
+}
+
+#[test]
+fn assigned_empty_retarget_maps_fail_graph_compilation() {
+    let graph = descriptor(vec![AnimationNodeDescriptor::Clip {
+        id: AnimationNodeId(1),
+        clip: crate::ClipSource::retargeted(asset("clip:source"), AssetId::NIL),
+        speed_parameter: None,
+    }]);
+    let error = crate::graph::descriptor::compile_descriptor(&graph).unwrap_err();
+    assert!(error.to_string().contains("empty"));
 }
 
 #[test]

@@ -29,7 +29,7 @@ fn collect_active_montage_samples(
         samples.insert(
             slot.clone(),
             ActiveMontageSample {
-                clip_id: section.clip_id,
+                clip: section.clip,
                 previous_cursor: if previous_section == instance.current_section {
                     previous_cursor
                 } else {

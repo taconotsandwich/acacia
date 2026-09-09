@@ -6,6 +6,7 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::clip_source::ClipSource;
 use crate::graph::node::*;
 use crate::graph::parameter::ParameterLayout;
 use crate::pose::BoneMask;
@@ -68,7 +69,7 @@ pub struct AnimationGraphDescriptor {
 pub enum AnimationNodeDescriptor {
     Clip {
         id: AnimationNodeId,
-        clip_id: AssetId,
+        clip: ClipSource,
         speed_parameter: Option<AnimationParameterId>,
     },
     RestPose {
@@ -215,13 +216,13 @@ impl AnimationNodeDescriptor {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AnimationBlendSpace1DEntry {
     pub position: f32,
-    pub clip_id: AssetId,
+    pub clip: ClipSource,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AnimationBlendSpace2DEntry {
     pub position: [f32; 2],
-    pub clip_id: AssetId,
+    pub clip: ClipSource,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

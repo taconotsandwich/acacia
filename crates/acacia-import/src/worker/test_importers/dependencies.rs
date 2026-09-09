@@ -141,14 +141,17 @@ impl Importer for DependencyChainImporter {
         _progress: &mut dyn ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
         let file_name = source_file_name(request.source_path())?;
-        let leaf_value = dependency_leaf_value(request)?;
         let dependency = dependency_chain_dependency(file_name)?
             .map(|reference| required_asset_reference(request, reference))
             .transpose()?;
+        let input = match dependency {
+            Some(id) => request.read_asset_dependency(id)?,
+            None => dependency_leaf_value(request)?,
+        };
         let payload = match file_name {
-            "c-leaf.chain" => leaf_value,
-            "b-middle.chain" => [b"middle:".as_slice(), leaf_value.as_slice()].concat(),
-            "a-root.chain" => [b"root:".as_slice(), leaf_value.as_slice()].concat(),
+            "c-leaf.chain" => input,
+            "b-middle.chain" => [b"middle:".as_slice(), input.as_slice()].concat(),
+            "a-root.chain" => [b"root:".as_slice(), input.as_slice()].concat(),
             _ => unreachable!("dependency-chain validation rejected source"),
         };
 

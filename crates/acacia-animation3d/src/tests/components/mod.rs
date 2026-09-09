@@ -16,7 +16,7 @@ fn make_montage() -> Montage {
         slot: "UpperBody".to_string(),
         sections: vec![MontageSection {
             name: "Main".to_string(),
-            clip_id: AssetId::NIL,
+            clip: (AssetId::NIL).into(),
             clip_start: 0.0,
             clip_end: 2.0,
             next_section: None,

@@ -250,6 +250,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
     <Compile Include="Animation/AnimationCurve.cs" />
+    <Compile Include="Animation3D/AnimationClipSource.cs" />
     <Compile Include="Animation3D/AnimationGraph.Binary.cs" />
     <Compile Include="Animation3D/AnimationGraph.BuildersAndAssets.cs" />
     <Compile Include="Animation3D/AnimationGraph.Runtime.cs" />

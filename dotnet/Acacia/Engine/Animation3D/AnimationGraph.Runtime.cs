@@ -74,9 +74,9 @@ public sealed class AnimationGraph
         return slot;
     }
 
-    public AnimationPose Clip(AssetRef<AnimationClip3DAsset> clip, AnimationFloat? speed = null)
+    public AnimationPose Clip(AnimationClipSource clip, AnimationFloat? speed = null)
     {
-        RequireAsset(clip, nameof(clip));
+        clip.Validate(nameof(clip));
         if (speed.HasValue)
             RequireParameter(speed.Value.Id, nameof(speed));
         return AddNode(new AnimationClipNodeDescriptor3D(NextNode(), clip, speed?.Id));

@@ -26,17 +26,18 @@ impl Evaluation<'_, '_, '_, '_> {
                     set_slot_root_motion(slot_root_motion, *out, source_delta);
                     return true;
                 };
-                let Some(clip) = resolve_clip_asset(ctx.asset_server, sample.clip_id) else {
-                    set_slot_root_motion(slot_root_motion, *out, source_delta);
-                    return true;
-                };
-
                 let mut montage_pose = PoseBuffer::from_rest_pose(ctx.skeleton);
-                clip.sample(
-                    clip.wrap_time(sample.cursor),
-                    ctx.skeleton,
+                let sampled = sample_clip_at_cursor(
+                    sample.clip,
+                    sample.previous_cursor,
+                    sample.cursor,
+                    ctx,
                     &mut montage_pose,
                 );
+                if sampled.range.is_none() {
+                    set_slot_root_motion(slot_root_motion, *out, source_delta);
+                    return true;
+                }
                 let source_pose = arena.slot(*out).clone();
                 if let Some(mask) = mask {
                     blend::layer_blend(
@@ -55,7 +56,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     );
                 }
                 let montage_delta = if sample.root_motion {
-                    clip_root_motion_delta(&clip, sample.previous_cursor, sample.cursor)
+                    sampled.delta
                 } else {
                     RootMotionDelta::default()
                 };
@@ -65,12 +66,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     blend_root_motion(source_delta, montage_delta, sample.weight),
                 );
                 let source_samples = get_slot_sampled_clips(slot_sampled_clips, *source);
-                let montage_samples = vec![SampledClipRange {
-                    clip_id: sample.clip_id,
-                    previous_cursor: sample.previous_cursor,
-                    cursor: sample.cursor,
-                    weight: 1.0,
-                }];
+                let montage_samples = sampled.range.into_iter().collect();
                 let samples = combine_weighted_sampled_clips(
                     &[(source_samples, 1.0), (montage_samples, sample.weight)],
                     false,

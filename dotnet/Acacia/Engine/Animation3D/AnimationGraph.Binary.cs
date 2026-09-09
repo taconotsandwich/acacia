@@ -45,6 +45,15 @@ internal static class AnimationGraphBinary
         return stream.ToArray();
     }
 
+    private static void WriteClipSource(BinaryWriter writer, AnimationClipSource source)
+    {
+        source.Validate(nameof(source));
+        WriteAsset(writer, source.Clip.Id);
+        writer.Write(source.RetargetMap.HasValue);
+        if (source.RetargetMap is { } map)
+            WriteAsset(writer, map.Id);
+    }
+
     private static void WriteParameter(BinaryWriter writer, AnimationParameterDescriptor parameter)
     {
         ArgumentNullException.ThrowIfNull(parameter);
@@ -91,8 +100,7 @@ internal static class AnimationGraphBinary
         switch (node)
         {
             case AnimationClipNodeDescriptor3D clip:
-                RequireAsset(clip.Clip, nameof(clip));
-                WriteAsset(writer, clip.Clip.Id);
+                WriteClipSource(writer, clip.Clip);
                 WriteOptionalParameter(writer, clip.SpeedParameter);
                 break;
             case AnimationBlendNodeDescriptor blend:
@@ -111,10 +119,8 @@ internal static class AnimationGraphBinary
                 foreach (var entry in blendSpace.Entries)
                 {
                     AnimationGraph.RequireFinite(entry.Position, nameof(blendSpace));
-                    if (entry.Clip.IsEmpty)
-                        throw new InvalidOperationException("BlendSpace1D entry clip reference must not be empty.");
                     writer.Write(entry.Position);
-                    WriteAsset(writer, entry.Clip.Id);
+                    WriteClipSource(writer, entry.Clip);
                 }
                 break;
             case AnimationBlendSpace2DNodeDescriptor blendSpace:
@@ -127,11 +133,9 @@ internal static class AnimationGraphBinary
                 foreach (var entry in blendSpace.Entries)
                 {
                     AnimationGraph.RequireFinite(entry.Position, nameof(blendSpace));
-                    if (entry.Clip.IsEmpty)
-                        throw new InvalidOperationException("BlendSpace2D entry clip reference must not be empty.");
                     writer.Write(entry.Position.X);
                     writer.Write(entry.Position.Y);
-                    WriteAsset(writer, entry.Clip.Id);
+                    WriteClipSource(writer, entry.Clip);
                 }
                 break;
             case AnimationAdditiveBlendNodeDescriptor additive:

@@ -24,7 +24,13 @@ pub(super) fn blend_entries_1d(node: &GraphNode) -> ValueResult<Vec<AnimationBle
             let entry = value_map(value, node, &path)?;
             Ok(AnimationBlendSpace1DEntry {
                 position: map_f32(entry, "position", node, &path)?,
-                clip_id: map_asset(entry, "clip", node, &path)?,
+                clip: crate::ClipSource {
+                    clip_id: map_asset(entry, "clip", node, &path)?,
+                    retarget_map: entry
+                        .get("retarget_map")
+                        .map(|value| value_asset(value, node, &format!("{path}.retarget_map")))
+                        .transpose()?,
+                },
             })
         })
         .collect()
@@ -50,7 +56,13 @@ pub(super) fn blend_entries_2d(node: &GraphNode) -> ValueResult<Vec<AnimationBle
             }
             Ok(AnimationBlendSpace2DEntry {
                 position,
-                clip_id: map_asset(entry, "clip", node, &path)?,
+                clip: crate::ClipSource {
+                    clip_id: map_asset(entry, "clip", node, &path)?,
+                    retarget_map: entry
+                        .get("retarget_map")
+                        .map(|value| value_asset(value, node, &format!("{path}.retarget_map")))
+                        .transpose()?,
+                },
             })
         })
         .collect()

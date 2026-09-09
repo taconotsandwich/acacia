@@ -40,6 +40,7 @@ fn settled_static_graph_waits_for_parameter_revision() {
         },
         entity,
         AnimationRuntimeInputs {
+            skeleton_id: graph.skeleton_id,
             physics_world: None,
             entity_global: None,
             tag_events: None,

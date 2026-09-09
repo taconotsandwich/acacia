@@ -19,14 +19,14 @@ impl Evaluation<'_, '_, '_, '_> {
                 set_slot_sampled_clips(slot_sampled_clips, *out, Vec::new());
             }
             GraphNode::SampleClip {
-                clip_id,
+                clip,
                 cursor_offset,
                 speed_param,
                 out,
             } => {
                 let speed = speed_param.map(|idx| params.float(idx)).unwrap_or(1.0);
                 let sample = sample_clip_pose_with_speed(
-                    *clip_id,
+                    *clip,
                     *cursor_offset,
                     speed,
                     state,

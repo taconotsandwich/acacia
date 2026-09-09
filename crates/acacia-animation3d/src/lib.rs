@@ -4,10 +4,16 @@ pub mod asset_codec;
 pub mod curve;
 pub mod math;
 
+#[cfg(all(test, feature = "runtime"))]
+#[path = "tests/assets.rs"]
+mod test_assets;
+
 #[cfg(feature = "runtime")]
 pub mod blend;
 #[cfg(feature = "runtime")]
 pub mod clip;
+#[cfg(feature = "runtime")]
+pub mod clip_source;
 #[cfg(feature = "runtime")]
 pub mod components;
 #[cfg(feature = "runtime")]
@@ -55,6 +61,8 @@ pub mod node_descriptors;
 // Re-exports (only types that exist so far; expanded as batches complete)
 #[cfg(feature = "runtime")]
 pub use clip::{AnimationClip3D, BoneTrack, LoopMode};
+#[cfg(feature = "runtime")]
+pub use clip_source::{ClipSampleError, ClipSamplingScratch, ClipSource, LoadedClipSource};
 #[cfg(feature = "runtime")]
 pub use components::{Animator3D, SkinRef, TransformAnimationTarget3D};
 pub use curve::{AnimationCurve, InterpolationMode, Keyframe};

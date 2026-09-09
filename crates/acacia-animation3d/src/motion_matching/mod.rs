@@ -4,5 +4,5 @@ pub mod lod;
 pub mod query;
 pub mod trajectory;
 
-#[cfg(feature = "editor")]
+#[cfg(feature = "authoring")]
 pub mod builder;

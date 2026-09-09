@@ -44,7 +44,7 @@ fn test_transfer_state_matches_node_identity_not_offsets() {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
@@ -84,7 +84,7 @@ fn test_transfer_state_matches_node_identity_not_offsets() {
     let mut new_graph = old_graph.clone();
     new_graph.nodes = vec![
         GraphNode::SampleClip {
-            clip_id,
+            clip: clip_id.into(),
             cursor_offset: 64,
             speed_param: None,
             out: 0,

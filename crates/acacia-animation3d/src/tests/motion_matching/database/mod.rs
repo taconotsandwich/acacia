@@ -4,7 +4,7 @@ use super::*;
 fn test_empty_database() {
     let db = MotionDatabase::new(AssetId::default(), 30.0);
     assert_eq!(db.frame_count, 0);
-    assert!(db.clip_ids.is_empty());
+    assert!(db.clips.is_empty());
     assert!(db.pose_features.is_empty());
     assert!(db.trajectory_features.is_empty());
     assert_eq!(db.sample_rate, 30.0);

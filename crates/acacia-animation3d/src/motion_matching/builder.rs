@@ -1,9 +1,11 @@
 //! Motion database builder: construct MotionDatabase from a set of AnimationClip3D assets.
 
 use acacia_core::AssetId;
+use acacia_loader::AssetServer;
 use glam::{Mat4, Vec2, Vec3};
 
 use crate::clip::AnimationClip3D;
+use crate::clip_source::{ClipSampleError, ClipSamplingScratch, ClipSource, LoadedClipSource};
 use crate::motion_matching::database::{MotionDatabase, PoseFeature, TagMask, TrajectoryFeature};
 use crate::pose::PoseBuffer;
 use crate::skeleton::Skeleton;
@@ -33,24 +35,79 @@ impl Default for MotionDatabaseBuildConfig {
 pub fn build_database(
     skeleton_id: AssetId,
     skeleton: &Skeleton,
-    clips: &[(AssetId, &AnimationClip3D)],
+    clips: &[ClipSource],
+    server: &AssetServer,
     config: &MotionDatabaseBuildConfig,
-) -> MotionDatabase {
-    let sample_rate = config.sample_rate.max(1.0);
+) -> Result<MotionDatabase, MotionDatabaseBuildError> {
+    let bones = skeleton.bone_count as usize;
+    if bones == 0
+        || skeleton.rest_pose.len() != bones
+        || skeleton.parent_indices.len() != bones
+        || !skeleton.validate_parent_ordering()
+        || skeleton.parent_indices.iter().any(|parent| *parent < -1)
+    {
+        return Err(MotionDatabaseBuildError::InvalidConfig(
+            "target skeleton has an invalid hierarchy or pose length",
+        ));
+    }
+    if !config.sample_rate.is_finite() || config.sample_rate <= 0.0 {
+        return Err(MotionDatabaseBuildError::InvalidConfig(
+            "sample rate must be finite and positive",
+        ));
+    }
+    if clips.len() > u16::MAX as usize
+        || config
+            .pose_joint_indices
+            .iter()
+            .any(|bone| *bone >= skeleton.bone_count)
+    {
+        return Err(MotionDatabaseBuildError::InvalidConfig(
+            "clip count or pose joint index exceeds its valid range",
+        ));
+    }
+    if config
+        .trajectory_time_offsets
+        .iter()
+        .any(|time| !time.is_finite() || *time < 0.0)
+    {
+        return Err(MotionDatabaseBuildError::InvalidConfig(
+            "trajectory offsets must be finite and non-negative",
+        ));
+    }
+    let loaded = clips
+        .iter()
+        .map(|clip| clip.resolve(server, skeleton_id))
+        .collect::<Result<Vec<_>, _>>()?;
+    let sample_rate = config.sample_rate;
     let dt = 1.0 / sample_rate;
     let mut db = MotionDatabase::new(skeleton_id, sample_rate);
-    db.clip_ids = clips.iter().map(|(id, _)| *id).collect();
+    db.clips = clips.to_vec();
+    let mut scratch = ClipSamplingScratch::default();
 
-    for (clip_index, (_clip_id, clip)) in clips.iter().enumerate() {
-        let frame_count = ((clip.duration.max(0.0) * sample_rate).ceil() as usize).max(1);
+    for (clip_index, loaded) in loaded.iter().enumerate() {
+        let clip = &loaded.clip;
+        let frames = (f64::from(clip.duration) * f64::from(sample_rate))
+            .ceil()
+            .max(1.0);
+        if !clip.duration.is_finite()
+            || clip.duration < 0.0
+            || frames > u32::MAX as f64
+            || db.pose_features.len() as u64 + frames as u64 > u32::MAX as u64
+        {
+            return Err(MotionDatabaseBuildError::InvalidConfig(
+                "clip duration or total frame count is outside the database range",
+            ));
+        }
+        let frame_count = frames as usize;
         for frame in 0..frame_count {
             let time = (frame as f32 * dt).min(clip.duration.max(0.0));
             let prev_time = (time - dt).max(0.0);
 
-            let pose = sample_pose(skeleton, clip, time);
-            let prev_pose = sample_pose(skeleton, clip, prev_time);
+            let pose = sample_pose(skeleton, loaded, time, &mut scratch)?;
+            let prev_pose = sample_pose(skeleton, loaded, prev_time, &mut scratch)?;
             let pose_feature = extract_pose_feature(skeleton, &pose, &prev_pose, dt, config);
-            let trajectory_feature = extract_trajectory_feature(skeleton, clip, time, config);
+            let trajectory_feature =
+                extract_trajectory_feature(skeleton, loaded, time, config, &mut scratch)?;
             let tag_mask = build_tag_mask(&mut db.tag_names, clip, time, dt);
 
             db.pose_features.push(pose_feature);
@@ -62,13 +119,26 @@ pub fn build_database(
     }
 
     db.frame_count = db.pose_features.len() as u32;
-    db
+    Ok(db)
 }
 
-fn sample_pose(skeleton: &Skeleton, clip: &AnimationClip3D, time: f32) -> PoseBuffer {
+#[derive(Debug, thiserror::Error)]
+pub enum MotionDatabaseBuildError {
+    #[error("invalid motion-database configuration: {0}")]
+    InvalidConfig(&'static str),
+    #[error(transparent)]
+    Clip(#[from] ClipSampleError),
+}
+
+fn sample_pose(
+    skeleton: &Skeleton,
+    clip: &LoadedClipSource,
+    time: f32,
+    scratch: &mut ClipSamplingScratch,
+) -> Result<PoseBuffer, ClipSampleError> {
     let mut pose = PoseBuffer::from_rest_pose(skeleton);
-    clip.sample(time, skeleton, &mut pose);
-    pose
+    clip.sample(skeleton, time, &mut pose, scratch)?;
+    Ok(pose)
 }
 
 fn compute_model_transforms(skeleton: &Skeleton, pose: &PoseBuffer) -> Vec<Mat4> {
@@ -132,26 +202,31 @@ fn extract_pose_feature(
 
 fn extract_trajectory_feature(
     skeleton: &Skeleton,
-    clip: &AnimationClip3D,
+    clip: &LoadedClipSource,
     time: f32,
     config: &MotionDatabaseBuildConfig,
-) -> TrajectoryFeature {
+    scratch: &mut ClipSamplingScratch,
+) -> Result<TrajectoryFeature, ClipSampleError> {
     let mut feature = TrajectoryFeature::default();
-    let base_pose = sample_pose(skeleton, clip, time);
+    let base_pose = sample_pose(skeleton, clip, time, scratch)?;
     let base_model = compute_model_transforms(skeleton, &base_pose);
     let base_position = model_position(&base_model, 0);
 
     for (slot, offset) in config.trajectory_time_offsets.iter().enumerate() {
-        let future_time = clip.wrap_time(time + *offset);
-        let future_pose = sample_pose(skeleton, clip, future_time);
+        let future_time = clip.clip.wrap_time(time + *offset);
+        let future_pose = sample_pose(skeleton, clip, future_time, scratch)?;
         let future_model = compute_model_transforms(skeleton, &future_pose);
         let future_position = model_position(&future_model, 0);
-        let local_delta = future_position - base_position;
+        let root_delta = clip.root_motion_delta(time, time + *offset)?;
+        let local_delta =
+            root_delta.translation + root_delta.rotation * (future_position - base_position);
         feature.future_positions[slot] = Vec2::new(local_delta.x, local_delta.z);
-        feature.future_facings[slot] = model_facing_xz(&future_model, 0);
+        let facing = model_facing_xz(&future_model, 0);
+        let facing = root_delta.rotation * Vec3::new(facing.x, 0.0, facing.y);
+        feature.future_facings[slot] = Vec2::new(facing.x, facing.z).normalize_or_zero();
     }
 
-    feature
+    Ok(feature)
 }
 
 fn build_tag_mask(

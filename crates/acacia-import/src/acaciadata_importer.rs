@@ -50,6 +50,7 @@ impl AcaciaDataImporter {
         }
         typed.insert(animation_clips::animation_clip_2d(animation2d_enabled));
         typed.insert(animation_clips::animation_clip_3d(animation3d_enabled));
+        typed.insert(retarget::retarget_map(animation3d_enabled));
         #[cfg(feature = "acacia-graph")]
         typed.insert(Arc::new(crate::acaciadata_graph::GraphImporter::new(
             GraphCompilerRegistry::new(),
@@ -139,6 +140,7 @@ mod authored_enum;
 mod lighting;
 mod materials;
 mod registry;
+mod retarget;
 mod shape_profile;
 mod source;
 mod tiledata3d;

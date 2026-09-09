@@ -24,14 +24,15 @@ pub(super) fn emit_node(
     } = context;
     match node {
         AnimationNodeDescriptor::Clip {
-            clip_id,
+            clip,
             speed_parameter,
             ..
         } => {
-            push_unique_asset(clip_references, *clip_id);
+            validate_clip(node.id(), *clip)?;
+            push_unique_asset(clip_references, clip.clip_id);
             let cursor_offset = alloc_state(state_offset, 4);
             Ok(GraphNode::SampleClip {
-                clip_id: *clip_id,
+                clip: *clip,
                 cursor_offset,
                 speed_param: speed_parameter
                     .map(|id| resolve_parameter(parameters, id, ParameterKind::Float))
@@ -56,10 +57,11 @@ pub(super) fn emit_node(
         } => {
             let mut compiled_entries = Vec::with_capacity(entries.len());
             for entry in entries {
-                push_unique_asset(clip_references, entry.clip_id);
+                validate_clip(node.id(), entry.clip)?;
+                push_unique_asset(clip_references, entry.clip.clip_id);
                 compiled_entries.push(BlendEntry1D {
                     position: entry.position,
-                    clip_id: entry.clip_id,
+                    clip: entry.clip,
                     cursor_offset: alloc_state(state_offset, 4),
                 });
             }
@@ -78,10 +80,11 @@ pub(super) fn emit_node(
         } => {
             let mut compiled_entries = Vec::with_capacity(entries.len());
             for entry in entries {
-                push_unique_asset(clip_references, entry.clip_id);
+                validate_clip(node.id(), entry.clip)?;
+                push_unique_asset(clip_references, entry.clip.clip_id);
                 compiled_entries.push(BlendEntry2D {
                     position: entry.position,
-                    clip_id: entry.clip_id,
+                    clip: entry.clip,
                     cursor_offset: alloc_state(state_offset, 4),
                 });
             }
@@ -487,4 +490,15 @@ fn push_unique_asset(assets: &mut Vec<AssetId>, asset: AssetId) {
     if !assets.contains(&asset) {
         assets.push(asset);
     }
+}
+
+fn validate_clip(
+    node: AnimationNodeId,
+    clip: crate::ClipSource,
+) -> Result<(), DescriptorCompileError> {
+    clip.validate()
+        .map_err(|error| DescriptorCompileError::InvalidNodeInput {
+            node: node.0,
+            reason: error.to_string(),
+        })
 }

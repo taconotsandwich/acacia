@@ -16,7 +16,7 @@ fn test_config() -> MotionMatchConfig {
 fn test_database(clip_id: AssetId) -> MotionDatabase {
     MotionDatabase {
         skeleton_id: AssetId::NIL,
-        clip_ids: vec![clip_id],
+        clips: vec![clip_id.into()],
         pose_features: vec![PoseFeature::default()],
         trajectory_features: vec![TrajectoryFeature::default()],
         clip_indices: vec![0],

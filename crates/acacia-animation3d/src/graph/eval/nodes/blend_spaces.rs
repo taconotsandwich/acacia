@@ -86,7 +86,7 @@ impl Evaluation<'_, '_, '_, '_> {
                  -> (PoseBuffer, ClipSample) {
                     let mut pose = PoseBuffer::from_rest_pose(ctx.skeleton);
                     let sample =
-                        sample_clip_pose(entry.clip_id, entry.cursor_offset, state, ctx, &mut pose);
+                        sample_clip_pose(entry.clip, entry.cursor_offset, state, ctx, &mut pose);
                     (pose, sample)
                 };
 
@@ -220,7 +220,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 {
                     let mut pose = PoseBuffer::from_rest_pose(ctx.skeleton);
                     let sample =
-                        sample_clip_pose(entry.clip_id, entry.cursor_offset, state, ctx, &mut pose);
+                        sample_clip_pose(entry.clip, entry.cursor_offset, state, ctx, &mut pose);
                     set_slot_root_motion(slot_root_motion, *out, sample.delta);
                     set_slot_sampled_clips(
                         slot_sampled_clips,
@@ -238,7 +238,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     let weight = blend_space_2d_weight(position, entry_position);
                     let mut pose = PoseBuffer::from_rest_pose(ctx.skeleton);
                     let sample =
-                        sample_clip_pose(entry.clip_id, entry.cursor_offset, state, ctx, &mut pose);
+                        sample_clip_pose(entry.clip, entry.cursor_offset, state, ctx, &mut pose);
                     weighted_ranges.push((sample.range.into_iter().collect(), weight));
                     weighted_poses.push((pose, weight));
                     weighted_deltas.push((sample.delta, weight));

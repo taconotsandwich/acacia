@@ -147,6 +147,7 @@ pub fn animation_evaluate<const FIXED: bool>(
             },
             entity,
             AnimationRuntimeInputs {
+                skeleton_id,
                 physics_world,
                 entity_global: global.map(|transform| global_transform_to_mat4(*transform)),
                 tag_events: Some(&mut tag_events),

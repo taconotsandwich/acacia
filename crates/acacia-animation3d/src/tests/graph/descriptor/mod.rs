@@ -54,6 +54,7 @@ fn animation_graph_loader_decodes_runtime_binary_shape() {
     write_u8(&mut bytes, 0);
     write_u32(&mut bytes, 1);
     write_asset(&mut bytes, clip_id);
+    write_u8(&mut bytes, 0);
     write_u8(&mut bytes, 1);
     write_u32(&mut bytes, 1);
 
@@ -139,12 +140,12 @@ fn compile_descriptor_builds_typed_graph() {
         nodes: vec![
             AnimationNodeDescriptor::Clip {
                 id: idle,
-                clip_id: asset("clip:idle"),
+                clip: (asset("clip:idle")).into(),
                 speed_parameter: None,
             },
             AnimationNodeDescriptor::Clip {
                 id: walk,
-                clip_id: asset("clip:walk"),
+                clip: (asset("clip:walk")).into(),
                 speed_parameter: Some(speed),
             },
             AnimationNodeDescriptor::Blend {
@@ -155,7 +156,7 @@ fn compile_descriptor_builds_typed_graph() {
             },
             AnimationNodeDescriptor::Clip {
                 id: air,
-                clip_id: asset("clip:air"),
+                clip: (asset("clip:air")).into(),
                 speed_parameter: None,
             },
             AnimationNodeDescriptor::StateMachine {
@@ -254,7 +255,7 @@ fn compiled_parameter_layout_seeds_authored_defaults() {
         slots: Vec::new(),
         nodes: vec![AnimationNodeDescriptor::Clip {
             id: AnimationNodeId(1),
-            clip_id: asset("clip:idle"),
+            clip: (asset("clip:idle")).into(),
             speed_parameter: None,
         }],
         output: AnimationNodeId(1),
@@ -333,12 +334,12 @@ fn compile_descriptor_rejects_parameter_kind_mismatch() {
         nodes: vec![
             AnimationNodeDescriptor::Clip {
                 id: a,
-                clip_id: asset("clip:a"),
+                clip: (asset("clip:a")).into(),
                 speed_parameter: None,
             },
             AnimationNodeDescriptor::Clip {
                 id: b,
-                clip_id: asset("clip:b"),
+                clip: (asset("clip:b")).into(),
                 speed_parameter: None,
             },
             AnimationNodeDescriptor::Blend {

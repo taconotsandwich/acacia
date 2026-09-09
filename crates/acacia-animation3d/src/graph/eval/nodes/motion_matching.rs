@@ -53,12 +53,12 @@ impl Evaluation<'_, '_, '_, '_> {
                 let mut selected_clip_index = read_u16(state, clip_offset);
                 let mut cursor = read_f32(state, cursor_offset);
                 let mut frames_until_query = read_u16(state, query_counter_offset);
-                let selected_out_of_range = selected_clip_index as usize >= database.clip_ids.len();
-                if selected_out_of_range && config.async_queries && !database.clip_ids.is_empty() {
+                let selected_out_of_range = selected_clip_index as usize >= database.clips.len();
+                if selected_out_of_range && config.async_queries && !database.clips.is_empty() {
                     selected_clip_index = 0;
                     cursor = 0.0;
                 }
-                let selected_out_of_range = selected_clip_index as usize >= database.clip_ids.len();
+                let selected_out_of_range = selected_clip_index as usize >= database.clips.len();
                 let uninitialized = frames_until_query == 0
                     && selected_clip_index == 0
                     && cursor.abs() <= f32::EPSILON;
@@ -136,20 +136,19 @@ impl Evaluation<'_, '_, '_, '_> {
                     frames_until_query = frames_until_query.saturating_sub(1);
                 }
 
-                let Some(clip_id) = database.clip_ids.get(selected_clip_index as usize).copied()
-                else {
-                    set_slot_root_motion(slot_root_motion, *out, RootMotionDelta::default());
-                    set_slot_sampled_clips(slot_sampled_clips, *out, Vec::new());
-                    return true;
-                };
-                let Some(clip) = resolve_clip_asset(ctx.asset_server, clip_id) else {
+                let Some(clip) = database.clips.get(selected_clip_index as usize).copied() else {
                     set_slot_root_motion(slot_root_motion, *out, RootMotionDelta::default());
                     set_slot_sampled_clips(slot_sampled_clips, *out, Vec::new());
                     return true;
                 };
                 let next_cursor = cursor + ctx.delta_time;
-                let sample_time = clip.wrap_time(next_cursor);
-                clip.sample(sample_time, ctx.skeleton, arena.slot_mut(*out));
+                let sample =
+                    sample_clip_at_cursor(clip, cursor, next_cursor, ctx, arena.slot_mut(*out));
+                if sample.range.is_none() {
+                    set_slot_root_motion(slot_root_motion, *out, RootMotionDelta::default());
+                    set_slot_sampled_clips(slot_sampled_clips, *out, Vec::new());
+                    return true;
+                }
                 if let Some(runtime) = runtime.as_deref_mut()
                     && (switched_pose
                         || runtime
@@ -179,20 +178,11 @@ impl Evaluation<'_, '_, '_, '_> {
                 write_u16(state, clip_offset, selected_clip_index);
                 write_f32(state, cursor_offset, next_cursor);
                 write_u16(state, query_counter_offset, frames_until_query);
-                set_slot_root_motion(
-                    slot_root_motion,
-                    *out,
-                    clip_root_motion_delta(&clip, cursor, next_cursor),
-                );
+                set_slot_root_motion(slot_root_motion, *out, sample.delta);
                 set_slot_sampled_clips(
                     slot_sampled_clips,
                     *out,
-                    vec![SampledClipRange {
-                        clip_id,
-                        previous_cursor: cursor,
-                        cursor: next_cursor,
-                        weight: 1.0,
-                    }],
+                    sample.range.into_iter().collect(),
                 );
             }
             _ => return false,

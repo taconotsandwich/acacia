@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use acacia_core::AssetId;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
+use crate::clip_source::ClipSource;
 use crate::tags::AnimationTag;
 
 // ---------------------------------------------------------------------------
@@ -53,7 +54,7 @@ pub struct BlendParams {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MontageSection {
     pub name: String,
-    pub clip_id: AssetId,
+    pub clip: ClipSource,
     pub clip_start: f32,
     pub clip_end: f32,
     pub next_section: Option<String>,
@@ -103,8 +104,10 @@ impl AssetLoader for MontageLoader {
         let montage: Montage = crate::asset_codec::decode(bytes)
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
         for section in &montage.sections {
-            if section.clip_id != AssetId::NIL {
-                ctx.add_dependency(section.clip_id);
+            for asset in section.clip.dependencies() {
+                if asset != AssetId::NIL {
+                    ctx.add_dependency(asset);
+                }
             }
         }
         Ok(montage)

@@ -2,13 +2,13 @@
 fn test_evaluate_single_entity_writes_root_motion_delta() {
     let skeleton = make_test_skeleton(1);
     let clip_id = AssetId::new();
-    let clip = make_root_motion_clip(clip_id, 4.0);
-    let server = server_with_clips(&[clip]);
+    let clip = make_root_motion_clip(AssetId::NIL, 4.0);
+    let server = server_with_clips(&[(clip_id, clip)]);
     let graph = AnimationGraph {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
@@ -55,14 +55,14 @@ fn test_evaluate_single_entity_writes_root_motion_delta() {
 fn test_evaluate_single_entity_writes_full_loop_root_motion_delta() {
     let skeleton = make_test_skeleton(1);
     let clip_id = AssetId::new();
-    let mut clip = make_root_motion_clip(clip_id, 1.0);
+    let mut clip = make_root_motion_clip(AssetId::NIL, 1.0);
     clip.loop_mode = LoopMode::Loop;
-    let server = server_with_clips(&[clip]);
+    let server = server_with_clips(&[(clip_id, clip)]);
     let graph = AnimationGraph {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id,
+                clip: clip_id.into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
@@ -108,9 +108,9 @@ fn test_evaluate_single_entity_blend_space_1d_blends_root_motion_delta() {
     let skeleton = make_test_skeleton(1);
     let slow_id = AssetId::new();
     let fast_id = AssetId::new();
-    let slow = make_root_motion_clip(slow_id, 2.0);
-    let fast = make_root_motion_clip(fast_id, 6.0);
-    let server = server_with_clips(&[slow, fast]);
+    let slow = make_root_motion_clip(AssetId::NIL, 2.0);
+    let fast = make_root_motion_clip(AssetId::NIL, 6.0);
+    let server = server_with_clips(&[(slow_id, slow), (fast_id, fast)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
@@ -121,12 +121,12 @@ fn test_evaluate_single_entity_blend_space_1d_blends_root_motion_delta() {
                 entries: vec![
                     crate::graph::node::BlendEntry1D {
                         position: 0.0,
-                        clip_id: slow_id,
+                        clip: (slow_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry1D {
                         position: 1.0,
-                        clip_id: fast_id,
+                        clip: (fast_id).into(),
                         cursor_offset: 4,
                     },
                 ],
@@ -176,9 +176,9 @@ fn test_evaluate_single_entity_blend_space_2d_blends_root_motion_delta() {
     let skeleton = make_test_skeleton(1);
     let left_id = AssetId::new();
     let right_id = AssetId::new();
-    let left = make_root_motion_clip(left_id, 2.0);
-    let right = make_root_motion_clip(right_id, 6.0);
-    let server = server_with_clips(&[left, right]);
+    let left = make_root_motion_clip(AssetId::NIL, 2.0);
+    let right = make_root_motion_clip(AssetId::NIL, 6.0);
+    let server = server_with_clips(&[(left_id, left), (right_id, right)]);
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
@@ -190,12 +190,12 @@ fn test_evaluate_single_entity_blend_space_2d_blends_root_motion_delta() {
                 entries: vec![
                     crate::graph::node::BlendEntry2D {
                         position: [0.0, 0.0],
-                        clip_id: left_id,
+                        clip: (left_id).into(),
                         cursor_offset: 0,
                     },
                     crate::graph::node::BlendEntry2D {
                         position: [1.0, 0.0],
-                        clip_id: right_id,
+                        clip: (right_id).into(),
                         cursor_offset: 4,
                     },
                 ],
@@ -247,9 +247,9 @@ fn test_evaluate_single_entity_select_outputs_selected_root_motion_delta() {
     let skeleton = make_test_skeleton(1);
     let a_id = AssetId::new();
     let b_id = AssetId::new();
-    let a = make_root_motion_clip(a_id, 2.0);
-    let b = make_root_motion_clip(b_id, 10.0);
-    let server = server_with_clips(&[a, b]);
+    let a = make_root_motion_clip(AssetId::NIL, 2.0);
+    let b = make_root_motion_clip(AssetId::NIL, 10.0);
+    let server = server_with_clips(&[(a_id, a), (b_id, b)]);
 
     let mut layout = ParameterLayout::default();
     layout.int_names.insert("choice".into(), 0);
@@ -257,13 +257,13 @@ fn test_evaluate_single_entity_select_outputs_selected_root_motion_delta() {
         skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
-                clip_id: a_id,
+                clip: (a_id).into(),
                 cursor_offset: 0,
                 speed_param: None,
                 out: 0,
             },
             GraphNode::SampleClip {
-                clip_id: b_id,
+                clip: (b_id).into(),
                 cursor_offset: 4,
                 speed_param: None,
                 out: 1,

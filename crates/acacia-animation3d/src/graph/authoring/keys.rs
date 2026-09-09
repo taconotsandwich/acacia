@@ -88,6 +88,7 @@ impl AnimationGraphDescriptorKeys {
 
     pub const PROPERTY_SKELETON: &'static str = "acacia.animation3d.property.skeleton";
     pub const PROPERTY_CLIP: &'static str = "acacia.animation3d.property.clip";
+    pub const PROPERTY_RETARGET_MAP: &'static str = "acacia.animation3d.property.retarget_map";
     pub const PROPERTY_SPEED_PARAM: &'static str = "acacia.animation3d.property.speed_param";
     pub const PROPERTY_ALPHA_PARAM: &'static str = "acacia.animation3d.property.alpha_param";
     pub const PROPERTY_PARAM: &'static str = "acacia.animation3d.property.param";

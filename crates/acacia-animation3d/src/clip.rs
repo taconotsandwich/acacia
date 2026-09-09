@@ -233,8 +233,13 @@ pub struct AnimationClipLoader3D;
 impl AssetLoader for AnimationClipLoader3D {
     type Asset = AnimationClip3D;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip3D, AssetError> {
-        crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationClip3D, AssetError> {
+        let clip: AnimationClip3D = crate::asset_codec::decode(bytes)
+            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        if clip.skeleton_id != acacia_core::AssetId::NIL {
+            ctx.add_dependency(clip.skeleton_id);
+        }
+        Ok(clip)
     }
 
     fn extensions(&self) -> &[&str] {
@@ -243,6 +248,30 @@ impl AssetLoader for AnimationClipLoader3D {
 }
 
 impl AnimationClip3D {
+    pub fn root_motion_delta(
+        &self,
+        previous: f32,
+        cursor: f32,
+    ) -> crate::root_motion::RootMotionDelta {
+        let Some(root) = &self.root_motion else {
+            return crate::root_motion::RootMotionDelta::default();
+        };
+        let (translation, rotation) = if self.loop_mode == LoopMode::Loop && self.duration > 0.0 {
+            root.compute_delta_raw_loop(previous, cursor, self.duration)
+        } else {
+            root.compute_delta(
+                self.wrap_time(previous),
+                self.wrap_time(cursor),
+                self.duration,
+                self.loop_mode,
+            )
+        };
+        crate::root_motion::RootMotionDelta {
+            translation,
+            rotation,
+        }
+    }
+
     /// Create a new empty animation clip.
     ///
     /// The clip starts with no tracks, no tags, `AdditiveMode::Normal`, and
