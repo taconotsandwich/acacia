@@ -23,7 +23,7 @@ fn ticket(key: &JoinTicketSigningKey, nonce_start: u8) -> Vec<u8> {
     for (index, value) in nonce.iter_mut().enumerate() {
         *value = nonce_start + index as u8;
     }
-    sign_test_ticket(
+    encode_ticket(
         key,
         NOW,
         NOW + 30,
@@ -36,7 +36,17 @@ fn ticket(key: &JoinTicketSigningKey, nonce_start: u8) -> Vec<u8> {
 
 #[test]
 fn wire_snapshot_matches_managed_acjt_v1() {
-    let ticket = ticket(&key(), 0xA0);
+    let issuer = JoinTicketIssuer::new(key(), "server-alpha").unwrap();
+    let nonce = std::array::from_fn(|index| 0xA0 + index as u8);
+    let ticket = issuer
+        .issue_at(
+            SUBJECT,
+            std::time::Duration::from_secs(30),
+            &[1, 2, 3, 4],
+            NOW,
+            nonce,
+        )
+        .unwrap();
     let expected = concat!(
         "41434A540101020304000000006553F100000000006553F11E",
         "A0A1A2A3A4A5A6A7A8A9AAABACADAEAF",
@@ -44,7 +54,95 @@ fn wire_snapshot_matches_managed_acjt_v1() {
         "7365727665722D616C70686101020304",
         "6FF9DCD1663C3C7E1DA88EFF7E6029FB129BEFAD8D79FFB3ACCF98A37D8D48CA"
     );
-    assert_eq!(hex_upper(&ticket), expected);
+    assert_eq!(hex_upper(ticket.as_bytes()), expected);
+}
+
+#[test]
+fn issued_tickets_have_fresh_nonces_and_redeem_once() {
+    let issuer = JoinTicketIssuer::new(key(), " server-alpha ").unwrap();
+    let auth = JoinTicketAuthenticator::new(key(), options(b"server-alpha")).unwrap();
+    let first = issuer
+        .issue(SUBJECT, std::time::Duration::from_secs(30), b"player-one")
+        .unwrap();
+    let second = issuer
+        .issue(SUBJECT, std::time::Duration::from_secs(30), b"player-one")
+        .unwrap();
+    assert_ne!(first.identity().nonce, second.identity().nonce);
+    assert_eq!(
+        auth.try_validate(first.as_bytes()).unwrap(),
+        *first.identity()
+    );
+    assert_eq!(
+        auth.try_validate(second.credentials().as_join_ticket())
+            .unwrap(),
+        *second.identity()
+    );
+    assert_eq!(
+        auth.try_validate(first.as_bytes()),
+        Err(JoinTicketValidationError::Replay)
+    );
+    assert_eq!(first.identity().expires_at - first.identity().issued_at, 30);
+    assert!(!format!("{first:?}").contains("player-one"));
+}
+
+#[test]
+fn issuer_enforces_bounds_and_rounds_fractional_lifetimes_like_managed() {
+    use std::time::Duration;
+    let issuer = JoinTicketIssuer::new(key(), "server-alpha").unwrap();
+    assert!(JoinTicketIssuer::new(key(), "  ").is_err());
+    assert!(JoinTicketIssuer::new(key(), "a".repeat(MAX_JOIN_TICKET_AUDIENCE_BYTES + 1)).is_err());
+    for (subject, lifetime, claims, error) in [
+        (
+            [0; 16],
+            Duration::from_secs(1),
+            Vec::new(),
+            JoinTicketIssueError::EmptySubject,
+        ),
+        (
+            SUBJECT,
+            Duration::ZERO,
+            Vec::new(),
+            JoinTicketIssueError::InvalidLifetime,
+        ),
+        (
+            SUBJECT,
+            Duration::from_secs(301),
+            Vec::new(),
+            JoinTicketIssueError::InvalidLifetime,
+        ),
+        (
+            SUBJECT,
+            Duration::from_secs(1),
+            vec![0; MAX_JOIN_TICKET_CLAIMS_BYTES + 1],
+            JoinTicketIssueError::ClaimsTooLarge,
+        ),
+    ] {
+        assert_eq!(issuer.issue(subject, lifetime, &claims).unwrap_err(), error);
+    }
+    assert_eq!(
+        issuer
+            .issue_at(SUBJECT, Duration::from_secs(1), &[], u64::MAX, [1; 16])
+            .unwrap_err(),
+        JoinTicketIssueError::InvalidSystemClock
+    );
+    let ticket = issuer
+        .issue_at(
+            SUBJECT,
+            Duration::from_nanos(1),
+            &[7; MAX_JOIN_TICKET_CLAIMS_BYTES],
+            NOW,
+            [1; 16],
+        )
+        .unwrap();
+    assert_eq!(ticket.identity().expires_at, NOW + 1);
+    let auth = JoinTicketAuthenticator::new(key(), options(b"server-alpha")).unwrap();
+    assert_eq!(
+        auth.try_validate_at(ticket.as_bytes(), NOW)
+            .unwrap()
+            .claims
+            .len(),
+        MAX_JOIN_TICKET_CLAIMS_BYTES
+    );
 }
 
 #[test]
@@ -95,7 +193,7 @@ fn replay_cache_is_bounded_and_prunes_expired_entries() {
         Err(JoinTicketValidationError::ReplayCapacity)
     );
 
-    let third = sign_test_ticket(
+    let third = encode_ticket(
         &key,
         NOW + 31,
         NOW + 41,
@@ -185,7 +283,7 @@ fn ticket_and_field_limits_match_managed_caps() {
     );
 
     let key = key();
-    let oversized_claims = sign_test_ticket(
+    let oversized_claims = encode_ticket(
         &key,
         NOW,
         NOW + 30,
@@ -200,7 +298,7 @@ fn ticket_and_field_limits_match_managed_caps() {
         Err(JoinTicketValidationError::InvalidFieldLength)
     );
 
-    let excessive_lifetime = sign_test_ticket(
+    let excessive_lifetime = encode_ticket(
         &key,
         NOW,
         NOW + MAX_JOIN_TICKET_LIFETIME_SECONDS + 1,

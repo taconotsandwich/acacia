@@ -17,6 +17,9 @@ use zeroize::Zeroizing;
 
 type HmacSha256 = Hmac<Sha256>;
 
+mod issuer;
+pub use issuer::{IssuedJoinTicket, JoinTicketIssueError, JoinTicketIssuer};
+
 pub const JOIN_TICKET_MAGIC: u32 = 0x4143_4A54;
 pub const JOIN_TICKET_V1: u8 = 1;
 pub const JOIN_TICKET_KEY_BYTES: usize = 32;
@@ -526,8 +529,7 @@ fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
     ))
 }
 
-#[cfg(test)]
-pub(crate) fn sign_test_ticket(
+pub(crate) fn encode_ticket(
     key: &JoinTicketSigningKey,
     issued_at: u64,
     expires_at: u64,
@@ -553,7 +555,7 @@ pub(crate) fn sign_test_ticket(
         .copy_from_slice(audience);
     ticket[JOIN_TICKET_PREFIX_BYTES + audience.len()..unsigned_len].copy_from_slice(claims);
     let mut mac = <HmacSha256 as KeyInit>::new_from_slice(key.secret())
-        .expect("test signing key has a valid HMAC length");
+        .expect("signing key has a valid HMAC length");
     mac.update(&ticket[..unsigned_len]);
     ticket[unsigned_len..].copy_from_slice(&mac.finalize().into_bytes());
     ticket
