@@ -18,6 +18,7 @@ use std::{
 pub struct TestRunner {
     active: Mutex<BTreeMap<String, Arc<AtomicBool>>>,
     build: Arc<ProjectImageBuilder>,
+    build_timeout: Duration,
 }
 
 type ProjectImageBuilder = dyn Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure>
@@ -34,7 +35,18 @@ impl TestRunner {
         Self {
             active: Mutex::new(BTreeMap::new()),
             build: Arc::new(build),
+            build_timeout: crate::DEFAULT_BUILD_TIMEOUT,
         }
+    }
+
+    pub fn with_build_timeout(mut self, timeout: Duration) -> Result<Self, TestFailure> {
+        TestBuildRequest {
+            timeout,
+            ..Default::default()
+        }
+        .deadline()?;
+        self.build_timeout = timeout;
+        Ok(self)
     }
 
     pub fn discover(&self, project: &Path) -> Result<Vec<TestDescriptor>, TestFailure> {
@@ -49,7 +61,14 @@ impl TestRunner {
             active: &self.active,
             run_id: &discovery_id,
         };
-        let image = (self.build)(&project, TestBuildRequest::default(), &canceled)?;
+        let image = (self.build)(
+            &project,
+            TestBuildRequest {
+                timeout: self.build_timeout,
+                ..Default::default()
+            },
+            &canceled,
+        )?;
         discover_image(&image, &project, canceled)
     }
 

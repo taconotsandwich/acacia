@@ -54,7 +54,14 @@ impl TestRunner {
                     "platform and managed runtime selection require the Player host",
                 ));
             }
-            let image = (self.build)(&project, TestBuildRequest::default(), &canceled)?;
+            let image = (self.build)(
+                &project,
+                TestBuildRequest {
+                    timeout: self.build_timeout,
+                    ..Default::default()
+                },
+                &canceled,
+            )?;
             let tests = discover_image(&image, &project, Arc::clone(&canceled))?;
             for descriptor in &tests {
                 event(TestEvent::Discovered {
@@ -108,6 +115,7 @@ impl TestRunner {
                                 host: TestHost::Player,
                                 target: request.target,
                                 runtime: request.runtime,
+                                timeout: self.build_timeout,
                             },
                             &canceled,
                         )?);

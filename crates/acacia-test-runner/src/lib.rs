@@ -11,7 +11,7 @@ pub use report::{write_json, write_junit, TestRunReport};
 mod request;
 mod target;
 pub use request::TestRunRequest;
-pub use target::{TestBuildRequest, TestImage, TestRuntime, TestTarget};
+pub use target::{TestBuildRequest, TestImage, TestRuntime, TestTarget, DEFAULT_BUILD_TIMEOUT};
 
 #[cfg(test)]
 mod tests;

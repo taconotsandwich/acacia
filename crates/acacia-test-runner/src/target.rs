@@ -1,4 +1,7 @@
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use acacia_test::TestHost;
 use serde::{Deserialize, Serialize};
@@ -64,11 +67,42 @@ impl std::str::FromStr for TestRuntime {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+pub const DEFAULT_BUILD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+
+#[derive(Clone, Copy, Debug)]
 pub struct TestBuildRequest {
     pub host: TestHost,
     pub target: TestTarget,
     pub runtime: TestRuntime,
+    pub timeout: Duration,
+}
+
+impl Default for TestBuildRequest {
+    fn default() -> Self {
+        Self {
+            host: TestHost::default(),
+            target: TestTarget::default(),
+            runtime: TestRuntime::default(),
+            timeout: DEFAULT_BUILD_TIMEOUT,
+        }
+    }
+}
+
+impl TestBuildRequest {
+    pub fn deadline(self) -> Result<Instant, acacia_test::TestFailure> {
+        if self.timeout.is_zero() {
+            return Err(acacia_test::TestFailure::new(
+                acacia_test::FailureKind::Setup,
+                "project test build timeout must be positive",
+            ));
+        }
+        Instant::now().checked_add(self.timeout).ok_or_else(|| {
+            acacia_test::TestFailure::new(
+                acacia_test::FailureKind::Setup,
+                "project test build timeout exceeds the monotonic clock range",
+            )
+        })
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

@@ -199,3 +199,6 @@ mod discovery;
 
 #[cfg(unix)]
 mod execution;
+
+#[cfg(unix)]
+mod build_budget;
