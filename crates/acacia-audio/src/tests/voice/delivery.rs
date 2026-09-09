@@ -59,6 +59,18 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
     let delivery = DeliveryQueue::default();
     monitor.route_delivery(delivery.clone());
     monitor.update(PlaybackState::Playing, 128);
+    monitor.record_progress(
+        crate::voice::monitor::RenderProgress {
+            start: 0.0,
+            end: 128.0 / 48_000.0,
+            step: 1.0 / 48_000.0,
+            frames: 128,
+            dsp_sample: 128,
+            loop_region: None,
+            looping: false,
+        },
+        None,
+    );
     monitor.update(PlaybackState::Finished, 256);
     delivery.retire(32);
     assert_eq!(
@@ -71,4 +83,28 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
     delivery.deliver_through(512);
     assert!(public.poll_marker().is_none());
     assert_eq!(public.read().state, PlaybackState::Stopped);
+}
+
+#[test]
+fn cancellation_before_rendering_retires_without_waiting_for_a_paused_device() {
+    let delivery = DeliveryQueue::default();
+    delivery.deliver_through(32);
+    for _ in 0..1024 {
+        let mut monitor = VoiceMonitor::default();
+        let public = monitor.clone();
+        monitor.route_delivery(delivery.clone());
+        monitor.update(PlaybackState::Playing, 1024);
+        monitor.update(PlaybackState::Paused, 1024);
+        monitor.update(PlaybackState::Playing, 1024);
+        assert_eq!(delivery.0.publications.lock().unwrap().len(), 1);
+        monitor.update(PlaybackState::Stopped, 1024);
+        assert_eq!(
+            public.read(),
+            VoiceStatus {
+                state: PlaybackState::Stopped,
+                dsp_sample: 32
+            }
+        );
+        assert!(delivery.0.publications.lock().unwrap().is_empty());
+    }
 }
