@@ -157,7 +157,7 @@ fn required_component_change_advances_revision_and_rebuilds_client_plan() {
         .set_required_components(ScriptTypeId(DEPENDENT_SCRIPT_TYPE_ID), Vec::new());
     let next_catalog = discover_script_replication_catalog(
         &fixture.world.resource::<FieldMapResource>(),
-        &fixture.world.resource::<ScriptTypeMap>(),
+        &*fixture.world.resource::<ScriptTypeMap>(),
     )
     .unwrap();
     assert_eq!(
@@ -203,7 +203,7 @@ fn required_script_cycle_is_rejected_before_world_mutation() {
     }
     let catalog = discover_script_replication_catalog(
         &fixture.world.resource::<FieldMapResource>(),
-        &fixture.world.resource::<ScriptTypeMap>(),
+        &*fixture.world.resource::<ScriptTypeMap>(),
     )
     .unwrap();
     let batch = fixture.dependent_batch(1);
@@ -232,7 +232,7 @@ fn unknown_required_script_is_rejected_before_world_mutation() {
     }
     let catalog = discover_script_replication_catalog(
         &fixture.world.resource::<FieldMapResource>(),
-        &fixture.world.resource::<ScriptTypeMap>(),
+        &*fixture.world.resource::<ScriptTypeMap>(),
     )
     .unwrap();
     let batch = fixture.dependent_batch(1);

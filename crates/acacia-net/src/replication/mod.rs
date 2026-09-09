@@ -95,8 +95,9 @@ pub use script::{
     PreparedScriptApply, PreparedScriptReferenceApply, PreparedScriptStorageApply,
     ReplicatedRecordId, ScriptFieldRecord, ScriptFieldSchema, ScriptFieldStorage,
     ScriptRecordSchema, ScriptReferenceAttachment, ScriptReplicationCatalog,
-    ScriptReplicationError, ScriptSnapshot, MAX_SCRIPT_FIELDS_PER_SNAPSHOT,
-    MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, MAX_SCRIPT_SNAPSHOT_BYTES,
+    ScriptReplicationError, ScriptReplicationType, ScriptReplicationTypes, ScriptSnapshot,
+    MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES,
+    MAX_SCRIPT_SNAPSHOT_BYTES,
 };
 #[cfg(feature = "managed-replication")]
 pub use script_reference::{

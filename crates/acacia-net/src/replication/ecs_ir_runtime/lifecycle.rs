@@ -99,7 +99,7 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
         let field_map = world
             .get_resource::<FieldMapResource>()
             .expect("field map disappeared during catalog synchronization");
-        discover_script_replication_catalog(&field_map, &script_types)
+        discover_script_replication_catalog(&field_map, &*script_types)
     };
     match discovered {
         Ok(catalog) => activate_catalog(world, resources, source, catalog),

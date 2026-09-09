@@ -1,6 +1,8 @@
 mod apply;
 mod catalog;
 mod error;
+mod managed;
+mod registration;
 mod requirements;
 mod snapshot;
 
@@ -13,6 +15,7 @@ pub use catalog::{
     ScriptRecordSchema, ScriptReplicationCatalog,
 };
 pub use error::ScriptReplicationError;
+pub use registration::{ScriptReplicationType, ScriptReplicationTypes};
 pub use snapshot::{
     decode_script_snapshot, encode_script_snapshot, ScriptFieldRecord, ScriptReferenceAttachment,
     ScriptSnapshot,
