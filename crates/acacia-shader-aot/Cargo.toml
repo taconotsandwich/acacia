@@ -48,6 +48,7 @@ sha2.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
+pollster.workspace = true
 acacia-app = { path = "../acacia-app" }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }

@@ -212,6 +212,7 @@ editor-package-acacia-animation2d = [
 native-play = ["dep:acacia-script-rs", "acacia-runtime/scripting-rs"]
 
 [dependencies]
+pollster.workspace = true
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-app = { path = "../acacia-app", features = ["authoring", "console", "native-plugin-dylib"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }

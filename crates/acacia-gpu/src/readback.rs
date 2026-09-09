@@ -12,7 +12,12 @@ use crate::{
     COPY_BYTES_PER_ROW_ALIGNMENT,
 };
 
-pub fn read_texture_rgba8(gpu: &GpuDevice, texture: &Texture, width: u32, height: u32) -> Vec<u8> {
+pub async fn read_texture_rgba8(
+    gpu: &GpuDevice,
+    texture: &Texture,
+    width: u32,
+    height: u32,
+) -> Vec<u8> {
     const BYTES_PER_PIXEL: u32 = 4;
     let row_bytes = width * BYTES_PER_PIXEL;
     let padded_row_bytes =
@@ -51,12 +56,14 @@ pub fn read_texture_rgba8(gpu: &GpuDevice, texture: &Texture, width: u32, height
     let submission = gpu
         .submit(encoder.finish())
         .expect("submit texture readback");
-    let bytes = pollster::block_on(gpu.read_buffer(
-        &staging,
-        0..u64::from(padded_row_bytes) * u64::from(height),
-        Some(submission),
-    ))
-    .expect("read texture staging buffer");
+    let bytes = gpu
+        .read_buffer(
+            &staging,
+            0..u64::from(padded_row_bytes) * u64::from(height),
+            Some(submission),
+        )
+        .await
+        .expect("read texture staging buffer");
     let mut result = Vec::with_capacity((row_bytes * height) as usize);
     for row in 0..height as usize {
         let start = row * padded_row_bytes as usize;

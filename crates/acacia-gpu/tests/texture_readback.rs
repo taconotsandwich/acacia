@@ -69,7 +69,7 @@ fn read_texture_rgba8_strips_row_padding() {
         .expect("write readback pattern");
 
     let texture = textures.texture(handle).unwrap();
-    let result = read_texture_rgba8(&gpu, texture, WIDTH, HEIGHT);
+    let result = pollster::block_on(read_texture_rgba8(&gpu, texture, WIDTH, HEIGHT));
 
     assert_eq!(
         result.len(),
@@ -119,7 +119,7 @@ fn runtime_srgb_texture_allocates_srgb_and_roundtrips() {
         "RGBA8Srgb runtime textures must back an sRGB GPU format"
     );
 
-    let result = read_texture_rgba8(&gpu, texture, WIDTH, HEIGHT);
+    let result = pollster::block_on(read_texture_rgba8(&gpu, texture, WIDTH, HEIGHT));
     assert_eq!(
         result, pixels,
         "sRGB-unorm stores bytes verbatim; readback must match the upload"

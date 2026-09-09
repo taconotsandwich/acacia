@@ -333,7 +333,7 @@ fn overdraw_uses_load_not_clear() {
         .unwrap();
 
     let texture = textures.texture(output_handle).unwrap();
-    let data = acacia_gpu::read_texture_rgba8(&gpu, texture, width, height);
+    let data = pollster::block_on(acacia_gpu::read_texture_rgba8(&gpu, texture, width, height));
     for (i, chunk) in data.chunks(4).enumerate() {
         assert_eq!(
             chunk,

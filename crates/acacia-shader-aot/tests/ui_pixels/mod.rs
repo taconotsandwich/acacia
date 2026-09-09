@@ -227,7 +227,12 @@ fn render_prepared(
             world,
         )
         .expect("execute production UI passes");
-    acacia_gpu::read_texture_rgba8(gpu, textures.texture(output).unwrap(), width, height)
+    pollster::block_on(acacia_gpu::read_texture_rgba8(
+        gpu,
+        textures.texture(output).unwrap(),
+        width,
+        height,
+    ))
 }
 
 pub fn pixel(pixels: &[u8], [x, y]: [u32; 2]) -> [u8; 4] {

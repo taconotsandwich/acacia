@@ -214,8 +214,12 @@ fn tilemap_draw_matches_drawable_acquired_after_update_and_changed_between_frame
             app.world.resource::<TilemapRenderResources>().color_format,
             format
         );
-        let pixels =
-            acacia_gpu::read_texture_rgba8(&gpu, textures.texture(output).unwrap(), SIZE, SIZE);
+        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(output).unwrap(),
+            SIZE,
+            SIZE,
+        ));
         for (x, y, expected) in [
             (20, 20, [255; 4]),
             (16, 8, [255; 4]),

@@ -218,7 +218,12 @@ fn offscreen_clear_roundtrips_through_acacia_commands() {
     }
     gpu.submit(encoder.finish()).expect("submit clear pass");
 
-    let pixels = read_texture_rgba8(&gpu, textures.texture(handle).unwrap(), WIDTH, HEIGHT);
+    let pixels = pollster::block_on(read_texture_rgba8(
+        &gpu,
+        textures.texture(handle).unwrap(),
+        WIDTH,
+        HEIGHT,
+    ));
     assert!(pixels
         .chunks_exact(4)
         .all(|pixel| pixel == [255, 0, 0, 255]));

@@ -164,7 +164,7 @@ pub(super) fn render_frame(
             let texture = textures.texture(target.texture).map_err(|err| {
                 PlayError::backend(format!("render target texture missing: {err}"))
             })?;
-            let pixels = read_texture_rgba8(&gpu, texture, width, height);
+            let pixels = pollster::block_on(read_texture_rgba8(&gpu, texture, width, height));
 
             let (non_blank, mean_luma) = render_preview::summarize_pixels(&pixels);
 

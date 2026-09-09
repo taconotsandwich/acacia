@@ -266,7 +266,7 @@ impl Presenter {
         gpu.submit(encoder.finish())
             .expect("submit the presentation pass");
 
-        read_texture_rgba8(gpu, &target, width, height)
+        pollster::block_on(read_texture_rgba8(gpu, &target, width, height))
     }
 }
 

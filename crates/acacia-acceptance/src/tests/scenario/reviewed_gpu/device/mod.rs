@@ -343,7 +343,8 @@ impl GpuReadbackSession {
         let width = texture.width();
         let height = texture.height();
         let padded = self.capture_padded(texture, width, height)?;
-        let tight_bytes = read_texture_rgba8(&self.device, texture, width, height);
+        let tight_bytes =
+            futures::executor::block_on(read_texture_rgba8(&self.device, texture, width, height));
         let tight = Rgba8ReadbackProjection {
             width,
             height,
