@@ -34,8 +34,28 @@ impl InputQueue {
         let mut frame = self.0.lock().unwrap_or_else(|error| error.into_inner());
         frame.events.clear();
         frame.text.clear();
+        let previous_gamepads = frame
+            .devices
+            .iter()
+            .filter(|device| device.device_type == "Gamepad")
+            .map(|device| device.id.0)
+            .collect::<Vec<_>>();
         frame.devices = vec![device(u32::MAX, "Keyboard"), device(u32::MAX - 1, "Mouse")];
+        frame
+            .devices
+            .extend(pending.gamepad_ids().map(|id| device(id, "Gamepad")));
+        for id in pending
+            .gamepad_ids()
+            .filter(|id| !previous_gamepads.contains(id))
+        {
+            frame.events.push(RawInputEvent {
+                device_id: DeviceId(id),
+                control_path: "Gamepad/South".to_owned(),
+                value: ActionValue::None,
+            });
+        }
         let mut pointer = None;
+        let mut wheel = [0.0, 0.0];
         for event in pending.events() {
             let (device, path, value) = match event {
                 PendingInputEvent::Key { name, pressed } => (
@@ -60,6 +80,28 @@ impl InputQueue {
                     format!("Mouse/{name}"),
                     ActionValue::Bool(*pressed),
                 ),
+                PendingInputEvent::Wheel(delta) => {
+                    wheel = [wheel[0] + delta[0], wheel[1] + delta[1]];
+                    continue;
+                }
+                PendingInputEvent::GamepadButton {
+                    device,
+                    name,
+                    pressed,
+                } => (
+                    *device,
+                    format!("Gamepad/{name}"),
+                    ActionValue::Bool(*pressed),
+                ),
+                PendingInputEvent::GamepadAxis {
+                    device,
+                    name,
+                    value,
+                } => (
+                    *device,
+                    format!("Gamepad/{name}"),
+                    ActionValue::Axis(*value),
+                ),
             };
             frame.events.push(RawInputEvent {
                 device_id: DeviceId(device),
@@ -77,13 +119,24 @@ impl InputQueue {
                 ]),
             });
         }
+        if wheel != [0.0, 0.0] {
+            frame.events.push(RawInputEvent {
+                device_id: DeviceId(u32::MAX - 1),
+                control_path: "Mouse/ScrollDelta".to_owned(),
+                value: ActionValue::Vector2(wheel),
+            });
+        }
     }
 }
 
 fn device(id: u32, kind: &'static str) -> DeviceInfo {
-    use super::controls::KEYS;
+    use super::controls::{GAMEPAD_AXES, GAMEPAD_BUTTONS, KEYS};
     let mut controls = match kind {
         "Keyboard" => KEYS
+            .iter()
+            .map(|name| ControlInfo::new(name, ControlBindingKind::Button))
+            .collect(),
+        "Gamepad" => GAMEPAD_BUTTONS
             .iter()
             .map(|name| ControlInfo::new(name, ControlBindingKind::Button))
             .collect(),
@@ -98,7 +151,13 @@ fn device(id: u32, kind: &'static str) -> DeviceInfo {
         .map(|name| ControlInfo::new(name, ControlBindingKind::Button))
         .collect::<Vec<_>>(),
     };
-    if kind == "Mouse" {
+    if kind == "Gamepad" {
+        controls.extend(
+            GAMEPAD_AXES
+                .iter()
+                .map(|name| ControlInfo::new(name, ControlBindingKind::Axis)),
+        );
+    } else if kind == "Mouse" {
         controls.extend(
             ["Position", "Delta", "ScrollDelta"]
                 .iter()

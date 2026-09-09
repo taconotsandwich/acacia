@@ -37,6 +37,15 @@ pub fn report_frame(frames: &mut WindowInputFrames, events: &[PendingInputEvent]
                     pressed: *pressed,
                 }
             }
+            PendingInputEvent::Wheel(delta) => WindowEventKind::PointerWheel {
+                pointer: WindowPointerId::MOUSE,
+                kind: WindowPointerKind::Mouse,
+                delta_x: delta[0],
+                delta_y: delta[1],
+            },
+            PendingInputEvent::GamepadButton { .. } | PendingInputEvent::GamepadAxis { .. } => {
+                continue
+            }
         };
         frames.ingest(&WindowEvent {
             id: PRIMARY_WINDOW_ID,
@@ -62,6 +71,8 @@ mod tests {
         pending.queue_key("Space", true);
         pending.queue_key("Space", false);
         pending.queue_keyboard_text("hello");
+        pending.queue_scroll([1.0, 2.0]);
+        pending.queue_scroll([-0.5, 3.0]);
         let mut frames = WindowInputFrames::default();
         report_frame(&mut frames, pending.events());
 
@@ -76,12 +87,14 @@ mod tests {
         assert!(!frame.key_transitions()[1].pressed);
         assert!(!frame.is_key_held("Keyboard/Space"));
         assert_eq!(frame.committed_text(), "hello");
+        assert_eq!(frame.wheel(), [0.5, 5.0]);
 
         pending.finish_frame();
         report_frame(&mut frames, pending.events());
         let frame = frames.get(PRIMARY_WINDOW_ID).unwrap();
         assert!(frame.key_transitions().is_empty());
         assert!(frame.committed_text().is_empty());
+        assert_eq!(frame.wheel(), [0.0, 0.0]);
         assert!(frame
             .pointer(WindowPointerId::MOUSE)
             .unwrap()

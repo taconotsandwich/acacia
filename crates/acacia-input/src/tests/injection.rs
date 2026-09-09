@@ -101,3 +101,48 @@ fn queued_provider_uses_the_normal_application_poll_once_per_frame() {
     drop(input);
     app.shutdown().unwrap();
 }
+
+#[test]
+fn injected_gamepads_keep_independent_edges_and_release_axes() {
+    let mut input = InputResource::new();
+    let provider = InputQueue::install(&mut input);
+    let mut pending = PendingInput::default();
+    pending.queue_gamepad_button(10, "South", true);
+    pending.queue_gamepad_button(10, "South", false);
+    pending.queue_gamepad_button(20, "South", true);
+    pending.queue_gamepad_axis(20, "LeftStickX", 0.75);
+    apply(&mut pending, &mut input, &provider);
+    let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
+    let axis = ControlId(input.interner.lookup("Gamepad/LeftStickX").unwrap());
+    let pads = &input.raw_state.gamepads;
+    assert_eq!(pads.len(), 2);
+    assert_eq!(pads[0].device_id, crate::DeviceId(10));
+    assert!(pads[0].is_down(south));
+    assert!(pads[0].is_up(south));
+    assert!(!pads[0].is_held(south));
+    assert_eq!(pads[1].device_id, crate::DeviceId(20));
+    assert!(pads[1].is_held(south));
+    assert_eq!(pads[1].axis(axis), 0.75);
+
+    apply(&mut pending, &mut input, &provider);
+    assert!(!input.raw_state.gamepads[1].is_down(south));
+    assert!(input.raw_state.gamepads[1].is_held(south));
+    pending.release_all();
+    apply(&mut pending, &mut input, &provider);
+    assert!(input.raw_state.gamepads[1].is_up(south));
+    assert!(!input.raw_state.gamepads[1].is_held(south));
+    assert_eq!(input.raw_state.gamepads[1].axis(axis), 0.0);
+}
+
+#[test]
+fn injected_wheel_accumulates_then_clears_each_frame() {
+    let mut input = InputResource::new();
+    let provider = InputQueue::install(&mut input);
+    let mut pending = PendingInput::default();
+    pending.queue_scroll([1.0, 2.0]);
+    pending.queue_scroll([-0.5, 3.0]);
+    apply(&mut pending, &mut input, &provider);
+    assert_eq!(input.raw_state.mouse.scroll_delta, [0.5, 5.0]);
+    apply(&mut pending, &mut input, &provider);
+    assert_eq!(input.raw_state.mouse.scroll_delta, [0.0, 0.0]);
+}
