@@ -53,6 +53,14 @@ impl CoroutineHandle {
     pub fn is_finished(&self) -> bool {
         self.status() != CoroutineStatus::Running
     }
+
+    pub(super) fn fault(&self, fault: CoroutineFault) {
+        let value = match fault {
+            CoroutineFault::Panicked => 3,
+            CoroutineFault::PollBudgetExceeded => 4,
+        };
+        self.state.store(value, Ordering::Release);
+    }
 }
 
 pub struct CoroutineTask {
@@ -82,11 +90,7 @@ impl CoroutineTask {
     }
 
     pub(super) fn fault(&self, fault: CoroutineFault) {
-        let value = match fault {
-            CoroutineFault::Panicked => 3,
-            CoroutineFault::PollBudgetExceeded => 4,
-        };
-        self.handle.state.store(value, Ordering::Release);
+        self.handle.fault(fault);
     }
 
     pub fn poll(&mut self, context: &mut Context<'_>) -> Poll<()> {

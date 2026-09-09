@@ -18,6 +18,9 @@ use support::*;
 #[path = "ecs_concurrency.rs"]
 mod concurrency;
 
+#[path = "ecs_barriers.rs"]
+mod barriers;
+
 #[test]
 fn declared_coroutines_enforce_access_and_isolate_faults_in_both_entrypoints() {
     for installed in [false, true] {

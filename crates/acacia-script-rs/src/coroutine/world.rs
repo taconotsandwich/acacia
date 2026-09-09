@@ -1,15 +1,15 @@
-use alloc::vec::Vec;
-use core::mem;
-
 use acacia_ecs::{Access, ComponentTypeId, Disabled, DisabledByParent, Entity, World, WorldAccess};
-use acacia_scripting_core::script_commands::{self, CoreCommand, DeferredWorldScope};
+use acacia_scripting_core::script_commands::{self, DeferredWorldScope};
 
 use crate::invoke::{DeferredScope, FrameTiming};
-use crate::lifecycle::{apply_state_writes, DeclaredToggleScope, DeferredStateWrite};
+use crate::lifecycle::DeclaredToggleScope;
 use crate::mask::Callback;
 use crate::{ScriptCtx, ScriptSeams};
 
-use super::slot::WorldRequestSlot;
+use super::effects::{DeferredEffects, DeferredRequest};
+use super::pump::CoroutineTick;
+use super::slot::RequestService;
+use super::store::CoroutineTask;
 
 pub(super) enum WorldService<'w> {
     Exclusive(&'w mut World),
@@ -19,20 +19,6 @@ pub(super) enum WorldService<'w> {
         name: &'w str,
         pending: &'w mut DeferredEffects,
     },
-}
-
-#[derive(Default)]
-pub(super) struct DeferredEffects {
-    commands: Vec<CoreCommand>,
-    states: Vec<DeferredStateWrite>,
-}
-
-impl DeferredEffects {
-    pub fn flush(&mut self, world: &mut World) {
-        apply_state_writes(world, mem::take(&mut self.states));
-        script_commands::apply_core_commands(world, mem::take(&mut self.commands));
-        script_commands::flush_core_commands(world);
-    }
 }
 
 pub(super) enum ServiceProgress {
@@ -61,11 +47,13 @@ impl WorldService<'_> {
     pub fn service(
         &mut self,
         entity: Entity,
-        owner: ComponentTypeId,
-        slot: &WorldRequestSlot,
+        task: &CoroutineTask,
+        tick: CoroutineTick,
         timing: FrameTiming,
         seams: &ScriptSeams,
     ) -> ServiceProgress {
+        let owner = task.owner();
+        let slot = task.slot();
         let (serviced, barrier) = match self {
             Self::Exclusive(world) => {
                 let mut scope = DeferredWorldScope::enter(world);
@@ -104,14 +92,26 @@ impl WorldService<'_> {
                     Callback::Update,
                 )
                 .for_coroutine(owner);
-                let serviced = slot.service(&mut context);
+                let serviced = slot.service_next(&mut context, true);
                 drop(context);
                 let commands = scope.commit_and_take();
                 let states = toggles.commit_and_take();
-                let barrier = !commands.is_empty() || !states.is_empty();
-                pending.commands.extend(commands);
-                pending.states.extend(states);
-                (serviced, barrier)
+                let barrier = pending.commands(commands, states);
+                match serviced {
+                    RequestService::Idle => (false, barrier),
+                    RequestService::Serviced => (true, barrier),
+                    RequestService::Deferred(request) => {
+                        pending.request(DeferredRequest {
+                            entity,
+                            owner,
+                            handle: task.handle().clone(),
+                            request,
+                            tick,
+                            timing,
+                        });
+                        (true, true)
+                    }
+                }
             }
         };
         if barrier {

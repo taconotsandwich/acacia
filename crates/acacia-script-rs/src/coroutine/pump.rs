@@ -10,9 +10,10 @@ use crate::{NativeScriptRegistry, NativeScriptStates, ScriptSeams};
 
 use super::batch;
 use super::containment::guard;
+use super::effects::DeferredEffects;
 use super::store::{CoroutineFault, CoroutineStatus, CoroutineTask, Coroutines};
 use super::system::{declared_entries, node_access, run_declared};
-use super::world::{DeferredEffects, ServiceProgress, WorldService};
+use super::world::{ServiceProgress, WorldService};
 
 pub const MAX_POLLS_PER_TASK: usize = 64;
 
@@ -75,7 +76,7 @@ pub fn pump_coroutines(
         effects.push(pending);
     }
     for mut pending in effects {
-        pending.flush(world);
+        report.append(pending.flush(world, registry));
     }
     report.append(run_exclusive(world, registry));
     report
@@ -111,7 +112,8 @@ pub(super) fn run_tasks(
     let seams = registry.seams();
     for (entity, mut task) in tasks {
         task.slot().set_tick(tick);
-        let result = guard(|| run_task(world, &seams, entity, &mut task, timing, &mut report));
+        let result =
+            guard(|| run_task(world, &seams, entity, &mut task, tick, timing, &mut report));
         let retained = match result {
             Ok(Ok(retained)) => retained,
             Ok(Err(fault)) => {
@@ -151,6 +153,7 @@ fn run_task(
     seams: &ScriptSeams,
     entity: Entity,
     task: &mut CoroutineTask,
+    tick: CoroutineTick,
     timing: FrameTiming,
     report: &mut CoroutineReport,
 ) -> Result<bool, CoroutineFault> {
@@ -171,7 +174,7 @@ fn run_task(
         if task.poll(&mut context).is_ready() {
             return Ok(false);
         }
-        match world.service(entity, task.owner(), task.slot(), timing, seams) {
+        match world.service(entity, task, tick, timing, seams) {
             ServiceProgress::Idle => return Ok(true),
             ServiceProgress::Barrier => {
                 report.requests += 1;
@@ -183,7 +186,7 @@ fn run_task(
     Err(CoroutineFault::PollBudgetExceeded)
 }
 
-fn record_fault(
+pub(super) fn record_fault(
     registry: &NativeScriptRegistry,
     entity: Entity,
     owner: ComponentTypeId,

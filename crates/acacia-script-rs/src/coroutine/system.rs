@@ -9,8 +9,9 @@ use crate::registry::ScriptTypeEntry;
 use crate::{NativeScriptRegistry, ScriptTypeId};
 
 use super::batch::{self, CoroutineBatch};
+use super::effects::DeferredEffects;
 use super::pump::{run_tasks, CoroutineReport};
-use super::world::{DeferredEffects, WorldService};
+use super::world::WorldService;
 
 pub(super) fn declared_entries(registry: &NativeScriptRegistry) -> Vec<&ScriptTypeEntry> {
     let mut entries: Vec<_> = registry
@@ -93,7 +94,7 @@ impl System for CoroutineSystem {
     }
 
     fn flush_commands(&mut self, world: &mut World) -> bool {
-        self.pending.flush(world);
+        log_failures(self.pending.flush(world, &self.registry));
         false
     }
 }

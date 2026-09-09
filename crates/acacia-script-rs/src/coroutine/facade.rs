@@ -21,6 +21,7 @@ impl CoroutineContext {
     }
 
     /// Run with a fresh scoped context and return only owned data across the await.
+    /// The owning script's access declaration also governs this closure.
     pub fn with_world<R: Send + 'static>(
         &self,
         operation: impl FnOnce(&mut ScriptCtx<'_>) -> R + Send + 'static,
@@ -43,8 +44,11 @@ impl CoroutineContext {
         })
     }
 
+    /// A declared coroutine reserves and materializes the entity at the command
+    /// barrier, then receives the result at its next eligible phase boundary.
     pub fn instantiate(&self, prototype: Entity) -> WorldRequest<Result<Entity, StatusCode>> {
-        self.with_world(move |context| context.instantiate(prototype))
+        self.slot
+            .exclusive_request(move |context| context.instantiate(prototype))
     }
 
     pub fn destroy(&self, entity: Entity) -> WorldRequest<()> {

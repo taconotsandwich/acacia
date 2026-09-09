@@ -1,5 +1,6 @@
 mod batch;
 mod containment;
+mod effects;
 mod facade;
 mod install;
 pub(crate) mod lifecycle;
