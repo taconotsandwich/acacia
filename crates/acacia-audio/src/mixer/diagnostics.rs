@@ -22,6 +22,7 @@ pub struct AudioDiagnosticsSnapshot {
     pub voices_rejected: u64,
     pub scheduled_rejected: u64,
     pub commands_dropped: u64,
+    /// Device deadlines missed by callback execution or unavailable prepared PCM.
     pub callback_overruns: u64,
     pub stream_starvations: u64,
     pub stream_underrun_frames: u64,

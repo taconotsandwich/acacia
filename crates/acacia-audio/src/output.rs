@@ -5,6 +5,9 @@ use std::time::Duration;
 use std::time::Instant;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+mod prepared;
+mod worker;
+use worker::RenderWorker;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod web;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -30,7 +33,7 @@ pub(crate) struct OutputResources {
 }
 
 static AUDIO_ERROR_FLAG: AtomicBool = AtomicBool::new(false);
-const MAX_COMMANDS_PER_CALLBACK: usize = 256;
+const MAX_COMMANDS_PER_PUMP: usize = 256;
 const FALLBACK_MAX_CALLBACK_FRAMES: usize = 4096;
 pub const AUDIO_OUTPUT_PROBE_SAMPLE_RATE: u32 = 44_100;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
@@ -49,6 +52,7 @@ pub fn audio_has_error() -> bool {
 /// implement `Resource`. `OutputLifetime` owns it on its creation thread.
 pub struct AudioOutputStream {
     _stream: cpal::Stream,
+    renderer: RenderWorker,
     web_autoplay_resumed: std::sync::Arc<AtomicBool>,
 }
 
@@ -157,22 +161,31 @@ fn build_output_attempt(
     max_callback_frames: usize,
     diagnostics: AudioDiagnostics,
     runtime_control: AudioRuntimeControl,
-) -> Result<(cpal::Stream, OutputResources), cpal::Error> {
-    let (command_tx, mut command_rx) = runtime_channel(config.command_queue_capacity);
+) -> Result<(cpal::Stream, OutputResources, RenderWorker), cpal::Error> {
+    let (command_tx, command_rx) = runtime_channel(config.command_queue_capacity);
     let (reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
     let sample_rate = stream_config.sample_rate;
     let channels = stream_config.channels as usize;
     let mut mixer_config = config.clone();
     mixer_config.sample_rate = sample_rate;
+    mixer_config.validate().map_err(|error| {
+        cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error.to_string())
+    })?;
     let mut mixer = MixerEngine::new_realtime(&mixer_config, diagnostics.clone(), reclaim_tx);
     mixer.prepare_render(
         RenderLimits::new(max_callback_frames, channels),
         sample_rate,
     );
     runtime_control.set_render_resources(&mixer);
-    let clock = mixer.clock_handle();
-    let mut active_generation = 0;
-    let mut pending_command = None;
+    let (producer, mut consumer, clock) = prepared::RenderProducer::new(
+        mixer,
+        command_rx,
+        reclaim_rx.clone(),
+        runtime_control,
+        &mixer_config,
+        max_callback_frames,
+        channels,
+    );
 
     let stream = device.build_output_stream(
         stream_config,
@@ -181,24 +194,15 @@ fn build_output_attempt(
             let callback_start = web_callback_time_millis();
             #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
             let callback_start = Instant::now();
-            drain_runtime_commands(
-                &mut mixer,
-                &mut command_rx,
-                &runtime_control,
-                &mut active_generation,
-                &mut pending_command,
-            );
-
             let frames = data.len() / channels;
-            mixer.render(data, frames, channels, sample_rate);
-            mixer.advance_clock(frames as u64);
+            let missing = consumer.render(data);
             let buffer_duration = Duration::from_secs_f64(frames as f64 / f64::from(sample_rate));
             #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
             let callback_overran = web_callback_time_millis() - callback_start
                 > buffer_duration.as_secs_f64() * 1_000.0;
             #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
             let callback_overran = callback_start.elapsed() > buffer_duration;
-            if callback_overran {
+            if callback_overran || missing > 0 {
                 diagnostics.record_callback_overrun();
             }
         },
@@ -209,6 +213,7 @@ fn build_output_attempt(
         None,
     )?;
 
+    let renderer = RenderWorker::start(producer)?;
     Ok((
         stream,
         OutputResources {
@@ -216,6 +221,7 @@ fn build_output_attempt(
             commands: command_tx,
             reclaims: reclaim_rx,
         },
+        renderer,
     ))
 }
 
@@ -240,7 +246,7 @@ fn drain_runtime_commands(
     pending_command: &mut Option<RuntimeAudioCommand>,
 ) {
     synchronize_runtime_generation(mixer, runtime_control, active_generation);
-    for _ in 0..MAX_COMMANDS_PER_CALLBACK {
+    for _ in 0..MAX_COMMANDS_PER_PUMP {
         if !mixer.can_accept_command() {
             break;
         }
@@ -286,11 +292,8 @@ extern "C" {
 impl AudioOutputStream {
     /// Open the default audio output device and build a cpal output stream.
     ///
-    /// The audio callback drains commands from `command_rx`, renders the mixer
-    /// graph into the output buffer, and advances the DSP clock.
-    ///
-    /// The `MixerEngine` is moved into the audio thread closure and is
-    /// exclusively owned by it -- no Arc/Mutex needed.
+    /// The renderer prepares PCM on a worker (a main-thread timer on web).
+    /// The device callback copies prepared blocks and advances the public clock.
     pub(crate) fn open(
         config: &AudioConfig,
         diagnostics: AudioDiagnostics,
@@ -359,7 +362,7 @@ impl AudioOutputStream {
             diagnostics.clone(),
             runtime_control.clone(),
         );
-        let (stream, resources) = match first_attempt {
+        let (stream, resources, renderer) = match first_attempt {
             Ok(output) => output,
             Err(requested_err) if should_retry_with_default(&requested_err) => {
                 let default_stream_config = cpal::StreamConfig {
@@ -408,6 +411,7 @@ impl AudioOutputStream {
         Ok((
             Self {
                 _stream: stream,
+                renderer,
                 web_autoplay_resumed,
             },
             resources,
@@ -505,6 +509,7 @@ fn web_output_host(default: cpal::Host) -> cpal::Host {
 impl Drop for AudioOutputStream {
     fn drop(&mut self) {
         let _ = self._stream.pause();
+        self.renderer.shutdown();
     }
 }
 

@@ -187,7 +187,7 @@ where
 }
 
 impl AudioConfig {
-    fn validate(&self) -> Result<(), SettingsError> {
+    pub(crate) fn validate(&self) -> Result<(), SettingsError> {
         for (field, value) in [
             ("sample_rate", self.sample_rate),
             ("buffer_size", self.buffer_size),

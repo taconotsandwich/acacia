@@ -1,0 +1,94 @@
+use super::prepared::RenderProducer;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) struct RenderWorker {
+    stopped: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl RenderWorker {
+    pub(super) fn start(mut producer: RenderProducer) -> Result<Self, cpal::Error> {
+        use std::sync::{
+            atomic::{AtomicBool, Ordering},
+            Arc,
+        };
+        producer.pump();
+        let stopped = Arc::new(AtomicBool::new(false));
+        let closing = Arc::clone(&stopped);
+        let thread = std::thread::Builder::new()
+            .name("acacia-audio-render".into())
+            .spawn(move || {
+                while !closing.load(Ordering::Acquire) {
+                    producer.pump();
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+            })
+            .map_err(|error| {
+                cpal::Error::with_message(cpal::ErrorKind::Other, error.to_string())
+            })?;
+        Ok(Self {
+            stopped,
+            thread: Some(thread),
+        })
+    }
+
+    pub(super) fn shutdown(&mut self) {
+        self.stopped
+            .store(true, std::sync::atomic::Ordering::Release);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) struct RenderWorker {
+    window: web_sys::Window,
+    timer: i32,
+    pump: Option<wasm_bindgen::closure::Closure<dyn FnMut()>>,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl RenderWorker {
+    pub(super) fn start(mut producer: RenderProducer) -> Result<Self, cpal::Error> {
+        use wasm_bindgen::{closure::Closure, JsCast};
+        let window = web_sys::window().ok_or_else(|| {
+            cpal::Error::with_message(
+                cpal::ErrorKind::Other,
+                "audio renderer requires the browser main thread",
+            )
+        })?;
+        producer.pump();
+        // Worklet/device callbacks only consume PCM; main-thread timers own
+        // rendering, resampling and publication, including the non-worklet host.
+        let pump = Closure::<dyn FnMut()>::new(move || producer.pump());
+        let timer = window
+            .set_interval_with_callback_and_timeout_and_arguments_0(
+                pump.as_ref().unchecked_ref(),
+                1,
+            )
+            .map_err(|error| {
+                cpal::Error::with_message(
+                    cpal::ErrorKind::Other,
+                    format!("audio render timer: {error:?}"),
+                )
+            })?;
+        Ok(Self {
+            window,
+            timer,
+            pump: Some(pump),
+        })
+    }
+
+    pub(super) fn shutdown(&mut self) {
+        self.window.clear_interval_with_handle(self.timer);
+        self.pump.take();
+    }
+}
+
+impl Drop for RenderWorker {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
