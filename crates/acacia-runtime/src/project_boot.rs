@@ -100,7 +100,7 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
         );
         return;
     }
-    if let Err(err) = configure_fixed_timestep(app, &config) {
+    if let Err(err) = configure_fixed_timestep(app, &config.engine_packages) {
         StartupFailure::record(app, err);
         return;
     }

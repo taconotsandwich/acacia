@@ -24,6 +24,7 @@ fn fixed_update_runs_zero_times_when_delta_too_small() {
     schedule.run_once(&mut world);
 
     assert_eq!(world.resource::<Counter>().value, 0);
+    assert_eq!(world.resource::<FixedTimestep>().tick_count, 0);
 }
 
 #[test]
@@ -48,8 +49,9 @@ fn fixed_update_runs_once_when_delta_equals_fixed() {
 
 #[test]
 fn fixed_update_runs_multiple_times() {
-    fn fixed_sys(mut counter: ResMut<Counter>) {
+    fn fixed_sys(fixed: Res<FixedTimestep>, mut counter: ResMut<Counter>) {
         counter.value += 1;
+        assert_eq!(fixed.tick_count, counter.value as u64);
     }
 
     let mut world = World::new();
@@ -64,6 +66,7 @@ fn fixed_update_runs_multiple_times() {
     schedule.run_once(&mut world);
 
     assert_eq!(world.resource::<Counter>().value, 2);
+    assert_eq!(world.resource::<FixedTimestep>().tick_count, 2);
     // Accumulator should have ~0.01 leftover
     let acc = world.resource::<FixedTimestep>().accumulator;
     assert!((acc - 0.01).abs() < 1e-6);
@@ -95,6 +98,9 @@ fn fixed_update_accumulates_across_frames() {
     assert_eq!(world.resource::<Counter>().value, 1);
     let acc = world.resource::<FixedTimestep>().accumulator;
     assert!((acc - 0.01).abs() < 1e-6);
+    world.resource_mut::<FixedTimestep>().delta_secs = 0.045;
+    schedule.run_once(&mut world);
+    assert_eq!(world.resource::<FixedTimestep>().tick_count, 3);
 }
 
 #[test]
@@ -116,6 +122,7 @@ fn fixed_update_capped_at_max_iterations() {
     schedule.run_once(&mut world);
 
     assert_eq!(world.resource::<Counter>().value, 4);
+    assert_eq!(world.resource::<FixedTimestep>().tick_count, 4);
     // Accumulator should be clamped to at most fixed_dt
     let acc = world.resource::<FixedTimestep>().accumulator;
     assert!(acc <= 0.02 + 1e-6);

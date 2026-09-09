@@ -1,11 +1,7 @@
 use acacia_app::App;
 
-use crate::RuntimeConfig;
-
-pub(crate) fn configure_fixed_timestep(
-    app: &mut App,
-    config: &RuntimeConfig,
-) -> Result<(), String> {
+/// Apply the selected physics packages' authored rate to the schedule clock.
+pub fn configure_fixed_timestep(app: &mut App, engine_packages: &[String]) -> Result<(), String> {
     if app
         .world
         .get_resource::<acacia_ecs::FixedTimestep>()
@@ -19,10 +15,13 @@ pub(crate) fn configure_fixed_timestep(
     #[cfg(not(any(feature = "acacia-physics2d", feature = "acacia-physics3d")))]
     let configured: Vec<(&'static str, f32)> = Vec::new();
     #[cfg(not(any(feature = "acacia-physics2d", feature = "acacia-physics3d")))]
-    let _ = config;
+    let _ = engine_packages;
 
     #[cfg(feature = "acacia-physics2d")]
-    if config.has_package("acacia-physics2d") {
+    if engine_packages
+        .iter()
+        .any(|name| name == "acacia-physics2d")
+    {
         if let Some(physics) = app
             .world
             .get_resource::<acacia_physics2d::PhysicsConfig2D>()
@@ -32,7 +31,10 @@ pub(crate) fn configure_fixed_timestep(
     }
 
     #[cfg(feature = "acacia-physics3d")]
-    if config.has_package("acacia-physics3d") {
+    if engine_packages
+        .iter()
+        .any(|name| name == "acacia-physics3d")
+    {
         if let Some(physics) = app
             .world
             .get_resource::<acacia_physics3d::PhysicsConfig3D>()
@@ -71,3 +73,29 @@ pub(crate) fn configure_fixed_timestep(
 #[cfg(all(test, any(feature = "acacia-physics2d", feature = "acacia-physics3d")))]
 #[path = "tests/project_time/mod.rs"]
 mod tests;
+
+/// Install a controlled schedule clock after project settings have been loaded.
+pub fn apply_controlled_clock(
+    app: &mut App,
+    clock: acacia_app::ControlledClock,
+) -> Result<(), String> {
+    clock.validate()?;
+    if let Some(fixed_delta_secs) = clock.fixed_delta_secs {
+        #[cfg(feature = "acacia-physics3d")]
+        if let Some(config) = app
+            .world
+            .get_resource_mut::<acacia_physics3d::PhysicsConfig3D>()
+        {
+            config.fixed_timestep = fixed_delta_secs;
+        }
+        #[cfg(feature = "acacia-physics2d")]
+        if let Some(config) = app
+            .world
+            .get_resource_mut::<acacia_physics2d::PhysicsConfig2D>()
+        {
+            config.fixed_timestep = fixed_delta_secs;
+        }
+        let _ = fixed_delta_secs;
+    }
+    clock.install(app)
+}

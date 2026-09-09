@@ -1980,6 +1980,10 @@ acacia_status_code acacia_tilemap_tile_property_f64(acacia_entity entity, int32_
 acacia_status_code acacia_tilemap_tile_property_string(acacia_entity entity, int32_t tile_id, const uint8_t* key_ptr, int32_t key_len, uint8_t* out_buf, int32_t buf_len, int32_t* out_len, uint8_t* out_found);
 acacia_status_code acacia_tilemap_world_to_tile(acacia_entity entity, acacia_vec2 world_position, int32_t* out_x, int32_t* out_y);
 acacia_status_code acacia_tilemap_tile_to_world(acacia_entity entity, int32_t cell_x, int32_t cell_y, acacia_vec2* out_world_position);
+float acacia_time_get_delta_time(void);
+float acacia_time_get_fixed_delta_time(void);
+uint64_t acacia_time_get_frame_count(void);
+uint64_t acacia_time_get_fixed_tick_count(void);
 double acacia_time_get_elapsed(void);
 float acacia_time_get_scale(void);
 acacia_status_code acacia_time_set_scale(float scale);

@@ -26,7 +26,10 @@ public static class Time
     }
 
     /// <summary>Total number of frames elapsed.</summary>
-    public static ulong FrameCount { get; internal set; }
+    public static ulong FrameCount => NativeMethods.acacia_time_get_frame_count();
+
+    /// <summary>Total fixed iterations entered, including the current iteration.</summary>
+    public static ulong FixedTickCount => NativeMethods.acacia_time_get_fixed_tick_count();
 
     /// <summary>Total elapsed time in seconds since engine start.</summary>
     public static double ElapsedTime

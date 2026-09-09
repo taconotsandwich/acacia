@@ -42,6 +42,17 @@ fn time_frame_count_default() {
 }
 
 #[test]
+fn time_fixed_tick_count_reads_the_live_scheduler_clock() {
+    let mut world = World::new();
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(acacia_time_get_fixed_tick_count(), 0);
+    world.insert_resource(acacia_ecs::FixedTimestep::default());
+    world.resource_mut::<acacia_ecs::FixedTimestep>().tick_count = 12;
+    assert_eq!(acacia_time_get_fixed_tick_count(), 12);
+    clear_world_ptr();
+}
+
+#[test]
 fn time_scale_default() {
     let mut world = World::new();
     world.insert_resource(TimeResource::default());
@@ -70,6 +81,7 @@ fn time_no_world_returns_defaults() {
     assert!((fdt - 1.0 / 60.0).abs() < 1e-6);
     assert_eq!(acacia_time_get_frame_count(), 0);
     assert_eq!(acacia_time_get_scale(), 1.0);
+    assert_eq!(acacia_time_get_fixed_tick_count(), 0);
 }
 
 #[test]

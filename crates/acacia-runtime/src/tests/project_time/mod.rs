@@ -1,3 +1,4 @@
+use crate::RuntimeConfig;
 use acacia_app::DefaultPlugins;
 
 use super::*;
@@ -23,7 +24,7 @@ fn authored_2d_physics_rate_configures_the_canonical_clock() {
         ..RuntimeConfig::default()
     };
 
-    configure_fixed_timestep(&mut app, &config).unwrap();
+    configure_fixed_timestep(&mut app, &config.engine_packages).unwrap();
 
     assert_eq!(
         app.world
@@ -56,7 +57,7 @@ fn authored_3d_physics_rate_configures_the_canonical_clock() {
         ..RuntimeConfig::default()
     };
 
-    configure_fixed_timestep(&mut app, &config).unwrap();
+    configure_fixed_timestep(&mut app, &config.engine_packages).unwrap();
 
     assert_eq!(
         app.world
@@ -83,7 +84,7 @@ fn invalid_3d_physics_rate_names_the_real_settings_file() {
         ..RuntimeConfig::default()
     };
 
-    let error = configure_fixed_timestep(&mut app, &config).unwrap_err();
+    let error = configure_fixed_timestep(&mut app, &config.engine_packages).unwrap_err();
 
     assert_eq!(
         error,
@@ -114,7 +115,7 @@ fn conflicting_physics_rates_are_rejected() {
         ..RuntimeConfig::default()
     };
 
-    let error = configure_fixed_timestep(&mut app, &config).unwrap_err();
+    let error = configure_fixed_timestep(&mut app, &config.engine_packages).unwrap_err();
 
     assert!(error.contains("must share one fixed_timestep"));
 }
