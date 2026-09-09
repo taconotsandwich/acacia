@@ -13,6 +13,31 @@ use support::{copy_dir_recursive, fixture_root, workspace_root};
 use toml::{Table, Value};
 
 #[test]
+fn server_image_projects_stage_with_resolvable_native_dependencies() {
+    let workspace = workspace_root();
+    let staged = tempfile::tempdir().expect("staged server projects");
+    for variant in ["rust", "coreclr", "mixed"] {
+        let project = staged.path().join(variant);
+        stage_project(&workspace, &project, variant);
+        if variant != "coreclr" {
+            output(
+                &project,
+                "cargo",
+                &[
+                    "metadata",
+                    "--offline",
+                    "--no-deps",
+                    "--format-version",
+                    "1",
+                    "--manifest-path",
+                    "native-scripts/Cargo.toml",
+                ],
+            );
+        }
+    }
+}
+
+#[test]
 #[ignore = "builds release Rust, CoreCLR, and mixed Linux server images"]
 fn server_images() {
     assert!(cfg!(all(target_os = "linux", target_arch = "x86_64")));
@@ -217,10 +242,9 @@ fn stage_project(workspace: &Path, project: &Path, variant: &str) {
 }
 
 fn read_toml(path: &Path) -> Value {
-    fs::read_to_string(path)
-        .unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
-        .parse()
-        .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()))
+    let source =
+        fs::read_to_string(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+    toml::from_str(&source).unwrap_or_else(|error| panic!("parse {}: {error}", path.display()))
 }
 
 fn write_toml(path: &Path, value: &Value) {
