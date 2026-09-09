@@ -1,75 +1,31 @@
-# Runtime image for an Acacia dedicated server. The build context must be the
-# release Linux bundle itself, including launch.sh, native libraries, resources,
-# data, and scripts. Self-contained CoreCLR and pure-Rust bundles are valid;
-# NativeAOT and dev bundles are not valid inputs.
-#
-# Build through containers/server/build-image, not by hand from the repository
-# root. The root .dockerignore intentionally excludes project build output.
+ARG ACACIA_RUNTIME_IMAGE=rust-runtime
 
-FROM registry.fedoraproject.org/fedora-minimal:43
-
-# fedora-minimal already carries krb5-libs and openssl-libs, but a base image is
-# free to drop them and .NET cryptography links both, so name them rather than
-# inherit them for managed payloads. Invariant globalization keeps libicu out
-# of this list; pure-Rust payloads need none of these .NET dependencies.
-ARG ACACIA_PAYLOAD_CLASS
-RUN case "$ACACIA_PAYLOAD_CLASS" in \
-        managed) \
-            microdnf install -y --setopt=install_weak_deps=0 \
-                krb5-libs \
-                openssl-libs \
-            && microdnf clean all \
-            && rm -rf /var/cache/dnf /var/cache/libdnf5 /var/cache/yum \
-            ;; \
-        pure-rust) \
-            : \
-            ;; \
-        *) \
-            printf 'unsupported Acacia payload class: %s\n' \
-                "$ACACIA_PAYLOAD_CLASS" >&2; \
-            exit 1 \
-            ;; \
-    esac
-
-# The acacia.* namespace marks a project-specific closure contract rather than
-# overloading a standardized OCI annotation. Persist the validated build-only
-# value so smoke tests can audit the finished image against it.
-LABEL acacia.payload-class="${ACACIA_PAYLOAD_CLASS}"
-
+FROM registry.fedoraproject.org/fedora-minimal:43 AS rust-runtime
+ARG ACACIA_REVISION
+LABEL org.opencontainers.image.revision="${ACACIA_REVISION}" \
+      acacia.payload-class="pure-rust"
 RUN printf 'acacia:x:10001:10001:Acacia Server:/opt/acacia:/sbin/nologin\n' >>/etc/passwd \
     && printf 'acacia:x:10001:\n' >>/etc/group \
     && mkdir -p /opt/acacia \
     && chown 10001:10001 /opt/acacia
-
-# Named by build-image from the project's [project] name. Baked into the
-# environment because ARG values do not survive into the running container.
-ARG ACACIA_SERVER_BINARY
-ENV ACACIA_SERVER_BINARY=${ACACIA_SERVER_BINARY}
-
 WORKDIR /opt/acacia
-COPY --chown=acacia:acacia . /opt/acacia/
-
-# A self-contained CoreCLR publish always ships this LTTng tracing shim, and it
-# declares liblttng-ust.so.0. Fedora 43 packages lttng-ust 2.14, whose soname is
-# liblttng-ust.so.1, so the dependency cannot be satisfied from the distribution
-# at all. CoreCLR only dlopens the shim, and skips tracing when the open fails,
-# so the file is dead weight: dropping it keeps the image closure honest instead
-# of shipping a library that can never load.
-RUN if [ "$ACACIA_PAYLOAD_CLASS" = managed ]; then \
-        rm -f /opt/acacia/scripts/libcoreclrtraceptprovider.so; \
-    fi
-
-# The game port's protocol follows the transport: QUIC is UDP, WebSocket is TCP.
-# Both are documented because the product supports either. Binding stays
-# env-driven; EXPOSE documents, it does not publish.
+ENV ACACIA_SERVER_BINARY=AcaciaServer
 EXPOSE 7777/udp 7777/tcp 8080/tcp
+USER acacia:acacia
+ENTRYPOINT ["/bin/sh", "-c", "exec ./\"$ACACIA_SERVER_BINARY\""]
 
+FROM rust-runtime AS coreclr-runtime
+USER root
+RUN microdnf install -y --setopt=install_weak_deps=0 krb5-libs openssl-libs \
+    && microdnf clean all \
+    && rm -rf /var/cache/dnf /var/cache/libdnf5 /var/cache/yum
+LABEL acacia.payload-class="managed"
 USER acacia:acacia
 
-# The bundle's generated launch.sh runs the executable as a CHILD, not with
-# exec, so it would sit at PID 1 and never pass SIGTERM down. Measured: the
-# container then ignores docker stop for the whole grace period and dies at
-# exit 137, which defeats the drain the deployment depends on. Exec the
-# executable directly instead - WORKDIR already supplies the working directory
-# launch.sh existed to set - so the server is PID 1 and receives SIGTERM.
-ENTRYPOINT ["/bin/sh", "-c", "exec ./\"$ACACIA_SERVER_BINARY\""]
+FROM ${ACACIA_RUNTIME_IMAGE} AS server
+ARG ACACIA_REVISION
+ARG ACACIA_SERVER_BINARY
+LABEL org.opencontainers.image.revision="${ACACIA_REVISION}"
+ENV ACACIA_SERVER_BINARY=${ACACIA_SERVER_BINARY}
+COPY --chown=acacia:acacia . /opt/acacia/
+RUN rm -f /opt/acacia/scripts/libcoreclrtraceptprovider.so

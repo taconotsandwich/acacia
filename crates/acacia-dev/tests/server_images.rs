@@ -70,6 +70,21 @@ fn server_images() {
         .join("target/acacia-dev/server-images")
         .join(&run_id);
     fs::create_dir_all(&logs).expect("image evidence directory");
+    run(
+        &workspace,
+        &logs,
+        "runtime-bases",
+        "containers/server/build-base-images",
+        &["--runtime-only".into()],
+        &[],
+        Duration::from_secs(600),
+    );
+    let bases_path = workspace.join("target/acacia-dev/server-base-images/receipt.json");
+    let runtime_bases: serde_json::Value =
+        serde_json::from_slice(&fs::read(&bases_path).expect("runtime base receipt"))
+            .expect("valid base receipt");
+    assert_eq!(runtime_bases["revision"], revision);
+    assert_eq!(runtime_bases["complete"], true);
     let mut images = ImageCleanup {
         engine,
         tags: Vec::new(),
@@ -80,12 +95,25 @@ fn server_images() {
         stage_project(&workspace, &project, variant);
         let tag = format!("localhost/acacia-server:{run_id}-{variant}");
         images.tags.push(tag.clone());
+        let runtime_variant = if variant == "rust" {
+            "rust-runtime"
+        } else {
+            "coreclr-runtime"
+        };
+        let runtime_image = runtime_bases["images"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|base| base["variant"] == runtime_variant)
+            .and_then(|base| base["image_id"].as_str())
+            .expect("tested runtime base");
         run(
             &workspace,
             &logs,
             &format!("{variant}-build"),
             "containers/server/build-image",
             &[project.into_os_string(), tag.clone().into()],
+            &[("ACACIA_RUNTIME_IMAGE", runtime_image.to_owned())],
             Duration::from_secs(3600),
         );
         let inspected_id = output(
@@ -124,6 +152,7 @@ fn server_images() {
                     (*variant).into(),
                     (*client_language).into(),
                 ],
+                &[],
                 Duration::from_secs(240),
             );
             clients.push(json!({"language": client_language, "image_id": image_id,
@@ -137,6 +166,7 @@ fn server_images() {
             serde_json::to_vec_pretty(&json!({
                 "revision": revision, "platform": "linux/amd64", "images": receipts,
                 "complete": false,
+                "runtime_bases": runtime_bases,
             }))
             .expect("serialize image receipt"),
         )
@@ -166,6 +196,7 @@ fn server_images() {
         serde_json::to_vec_pretty(&json!({
             "revision": revision, "platform": "linux/amd64", "images": receipts,
             "complete": true,
+            "runtime_bases": runtime_bases,
         }))
         .expect("serialize verified image receipt"),
     )
@@ -179,6 +210,32 @@ fn server_images() {
 struct ImageCleanup<'a> {
     engine: &'a str,
     tags: Vec<String>,
+}
+
+#[test]
+#[ignore = "builds the pinned builder and runtime base images"]
+fn server_base_images() {
+    assert_eq!(
+        (std::env::consts::OS, std::env::consts::ARCH),
+        ("linux", "x86_64")
+    );
+    let workspace = workspace_root();
+    let logs = workspace.join("target/acacia-dev/server-base-images/evidence");
+    fs::create_dir_all(&logs).unwrap();
+    run(
+        &workspace,
+        &logs,
+        "base-images",
+        "containers/server/build-base-images",
+        &[],
+        &[],
+        Duration::from_secs(3600),
+    );
+    fs::copy(
+        workspace.join("target/acacia-dev/server-base-images/receipt.json"),
+        logs.join("receipt.json"),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -199,6 +256,7 @@ fn server_kubernetes() {
         "conformance",
         "containers/kubernetes/conformance",
         &[logs.clone().into_os_string()],
+        &[],
         Duration::from_secs(3600),
     );
 }
@@ -227,19 +285,22 @@ fn run(
     name: &str,
     executable: &str,
     arguments: &[OsString],
+    environment: &[(&str, String)],
     timeout: Duration,
 ) {
     let temporary = tempfile::Builder::new()
         .prefix("tmp-")
         .tempdir_in(logs)
         .expect("compiler temporary directory");
+    let mut environment = environment.to_vec();
+    environment.push(("TMPDIR", temporary.path().to_string_lossy().into_owned()));
     let mut process = ProcessGuard::spawn_with_args(
         &workspace.join(executable),
         arguments,
         workspace,
         logs,
         name,
-        &[("TMPDIR", temporary.path().to_string_lossy().into_owned())],
+        &environment,
     );
     let status = process.wait_timeout(timeout);
     if status.is_none() {
