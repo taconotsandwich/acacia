@@ -32,6 +32,15 @@ pub(super) fn fixture_root(name: &str) -> PathBuf {
         .join(name)
 }
 
+pub(super) fn staging_directory(name: &str) -> tempfile::TempDir {
+    let root = workspace_root().join("target/acacia-dev").join(name);
+    fs::create_dir_all(&root).expect("product staging root");
+    tempfile::Builder::new()
+        .prefix("run-")
+        .tempdir_in(root)
+        .expect("product staging directory")
+}
+
 // Build output a local in-place `acacia build` leaves inside the fixture tree.
 // It is gitignored, so neither `git status` nor the verifier's source-stability
 // guard reports it, yet staging it hands the staged build a foreign

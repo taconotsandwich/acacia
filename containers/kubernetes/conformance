@@ -353,12 +353,18 @@ if [[ "$kind_config_contents" == *REPLACE_WITH_LINUX_AMD64_MANIFEST_DIGEST* ]]; 
     finish
 fi
 host_identity="$(uname -s)/$(uname -m)"
-if temporary_dir="$(mktemp -d "${TMPDIR:-/tmp}/acacia-k8s-conformance.XXXXXX")"; then
+scratch_root="$workspace_root/target/acacia-dev/kubernetes"
+if ! mkdir -p -- "$scratch_root"; then
+    fail temporary-dir "cannot create $scratch_root"
+    finish
+fi
+if temporary_dir="$(mktemp -d "$scratch_root/run.XXXXXX")"; then
     pass temporary-dir "$temporary_dir"
 else
     fail temporary-dir "could not create a private temporary directory"
     finish
 fi
+export TMPDIR="$temporary_dir"
 project_dir="$temporary_dir/project"
 if cp -R -- "$fixture_dir" "$project_dir"; then
     # Build output a local in-place `acacia build` leaves inside the fixture tree.

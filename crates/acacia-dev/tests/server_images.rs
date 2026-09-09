@@ -15,9 +15,7 @@ use toml::{Table, Value};
 #[test]
 fn server_image_projects_stage_with_resolvable_native_dependencies() {
     let workspace = workspace_root();
-    let scratch = workspace.join("target/acacia-dev/server-images");
-    fs::create_dir_all(&scratch).expect("server image scratch directory");
-    let staged = tempfile::tempdir_in(scratch).expect("staged server projects");
+    let staged = support::staging_directory("server-images");
     for variant in ["rust", "coreclr", "mixed"] {
         let project = staged.path().join(variant);
         stage_project(&workspace, &project, variant);

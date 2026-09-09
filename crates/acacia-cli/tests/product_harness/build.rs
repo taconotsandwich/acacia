@@ -105,12 +105,14 @@ pub(super) fn build_product(
     cargo_lock: &CargoLockSnapshot,
 ) {
     let cli = staged_binary(workspace, "acacia");
+    let temporary = tempfile::tempdir_in(project).expect("compiler temporary directory");
     let mut command = Command::new(&cli);
     // The CLI compiles the host runtime into the workspace target directory and
     // resolves the artifact in the host-default layout, so it cannot inherit a
     // CARGO_BUILD_TARGET that moves the output under a triple.
     command
         .current_dir(workspace)
+        .env("TMPDIR", temporary.path())
         .env_remove("CARGO_BUILD_TARGET")
         .arg("build")
         .arg("--project")

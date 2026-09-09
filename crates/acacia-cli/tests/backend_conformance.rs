@@ -25,10 +25,7 @@ use support::{copy_dir_recursive, fixture_root, workspace_root, Transport};
 fn backend_conformance() {
     require_virtual_display_wrapper();
     let workspace = workspace_root();
-    let staged = tempfile::Builder::new()
-        .prefix("acacia-backend-conformance-")
-        .tempdir()
-        .expect("create backend conformance staging directory");
+    let staged = support::staging_directory("backend-conformance");
     let project = staged.path().join("project");
     copy_dir_recursive(&fixture_root("backend-conformance"), &project);
 
