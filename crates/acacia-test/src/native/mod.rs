@@ -2,7 +2,7 @@ mod context;
 mod driver;
 use crate::{FailureKind, TestDescriptor, TestFailure};
 use acacia_script_rs::ScriptCtx;
-pub use context::TestContext;
+pub use context::{Fixture, TestContext};
 pub use driver::{
     begin, cancel, clear, drain_commands, snapshot, NativeTestSnapshot, NATIVE_TEST_DRIVER_NAME,
 };
@@ -20,9 +20,26 @@ pub enum TestPhase {
     #[default]
     Update,
     FixedUpdate,
+    Teardown,
 }
 
 pub trait ScriptTest: 'static {
+    fn before_each(
+        &mut self,
+        _cx: &mut ScriptCtx<'_>,
+        _test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        Ok(())
+    }
+
+    fn after_each(
+        &mut self,
+        _cx: &mut ScriptCtx<'_>,
+        _test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        Ok(())
+    }
+
     fn resume(
         &mut self,
         cx: &mut ScriptCtx<'_>,

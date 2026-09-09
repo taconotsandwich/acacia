@@ -1,9 +1,27 @@
 use super::TestPhase;
 use crate::{FailureKind, TestCommand, TestFailure};
+use acacia_script_rs::NodeRef;
 use serde::Serialize;
+use std::collections::BTreeMap;
+
+#[derive(Default)]
+pub struct Fixture {
+    aliases: BTreeMap<String, NodeRef>,
+}
+
+impl Fixture {
+    #[track_caller]
+    pub fn node(&self, alias: &str) -> Result<NodeRef, TestFailure> {
+        self.aliases
+            .get(alias)
+            .copied()
+            .ok_or_else(|| TestFailure::assertion(format!("unknown fixture node alias: {alias}")))
+    }
+}
 
 #[derive(Default)]
 pub struct TestContext {
+    pub fixture: Fixture,
     pub(crate) phase: TestPhase,
     pub(crate) frame: u64,
     pub(crate) fixed_tick: u64,
@@ -11,6 +29,12 @@ pub struct TestContext {
 }
 
 impl TestContext {
+    pub(crate) fn new(aliases: BTreeMap<String, NodeRef>) -> Self {
+        Self {
+            fixture: Fixture { aliases },
+            ..Self::default()
+        }
+    }
     pub fn phase(&self) -> TestPhase {
         self.phase
     }

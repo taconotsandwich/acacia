@@ -56,7 +56,7 @@ pub(super) fn setup_configured(
     id: &str,
     configure: impl FnOnce(&mut World, &mut NativeScriptRegistry),
 ) -> (World, Arc<NativeScriptRegistry>, Entity) {
-    begin(id, TestOptions::default()).unwrap();
+    begin(id, Default::default(), TestOptions::default()).unwrap();
     let mut registry = NativeScriptRegistry::new();
     registry.register_linked(None).unwrap();
     let mut world = World::new();

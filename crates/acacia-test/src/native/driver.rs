@@ -1,10 +1,11 @@
 use super::{ScriptTest, TestContext, TestPhase, TestStep, TEST_REGISTRATIONS};
 use crate::{FailureKind, TestCommand, TestDescriptor, TestFailure, TestOptions, TestStatus};
 use acacia_ecs::Entity;
-use acacia_script_rs::{script, FixedUpdate, OnDestroy, ScriptCtx, Update};
+use acacia_script_rs::{script, FixedUpdate, NodeRef, OnDestroy, ScriptCtx, Update};
 use serde::{Deserialize, Serialize};
 use std::{
     cell::RefCell,
+    collections::BTreeMap,
     panic::{catch_unwind, AssertUnwindSafe},
 };
 
@@ -27,6 +28,7 @@ struct ActiveTest {
     failures: Vec<TestFailure>,
     owner: Option<Entity>,
     started: bool,
+    torn_down: bool,
     wait: Option<(TestPhase, u64)>,
     cancel_requested: bool,
 }
@@ -35,7 +37,11 @@ thread_local! {
     static ACTIVE: RefCell<Option<ActiveTest>> = const { RefCell::new(None) };
 }
 
-pub fn begin(id: &str, options: TestOptions) -> Result<TestDescriptor, TestFailure> {
+pub fn begin(
+    id: &str,
+    aliases: BTreeMap<String, NodeRef>,
+    options: TestOptions,
+) -> Result<TestDescriptor, TestFailure> {
     super::discover()?;
     options
         .validate()
@@ -64,11 +70,12 @@ pub fn begin(id: &str, options: TestOptions) -> Result<TestDescriptor, TestFailu
         *active = Some(ActiveTest {
             descriptor: descriptor.clone(),
             case,
-            context: TestContext::default(),
+            context: TestContext::new(aliases),
             status: TestStatus::Running,
             failures: Vec::new(),
             owner: None,
             started: false,
+            torn_down: false,
             wait: None,
             cancel_requested: false,
         });
@@ -158,7 +165,7 @@ impl OnDestroy for NativeTestDriver {
                             "native test driver was destroyed before completion",
                         )
                     });
-                    test.finish();
+                    test.finish(cx);
                 }
             }
         });
@@ -179,7 +186,7 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
                 FailureKind::Infrastructure,
                 "multiple native test drivers in one session",
             ));
-            test.finish();
+            test.finish(cx);
             return;
         }
         test.owner = Some(cx.entity());
@@ -197,7 +204,7 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
         if test.cancel_requested {
             test.failures
                 .push(TestFailure::new(FailureKind::Canceled, "test canceled"));
-            test.finish();
+            test.finish(cx);
             return;
         }
         if test.context.frame > test.descriptor.options.max_frames {
@@ -205,7 +212,7 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
                 FailureKind::Timeout,
                 "native test exceeded its frame budget",
             ));
-            test.finish();
+            test.finish(cx);
             return;
         }
         if !test.started {
@@ -213,19 +220,27 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
                 return;
             }
             test.started = true;
+            if let Err(mut failure) = guarded(FailureKind::Setup, || {
+                test.case.before_each(cx, &mut test.context)
+            }) {
+                failure.kind = FailureKind::Setup;
+                test.failures.push(failure);
+                test.finish(cx);
+                return;
+            }
         } else if !test.ready(phase) {
             return;
         }
         match guarded(FailureKind::Script, || {
             test.case.resume(cx, &mut test.context)
         }) {
-            Ok(TestStep::Complete) => test.finish(),
+            Ok(TestStep::Complete) => test.finish(cx),
             Ok(TestStep::WaitFrames(0) | TestStep::WaitFixedTicks(0)) => {
                 test.failures.push(TestFailure::new(
                     FailureKind::Script,
                     "wait count must be greater than zero",
                 ));
-                test.finish();
+                test.finish(cx);
             }
             Ok(step) => {
                 let (phase, current, count) = match step {
@@ -242,12 +257,12 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
                         FailureKind::Script,
                         "test wait clock overflow",
                     ));
-                    test.finish();
+                    test.finish(cx);
                 }
             }
             Err(failure) => {
                 test.failures.push(failure);
-                test.finish();
+                test.finish(cx);
             }
         }
     });
@@ -266,7 +281,20 @@ impl ActiveTest {
         }
     }
 
-    fn finish(&mut self) {
+    fn finish(&mut self, cx: &mut ScriptCtx<'_>) {
+        if self.torn_down {
+            return;
+        }
+        self.torn_down = true;
+        self.context.phase = TestPhase::Teardown;
+        if self.started {
+            if let Err(mut failure) = guarded(FailureKind::Teardown, || {
+                self.case.after_each(cx, &mut self.context)
+            }) {
+                failure.kind = FailureKind::Teardown;
+                self.failures.push(failure);
+            }
+        }
         for failure in &mut self.failures {
             failure.frame.get_or_insert(self.context.frame);
             failure.fixed_tick.get_or_insert(self.context.fixed_tick);
