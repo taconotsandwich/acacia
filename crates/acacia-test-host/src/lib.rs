@@ -1,3 +1,5 @@
+#[cfg(feature = "application")]
+pub mod runtime_host;
 pub mod evidence;
 #[cfg(feature = "input")]
 pub mod input;

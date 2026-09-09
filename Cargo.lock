@@ -2414,6 +2414,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-input",
  "acacia-render",
+ "acacia-runtime",
  "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-test",

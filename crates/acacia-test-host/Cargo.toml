@@ -7,12 +7,15 @@ publish = false
 [features]
 default = ["native"]
 native = ["acacia-test/native"]
+application = ["dep:acacia-runtime"]
+managed = ["application", "acacia-runtime/scripting"]
 input = ["dep:acacia-input"]
 rendering = ["dep:acacia-gpu", "dep:acacia-render"]
 window = ["input", "dep:acacia-window"]
 ui = ["window", "dep:acacia-ui"]
 
 [dependencies]
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["project-tests"], optional = true }
 image.workspace = true
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
