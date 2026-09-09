@@ -20,6 +20,7 @@ use crate::{BusId, VoiceId};
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub spatializer: Option<Box<dyn crate::spatial::hrtf::HrtfSpatializer>>,
     pub monitor: Option<crate::VoiceMonitor>,
     pub(crate) marker_writer: Option<crate::voice::monitor::MarkerWriter>,
     pub id: VoiceId,

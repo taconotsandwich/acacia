@@ -438,6 +438,7 @@ impl MixerEngine {
         let pitch = clamp_pitch(start.pitch, self.render_limits.max_pitch);
         let volume = sanitize_volume(start.volume);
         ActiveVoice {
+            spatializer: start.spatializer,
             marker_writer: start
                 .monitor
                 .as_ref()

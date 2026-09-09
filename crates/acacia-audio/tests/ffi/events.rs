@@ -11,6 +11,7 @@ use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 
 fn asset() -> u64 {
     let definition = AudioEventDefinition {
+        spatializer: None,
         name: "dialogue".into(),
         bus: "Master".into(),
         priority: 100,

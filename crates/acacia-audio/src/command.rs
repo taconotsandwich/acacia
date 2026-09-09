@@ -35,8 +35,9 @@ impl Default for SpatialParams {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug)]
 pub struct VoiceStart {
+    pub spatializer: Option<Box<dyn crate::spatial::hrtf::HrtfSpatializer>>,
     pub monitor: Option<crate::VoiceMonitor>,
     pub bus: BusId,
     pub priority: u8,
@@ -55,6 +56,7 @@ impl Default for VoiceStart {
     fn default() -> Self {
         Self {
             monitor: None,
+            spatializer: None,
             bus: BusId(0),
             priority: 128,
             start_at: None,

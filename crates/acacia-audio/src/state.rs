@@ -37,6 +37,7 @@ pub struct AudioSourceKey {
 }
 
 pub struct AudioState {
+    spatializers: spatializers::Spatializers,
     monitors: HashMap<VoiceId, crate::VoiceMonitor>,
     command_tx: AudioCommandSender,
     pub voice_pool: VoicePool,
@@ -218,6 +219,7 @@ impl AudioState {
         Self {
             command_tx,
             monitors: HashMap::new(),
+            spatializers: Default::default(),
             voice_pool,
             tracked_audio_sources: HashMap::new(),
             diagnostics,
@@ -368,3 +370,5 @@ pub use play::{Placement, PlayOptions};
 mod tests;
 
 pub(crate) mod command_sink;
+
+mod spatializers;

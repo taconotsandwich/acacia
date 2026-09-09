@@ -152,6 +152,7 @@ impl AudioEvents {
                 .find_bus(&instance.definition.bus)
                 .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
             let options = PlayOptions {
+                spatializer: instance.definition.spatializer.clone(),
                 bus,
                 volume,
                 pitch,

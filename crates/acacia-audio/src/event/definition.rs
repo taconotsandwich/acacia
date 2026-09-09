@@ -23,6 +23,8 @@ pub enum StealingMode {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioEventDefinition {
+    #[serde(default)]
+    pub spatializer: Option<String>,
     pub name: String,
     pub bus: String,
     pub priority: u8,

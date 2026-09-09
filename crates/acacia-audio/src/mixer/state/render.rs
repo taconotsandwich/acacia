@@ -391,14 +391,20 @@ fn render_voice_to_scratch(
         let silent_frames = shape
             .frames
             .saturating_sub(scratch.channel_matched.len() / shape.channels);
-        spatial_state.tail_remaining = spatial_state
-            .renderer
+        spatial_state.tail_remaining = voice
+            .spatializer
+            .as_ref()
+            .unwrap_or(&spatial_state.renderer)
             .tail_frames()
             .saturating_sub(silent_frames);
     }
     let source_end = if source_finished && spatial_state.tail_remaining == 0 {
         let tail = if voice.spatial.is_some() && shape.channels == 2 {
-            spatial_state.renderer.tail_frames()
+            voice
+                .spatializer
+                .as_ref()
+                .unwrap_or(&spatial_state.renderer)
+                .tail_frames()
         } else {
             0
         };
