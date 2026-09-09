@@ -26,6 +26,14 @@ struct Backend {
 }
 
 impl Host for Backend {
+    fn capture_frame(&mut self) -> crate::CaptureFuture<'_> {
+        Box::pin(async {
+            Err(acacia_test::TestFailure::new(
+                acacia_test::FailureKind::Capability,
+                "fixture has no rendering",
+            ))
+        })
+    }
     fn execute_ui(
         &mut self,
         _: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,

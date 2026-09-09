@@ -1,6 +1,8 @@
 pub mod evidence;
 #[cfg(feature = "input")]
 pub mod input;
+#[cfg(feature = "rendering")]
+pub mod rendering;
 #[cfg(feature = "ui")]
 pub mod ui;
 pub mod worker;
@@ -11,7 +13,12 @@ pub use managed::parse_discovery as parse_managed_discovery;
 mod session;
 pub use session::TestSession;
 
+pub type CaptureFuture<'a> = std::pin::Pin<
+    Box<dyn std::future::Future<Output = Result<image::RgbaImage, acacia_test::TestFailure>> + 'a>,
+>;
+
 pub trait Host {
+    fn capture_frame(&mut self) -> CaptureFuture<'_>;
     fn execute_ui(
         &mut self,
         aliases: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,

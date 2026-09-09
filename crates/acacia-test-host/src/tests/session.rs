@@ -9,9 +9,23 @@ struct Backend {
     cleanup_frames: u64,
     fail_shutdown: bool,
     complete_body: bool,
+    capture: Option<image::RgbaImage>,
+    capture_polls: u32,
 }
 
 impl Host for Backend {
+    fn capture_frame(&mut self) -> crate::CaptureFuture<'_> {
+        Box::pin(std::future::poll_fn(move |cx| {
+            self.capture_polls += 1;
+            if self.capture_polls % 2 == 1 {
+                cx.waker().wake_by_ref();
+                return std::task::Poll::Pending;
+            }
+            std::task::Poll::Ready(self.capture.take().ok_or_else(|| {
+                TestFailure::new(FailureKind::Capability, "fixture has no rendering")
+            }))
+        }))
+    }
     fn execute_ui(
         &mut self,
         _: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,
@@ -94,12 +108,21 @@ fn frame_timeout_finishes_async_cleanup_before_releasing_the_host() {
         cleanup_frames: 2,
         ..Backend::default()
     };
-    session.start_managed(&mut host, None).unwrap();
-    assert_eq!(session.advance(&mut host).status, TestStatus::Running);
-    assert_eq!(session.advance(&mut host).status, TestStatus::Running);
-    assert_eq!(session.advance(&mut host).status, TestStatus::Failed);
+    pollster::block_on(session.start_managed(&mut host, None)).unwrap();
+    assert_eq!(
+        pollster::block_on(session.advance(&mut host)).status,
+        TestStatus::Running
+    );
+    assert_eq!(
+        pollster::block_on(session.advance(&mut host)).status,
+        TestStatus::Running
+    );
+    assert_eq!(
+        pollster::block_on(session.advance(&mut host)).status,
+        TestStatus::Failed
+    );
     assert_eq!(host.frame, 2);
-    let result = session.finish(&mut host, false);
+    let result = pollster::block_on(session.finish(&mut host, false));
     assert_eq!(host.frame, 4);
     assert_eq!(host.shutdowns, 1);
     assert_eq!(result.status, TestStatus::Failed);
@@ -116,8 +139,8 @@ fn cancellation_cannot_hide_cleanup_failure_or_wait_forever() {
         fail_shutdown: true,
         ..Backend::default()
     };
-    session.start_managed(&mut host, None).unwrap();
-    let result = session.finish(&mut host, true);
+    pollster::block_on(session.start_managed(&mut host, None)).unwrap();
+    let result = pollster::block_on(session.finish(&mut host, true));
     assert_eq!(host.frame, 120);
     assert_eq!(host.shutdowns, 1);
     assert_eq!(result.status, TestStatus::Failed);
@@ -143,8 +166,8 @@ fn clean_completion_and_cancellation_have_distinct_results() {
             complete_body: !cancel,
             ..Backend::default()
         };
-        session.start_managed(&mut host, None).unwrap();
-        let result = session.finish(&mut host, cancel);
+        pollster::block_on(session.start_managed(&mut host, None)).unwrap();
+        let result = pollster::block_on(session.finish(&mut host, cancel));
         assert_eq!(
             result.status,
             if cancel {
@@ -164,32 +187,114 @@ fn ui_failure_retains_its_call_site_and_still_finishes_scoped_cleanup() {
         cleanup_frames: 2,
         ..Backend::default()
     };
-    session
-        .accept(
-            &mut host,
-            TestProgress {
-                status: TestStatus::Passed,
-                commands: vec![TestCommand::Ui {
-                    canvas: "Hud".into(),
-                    element: "choice".into(),
-                    action: acacia_test::UiTestAction::Click,
-                    source: Some(SourceLocation {
-                        file: "Cases.cs".into(),
-                        line: 24,
-                    }),
-                }],
-                frames: 0,
-                fixed_ticks: 0,
-                failures: Vec::new(),
-                logs: Vec::new(),
-            },
-        )
-        .unwrap();
-    let result = session.finish(&mut host, false);
+    pollster::block_on(session.accept(
+        &mut host,
+        TestProgress {
+            status: TestStatus::Passed,
+            commands: vec![TestCommand::Ui {
+                canvas: "Hud".into(),
+                element: "choice".into(),
+                action: acacia_test::UiTestAction::Click,
+                source: Some(SourceLocation {
+                    file: "Cases.cs".into(),
+                    line: 24,
+                }),
+            }],
+            frames: 0,
+            fixed_ticks: 0,
+            failures: Vec::new(),
+            logs: Vec::new(),
+        },
+    ))
+    .unwrap();
+    let result = pollster::block_on(session.finish(&mut host, false));
     assert_eq!(result.status, TestStatus::Failed);
     assert_eq!(result.failures.len(), 1);
     assert_eq!(result.failures[0].kind, FailureKind::Capability);
     assert_eq!(result.failures[0].source.as_ref().unwrap().line, 24);
+    assert_eq!(host.frame, 2);
+    assert_eq!(host.shutdowns, 1);
+}
+
+#[test]
+fn pending_frame_capture_retains_the_host_until_image_evidence_is_ready() {
+    use std::{
+        future::Future,
+        task::{Context, Poll, Waker},
+    };
+    let (_directory, mut session) = session(10);
+    let pixels = image::RgbaImage::from_pixel(2, 1, image::Rgba([255, 0, 0, 255]));
+    let mut host = Backend {
+        frame: 1,
+        capture: Some(pixels.clone()),
+        ..Backend::default()
+    };
+    let path = session.artifact_root().join("images/frame.actual.png");
+    let mut pending = Box::pin(session.accept(
+        &mut host,
+        TestProgress {
+            status: TestStatus::Passed,
+            commands: vec![TestCommand::CaptureFrame {
+                name: "frame".into(),
+                compare: None,
+                source: None,
+            }],
+            frames: 1,
+            fixed_ticks: 0,
+            failures: Vec::new(),
+            logs: Vec::new(),
+        },
+    ));
+    assert!(matches!(
+        pending
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop())),
+        Poll::Pending
+    ));
+    assert!(!path.exists());
+    pollster::block_on(pending).unwrap();
+    assert_eq!(host.capture_polls, 2);
+    assert_eq!(host.shutdowns, 0);
+    assert_eq!(image::open(&path).unwrap().into_rgba8(), pixels);
+    let result = pollster::block_on(session.finish(&mut host, false));
+    assert_eq!(result.status, TestStatus::Passed);
+    assert!(result
+        .artifacts
+        .contains(&path.to_string_lossy().into_owned()));
+    assert_eq!(host.shutdowns, 1);
+}
+
+#[test]
+fn failed_capture_preserves_source_and_still_awaits_cleanup() {
+    let (_directory, mut session) = session(10);
+    let mut host = Backend {
+        cleanup_frames: 2,
+        ..Backend::default()
+    };
+    pollster::block_on(session.accept(
+        &mut host,
+        TestProgress {
+            status: TestStatus::Passed,
+            commands: vec![TestCommand::CaptureFrame {
+                name: "unavailable".into(),
+                compare: None,
+                source: Some(SourceLocation {
+                    file: "CameraCase.cs".into(),
+                    line: 20,
+                }),
+            }],
+            frames: 0,
+            fixed_ticks: 0,
+            failures: Vec::new(),
+            logs: Vec::new(),
+        },
+    ))
+    .unwrap();
+    let result = pollster::block_on(session.finish(&mut host, false));
+    assert_eq!(result.status, TestStatus::Failed);
+    assert_eq!(result.failures.len(), 1);
+    assert_eq!(result.failures[0].kind, FailureKind::Capability);
+    assert_eq!(result.failures[0].source.as_ref().unwrap().line, 20);
     assert_eq!(host.frame, 2);
     assert_eq!(host.shutdowns, 1);
 }

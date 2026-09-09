@@ -32,6 +32,14 @@ struct GameplayHost {
 }
 
 impl Host for GameplayHost {
+    fn capture_frame(&mut self) -> crate::CaptureFuture<'_> {
+        Box::pin(async {
+            Err(acacia_test::TestFailure::new(
+                acacia_test::FailureKind::Capability,
+                "fixture has no rendering",
+            ))
+        })
+    }
     fn execute_ui(
         &mut self,
         _: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,
@@ -120,9 +128,12 @@ fn gameplay_faults_fail_managed_cases_even_when_the_case_body_passes() {
         parameters: Vec::new(),
     };
     let mut session = TestSession::new(descriptor, evidence, BTreeMap::new());
-    session.start_managed(&mut host, None).unwrap();
-    assert_eq!(session.advance(&mut host).status, TestStatus::Failed);
-    let result = session.finish(&mut host, false);
+    pollster::block_on(session.start_managed(&mut host, None)).unwrap();
+    assert_eq!(
+        pollster::block_on(session.advance(&mut host)).status,
+        TestStatus::Failed
+    );
+    let result = pollster::block_on(session.finish(&mut host, false));
     assert_eq!(result.status, TestStatus::Failed);
     assert_eq!(result.failures.len(), 2);
     for callback in ["Update", "OnDestroy"] {

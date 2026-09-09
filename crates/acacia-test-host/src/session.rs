@@ -39,7 +39,7 @@ impl TestSession {
         }
     }
 
-    pub fn start_managed(
+    pub async fn start_managed(
         &mut self,
         host: &mut dyn Host,
         editor_callback: Option<usize>,
@@ -51,7 +51,7 @@ impl TestSession {
             &self.evidence.root,
             editor_callback,
         )?;
-        self.accept(host, progress)
+        self.accept(host, progress).await
     }
 
     pub fn artifact_root(&self) -> &Path {
@@ -72,7 +72,7 @@ impl TestSession {
         }
     }
 
-    pub fn advance(&mut self, host: &mut dyn Host) -> TestProgress {
+    pub async fn advance(&mut self, host: &mut dyn Host) -> TestProgress {
         if self.status == TestStatus::Running {
             if self.frames >= self.descriptor.options.max_frames {
                 self.fail(TestFailure::new(
@@ -90,13 +90,15 @@ impl TestSession {
                 let outcome = host.step();
                 self.collect(host);
                 match outcome {
-                    Ok(()) => match self
-                        .poll(host)
-                        .and_then(|progress| self.accept(host, progress))
-                    {
-                        Ok(()) => {}
-                        Err(error) => self.fail(TestFailure::new(FailureKind::Script, error)),
-                    },
+                    Ok(()) => {
+                        let result = match self.poll(host) {
+                            Ok(progress) => self.accept(host, progress).await,
+                            Err(error) => Err(error),
+                        };
+                        if let Err(error) = result {
+                            self.fail(TestFailure::new(FailureKind::Script, error));
+                        }
+                    }
                     Err(error) => self.fail(TestFailure::new(FailureKind::Script, error)),
                 }
                 #[cfg(feature = "native")]
@@ -119,7 +121,7 @@ impl TestSession {
         self.fixed_ticks = self.fixed_ticks.max(fixed_tick);
     }
 
-    pub fn finish(mut self, host: &mut dyn Host, cancel: bool) -> TestResult {
+    pub async fn finish(mut self, host: &mut dyn Host, cancel: bool) -> TestResult {
         if cancel || self.status == TestStatus::Running || !self.failures.is_empty() {
             if cancel {
                 self.fail(TestFailure::new(FailureKind::Canceled, "test run canceled"));
@@ -129,7 +131,7 @@ impl TestSession {
                 TestLanguage::Rust => native::cancel(),
                 TestLanguage::Csharp if host.is_active() => {
                     match managed::cancel(host, self.frames, self.fixed_ticks) {
-                        Ok(progress) => self.finish_managed(host, progress),
+                        Ok(progress) => self.finish_managed(host, progress).await,
                         Err(error) => self.fail(TestFailure::new(FailureKind::Teardown, error)),
                     }
                 }
@@ -206,11 +208,11 @@ impl TestSession {
         }
     }
 
-    fn finish_managed(&mut self, host: &mut dyn Host, mut progress: TestProgress) {
+    async fn finish_managed(&mut self, host: &mut dyn Host, mut progress: TestProgress) {
         let deadline = Instant::now() + Duration::from_secs(2);
         for _ in 0..120 {
             let running = progress.status == TestStatus::Running;
-            if let Err(error) = self.accept(host, progress) {
+            if let Err(error) = self.accept(host, progress).await {
                 self.fail(TestFailure::new(FailureKind::Teardown, error));
                 return;
             }
@@ -273,7 +275,7 @@ impl TestSession {
         }
     }
 
-    fn accept(&mut self, host: &mut dyn Host, progress: TestProgress) -> Result<(), String> {
+    async fn accept(&mut self, host: &mut dyn Host, progress: TestProgress) -> Result<(), String> {
         self.status = if self.failures.is_empty() {
             progress.status
         } else {
@@ -283,7 +285,21 @@ impl TestSession {
             self.fail(failure);
         }
         for command in progress.commands {
-            if let acacia_test::TestCommand::Ui {
+            if let acacia_test::TestCommand::CaptureFrame {
+                name,
+                compare,
+                source,
+            } = command
+            {
+                let outcome = host
+                    .capture_frame()
+                    .await
+                    .and_then(|pixels| self.evidence.capture_image(&name, &pixels, compare));
+                if let Err(mut failure) = outcome {
+                    failure.source = source;
+                    self.fail(failure);
+                }
+            } else if let acacia_test::TestCommand::Ui {
                 canvas,
                 element,
                 action,
