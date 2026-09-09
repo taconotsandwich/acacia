@@ -22,6 +22,13 @@ pub enum CoroutinePhase {
     EndOfFrame,
 }
 
+#[derive(Clone, Copy, Default)]
+pub(crate) struct CoroutineTick {
+    pub phase: CoroutinePhase,
+    pub ordinal: u64,
+    pub frame: u64,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct CoroutineFailure {
     pub entity: Entity,
@@ -41,7 +48,10 @@ pub struct CoroutineReport {
 }
 
 #[derive(Default)]
-struct Admissions(u64);
+struct Admissions {
+    next_task: u64,
+    next_tick: u64,
+}
 
 impl Resource for Admissions {}
 
@@ -56,9 +66,27 @@ pub fn pump_coroutines(
         ..CoroutineReport::default()
     };
     let tasks = collect_tasks(world, registry);
+    let ordinal = {
+        let admissions = world
+            .get_resource_mut::<Admissions>()
+            .expect("admissions installed");
+        admissions.next_tick = admissions
+            .next_tick
+            .checked_add(1)
+            .expect("coroutine tick exhausted");
+        admissions.next_tick
+    };
+    let tick = CoroutineTick {
+        phase,
+        ordinal,
+        frame: world
+            .get_resource::<crate::TimeResource>()
+            .map_or(0, |time| time.frame_count),
+    };
     let timing = FrameTiming::read(world);
     let seams = registry.seams();
     for (entity, mut task) in tasks {
+        task.slot().set_tick(tick);
         let result = acacia_core::__private::panic::catch_unwind(AssertUnwindSafe(|| {
             run_task(world, &seams, entity, &mut task, timing, &mut report)
         }));
@@ -120,9 +148,9 @@ fn collect_tasks(
         .expect("admissions installed");
     for (_, task) in &mut tasks {
         if task.admission.is_none() {
-            task.admission = Some(admissions.0);
-            admissions.0 = admissions
-                .0
+            task.admission = Some(admissions.next_task);
+            admissions.next_task = admissions
+                .next_task
                 .checked_add(1)
                 .expect("coroutine admission exhausted");
         }

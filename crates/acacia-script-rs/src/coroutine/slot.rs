@@ -10,17 +10,28 @@ use acacia_core::__private::sync::Mutex;
 
 use crate::ScriptCtx;
 
-type WorldOperation = Box<dyn FnOnce(&mut ScriptCtx<'_>) + Send + 'static>;
+use super::pump::CoroutineTick;
+use super::CoroutineContext;
+
+type WorldOperation =
+    Box<dyn FnMut(&mut ScriptCtx<'_>, CoroutineTick) -> Poll<()> + Send + 'static>;
 
 struct Request {
     operation: WorldOperation,
     live: Arc<AtomicBool>,
+    last_attempt: Option<u64>,
+}
+
+#[derive(Default)]
+struct Mailbox {
+    pending: VecDeque<Request>,
+    tick: CoroutineTick,
 }
 
 /// One task's world-request mailbox. Concurrent awaits retain their own typed replies.
 #[derive(Clone, Default)]
 pub struct WorldRequestSlot {
-    pending: Arc<Mutex<VecDeque<Request>>>,
+    mailbox: Arc<Mutex<Mailbox>>,
 }
 
 impl WorldRequestSlot {
@@ -28,17 +39,40 @@ impl WorldRequestSlot {
         &self,
         operation: impl FnOnce(&mut ScriptCtx<'_>) -> R + Send + 'static,
     ) -> WorldRequest<R> {
+        let mut operation = Some(operation);
+        self.poll_request(move |context, _| {
+            Poll::Ready(operation.take().expect("world operation already completed")(context))
+        })
+    }
+
+    pub fn context(&self, entity: acacia_ecs::Entity) -> CoroutineContext {
+        CoroutineContext {
+            entity,
+            slot: self.clone(),
+        }
+    }
+
+    pub(crate) fn set_tick(&self, tick: CoroutineTick) {
+        self.mailbox.lock().tick = tick;
+    }
+
+    pub(crate) fn poll_request<R: Send + 'static>(
+        &self,
+        mut operation: impl FnMut(&mut ScriptCtx<'_>, CoroutineTick) -> Poll<R> + Send + 'static,
+    ) -> WorldRequest<R> {
         let reply = Arc::new(Mutex::new(None));
         let output = reply.clone();
         let live = Arc::new(AtomicBool::new(true));
         WorldRequest {
             slot: self.clone(),
             pending: Some(Request {
-                operation: Box::new(move |context| {
-                    let value = operation(context);
-                    *output.lock() = Some(value);
+                operation: Box::new(move |context, tick| {
+                    operation(context, tick).map(|value| {
+                        *output.lock() = Some(value);
+                    })
                 }),
                 live: live.clone(),
+                last_attempt: None,
             }),
             reply,
             live,
@@ -47,16 +81,25 @@ impl WorldRequestSlot {
 
     /// Execute one live request without holding the mailbox or response lock.
     pub fn service(&self, context: &mut ScriptCtx<'_>) -> bool {
-        loop {
-            let request = self.pending.lock().pop_front();
-            let Some(request) = request else {
-                return false;
+        let count = self.mailbox.lock().pending.len();
+        for _ in 0..count {
+            let (request, tick) = {
+                let mut mailbox = self.mailbox.lock();
+                (mailbox.pending.pop_front(), mailbox.tick)
             };
-            if request.live.load(Ordering::Acquire) {
-                (request.operation)(context);
-                return true;
+            let Some(mut request) = request else { break };
+            if !request.live.load(Ordering::Acquire) {
+                continue;
             }
+            if request.last_attempt != Some(tick.ordinal) {
+                if (request.operation)(context, tick).is_ready() {
+                    return true;
+                }
+                request.last_attempt = Some(tick.ordinal);
+            }
+            self.mailbox.lock().pending.push_back(request);
         }
+        false
     }
 }
 
@@ -75,7 +118,7 @@ impl<R> Future for WorldRequest<R> {
             return Poll::Ready(value);
         }
         if let Some(request) = self.pending.take() {
-            self.slot.pending.lock().push_back(request);
+            self.slot.mailbox.lock().pending.push_back(request);
         }
         Poll::Pending
     }

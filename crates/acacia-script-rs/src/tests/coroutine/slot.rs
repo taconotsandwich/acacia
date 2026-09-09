@@ -74,7 +74,7 @@ fn request_execution_can_borrow_its_mailbox() {
     let slot = WorldRequestSlot::default();
     let captured = slot.clone();
     let mut request = slot.request(move |_| {
-        assert!(captured.pending.try_lock().is_some());
+        assert!(captured.mailbox.try_lock().is_some());
         23
     });
     assert!(poll(&mut request).is_pending());
