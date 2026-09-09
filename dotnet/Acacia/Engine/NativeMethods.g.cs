@@ -485,6 +485,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Read the simulation clock that advances this animator (0 = frame, 1 = fixed).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_update_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_get_update_mode_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_get_update_mode(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_get_update_mode_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_get_update_mode_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_get_update_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Select the simulation clock that advances this animator (0 = frame, 1 = fixed).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_update_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_set_update_mode_native(Entity entity, byte mode);
+
+    internal static StatusCode acacia_animator3d_set_update_mode(Entity entity, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_set_update_mode_native(entity, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_set_update_mode_native(entity, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_set_update_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Set the root motion mode from a RootMotionMode enum value.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_root_motion_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

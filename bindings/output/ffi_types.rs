@@ -2,6 +2,15 @@
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiAnimationUpdateMode(pub u8);
+
+impl FfiAnimationUpdateMode {
+    pub const FRAME: Self = Self(0);
+    pub const FIXED: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiRootMotionMode(pub u8);
 
 impl FfiRootMotionMode {

@@ -376,6 +376,43 @@ fn managed_scripts_run_before_native_scripts_in_either_installation_order() {
 }
 
 #[test]
+fn animation_runs_after_managed_callbacks_across_reconciliation() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let mut app = app_with_dispatcher();
+    app.schedule
+        .add_system_to_set(Phase::FixedUpdate, "AnimEvaluate", || {
+            record_order("animation::fixed")
+        });
+    app.schedule
+        .add_system_to_set(Phase::LateUpdate, "AnimEvaluate", || {
+            record_order("animation::late")
+        });
+    let mask =
+        CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_FIXED | CallbackMask::CB_LATE);
+    register_type(&mut app, ScriptTypeId(1), mask, true);
+    register_type(&mut app, ScriptTypeId(2), mask, false);
+    attach(&mut app, ScriptTypeId(1), 11);
+    attach(&mut app, ScriptTypeId(2), 22);
+    for _ in 0..3 {
+        reset_capture();
+        reconcile_managed_lifecycle_graph(&mut app);
+        // Start runs in Update, so warm one frame before testing FixedUpdate.
+        app.update();
+        reset_capture();
+        app.update();
+        let log = order_log();
+        for (managed, animation) in [
+            (MANAGED_FIXED, "animation::fixed"),
+            (MANAGED_LATE, "animation::late"),
+        ] {
+            let last_managed = log.iter().rposition(|entry| *entry == managed).unwrap();
+            let animation = log.iter().position(|entry| *entry == animation).unwrap();
+            assert!(last_managed < animation, "{log:?}");
+        }
+    }
+}
+
+#[test]
 fn declared_graph_sustains_many_type_batches_without_world_access() {
     let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_capture();

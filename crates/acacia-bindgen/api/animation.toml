@@ -1,4 +1,13 @@
 [[types]]
+name = "AnimationUpdateMode"
+namespace = "Acacia.Engine"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Frame", "Fixed"]
+
+[[types]]
 name = "RootMotionMode"
 namespace = "Acacia.Engine.Animation3D"
 kind = "enum"
@@ -178,6 +187,24 @@ params = [
     { name = "out", type = "*mut u8" },
 ]
 doc = "Get the root motion mode as a RootMotionMode enum value."
+
+[[functions]]
+name = "acacia_animator3d_get_update_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read the simulation clock that advances this animator (0 = frame, 1 = fixed)."
+
+[[functions]]
+name = "acacia_animator3d_set_update_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "mode", type = "u8" },
+]
+doc = "Select the simulation clock that advances this animator (0 = frame, 1 = fixed)."
 
 [[functions]]
 name = "acacia_animator3d_set_root_motion_mode"

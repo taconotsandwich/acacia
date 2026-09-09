@@ -232,5 +232,15 @@ pub fn install_declared_script_nodes(
             installed += 1;
         }
     }
+    schedule.configure_set_order(
+        NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+        NATIVE_SCRIPTS_DECLARED_FIXED_SET,
+        "AnimEvaluate",
+    );
+    schedule.configure_set_order(
+        NATIVE_SCRIPT_LATE_UPDATE_PHASE,
+        NATIVE_SCRIPTS_DECLARED_LATE_SET,
+        "AnimEvaluate",
+    );
     installed
 }

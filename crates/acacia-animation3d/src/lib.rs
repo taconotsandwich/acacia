@@ -32,14 +32,16 @@ pub mod runtime_plugin;
 pub mod skeleton;
 #[cfg(feature = "runtime")]
 pub mod skinning;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "runtime")]
 pub mod socket;
 #[cfg(feature = "runtime")]
 pub mod sync;
-#[cfg(feature = "runtime-render")]
+#[cfg(feature = "runtime")]
 pub mod systems;
 #[cfg(feature = "runtime")]
 pub mod tags;
+#[cfg(feature = "runtime")]
+pub mod update_mode;
 
 #[cfg(feature = "runtime")]
 pub mod graph;
@@ -76,3 +78,5 @@ pub use skeleton::{BoneLodLevel, BoneTransform, Skeleton};
 pub use skinning::{Skin, SkinInfluence, SkinLoader, SkinningData};
 #[cfg(feature = "runtime")]
 pub use tags::{AnimationTag, AnimationTagEvent, TagEventType, TagPayload};
+#[cfg(feature = "runtime")]
+pub use update_mode::AnimationUpdateMode;

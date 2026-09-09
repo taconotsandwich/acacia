@@ -73,6 +73,13 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
                 animator.speed = speed;
             }
         }
+        AnimationCommand::SetAnimator3DUpdateMode { entity, mode } => {
+            if let Some(animator) =
+                world.get_component_mut::<acacia_animation3d::Animator3D>(entity)
+            {
+                animator.update_mode = mode;
+            }
+        }
         AnimationCommand::SetAnimator3DRootMotionMode { entity, mode } => {
             if world.is_alive(entity)
                 && let Some(animator) =

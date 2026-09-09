@@ -150,7 +150,7 @@ fn unchanged_controller_outputs_reuse_snapshot_allocations() {
         let snapshot = cache.controllers.get(&controller).unwrap();
         (
             snapshot.pose.as_ptr(),
-            snapshot.morph_weights.as_ref().unwrap().as_ptr(),
+            snapshot.morph_weights.as_ref().unwrap().weights.as_ptr(),
             snapshot.skinning_matrices.as_ref().unwrap().as_ptr(),
         )
     };
@@ -161,7 +161,7 @@ fn unchanged_controller_outputs_reuse_snapshot_allocations() {
         let snapshot = cache.controllers.get(&controller).unwrap();
         (
             snapshot.pose.as_ptr(),
-            snapshot.morph_weights.as_ref().unwrap().as_ptr(),
+            snapshot.morph_weights.as_ref().unwrap().weights.as_ptr(),
             snapshot.skinning_matrices.as_ref().unwrap().as_ptr(),
         )
     };

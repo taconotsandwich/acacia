@@ -7,10 +7,13 @@ use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
-use acacia_ecs::{Active, Deactivated, IncludeInactive};
+use acacia_ecs::{Active, Deactivated, FixedTimestep, IncludeInactive};
+#[cfg(feature = "runtime-render")]
 use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
 use acacia_loader::{AssetServer, HandleState};
+#[cfg(feature = "runtime-render")]
 use acacia_mesh::Mesh;
+#[cfg(feature = "runtime-render")]
 use acacia_render3d::{
     MeshFilter3D, MeshVertexOverrideStore, SkinInfluence as RenderSkinInfluence,
     SkinnedMeshRenderer3D,
@@ -27,23 +30,25 @@ use crate::graph::eval::{
 };
 use crate::graph::node::AnimationGraph;
 use crate::montage::Montage;
-use crate::morph::{
-    MorphTargetData, MorphTargetRef, MorphWeights, ScriptedMorphWeights,
-    parse_scoped_morph_target_name,
-};
+#[cfg(feature = "runtime-render")]
+use crate::morph::ScriptedMorphWeights;
+use crate::morph::{MorphTargetData, MorphTargetRef, MorphWeights, parse_scoped_morph_target_name};
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;
 use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::pose::PoseArena;
 use crate::root_motion::{RootMotionDelta, RootMotionMode};
 use crate::skeleton::{BoneTransform, Skeleton};
-use crate::skinning::{
-    Skin, SkinningData, compute_model_space_bone, compute_skinning_matrices_into,
-};
+#[cfg(feature = "runtime-render")]
+use crate::skinning::Skin;
+use crate::skinning::{SkinningData, compute_model_space_bone, compute_skinning_matrices_into};
 use crate::socket::{SocketAttachmentCache, SocketAttachmentSource};
 use crate::tags::{AnimationTagEvent, AnimationTagSample};
+use crate::update_mode::AnimationUpdateMode;
 
+#[cfg(feature = "runtime-render")]
 mod morph_vertices;
 
+#[cfg(feature = "runtime-render")]
 use morph_vertices::build_morphed_vertex_bytes;
 
 // ---------------------------------------------------------------------------
@@ -53,11 +58,18 @@ use morph_vertices::build_morphed_vertex_bytes;
 include!("systems/evaluation.rs");
 include!("systems/evaluation_samples.rs");
 include!("systems/frame_demand.rs");
+include!("systems/simulation.rs");
 include!("systems/controller_outputs.rs");
+include!("systems/presentation.rs");
+#[cfg(feature = "runtime-render")]
 include!("systems/render_sync.rs");
 include!("systems/root_motion.rs");
 include!("systems/socket_attachments.rs");
 
-#[cfg(test)]
+#[cfg(all(test, feature = "runtime-render"))]
 #[path = "tests/systems/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/timing/mod.rs"]
+mod timing_tests;

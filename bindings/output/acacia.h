@@ -131,6 +131,10 @@ typedef struct acacia_window_descriptor acacia_window_descriptor;
 typedef struct acacia_zone2_d acacia_zone2_d;
 typedef struct acacia_zone3_d acacia_zone3_d;
 
+typedef uint8_t acacia_animation_update_mode;
+#define ACACIA_ANIMATION_UPDATE_MODE_FRAME 0
+#define ACACIA_ANIMATION_UPDATE_MODE_FIXED 1
+
 typedef uint8_t acacia_root_motion_mode;
 #define ACACIA_ROOT_MOTION_MODE_NONE 0
 #define ACACIA_ROOT_MOTION_MODE_TRANSFORM 1
@@ -1533,6 +1537,8 @@ acacia_status_code acacia_animator3d_graph(acacia_entity entity, uint8_t* out_as
 acacia_status_code acacia_animator3d_get_speed(acacia_entity entity, float* out);
 acacia_status_code acacia_animator3d_set_speed(acacia_entity entity, float speed);
 acacia_status_code acacia_animator3d_get_root_motion_mode(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_animator3d_get_update_mode(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_animator3d_set_update_mode(acacia_entity entity, uint8_t mode);
 acacia_status_code acacia_animator3d_set_root_motion_mode(acacia_entity entity, uint8_t mode);
 acacia_status_code acacia_animator3d_get_root_motion_delta(acacia_entity entity, acacia_root_motion_delta* out);
 acacia_status_code acacia_animator3d_is_tag_active(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);

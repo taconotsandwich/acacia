@@ -68,14 +68,17 @@ pub struct AnimationControllerOutputCache {
 
 impl acacia_core::Resource for AnimationControllerOutputCache {}
 
+#[cfg(feature = "runtime-render")]
 #[derive(Default)]
 pub struct SkinnedMorphSyncCache {
     entries: HashMap<Entity, SkinnedMorphSyncState>,
     seen: HashSet<Entity>,
 }
 
+#[cfg(feature = "runtime-render")]
 impl acacia_core::Resource for SkinnedMorphSyncCache {}
 
+#[cfg(feature = "runtime-render")]
 struct SkinnedMorphSyncState {
     morph_identity: usize,
     weights: Vec<(String, f32)>,
@@ -112,6 +115,7 @@ struct AnimationEntityEvaluationScratch {
     has_evaluated: bool,
     settled: bool,
     graph_is_continuous: bool,
+    pose_history: AnimationPoseHistory,
 }
 
 impl Default for AnimationEntityEvaluationScratch {
@@ -132,6 +136,7 @@ impl Default for AnimationEntityEvaluationScratch {
             has_evaluated: false,
             settled: false,
             graph_is_continuous: false,
+            pose_history: AnimationPoseHistory::default(),
         }
     }
 }
@@ -244,11 +249,14 @@ type RootMotionApplyItem<'a> = (
 );
 
 type SocketSourceItem<'a> = (Entity, &'a SkeletonRef, &'a PoseOutput);
+#[cfg(feature = "runtime-render")]
 type SkinnedMeshSyncItem<'a> = (
+    Entity,
     &'a mut SkinRef,
     &'a SkinningData,
     &'a mut SkinnedMeshRenderer3D,
 );
+#[cfg(feature = "runtime-render")]
 type MorphTargetSyncItem<'a> = (
     Entity,
     &'a mut MorphTargetRef,
@@ -298,9 +306,10 @@ struct SocketSourceTransformSnapshot {
 #[derive(Clone)]
 struct AnimationControllerSnapshot {
     pose: Vec<BoneTransform>,
-    morph_weights: Option<Vec<(String, f32)>>,
+    morph_weights: Option<MorphWeights>,
     skinning_matrices: Option<Vec<Mat4>>,
     import_scale: f32,
+    model_space: Vec<Mat4>,
 }
 
 // ---------------------------------------------------------------------------

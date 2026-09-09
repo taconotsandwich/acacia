@@ -4,6 +4,12 @@ using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
+public enum AnimationUpdateMode : byte
+{
+    Frame = 0,
+    Fixed = 1,
+}
+
 public enum HandleState : byte
 {
     NotLoaded = 0,

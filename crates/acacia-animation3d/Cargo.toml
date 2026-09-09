@@ -25,13 +25,13 @@ runtime = [
     "dep:acacia-node",
     "acacia-node/dimension-3d",
     "dep:acacia-reflect",
+    "dep:tracing",
 ]
 runtime-render = [
     "runtime",
     "dep:acacia-gpu",
     "dep:acacia-mesh",
     "dep:acacia-render3d",
-    "dep:tracing",
 ]
 physics = ["dep:acacia-physics3d"]
 

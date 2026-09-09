@@ -1,0 +1,164 @@
+// ---------------------------------------------------------------------------
+// animation_evaluate system
+// ---------------------------------------------------------------------------
+
+/// Main animation evaluation system.
+///
+/// For each entity with [`SkeletonRef`], [`Animator3D`], [`PoseOutput`], and
+/// [`SkinningData`], evaluate the animation graph and write results to
+/// `PoseOutput` and `SkinningData`.
+///
+/// The frame and fixed schedules call the same evaluator with distinct clocks.
+/// Render-only frames never enter this system.
+#[allow(clippy::too_many_arguments)]
+pub fn animation_evaluate<const FIXED: bool>(
+    mut query: Query<AnimationEvaluateItem<'_>, Active>,
+    time: Res<Time>,
+    fixed: Option<Res<FixedTimestep>>,
+    server: Res<AssetServer>,
+    physics_world: Option<Res<PhysicsWorld3D>>,
+    motion_lod: Res<MotionMatchLodConfig>,
+    motion_async_queries: Res<MotionMatchAsyncQueries>,
+    mut tag_events: EventWriter<AnimationTagEvent>,
+    mut mismatch_reports: ResMut<AnimationGraphSkeletonMismatchReports>,
+    mut evaluation_cache: ResMut<AnimationEvaluationCache>,
+) {
+    let mode = if FIXED {
+        AnimationUpdateMode::Fixed
+    } else {
+        AnimationUpdateMode::Frame
+    };
+    let dt = if FIXED {
+        fixed
+            .as_deref()
+            .map_or(time.delta_secs(), |fixed| fixed.fixed_delta_secs)
+    } else {
+        time.delta_secs()
+    };
+    let physics_world = physics_world.as_deref();
+    let evaluation_frame = evaluation_cache.begin_frame();
+
+    for (
+        entity,
+        skeleton_ref,
+        animator,
+        pose_output,
+        skinning,
+        mut morph_weights,
+        global,
+        mut root_motion,
+    ) in query.iter_mut()
+    {
+        let scratch = evaluation_cache.get(entity, evaluation_frame);
+        if animator.update_mode != mode {
+            continue;
+        }
+        let skeleton_id = skeleton_ref.skeleton.id();
+        if skeleton_ref.skeleton.get().is_none() && skeleton_id != AssetId::NIL {
+            match server.get_handle::<Skeleton>(skeleton_id) {
+                Some(handle) => {
+                    skeleton_ref.skeleton = handle;
+                }
+                _ => {
+                    if skeleton_ref.skeleton.state() == HandleState::NotLoaded
+                        && server.has_catalog_entry(skeleton_id)
+                    {
+                        skeleton_ref.skeleton = server.load::<Skeleton>(skeleton_id);
+                    }
+                }
+            }
+        }
+
+        let Some(skeleton_arc) = skeleton_ref.skeleton.get() else {
+            scratch.pose_history.clear();
+            skinning.matrices.clear();
+            if let Some(weights) = morph_weights {
+                weights.weights.clear();
+            }
+            clear_root_motion(&mut root_motion);
+            continue;
+        };
+        let skeleton: &Skeleton = &skeleton_arc;
+        if scratch.skeleton_identity != std::ptr::from_ref(skeleton).addr() {
+            scratch.pose_history.clear();
+        }
+
+        let Some(graph) = resolve_graph_asset(&server, animator) else {
+            let pose_changed = write_rest_pose(skeleton, pose_output, skinning, scratch);
+            scratch.finish_without_evaluation(skeleton, None, animator, pose_changed);
+            scratch
+                .pose_history
+                .commit(pose_output, morph_weights.as_deref(), mode);
+            if animator.graph_instance.graph_id() != AssetId::NIL
+                && matches!(
+                    animator.graph_instance.graph.state(),
+                    HandleState::Missing | HandleState::Failed
+                )
+                && let Some(weights) = morph_weights
+            {
+                weights.weights.clear();
+            }
+            clear_root_motion(&mut root_motion);
+            continue;
+        };
+
+        if graph.skeleton_id != AssetId::NIL
+            && skeleton_id != AssetId::NIL
+            && graph.skeleton_id != skeleton_id
+        {
+            let pose_changed = write_rest_pose(skeleton, pose_output, skinning, scratch);
+            scratch.finish_without_evaluation(skeleton, Some(&graph), animator, pose_changed);
+            scratch
+                .pose_history
+                .commit(pose_output, morph_weights.as_deref(), mode);
+            clear_root_motion(&mut root_motion);
+            let graph_id = animator.graph_instance.graph_id();
+            if mismatch_reports.should_report(graph_id, skeleton_id) {
+                tracing::error!(
+                    "animation graph asset {graph_id} was authored for skeleton {} but the entity uses skeleton {skeleton_id}; the graph will not be evaluated",
+                    graph.skeleton_id
+                );
+            }
+            continue;
+        }
+
+        if !scratch.needs_evaluation(skeleton, &graph, animator) {
+            scratch
+                .pose_history
+                .commit(pose_output, morph_weights.as_deref(), mode);
+            clear_root_motion(&mut root_motion);
+            continue;
+        }
+
+        let lod_level = animator.lod_level;
+        evaluate_single_entity_with_runtime(
+            skeleton,
+            &graph,
+            animator,
+            AnimationEvalTargets {
+                pose_output: &mut *pose_output,
+                skinning,
+                root_motion,
+                morph_weights: morph_weights.as_deref_mut(),
+            },
+            AnimationEvalOptions {
+                dt,
+                asset_server: Some(&server),
+            },
+            entity,
+            AnimationRuntimeInputs {
+                physics_world,
+                entity_global: global.map(|transform| global_transform_to_mat4(*transform)),
+                tag_events: Some(&mut tag_events),
+                motion_match_lod_level: lod_level,
+                motion_match_lod_config: Some(&motion_lod),
+                motion_match_async_queries: Some(&motion_async_queries),
+                scratch,
+            },
+        );
+        scratch
+            .pose_history
+            .commit(pose_output, morph_weights.as_deref(), mode);
+    }
+    evaluation_cache.finish_frame(evaluation_frame);
+}

@@ -15,6 +15,7 @@ pub fn collect_socket_attachment_sources(
     transforms: Query<SocketTransformItem<'_>, Active>,
     skeletons: Query<SocketSourceItem<'_>, Active>,
     mut cache: ResMut<SocketAttachmentCache>,
+    controllers: Option<Res<AnimationControllerOutputCache>>,
 ) {
     let mut snapshots = HashMap::new();
     for (entity, local, global, parent, socket) in transforms.iter() {
@@ -38,7 +39,13 @@ pub fn collect_socket_attachment_sources(
             entity,
             SocketSourceSnapshot {
                 skeleton,
-                pose: pose.local_transforms.clone(),
+                pose: controllers
+                    .as_deref()
+                    .and_then(|controllers| controllers.controllers.get(&entity))
+                    .map_or_else(
+                        || pose.local_transforms.clone(),
+                        |controller| controller.pose.clone(),
+                    ),
             },
         );
     }

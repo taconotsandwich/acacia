@@ -9,6 +9,7 @@ struct AnimationFrameDemandSnapshot {
     speed_bits: u32,
     lod_level: u8,
     root_motion_mode: RootMotionMode,
+    update_mode: AnimationUpdateMode,
 }
 
 impl AnimationFrameDemandSnapshot {
@@ -21,6 +22,7 @@ impl AnimationFrameDemandSnapshot {
             speed_bits: animator.speed.to_bits(),
             lod_level: animator.lod_level,
             root_motion_mode: animator.root_motion_mode,
+            update_mode: animator.update_mode,
         }
     }
 }
@@ -35,8 +37,8 @@ impl acacia_core::Resource for AnimationFrameDemandCache {}
 
 /// Request rendering when an animator changes or still has visible work.
 ///
-/// Animation evaluation remains in `PreRender`; this inexpensive `LateUpdate`
-/// pass is what lets an on-demand renderer sleep once every animator settles.
+/// This inexpensive pass lets an on-demand renderer sleep once every animator
+/// settles; simulation advancement is independent of the rendering decision.
 pub fn request_animation_frames(
     query: Query<AnimationFrameDemandItem<'_>, Active>,
     evaluation_cache: Res<AnimationEvaluationCache>,

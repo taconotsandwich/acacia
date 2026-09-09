@@ -1,5 +1,6 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::{ExecutionPlacement, Phase, ScheduleNodeKey};
 use acacia_loader::AssetServer;
 use acacia_reflect::RemovalPolicy;
 
@@ -20,6 +21,12 @@ use crate::pose::BoneMaskLoader;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::SkeletonLoader;
 use crate::skinning::{SkinLoader, SkinningData};
+use crate::socket::SocketAttachmentCache;
+use crate::systems::{
+    AnimationControllerOutputCache, AnimationEvaluationCache, AnimationFrameDemandCache,
+    AnimationGraphSkeletonMismatchReports, animation_evaluate, animation_transform_propagate,
+    request_animation_frames, root_motion_apply,
+};
 use crate::tags::AnimationTagEvent;
 
 pub struct AnimationRuntimePlugin;
@@ -101,5 +108,70 @@ impl Plugin for AnimationRuntimePlugin {
         {
             app.add_resource(MotionMatchAsyncQueries::default());
         }
+        add_default_resource::<SocketAttachmentCache>(app);
+        add_default_resource::<acacia_app::Time>(app);
+        add_default_resource::<acacia_app::FrameDemand>(app);
+        add_default_resource::<AnimationControllerOutputCache>(app);
+        add_default_resource::<AnimationEvaluationCache>(app);
+        add_default_resource::<AnimationFrameDemandCache>(app);
+        add_default_resource::<AnimationGraphSkeletonMismatchReports>(app);
+
+        install_simulation::<false>(app, Phase::LateUpdate);
+        install_simulation::<true>(app, Phase::FixedUpdate);
+        app.schedule.upsert_system(
+            Phase::LateUpdate,
+            animation_key(4),
+            "AnimationFrameDemand",
+            ExecutionPlacement::AnyWorker,
+            request_animation_frames,
+        );
+        app.schedule.configure_set_order(
+            Phase::LateUpdate,
+            "AnimationTransformPropagate",
+            "AnimationFrameDemand",
+        );
+        app.schedule.configure_set_order(
+            Phase::FixedUpdate,
+            "AnimationTransformPropagate",
+            "PhysicsSync3D",
+        );
     }
+}
+
+fn add_default_resource<R: acacia_core::Resource + Default>(app: &mut App) {
+    if app.world.get_resource::<R>().is_none() {
+        app.add_resource(R::default());
+    }
+}
+
+fn animation_key(value: u64) -> ScheduleNodeKey {
+    ScheduleNodeKey::new(0x4143_414e_494d_3344, value)
+}
+
+fn install_simulation<const FIXED: bool>(app: &mut App, phase: Phase) {
+    app.schedule.upsert_system(
+        phase,
+        animation_key(1),
+        "AnimEvaluate",
+        ExecutionPlacement::AnyWorker,
+        animation_evaluate::<FIXED>,
+    );
+    app.schedule.upsert_system(
+        phase,
+        animation_key(2),
+        "RootMotionApply",
+        ExecutionPlacement::AnyWorker,
+        root_motion_apply::<FIXED>,
+    );
+    app.schedule.upsert_system(
+        phase,
+        animation_key(3),
+        "AnimationTransformPropagate",
+        ExecutionPlacement::AnyWorker,
+        animation_transform_propagate,
+    );
+    app.schedule
+        .configure_set_order(phase, "AnimEvaluate", "RootMotionApply");
+    app.schedule
+        .configure_set_order(phase, "RootMotionApply", "AnimationTransformPropagate");
 }

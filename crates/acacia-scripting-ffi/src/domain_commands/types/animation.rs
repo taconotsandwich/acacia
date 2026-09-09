@@ -31,6 +31,10 @@ pub enum AnimationCommand {
         entity: Entity,
         speed: f32,
     },
+    SetAnimator3DUpdateMode {
+        entity: Entity,
+        mode: acacia_animation3d::AnimationUpdateMode,
+    },
     SetAnimator3DRootMotionMode {
         entity: Entity,
         mode: RootMotionMode,

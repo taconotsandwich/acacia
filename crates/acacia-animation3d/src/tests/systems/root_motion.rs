@@ -416,7 +416,7 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     world.add_component(child, GlobalTransform3D::identity());
     world.add_component(child, Parent(animated));
 
-    let mut apply_root_motion = root_motion_apply.into_system();
+    let mut apply_root_motion = root_motion_apply::<false>.into_system();
     apply_root_motion.initialize(&mut world);
     apply_root_motion.run(&mut world);
 

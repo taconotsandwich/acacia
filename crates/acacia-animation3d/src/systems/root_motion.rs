@@ -8,10 +8,12 @@
 /// the entity's `LocalTransform3D` according to the animator's
 /// [`RootMotionMode`](crate::root_motion::RootMotionMode).
 ///
-/// Scheduled in `Phase::PreRender` as `"RootMotionApply"`, after
-/// `AnimEvaluate`.
-pub fn root_motion_apply(mut query: Query<RootMotionApplyItem<'_>, Active>) {
+/// Runs after evaluation on the animator's simulation clock, never on redraw.
+pub fn root_motion_apply<const FIXED: bool>(mut query: Query<RootMotionApplyItem<'_>, Active>) {
     for (_entity, animator, delta, transform, global) in query.iter_mut() {
+        if (animator.update_mode == AnimationUpdateMode::Fixed) != FIXED {
+            continue;
+        }
         match (transform, global) {
             (Some(transform), _) => {
                 apply_root_motion_to_transform(animator.root_motion_mode, delta, transform);

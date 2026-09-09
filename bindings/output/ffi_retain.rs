@@ -38,6 +38,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_speed();
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_get_update_mode();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_vec3();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_graph();
@@ -63,6 +65,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator3d_set_speed();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_trigger();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_update_mode();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_vec3();
         #[cfg(feature = "acacia-animation3d")]
@@ -2320,6 +2324,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_speed as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_get_update_mode as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_vec3 as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_graph as *const () as usize);
@@ -2345,6 +2351,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_set_speed as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_trigger as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_update_mode as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_vec3 as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]

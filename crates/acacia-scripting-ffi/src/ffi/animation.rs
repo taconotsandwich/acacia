@@ -93,6 +93,64 @@ pub extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> 
     })
 }
 
+/// Read the animator's simulation clock.
+///
+/// # Safety
+/// `out` must be writable and a valid world context must be set.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_animator3d_get_update_mode(
+    entity: FfiEntity,
+    out: *mut u8,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    with_animator!(entity, |animator| {
+        // SAFETY: `out` was checked non-null and C# passes it as one writable byte.
+        unsafe {
+            *out = match animator.update_mode {
+                acacia_animation3d::AnimationUpdateMode::Frame => 0,
+                acacia_animation3d::AnimationUpdateMode::Fixed => 1,
+            }
+        };
+        StatusCode::Ok
+    })
+}
+
+/// Select the animator's simulation clock.
+///
+/// # Safety
+/// Caller must ensure a valid world context is set.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_animator3d_set_update_mode(
+    entity: FfiEntity,
+    mode: u8,
+) -> StatusCode {
+    let mode = match mode {
+        0 => acacia_animation3d::AnimationUpdateMode::Frame,
+        1 => acacia_animation3d::AnimationUpdateMode::Fixed,
+        _ => {
+            set_last_error("animation update mode must be frame (0) or fixed (1)");
+            return StatusCode::InvalidArgument;
+        }
+    };
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return with_animator!(entity, |_animator| {
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::AnimationCommand::SetAnimator3DUpdateMode {
+                    entity: acacia_core::Entity::from(entity),
+                    mode,
+                },
+            );
+            StatusCode::Ok
+        });
+    }
+    with_animator_mut!(entity, |animator| {
+        animator.update_mode = mode;
+        StatusCode::Ok
+    })
+}
 /// Get the root motion mode as a RootMotionMode enum value.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_get_root_motion_mode(
@@ -211,3 +269,7 @@ pub use montage::{
 
 mod skeleton;
 pub use skeleton::{acacia_skeleton_bone_count, acacia_skeleton_get_bone_index};
+
+#[cfg(test)]
+#[path = "../tests/ffi/animation/timing.rs"]
+mod timing_tests;

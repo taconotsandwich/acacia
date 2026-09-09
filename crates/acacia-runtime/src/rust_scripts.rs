@@ -302,6 +302,16 @@ mod wiring {
             },
         );
 
+        app.schedule.configure_set_order(
+            NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+            NATIVE_SCRIPTS_FIXED_UPDATE_SET,
+            "AnimEvaluate",
+        );
+        app.schedule.configure_set_order(
+            NATIVE_SCRIPT_LATE_UPDATE_PHASE,
+            NATIVE_SCRIPTS_LATE_UPDATE_SET,
+            "AnimEvaluate",
+        );
         super::shutdown::install_application_lifecycle(app, handle.clone());
     }
 

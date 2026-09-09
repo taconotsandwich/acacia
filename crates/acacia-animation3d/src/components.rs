@@ -16,6 +16,7 @@ use crate::root_motion::RootMotionMode;
 use crate::skeleton::{BoneTransform, Skeleton};
 use crate::skinning::Skin;
 use crate::tags::ActiveTagTracker;
+use crate::update_mode::AnimationUpdateMode;
 
 // ---------------------------------------------------------------------------
 // SkeletonRef
@@ -143,6 +144,8 @@ pub struct Animator3D {
         group = crate::node_descriptors::FiniteF32Key
     )]
     pub speed: f32,
+    #[node_component(rename = "UpdateMode")]
+    pub update_mode: AnimationUpdateMode,
     #[node_component(rename = "LodLevel", display = "LOD Level")]
     pub lod_level: u8,
     #[node_component(skip, default = HashMap::new())]
@@ -163,6 +166,7 @@ impl Animator3D {
             parameter_layout: layout.clone(),
             root_motion_mode: RootMotionMode::default(),
             speed: 1.0,
+            update_mode: AnimationUpdateMode::Frame,
             lod_level: 0,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
@@ -179,6 +183,7 @@ impl Animator3D {
                 parameter_layout: ParameterLayout::default(),
                 root_motion_mode: RootMotionMode::default(),
                 speed: 1.0,
+                update_mode: AnimationUpdateMode::Frame,
                 lod_level: 0,
                 montage_instances: HashMap::new(),
                 tag_tracker: ActiveTagTracker::new(),
@@ -193,6 +198,7 @@ impl Animator3D {
             parameter_layout: compiled.parameter_layout.clone(),
             root_motion_mode: RootMotionMode::default(),
             speed: 1.0,
+            update_mode: AnimationUpdateMode::Frame,
             lod_level: 0,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
