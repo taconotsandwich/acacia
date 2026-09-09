@@ -22,6 +22,8 @@ failures=0
 workspace_root="" temporary_dir=""
 cluster_name="acacia-conformance-$$"
 cluster_cleanup_needed=0
+image_cleanup_needed=0
+container_engine="" image_tag=""
 kubectl_context="kind-$cluster_name"
 port_forward_pid="" port_forward_log="" forwarded_http_port=""
 port_forward_count=0
@@ -75,6 +77,9 @@ cleanup() {
     fi
     if [[ "$cluster_cleanup_needed" -eq 1 ]]; then
         kind delete cluster --name "$cluster_name" >/dev/null 2>&1 || true
+    fi
+    if [[ "$image_cleanup_needed" -eq 1 ]]; then
+        "$container_engine" image rm "$image_tag" >/dev/null 2>&1 || true
     fi
     if [[ -n "$temporary_dir" ]]; then
         rm -rf -- "$temporary_dir"
@@ -343,7 +348,15 @@ fixture_dir="$workspace_root/crates/acacia-cli/tests/fixtures/backend-conformanc
 kind_config="$workspace_root/containers/kubernetes/base/kind-cluster.yaml"
 deployment_manifest="$workspace_root/containers/kubernetes/base/deployment.yaml"
 service_manifest="$workspace_root/containers/kubernetes/base/service.yaml"
-image_tag="localhost/acacia-server:backend-conformance"
+image_tag="localhost/acacia-server:$cluster_name"
+if command -v docker >/dev/null 2>&1; then
+    container_engine=docker
+elif command -v podman >/dev/null 2>&1; then
+    container_engine=podman
+else
+    fail container-engine "docker or podman is required"
+    finish
+fi
 host_network_port=30777
 host_http_port=30080
 client_iterations=16
@@ -366,6 +379,12 @@ else
 fi
 export TMPDIR="$temporary_dir"
 export KUBECONFIG="$temporary_dir/kubeconfig"
+if ! sed "s|localhost/acacia-server:backend-conformance|$image_tag|" \
+    "$deployment_manifest" >"$temporary_dir/deployment.yaml"; then
+    fail manifest-stage "could not stage the run-specific image tag"
+    finish
+fi
+deployment_manifest="$temporary_dir/deployment.yaml"
 project_dir="$temporary_dir/project"
 if cp -R -- "$fixture_dir" "$project_dir"; then
     # Build output a local in-place `acacia build` leaves inside the fixture tree.
@@ -399,7 +418,8 @@ case "$host_identity" in
         finish
         ;;
 esac
-if "$workspace_root/containers/server/build-image" "$project_dir"; then
+image_cleanup_needed=1
+if "$workspace_root/containers/server/build-image" "$project_dir" "$image_tag"; then
     pass server-image "$image_tag"
 else
     fail server-image "containers/server/build-image failed"
@@ -407,7 +427,8 @@ else
 fi
 if (
     cd -- "$workspace_root" || exit 1
-    cargo run --quiet -p acacia-cli -- build --project "$project_dir" --profile release
+    env -u CARGO_BUILD_TARGET cargo run --quiet --locked -p acacia-cli \
+        --features build -- build --project "$project_dir" --profile release
 ); then
     pass client-build "$host_identity release product"
 else
