@@ -335,6 +335,11 @@ if ! workspace_root="$(cd -- "$script_dir/../.." 2>/dev/null && pwd -P)"; then
     fail workspace-root "cannot resolve the repository root"
     finish
 fi
+if (( $# > 1 )); then
+    fail usage "expected: containers/kubernetes/conformance [evidence-dir]"
+    finish
+fi
+evidence_dir="${1:-$workspace_root/target/acacia-dev/kubernetes/latest}"
 # shellcheck source=containers/kubernetes/conformance-client
 source "$workspace_root/containers/kubernetes/conformance-client"
 trap cleanup EXIT
@@ -444,9 +449,10 @@ if [[ ! -x "$client_executable" ]]; then
 fi
 pass client-product "$client_executable"
 cluster_cleanup_needed=1
-if kind create cluster --name "$cluster_name" --config "$kind_config"; then
+if kind create cluster --retain --name "$cluster_name" --config "$kind_config"; then
     pass cluster-create "$cluster_name"
 else
+    kind export logs "$evidence_dir/cluster" --name "$cluster_name" >&2 || true
     fail cluster-create "Kind cluster creation failed"
     finish
 fi

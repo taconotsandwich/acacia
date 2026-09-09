@@ -173,7 +173,7 @@ fn server_kubernetes() {
         &logs,
         "conformance",
         "containers/kubernetes/conformance",
-        &[],
+        &[logs.clone().into_os_string()],
         Duration::from_secs(3600),
     );
 }
