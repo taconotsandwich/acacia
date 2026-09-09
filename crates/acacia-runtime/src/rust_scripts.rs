@@ -376,7 +376,8 @@ mod wiring {
             resources.register::<acacia_net::replication::NetworkEntityMappings>();
             resources.register::<acacia_net::replication::EcsIrReplicationStatus>();
         }
-        resources.register::<acacia_app::AppExit>();
+        #[cfg(feature = "internal-server-http")]
+        resources.register::<acacia_http::HttpServer>();
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
         // Framebuffer size in physical pixels, so a script can size content to the
