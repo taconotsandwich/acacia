@@ -17,6 +17,7 @@ cid_file=""
 client_cid_file=""
 
 cleanup() {
+    local exit_status=$?
     local cleanup_id="$container_id"
     local client_id=""
     if [[ -n "$client_cid_file" && -s "$client_cid_file" && -n "$container_engine" ]]; then
@@ -32,6 +33,9 @@ cleanup() {
         IFS= read -r cleanup_id <"$cid_file" || true
     fi
     if [[ -n "$cleanup_id" && -n "$container_engine" ]]; then
+        if (( exit_status != 0 )); then
+            "$container_engine" logs "$cleanup_id" >&2 || true
+        fi
         "$container_engine" rm --force "$cleanup_id" >/dev/null 2>&1 || true
     fi
     if [[ -n "$cid_file" ]]; then
