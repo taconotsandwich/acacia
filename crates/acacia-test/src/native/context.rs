@@ -3,10 +3,18 @@ use serde::Serialize;
 
 #[derive(Default)]
 pub struct TestContext {
+    pub(crate) frame: u64,
+    pub(crate) fixed_tick: u64,
     pub(crate) commands: Vec<TestCommand>,
 }
 
 impl TestContext {
+    pub fn frame(&self) -> u64 {
+        self.frame
+    }
+    pub fn fixed_tick(&self) -> u64 {
+        self.fixed_tick
+    }
     pub fn observe<T: Serialize>(
         &mut self,
         name: impl Into<String>,
@@ -45,5 +53,4 @@ impl TestContext {
             path: path.into(),
         });
     }
-
 }

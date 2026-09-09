@@ -1,7 +1,11 @@
 mod context;
+mod driver;
 use crate::{FailureKind, TestDescriptor, TestFailure};
 use acacia_script_rs::ScriptCtx;
 pub use context::TestContext;
+pub use driver::{
+    begin, cancel, clear, drain_commands, snapshot, NativeTestSnapshot, NATIVE_TEST_DRIVER_NAME,
+};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
