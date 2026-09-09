@@ -145,6 +145,25 @@ struct ImageCleanup<'a> {
     retain: bool,
 }
 
+#[test]
+#[ignore = "builds release products and verifies their Kubernetes lifecycle"]
+fn server_kubernetes() {
+    assert!(cfg!(all(target_os = "linux", target_arch = "x86_64")));
+    let workspace = workspace_root();
+    let logs = workspace
+        .join("target/acacia-dev/kubernetes")
+        .join(format!("evidence-{}", std::process::id()));
+    fs::create_dir_all(&logs).expect("Kubernetes evidence directory");
+    run(
+        &workspace,
+        &logs,
+        "conformance",
+        "containers/kubernetes/conformance",
+        &[],
+        Duration::from_secs(3600),
+    );
+}
+
 impl Drop for ImageCleanup<'_> {
     fn drop(&mut self) {
         if !self.retain {

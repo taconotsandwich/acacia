@@ -365,6 +365,7 @@ else
     finish
 fi
 export TMPDIR="$temporary_dir"
+export KUBECONFIG="$temporary_dir/kubeconfig"
 project_dir="$temporary_dir/project"
 if cp -R -- "$fixture_dir" "$project_dir"; then
     # Build output a local in-place `acacia build` leaves inside the fixture tree.
