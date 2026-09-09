@@ -3,6 +3,7 @@ use std::path::{Component, PathBuf};
 use acacia_test::TestLog;
 
 mod logs;
+mod snapshots;
 use acacia_test::{FailureKind, Observation, TestCommand, TestFailure};
 use logs::CapturedLogs;
 pub use logs::{capture_logs, observes_logs, prepare_frame};
@@ -15,13 +16,21 @@ pub struct Evidence {
     expected_logs: Vec<(String, u32)>,
     captured: CapturedLogs,
     emitted_logs: usize,
+    snapshots: snapshots::SnapshotStore,
+    failures: Vec<TestFailure>,
 }
 
 impl Evidence {
-    pub fn new(root: PathBuf) -> Result<Self, String> {
+    pub fn new(
+        root: PathBuf,
+        project: &std::path::Path,
+        id: &str,
+        update: bool,
+    ) -> Result<Self, String> {
         std::fs::create_dir_all(&root)
             .map_err(|error| format!("create test artifact directory: {error}"))?;
         let root = std::fs::canonicalize(root).map_err(|error| error.to_string())?;
+        let snapshots = snapshots::SnapshotStore::new(project, &root, id, update)?;
         Ok(Self {
             root,
             observations: Vec::new(),
@@ -30,6 +39,8 @@ impl Evidence {
             expected_logs: Vec::new(),
             captured: CapturedLogs::default(),
             emitted_logs: 0,
+            snapshots,
+            failures: Vec::new(),
         })
     }
 
@@ -63,6 +74,22 @@ impl Evidence {
         fixed_tick: u64,
     ) -> Result<(), String> {
         match command {
+            TestCommand::MatchSnapshot {
+                name,
+                value,
+                tolerance,
+                source,
+            } => {
+                if let Err(mut failure) =
+                    self.snapshots
+                        .compare(&name, &value, tolerance, &mut self.artifacts)
+                {
+                    failure.frame = Some(frame);
+                    failure.fixed_tick = Some(fixed_tick);
+                    failure.source = source;
+                    self.failures.push(failure);
+                }
+            }
             TestCommand::Observe { name, value } => self.observations.push(Observation {
                 name,
                 value,
@@ -127,7 +154,7 @@ impl Evidence {
     }
 
     pub fn validate(&mut self) -> Vec<TestFailure> {
-        let mut failures = Vec::new();
+        let mut failures = std::mem::take(&mut self.failures);
         if !self.captured.complete() {
             failures.push(TestFailure::new(
                 FailureKind::Infrastructure,

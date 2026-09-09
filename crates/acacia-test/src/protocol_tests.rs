@@ -15,6 +15,7 @@ fn start_request_carries_the_selected_case_and_isolated_directories() {
             },
             artifact_root: "/runs/one/evidence".into(),
             user_root: "/runs/one/user".into(),
+            update_baselines: true,
         }),
     };
     let bytes = serde_json::to_vec(&request).unwrap();
@@ -26,6 +27,7 @@ fn start_request_carries_the_selected_case_and_isolated_directories() {
         options,
         artifact_root,
         user_root,
+        update_baselines,
     }) = decoded.request
     else {
         panic!("start request was lost")
@@ -36,6 +38,7 @@ fn start_request_carries_the_selected_case_and_isolated_directories() {
     assert_eq!(options.max_frames, 7);
     assert_ne!(artifact_root, user_root);
     assert_eq!(user_root.to_str(), Some("/runs/one/user"));
+    assert!(update_baselines);
 }
 
 #[test]

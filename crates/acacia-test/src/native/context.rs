@@ -102,6 +102,33 @@ impl TestContext {
         });
     }
 
+    #[track_caller]
+    pub fn match_snapshot<T: Serialize>(
+        &mut self,
+        name: impl Into<String>,
+        value: T,
+        tolerance: crate::SnapshotTolerance,
+    ) -> Result<(), TestFailure> {
+        tolerance.validate().map_err(TestFailure::assertion)?;
+        let value = serde_json::to_value(value).map_err(|error| {
+            TestFailure::new(
+                FailureKind::Script,
+                format!("cannot serialize selected state: {error}"),
+            )
+        })?;
+        let caller = std::panic::Location::caller();
+        self.commands.push(TestCommand::MatchSnapshot {
+            name: name.into(),
+            value,
+            tolerance,
+            source: Some(crate::SourceLocation {
+                file: caller.file().into(),
+                line: caller.line(),
+            }),
+        });
+        Ok(())
+    }
+
     pub fn attach_text(&mut self, name: impl Into<String>, text: impl Into<String>) {
         self.commands.push(TestCommand::AttachText {
             name: name.into(),

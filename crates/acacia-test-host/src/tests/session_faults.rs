@@ -88,7 +88,13 @@ fn gameplay_faults_fail_managed_cases_even_when_the_case_body_passes() {
         active: true,
     };
     let directory = tempfile::tempdir().unwrap();
-    let evidence = Evidence::new(directory.path().join("run")).unwrap();
+    let evidence = Evidence::new(
+        directory.path().join("run"),
+        directory.path(),
+        "case",
+        false,
+    )
+    .unwrap();
     let descriptor = TestDescriptor {
         id: "Managed.Passes".into(),
         name: "Passes".into(),

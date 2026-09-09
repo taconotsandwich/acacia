@@ -16,6 +16,8 @@ pub enum TestSessionRequest {
         options: TestOptions,
         artifact_root: PathBuf,
         user_root: PathBuf,
+        #[serde(default)]
+        update_baselines: bool,
     },
     Advance,
     Finish {

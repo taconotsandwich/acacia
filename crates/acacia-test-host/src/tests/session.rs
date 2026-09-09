@@ -47,7 +47,13 @@ impl Host for Backend {
 
 fn session(max_frames: u64) -> (tempfile::TempDir, TestSession) {
     let directory = tempfile::tempdir().unwrap();
-    let evidence = Evidence::new(directory.path().join("run")).unwrap();
+    let evidence = Evidence::new(
+        directory.path().join("run"),
+        directory.path(),
+        "case",
+        false,
+    )
+    .unwrap();
     let descriptor = TestDescriptor {
         id: "Cases.Wait".into(),
         name: "Wait".into(),

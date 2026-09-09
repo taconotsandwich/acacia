@@ -19,7 +19,13 @@ fn entry(level: LogLevel, message: &str) -> LogEntry {
 #[test]
 fn observations_logs_and_attachments_retain_their_authored_evidence() {
     let directory = tempfile::tempdir().unwrap();
-    let mut evidence = Evidence::new(directory.path().join("run")).unwrap();
+    let mut evidence = Evidence::new(
+        directory.path().join("run"),
+        directory.path(),
+        "case",
+        false,
+    )
+    .unwrap();
     let mut app = App::new();
     evidence.install(&mut app);
     let (tx, rx) = LogCollector::channel();
@@ -98,7 +104,13 @@ fn observations_logs_and_attachments_retain_their_authored_evidence() {
 #[test]
 fn expected_warnings_cannot_hide_an_error_discarded_by_console_overflow() {
     let directory = tempfile::tempdir().unwrap();
-    let mut evidence = Evidence::new(directory.path().join("run")).unwrap();
+    let mut evidence = Evidence::new(
+        directory.path().join("run"),
+        directory.path(),
+        "case",
+        false,
+    )
+    .unwrap();
     let mut app = App::new();
     evidence.install(&mut app);
     let (tx, rx) = LogCollector::channel();
@@ -130,7 +142,13 @@ fn expected_warnings_cannot_hide_an_error_discarded_by_console_overflow() {
 #[test]
 fn attachments_cannot_escape_the_run_or_replace_existing_evidence() {
     let directory = tempfile::tempdir().unwrap();
-    let mut evidence = Evidence::new(directory.path().join("run")).unwrap();
+    let mut evidence = Evidence::new(
+        directory.path().join("run"),
+        directory.path(),
+        "case",
+        false,
+    )
+    .unwrap();
     for name in [
         "../outside.txt",
         "/absolute.txt",
@@ -188,4 +206,51 @@ fn attachments_cannot_escape_the_run_or_replace_existing_evidence() {
             .is_err());
         assert!(!directory.path().join("outside.txt").exists());
     }
+}
+
+#[test]
+fn snapshot_failures_keep_authored_locations_and_actual_diff_artifacts() {
+    let directory = tempfile::tempdir().unwrap();
+    let command = |value| TestCommand::MatchSnapshot {
+        name: "player".into(),
+        value,
+        tolerance: Default::default(),
+        source: Some(acacia_test::SourceLocation {
+            file: "Cases.cs".into(),
+            line: 17,
+        }),
+    };
+    let mut baseline = Evidence::new(
+        directory.path().join("update"),
+        directory.path(),
+        "case",
+        true,
+    )
+    .unwrap();
+    baseline.accept(command(42.into()), 5, 3).unwrap();
+    assert!(baseline.validate().is_empty());
+    let mut run = Evidence::new(
+        directory.path().join("compare"),
+        directory.path(),
+        "case",
+        false,
+    )
+    .unwrap();
+    run.accept(command(43.into()), 5, 3).unwrap();
+    let failures = run.validate();
+    assert_eq!(failures.len(), 1);
+    assert_eq!(failures[0].kind, FailureKind::Assertion);
+    assert_eq!(failures[0].expected, Some(42.into()));
+    assert_eq!(failures[0].actual, Some(43.into()));
+    assert_eq!(failures[0].frame, Some(5));
+    assert_eq!(failures[0].fixed_tick, Some(3));
+    assert_eq!(failures[0].source.as_ref().unwrap().line, 17);
+    assert!(run
+        .artifacts
+        .iter()
+        .any(|path| path.ends_with("player.actual.json")));
+    assert!(run
+        .artifacts
+        .iter()
+        .any(|path| path.ends_with("player.diff.json")));
 }

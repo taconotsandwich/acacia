@@ -4,6 +4,14 @@ use serde_json::Value;
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum TestCommand {
+    MatchSnapshot {
+        name: String,
+        value: Value,
+        #[serde(default)]
+        tolerance: crate::SnapshotTolerance,
+        #[serde(default)]
+        source: Option<crate::SourceLocation>,
+    },
     Press {
         key: String,
     },
