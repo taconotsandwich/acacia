@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_core::Entity;
+use acacia_core::{ComponentTypeId, Entity};
+use acacia_script_rs::field_access::PreparedScriptFields;
 use acacia_scripting_core::script_packet::RetirementIdentity;
 use acacia_scripting_core::{DynamicScriptFields, PendingScriptFields, ScriptReferenceTable};
 
@@ -168,13 +169,24 @@ pub(super) struct TouchedScript {
 
 pub(super) struct ScriptStorageWrite {
     pub(super) script_type_id: u64,
-    pub(super) fixed_fields: Vec<u8>,
     pub(super) insert: bool,
-    pub(super) callback_mask: acacia_scripting_core::CallbackMask,
+    pub(super) value: ScriptStorageValue,
+}
+
+pub(super) enum ScriptStorageValue {
+    Managed {
+        fixed_fields: Vec<u8>,
+        callback_mask: acacia_scripting_core::CallbackMask,
+    },
+    Native {
+        component: ComponentTypeId,
+        instance: PreparedScriptFields,
+    },
 }
 
 pub(super) struct RemovalPlan {
     pub(super) script_type_id: u64,
+    pub(super) native_component: Option<ComponentTypeId>,
 }
 
 pub(super) struct ReferencePlan {

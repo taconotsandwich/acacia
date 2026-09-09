@@ -92,23 +92,52 @@ pub fn run_native_despawn_teardown(
         if script_commands::is_deferred_for(world as *mut World) {
             // Ambient deferred window already open (e.g. a runner's command flush
             // re-entered despawn): fire directly and let the outer owner flush.
-            fire_native_entity_teardown(world, registry, entity);
+            fire_native_entity_teardown(world, registry, entity, None);
         } else {
             // No ambient window (a bare `World::despawn`, a `tick_delayed_destroys`
             // expiry, or a direct destroy): open our own, fire, close it, then
             // flush. The flush may despawn further entities and re-enter this
             // observer, so it must run in a clean, non-deferred context.
             let mut scope = script_commands::DeferredWorldScope::enter(world);
-            fire_native_entity_teardown(scope.world(), registry, entity);
+            fire_native_entity_teardown(scope.world(), registry, entity, None);
             scope.commit();
             script_commands::flush_core_commands(world);
         }
     });
 }
 
-/// Fire `OnDisable` (lifecycle-active only) then `OnDestroy` (all) for `entity`'s
-/// attached native scripts, then prune its lifecycle bookkeeping.
-fn fire_native_entity_teardown(world: &mut World, registry: &NativeScriptRegistry, entity: Entity) {
+pub fn detach_native_script(
+    world: &mut World,
+    registry: &NativeScriptRegistry,
+    entity: Entity,
+    script_type_id: acacia_scripting_core::ScriptTypeId,
+) -> Result<bool, &'static str> {
+    let component = registry
+        .get(script_type_id)
+        .and_then(ScriptTypeEntry::component_type_id)
+        .ok_or("native script column is not registered")?;
+    if world.component_added_at(entity, component).is_none() {
+        return Err("native script is not attached");
+    }
+    with_script_entity_retiring(world, entity, |world| {
+        let owns_scope = !script_commands::is_deferred_for(world as *mut World);
+        let mut scope = script_commands::DeferredWorldScope::enter(world);
+        fire_native_entity_teardown(scope.world(), registry, entity, Some(component));
+        let result = scope.world().remove_component_by_id(entity, component);
+        scope.commit();
+        if owns_scope {
+            script_commands::flush_core_commands(world);
+        }
+        result
+    })
+}
+
+fn fire_native_entity_teardown(
+    world: &mut World,
+    registry: &NativeScriptRegistry,
+    entity: Entity,
+    component: Option<ComponentTypeId>,
+) {
     let timing = FrameTiming::read(world);
     let seams = registry.seams();
 
@@ -116,6 +145,9 @@ fn fire_native_entity_teardown(world: &mut World, registry: &NativeScriptRegistr
     // instance is lifecycle-active (gates its `OnDisable`). Owned data, so the
     // shared world borrows are all released before dispatch.
     let mut instances = collect_entity_teardown(world, registry, entity);
+    if let Some(component) = component {
+        instances.retain(|record| record.cid == component);
+    }
     instances.sort_by_key(|record| record.entry.type_id().0);
 
     // Sub-pass 1 - `OnDisable`, only for lifecycle-active instances, BEFORE any
@@ -156,7 +188,11 @@ fn fire_native_entity_teardown(world: &mut World, registry: &NativeScriptRegistr
     }
 
     // The callbacks have run on live state; drop this entity's bookkeeping now.
-    states_mut(world).remove_entity(entity);
+    if let Some(component) = component {
+        states_mut(world).remove_instance(entity, component);
+    } else {
+        states_mut(world).remove_entity(entity);
+    }
 }
 
 /// One attached native script found on a despawning entity.

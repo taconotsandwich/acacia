@@ -12,6 +12,8 @@ use super::super::script_reference::ScriptReferenceCompositionError;
 
 #[derive(Debug, Error)]
 pub enum EcsIrClientApplyError {
+    #[error("native script storage failed: {0}")]
+    NativeStorage(String),
     #[error("ECS IR sequence from peer {peer:?} replayed {actual} after {previous}")]
     SequenceReplay {
         peer: ConnectionId,

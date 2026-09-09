@@ -44,6 +44,10 @@ pub struct NativeScriptStates {
 impl Resource for NativeScriptStates {}
 
 impl NativeScriptStates {
+    pub(crate) fn remove_instance(&mut self, entity: Entity, component: ComponentTypeId) {
+        self.states.remove(&(entity, component));
+    }
+
     /// An empty table.
     pub fn new() -> Self {
         Self::default()

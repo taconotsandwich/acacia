@@ -469,6 +469,7 @@ acacia-tweening = [
     "acacia-script-cs?/acacia-tweening",
 ]
 acacia-networking = [
+    "acacia-net/script-replication",
     "acacia-core",
     "dep:acacia-net",
     "acacia-script-cs?/acacia-networking",

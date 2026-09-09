@@ -21,7 +21,7 @@ use super::super::entity::{
     InboundEntityDomain, InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings,
 };
 use super::entity::preflight_entity_teardown;
-use super::plan::{BatchPlan, EntityPlan, EntityTarget, SpawnLeasePlan};
+use super::plan::{BatchPlan, EntityPlan, EntityTarget, ScriptStorageValue, SpawnLeasePlan};
 use super::{entity_bits, EcsIrClientApplyError};
 
 pub(super) fn preflight_commit_batch(
@@ -173,6 +173,20 @@ pub(super) fn preflight_commit_batch(
             .get_resource::<ManagedScriptStore>()
             .ok_or(EcsIrClientApplyError::MissingManagedScriptStore)?;
         for storage in &entity_plan.storage_writes {
+            let fixed_fields = match &storage.value {
+                ScriptStorageValue::Native { component, .. } => {
+                    let present = target_entity.is_some_and(|entity| {
+                        world.component_added_at(entity, *component).is_some()
+                    });
+                    if present == storage.insert {
+                        return Err(EcsIrClientApplyError::CommitInvariant(
+                            "native script storage changed after preparation",
+                        ));
+                    }
+                    continue;
+                }
+                ScriptStorageValue::Managed { fixed_fields, .. } => fixed_fields,
+            };
             let existing = target_entity
                 .and_then(|entity| store.get(entity, ScriptTypeId(storage.script_type_id)));
             if storage.insert {
@@ -181,8 +195,7 @@ pub(super) fn preflight_commit_batch(
                         "new script storage appeared after preparation",
                     ));
                 }
-            } else if existing
-                .is_none_or(|entry| entry.fixed_fields().len() != storage.fixed_fields.len())
+            } else if existing.is_none_or(|entry| entry.fixed_fields().len() != fixed_fields.len())
             {
                 return Err(EcsIrClientApplyError::CommitInvariant(
                     "existing script storage changed after preparation",
@@ -195,7 +208,11 @@ pub(super) fn preflight_commit_batch(
                     "new entity cannot remove script storage",
                 ));
             };
-            if !store.contains(entity, ScriptTypeId(removal.script_type_id)) {
+            let present = removal.native_component.map_or_else(
+                || store.contains(entity, ScriptTypeId(removal.script_type_id)),
+                |component| world.component_added_at(entity, component).is_some(),
+            );
+            if !present {
                 return Err(EcsIrClientApplyError::CommitInvariant(
                     "removed script storage disappeared after preparation",
                 ));
@@ -383,6 +400,20 @@ fn commit_entity_plan(
     }
 
     for removal in &entity_plan.removals {
+        if removal.native_component.is_some() {
+            let registry = world
+                .resource::<super::super::script::NativeScriptReplication>()
+                .registry
+                .clone();
+            acacia_script_rs::detach_native_script(
+                world,
+                &registry,
+                entity,
+                ScriptTypeId(removal.script_type_id),
+            )
+            .expect("native script removal failed after commit preflight");
+            continue;
+        }
         fire_script_teardown(world, entity, removal.script_type_id);
         world
             .resource_mut::<ManagedScriptStore>()
@@ -404,33 +435,49 @@ fn commit_entity_plan(
             );
         }
     }
+    for storage in entity_plan.storage_writes {
+        let (fixed_fields, callback_mask) = match storage.value {
+            ScriptStorageValue::Native {
+                component,
+                instance,
+            } => {
+                world
+                    .add_boxed_component_by_id(entity, component, instance)
+                    .expect("native script insertion failed after commit preflight");
+                continue;
+            }
+            ScriptStorageValue::Managed {
+                fixed_fields,
+                callback_mask,
+            } => (fixed_fields, callback_mask),
+        };
+        let store = world.resource_mut::<ManagedScriptStore>();
+        let script_type_id = ScriptTypeId(storage.script_type_id);
+        if storage.insert {
+            let fixed_size = fixed_fields.len();
+            let slot = ScriptSlot::new(GCHandle(0), entity_bits(entity), callback_mask);
+            store
+                .insert(
+                    entity,
+                    script_type_id,
+                    ManagedScriptEntry::new(slot, fixed_fields),
+                    fixed_size,
+                )
+                .expect("new script storage insertion failed after commit preflight");
+        } else {
+            let live_fields = store
+                .fixed_fields_mut(entity, script_type_id)
+                .expect("existing script storage disappeared after commit preflight");
+            assert_eq!(
+                live_fields.len(),
+                fixed_fields.len(),
+                "existing script fixed storage changed after commit preflight"
+            );
+            live_fields.copy_from_slice(&fixed_fields);
+        }
+    }
     {
         let store = world.resource_mut::<ManagedScriptStore>();
-        for storage in entity_plan.storage_writes {
-            let script_type_id = ScriptTypeId(storage.script_type_id);
-            if storage.insert {
-                let fixed_size = storage.fixed_fields.len();
-                let slot = ScriptSlot::new(GCHandle(0), entity_bits(entity), storage.callback_mask);
-                store
-                    .insert(
-                        entity,
-                        script_type_id,
-                        ManagedScriptEntry::new(slot, storage.fixed_fields),
-                        fixed_size,
-                    )
-                    .expect("new script storage insertion failed after commit preflight");
-            } else {
-                let fixed_fields = store
-                    .fixed_fields_mut(entity, script_type_id)
-                    .expect("existing script storage disappeared after commit preflight");
-                assert_eq!(
-                    fixed_fields.len(),
-                    storage.fixed_fields.len(),
-                    "existing script fixed storage changed after commit preflight"
-                );
-                fixed_fields.copy_from_slice(&storage.fixed_fields);
-            }
-        }
         if entity_plan.dynamic_changed {
             if let Some(dynamic) = store.dynamic_fields_mut(entity) {
                 *dynamic = entity_plan.dynamic;

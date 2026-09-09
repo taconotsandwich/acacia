@@ -8,7 +8,10 @@ use acacia_scripting_core::{
 };
 
 use super::super::schema::ScriptSchemaDigest;
-use super::super::script::ScriptReplicationCatalog;
+use super::super::script::{
+    script_field_map_identity, script_registration_revision, NativeScriptReplication,
+    ScriptReplicationCatalog,
+};
 use super::plan::RemovalPlan;
 use super::EcsIrClientApplyError;
 
@@ -172,20 +175,17 @@ pub(super) struct ScriptMetadata {
     pub(super) callback_mask: acacia_scripting_core::CallbackMask,
     pub(super) required: Vec<ScriptTypeId>,
     pub(super) field_map: FieldBlobEntry,
+    pub(super) native_component: Option<ComponentTypeId>,
 }
 
 pub(super) fn validate_cleanup_schema(
     world: &World,
     schema: &CompiledClientSchema,
 ) -> Result<(), EcsIrClientApplyError> {
-    let active_registration = world
-        .get_resource::<ScriptTypeMap>()
-        .ok_or(EcsIrClientApplyError::MissingScriptTypes)?
-        .active_revision();
-    let active_field_map = world
-        .get_resource::<FieldMapResource>()
-        .ok_or(EcsIrClientApplyError::MissingFieldMap)?
-        .instance_id();
+    let active_registration =
+        script_registration_revision(world).ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
+    let active_field_map =
+        script_field_map_identity(world).ok_or(EcsIrClientApplyError::MissingFieldMap)?;
     if active_registration != schema.key.registration_revision
         || active_field_map != schema.key.field_map_instance_id
     {
@@ -203,30 +203,34 @@ pub(super) fn snapshot_metadata(
     world: &World,
     catalog: &ScriptReplicationCatalog,
 ) -> Result<MetadataSnapshot, EcsIrClientApplyError> {
-    let script_types = world
-        .get_resource::<ScriptTypeMap>()
-        .ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
-    if script_types.active_revision() != catalog.registration_revision() {
+    let active =
+        script_registration_revision(world).ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
+    if active != catalog.registration_revision() {
         return Err(EcsIrClientApplyError::RegistrationRevisionMismatch {
             catalog: catalog.registration_revision(),
-            active: script_types.active_revision(),
+            active,
         });
     }
-    let field_map = world
-        .get_resource::<FieldMapResource>()
-        .ok_or(EcsIrClientApplyError::MissingFieldMap)?;
+    let script_types = world.get_resource::<ScriptTypeMap>();
+    let field_map = world.get_resource::<FieldMapResource>();
+    let native = world.get_resource::<NativeScriptReplication>();
     if world.get_resource::<ManagedScriptStore>().is_none() {
         return Err(EcsIrClientApplyError::MissingManagedScriptStore);
     }
     ensure_storage_component::<PendingScriptFields>(world, "PendingScriptFields")?;
     ensure_storage_component::<ScriptReferenceTable>(world, "ScriptReferenceTable")?;
     let mut scripts = BTreeMap::new();
-    for script_type_id in script_types.iter_script_types() {
-        let info = script_types.active_info(*script_type_id).ok_or(
-            EcsIrClientApplyError::MissingScriptMetadata {
-                script_type_id: script_type_id.0,
-            },
-        )?;
+    for (script_type_id, info) in script_types.iter().flat_map(|types| {
+        types
+            .iter_script_types()
+            .map(|id| (id, types.active_info(*id)))
+    }) {
+        let info = info.ok_or(EcsIrClientApplyError::MissingScriptMetadata {
+            script_type_id: script_type_id.0,
+        })?;
+        let field_map = field_map
+            .as_ref()
+            .ok_or(EcsIrClientApplyError::MissingFieldMap)?;
         let entry = field_map.get_by_id(script_type_id.0).cloned().ok_or(
             EcsIrClientApplyError::MissingScriptFieldMap {
                 script_type_id: script_type_id.0,
@@ -247,12 +251,48 @@ pub(super) fn snapshot_metadata(
                 callback_mask: info.callback_mask,
                 required: info.required_components.clone(),
                 field_map: entry,
+                native_component: None,
             },
         );
     }
+    if let Some(native) = native.as_ref() {
+        for entry in native.registry.iter() {
+            let script_type_id = entry.type_id().0;
+            let field_map = native
+                .field_map
+                .get_by_id(script_type_id)
+                .expect("compiled native metadata")
+                .clone();
+            let packet_layout_id = native
+                .field_map
+                .script_packet_layout_id(script_type_id)
+                .map_err(|_| EcsIrClientApplyError::MissingScriptPacketLayout { script_type_id })?;
+            scripts.insert(
+                script_type_id,
+                ScriptMetadata {
+                    type_name: entry.name().as_str().to_owned(),
+                    packet_layout_id,
+                    blob_size: field_map.blob_size as usize,
+                    callback_mask: acacia_scripting_core::CallbackMask::NONE,
+                    required: Vec::new(),
+                    field_map,
+                    native_component: entry.component_type_id(),
+                },
+            );
+        }
+    }
+    let reference_schema = field_map
+        .as_ref()
+        .map(|map| map.reference_schema())
+        .or_else(|| {
+            native
+                .as_ref()
+                .map(|native| native.field_map.reference_schema())
+        })
+        .ok_or(EcsIrClientApplyError::MissingFieldMap)?;
     Ok(MetadataSnapshot {
         scripts,
-        reference_schema: field_map.reference_schema(),
+        reference_schema,
     })
 }
 
@@ -260,23 +300,20 @@ pub(super) fn client_schema_key(
     world: &World,
     catalog: &ScriptReplicationCatalog,
 ) -> Result<ClientSchemaKey, EcsIrClientApplyError> {
-    let script_types = world
-        .get_resource::<ScriptTypeMap>()
-        .ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
-    let active = script_types.active_revision();
+    let active =
+        script_registration_revision(world).ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
     if active != catalog.registration_revision() {
         return Err(EcsIrClientApplyError::RegistrationRevisionMismatch {
             catalog: catalog.registration_revision(),
             active,
         });
     }
-    let field_map = world
-        .get_resource::<FieldMapResource>()
-        .ok_or(EcsIrClientApplyError::MissingFieldMap)?;
+    let field_map_instance_id =
+        script_field_map_identity(world).ok_or(EcsIrClientApplyError::MissingFieldMap)?;
     Ok(ClientSchemaKey {
         registration_revision: active,
         schema_digest: catalog.schema().digest(),
-        field_map_instance_id: field_map.instance_id(),
+        field_map_instance_id,
     })
 }
 

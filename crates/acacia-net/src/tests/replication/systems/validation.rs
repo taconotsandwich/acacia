@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use acacia_ecs::World;
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 use acacia_scripting_core::field_map::FieldMapResource;
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 use acacia_scripting_core::{
     CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptReferenceTable,
     ScriptSlot, ScriptTypeId,
@@ -11,11 +11,11 @@ use acacia_scripting_core::{
 
 use super::*;
 use crate::core::net::ConnectionId;
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 use crate::replication::entity::InboundEntityLeaseState;
 use crate::replication::entity::{InboundEntityDomain, NetworkEntityMappings};
 use crate::replication::registry::{ReplicatedTypeRecord, ReplicationRegistry};
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 use crate::replication::systems::client_apply::apply_message;
 use crate::replication::systems::client_apply::prepare_message;
 
@@ -261,7 +261,7 @@ fn validation_rejects_component_removal_conflicts() {
 }
 
 #[test]
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
     let mut world = empty_world(component_replication_registry());
     world.register_clonable_component::<ComponentReplica>("ComponentReplica");

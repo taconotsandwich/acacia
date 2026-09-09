@@ -2,9 +2,11 @@ mod apply;
 mod catalog;
 mod error;
 mod managed;
+mod native;
 mod registration;
 mod requirements;
 mod snapshot;
+mod world;
 
 pub use apply::{
     extract_script_snapshot, prepare_script_snapshot, DetachedScriptReferences,
@@ -15,11 +17,14 @@ pub use catalog::{
     ScriptRecordSchema, ScriptReplicationCatalog,
 };
 pub use error::ScriptReplicationError;
+pub use native::NativeScriptReplication;
 pub use registration::{ScriptReplicationType, ScriptReplicationTypes};
 pub use snapshot::{
     decode_script_snapshot, encode_script_snapshot, ScriptFieldRecord, ScriptReferenceAttachment,
     ScriptSnapshot,
 };
+pub use world::discover_world_script_replication_catalog;
+pub(crate) use world::{script_field_map_identity, script_registration_revision};
 
 use acacia_scripting_core::script_packet::{MAX_OWNER_PAYLOAD_BYTES, MAX_PACKET_BYTES};
 

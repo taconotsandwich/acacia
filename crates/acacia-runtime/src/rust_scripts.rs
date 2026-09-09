@@ -238,6 +238,10 @@ mod wiring {
         // Share the finished registry (Send + Sync via its fn-pointer thunks) into
         // the teardown observer and the three lifecycle runners.
         let handle = Arc::new(registry);
+        #[cfg(feature = "acacia-networking")]
+        app.world.insert_resource(
+            acacia_net::replication::script::NativeScriptReplication::new(handle.clone())?,
+        );
         install_native_script_teardown_observer(&mut app.world, handle.clone());
         install_lifecycle_systems(app, &handle);
         acacia_script_rs::behavior::install_behavior_systems(&mut app.schedule, handle.clone());

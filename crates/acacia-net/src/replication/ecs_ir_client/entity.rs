@@ -203,7 +203,10 @@ pub(super) fn prepare_entity(
                 "ECS IR mutation attempted to prune local script state",
             ));
         }
-        removal_plans.push(RemovalPlan { script_type_id });
+        removal_plans.push(RemovalPlan {
+            script_type_id,
+            native_component: info.native_component,
+        });
         dynamic.remove_script(script_type_id);
         remove_pending_script(&mut pending, &info.type_name);
     }
@@ -221,6 +224,18 @@ pub(super) fn prepare_entity(
         let script_type_id = script.key.script_type_id();
         let info = &metadata.scripts[&script_type_id];
         if let std::collections::btree_map::Entry::Vacant(entry) = fixed.entry(script_type_id) {
+            if info.native_component.is_some() {
+                let entity = existing.ok_or(EcsIrClientApplyError::MissingFixedStorage {
+                    entity: network_id,
+                    script_type_id,
+                })?;
+                let snapshot = super::native::capture(world, entity, info)?;
+                for (name, value) in snapshot.dynamic.iter_script(script_type_id) {
+                    dynamic.set(script_type_id, name.to_owned(), value.clone());
+                }
+                entry.insert(snapshot.fixed);
+                continue;
+            }
             entry.insert(read_fixed_blob(
                 world,
                 existing,
@@ -358,14 +373,26 @@ pub(super) fn prepare_entity(
         .into_iter()
         .map(|(script_type_id, fixed_fields)| {
             let script = &metadata.scripts[&script_type_id];
-            ScriptStorageWrite {
-                script_type_id,
+            let insert = new_scripts.contains(&script_type_id);
+            let value = super::native::prepare(
+                world,
+                existing.filter(|_| !insert),
+                script,
                 fixed_fields,
-                insert: new_scripts.contains(&script_type_id),
-                callback_mask: script.callback_mask,
-            }
+                &dynamic,
+            )?;
+            Ok(ScriptStorageWrite {
+                script_type_id,
+                insert,
+                value,
+            })
         })
-        .collect();
+        .collect::<Result<Vec<_>, EcsIrClientApplyError>>()?;
+    for (script_type_id, script) in &metadata.scripts {
+        if script.native_component.is_some() {
+            dynamic.remove_script(*script_type_id);
+        }
+    }
     let mut touched_script_ids = incoming_script_ids
         .into_iter()
         .map(|script_type_id| (script_type_id, false))
@@ -396,6 +423,11 @@ pub(super) fn prepare_entity(
         .map(|(script_type_id, removed)| {
             let attachment_identity = existing_entity
                 .and_then(|entity| {
+                    if let Some(component) = metadata.scripts[&script_type_id].native_component {
+                        return world
+                            .component_added_at(entity, component)
+                            .map(|cursor| cursor.get());
+                    }
                     let store = world.resource::<ManagedScriptStore>();
                     store
                         .get(entity, ScriptTypeId(script_type_id))
@@ -429,6 +461,9 @@ pub(super) fn prepare_entity(
 }
 
 fn script_present(world: &World, entity: Entity, script: &ScriptMetadata) -> bool {
+    if let Some(component) = script.native_component {
+        return world.component_added_at(entity, component).is_some();
+    }
     world
         .get_resource::<ManagedScriptStore>()
         .is_some_and(|store| store.contains(entity, ScriptTypeId(script.field_map.type_id)))

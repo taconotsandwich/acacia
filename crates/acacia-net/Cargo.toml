@@ -12,9 +12,9 @@ name = "acacia_net"
 
 [features]
 # Game-layer modules.
-default = ["replication", "managed-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic"]
+default = ["replication", "script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic"]
 replication = []
-managed-replication = ["replication", "dep:acacia-scripting-core", "acacia-scripting-core/managed"]
+script-replication = ["replication", "dep:acacia-scripting-core", "acacia-scripting-core/managed", "dep:acacia-script-rs"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
 # `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.
@@ -37,7 +37,7 @@ compress = ["dep:lz4_flex"]
 
 # C ABI for the C# bridge (W4b). The browser uses this core surface for its
 # ECS-IR bridge while its wire transport remains managed WebSocket.
-ffi = ["managed-replication"]
+ffi = ["script-replication"]
 # Native managed hosts additionally expose the authenticated QUIC entrypoints.
 ffi-quic = ["ffi", "quic"]
 
@@ -61,6 +61,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-core = { path = "../acacia-core" }
 acacia-net-derive = { path = "../acacia-net-derive" }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["replication"], optional = true }
 
 # Workspace deps that are already pinned in the root Cargo.toml.
 bytes = { workspace = true }
@@ -86,6 +87,7 @@ zeroize = { workspace = true }
 web-time = "=1.1.0"
 
 [dev-dependencies]
+acacia-script-rs = { path = "../acacia-script-rs", features = ["plugin"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 serde = { workspace = true }
 tracing-subscriber = { workspace = true }

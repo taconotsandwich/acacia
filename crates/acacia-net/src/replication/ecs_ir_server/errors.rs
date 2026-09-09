@@ -129,6 +129,8 @@ pub enum EcsIrServerError {
     ChangeExceedsChunkLimit,
     #[error("entity {entity:?} has no managed script entry for type {script_type_id:#018x}")]
     MissingManagedScript { entity: Entity, script_type_id: u64 },
+    #[error("native script storage failed: {0}")]
+    NativeStorage(String),
     #[error("script type {script_type_id:#018x} has no fixed-field storage")]
     MissingFixedStorage { script_type_id: u64 },
     #[error("script type {script_type_id:#018x} has no dynamic storage")]

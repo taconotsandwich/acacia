@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 
 use acacia_core::Resource;
-use acacia_ecs::World;
+use acacia_ecs::{ChangeReader, World};
 use acacia_scripting_core::ScriptMutationBatch;
 
 use crate::core::net::ConnectionId;
@@ -13,7 +13,9 @@ use super::super::bridge::{
 use super::super::entity::{NetworkEntityRegistry, MAX_ACTIVE_NETWORK_ENTITIES};
 use super::super::script::ScriptReplicationCatalog;
 use super::baseline::{PeerBaseline, SnapshotMaterializationCache};
-use super::current::{collect_current_scripts, collect_dirty_scripts};
+use super::current::{
+    collect_current_scripts, collect_dirty_scripts, collect_native_dirty_scripts,
+};
 use super::emission::emit_peer;
 use super::errors::EcsIrServerError;
 use super::membership::{
@@ -42,6 +44,7 @@ pub struct EcsIrServerReplication {
     pub(super) ready_peer_cursor: Option<ConnectionId>,
     pub(super) reference_identities: ServerReferenceIdentities,
     pub(super) membership: ServerMembershipCache,
+    native_changes: ChangeReader,
     #[cfg(test)]
     pub(super) last_emit_work: ServerEmitWork,
 }
@@ -164,7 +167,9 @@ impl EcsIrServerReplication {
             return Ok(EcsIrServerEmission::reconciled_empty());
         }
 
-        let dirty = collect_dirty_scripts(mutations, catalog, &current)?;
+        let mut dirty = collect_dirty_scripts(mutations, catalog, &current)?;
+        let native_read = world.change_read(&self.native_changes);
+        collect_native_dirty_scripts(world, native_read, &current, &mut dirty);
         let mut snapshot_cache = SnapshotMaterializationCache::new();
         let mut retained_chunks = 0usize;
         let mut retained_bytes = 0usize;
@@ -289,6 +294,10 @@ impl EcsIrServerReplication {
         work.snapshot_materializations = snapshot_cache.materializations;
         self.record_emit_work(work);
 
+        if blocked_peers.is_empty() && global_backpressure.is_none() {
+            self.native_changes.commit(native_read);
+        }
+
         Ok(EcsIrServerEmission {
             ready_peers,
             retained_chunks,
@@ -347,6 +356,7 @@ impl EcsIrServerReplication {
         self.ready_peer_cursor = None;
         self.reference_identities.clear();
         self.membership.clear();
+        self.native_changes = ChangeReader::from_start();
     }
 
     pub fn peer_count(&self) -> usize {

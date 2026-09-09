@@ -145,6 +145,25 @@ impl FieldMapResource {
         res
     }
 
+    pub fn with_script_types(
+        &self,
+        entries: impl IntoIterator<Item = FieldBlobEntry>,
+    ) -> Result<Self, String> {
+        if let Some(error) = self.script_metadata_error.as_ref()
+            .or(self.reference_metadata_error.as_ref())
+            .or(self.script_packet_metadata_error.as_ref()) {
+            return Err(error.clone());
+        }
+        let mut scripts = self.script_types().cloned().collect::<Vec<_>>();
+        scripts.extend(entries);
+        Ok(Self::from_metadata(FieldMapMetadata {
+            script_types: scripts,
+            reference_types: self.reference_types().cloned().collect(),
+            reference_contracts: self.reference_contracts.clone(),
+            reference_bindings: self.reference_bindings.clone(),
+        }))
+    }
+
     /// Create from a complete v1 field-map document.
     pub fn from_metadata(metadata: FieldMapMetadata) -> Self {
         let mut resource = Self::new();

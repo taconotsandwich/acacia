@@ -1,5 +1,4 @@
 use acacia_ecs::World;
-use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::ScriptTypeMap;
 
 use super::super::bridge::ReplicationBridgeRole;
@@ -8,7 +7,8 @@ use super::super::ecs_ir_server::EcsIrServerReplication;
 use super::super::entity::{NetworkEntityRegistry, NetworkEntityRegistryDomain};
 use super::super::schema::ScriptSchemaHandshake;
 use super::super::script::{
-    discover_script_replication_catalog, ScriptReplicationCatalog, ScriptReplicationError,
+    discover_world_script_replication_catalog, script_field_map_identity,
+    script_registration_revision, ScriptReplicationCatalog, ScriptReplicationError,
 };
 use super::disconnect::disconnect_all;
 use super::state::{CatalogSourceIdentity, EcsIrRuntimeState, RuntimeResources, SessionIdentity};
@@ -59,20 +59,21 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
     }
 
     let source = {
-        let Some(script_types) = world.get_resource::<ScriptTypeMap>() else {
-            return suspend_catalog(world, resources);
-        };
-        if script_types.registration_set_active() {
-            drop(script_types);
+        let registering = world
+            .get_resource::<ScriptTypeMap>()
+            .is_some_and(|types| types.registration_set_active());
+        if registering {
             return suspend_catalog(world, resources);
         }
-        let Some(field_map) = world.get_resource::<FieldMapResource>() else {
-            drop(script_types);
+        let Some(registration_revision) = script_registration_revision(world) else {
+            return suspend_catalog(world, resources);
+        };
+        let Some(field_map_instance) = script_field_map_identity(world) else {
             return suspend_catalog(world, resources);
         };
         CatalogSourceIdentity {
-            field_map_instance: field_map.instance_id(),
-            registration_revision: script_types.active_revision(),
+            field_map_instance,
+            registration_revision,
         }
     };
     if resources.runtime.catalog_source == Some(source) {
@@ -92,15 +93,7 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
         }
         return true;
     }
-    let discovered = {
-        let script_types = world
-            .get_resource::<ScriptTypeMap>()
-            .expect("script type map disappeared during catalog synchronization");
-        let field_map = world
-            .get_resource::<FieldMapResource>()
-            .expect("field map disappeared during catalog synchronization");
-        discover_script_replication_catalog(&field_map, &*script_types)
-    };
+    let discovered = discover_world_script_replication_catalog(world);
     match discovered {
         Ok(catalog) => activate_catalog(world, resources, source, catalog),
         Err(error) => reject_local_catalog(world, resources, source, error),

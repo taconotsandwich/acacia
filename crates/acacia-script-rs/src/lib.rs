@@ -229,7 +229,9 @@ pub use schedule::{
     NATIVE_SCRIPT_NODE_NAMESPACE, NATIVE_SCRIPT_UPDATE_NODE_VALUE, NATIVE_SCRIPT_UPDATE_PHASE,
 };
 pub use storage::{register_script_components, ScriptStorageError};
-pub use teardown::{install_native_script_teardown_observer, run_native_despawn_teardown};
+pub use teardown::{
+    detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown,
+};
 
 // Re-exported so downstream scripts refer to the one shared identity type,
 // never a second copy.

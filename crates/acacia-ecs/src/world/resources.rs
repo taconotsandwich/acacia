@@ -76,6 +76,18 @@ impl World {
         self.change_clock.current()
     }
 
+    pub fn component_added_at(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<ChangeCursor> {
+        let (archetype, row) = self.entity_location(entity)?;
+        self.archetypes
+            .get(archetype)
+            .row_change(type_id, row)
+            .map(|change| change.added)
+    }
+
     pub fn change_read(&self, reader: &ChangeReader) -> ChangeRead {
         ChangeRead::new(reader.cursor(), self.change_cursor())
     }

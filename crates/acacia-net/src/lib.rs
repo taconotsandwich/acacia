@@ -174,7 +174,7 @@ pub use crate::interpolation::{
 #[cfg(feature = "replication")]
 pub use crate::replication::{AppliedMessage, ReplicationApplied};
 
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub use crate::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus};
 
 #[cfg(feature = "prediction")]
