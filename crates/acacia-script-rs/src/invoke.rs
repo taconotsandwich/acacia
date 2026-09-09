@@ -96,7 +96,7 @@ pub(crate) fn invoke_callback(
         return false;
     };
     let Some(value) = instance.any_mut() else {
-        log_script_fault(script_name, callback, entity);
+        log_script_fault(world, script_name, callback, entity);
         return false;
     };
     let mut ctx = ScriptCtx::new(
@@ -113,7 +113,7 @@ pub(crate) fn invoke_callback(
     if status.is_ok() {
         true
     } else {
-        log_script_fault(script_name, callback, entity);
+        log_script_fault(world, script_name, callback, entity);
         false
     }
 }
@@ -150,7 +150,7 @@ pub(crate) fn invoke_callback_declared(
         return false;
     };
     let Some(value) = instance.any_mut() else {
-        log_script_fault(script_name, callback, entity);
+        log_script_fault(cell, script_name, callback, entity);
         return false;
     };
     // The caller's contract makes `cell`/`access`/`seams` live and
@@ -172,14 +172,15 @@ pub(crate) fn invoke_callback_declared(
     if status.is_ok() {
         true
     } else {
-        log_script_fault(script_name, callback, entity);
+        log_script_fault(cell, script_name, callback, entity);
         false
     }
 }
 
 /// Log a script entry-point fault under the one Tier-1 policy message.
 #[cfg(feature = "std")]
-fn log_script_fault(script_name: &str, callback: Callback, entity: Entity) {
+fn log_script_fault(world: WorldAccess<'_>, script_name: &str, callback: Callback, entity: Entity) {
+    crate::diagnostics::notify(world, script_name, callback, entity);
     eprintln!(
         "acacia-script-rs: script `{script_name}` faulted in callback entry point `{}` on \
          {entity:?}; \
@@ -189,4 +190,10 @@ fn log_script_fault(script_name: &str, callback: Callback, entity: Entity) {
 }
 
 #[cfg(not(feature = "std"))]
-fn log_script_fault(_script_name: &str, _callback: Callback, _entity: Entity) {}
+fn log_script_fault(
+    _world: WorldAccess<'_>,
+    _script_name: &str,
+    _callback: Callback,
+    _entity: Entity,
+) {
+}

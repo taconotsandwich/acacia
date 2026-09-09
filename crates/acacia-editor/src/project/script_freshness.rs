@@ -73,7 +73,7 @@ pub fn built_script_assembly(
 ) -> Result<Option<PathBuf>, super::EditorProjectError> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project_dir)?;
     let csproj = match acacia_project::scaffold::resolve_entry_csproj(
-        &project_dir.join(SCRIPT_SOURCE_DIR),
+        &project_dir.join("assets/scripts"),
         manifest.scripting.entry_assembly.as_deref(),
     ) {
         Ok(path) => path,
