@@ -204,22 +204,6 @@ impl NetRuntimeHandle {
         (raw != 0).then_some(ConnectionId(raw))
     }
 
-    pub(crate) fn register_decoder<T: NetMessage>(&self) -> Result<(), NetError> {
-        let inbox_handle = {
-            let inboxes = self.inner.inboxes.lock().unwrap_or_else(|e| e.into_inner());
-            inboxes.get(&T::type_id()).map(|_| ())
-        };
-
-        if inbox_handle.is_none() {
-            // The inbox itself is installed by the plugin builder into the
-            // `World`; here we just need to make sure a decoder exists so
-            // that frames addressed to T get routed. The actual storage is
-            // in NetInbox<T>'s shared queue, which the plugin builder will
-            // also stash in the runtime via `attach_inbox`.
-        }
-        Ok(())
-    }
-
     /// Attach a real per-`T` inbox shared queue so the runtime can push
     /// decoded `NetIncoming<T>` into it. Called by the plugin builder.
     pub(crate) fn attach_inbox<T: NetMessage>(
@@ -376,7 +360,6 @@ impl NetRuntimeHandle {
 
     /// Returns true if a typed *or* raw inbox is currently registered for
     /// `type_id`. Used by the C ABI for an "already registered" check.
-    #[cfg(feature = "ffi")]
     pub(crate) fn has_inbox(&self, type_id: MessageTypeId) -> bool {
         #[cfg(feature = "ffi")]
         if self

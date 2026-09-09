@@ -2,7 +2,7 @@ use std::any::TypeId;
 
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
-use crate::core::message::{MessageTypeId, NetMessage};
+use crate::core::message::{MessageTypeId, NetInbox, NetMessage};
 use crate::core::runtime::NetCommand;
 #[cfg(feature = "ffi")]
 use crate::core::runtime::RawInboxQueue;
@@ -22,21 +22,17 @@ impl NetworkSession {
         Ok(Sender::new(self.runtime.clone(), kind))
     }
 
-    /// Declare that this app receives messages of type `T` on the given
-    /// channel kind. Inbound messages are surfaced via `Res<NetInbox<T>>`.
-    ///
-    /// **W3 limitation:** this records the registration on the `NetworkSession`
-    /// resource so conflict detection works, but it does NOT install the
-    /// `NetInbox<T>` resource into the `World` (this method has no `&mut
-    /// World`). Use `NetPlugin::recv::<T>()` at plugin construction to get
-    /// a working inbox. Late-open of recv-only types is a W4 follow-up
-    /// once a plugin-composition use case lands.
-    pub fn open_recv<T: NetMessage>(&self, kind: ChannelKind) -> Result<(), NetError> {
+    /// Open the single-consumer inbox for `T` after the session is installed.
+    /// The caller owns and drains it; registering a second receiver conflicts.
+    pub fn open_recv<T: NetMessage>(&self, kind: ChannelKind) -> Result<NetInbox<T>, NetError> {
         self.register(TypeId::of::<T>(), T::type_id(), kind, false, true)?;
-        // The runtime would also need a decoder closure for T -- which
-        // requires the inbox storage, see W4.
-        let _ = self.runtime.register_decoder::<T>();
-        Ok(())
+        let _registration = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if self.runtime.has_inbox(T::type_id()) {
+            return Err(NetError::Conflict);
+        }
+        let inbox = NetInbox::new();
+        self.runtime.attach_inbox::<T>(inbox.handle());
+        Ok(inbox)
     }
 
     pub(crate) fn register(
@@ -48,6 +44,13 @@ impl NetworkSession {
         want_recv: bool,
     ) -> Result<(), NetError> {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if st
+            .by_wire_type
+            .get(&wire_id)
+            .is_some_and(|registered| *registered != rust_id)
+        {
+            return Err(NetError::Conflict);
+        }
         // Cross-namespace conflict: another registration (typed or raw)
         // already pinned this wire id to a different channel.
         if let Some(existing) = st.by_wire_channel.get(&wire_id) {
@@ -57,7 +60,7 @@ impl NetworkSession {
         }
         match st.by_rust_type.get_mut(&rust_id) {
             Some(existing) => {
-                if existing.kind != kind {
+                if existing.kind != kind || (want_recv && existing.has_recv) {
                     return Err(NetError::Conflict);
                 }
                 if want_sender {
@@ -166,6 +169,10 @@ impl NetworkSession {
         channel: ChannelKind,
     ) -> Result<RawInboxQueue, NetError> {
         self.register_raw_wire(type_id, channel)?;
+        let _registration = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if self.runtime.has_inbox(type_id) {
+            return Err(NetError::Conflict);
+        }
         let queue = self.runtime.new_raw_inbox();
         self.runtime.attach_raw_inbox(type_id, queue.clone());
         Ok(queue)
