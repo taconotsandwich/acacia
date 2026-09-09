@@ -1,4 +1,6 @@
+use super::EvidenceStore;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 use acacia_test::{compare_snapshot, FailureKind, SnapshotTolerance, TestFailure};
 use serde_json::Value;
@@ -9,6 +11,7 @@ pub(super) struct SnapshotStore {
     baselines: PathBuf,
     artifacts: PathBuf,
     update: bool,
+    store: Arc<dyn EvidenceStore>,
 }
 
 impl SnapshotStore {
@@ -22,19 +25,19 @@ impl SnapshotStore {
     pub(super) fn prepare_baseline(&self, path: &Path) -> Result<(), TestFailure> {
         self.validate_baseline(path)?;
         let parent = path.parent().expect("baseline has a parent");
-        std::fs::create_dir_all(parent).map_err(infrastructure)?;
+        self.store.create_dir_all(parent).map_err(infrastructure)?;
         self.validate_baseline(path)
     }
 
     pub(super) fn validate_baseline(&self, path: &Path) -> Result<(), TestFailure> {
         let mut existing = path;
-        while !existing.exists() && !existing.is_symlink() {
+        while !self.store.exists(existing) && !self.store.is_symlink(existing) {
             existing = existing
                 .parent()
                 .ok_or_else(|| infrastructure("baseline has no existing parent"))?;
         }
-        let resolved = std::fs::canonicalize(existing).map_err(infrastructure)?;
-        if !resolved.starts_with(&self.project) || path.is_symlink() {
+        let resolved = self.store.canonicalize(existing).map_err(infrastructure)?;
+        if !resolved.starts_with(&self.project) || self.store.is_symlink(path) {
             return Err(infrastructure(
                 "snapshot baseline must remain inside the project",
             ));
@@ -46,8 +49,11 @@ impl SnapshotStore {
         artifacts: &Path,
         id: &str,
         update: bool,
+        store: Arc<dyn EvidenceStore>,
     ) -> Result<Self, String> {
-        let project = std::fs::canonicalize(project).map_err(|error| error.to_string())?;
+        let project = store
+            .canonicalize(project)
+            .map_err(|error| error.to_string())?;
         let key = Sha256::digest(id.as_bytes())
             .iter()
             .map(|byte| format!("{byte:02x}"))
@@ -57,6 +63,7 @@ impl SnapshotStore {
             project,
             artifacts: artifacts.join("snapshots"),
             update,
+            store,
         })
     }
 
@@ -79,20 +86,20 @@ impl SnapshotStore {
         }
         let actual_path = self.artifacts.join(format!("{name}.actual.json"));
         let baseline_path = self.baseline(&format!("{name}.json"));
-        if actual_path.exists() {
+        if self.store.exists(&actual_path) {
             return Err(TestFailure::assertion(format!(
                 "snapshot name was used more than once: {name}"
             )));
         }
-        write(&actual_path, actual)?;
+        write(self.store.as_ref(), &actual_path, actual)?;
         artifacts.push(actual_path.to_string_lossy().into_owned());
         if self.updating() {
             self.prepare_baseline(&baseline_path)?;
-            write(&baseline_path, actual)?;
+            write(self.store.as_ref(), &baseline_path, actual)?;
             return Ok(());
         }
         self.validate_baseline(&baseline_path)?;
-        let bytes = match std::fs::read(&baseline_path) {
+        let bytes = match self.store.read(&baseline_path) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 return Err(TestFailure::assertion(format!("snapshot baseline is missing: {}; review the actual artifact, then run with --update-baselines to create it", baseline_path.display())));
@@ -107,6 +114,7 @@ impl SnapshotStore {
         }
         let diff_path = self.artifacts.join(format!("{name}.diff.json"));
         write(
+            self.store.as_ref(),
             &diff_path,
             &serde_json::to_value(&differences).map_err(infrastructure)?,
         )?;
@@ -121,14 +129,16 @@ impl SnapshotStore {
     }
 }
 
-fn write(path: &Path, value: &Value) -> Result<(), TestFailure> {
-    std::fs::create_dir_all(path.parent().expect("snapshot has a parent"))
+fn write(store: &dyn EvidenceStore, path: &Path, value: &Value) -> Result<(), TestFailure> {
+    store
+        .create_dir_all(path.parent().expect("snapshot has a parent"))
         .map_err(infrastructure)?;
-    std::fs::write(
-        path,
-        &serde_json::to_vec_pretty(value).map_err(infrastructure)?,
-    )
-    .map_err(infrastructure)
+    store
+        .write(
+            path,
+            &serde_json::to_vec_pretty(value).map_err(infrastructure)?,
+        )
+        .map_err(infrastructure)
 }
 
 fn infrastructure(error: impl std::fmt::Display) -> TestFailure {
@@ -144,7 +154,14 @@ mod tests {
     fn baselines_change_only_with_explicit_update_and_failures_retain_actual_and_diff() {
         let project = tempfile::tempdir().unwrap();
         let make = |run: &str, update| {
-            SnapshotStore::new(project.path(), &project.path().join(run), "case", update).unwrap()
+            SnapshotStore::new(
+                project.path(),
+                &project.path().join(run),
+                "case",
+                update,
+                Arc::new(super::super::FileEvidenceStore),
+            )
+            .unwrap()
         };
         let expected = json!({"health": 10, "position": [1.0, 2.0]});
         let mut artifacts = Vec::new();
@@ -205,6 +222,7 @@ mod tests {
             &project.path().join("artifacts"),
             "case",
             true,
+            Arc::new(super::super::FileEvidenceStore),
         )
         .unwrap();
         for name in ["", "../escape", "/absolute"] {
@@ -232,6 +250,7 @@ mod tests {
             &project.path().join("artifacts"),
             "case",
             true,
+            Arc::new(super::super::FileEvidenceStore),
         )
         .unwrap();
         let failure = store

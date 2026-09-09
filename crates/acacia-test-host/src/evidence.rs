@@ -1,12 +1,17 @@
-use std::path::{Component, PathBuf};
+use std::{
+    path::{Component, PathBuf},
+    sync::Arc,
+};
 
 use acacia_test::TestLog;
 
 mod logs;
 mod snapshots;
+mod store;
 use acacia_test::{FailureKind, Observation, TestCommand, TestFailure};
 use logs::CapturedLogs;
 pub use logs::{capture_logs, observes_logs, prepare_frame};
+pub use store::{EvidenceStore, FileEvidenceStore};
 
 pub struct Evidence {
     pub root: PathBuf,
@@ -18,6 +23,7 @@ pub struct Evidence {
     emitted_logs: usize,
     snapshots: snapshots::SnapshotStore,
     failures: Vec<TestFailure>,
+    store: Arc<dyn EvidenceStore>,
 }
 
 impl Evidence {
@@ -27,10 +33,24 @@ impl Evidence {
         id: &str,
         update: bool,
     ) -> Result<Self, String> {
-        std::fs::create_dir_all(&root)
+        Self::with_store(root, project, id, update, Arc::new(FileEvidenceStore))
+    }
+
+    pub fn with_store(
+        root: PathBuf,
+        project: &std::path::Path,
+        id: &str,
+        update: bool,
+        store: Arc<dyn EvidenceStore>,
+    ) -> Result<Self, String> {
+        store
+            .create_dir_all(&root)
             .map_err(|error| format!("create test artifact directory: {error}"))?;
-        let root = std::fs::canonicalize(root).map_err(|error| error.to_string())?;
-        let snapshots = snapshots::SnapshotStore::new(project, &root, id, update)?;
+        let root = store
+            .canonicalize(&root)
+            .map_err(|error| error.to_string())?;
+        let snapshots =
+            snapshots::SnapshotStore::new(project, &root, id, update, Arc::clone(&store))?;
         Ok(Self {
             root,
             observations: Vec::new(),
@@ -41,6 +61,7 @@ impl Evidence {
             emitted_logs: 0,
             snapshots,
             failures: Vec::new(),
+            store,
         })
     }
 
@@ -99,15 +120,19 @@ impl Evidence {
             TestCommand::ExpectLog { message, count } => self.expected_logs.push((message, count)),
             TestCommand::AttachText { name, text } => {
                 let path = self.artifact_path(&name)?;
-                std::fs::write(&path, text.as_bytes())
+                self.store
+                    .write(&path, text.as_bytes())
                     .map_err(|error| host_error(format!("write test artifact: {error}")))?;
                 self.artifacts.push(path.to_string_lossy().into_owned());
             }
             TestCommand::AttachFile { name, path } => {
                 let destination = self.artifact_path(&name)?;
-                let bytes = std::fs::read(std::path::Path::new(&path))
+                let bytes = self
+                    .store
+                    .read(std::path::Path::new(&path))
                     .map_err(|error| format!("read test artifact: {error}"))?;
-                std::fs::write(&destination, &bytes)
+                self.store
+                    .write(&destination, &bytes)
                     .map_err(|error| host_error(format!("copy test artifact: {error}")))?;
                 self.artifacts
                     .push(destination.to_string_lossy().into_owned());
@@ -134,20 +159,24 @@ impl Evidence {
         }
         let path = self.root.join(path);
         let mut existing = path.as_path();
-        while !existing.exists() && !existing.is_symlink() {
+        while !self.store.exists(existing) && !self.store.is_symlink(existing) {
             existing = existing.parent().ok_or("artifact has no existing parent")?;
         }
-        if !std::fs::canonicalize(existing)
+        if !self
+            .store
+            .canonicalize(existing)
             .map_err(|error| error.to_string())?
             .starts_with(&self.root)
-            || path.is_symlink()
+            || self.store.is_symlink(&path)
         {
             return Err("artifact must remain inside its run directory".to_owned());
         }
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|error| host_error(error.to_string()))?;
+            self.store
+                .create_dir_all(parent)
+                .map_err(|error| host_error(error.to_string()))?;
         }
-        if path.exists() {
+        if self.store.exists(&path) {
             return Err(host_error(format!("test artifact already exists: {name}")));
         }
         Ok(path)
@@ -192,7 +221,8 @@ impl Evidence {
         match serde_json::to_vec_pretty(&self.logs)
             .map_err(|error| error.to_string())
             .and_then(|bytes| {
-                std::fs::write(&self.root.join("logs.json"), &bytes)
+                self.store
+                    .write(&self.root.join("logs.json"), &bytes)
                     .map_err(|error| error.to_string())
             }) {
             Ok(()) => self
