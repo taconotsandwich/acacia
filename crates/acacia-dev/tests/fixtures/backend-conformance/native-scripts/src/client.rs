@@ -108,9 +108,11 @@ impl ClientProbe {
             self.started.elapsed() < Duration::from_secs(15),
             "native client timed out"
         );
-        if !self.sent && session.authoritative_client_id().is_some() {
+        if !self.sent
+            && session.authoritative_client_id().is_some()
+            && session.connections().contains(&self.connection)
+        {
             assert_eq!(session.status().role, SessionRole::Client);
-            assert!(session.connections().contains(&self.connection));
             self.pings
                 .send(
                     self.connection,
