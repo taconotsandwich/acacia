@@ -104,7 +104,7 @@ pub(super) fn entity_world_id(world: &acacia_ecs::World, entity: Entity) -> Worl
 /// mid-dispatch.
 pub(super) fn defer_body_write<F>(entity: Entity, apply: F) -> StatusCode
 where
-    F: FnOnce(&mut PhysicsWorld2D, Entity) + 'static,
+    F: FnOnce(&mut PhysicsWorld2D, Entity) + Send + Sync + 'static,
 {
     acacia_scripting_core::script_commands::push_world_command(move |world| {
         if !world.is_alive(entity) {

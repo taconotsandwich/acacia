@@ -66,7 +66,7 @@ pub(super) fn read_sprite_renderer(entity: FfiEntity) -> Result<SpriteRenderer, 
 pub(super) fn update_sprite_renderer(
     entity: FfiEntity,
     record: impl FnOnce(Entity),
-    update: impl FnOnce(&mut SpriteRenderer) + 'static,
+    update: impl FnOnce(&mut SpriteRenderer) + Send + Sync + 'static,
 ) -> StatusCode {
     if let Err(status) = read_sprite_renderer(entity) {
         return status;

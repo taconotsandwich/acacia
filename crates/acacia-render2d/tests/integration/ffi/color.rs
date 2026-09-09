@@ -111,7 +111,7 @@ fn invalid_color_and_missing_renderer_never_enqueue_a_write() {
         unsafe { acacia_render2d_sprite_renderer_get_color(entity, std::ptr::null_mut()) },
         StatusCode::InvalidArgument
     );
-    assert!(().is_empty());
+    assert!(take_commands().is_empty());
     clear_world_ptr();
     reset_dispatch_state();
 }

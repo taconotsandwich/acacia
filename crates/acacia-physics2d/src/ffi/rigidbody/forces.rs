@@ -35,7 +35,7 @@ fn push_force_entry<F: FnOnce(&mut ForceBuffer2D)>(entity: Entity, push: F) -> S
 /// looked up when the command runs, so a world without a `ForceBuffer2D`
 /// silently drops the entry -- the same outcome the immediate path reports as
 /// `InternalError`, minus a diagnostic no script can observe mid-dispatch.
-fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + 'static>(
+fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(
     entity: Entity,
     push: F,
 ) -> StatusCode {
