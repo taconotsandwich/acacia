@@ -3,7 +3,7 @@ use acacia_editor_play::{PlayError, PlayInputState};
 use super::session::PlaySession;
 
 #[cfg(feature = "editor-package-acacia-input")]
-use acacia_input::{ControlId, InputResource};
+use acacia_input::{injection::controls, ControlId, InputResource};
 
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) use acacia_input::injection::PendingInput;
@@ -103,6 +103,9 @@ pub(super) fn queue_keyboard_held(
     session: &mut PlaySession,
     keys: &[String],
 ) -> Result<(), PlayError> {
+    for key in keys {
+        controls::validate_key(key).map_err(PlayError::backend)?;
+    }
     ensure_input_resource(
         session,
         "this play session has no input state (only scripted sessions accept input)",
@@ -148,6 +151,12 @@ pub(super) fn queue_pointer_held(
     y: f32,
     buttons: &[String],
 ) -> Result<(), PlayError> {
+    controls::validate_pointer(
+        &session.pending_input,
+        session.app.world.get_resource::<InputResource>().as_deref(),
+        [x, y],
+    )
+    .map_err(PlayError::backend)?;
     for button in buttons {
         canonical_mouse_button_name(button)?;
     }
@@ -196,12 +205,7 @@ fn sorted_control_names<'a>(
 
 #[cfg(feature = "editor-package-acacia-input")]
 fn canonical_mouse_button_name(button: &str) -> Result<(), PlayError> {
-    match button {
-        "LeftButton" | "RightButton" | "MiddleButton" | "Button4" | "Button5" => Ok(()),
-        other => Err(PlayError::backend(format!(
-            "unknown mouse button '{other}'; expected LeftButton, RightButton, MiddleButton, Button4, or Button5"
-        ))),
-    }
+    controls::validate_mouse_button(button).map_err(PlayError::backend)
 }
 
 #[cfg(all(test, feature = "editor-package-acacia-input"))]

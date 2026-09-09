@@ -22,6 +22,10 @@ pub struct PendingInput {
 }
 
 impl PendingInput {
+    pub fn pointer_position(&self) -> Option<[f32; 2]> {
+        self.pointer_position
+    }
+
     pub fn queue_keyboard_held(&mut self, keys: &[String]) {
         let desired = keys.iter().cloned().collect::<BTreeSet<_>>();
         let newly_pressed: Vec<String> = desired.difference(&self.keyboard_held).cloned().collect();
