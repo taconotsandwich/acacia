@@ -117,6 +117,8 @@ public sealed class TestExecution
     private Task EnsureTeardown()
     {
         if (_teardownTask is not null) return _teardownTask;
+        try { _context.Input.Finish(_canceled || _failures.Count > 0); }
+        catch (Exception error) { Record("script", error); }
         _context.BeginTeardown();
         _continuations.Cancel();
         using (ScriptBridge.BeginContinuationScope(default))
@@ -132,6 +134,8 @@ public sealed class TestExecution
         }
         finally
         {
+            try { _context.Input.Finish(false); }
+            catch (Exception error) { Record("teardown", error); }
             _context.StopEventCapture();
         }
     }

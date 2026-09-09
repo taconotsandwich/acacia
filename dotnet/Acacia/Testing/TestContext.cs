@@ -17,7 +17,8 @@ public sealed class TestContext
     public TestContext(
         Func<string, Node> resolveFixtureNode,
         Func<(ulong Frame, ulong FixedTick)> clock,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<(float FrameDelta, float FixedDelta)>? runtimeClock = null)
     {
         ArgumentNullException.ThrowIfNull(resolveFixtureNode);
         ArgumentNullException.ThrowIfNull(clock);
@@ -25,7 +26,7 @@ public sealed class TestContext
         _cancellationToken = cancellationToken;
         Fixture = new TestFixture(resolveFixtureNode, () => CancellationToken, RequireOwningThread);
         Wait = new TestWait(() => CancellationToken, RequireOwningThread);
-        Input = new TestInput(Enqueue);
+        Input = new TestInput(Enqueue, () => Frame, runtimeClock ?? ScriptBridge.ReadRuntimeClock, Wait, RequireOwningThread);
         Logs = new TestLogs(Enqueue);
         Artifacts = new TestArtifacts(Enqueue);
     }
@@ -55,6 +56,7 @@ public sealed class TestContext
 
     internal void CaptureEvents()
     {
+        Input.CaptureClock();
         foreach (ITestEventProbe probe in _eventProbes)
             probe.Capture();
     }
