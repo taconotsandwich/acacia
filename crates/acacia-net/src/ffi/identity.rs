@@ -1,0 +1,180 @@
+use acacia_scripting_core::{
+    error_buffer::set_last_error,
+    ffi::access::{read_world, write_world},
+    FfiEntity, StatusCode,
+};
+
+use crate::core::net::ConnectionId;
+use crate::replication::{network_identity, set_network_owner, NetworkIdentityError};
+
+use super::common::{status_invalid, status_ok, write_out};
+use super::net_status;
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct FfiNetworkIdentity {
+    pub network_id: u64,
+    pub owner: u64,
+}
+
+/// Read the current world identity. A zero network id means the live entity is not replicated.
+///
+/// # Safety
+/// `out_identity` must be aligned and writable for one record. It is out-only and is not retained.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_entity_identity(
+    entity: FfiEntity,
+    out_identity: *mut FfiNetworkIdentity,
+) -> u32 {
+    if out_identity.is_null() {
+        return status_invalid("out_identity is null");
+    }
+    let result = read_world(|world| {
+        let entity = entity.into();
+        if !world.is_alive(entity) {
+            set_last_error("entity is not alive");
+            return Err(StatusCode::EntityDead as u32);
+        }
+        Ok(
+            network_identity(world, entity).map_or(FfiNetworkIdentity::default(), |identity| {
+                FfiNetworkIdentity {
+                    network_id: identity.network_id.get(),
+                    owner: identity.owner.map_or(0, |owner| owner.0),
+                }
+            }),
+        )
+    })
+    .unwrap_or_else(|| {
+        set_last_error("world is unavailable");
+        Err(net_status::WorldUnavailable)
+    });
+    match result {
+        Ok(identity) => {
+            // SAFETY: The caller provides an aligned, writable record; null was rejected above.
+            unsafe {
+                write_out(out_identity, identity);
+            }
+            status_ok()
+        }
+        Err(code) => code,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_net_entity_set_owner(entity: FfiEntity, owner: u64) -> u32 {
+    write_world(|world| {
+        let owner = (owner != 0).then_some(ConnectionId(owner));
+        match set_network_owner(world, entity.into(), owner) {
+            Ok(()) => status_ok(),
+            Err(error) => {
+                set_last_error(&error.to_string());
+                match error {
+                    NetworkIdentityError::EntityDead => StatusCode::EntityDead as u32,
+                    NetworkIdentityError::NotAuthority => net_status::Conflict,
+                    NetworkIdentityError::NotReplicated => StatusCode::ComponentNotFound as u32,
+                    NetworkIdentityError::OwnerNotConnected => net_status::NotConnected,
+                }
+            }
+        }
+    })
+    .unwrap_or_else(|| {
+        set_last_error("world is unavailable");
+        net_status::WorldUnavailable
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::replication::{
+        InboundEntityDomain, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry,
+        NetworkEntityRegistryDomain, ReplicationBridgeRole, ReplicationBridgeSession,
+    };
+    use acacia_ecs::World;
+    use acacia_scripting_core::ffi::{
+        access::ffi_entity,
+        world_ptr::{clear_world_ptr, set_world_ptr},
+    };
+
+    struct WorldBinding;
+    impl Drop for WorldBinding {
+        fn drop(&mut self) {
+            clear_world_ptr();
+        }
+    }
+
+    #[test]
+    fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
+        let mut world = World::new();
+        let entity = world.spawn();
+        let reserved = world.spawn();
+        let id = NetworkEntityId::new(u64::MAX).unwrap();
+        let peer = ConnectionId(1 << 63);
+        let mut mappings = NetworkEntityMappings::new();
+        mappings
+            .insert(peer, id, entity, InboundEntityDomain::EcsIr)
+            .unwrap();
+        mappings
+            .reserve(
+                peer,
+                NetworkEntityId::new(u64::MAX - 1).unwrap(),
+                reserved,
+                InboundEntityDomain::EcsIr,
+            )
+            .unwrap();
+        world.insert_resource(mappings);
+        assert!(set_world_ptr(&mut world));
+        let _binding = WorldBinding;
+        let mut snapshot = FfiNetworkIdentity::default();
+        assert_eq!(
+            unsafe { acacia_net_entity_identity(ffi_entity(entity), &mut snapshot) },
+            0
+        );
+        assert_eq!(snapshot.network_id, u64::MAX);
+        assert_eq!(snapshot.owner, 0);
+        assert_eq!(
+            unsafe { acacia_net_entity_identity(ffi_entity(reserved), &mut snapshot) },
+            0
+        );
+        assert_eq!(snapshot.network_id, 0);
+        assert_eq!(
+            acacia_net_entity_set_owner(ffi_entity(entity), peer.0),
+            net_status::Conflict
+        );
+
+        let bridge = ReplicationBridgeSession::new();
+        bridge.transition(ReplicationBridgeRole::Server, 1).unwrap();
+        bridge.connect_peer(peer).unwrap();
+        world.insert_resource(bridge);
+        let mut registry = NetworkEntityRegistry::new();
+        registry
+            .reconcile_domain(NetworkEntityRegistryDomain::EcsIr, [entity])
+            .unwrap();
+        world.insert_resource(registry);
+        assert_eq!(
+            acacia_net_entity_set_owner(ffi_entity(entity), 99),
+            net_status::NotConnected
+        );
+        assert_eq!(acacia_net_entity_set_owner(ffi_entity(entity), peer.0), 0);
+        assert_eq!(
+            unsafe { acacia_net_entity_identity(ffi_entity(entity), &mut snapshot) },
+            0
+        );
+        assert_eq!(snapshot.owner, peer.0);
+        assert_eq!(acacia_net_entity_set_owner(ffi_entity(entity), 0), 0);
+        assert_eq!(
+            unsafe { acacia_net_entity_identity(ffi_entity(entity), &mut snapshot) },
+            0
+        );
+        assert_eq!(snapshot.owner, 0);
+        world.despawn(entity);
+        assert_eq!(
+            unsafe { acacia_net_entity_identity(ffi_entity(entity), &mut snapshot) },
+            StatusCode::EntityDead as u32
+        );
+        assert_eq!(
+            unsafe { acacia_net_entity_identity(ffi_entity(reserved), std::ptr::null_mut()) },
+            StatusCode::InvalidArgument as u32
+        );
+    }
+}

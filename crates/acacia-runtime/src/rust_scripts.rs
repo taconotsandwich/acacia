@@ -369,6 +369,13 @@ mod wiring {
         // it for delta/elapsed via `cx.resource::<TimeResource>()`).
         resources.register::<TimeResource>();
         resources.register::<acacia_ecs::FixedTimestep>();
+        #[cfg(feature = "acacia-networking")]
+        {
+            resources.register::<acacia_net::NetworkSession>();
+            resources.register::<acacia_net::replication::NetworkEntityRegistry>();
+            resources.register::<acacia_net::replication::NetworkEntityMappings>();
+            resources.register::<acacia_net::replication::EcsIrReplicationStatus>();
+        }
         resources.register::<acacia_app::AppExit>();
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_gpu::GraphicsRuntimeInfo>();

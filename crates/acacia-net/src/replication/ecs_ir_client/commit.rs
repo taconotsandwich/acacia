@@ -39,6 +39,19 @@ pub(super) fn preflight_commit_batch(
         .get_resource::<NetworkEntityMappings>()
         .ok_or(EcsIrClientApplyError::MissingMappings)?;
     let mut removed_physical_count = 0usize;
+    for owner in &plan.owners {
+        super::owner::preflight_owner(world, owner)?;
+        if let EntityTarget::Existing(entity) = owner.target {
+            if mappings.resolve_inbound(peer, owner.network_id)? != Some(entity)
+                || mappings.inbound_state(peer, owner.network_id, InboundEntityDomain::EcsIr)?
+                    != Some(InboundEntityLeaseState::Active)
+            {
+                return Err(EcsIrClientApplyError::CommitInvariant(
+                    "ownership mapping changed after preparation",
+                ));
+            }
+        }
+    }
     for despawn in &plan.despawns {
         if mappings.resolve_inbound(peer, despawn.network_id)? != Some(despawn.entity)
             || mappings.inbound_state(peer, despawn.network_id, InboundEntityDomain::EcsIr)?
@@ -286,10 +299,14 @@ pub(super) fn preflight_commit_batch(
 }
 
 pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPlan) {
+    if !plan.owners.is_empty() {
+        super::owner::register_components(world);
+    }
     let BatchPlan {
         spawns,
         despawns,
         entities,
+        owners,
         has_retirements,
         reference_mapping_updates: _,
         reference_mapping_count: _,
@@ -329,6 +346,9 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
             }
         } else if let Some(cleanup) = despawn.cleanup.take() {
             commit_entity_plan(world, cleanup, &no_spawned_entities);
+        }
+        if !despawn.physical_removed {
+            super::owner::restore_owner(world, peer, despawn.entity);
         }
         let release = world
             .resource_mut::<NetworkEntityMappings>()
@@ -379,6 +399,13 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
         spawned_entities.insert(spawn.network_id, entity);
     }
 
+    for owner in owners {
+        let entity = match owner.target {
+            EntityTarget::Existing(entity) => entity,
+            EntityTarget::Spawn { network_id, .. } => spawned_entities[&network_id],
+        };
+        super::owner::commit_owner(world, peer, entity, owner);
+    }
     for entity_plan in entities {
         commit_entity_plan(world, entity_plan, &spawned_entities);
     }

@@ -70,6 +70,7 @@ fn stale_cursor_cannot_rotate_new_dependencies_behind_known_updates() {
     )
     .unwrap();
     let baseline = PeerBaseline {
+        owners: BTreeMap::new(),
         script_fingerprints: BTreeMap::from([(
             known_update,
             ScriptSnapshotFingerprint {
@@ -354,6 +355,7 @@ pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKe
         .map(|script_type_id| EcsIrScriptKey::new(entity, script_type_id as u64).unwrap())
         .collect::<Vec<_>>();
     let baseline = PeerBaseline {
+        owners: BTreeMap::new(),
         initialized: true,
         fully_emitted_membership_revision: None,
         fully_emitted_interest_source: None,
@@ -381,6 +383,7 @@ pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKe
 
 fn empty_current_scripts() -> CurrentScripts {
     CurrentScripts {
+        owners: BTreeMap::new(),
         scripts: BTreeMap::new(),
         dependencies: BTreeMap::new(),
         local_keys: HashMap::new(),

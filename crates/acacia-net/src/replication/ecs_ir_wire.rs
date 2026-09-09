@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::num::NonZeroU64;
 
+use super::ecs_ir_ownership::EcsIrEntityOwner;
 use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 use crate::replication::entity::NetworkEntityId;
 use crate::replication::schema::{ScriptSchemaAccept, ScriptSchemaOffer};
@@ -9,7 +10,7 @@ use crate::replication::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
 pub const MAX_SCRIPT_SNAPSHOTS_PER_BATCH: usize = 16_384;
 
 const MAGIC: [u8; 4] = *b"ACIR";
-const ECS_IR_WIRE_V1: u8 = 1;
+const ECS_IR_WIRE_VERSION: u8 = 2;
 const HEADER_BYTES: usize = 8;
 const KIND_SCHEMA_OFFER: u8 = 1;
 const KIND_SCHEMA_ACCEPT: u8 = 2;
@@ -46,6 +47,7 @@ pub struct EcsIrSnapshotBatch {
     despawns: Vec<NetworkEntityId>,
     removed_scripts: Vec<EcsIrScriptKey>,
     scripts: Vec<Vec<u8>>,
+    owners: Vec<EcsIrEntityOwner>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -110,7 +112,31 @@ impl EcsIrSnapshotBatch {
             despawns,
             removed_scripts,
             scripts,
+            owners: Vec::new(),
         })
+    }
+
+    pub fn with_owners(mut self, owners: Vec<EcsIrEntityOwner>) -> Result<Self, EcsIrWireError> {
+        if owners.len() > MAX_STRUCTURAL_ENTITIES_PER_MESSAGE {
+            return Err(EcsIrWireError::StructuralLimit);
+        }
+        for (index, owner) in owners.iter().enumerate() {
+            if index > 0 && owners[index - 1].entity() >= owner.entity() {
+                return Err(EcsIrWireError::UnsortedStructuralIdentity {
+                    kind: "owner",
+                    index,
+                });
+            }
+            if self.despawns.binary_search(&owner.entity()).is_ok() {
+                return Err(EcsIrWireError::OwnerForDespawn);
+            }
+        }
+        self.owners = owners;
+        Ok(self)
+    }
+
+    pub fn owners(&self) -> &[EcsIrEntityOwner] {
+        &self.owners
     }
 
     pub const fn sequence(&self) -> NonZeroU64 {
@@ -140,7 +166,7 @@ pub enum EcsIrWireError {
     PayloadLimit,
     #[error("ECS IR payload has an invalid header")]
     InvalidHeader,
-    #[error("ECS IR payload uses unsupported version {0}; expected v1")]
+    #[error("ECS IR payload uses unsupported version {0}")]
     UnsupportedVersion(u8),
     #[error("ECS IR payload uses unknown message kind {0}")]
     UnknownKind(u8),
@@ -162,6 +188,10 @@ pub enum EcsIrWireError {
     ConflictingStructuralIdentity,
     #[error("ECS IR script type identity must be nonzero")]
     ZeroScriptTypeIdentity,
+    #[error("ECS IR owner identity must be nonzero; use None for server ownership")]
+    ZeroOwnerIdentity,
+    #[error("ECS IR ownership update targets a despawned entity")]
+    OwnerForDespawn,
     #[error("ECS IR script removals are not strictly sorted at index {index}")]
     UnsortedScriptRemoval { index: usize },
     #[error("ECS IR script removal conflicts with an entity structural change")]
@@ -175,7 +205,7 @@ pub enum EcsIrWireError {
 pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWireError> {
     let mut output = Vec::with_capacity(HEADER_BYTES + 64);
     output.extend_from_slice(&MAGIC);
-    output.push(ECS_IR_WIRE_V1);
+    output.push(ECS_IR_WIRE_VERSION);
     output.push(match message {
         EcsIrMessage::SchemaOffer(_) => KIND_SCHEMA_OFFER,
         EcsIrMessage::SchemaAccept(_) => KIND_SCHEMA_ACCEPT,
@@ -204,7 +234,7 @@ pub fn decode_ecs_ir_message(bytes: &[u8]) -> Result<EcsIrMessage, EcsIrWireErro
     if header[..4] != MAGIC || header[6..8] != [0, 0] {
         return Err(EcsIrWireError::InvalidHeader);
     }
-    if header[4] != ECS_IR_WIRE_V1 {
+    if header[4] != ECS_IR_WIRE_VERSION {
         return Err(EcsIrWireError::UnsupportedVersion(header[4]));
     }
     let body = &bytes[HEADER_BYTES..];
@@ -271,6 +301,11 @@ fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) -> Result<(
         write_count(output, script.len())?;
         checked_extend(output, script)?;
     }
+    write_count(output, batch.owners.len())?;
+    for owner in &batch.owners {
+        output.extend_from_slice(&owner.entity().get().to_le_bytes());
+        output.extend_from_slice(&owner.owner().map_or(0, |owner| owner.0).to_le_bytes());
+    }
     Ok(())
 }
 
@@ -314,8 +349,24 @@ fn decode_snapshot(bytes: &[u8]) -> Result<EcsIrSnapshotBatch, EcsIrWireError> {
         }
         scripts.push(cursor.read_bytes(length)?.to_vec());
     }
+    let owner_count = cursor.read_count(
+        MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+        EcsIrWireError::StructuralLimit,
+    )?;
+    if cursor.remaining() < owner_count * 16 {
+        return Err(EcsIrWireError::Truncated);
+    }
+    let mut owners = Vec::with_capacity(owner_count);
+    for _ in 0..owner_count {
+        let entity =
+            NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
+        let raw = cursor.read_u64()?;
+        let owner = (raw != 0).then_some(crate::core::net::ConnectionId(raw));
+        owners.push(EcsIrEntityOwner::new(entity, owner)?);
+    }
     cursor.finish()?;
-    EcsIrSnapshotBatch::new(sequence, spawns, despawns, removed_scripts, scripts)
+    EcsIrSnapshotBatch::new(sequence, spawns, despawns, removed_scripts, scripts)?
+        .with_owners(owners)
 }
 
 fn validate_structural_ids(

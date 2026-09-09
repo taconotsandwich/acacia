@@ -8,12 +8,14 @@ use super::super::ecs_ir_wire::{
 };
 use super::super::entity::NetworkEntityId;
 use super::super::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
+use super::super::EcsIrEntityOwner;
 use super::baseline::{PeerBaseline, ScriptSnapshotFingerprint};
 use super::errors::EcsIrServerError;
 use super::report::PeerEmission;
 
 pub(super) enum Change {
-    Spawn(NetworkEntityId),
+    Spawn(EcsIrEntityOwner),
+    Owner(EcsIrEntityOwner),
     Despawn(NetworkEntityId),
     Remove(EcsIrScriptKey),
     Script(EcsIrScriptKey, ScriptSnapshotFingerprint, Vec<u8>),
@@ -54,10 +56,12 @@ pub(super) fn flush_chunk(
         mut removals,
         script_fingerprints,
         scripts,
+        mut owners,
         scan_cursor_after,
         encoded_bytes: _,
     } = std::mem::replace(pending, PendingChunk::new());
     removals.sort_unstable();
+    owners.sort_unstable_by_key(|owner| owner.entity());
     let mut script_entries = script_fingerprints
         .into_iter()
         .zip(scripts)
@@ -74,7 +78,8 @@ pub(super) fn flush_chunk(
         .iter()
         .map(|(key, _)| *key)
         .collect::<Vec<_>>();
-    let batch = EcsIrSnapshotBatch::new(sequence, spawns, despawns, removals, scripts)?;
+    let batch = EcsIrSnapshotBatch::new(sequence, spawns, despawns, removals, scripts)?
+        .with_owners(owners)?;
     baseline.preflight_retained(&batch, &script_keys)?;
     let message = EcsIrMessage::Snapshot(batch);
     let payload = encode_ecs_ir_message(&message)?;
@@ -108,6 +113,7 @@ pub(super) struct PendingChunk {
     pub(super) removals: Vec<EcsIrScriptKey>,
     pub(super) script_fingerprints: Vec<(EcsIrScriptKey, ScriptSnapshotFingerprint)>,
     pub(super) scripts: Vec<Vec<u8>>,
+    pub(super) owners: Vec<EcsIrEntityOwner>,
     pub(super) scan_cursor_after: Option<EcsIrScriptKey>,
     pub(super) encoded_bytes: usize,
 }
@@ -120,8 +126,9 @@ impl PendingChunk {
             removals: Vec::new(),
             script_fingerprints: Vec::new(),
             scripts: Vec::new(),
+            owners: Vec::new(),
             scan_cursor_after: None,
-            encoded_bytes: 32,
+            encoded_bytes: 36,
         }
     }
 
@@ -130,13 +137,28 @@ impl PendingChunk {
             && self.despawns.is_empty()
             && self.removals.is_empty()
             && self.scripts.is_empty()
+            && self.owners.is_empty()
     }
 
     pub(super) fn can_push(&self, change: &Change) -> bool {
         let structural = self.spawns.len() + self.despawns.len();
         let scripts = self.removals.len() + self.scripts.len();
         let additional = match change {
-            Change::Spawn(_) | Change::Despawn(_) => {
+            Change::Spawn(_) => {
+                if structural >= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
+                    || self.owners.len() >= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
+                {
+                    return false;
+                }
+                24
+            }
+            Change::Owner(_) => {
+                if self.owners.len() >= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE {
+                    return false;
+                }
+                16
+            }
+            Change::Despawn(_) => {
                 if structural >= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE {
                     return false;
                 }
@@ -166,8 +188,13 @@ impl PendingChunk {
     pub(super) fn push(&mut self, change: Change) {
         match change {
             Change::Spawn(entity) => {
-                self.spawns.push(entity);
-                self.encoded_bytes += 8;
+                self.spawns.push(entity.entity());
+                self.owners.push(entity);
+                self.encoded_bytes += 24;
+            }
+            Change::Owner(owner) => {
+                self.owners.push(owner);
+                self.encoded_bytes += 16;
             }
             Change::Despawn(entity) => {
                 self.despawns.push(entity);

@@ -326,8 +326,8 @@ public sealed partial class NetworkingIntegrationTests {
             Assert.Contains(firstAuthoritative, server.Connections);
             Assert.Contains(secondAuthoritative, server.Connections);
 
-            var owned = new NetworkIdentity { Owner = secondAuthoritative };
-            var ownedByFirstClient = new NetworkIdentity { Owner = firstAuthoritative };
+            var owned = new NetworkIdentity(1, secondAuthoritative);
+            var ownedByFirstClient = new NetworkIdentity(2, firstAuthoritative);
             Assert.True(owned.IsOwner);
             Assert.False(ownedByFirstClient.IsOwner);
         }

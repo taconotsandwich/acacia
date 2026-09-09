@@ -29,12 +29,16 @@ pub mod bridge;
 #[cfg(feature = "script-replication")]
 pub mod ecs_ir_client;
 #[cfg(feature = "script-replication")]
+pub mod ecs_ir_ownership;
+#[cfg(feature = "script-replication")]
 pub mod ecs_ir_runtime;
 #[cfg(feature = "script-replication")]
 pub mod ecs_ir_server;
 #[cfg(feature = "script-replication")]
 pub mod ecs_ir_wire;
 pub mod entity;
+#[cfg(feature = "script-replication")]
+pub mod identity;
 pub mod plugin;
 pub mod registry;
 #[cfg(feature = "script-replication")]
@@ -60,6 +64,8 @@ pub use bridge::{
 #[cfg(feature = "script-replication")]
 pub use ecs_ir_client::{EcsIrClientApplyError, EcsIrClientReplication};
 #[cfg(feature = "script-replication")]
+pub use ecs_ir_ownership::EcsIrEntityOwner;
+#[cfg(feature = "script-replication")]
 pub use ecs_ir_runtime::{
     EcsIrReplicationPlugin, EcsIrReplicationStatus, ECS_IR_APPLY_SET, ECS_IR_EMIT_SET,
     MAX_ECS_IR_RUNTIME_ERROR_BYTES,
@@ -79,6 +85,10 @@ pub use entity::{
     NetworkEntityError, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry,
     NetworkEntityRegistryDomain, MAX_ACTIVE_NETWORK_ENTITIES, MAX_NETWORK_ENTITY_MAPPINGS,
     MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, MAX_NETWORK_ENTITY_PEERS,
+};
+#[cfg(feature = "script-replication")]
+pub use identity::{
+    network_identity, set_network_owner, NetworkIdentity, NetworkIdentityError, NetworkScriptExt,
 };
 pub use plugin::{Replicated, ReplicationPlugin, ReplicationRole};
 pub use registry::{ReplicatedTypeRecord, ReplicationRegistry};

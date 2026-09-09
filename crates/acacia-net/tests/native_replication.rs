@@ -39,6 +39,9 @@ use acacia_scripting_core::{
 const PEER: ConnectionId = ConnectionId(7);
 const MANAGED: ScriptTypeId = ScriptTypeId(0xa100_0000_0000_0001);
 
+#[path = "native_replication/ownership.rs"]
+mod ownership;
+
 thread_local! {
     static DESTROYED: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
 }
@@ -80,6 +83,7 @@ struct Fixture {
 impl Fixture {
     fn new(mixed: bool) -> Self {
         let mut world = World::new();
+        world.register_component::<acacia_net::authority::NetworkOwner>("NetworkOwner");
         PendingScriptFields::register(&mut world);
         ScriptReferenceTable::register(&mut world);
         world.insert_resource(ManagedScriptStore::new());

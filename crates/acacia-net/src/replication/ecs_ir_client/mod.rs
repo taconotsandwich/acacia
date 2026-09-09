@@ -2,6 +2,7 @@ mod commit;
 mod entity;
 mod error;
 mod native;
+mod owner;
 mod plan;
 mod prepare;
 mod publication;

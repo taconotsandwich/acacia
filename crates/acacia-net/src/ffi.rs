@@ -53,6 +53,7 @@ mod authority;
 mod common;
 mod ecs_ir;
 mod events;
+mod identity;
 mod messaging;
 #[cfg(feature = "quic")]
 mod quic;
@@ -75,6 +76,7 @@ pub use ecs_ir::{
     acacia_net_ecs_ir_push_inbound, acacia_net_ecs_ir_set_session,
 };
 pub use events::acacia_net_drain_events;
+pub use identity::{acacia_net_entity_identity, acacia_net_entity_set_owner, FfiNetworkIdentity};
 pub use messaging::{
     acacia_net_broadcast_bytes, acacia_net_inbox_drain, acacia_net_inbox_len,
     acacia_net_inbox_next_payload_len, acacia_net_register_recv, acacia_net_register_send,

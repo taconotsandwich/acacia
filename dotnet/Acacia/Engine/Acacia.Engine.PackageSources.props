@@ -402,6 +402,7 @@
     <Compile Include="NativeMethodsNet.cs" />
     <Compile Include="NativeMethodsServer.cs" />
     <Compile Include="Networking/AcaciaNet.SessionAndIdentity.cs" />
+    <Compile Include="Networking/NetworkIdentity.cs" />
     <Compile Include="Networking/AcaciaNet.cs" />
     <Compile Include="Networking/AcaciaNetPostcard.cs" />
     <Compile Include="Networking/ManagedNetWire.cs" />

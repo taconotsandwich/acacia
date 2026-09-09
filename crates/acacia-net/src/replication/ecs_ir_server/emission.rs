@@ -118,6 +118,7 @@ pub(super) fn emit_peer(
     );
 
     let mut pending = PendingChunk::new();
+    let spawned = spawns.iter().copied().collect::<BTreeSet<_>>();
     for entity in despawns {
         push_change(
             Change::Despawn(entity),
@@ -140,7 +141,30 @@ pub(super) fn emit_peer(
     }
     for entity in spawns {
         push_change(
-            Change::Spawn(entity),
+            Change::Spawn(super::super::EcsIrEntityOwner::new(
+                entity,
+                current.owners[&entity],
+            )?),
+            peer,
+            baseline,
+            &mut pending,
+            bridge,
+            report,
+        )?;
+    }
+
+    let visible = desired.map_or(&baseline.known_entities, |desired| &desired.entities);
+    let owner_updates = visible
+        .iter()
+        .filter(|id| !spawned.contains(id))
+        .filter_map(|id| {
+            let owner = current.owners.get(id)?;
+            (baseline.owners.get(id) != Some(owner)).then_some((*id, *owner))
+        })
+        .collect::<Vec<_>>();
+    for (entity, owner) in owner_updates {
+        push_change(
+            Change::Owner(super::super::EcsIrEntityOwner::new(entity, owner)?),
             peer,
             baseline,
             &mut pending,

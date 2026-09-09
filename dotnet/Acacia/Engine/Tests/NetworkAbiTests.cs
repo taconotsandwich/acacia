@@ -9,6 +9,8 @@ public sealed class NetworkAbiTests
 {
     private static readonly string[] WorldBackedImports =
     [
+        "acacia_net_entity_identity",
+        "acacia_net_entity_set_owner",
         "acacia_net_session_status",
         "acacia_net_session_stats",
         "acacia_net_ecs_ir_message_type_id",
@@ -24,6 +26,23 @@ public sealed class NetworkAbiTests
         "acacia_net_get_last_error",
         "acacia_net_clear_error",
     ];
+
+    [Fact]
+    public void EntityIdentityAbi_PreservesUnsignedValuesAndExportsWorldOperations()
+    {
+        Assert.Equal(16, Marshal.SizeOf<FfiNetworkIdentity>());
+        Assert.Equal((IntPtr)8, Marshal.OffsetOf<FfiNetworkIdentity>(nameof(FfiNetworkIdentity.Owner)));
+        var identity = new NetworkIdentity(ulong.MaxValue, new ClientId(1UL << 63));
+        Assert.Equal(ulong.MaxValue, identity.NetworkId);
+        Assert.Equal(1UL << 63, identity.Owner.Raw);
+        IntPtr handle = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, NetworkLibraryFileName()));
+        try
+        {
+            Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_entity_identity", out _));
+            Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_entity_set_owner", out _));
+        }
+        finally { NativeLibrary.Free(handle); }
+    }
 
     private static readonly string[] RemovedEntryPoints =
     [

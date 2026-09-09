@@ -37,6 +37,8 @@ impl Plugin for EcsIrReplicationPlugin {
 
         PendingScriptFields::register(&mut app.world);
         ScriptReferenceTable::register(&mut app.world);
+        app.world
+            .register_component::<crate::authority::NetworkOwner>("NetworkOwner");
 
         if app.world.get_resource::<EcsIrRuntimeInstalled>().is_some() {
             return;

@@ -148,6 +148,13 @@ internal struct FfiReplicationBridgeDisconnectLease
     public ulong Peer;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNetworkIdentity
+{
+    public ulong NetworkId;
+    public ulong Owner;
+}
+
 internal static partial class NativeMethods
 {
     // Network-FFI cdylib name. Produced by `cargo build --package
@@ -163,6 +170,14 @@ internal static partial class NativeMethods
 #else
     private const string WorldNetLibName = NetLibName;
 #endif
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_entity_identity(Entity entity, IntPtr out_identity);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_entity_set_owner(Entity entity, ulong owner);
 
     // -----------------------------------------------------------------------
     // MessageTypeId

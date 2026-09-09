@@ -28,6 +28,7 @@ pub(super) struct CurrentScripts {
     pub(super) network_entities: HashMap<Entity, NetworkEntityId>,
     pub(super) local_entities: BTreeMap<NetworkEntityId, Entity>,
     pub(super) entities: BTreeSet<NetworkEntityId>,
+    pub(super) owners: BTreeMap<NetworkEntityId, Option<crate::core::net::ConnectionId>>,
 }
 
 pub(super) fn validate_live_required_script_storage(
@@ -215,6 +216,17 @@ pub(super) fn collect_current_scripts(
     for keys in entity_scripts.values_mut() {
         keys.sort_unstable();
     }
+    let owners = local_entities
+        .iter()
+        .map(|(id, entity)| {
+            (
+                *id,
+                world
+                    .get_component::<crate::authority::NetworkOwner>(*entity)
+                    .map(|owner| owner.0),
+            )
+        })
+        .collect();
     Ok(CurrentScripts {
         scripts,
         dependencies,
@@ -224,6 +236,7 @@ pub(super) fn collect_current_scripts(
         network_entities,
         local_entities,
         entities,
+        owners,
     })
 }
 

@@ -239,6 +239,7 @@ pub(super) fn prepare_peer_cleanup(
         spawns: Vec::new(),
         despawns,
         entities: Vec::new(),
+        owners: Vec::new(),
         has_retirements,
         reference_mapping_updates: mapped_ids
             .iter()
@@ -436,6 +437,7 @@ pub(super) fn prepare_batch(
         .iter()
         .map(|spawn| (spawn.network_id, spawn.lease))
         .collect::<BTreeMap<_, _>>();
+    let owners = super::owner::prepare_owners(world, peer, batch.owners(), &spawn_leases)?;
 
     let touched = by_entity
         .keys()
@@ -556,6 +558,7 @@ pub(super) fn prepare_batch(
         spawns,
         despawns,
         entities,
+        owners,
         has_retirements,
         reference_mapping_updates: reference_mapping_updates.into_iter().collect(),
         reference_mapping_count,

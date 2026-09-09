@@ -75,6 +75,7 @@ pub(super) struct PeerBaseline {
     pub(super) fully_emitted_membership_revision: Option<NonZeroU64>,
     pub(super) fully_emitted_interest_source: Option<InterestSourceRevision>,
     pub(super) known_entities: BTreeSet<NetworkEntityId>,
+    pub(super) owners: BTreeMap<NetworkEntityId, Option<crate::core::net::ConnectionId>>,
     pub(super) script_fingerprints: BTreeMap<EcsIrScriptKey, ScriptSnapshotFingerprint>,
     pub(super) script_scan_cursor: Option<EcsIrScriptKey>,
     pub(super) next_sequence: Option<NonZeroU64>,
@@ -160,6 +161,7 @@ impl PeerBaseline {
         let despawned = batch.despawns().iter().copied().collect::<HashSet<_>>();
         for entity in batch.despawns() {
             self.known_entities.remove(entity);
+            self.owners.remove(entity);
         }
         self.script_fingerprints
             .retain(|key, _| !despawned.contains(&key.entity()));
@@ -168,6 +170,9 @@ impl PeerBaseline {
         }
         for entity in batch.spawns() {
             self.known_entities.insert(*entity);
+        }
+        for owner in batch.owners() {
+            self.owners.insert(owner.entity(), owner.owner());
         }
         for (key, fingerprint) in script_fingerprints {
             self.known_entities.insert(key.entity());

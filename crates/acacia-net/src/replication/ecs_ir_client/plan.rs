@@ -66,6 +66,7 @@ pub(super) struct BatchPlan {
     pub(super) spawns: Vec<SpawnPlan>,
     pub(super) despawns: Vec<DespawnPlan>,
     pub(super) entities: Vec<EntityPlan>,
+    pub(super) owners: Vec<super::owner::OwnerPlan>,
     pub(super) has_retirements: bool,
     pub(super) reference_mapping_updates: Vec<ReferenceMappingUpdate>,
     pub(super) reference_mapping_count: usize,
@@ -129,6 +130,7 @@ pub(super) enum SpawnLeasePlan {
     NewPhysical,
 }
 
+#[derive(Clone, Copy)]
 pub(super) enum EntityTarget {
     Existing(Entity),
     Spawn {

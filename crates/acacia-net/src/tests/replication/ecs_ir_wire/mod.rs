@@ -123,7 +123,7 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
         Err(EcsIrWireError::InvalidSchema(_))
     ));
 
-    let mut snapshot = Vec::from(&b"ACIR\x01\x03\0\0"[..]);
+    let mut snapshot = Vec::from(&b"ACIR\x02\x03\0\0"[..]);
     snapshot.extend_from_slice(&1_u64.to_le_bytes());
     snapshot.extend_from_slice(&u32::MAX.to_le_bytes());
     assert_eq!(
@@ -131,7 +131,7 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
         Err(EcsIrWireError::StructuralLimit)
     );
 
-    let mut script = Vec::from(&b"ACIR\x01\x03\0\0"[..]);
+    let mut script = Vec::from(&b"ACIR\x02\x03\0\0"[..]);
     script.extend_from_slice(&1_u64.to_le_bytes());
     script.extend_from_slice(&0_u32.to_le_bytes());
     script.extend_from_slice(&0_u32.to_le_bytes());
@@ -141,5 +141,36 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
     assert_eq!(
         decode_ecs_ir_message(&script),
         Err(EcsIrWireError::PayloadLimit)
+    );
+}
+
+#[test]
+fn ownership_round_trips_full_width_ids_and_rejects_invalid_structure() {
+    use crate::core::net::ConnectionId;
+    let owner = EcsIrEntityOwner::new(id(u64::MAX), Some(ConnectionId(u64::MAX))).unwrap();
+    let batch =
+        EcsIrSnapshotBatch::new(NonZeroU64::MIN, vec![id(u64::MAX)], vec![], vec![], vec![])
+            .unwrap()
+            .with_owners(vec![owner])
+            .unwrap();
+    let message = EcsIrMessage::Snapshot(batch.clone());
+    let bytes = encode_ecs_ir_message(&message).unwrap();
+    assert_eq!(decode_ecs_ir_message(&bytes).unwrap(), message);
+    for length in bytes.len() - 16..bytes.len() {
+        assert!(decode_ecs_ir_message(&bytes[..length]).is_err());
+    }
+    let mut old_version = bytes;
+    old_version[4] = 1;
+    assert_eq!(
+        decode_ecs_ir_message(&old_version),
+        Err(EcsIrWireError::UnsupportedVersion(1))
+    );
+    assert!(batch.with_owners(vec![owner, owner]).is_err());
+    assert!(EcsIrEntityOwner::new(id(1), Some(ConnectionId(0))).is_err());
+    assert_eq!(
+        EcsIrSnapshotBatch::new(NonZeroU64::MIN, vec![], vec![id(u64::MAX)], vec![], vec![])
+            .unwrap()
+            .with_owners(vec![owner]),
+        Err(EcsIrWireError::OwnerForDespawn)
     );
 }

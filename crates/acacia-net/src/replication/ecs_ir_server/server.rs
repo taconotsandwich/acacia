@@ -189,6 +189,10 @@ impl EcsIrServerReplication {
                 && baseline.initialized
                 && dirty.is_empty()
                 && !mutations.full_resync_required
+                && baseline
+                    .known_entities
+                    .iter()
+                    .all(|id| baseline.owners.get(id) == current.owners.get(id))
             {
                 work.fast_path_peers += 1;
                 self.peers.insert(peer, baseline);
