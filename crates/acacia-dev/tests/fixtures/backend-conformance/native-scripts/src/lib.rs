@@ -24,6 +24,8 @@ use client::ClientProbe;
 struct NativeServerProbe {
     #[field]
     start_server: bool,
+    #[field]
+    start_client: bool,
     #[replicated]
     ticks: u32,
     tickets: Option<Tickets>,
@@ -33,12 +35,14 @@ struct NativeServerProbe {
 
 impl Start for NativeServerProbe {
     fn start(&mut self, cx: &mut ScriptCtx) {
-        if !self.start_server {
-            return;
-        }
-        if std::env::var("ACACIA_CONFORMANCE_ROLE").as_deref() == Ok("runtime-client") {
+        if self.start_client
+            && std::env::var("ACACIA_CONFORMANCE_ROLE").as_deref() == Ok("runtime-native-client")
+        {
             let session = cx.resource::<NetworkSession>().expect("networking package");
             self.client = Some(ClientProbe::start(&session));
+            return;
+        }
+        if !self.start_server {
             return;
         }
         let mut secret = [0; 32];

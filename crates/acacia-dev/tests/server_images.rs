@@ -104,20 +104,28 @@ fn server_images() {
     let mut receipts = Vec::new();
     for (variant, tag, image_id) in &built {
         let mut clients = Vec::new();
-        for (client_language, _, client_image) in &built[..2] {
+        let languages: &[&str] = match *variant {
+            "coreclr" => &["coreclr"],
+            "rust" => &["rust"],
+            "mixed" => &["coreclr", "rust"],
+            _ => unreachable!(),
+        };
+        for client_language in languages {
             let name = format!("{variant}-{client_language}-smoke");
             run(
                 &workspace,
                 &logs,
                 &name,
                 "containers/server/image-smoke-test",
-                &[image_id.into(), (*variant).into(), client_image.into()],
+                &[
+                    image_id.into(),
+                    (*variant).into(),
+                    (*client_language).into(),
+                ],
                 Duration::from_secs(240),
             );
-            clients.push(
-                json!({"language": client_language, "image_id": client_image,
-                "passed": true, "log": logs.join(format!("{name}.stdout.log"))}),
-            );
+            clients.push(json!({"language": client_language, "image_id": image_id,
+                "passed": true, "log": logs.join(format!("{name}.stdout.log"))}));
         }
         receipts.push(json!({"variant": variant, "tag": tag, "image_id": image_id,
             "passed": true, "build_log": logs.join(format!("{variant}-build.stdout.log")),
@@ -322,10 +330,10 @@ fn stage_project(workspace: &Path, project: &Path, variant: &str) {
     if native {
         scripts.insert(
             "conformance_native::NativeServerProbe".into(),
-            Value::Table(Table::from_iter([(
-                "start_server".into(),
-                Value::Boolean(!managed),
-            )])),
+            Value::Table(Table::from_iter([
+                ("start_server".into(), Value::Boolean(!managed)),
+                ("start_client".into(), Value::Boolean(true)),
+            ])),
         );
     }
     write_toml(&scene_path, &scene);
