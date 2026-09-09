@@ -267,3 +267,20 @@ params = [
     { name = "lease_id", type = "u64" },
     { name = "accepted", type = "u8" },
 ]
+
+[[functions]]
+name = "acacia_net_script_rpc_send"
+returns = "u32"
+skip_csharp = true
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "script_type", type = "u64" },
+    { name = "attachment", type = "u64" },
+    { name = "method", type = "u64" },
+    { name = "input_tick", type = "u32" },
+    { name = "target", type = "u8" },
+    { name = "recipient", type = "u64" },
+    { name = "payload", type = "*const u8" },
+    { name = "length", type = "i32" },
+]
+doc = "Queue a generated script method through the shared world session."

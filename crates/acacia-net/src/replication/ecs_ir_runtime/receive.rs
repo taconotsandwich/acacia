@@ -239,7 +239,14 @@ fn process_rpc(
         let received_frame = world
             .get_resource::<acacia_scripting_core::time::TimeResource>()
             .map_or(0, |time| time.frame_count);
+        let attachment_identity = world
+            .get_resource::<ScriptRpcInbox>()
+            .and_then(|inbox| inbox.method(call.method()))
+            .and_then(|method| {
+                crate::rpc::dispatch::attachment_identity(world, entity, method.script_type)
+            });
         let receipt = ScriptRpcReceipt {
+            attachment_identity,
             sender: peer,
             entity,
             received_frame,

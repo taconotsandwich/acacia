@@ -8,6 +8,8 @@ use super::{set_network_owner, NetworkIdentityError, ReplicationBridgeSession};
 /// Host entrypoints into the existing script command queue, shared by both scripting languages.
 pub struct NetworkScriptCommands {
     set_owner: fn(Entity, Option<ConnectionId>, u64) -> Result<(), NetworkIdentityError>,
+    send_rpc:
+        fn(crate::rpc::script_commands::ScriptRpcRequest) -> Result<(), crate::rpc::ScriptRpcError>,
 }
 
 impl Resource for NetworkScriptCommands {}
@@ -16,11 +18,19 @@ impl Default for NetworkScriptCommands {
     fn default() -> Self {
         Self {
             set_owner: enqueue_owner_change,
+            send_rpc: crate::rpc::script_commands::enqueue_rpc,
         }
     }
 }
 
 impl NetworkScriptCommands {
+    pub(crate) fn send_rpc(
+        &self,
+        request: crate::rpc::script_commands::ScriptRpcRequest,
+    ) -> Result<(), crate::rpc::ScriptRpcError> {
+        (self.send_rpc)(request)
+    }
+
     pub(crate) fn set_owner(
         &self,
         entity: Entity,

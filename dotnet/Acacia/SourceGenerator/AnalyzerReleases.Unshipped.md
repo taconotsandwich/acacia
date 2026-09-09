@@ -26,6 +26,7 @@ ACACIA103 | Acacia.Networking | Warning | [ServerOnly] / [ClientOnly] requires A
 ACACIA104 | Acacia.Networking | Error | Unsupported [ServerRpc] / [ClientRpc] parameter type
 ACACIA105 | Acacia.Networking | Error | [NetMessage] payload must be a struct
 ACACIA106 | Acacia.Networking | Error | [NetMessage] struct must implement INetMessage
+ACACIA107 | Acacia.Networking | Error | Invalid script RPC declaration
 ACACIA201 | Acacia.Behavior | Error | Behavior leaf method has an invalid signature
 ACACIA202 | Acacia.Behavior | Error | Duplicate behavior leaf name
 ACACIA203 | Acacia.Behavior | Error | Behavior leaf class must be partial

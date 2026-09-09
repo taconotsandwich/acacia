@@ -85,6 +85,7 @@
     <Compile Include="IEnableableComponent.cs" />
     <Compile Include="IHandle.cs" />
     <Compile Include="IGeneratedScriptMethods.cs" />
+    <Compile Include="ScriptRuntime.Rpc.cs" />
     <Compile Include="ILifecycle.cs" />
     <Compile Include="InspectorNameAttribute.cs" />
     <Compile Include="InspectorOrderAttribute.cs" />
@@ -430,6 +431,7 @@
     <Compile Include="Networking/NetSession.Outbound.cs" />
     <Compile Include="Networking/NetSession.PumpAndRegistry.cs" />
     <Compile Include="Networking/NetSession.cs" />
+    <Compile Include="Networking/ScriptRpc.cs" />
     <Compile Include="Networking/NetworkAuthentication.Wire.cs" />
     <Compile Include="Networking/NetworkAuthentication.cs" />
     <Compile Include="Networking/QuicTls.cs" />

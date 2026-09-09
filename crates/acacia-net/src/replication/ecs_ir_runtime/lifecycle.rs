@@ -58,6 +58,11 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
         return suspend_catalog(world, resources);
     }
 
+    if let Err(error) = crate::rpc::registration::synchronize_script_rpc_methods(world) {
+        suspend_catalog(world, resources);
+        disconnect_all(world, resources, error.to_string());
+        return false;
+    }
     let source = {
         let registering = world
             .get_resource::<ScriptTypeMap>()

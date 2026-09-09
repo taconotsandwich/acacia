@@ -109,7 +109,7 @@ public struct UnreliableNotice : INetMessage
     public uint Seq;
 }
 
-public sealed class RpcRoutingFixture : AcaciaScript
+public sealed partial class RpcRoutingFixture : AcaciaScript
 {
     [ServerRpc]
     public void ServerCommand(uint seq)

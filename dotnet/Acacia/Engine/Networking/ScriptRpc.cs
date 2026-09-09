@@ -1,0 +1,51 @@
+using System.Buffers.Binary;
+
+namespace Acacia.Engine.Networking;
+
+public readonly record struct ScriptRpcMethod(
+    ulong Id, ulong Signature, bool IsServerRpc, bool RequireOwner);
+
+public readonly record struct RpcContext(
+    ClientId Sender, ulong NetworkEntity, ulong Sequence, uint InputTick, ulong ReceivedFrame)
+{
+    public static RpcContext Read(ref ReadOnlySpan<byte> arguments)
+    {
+        if (arguments.Length < 40 || arguments.Length > 40 + 65536 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(arguments[36..]) != 0)
+            throw new InvalidOperationException("RPC context is malformed.");
+        var context = new RpcContext(
+            new ClientId(BinaryPrimitives.ReadUInt64LittleEndian(arguments)),
+            BinaryPrimitives.ReadUInt64LittleEndian(arguments[8..]),
+            BinaryPrimitives.ReadUInt64LittleEndian(arguments[16..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(arguments[32..]),
+            BinaryPrimitives.ReadUInt64LittleEndian(arguments[24..]));
+        if (context.NetworkEntity == 0 || context.Sequence == 0)
+            throw new InvalidOperationException("RPC context has an invalid identity.");
+        arguments = arguments[40..];
+        return context;
+    }
+}
+
+public static partial class Network
+{
+    public static unsafe void SendScriptRpc(
+        AcaciaScript script, ulong method, uint inputTick, RpcTarget? target,
+        ClientId recipient, ReadOnlySpan<byte> payload)
+    {
+        ArgumentNullException.ThrowIfNull(script);
+        if (payload.Length > 65536)
+            throw new ArgumentOutOfRangeException(nameof(payload));
+        if (script.Entity.Inner.Bits == 0 || script.AttachmentIdentity == 0)
+            throw new InvalidOperationException("RPC requires a live script attachment.");
+        if (target is < RpcTarget.All or > RpcTarget.Observers ||
+            (target != RpcTarget.Single && recipient != ClientId.None))
+            throw new ArgumentException("RPC recipient is only valid for a single-peer target.");
+        fixed (byte* bytes = payload)
+        {
+            NetStatus.ThrowIfError(NativeMethods.acacia_net_script_rpc_send(
+                script.Entity.Inner, script.ScriptTypeId, script.AttachmentIdentity,
+                method, inputTick, target.HasValue ? (byte)target.Value : (byte)255,
+                recipient.Raw, (IntPtr)bytes, payload.Length), "Send script RPC");
+        }
+    }
+}

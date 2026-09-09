@@ -2,6 +2,8 @@ use std::collections::HashSet;
 
 mod readiness;
 mod rpc;
+#[cfg(feature = "ffi")]
+mod rpc_dispatch;
 
 use acacia_app::App;
 use acacia_scripting_core::field_map::FieldMapResource;

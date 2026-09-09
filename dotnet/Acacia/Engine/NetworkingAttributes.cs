@@ -50,7 +50,16 @@ public sealed class ReplicatedAttribute : Attribute
 /// strongly-typed payload struct usable as a <c>[ServerRpc]</c> argument.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
-public sealed class ServerRpcAttribute : Attribute { }
+public sealed class ServerRpcAttribute : Attribute
+{
+    public bool RequireOwner { get; set; } = true;
+}
+
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+public sealed class NetworkContractAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
+}
 
 /// <summary>Where a <c>[ClientRpc]</c> is delivered.</summary>
 /// <remarks>
@@ -67,6 +76,7 @@ public enum RpcTarget
     Others = 2,
     /// <summary>Send to a single connection passed at the call site.</summary>
     Single = 3,
+    Observers = 4,
 }
 
 /// <summary>

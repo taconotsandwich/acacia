@@ -28,6 +28,7 @@ fn call(sequence: u64) -> ScriptRpcCall {
 
 fn receipt(sender: u64) -> ScriptRpcReceipt {
     ScriptRpcReceipt {
+        attachment_identity: None,
         sender: ConnectionId(sender),
         entity: Entity::PLACEHOLDER,
         received_frame: 14,

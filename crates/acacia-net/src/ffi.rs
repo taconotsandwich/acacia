@@ -58,9 +58,13 @@ mod interest;
 mod messaging;
 #[cfg(feature = "quic")]
 mod quic;
+mod script_rpc;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod server;
 mod session;
+pub use script_rpc::acacia_net_script_rpc_send;
+#[cfg(test)]
+pub(crate) use script_rpc::{capture as capture_script_rpc, take_calls as take_script_rpc_calls};
 mod standalone;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod validator;

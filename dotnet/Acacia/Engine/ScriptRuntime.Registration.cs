@@ -90,6 +90,7 @@ public static partial class ScriptRuntime
                 }
             }
         }
+        RegisterNativeRpcMethods(typeId);
     }
 
     public static void RegisterScriptFactory(

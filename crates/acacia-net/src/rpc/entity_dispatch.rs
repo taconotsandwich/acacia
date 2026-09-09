@@ -33,6 +33,15 @@ pub fn take_script_rpc(world: &mut World) -> Option<ScriptRpcInvocation> {
         {
             continue;
         }
+        if invocation.attachment_identity.is_some_and(|identity| {
+            super::dispatch::attachment_identity(
+                world,
+                invocation.context.entity,
+                invocation.method.script_type,
+            ) != Some(identity)
+        }) {
+            continue;
+        }
         return Some(invocation);
     }
 }

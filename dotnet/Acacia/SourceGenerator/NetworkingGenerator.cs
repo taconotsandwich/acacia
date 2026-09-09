@@ -88,6 +88,14 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
+        private static readonly DiagnosticDescriptor RpcDeclarationRule = new DiagnosticDescriptor(
+            id: "ACACIA107",
+            title: "Invalid script RPC declaration",
+            messageFormat: "{0}",
+            category: "Acacia.Networking",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             // Collect [NetMessage] / [ServerRpc] / [ClientRpc] struct types.
@@ -148,6 +156,8 @@ namespace Acacia.SourceGenerator
 
                 foreach (NetworkScriptInfo script in scripts)
                 {
+                    foreach (RpcDeclarationViolation v in script.RpcDeclarationViolations)
+                        spc.ReportDiagnostic(Diagnostic.Create(RpcDeclarationRule, v.Location, v.Reason));
                     foreach (RpcMethodViolation v in script.RpcReturnViolations)
                     {
                         spc.ReportDiagnostic(Diagnostic.Create(

@@ -156,7 +156,7 @@ fn register(app: &mut App, direction: ScriptRpcDirection) {
         .unwrap();
 }
 
-fn pair() -> (App, App) {
+pub(super) fn pair() -> (App, App) {
     pair_with_direction(ScriptRpcDirection::Server)
 }
 
@@ -188,7 +188,7 @@ fn pump(server: &mut App, client: &mut App) {
         .peer_ready(ConnectionId(7)));
 }
 
-fn target(app: &mut App, owner: u64) -> (acacia_core::Entity, NetworkEntityId) {
+pub(super) fn target(app: &mut App, owner: u64) -> (acacia_core::Entity, NetworkEntityId) {
     let entity = app.world.spawn();
     app.world
         .add_component(entity, NetworkOwner(ConnectionId(owner)));

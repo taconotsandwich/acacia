@@ -152,3 +152,15 @@ params = [
     { name = "out_enabled", type = "*mut bool" },
 ]
 doc = "Read an exact managed attachment's ECS enable state."
+
+[[functions]]
+name = "acacia_script_register_rpc"
+returns = "StatusCode"
+params = [
+    { name = "script_type", type = "ScriptTypeId" },
+    { name = "method", type = "u64" },
+    { name = "signature", type = "u64" },
+    { name = "direction", type = "u8" },
+    { name = "require_owner", type = "u8" },
+]
+doc = "Register an RPC in the current transactional script registration set."

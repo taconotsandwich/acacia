@@ -18058,6 +18058,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Register an RPC in the current transactional script registration set.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_rpc")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_register_rpc_native(ScriptTypeId script_type, ulong method, ulong signature, byte direction, byte require_owner);
+
+    internal static StatusCode acacia_script_register_rpc(ScriptTypeId script_type, ulong method, ulong signature, byte direction, byte require_owner)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_register_rpc_native(script_type, method, signature, direction, require_owner);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_register_rpc_native(script_type, method, signature, direction, require_owner);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_rpc", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_sprite")]

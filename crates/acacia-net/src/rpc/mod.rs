@@ -47,11 +47,17 @@ mod plugin;
 mod sender;
 
 #[cfg(feature = "script-replication")]
+pub(crate) mod dispatch;
+#[cfg(feature = "script-replication")]
 pub(crate) mod entity;
 #[cfg(feature = "script-replication")]
 mod entity_dispatch;
 #[cfg(feature = "script-replication")]
 pub(crate) mod entity_send;
+#[cfg(feature = "script-replication")]
+pub(crate) mod registration;
+#[cfg(feature = "script-replication")]
+pub(crate) mod script_commands;
 #[cfg(feature = "script-replication")]
 pub use entity::{
     ScriptRpcCall, ScriptRpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInbox,

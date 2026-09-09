@@ -1191,6 +1191,23 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_set_session();
         #[cfg(feature = "acacia-networking")]
+        fn acacia_net_entity_find();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_entity_identity();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_entity_set_owner();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_interest_subscribe();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_interest_track();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_interest_untrack();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_interest_view();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_peer_ready();
+        fn acacia_net_script_rpc_send();
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_session_stats();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_session_status();
@@ -1499,6 +1516,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_get_enabled();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
+        fn acacia_script_register_rpc();
         fn acacia_script_register_type();
         fn acacia_script_registration_begin();
         fn acacia_script_registration_commit();
@@ -3058,6 +3076,23 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_set_session as *const () as usize);
     #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_entity_find as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_entity_identity as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_entity_set_owner as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_interest_subscribe as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_interest_track as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_interest_untrack as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_interest_view as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_peer_ready as *const () as usize);
+    black_box(acacia_net_script_rpc_send as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_session_stats as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_session_status as *const () as usize);
@@ -3366,6 +3401,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_get_enabled as *const () as usize);
     black_box(acacia_script_overlay_begin as *const () as usize);
     black_box(acacia_script_overlay_end as *const () as usize);
+    black_box(acacia_script_register_rpc as *const () as usize);
     black_box(acacia_script_register_type as *const () as usize);
     black_box(acacia_script_registration_begin as *const () as usize);
     black_box(acacia_script_registration_commit as *const () as usize);

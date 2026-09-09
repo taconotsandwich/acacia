@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
 use acacia_core::{Entity, Resource};
 
@@ -28,13 +28,17 @@ pub struct ScriptRpcContext {
     pub received_frame: u64,
 }
 
+impl Resource for ScriptRpcContext {}
+
 pub struct ScriptRpcInvocation {
+    pub(crate) attachment_identity: Option<u64>,
     pub context: ScriptRpcContext,
     pub method: ScriptRpcMethod,
     pub payload: Vec<u8>,
 }
 
 pub(crate) struct ScriptRpcReceipt {
+    pub attachment_identity: Option<u64>,
     pub sender: ConnectionId,
     pub entity: Entity,
     pub received_frame: u64,
@@ -49,6 +53,7 @@ struct PeerProgress {
 #[derive(Default)]
 pub struct ScriptRpcInbox {
     methods: BTreeMap<u64, ScriptRpcMethod>,
+    owned_methods: BTreeSet<u64>,
     schema_digest: u128,
     generation: u64,
     next_sequence: u64,
@@ -63,6 +68,8 @@ impl Resource for ScriptRpcInbox {}
 pub enum ScriptRpcError {
     #[error("script RPC method registration is invalid or conflicting")]
     InvalidMethod,
+    #[error("script RPC requires the host callback command scope")]
+    CommandsUnavailable,
     #[error("script RPC method is not registered")]
     UnknownMethod,
     #[error("script RPC targets the wrong session role")]
@@ -112,6 +119,28 @@ impl ScriptRpcInbox {
             digest.update(&[method.direction as u8, u8::from(method.require_owner)]);
         }
         self.schema_digest = digest.digest128();
+        Ok(())
+    }
+
+    pub(crate) fn synchronize_owned_methods(
+        &mut self,
+        methods: impl IntoIterator<Item = ScriptRpcMethod>,
+    ) -> Result<(), ScriptRpcError> {
+        let mut candidate = Self::default();
+        for method in self
+            .methods
+            .values()
+            .filter(|method| !self.owned_methods.contains(&method.id))
+        {
+            candidate.register(*method)?;
+        }
+        for method in methods {
+            candidate.register(method)?;
+            candidate.owned_methods.insert(method.id);
+        }
+        self.methods = candidate.methods;
+        self.owned_methods = candidate.owned_methods;
+        self.schema_digest = candidate.schema_digest;
         Ok(())
     }
 
@@ -200,6 +229,7 @@ impl ScriptRpcInbox {
         peer.pending += 1;
         self.pending_bytes += call.payload().len();
         self.pending.push_back(ScriptRpcInvocation {
+            attachment_identity: receipt.attachment_identity,
             context: ScriptRpcContext {
                 sender: receipt.sender,
                 entity: receipt.entity,
@@ -212,6 +242,22 @@ impl ScriptRpcInbox {
             payload: call.payload().to_vec(),
         });
         Ok(())
+    }
+
+    pub(crate) fn is_script_method(&self, method: u64) -> bool {
+        self.owned_methods.contains(&method)
+    }
+
+    pub(crate) fn pending_len(&self) -> usize {
+        self.pending.len()
+    }
+
+    pub(crate) fn retain_pending(&mut self, invocation: ScriptRpcInvocation) {
+        if let Some(peer) = self.peers.get_mut(&invocation.context.sender) {
+            peer.pending += 1;
+            self.pending_bytes += invocation.payload.len();
+            self.pending.push_back(invocation);
+        }
     }
 
     pub(crate) fn pop(&mut self) -> Option<ScriptRpcInvocation> {

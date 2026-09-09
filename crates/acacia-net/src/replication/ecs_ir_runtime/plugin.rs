@@ -98,6 +98,7 @@ pub(super) fn ecs_ir_apply(world: &mut World) {
     offer_schema_to_servers(&mut resources);
     refresh_status(&mut resources);
     resources.restore(world);
+    crate::rpc::dispatch::dispatch_script_rpcs(world);
 }
 
 pub(super) fn ecs_ir_emit(world: &mut World) {

@@ -28,15 +28,11 @@ public sealed partial class NetworkingIntegrationTests
 {
 
     [Fact]
-    public void StateMachine_ClientRpcOwnerAndSingleDoNotCrossFfiUnresolved()
+    public void StateMachine_GeneratedRpcRequiresLiveScriptAttachment()
     {
-        Assert.Throws<InvalidOperationException>(() =>
-            global::Acacia.Engine.Generated.NetworkRegistration
-                .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_OwnerNotice(1));
-
-        Assert.Throws<ArgumentException>(() =>
-            global::Acacia.Engine.Generated.NetworkRegistration
-                .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_SingleNotice(1));
+        var script = new RpcRoutingFixture();
+        Assert.Throws<InvalidOperationException>(() => script.SendOwnerNotice(1));
+        Assert.Throws<InvalidOperationException>(() => script.SendSingleNotice(1));
     }
 
     [Fact]

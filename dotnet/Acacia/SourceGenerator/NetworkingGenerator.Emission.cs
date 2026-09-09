@@ -154,6 +154,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        /// </summary>");
             sb.AppendLine("        public static void RegisterAll()");
             sb.AppendLine("        {");
+            sb.AppendLine("            RegisterRpcMethods();");
             sb.AppendLine("            if (System.Threading.Interlocked.Exchange(ref _registered, 1) != 0)");
             sb.AppendLine("                return;");
             sb.AppendLine();
@@ -217,82 +218,6 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("        }");
                 sb.AppendLine();
             }
-        }
-
-        private static void EmitRpcDispatchers(StringBuilder sb, List<NetworkScriptInfo> scripts)
-        {
-            sb.AppendLine("        // -------- per-RPC dispatchers --------");
-            sb.AppendLine("        // Each [ServerRpc] / [ClientRpc] method produces an internal helper that");
-            sb.AppendLine("        // postcard-encodes its parameters and forwards the bytes through");
-            sb.AppendLine("        // Network.SendRpcRaw so the active session backend owns transport.");
-            foreach (NetworkScriptInfo s in scripts)
-            {
-                foreach (RpcMethodInfo r in s.RpcMethods)
-                {
-                    string fnName = "Rpc_" + SanitizeIdent(s.FullyQualifiedName) + "_" + SanitizeIdent(r.MethodName);
-                    string paramSig = string.Join(", ",
-                        r.Parameters.Select(p => p.CodeType + " " + p.Name));
-                    string targetParam = r.Direction == RpcDirection.ClientRpc
-                        ? "byte targetKind = " + (r.RpcTargetExpression != null
-                            ? GetRpcTargetByteLiteral(r.RpcTargetExpression)
-                            : "0") + ", ulong targetConn = 0UL"
-                        : "ulong serverConn = 0UL";
-                    string commaIfArgs = paramSig.Length > 0 ? ", " : string.Empty;
-                    sb.AppendLine($"        /// <summary>");
-                    sb.AppendLine($"        /// Dispatch the {(r.Direction == RpcDirection.ServerRpc ? "ServerRpc" : "ClientRpc")} <c>{r.MethodName}</c>");
-                    sb.AppendLine($"        /// declared on <see cref=\"{s.FullyQualifiedName}\"/> over the FFI.");
-                    sb.AppendLine($"        /// </summary>");
-                    sb.AppendLine($"        internal static uint {fnName}({paramSig}{commaIfArgs}{targetParam})");
-                    sb.AppendLine("        {");
-                    sb.AppendLine("            PostcardWriter w = new PostcardWriter(64);");
-                    foreach (RpcParameterInfo p in r.Parameters)
-                    {
-                        sb.AppendLine("            " + EmitEncodeStatement("w", p.Name, p.Classification, indent: ""));
-                    }
-                    sb.AppendLine("            byte[] bytes = w.ToArray();");
-                    if (r.Direction == RpcDirection.ClientRpc)
-                    {
-                        sb.AppendLine("            byte ffiTargetKind = ToFfiClientRpcTarget(targetKind, targetConn);");
-                    }
-                    if (r.Direction == RpcDirection.ClientRpc)
-                    {
-                        sb.AppendLine($"            return global::Acacia.Engine.Networking.Network.SendRpcRaw(0x{r.DispatchId:X16}UL, ffiTargetKind, targetConn, bytes);");
-                    }
-                    else
-                    {
-                        sb.AppendLine($"            return global::Acacia.Engine.Networking.Network.SendRpcRaw(0x{r.DispatchId:X16}UL, /*Server=*/0, serverConn, bytes);");
-                    }
-                    sb.AppendLine("        }");
-                    sb.AppendLine();
-                }
-            }
-            sb.AppendLine("        private static byte ToFfiClientRpcTarget(byte rpcTarget, ulong targetConn)");
-            sb.AppendLine("        {");
-            sb.AppendLine("            return rpcTarget switch");
-            sb.AppendLine("            {");
-            sb.AppendLine("                0 => 1, // RpcTarget.All -> FFI All");
-            sb.AppendLine("                3 when targetConn != 0UL => 0, // RpcTarget.Single -> FFI Single");
-            sb.AppendLine("                3 when global::Acacia.Engine.Networking.Network.IsHost => 0, // ClientId.None is the local host");
-            sb.AppendLine("                3 => throw new global::System.ArgumentException(\"RpcTarget.Single requires a non-zero targetConn unless the target is the local host.\", nameof(targetConn)),");
-            sb.AppendLine("                1 or 2 => throw new global::System.InvalidOperationException(\"RpcTarget.Owner/Others must be resolved to Single or All before crossing the C ABI.\"),");
-            sb.AppendLine("                _ => throw new global::System.ArgumentOutOfRangeException(nameof(rpcTarget), rpcTarget, \"Invalid RpcTarget discriminant.\"),");
-            sb.AppendLine("            };");
-            sb.AppendLine("        }");
-            sb.AppendLine();
-        }
-
-        private static string GetRpcTargetByteLiteral(string expr)
-        {
-            int dot = expr.LastIndexOf('.');
-            string suffix = dot >= 0 ? expr.Substring(dot + 1) : expr;
-            return suffix switch
-            {
-                "All" => "0",
-                "Owner" => "1",
-                "Others" => "2",
-                "Single" => "3",
-                _ => "0",
-            };
         }
 
         private static void EmitSideRestrictionHelpers(StringBuilder sb, List<NetworkScriptInfo> scripts)

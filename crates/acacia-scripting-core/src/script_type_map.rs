@@ -34,6 +34,7 @@ pub struct ScriptTypeInfo {
     /// Script types that must be present on an entity when this script is attached.
     /// Each entry is the `ScriptTypeId` of a required script type.
     pub required_components: Vec<ScriptTypeId>,
+    pub rpc_methods: Vec<crate::script_rpc::ScriptRpcMethod>,
 }
 
 /// Maps C# script type identifiers to their runtime metadata.
@@ -107,6 +108,60 @@ impl ScriptTypeMap {
         }
     }
 
+    pub fn rpc_methods(&self) -> impl Iterator<Item = crate::script_rpc::ScriptRpcMethod> + '_ {
+        self.type_map
+            .values()
+            .flat_map(|info| info.rpc_methods.iter().copied())
+    }
+
+    pub fn register_rpc(
+        &mut self,
+        method: crate::script_rpc::ScriptRpcMethod,
+    ) -> Result<(), &'static str> {
+        use crate::script_rpc::ScriptRpcDirection;
+        if method.id == 0
+            || method.script_type == 0
+            || method.signature == 0
+            || (method.direction == ScriptRpcDirection::Client && method.require_owner)
+        {
+            return Err("invalid script RPC metadata");
+        }
+        let staged = self.staged.is_some();
+        let types = self
+            .staged
+            .as_mut()
+            .map_or(&mut self.type_map, |set| &mut set.type_map);
+        if !types.contains_key(&ScriptTypeId(method.script_type)) {
+            return Err("script type must be registered before its RPC methods");
+        }
+        if let Some(existing) = types
+            .values()
+            .flat_map(|info| &info.rpc_methods)
+            .find(|m| m.id == method.id)
+        {
+            return if *existing == method {
+                Ok(())
+            } else {
+                Err("conflicting script RPC method")
+            };
+        }
+        if types
+            .values()
+            .map(|info| info.rpc_methods.len())
+            .sum::<usize>()
+            >= 4096
+        {
+            return Err("script RPC method capacity exceeded");
+        }
+        let info = types.get_mut(&ScriptTypeId(method.script_type)).unwrap();
+        info.rpc_methods.push(method);
+        info.rpc_methods.sort_by_key(|method| method.id);
+        if !staged {
+            self.advance_active_revision();
+        }
+        Ok(())
+    }
+
     pub const fn active_revision(&self) -> u64 {
         self.active_revision
     }
@@ -137,6 +192,7 @@ impl ScriptTypeMap {
                         || info.field_blob_alignment != candidate.field_blob_alignment
                         || info.user_field_size != candidate.user_field_size
                         || info.required_components != candidate.required_components
+                        || info.rpc_methods != candidate.rpc_methods
                 })
             })
     }
@@ -233,6 +289,7 @@ impl ScriptTypeMap {
                     field_blob_alignment,
                     user_field_size,
                     required_components: Vec::new(),
+                    rpc_methods: Vec::new(),
                 },
             );
             staged.script_types.push(script_type_id);
@@ -264,6 +321,7 @@ impl ScriptTypeMap {
                     field_blob_alignment: 1,
                     user_field_size: 0,
                     required_components: Vec::new(),
+                    rpc_methods: Vec::new(),
                 },
             );
             self.script_types.push(script_type_id);
@@ -487,3 +545,7 @@ impl Default for ScriptTypeMap {
 #[cfg(test)]
 #[path = "tests/script_type_map/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/script_rpc_registry.rs"]
+mod rpc_registry_tests;

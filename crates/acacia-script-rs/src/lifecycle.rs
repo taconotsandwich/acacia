@@ -2,6 +2,15 @@
 
 use alloc::vec::Vec;
 use core::cell::RefCell;
+use core::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_ATTACHMENT_ID: AtomicU64 = AtomicU64::new(1);
+
+fn next_attachment_identity() -> u64 {
+    NEXT_ATTACHMENT_ID
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+        .expect("native script attachment identity exhausted")
+}
 
 use acacia_core::__private::collections::HashMap;
 
@@ -10,6 +19,7 @@ use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 /// The per-instance lifecycle bookkeeping bits a script column cannot hold.
 #[derive(Clone, Copy, Debug)]
 struct InstanceState {
+    identity: u64,
     /// Set once the update runner has run this instance's `Start` sub-pass.
     started: bool,
     /// Whether the instance is lifecycle-active - `true` exactly when its last
@@ -23,6 +33,7 @@ struct InstanceState {
 impl Default for InstanceState {
     fn default() -> Self {
         Self {
+            identity: next_attachment_identity(),
             started: false,
             lifecycle_active: false,
         }
@@ -44,6 +55,12 @@ pub struct NativeScriptStates {
 impl Resource for NativeScriptStates {}
 
 impl NativeScriptStates {
+    pub fn attachment_identity(&self, entity: Entity, component: ComponentTypeId) -> Option<u64> {
+        self.states
+            .get(&(entity, component))
+            .map(|state| state.identity)
+    }
+
     pub(crate) fn remove_instance(&mut self, entity: Entity, component: ComponentTypeId) {
         self.states.remove(&(entity, component));
     }
@@ -59,6 +76,7 @@ impl NativeScriptStates {
         self.states.insert(
             (entity, cid),
             InstanceState {
+                identity: next_attachment_identity(),
                 started: false,
                 lifecycle_active: false,
             },
