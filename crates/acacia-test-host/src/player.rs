@@ -13,7 +13,9 @@ use acacia_test::{
 use crate::{evidence::Evidence, Host, TestSession};
 
 mod boot;
+mod tcp;
 use crate::runtime_host::ApplicationHost;
+pub use tcp::run_packaged_player_tcp;
 
 pub fn run_packaged_player() -> Result<(), String> {
     crate::worker::serve_stdio(&mut PlayerWorker::default())
@@ -23,9 +25,24 @@ pub fn run_packaged_player() -> Result<(), String> {
 struct PlayerWorker {
     host: ApplicationHost,
     session: Option<TestSession>,
+    remote: Option<crate::evidence::RemoteEvidence>,
+    user: Option<tempfile::TempDir>,
 }
 
 impl ProjectTestWorker for PlayerWorker {
+    fn evidence(
+        &mut self,
+        request: acacia_test::EvidenceRequest,
+    ) -> Result<acacia_test::EvidenceResponse, TestFailure> {
+        if self.session.is_some() {
+            return Err(setup("evidence transfer requires an idle case"));
+        }
+        self.remote
+            .as_mut()
+            .ok_or_else(|| capability("this Player uses local evidence files"))?
+            .request(request)
+    }
+
     fn test_session(
         &mut self,
         request: TestSessionRequest,
@@ -122,11 +139,19 @@ impl ProjectTestWorker for PlayerWorker {
             .map_err(|error| TestFailure::new(FailureKind::Teardown, error))?;
         let result = native::clear();
         native::clear_gameplay_fault_observer();
+        self.user = None;
         result
     }
 }
 
 impl PlayerWorker {
+    fn remote() -> Result<Self, TestFailure> {
+        Ok(Self {
+            remote: Some(crate::evidence::RemoteEvidence::new()?),
+            ..Default::default()
+        })
+    }
+
     fn ensure_idle(&self) -> Result<(), TestFailure> {
         if self.session.is_some() || self.host.is_active() {
             Err(setup("Player test host is already active"))
@@ -152,7 +177,17 @@ impl PlayerWorker {
         }
         let mut descriptor = native::discover()?.into_iter().find(|test| test.id == id);
         let mut aliases = BTreeMap::<String, NodeRef>::new();
-        let evidence = Evidence::new(artifacts, project, id, update).map_err(setup)?;
+        let (evidence, user_root) = if let Some(remote) = &self.remote {
+            let user = tempfile::tempdir().map_err(setup)?;
+            let user_root = user.path().to_owned();
+            self.user = Some(user);
+            (remote.evidence(id, update).map_err(setup)?, user_root)
+        } else {
+            (
+                Evidence::new(artifacts, project, id, update).map_err(setup)?,
+                user_root,
+            )
+        };
         let clock = acacia_app::ControlledClock {
             frame_delta_secs: options.frame_delta_secs,
             fixed_delta_secs: options.fixed_delta_secs,

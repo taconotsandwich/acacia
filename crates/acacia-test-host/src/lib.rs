@@ -1,7 +1,7 @@
 #[cfg(all(feature = "player", not(target_arch = "wasm32")))]
 mod player;
 #[cfg(all(feature = "player", not(target_arch = "wasm32")))]
-pub use player::run_packaged_player;
+pub use player::{run_packaged_player, run_packaged_player_tcp};
 #[cfg(feature = "application")]
 pub mod runtime_host;
 pub mod evidence;
