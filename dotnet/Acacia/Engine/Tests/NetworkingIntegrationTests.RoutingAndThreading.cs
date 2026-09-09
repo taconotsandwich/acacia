@@ -85,6 +85,7 @@ public sealed partial class NetworkingIntegrationTests
         Ack original = new Ack { Seq = 0xCAFEF00DU, Ok = 1 };
 
         byte[] bytes = global::Acacia.Engine.Generated.Ack_Net.Encode(in original);
+        Assert.Equal(new byte[] { 0x8D, 0xE0, 0xFB, 0xD7, 0x0C, 0x01 }, bytes);
         Ack decoded = global::Acacia.Engine.Generated.Ack_Net.Decode(bytes);
 
         Assert.Equal(original.Seq, decoded.Seq);
