@@ -51,6 +51,9 @@ mod managed_msbuild;
 mod managed_packages;
 #[path = "build/managed_source_generator.rs"]
 mod managed_source_generator;
+#[path = "build/managed_testing.rs"]
+mod managed_testing;
+pub use managed_testing::compile_managed_project_tests;
 #[path = "build/managed_weaver.rs"]
 mod managed_weaver;
 #[path = "build/native_plugins.rs"]

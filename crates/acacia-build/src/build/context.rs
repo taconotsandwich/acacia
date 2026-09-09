@@ -20,6 +20,7 @@ fn has_configured_platform_package(packages: &ResolvedEnginePackages) -> bool {
 }
 
 pub struct BuildContext {
+    pub(super) test_host: Option<TestBuildHost>,
     pub process_deadline: Option<std::time::Instant>,
     pub process_cancellation: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub engine_identity: acacia_engine_identity::EngineBuildIdentity,
@@ -66,6 +67,11 @@ pub struct BuildContext {
     /// release builds — it is validated at build entry against the target and
     /// profile before it reaches the C# compile step.
     pub managed_mode_override: Option<ManagedRuntimeRequest>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum TestBuildHost {
+    App,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,6 +194,7 @@ impl BuildContext {
         let asset_dir = project_dir.join("assets");
 
         Ok(Self {
+            test_host: None,
             process_deadline: None,
             process_cancellation: None,
             engine_identity: acacia_engine_identity::capture::from_source(&super::workspace_root())
