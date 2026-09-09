@@ -1,0 +1,44 @@
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{TestCommand, TestDescriptor, TestFailure, TestOptions, TestResult, TestStatus};
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum TestSessionRequest {
+    Discover {
+        project_root: PathBuf,
+    },
+    Start {
+        project_root: PathBuf,
+        id: String,
+        options: TestOptions,
+        artifact_root: PathBuf,
+        user_root: PathBuf,
+    },
+    Advance,
+    Finish {
+        cancel: bool,
+    },
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum TestSessionResponse {
+    Discovered { tests: Vec<TestDescriptor> },
+    Progress { state: TestProgress },
+    Finished { result: TestResult },
+    Rejected { failure: TestFailure },
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct TestProgress {
+    pub status: TestStatus,
+    pub frames: u64,
+    pub fixed_ticks: u64,
+    pub failures: Vec<TestFailure>,
+    pub commands: Vec<TestCommand>,
+    #[serde(default)]
+    pub logs: Vec<crate::TestLog>,
+}
