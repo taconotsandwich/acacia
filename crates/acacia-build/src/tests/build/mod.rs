@@ -26,6 +26,8 @@ use std::str::FromStr;
 
 mod engine_paths_tests;
 mod host_config_tests;
+#[cfg(unix)]
+mod command_control;
 
 fn fixture_import_worker_path() -> PathBuf {
     std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")

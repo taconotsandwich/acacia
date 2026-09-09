@@ -37,21 +37,18 @@ pub(super) fn build_project(
     failure_label: &str,
 ) -> Result<(), CliError> {
     let dotnet = super::dotnet_sdk(ctx)?;
-    let output = dotnet
-        .command_in(&super::workspace_root())
-        .arg("build")
-        .arg(csproj)
-        .arg("-c")
-        .arg(configuration)
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .output()
-        .map_err(|err| {
-            CliError::Other(format!(
-                "failed to invoke `dotnet build` for {invoke_label}: {err}"
-            ))
-        })?;
+    let output = ctx.run_command(
+        dotnet
+            .command_in(&super::workspace_root())
+            .arg("build")
+            .arg(csproj)
+            .arg("-c")
+            .arg(configuration)
+            .arg("--nologo")
+            .arg("-v")
+            .arg("quiet"),
+        &format!("dotnet build for {invoke_label}"),
+    )?;
 
     if !output.status.success() {
         return Err(build_failure(failure_label, &output));

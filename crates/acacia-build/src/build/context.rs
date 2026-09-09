@@ -228,6 +228,30 @@ impl BuildContext {
         }
     }
 
+    pub(super) fn run_command(
+        &self,
+        command: &mut std::process::Command,
+        description: &str,
+    ) -> Result<std::process::Output, CliError> {
+        // Compiler servers must remain owned by this invocation so canceling a
+        // build cannot leave a daemon outside its bounded process lifetime.
+        command
+            .env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")
+            .env("MSBUILDDISABLENODEREUSE", "1")
+            .env("UseSharedCompilation", "false");
+        acacia_process_supervisor::run_captured(
+            command,
+            description,
+            self.process_deadline,
+            &|| {
+                self.process_cancellation
+                    .as_ref()
+                    .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
+            },
+        )
+        .map_err(Into::into)
+    }
+
     pub fn is_server(&self) -> bool {
         self.role == ImportRole::Server
     }

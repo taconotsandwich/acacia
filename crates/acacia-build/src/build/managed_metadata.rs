@@ -50,11 +50,7 @@ pub(super) fn emit_script_metadata(
         .arg("--binary-output-dir")
         .arg(binary_output_dir);
 
-    let output = command.output().map_err(|error| {
-        CliError::Other(format!(
-            "failed to run Acacia.Weaver metadata extraction: {error}"
-        ))
-    })?;
+    let output = ctx.run_command(&mut command, "Acacia.Weaver metadata extraction")?;
     if !output.status.success() {
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);

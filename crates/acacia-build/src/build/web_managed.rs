@@ -67,43 +67,44 @@ pub(super) fn build_web_csharp_project(
 
     let dotnet = super::dotnet_sdk(ctx)?;
     dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
-    let publish_output = dotnet
-        .command_in(&ctx.project_dir)
-        .arg("publish")
-        .arg(csproj)
-        .arg("-c")
-        .arg(configuration)
-        .arg("-r")
-        .arg(super::managed::managed_dotnet_rid(ctx.target)?)
-        .arg("-o")
-        .arg(publish_dir)
-        .arg("--nologo")
-        .arg("-p:WasmAppHost=false")
-        .arg("-p:OutputType=Exe")
-        .arg("-p:StartupObject=Acacia.Engine.GeneratedRuntimeBootstrap")
-        .arg("-p:InvariantGlobalization=true")
-        .arg("-p:UsingMicrosoftNETSdkWebAssembly=true")
-        .arg("-p:WasmBuildNative=true")
-        .arg(format!("-p:WasmMainJSPath={}", host_js_arg.display()))
-        .arg("-p:AcaciaBrowser=true")
-        .arg(msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
-            &package_defines,
-        ))
-        .arg(msbuild_property_arg(
-            "AcaciaMetadataAssemblyList",
-            &metadata_assembly_list_arg.to_string_lossy(),
-        ))
-        .arg(msbuild_property_arg(
-            "DirectoryBuildPropsPath",
-            &directory_build_props_arg.to_string_lossy(),
-        ))
-        .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c_arg.display()))
-        .output();
+    let publish_output = ctx.run_command(
+        dotnet
+            .command_in(&ctx.project_dir)
+            .arg("publish")
+            .arg(csproj)
+            .arg("-c")
+            .arg(configuration)
+            .arg("-r")
+            .arg(super::managed::managed_dotnet_rid(ctx.target)?)
+            .arg("-o")
+            .arg(publish_dir)
+            .arg("--nologo")
+            .arg("-p:WasmAppHost=false")
+            .arg("-p:OutputType=Exe")
+            .arg("-p:StartupObject=Acacia.Engine.GeneratedRuntimeBootstrap")
+            .arg("-p:InvariantGlobalization=true")
+            .arg("-p:UsingMicrosoftNETSdkWebAssembly=true")
+            .arg("-p:WasmBuildNative=true")
+            .arg(format!("-p:WasmMainJSPath={}", host_js_arg.display()))
+            .arg("-p:AcaciaBrowser=true")
+            .arg(msbuild_property_arg(
+                "AcaciaEnginePackageDefines",
+                &package_defines,
+            ))
+            .arg(msbuild_property_arg(
+                "AcaciaMetadataAssemblyList",
+                &metadata_assembly_list_arg.to_string_lossy(),
+            ))
+            .arg(msbuild_property_arg(
+                "DirectoryBuildPropsPath",
+                &directory_build_props_arg.to_string_lossy(),
+            ))
+            .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c_arg.display())),
+        "publish browser-wasm scripts",
+    );
 
     let _ = injected_targets.cleanup();
-    let output = publish_output
-        .map_err(|e| CliError::Other(format!("failed to run dotnet publish: {e}")))?;
+    let output = publish_output?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -148,28 +149,25 @@ pub(super) fn build_browser_engine_dll(
     std::fs::create_dir_all(&output_dir)?;
 
     let dotnet = super::dotnet_sdk(ctx)?;
-    let output = dotnet
-        .command_in(&workspace)
-        .arg("build")
-        .arg(&csproj)
-        .arg("-c")
-        .arg(configuration)
-        .arg("-o")
-        .arg(&output_dir)
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .arg("-p:AcaciaBrowser=true")
-        .arg(msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
-            &managed_engine_package_defines(ctx),
-        ))
-        .output()
-        .map_err(|err| {
-            CliError::Other(format!(
-                "failed to invoke browser Acacia.Engine build: {err}"
-            ))
-        })?;
+    let output = ctx.run_command(
+        dotnet
+            .command_in(&workspace)
+            .arg("build")
+            .arg(&csproj)
+            .arg("-c")
+            .arg(configuration)
+            .arg("-o")
+            .arg(&output_dir)
+            .arg("--nologo")
+            .arg("-v")
+            .arg("quiet")
+            .arg("-p:AcaciaBrowser=true")
+            .arg(msbuild_property_arg(
+                "AcaciaEnginePackageDefines",
+                &managed_engine_package_defines(ctx),
+            )),
+        "build browser Acacia.Engine",
+    )?;
 
     if !output.status.success() {
         return Err(build_failure("browser Acacia.Engine", &output));

@@ -361,29 +361,26 @@ fn build_player_engine_dll(
     std::fs::create_dir_all(&output_dir)?;
 
     let dotnet = super::dotnet_sdk(ctx)?;
-    let output = dotnet
-        .command_in(&workspace)
-        .arg("build")
-        .arg(&project)
-        .arg("-c")
-        .arg(configuration)
-        .arg("-o")
-        .arg(&output_dir)
-        .arg("--no-incremental")
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .arg("-p:AcaciaEditor=false")
-        .arg(super::managed_msbuild::msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
-            package_defines,
-        ))
-        .output()
-        .map_err(|error| {
-            CliError::Other(format!(
-                "failed to invoke player Acacia.Engine build: {error}"
-            ))
-        })?;
+    let output = ctx.run_command(
+        dotnet
+            .command_in(&workspace)
+            .arg("build")
+            .arg(&project)
+            .arg("-c")
+            .arg(configuration)
+            .arg("-o")
+            .arg(&output_dir)
+            .arg("--no-incremental")
+            .arg("--nologo")
+            .arg("-v")
+            .arg("quiet")
+            .arg("-p:AcaciaEditor=false")
+            .arg(super::managed_msbuild::msbuild_property_arg(
+                "AcaciaEnginePackageDefines",
+                package_defines,
+            )),
+        "build player Acacia.Engine",
+    )?;
     if !output.status.success() {
         return Err(build_failure("player Acacia.Engine", &output));
     }

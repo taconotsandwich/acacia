@@ -53,13 +53,12 @@ pub(super) fn build_coreclr_project(
             package_defines,
         ));
     }
-    let build_status = command.output();
+    let build_status = ctx.run_command(&mut command, "managed CoreCLR build");
 
     // Always tear down the injected targets file before propagating errors.
     let _ = injected_targets.cleanup();
 
-    let output =
-        build_status.map_err(|e| CliError::Other(format!("failed to run dotnet build: {e}")))?;
+    let output = build_status?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -179,14 +178,13 @@ pub(super) fn publish_coreclr_self_contained(
             package_defines,
         ));
     }
-    let publish_status = command.output();
+    let publish_status = ctx.run_command(&mut command, "managed CoreCLR build");
 
     // Always tear down the injected targets file before propagating errors so a
     // cleanup failure can't mask the actual publish error.
     let _ = injected_targets.cleanup();
 
-    let output = publish_status
-        .map_err(|e| CliError::Other(format!("failed to run dotnet publish: {e}")))?;
+    let output = publish_status?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
