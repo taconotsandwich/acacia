@@ -45,7 +45,7 @@ pub(super) fn build_web_csharp_project(
         .map_or(output_dir, |dir| dir.path());
     reset_metadata_assembly_list(metadata_assembly_list)?;
 
-    ensure_source_generator_dll()?;
+    ensure_source_generator_dll(ctx)?;
     let (bridge_c, bridge_js, host_js, browser_exports_cs) = write_web_bridge_artifacts(ctx)?;
     let configuration = match ctx.profile {
         BuildProfile::Dev => "Debug",
@@ -65,10 +65,8 @@ pub(super) fn build_web_csharp_project(
 
     clean_browser_wasm_publish_cache(&ctx.project_dir, csproj, configuration)?;
 
-    let dotnet = super::dotnet_sdk()?;
-    dotnet.ensure_wasm_tools().map_err(|error| {
-        CliError::Other(format!("prepare pinned .NET wasm-tools workload: {error}"))
-    })?;
+    let dotnet = super::dotnet_sdk(ctx)?;
+    dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
     let publish_output = dotnet
         .command_in(&ctx.project_dir)
         .arg("publish")
@@ -149,7 +147,7 @@ pub(super) fn build_browser_engine_dll(
     }
     std::fs::create_dir_all(&output_dir)?;
 
-    let dotnet = super::dotnet_sdk()?;
+    let dotnet = super::dotnet_sdk(ctx)?;
     let output = dotnet
         .command_in(&workspace)
         .arg("build")

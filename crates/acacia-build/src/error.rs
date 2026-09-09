@@ -3,6 +3,11 @@ use crate::platform::PlatformError;
 #[derive(Debug, thiserror::Error)]
 pub enum BuildError {
     #[error(transparent)]
+    Process(#[from] acacia_process_supervisor::ProcessRunError),
+
+    #[error(transparent)]
+    DotnetSdk(acacia_scripting_build::DotnetSdkError),
+    #[error(transparent)]
     Manifest(#[from] acacia_project::manifest::ManifestError),
 
     #[error(transparent)]
@@ -70,6 +75,15 @@ pub enum BuildError {
 
     #[error("{0}")]
     Other(String),
+}
+
+impl From<acacia_scripting_build::DotnetSdkError> for BuildError {
+    fn from(error: acacia_scripting_build::DotnetSdkError) -> Self {
+        match error {
+            acacia_scripting_build::DotnetSdkError::Process(error) => Self::Process(error),
+            other => Self::DotnetSdk(other),
+        }
+    }
 }
 
 #[cfg(test)]

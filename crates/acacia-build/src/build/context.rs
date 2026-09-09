@@ -20,6 +20,8 @@ fn has_configured_platform_package(packages: &ResolvedEnginePackages) -> bool {
 }
 
 pub struct BuildContext {
+    pub process_deadline: Option<std::time::Instant>,
+    pub process_cancellation: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub engine_identity: acacia_engine_identity::EngineBuildIdentity,
     pub project_dir: PathBuf,
     pub manifest: ProjectManifest,
@@ -186,6 +188,8 @@ impl BuildContext {
         let asset_dir = project_dir.join("assets");
 
         Ok(Self {
+            process_deadline: None,
+            process_cancellation: None,
             engine_identity: acacia_engine_identity::capture::from_source(&super::workspace_root())
                 .map_err(CliError::Other)?,
             project_dir: project_dir.to_path_buf(),
@@ -207,6 +211,13 @@ impl BuildContext {
             script_reference_fields: acacia_scripting_core::ScriptReferenceFieldRegistry::new(),
             managed_mode_override: None,
         })
+    }
+
+    pub fn dotnet_control(&self) -> acacia_scripting_build::DotnetSdkControl {
+        acacia_scripting_build::DotnetSdkControl {
+            deadline: self.process_deadline,
+            cancellation: self.process_cancellation.clone(),
+        }
     }
 
     pub fn product_name(&self) -> String {

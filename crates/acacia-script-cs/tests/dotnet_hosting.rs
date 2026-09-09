@@ -21,7 +21,7 @@ fn build_test_assembly() -> std::path::PathBuf {
         .join("fixtures")
         .join("TestAssembly");
 
-    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk()
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .expect("pinned dotnet SDK must be available");
     let status = dotnet
         .command_in(&fixture_dir)
@@ -195,7 +195,7 @@ fn discover_hostfxr_tooling_probe_uses_explicit_dotnet_root() {
         .get_or_init(|| Mutex::new(()))
         .lock()
         .expect("hostfxr discovery lock must not be poisoned");
-    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk()
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .expect("pinned dotnet SDK must be available");
     let previous = std::env::var_os("DOTNET_ROOT");
     std::env::set_var("DOTNET_ROOT", dotnet.root());

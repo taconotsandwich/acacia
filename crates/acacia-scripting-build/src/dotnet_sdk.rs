@@ -1,11 +1,15 @@
 use std::ffi::OsString;
 use std::fs::OpenOptions;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_paths::{AcaciaPathError, AcaciaPaths};
+
+#[path = "dotnet_sdk/control.rs"]
+mod control;
+pub use control::DotnetSdkControl;
 
 #[path = "dotnet_sdk/archive.rs"]
 mod archive;
@@ -23,11 +27,12 @@ mod workload;
 mod tests;
 
 const TOOLCHAIN_CACHE_COMPONENTS: [&str; 2] = ["toolchains", "dotnet"];
-const MAX_COMMAND_OUTPUT_BYTES: usize = 64 * 1024;
 static NEXT_ATOMIC_FILE: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, thiserror::Error)]
 pub enum DotnetSdkError {
+    #[error(transparent)]
+    Process(#[from] acacia_process_supervisor::ProcessRunError),
     #[error(transparent)]
     Paths(#[from] AcaciaPathError),
     #[error("unsupported .NET SDK host {os}/{arch}")]
@@ -147,8 +152,8 @@ impl DotnetSdk {
         command
     }
 
-    pub fn ensure_wasm_tools(&self) -> Result<(), DotnetSdkError> {
-        workload::ensure_wasm_tools(self)
+    pub fn ensure_wasm_tools(&self, control: &DotnetSdkControl) -> Result<(), DotnetSdkError> {
+        workload::ensure_wasm_tools(self, control)
     }
 
     fn configure_child<'a>(&self, command: &'a mut Command) -> &'a mut Command {
@@ -197,11 +202,11 @@ pub fn pinned_global_json() -> &'static str {
     manifest::pinned_global_json()
 }
 
-pub fn ensure_pinned_dotnet_sdk() -> Result<DotnetSdk, DotnetSdkError> {
+pub fn ensure_pinned_dotnet_sdk(control: &DotnetSdkControl) -> Result<DotnetSdk, DotnetSdkError> {
     #[cfg(feature = "dotnet-sdk-acceptance")]
     if let Some(request) = manifest::acceptance_request()? {
         let resolved = manifest::load_acceptance(&request.spec_path)?;
-        return install::ensure(&request.cache_root, resolved);
+        return install::ensure(&request.cache_root, resolved, control);
     }
 
     let host = manifest::Host::detect()?;
@@ -212,7 +217,7 @@ pub fn ensure_pinned_dotnet_sdk() -> Result<DotnetSdk, DotnetSdkError> {
         .fold(paths.cache_dir().to_path_buf(), |root, component| {
             root.join(component)
         });
-    install::ensure(&cache_root, resolved)
+    install::ensure(&cache_root, resolved, control)
 }
 
 fn root_first_path(root: &Path) -> OsString {
@@ -221,60 +226,6 @@ fn root_first_path(root: &Path) -> OsString {
         paths.extend(std::env::split_paths(&inherited));
     }
     std::env::join_paths(paths).unwrap_or_else(|_| root.as_os_str().to_os_string())
-}
-
-pub(crate) struct BoundedOutput {
-    pub(crate) status: ExitStatus,
-    pub(crate) stdout: Vec<u8>,
-    pub(crate) stderr: Vec<u8>,
-    pub(crate) truncated: bool,
-}
-
-pub(crate) fn run_bounded(command: &mut Command) -> std::io::Result<BoundedOutput> {
-    let mut child = command
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| std::io::Error::other("child stdout was not piped"))?;
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| std::io::Error::other("child stderr was not piped"))?;
-    let stdout_reader = std::thread::spawn(move || read_bounded(stdout));
-    let stderr_reader = std::thread::spawn(move || read_bounded(stderr));
-    let status = child.wait()?;
-    let (stdout, stdout_truncated) = stdout_reader
-        .join()
-        .map_err(|_| std::io::Error::other("stdout reader panicked"))??;
-    let (stderr, stderr_truncated) = stderr_reader
-        .join()
-        .map_err(|_| std::io::Error::other("stderr reader panicked"))??;
-    Ok(BoundedOutput {
-        status,
-        stdout,
-        stderr,
-        truncated: stdout_truncated || stderr_truncated,
-    })
-}
-
-fn read_bounded(mut reader: impl Read) -> std::io::Result<(Vec<u8>, bool)> {
-    let mut retained = Vec::new();
-    let mut truncated = false;
-    let mut chunk = [0_u8; 8 * 1024];
-    loop {
-        let count = reader.read(&mut chunk)?;
-        if count == 0 {
-            break;
-        }
-        let available = MAX_COMMAND_OUTPUT_BYTES.saturating_sub(retained.len());
-        let keep = available.min(count);
-        retained.extend_from_slice(&chunk[..keep]);
-        truncated |= keep != count;
-    }
-    Ok((retained, truncated))
 }
 
 pub(crate) fn write_file_atomically(

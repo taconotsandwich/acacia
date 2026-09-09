@@ -1,10 +1,13 @@
 use std::fs::OpenOptions;
 
-use super::{run_bounded, write_file_atomically, DotnetSdk, DotnetSdkError};
+use super::{write_file_atomically, DotnetSdk, DotnetSdkControl, DotnetSdkError};
 
 pub(super) const WASM_TOOLS_MARKER: &str = ".acacia-dotnet-workload-wasm-tools-complete";
 
-pub(crate) fn ensure_wasm_tools(sdk: &DotnetSdk) -> Result<(), DotnetSdkError> {
+pub(crate) fn ensure_wasm_tools(
+    sdk: &DotnetSdk,
+    control: &DotnetSdkControl,
+) -> Result<(), DotnetSdkError> {
     let identity_dir = sdk.root().parent().ok_or_else(|| {
         DotnetSdkError::InvalidInstall(format!(
             "private SDK root has no identity directory: {}",
@@ -19,8 +22,7 @@ pub(crate) fn ensure_wasm_tools(sdk: &DotnetSdk) -> Result<(), DotnetSdkError> {
         .truncate(false)
         .open(&lock_path)
         .map_err(|source| DotnetSdkError::io("open workload install lock", &lock_path, source))?;
-    lock.lock()
-        .map_err(|source| DotnetSdkError::io("lock workload install", &lock_path, source))?;
+    control.lock(&lock, &lock_path)?;
 
     let marker_path = sdk.root().join(WASM_TOOLS_MARKER);
     let marker = format!(
@@ -38,21 +40,19 @@ pub(crate) fn ensure_wasm_tools(sdk: &DotnetSdk) -> Result<(), DotnetSdkError> {
         "wasm-tools",
         "--skip-manifest-update",
     ]);
-    let output = run_bounded(&mut command).map_err(|source| {
-        DotnetSdkError::io("start pinned wasm-tools install", sdk.executable(), source)
-    })?;
+    let output = acacia_process_supervisor::run_captured(
+        &mut command,
+        "install pinned wasm-tools workload",
+        control.deadline,
+        &|| control.canceled(),
+    )?;
     if !output.status.success() {
         return Err(DotnetSdkError::WorkloadFailed {
             status: output.status.to_string(),
             detail: format!(
-                "stdout:\n{}\nstderr:\n{}{}",
+                "stdout:\n{}\nstderr:\n{}",
                 String::from_utf8_lossy(&output.stdout),
                 String::from_utf8_lossy(&output.stderr),
-                if output.truncated {
-                    "\n(output truncated)"
-                } else {
-                    ""
-                }
             ),
         });
     }

@@ -21,6 +21,7 @@ pub(super) fn reset_metadata_assembly_list(path: &Path) -> Result<(), CliError> 
 }
 
 pub(super) fn emit_script_metadata(
+    ctx: &super::BuildContext,
     weaver_dll: &Path,
     assembly_lists: &[PathBuf],
     rust_output_dir: &Path,
@@ -37,7 +38,7 @@ pub(super) fn emit_script_metadata(
     std::fs::create_dir_all(rust_output_dir)?;
     std::fs::create_dir_all(binary_output_dir)?;
 
-    let dotnet = super::dotnet_sdk()?;
+    let dotnet = super::dotnet_sdk(ctx)?;
     let mut command = dotnet.command_in(binary_output_dir);
     command.arg(weaver_dll).arg("--metadata");
     for assembly in &assemblies {

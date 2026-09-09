@@ -108,7 +108,7 @@ impl NativeAotBuilder {
             std::env::current_dir()?.join(&self.output_dir)
         };
 
-        let dotnet = ensure_pinned_dotnet_sdk()?;
+        let dotnet = ensure_pinned_dotnet_sdk(&Default::default())?;
         ensure_source_generator_dll(&project_path, &dotnet)?;
 
         let mut command = dotnet.command_in(project_directory);

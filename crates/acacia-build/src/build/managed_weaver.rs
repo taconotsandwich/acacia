@@ -14,7 +14,7 @@ use super::{workspace_root, CliError};
 /// tree) is not an error here; `resolve_engine_paths` falls back to a bundled
 /// `Acacia.Weaver.dll` and, if none is found, omits the weave target with a
 /// warning rather than failing the build.
-pub(super) fn ensure_weaver_dll() -> Result<(), CliError> {
+pub(super) fn ensure_weaver_dll(ctx: &super::BuildContext) -> Result<(), CliError> {
     let workspace = workspace_root();
     let csproj = workspace.join("dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
     if !csproj.exists() {
@@ -22,6 +22,7 @@ pub(super) fn ensure_weaver_dll() -> Result<(), CliError> {
     }
 
     build_project(
+        ctx,
         &csproj,
         "Release",
         "the Acacia IL weaver",

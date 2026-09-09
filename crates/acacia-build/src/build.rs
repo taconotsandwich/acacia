@@ -154,9 +154,8 @@ use web_bundle::{
     WebAssetManifestEntry,
 };
 
-fn dotnet_sdk() -> Result<acacia_scripting_build::DotnetSdk, CliError> {
-    acacia_scripting_build::ensure_pinned_dotnet_sdk()
-        .map_err(|error| CliError::Other(format!("prepare pinned .NET SDK: {error}")))
+fn dotnet_sdk(ctx: &BuildContext) -> Result<acacia_scripting_build::DotnetSdk, CliError> {
+    acacia_scripting_build::ensure_pinned_dotnet_sdk(&ctx.dotnet_control()).map_err(Into::into)
 }
 
 #[derive(Clone, Debug, Default)]

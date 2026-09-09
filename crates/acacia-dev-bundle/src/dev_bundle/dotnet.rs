@@ -8,7 +8,7 @@ use super::{
 };
 
 fn run_dotnet_status(root: &Path, args: &[String]) -> Result<(), String> {
-    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk()
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .map_err(|error| format!("prepare pinned .NET SDK: {error}"))?;
     run_prepared_status("dotnet", dotnet.command_in(root), args)
 }

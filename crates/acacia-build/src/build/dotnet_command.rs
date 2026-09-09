@@ -30,12 +30,13 @@ pub(super) fn build_failure(label: &str, output: &std::process::Output) -> CliEr
 /// and `failure_label` when it runs and fails; the existing call sites word the
 /// two differently, so they stay separate parameters rather than one label.
 pub(super) fn build_project(
+    ctx: &super::BuildContext,
     csproj: &Path,
     configuration: &str,
     invoke_label: &str,
     failure_label: &str,
 ) -> Result<(), CliError> {
-    let dotnet = super::dotnet_sdk()?;
+    let dotnet = super::dotnet_sdk(ctx)?;
     let output = dotnet
         .command_in(&super::workspace_root())
         .arg("build")

@@ -46,13 +46,14 @@ const GENERATED_TARGETS_COMMENT: &str =
 /// source tree) is not an error here, matching `ensure_weaver_dll`;
 /// `resolve_engine_paths` falls back to a bundled `Acacia.SourceGenerator.dll`
 /// and warns if it finds none.
-pub(super) fn ensure_source_generator_dll() -> Result<(), CliError> {
+pub(super) fn ensure_source_generator_dll(ctx: &super::BuildContext) -> Result<(), CliError> {
     let csproj =
         workspace_root().join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
     if !csproj.exists() {
         return Ok(());
     }
     build_project(
+        ctx,
         &csproj,
         "Release",
         "the Acacia source generator",

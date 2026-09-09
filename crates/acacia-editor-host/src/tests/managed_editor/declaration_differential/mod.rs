@@ -303,7 +303,7 @@ fn fixture_project(dotnet_dir: &Path) -> String {
 }
 
 fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
-    let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk()
+    let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .expect("the pinned .NET SDK must be available to build the C# fixture");
     let output = sdk
         .command_in(working_directory)

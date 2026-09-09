@@ -212,6 +212,12 @@ enabled = []
 #[test]
 fn metadata_extraction_failure_preserves_the_last_complete_five_artifact_set() {
     let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        "[project]\nname = \"metadata\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    ).unwrap();
+    let context =
+        BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
     let rust_output = dir.path().join("rust");
     let binary_output = dir.path().join("binary");
     std::fs::create_dir_all(&rust_output).unwrap();
@@ -242,6 +248,7 @@ fn metadata_extraction_failure_preserves_the_last_complete_five_artifact_set() {
     .unwrap();
 
     assert!(managed_metadata::emit_script_metadata(
+        &context,
         &weaver,
         &[assembly_list],
         &rust_output,

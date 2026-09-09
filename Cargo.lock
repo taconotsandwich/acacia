@@ -402,6 +402,7 @@ dependencies = [
  "acacia-physics2d",
  "acacia-physics3d",
  "acacia-pkg",
+ "acacia-process-supervisor",
  "acacia-project",
  "acacia-render",
  "acacia-render2d",
@@ -2150,6 +2151,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-fs",
  "acacia-paths",
+ "acacia-process-supervisor",
  "acacia-scripting-core",
  "clap",
  "flate2",

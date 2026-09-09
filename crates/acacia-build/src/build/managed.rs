@@ -86,8 +86,8 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     // then fails to locate its marker type. Only needed when there are scripts to
     // build.
     if csproj.is_some() {
-        ensure_weaver_dll()?;
-        ensure_source_generator_dll()?;
+        ensure_weaver_dll(ctx)?;
+        ensure_source_generator_dll(ctx)?;
     }
 
     if ctx.target == TargetPlatform::Web {
@@ -108,6 +108,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
             )?;
             let weaver_dll = require_weaver_dll(&paths)?;
             emit_script_metadata(
+                ctx,
                 weaver_dll,
                 &[metadata_assembly_list],
                 &ctx.cache_dir.join("script-metadata/web-rust"),
@@ -184,6 +185,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         match ctx.profile {
             BuildProfile::Dev => {
                 build_coreclr_project(
+                    ctx,
                     &csproj,
                     &output_dir,
                     "Debug",
@@ -197,6 +199,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
             // publish.
             BuildProfile::Release => {
                 publish_coreclr_self_contained(
+                    ctx,
                     &csproj,
                     &output_dir,
                     managed_dotnet_rid(ctx.target)?,
@@ -255,6 +258,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     }
 
     emit_script_metadata(
+        ctx,
         require_weaver_dll(&engine_paths)?,
         &[metadata_assembly_list],
         &ctx.cache_dir.join("script-metadata/rust"),
@@ -315,7 +319,7 @@ fn refresh_project_directory_build_props(
     let paths = match resolve_engine_paths(exact_engine_dll.clone()) {
         Some(paths) => paths,
         None => {
-            ensure_engine_dll_for_scripts()?;
+            ensure_engine_dll_for_scripts(ctx)?;
             resolve_engine_paths(exact_engine_dll).ok_or_else(|| {
                 CliError::Other(
                     "Acacia.Engine.dll not found; build dotnet/Acacia/Engine or set ACACIA_ENGINE_DIR"
@@ -355,7 +359,7 @@ fn build_player_engine_dll(
     }
     std::fs::create_dir_all(&output_dir)?;
 
-    let dotnet = super::dotnet_sdk()?;
+    let dotnet = super::dotnet_sdk(ctx)?;
     let output = dotnet
         .command_in(&workspace)
         .arg("build")
@@ -401,11 +405,11 @@ fn require_weaver_dll(
     })
 }
 
-fn ensure_engine_dll_for_scripts() -> Result<(), CliError> {
+fn ensure_engine_dll_for_scripts(ctx: &BuildContext) -> Result<(), CliError> {
     let workspace = workspace_root();
     let csproj = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     if !csproj.exists() {
         return Ok(());
     }
-    build_project(&csproj, "Debug", "Acacia.Engine", "Acacia.Engine")
+    build_project(ctx, &csproj, "Debug", "Acacia.Engine", "Acacia.Engine")
 }

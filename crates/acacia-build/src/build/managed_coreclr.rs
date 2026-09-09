@@ -6,6 +6,7 @@ use super::managed_source_generator::{inject_source_generator_targets, msbuild_a
 use super::CliError;
 
 pub(super) fn build_coreclr_project(
+    ctx: &super::BuildContext,
     csproj: &Path,
     output_dir: &Path,
     configuration: &str,
@@ -27,7 +28,7 @@ pub(super) fn build_coreclr_project(
     // consumes the generated manifests embedded in the final woven assemblies.
     let injected_targets = inject_source_generator_targets(csproj)?;
 
-    let dotnet = super::dotnet_sdk()?;
+    let dotnet = super::dotnet_sdk(ctx)?;
     let mut command = dotnet.command_in(working_directory);
     command
         .arg("build")
@@ -116,6 +117,7 @@ pub(super) fn build_coreclr_project(
 /// `AcaciaPublishReadyToRun` (default true) lets a game opt out of ReadyToRun for a
 /// smaller-but-slower-startup payload.
 pub(super) fn publish_coreclr_self_contained(
+    ctx: &super::BuildContext,
     csproj: &Path,
     output_dir: &Path,
     rid: &str,
@@ -139,7 +141,7 @@ pub(super) fn publish_coreclr_self_contained(
     // does. Without it the user assembly has no managed hosting surface.
     let injected_targets = inject_source_generator_targets(csproj)?;
 
-    let dotnet = super::dotnet_sdk()?;
+    let dotnet = super::dotnet_sdk(ctx)?;
     let mut command = dotnet.command_in(working_directory);
     command
         .arg("publish")
