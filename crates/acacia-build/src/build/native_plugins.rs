@@ -153,6 +153,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         }
 
         let target_directory = super::cargo_graph::plugin_target_directory(
+            ctx,
             crate_dir,
             package_name,
             parsed,
@@ -361,6 +362,9 @@ pub(super) fn dylib_filename_for_target(
 /// the checkout they land in against [`workspace_root`], so it stays correct
 /// when cargo rewords its diagnostics.
 pub(super) fn explain_engine_checkout(plugin_crate_dir: &Path, error: CliError) -> CliError {
+    if matches!(error, CliError::Process(_)) {
+        return error;
+    }
     match engine_checkout_mismatch_note(plugin_crate_dir) {
         Some(note) => CliError::Other(format!("{error}\n\n{note}")),
         None => error,

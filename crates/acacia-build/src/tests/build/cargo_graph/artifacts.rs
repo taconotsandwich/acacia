@@ -16,6 +16,7 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
         .unwrap();
     for layout in ["workspace", "config", "absolute-env", "relative-env"] {
         let directory = tempfile::tempdir().unwrap();
+        let context = build_context(directory.path());
         let workspace = directory.path().join("workspace");
         let plugin = workspace.join("plugin");
         let cargo_home = directory.path().join("cargo-home");
@@ -65,9 +66,13 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
             toml::from_str(&std::fs::read_to_string(plugin.join("Cargo.toml")).unwrap()).unwrap();
         let mut metadata_command = plugin_metadata_command(&plugin, &manifest, triple, false);
         configure(&mut metadata_command);
-        let target_directory =
-            plugin_target_directory_from_command(&plugin, "artifact-probe", &mut metadata_command)
-                .unwrap();
+        let target_directory = plugin_target_directory_from_command(
+            &context,
+            &plugin,
+            "artifact-probe",
+            &mut metadata_command,
+        )
+        .unwrap();
         assert_eq!(target_directory, expected, "layout {layout}");
 
         let _lock = acquire_native_plugin_build_lock(&target_directory, triple, "debug").unwrap();
