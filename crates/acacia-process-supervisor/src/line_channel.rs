@@ -1,4 +1,5 @@
 use std::io::{Read, Write};
+use std::net::{Shutdown, TcpStream};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -24,6 +25,7 @@ pub struct LineChannel {
     transport: Transport,
     child: Option<Child>,
     containment: Option<ProcessContainment>,
+    socket: Option<TcpStream>,
     timeout: Duration,
     deadline: Option<Instant>,
     cancellation: Option<Arc<AtomicBool>>,
@@ -63,6 +65,18 @@ impl LineChannel {
         Self::new(Box::new(answers), Box::new(requests), None, None, timeout)
     }
 
+    pub fn over_socket(socket: TcpStream, timeout: Duration) -> Result<Self, String> {
+        let answers = socket
+            .try_clone()
+            .map_err(|error| format!("clone response socket: {error}"))?;
+        let requests = socket
+            .try_clone()
+            .map_err(|error| format!("clone request socket: {error}"))?;
+        let mut channel = Self::over_transport(answers, requests, timeout);
+        channel.socket = Some(socket);
+        Ok(channel)
+    }
+
     fn new(
         answers: Box<dyn Read + Send>,
         requests: Box<dyn Write + Send>,
@@ -74,6 +88,7 @@ impl LineChannel {
             transport: Transport::new(answers, requests),
             child,
             containment,
+            socket: None,
             timeout,
             deadline: None,
             cancellation: None,
@@ -234,6 +249,13 @@ impl LineChannel {
         self.transport.close();
         let deadline = Instant::now() + EXIT_GRACE;
         let mut errors = Vec::new();
+        if let Some(socket) = self.socket.take() {
+            if let Err(error) = socket.shutdown(Shutdown::Both) {
+                if error.kind() != std::io::ErrorKind::NotConnected {
+                    errors.push(format!("shut down process socket: {error}"));
+                }
+            }
+        }
         let mut status = None;
         if allow_exit {
             if let Some(child) = &mut self.child {
