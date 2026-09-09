@@ -1,14 +1,16 @@
 #[cfg(all(feature = "player", not(target_arch = "wasm32")))]
 mod player;
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+pub mod web;
 #[cfg(all(feature = "player", not(target_arch = "wasm32")))]
 pub use player::{run_packaged_player, run_packaged_player_tcp};
-#[cfg(feature = "application")]
-pub mod runtime_host;
 pub mod evidence;
 #[cfg(feature = "input")]
 pub mod input;
 #[cfg(feature = "rendering")]
 pub mod rendering;
+#[cfg(feature = "application")]
+pub mod runtime_host;
 #[cfg(feature = "ui")]
 pub mod ui;
 pub mod worker;

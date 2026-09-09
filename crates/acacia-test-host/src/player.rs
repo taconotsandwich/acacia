@@ -190,7 +190,9 @@ impl PlayerWorker {
             |app, info| {
                 evidence.install(app);
                 let managed = boot::managed_tests(&mut app.world)?;
-                if let Err(failure) = boot::preflight(info, &options, !managed.is_empty()) {
+                if let Err(failure) =
+                    boot::preflight(info, &options, boot::managed_host_loaded(&app.world))
+                {
                     let message = failure.to_string();
                     rejected = Some(failure);
                     return Err(message);

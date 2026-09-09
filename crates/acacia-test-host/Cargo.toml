@@ -8,6 +8,7 @@ publish = false
 default = ["native"]
 native = ["acacia-test/native"]
 application = ["dep:acacia-runtime"]
+web = ["managed", "acacia-runtime/web", "acacia-runtime/acacia-window", "window", "rendering", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]
 managed = ["application", "acacia-runtime/scripting"]
 player = ["application", "native", "acacia-runtime/scripting-rs", "dep:acacia-scripting-core", "dep:tempfile", "dep:pollster"]
 input = ["dep:acacia-input"]
@@ -35,6 +36,10 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 web-time = "1.1.0"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true, optional = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
 
 [dev-dependencies]
 pollster.workspace = true

@@ -5,10 +5,22 @@ use acacia_runtime::PlayerBootInfo;
 use acacia_script_rs::NodeRef;
 use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestOptions, TestPresentation};
 
+pub(crate) fn managed_host_loaded(world: &World) -> bool {
+    #[cfg(feature = "managed")]
+    {
+        acacia_runtime::managed_test_host_loaded(world)
+    }
+    #[cfg(not(feature = "managed"))]
+    {
+        let _ = world;
+        false
+    }
+}
+
 pub(crate) fn managed_tests(world: &mut World) -> Result<Vec<TestDescriptor>, String> {
     #[cfg(feature = "managed")]
     {
-        if !acacia_runtime::managed_test_host_loaded(world) {
+        if !managed_host_loaded(world) {
             return Ok(Vec::new());
         }
         let response = acacia_runtime::dispatch_managed_test(world, "{\"op\":\"discover\"}")?;
@@ -82,4 +94,16 @@ pub(crate) fn preflight(
         }
     }
     Ok(())
+}
+
+pub(crate) fn boot_failure(
+    error: acacia_runtime::AppPreparationError,
+    rejected: Option<TestFailure>,
+) -> TestFailure {
+    match error {
+        acacia_runtime::AppPreparationError::StartupAndShutdown { .. } => {
+            TestFailure::new(FailureKind::Teardown, error.to_string())
+        }
+        _ => rejected.unwrap_or_else(|| TestFailure::new(FailureKind::Setup, error.to_string())),
+    }
 }

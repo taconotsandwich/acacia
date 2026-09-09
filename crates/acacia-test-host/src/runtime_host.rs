@@ -1,4 +1,4 @@
-#[cfg(feature = "player")]
+#[cfg(any(feature = "player", feature = "web"))]
 pub(crate) mod fixtures;
 use acacia_app::{App, ControlledClock, Time};
 use acacia_ecs::FixedTimestep;
@@ -226,7 +226,7 @@ impl Drop for ApplicationHost {
 #[path = "tests/runtime_host.rs"]
 mod tests;
 
-#[cfg(feature = "player")]
+#[cfg(any(feature = "player", feature = "web"))]
 pub(crate) async fn shutdown(
     host: &mut dyn Host,
     session: Option<crate::TestSession>,

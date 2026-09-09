@@ -112,6 +112,14 @@ mod web_settings;
     not(feature = "server")
 ))]
 mod web;
+#[cfg(all(
+    target_arch = "wasm32",
+    feature = "project-tests",
+    feature = "acacia-rendering",
+    feature = "internal-window",
+    not(feature = "server")
+))]
+pub use web::testing::{build_web_test_app, WebTestApp};
 mod world_boot;
 
 pub(crate) use config::RuntimeConfig;
@@ -122,9 +130,9 @@ pub use coreclr_host::{
 pub(crate) use error::RuntimeError;
 #[cfg(feature = "scripting")]
 pub use ffi_exports::retain_managed_pinvoke_exports;
+pub use logging::init_logging;
 #[cfg(all(feature = "scripting", feature = "project-tests"))]
 pub use managed_scripts::{dispatch_managed_test, managed_test_host_loaded};
-pub use logging::init_logging;
 pub use project_time::{apply_controlled_clock, configure_fixed_timestep};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, thiserror::Error)]
@@ -161,7 +169,6 @@ impl StartupFailure {
 
 impl Resource for StartupFailure {}
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, thiserror::Error)]
 pub enum AppPreparationError {
     #[error("startup failed: {0}")]
@@ -170,7 +177,7 @@ pub enum AppPreparationError {
     StartupAndShutdown {
         #[source]
         startup: StartupFailure,
-        shutdown: ShutdownFailure,
+        shutdown: acacia_app::ShutdownFailure,
     },
 }
 
