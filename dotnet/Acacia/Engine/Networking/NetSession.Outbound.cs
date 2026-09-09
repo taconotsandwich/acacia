@@ -138,20 +138,28 @@ public sealed partial class NetSession {
         }
     }
 
-    private void UseBackend(NetworkTransportKind transport)
+    private void UseBackend(NetworkTransportKind transport, bool authority = false)
     {
         if (transport == NetworkTransportKind.Unspecified)
             throw new ArgumentException("Network transport must be explicit.", nameof(transport));
-        if (transport == NetworkTransportKind.Quic && !_allowsNativeQuic)
+        if ((transport == NetworkTransportKind.Quic || authority) && !_allowsNativeQuic
+            && _backend is ManagedWebSocketNetBackend)
         {
             throw new InvalidOperationException(
-                "Native QUIC belongs to the engine world's default session. Use Network.* in a game or NetSession.CreateStandalone() in an isolated harness.");
+                "Native networking belongs to the engine world's default session. Use Network.* in a game or NetSession.CreateStandalone() in an isolated harness.");
         }
 #if ACACIA_BROWSER
         if (transport == NetworkTransportKind.Quic)
             throw new PlatformNotSupportedException($"Browser builds do not support {transport} networking.");
 #endif
-        if (_backend.Kind == transport)
+        if (_backend is NativeNetBackend native && (authority || transport == NetworkTransportKind.Quic))
+        {
+            native.Kind = transport;
+            return;
+        }
+        if (_backend.Kind == transport
+            && (!authority || _backend is not ManagedWebSocketNetBackend)
+            && (_backend is not NativeNetBackend || authority || transport == NetworkTransportKind.Quic))
             return;
 
         lock (_stateLock)
@@ -166,7 +174,9 @@ public sealed partial class NetSession {
         _backend = transport switch
         {
             NetworkTransportKind.Quic => new NativeNetBackend(),
-            NetworkTransportKind.WebSocket => new ManagedWebSocketNetBackend(),
+            NetworkTransportKind.WebSocket => authority
+                ? new NativeNetBackend { Kind = transport }
+                : new ManagedWebSocketNetBackend(),
             _ => throw new NotSupportedException($"Network transport {transport} is not supported."),
         };
         RebindBackendRegistrations();

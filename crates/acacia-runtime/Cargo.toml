@@ -563,7 +563,7 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 # surface, so like the other unowned infra crates it is a plain edge rather
 # than an entry in the generated `scripting` feature.
 acacia-fs = { path = "../acacia-fs" }
-acacia-net = { path = "../acacia-net", default-features = false, features = ["quic"], optional = true }
+acacia-net = { path = "../acacia-net", default-features = false, features = ["quic", "websocket"], optional = true }
 # Native Rust-script host, opt-in behind the `scripting-rs` feature (the
 # `acacia-script-rs` engine package). Native-only: the record slices it installs
 # from are a native-target linker section, so it lives with the other

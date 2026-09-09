@@ -48,6 +48,8 @@ use crate::core::net::{
 #[cfg(all(test, feature = "quic"))]
 use crate::QuicLocalDevelopmentIdentity;
 
+#[cfg(any(feature = "quic", feature = "websocket"))]
+mod authority;
 mod common;
 mod ecs_ir;
 mod events;
@@ -56,8 +58,13 @@ mod messaging;
 mod quic;
 mod session;
 mod standalone;
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 mod validator;
+#[cfg(feature = "websocket")]
+mod websocket;
+
+#[cfg(feature = "websocket")]
+pub use websocket::{acacia_net_websocket_start, FfiWebSocketServerOptions};
 
 pub use common::{acacia_net_authenticated_abi_v1, acacia_net_message_type_id_from_path};
 pub use ecs_ir::{
@@ -93,7 +100,7 @@ pub use standalone::{
     begin_managed_play_session, finish_managed_play_session,
     stop_and_destroy_all_standalone_sessions,
 };
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 pub use validator::acacia_net_managed_validator_revoke_v1;
 
 #[cfg(test)]
@@ -584,7 +591,7 @@ pub mod net_status {
 
 pub const AUTHENTICATED_ABI_V1: u32 = 0x4143_4E31;
 
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 // SAFETY: The managed owner must keep the callback and context alive through
 // every native invocation.
 pub type FfiJoinTicketValidator =

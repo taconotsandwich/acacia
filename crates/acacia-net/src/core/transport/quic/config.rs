@@ -51,8 +51,6 @@ pub const AUTH_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 /// endpoint idle, and owned-runtime shutdown. Every phase and connection
 /// shares one deadline so teardown latency is independent of peer count.
 pub(super) const CONNECTION_DRIVER_SHUTDOWN_TIMEOUT: Duration = Duration::from_millis(500);
-pub(super) const AUTH_VERIFIER_WORKERS: usize = 4;
-pub(super) const AUTH_VERIFIER_QUEUE_CAPACITY: usize = 64;
 
 pub(super) const AUTH_PROTOCOL_MAGIC: u32 = 0x4143_4E41; // "ACNA"
 pub(super) const AUTH_PROTOCOL_V1: u8 = 1;
@@ -74,12 +72,6 @@ pub(super) const SERVER_BUSY_REASON: &[u8] = b"server connection capacity reache
 
 /// Connection identifier in the QUIC world.
 pub type QuicConnId = u64;
-
-static NEXT_CONN_ID: AtomicU64 = AtomicU64::new(1);
-
-pub(super) fn next_conn_id() -> QuicConnId {
-    NEXT_CONN_ID.fetch_add(1, Ordering::Relaxed)
-}
 
 // ---------------------------------------------------------------------------
 // Cert / verifier plumbing

@@ -27,8 +27,8 @@ use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 #[cfg(test)]
 use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{mpsc, Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -37,7 +37,7 @@ use quinn::crypto::rustls::{QuicClientConfig, QuicServerConfig};
 use quinn::{ClientConfig, Endpoint, ServerConfig};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use tokio::runtime::Runtime;
-use tokio::sync::{oneshot, watch, OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{watch, OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use zeroize::Zeroizing;
 
@@ -125,19 +125,15 @@ impl rustls::client::danger::ServerCertVerifier for NoVerify {
 }
 
 #[cfg(test)]
-use auth::AuthVerifierSubmitError;
-use auth::{
-    authenticate_quic_client, authenticate_quic_server, process_auth_verifier_pool,
-    resolve_auth_rejection_reason, AuthVerifierPool,
-};
-use budget::{
-    shutdown_runtime_until, ByteBudget, ByteReservation, ConnectionSender, DriverCompletionGuard,
-    SendCmd,
-};
+use super::auth::AuthVerifierSubmitError;
+use super::auth::{process_auth_verifier_pool, AuthVerifierPool};
+use super::budget::{shutdown_runtime_until, ByteBudget, ByteReservation};
+use super::next_connection_id as next_conn_id;
+use auth::{authenticate_quic_client, authenticate_quic_server, resolve_auth_rejection_reason};
+use budget::{ConnectionSender, DriverCompletionGuard, SendCmd};
 use config::{
-    next_conn_id, QuicTrustRoots, ADMISSION_OVERFLOW_WARN_INTERVAL, AUTH_ACK_ACCEPTED,
-    AUTH_ACK_BYTES, AUTH_ACK_REJECTED, AUTH_PROTOCOL_MAGIC, AUTH_PROTOCOL_V1,
-    AUTH_REQUEST_HEADER_BYTES, AUTH_VERIFIER_QUEUE_CAPACITY, AUTH_VERIFIER_WORKERS,
+    QuicTrustRoots, ADMISSION_OVERFLOW_WARN_INTERVAL, AUTH_ACK_ACCEPTED, AUTH_ACK_BYTES,
+    AUTH_ACK_REJECTED, AUTH_PROTOCOL_MAGIC, AUTH_PROTOCOL_V1, AUTH_REQUEST_HEADER_BYTES,
     CONNECTION_DRIVER_SHUTDOWN_TIMEOUT, INBOUND_OVERFLOW_WARN_INTERVAL, SERVER_BUSY_CLOSE_CODE,
     SERVER_BUSY_REASON,
 };

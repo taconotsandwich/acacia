@@ -29,7 +29,7 @@ public sealed partial class NetworkingIntegrationTests {
     public void ManagedHost_LocalDeliveryQueueIsBounded()
     {
         int port = PickFreePort();
-        using NetSession host = NetSession.Create();
+        using NetSession host = NetSession.CreateStandalone();
         host.StartHost(WebSocketServer((ushort)port));
 
         for (int i = 0; i < NetSession.MaxLocalDeliveryCount; i++)
@@ -154,31 +154,40 @@ public sealed partial class NetworkingIntegrationTests {
     [Fact]
     public void ManagedHost_GeneratedRpcRoutesQueueLocallyWithoutSelfConnection()
     {
+        using NetSession world = NetSession.CreateStandalone();
+        NetPump.Unregister(world);
         int port = PickFreePort();
         Network.StartHost(WebSocketServer((ushort)port));
 
-        uint serverStatus = global::Acacia.Engine.Generated.NetworkRegistration
-            .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_ServerCommand(1);
-        uint allStatus = global::Acacia.Engine.Generated.NetworkRegistration
-            .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_AllNotice(2);
-        uint singleStatus = global::Acacia.Engine.Generated.NetworkRegistration
-            .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_SingleNotice(3);
+        try
+        {
+            uint serverStatus = global::Acacia.Engine.Generated.NetworkRegistration
+                .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_ServerCommand(1);
+            uint allStatus = global::Acacia.Engine.Generated.NetworkRegistration
+                .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_AllNotice(2);
+            uint singleStatus = global::Acacia.Engine.Generated.NetworkRegistration
+                .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_SingleNotice(3);
 
-        Assert.Equal((uint)NetError.None, serverStatus);
-        Assert.Equal((uint)NetError.None, allStatus);
-        Assert.Equal((uint)NetError.None, singleStatus);
-        Assert.Empty(Network.Connections);
-        Assert.Equal(3, SessionManager.Default.PendingLocalDeliveryCount);
+            Assert.Equal((uint)NetError.None, serverStatus);
+            Assert.Equal((uint)NetError.None, allStatus);
+            Assert.Equal((uint)NetError.None, singleStatus);
+            Assert.Empty(Network.Connections);
+            Assert.Equal(3, SessionManager.Default.PendingLocalDeliveryCount);
 
-        NetPump.Tick();
+            NetPump.Tick();
 
-        Assert.Equal(0, SessionManager.Default.PendingLocalDeliveryCount);
+            Assert.Equal(0, SessionManager.Default.PendingLocalDeliveryCount);
+        }
+        finally
+        {
+            Network.Stop();
+        }
     }
 
     [Fact]
     public void StateMachine_StartFailureLeavesManagedRolesStopped()
     {
-        using NetSession session = NetSession.Create();
+        using NetSession session = NetSession.CreateStandalone();
 
         Assert.Throws<ArgumentException>(() => session.StartHost(
             WebSocketServer(0)));

@@ -4,29 +4,19 @@ namespace Acacia.Engine.Networking;
 
 internal static class ManagedNetWire
 {
-    private const uint ManagedNetWireV1Magic = 0x314E4341;
-    private const byte ManagedNetWireV1 = 1;
     private const byte InternalControlFlag = 0x80;
     private const byte AssignClientIdControl = 1;
     private const byte AuthenticateControl = 2;
-    internal const int HeaderSize = 20;
+    internal const int HeaderSize = 14;
+    internal const int IdentityFrameSize = HeaderSize + 1 + sizeof(ulong);
 
     public static byte[] Encode(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
     {
         if (channel != ChannelKind.ReliableOrdered)
-        {
-            throw new NetException(
-                "Managed WebSocket transport supports only ReliableOrdered channels.",
-                NetError.Conflict);
-        }
+            throw new NetException("WebSocket transport supports only ReliableOrdered channels.", NetError.Conflict);
         if (payload.Length > NetworkPayloadLimits.MaxApplicationPayloadBytes)
             throw new NetException("WebSocket payload exceeds the application payload limit.", NetError.FrameTooLarge);
-        byte[] frame = new byte[HeaderSize + payload.Length];
-        BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(0, 4), ManagedNetWireV1Magic);
-        frame[4] = ManagedNetWireV1;
-        frame[5] = (byte)channel;
-        BinaryPrimitives.WriteUInt64LittleEndian(frame.AsSpan(8, 8), typeId);
-        BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(16, 4), payload.Length);
+        byte[] frame = Header(0, typeId, payload.Length);
         payload.CopyTo(frame.AsSpan(HeaderSize));
         return frame;
     }
@@ -35,115 +25,76 @@ internal static class ManagedNetWire
     {
         if (authoritativeId == 0)
             throw new ArgumentOutOfRangeException(nameof(authoritativeId));
-        byte[] frame = new byte[HeaderSize + sizeof(ulong)];
-        BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(0, 4), ManagedNetWireV1Magic);
-        frame[4] = ManagedNetWireV1;
-        frame[5] = (byte)ChannelKind.ReliableOrdered;
-        frame[6] = InternalControlFlag;
-        frame[7] = AssignClientIdControl;
-        BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(16, 4), sizeof(ulong));
-        BinaryPrimitives.WriteUInt64LittleEndian(frame.AsSpan(HeaderSize, sizeof(ulong)), authoritativeId);
+        byte[] frame = Header(InternalControlFlag, 0, 1 + sizeof(ulong));
+        frame[HeaderSize] = AssignClientIdControl;
+        BinaryPrimitives.WriteUInt64BigEndian(frame.AsSpan(HeaderSize + 1), authoritativeId);
         return frame;
     }
 
     public static byte[] EncodeAuthentication(ReadOnlySpan<byte> ticket)
     {
         JoinTicketWire.ValidateTicketSize(ticket.Length, nameof(ticket));
-        byte[] frame = new byte[HeaderSize + ticket.Length];
-        BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(0, 4), ManagedNetWireV1Magic);
-        frame[4] = ManagedNetWireV1;
-        frame[5] = (byte)ChannelKind.ReliableOrdered;
-        frame[6] = InternalControlFlag;
-        frame[7] = AuthenticateControl;
-        BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(16, 4), ticket.Length);
-        ticket.CopyTo(frame.AsSpan(HeaderSize));
+        byte[] frame = Header(InternalControlFlag, 0, 1 + ticket.Length);
+        frame[HeaderSize] = AuthenticateControl;
+        ticket.CopyTo(frame.AsSpan(HeaderSize + 1));
         return frame;
     }
 
     public static bool TryDecodeAuthentication(ReadOnlySpan<byte> frame, out byte[] ticket)
     {
         ticket = Array.Empty<byte>();
-        if (frame.Length < HeaderSize
-            || frame.Length > HeaderSize + JoinTicketWire.MaxTicketBytes
-            || BinaryPrimitives.ReadUInt32LittleEndian(frame[..4]) != ManagedNetWireV1Magic
-            || frame[4] != ManagedNetWireV1
-            || frame[5] != (byte)ChannelKind.ReliableOrdered
-            || frame[6] != InternalControlFlag
-            || frame[7] != AuthenticateControl
-            || BinaryPrimitives.ReadUInt64LittleEndian(frame.Slice(8, 8)) != 0)
-        {
+        if (!TryDecodeHeader(frame, InternalControlFlag, out ulong typeId, out ReadOnlySpan<byte> payload)
+            || typeId != 0 || payload.Length == 0 || payload[0] != AuthenticateControl)
             return false;
-        }
-        int length = BinaryPrimitives.ReadInt32LittleEndian(frame.Slice(16, 4));
-        if (length != frame.Length - HeaderSize)
-            return false;
-        try
-        {
-            JoinTicketWire.ValidateTicketSize(length, nameof(frame));
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-        ticket = frame.Slice(HeaderSize, length).ToArray();
+        try { JoinTicketWire.ValidateTicketSize(payload.Length - 1, nameof(frame)); }
+        catch (ArgumentException) { return false; }
+        ticket = payload[1..].ToArray();
         return true;
     }
 
     public static bool HasReservedControlMetadata(ReadOnlySpan<byte> frame) =>
-        frame.Length >= 8 && (frame[6] != 0 || frame[7] != 0);
+        frame.Length > 0 && (frame[0] & InternalControlFlag) != 0;
 
-    public static bool TryDecodeClientIdentityAssignment(
-        ReadOnlySpan<byte> frame,
-        out ulong authoritativeId)
+    public static bool TryDecodeClientIdentityAssignment(ReadOnlySpan<byte> frame, out ulong authoritativeId)
     {
         authoritativeId = 0;
-        if (frame.Length != HeaderSize + sizeof(ulong))
+        if (!TryDecodeHeader(frame, InternalControlFlag, out ulong typeId, out ReadOnlySpan<byte> payload)
+            || typeId != 0 || payload.Length != 1 + sizeof(ulong) || payload[0] != AssignClientIdControl)
             return false;
-        if (BinaryPrimitives.ReadUInt32LittleEndian(frame[..4]) != ManagedNetWireV1Magic
-            || frame[4] != ManagedNetWireV1)
-            return false;
-        if (frame[5] != (byte)ChannelKind.ReliableOrdered
-            || frame[6] != InternalControlFlag
-            || frame[7] != AssignClientIdControl)
-        {
-            return false;
-        }
-        if (BinaryPrimitives.ReadUInt64LittleEndian(frame.Slice(8, 8)) != 0
-            || BinaryPrimitives.ReadInt32LittleEndian(frame.Slice(16, 4)) != sizeof(ulong))
-        {
-            return false;
-        }
-        authoritativeId = BinaryPrimitives.ReadUInt64LittleEndian(
-            frame.Slice(HeaderSize, sizeof(ulong)));
+        authoritativeId = BinaryPrimitives.ReadUInt64BigEndian(payload[1..]);
         return authoritativeId != 0;
     }
 
-    public static bool TryDecode(
-        ReadOnlySpan<byte> frame,
-        out ulong typeId,
-        out ChannelKind channel,
-        out byte[] payload)
+    public static bool TryDecode(ReadOnlySpan<byte> frame, out ulong typeId, out ChannelKind channel, out byte[] payload)
     {
-        typeId = 0;
         channel = ChannelKind.ReliableOrdered;
         payload = Array.Empty<byte>();
-        if (frame.Length < HeaderSize
-            || frame.Length > HeaderSize + NetworkPayloadLimits.MaxApplicationPayloadBytes)
+        if (!TryDecodeHeader(frame, 0, out typeId, out ReadOnlySpan<byte> body))
             return false;
-        if (BinaryPrimitives.ReadUInt32LittleEndian(frame[..4]) != ManagedNetWireV1Magic)
+        payload = body.ToArray();
+        return true;
+    }
+
+    private static byte[] Header(byte flags, ulong typeId, int payloadLength)
+    {
+        byte[] frame = new byte[HeaderSize + payloadLength];
+        frame[0] = flags;
+        frame[1] = (byte)ChannelKind.ReliableOrdered;
+        BinaryPrimitives.WriteUInt64BigEndian(frame.AsSpan(2, 8), typeId);
+        BinaryPrimitives.WriteInt32BigEndian(frame.AsSpan(10, 4), payloadLength);
+        return frame;
+    }
+
+    private static bool TryDecodeHeader(ReadOnlySpan<byte> frame, byte flags, out ulong typeId, out ReadOnlySpan<byte> payload)
+    {
+        typeId = 0;
+        payload = default;
+        if (frame.Length < HeaderSize || frame.Length > HeaderSize + NetworkPayloadLimits.MaxApplicationPayloadBytes
+            || frame[0] != flags || frame[1] != (byte)ChannelKind.ReliableOrdered
+            || BinaryPrimitives.ReadInt32BigEndian(frame.Slice(10, 4)) != frame.Length - HeaderSize)
             return false;
-        if (frame[4] != ManagedNetWireV1)
-            return false;
-        if (frame[5] != (byte)ChannelKind.ReliableOrdered)
-            return false;
-        if (frame[6] != 0 || frame[7] != 0)
-            return false;
-        int payloadLen = BinaryPrimitives.ReadInt32LittleEndian(frame.Slice(16, 4));
-        if (payloadLen < 0 || payloadLen != frame.Length - HeaderSize)
-            return false;
-        typeId = BinaryPrimitives.ReadUInt64LittleEndian(frame.Slice(8, 8));
-        channel = (ChannelKind)frame[5];
-        payload = frame.Slice(HeaderSize, payloadLen).ToArray();
+        typeId = BinaryPrimitives.ReadUInt64BigEndian(frame.Slice(2, 8));
+        payload = frame[HeaderSize..];
         return true;
     }
 }

@@ -1,14 +1,11 @@
 use std::net::SocketAddr;
-use std::sync::Arc;
 
 use crate::{QuicLocalDevelopmentIdentity, QuicServerIdentity, TransportConfig};
 
+use super::authority::start_authority;
 use super::common::{
-    map_net_error, reject_managed_play_service_start, slice_arg, status_invalid, status_ok,
-    str_arg, with_net, write_out, write_out_slice,
-};
-use super::validator::{
-    register_managed_validator_lease, remove_managed_validator_lease, ManagedValidatorLease,
+    reject_managed_play_service_start, slice_arg, status_invalid, status_ok, str_arg, write_out,
+    write_out_slice,
 };
 use super::{FfiByteSlice, FfiJoinTicketValidator};
 
@@ -94,35 +91,14 @@ macro_rules! start_quic_authority_from_ffi {
             Ok(identity) => identity,
             Err(error) => return map_quic_config_error(error),
         };
-        let Some(validator) = $validator else {
-            return status_invalid("join-ticket validator callback is null");
-        };
-        if $validator_context == 0 {
-            return status_invalid("join-ticket validator context is null");
-        }
-        let lease = Arc::new(ManagedValidatorLease::new(validator, $validator_context));
-        let lease_id = register_managed_validator_lease(&lease);
-        let authenticator: Arc<dyn crate::AuthHandler> = lease.clone();
-        let result = with_net(|net| {
-            let transport = TransportConfig::quic_server_authenticated(identity, authenticator);
-            if $host {
-                net.start_host_with_and_wait(addr, transport, std::time::Duration::from_secs(1))
-            } else {
-                net.start_server_with_and_wait(addr, transport, std::time::Duration::from_secs(1))
-            }
-            .map_err(map_net_error)
-        });
-        match result {
-            Ok(()) => {
-                write_out($out_validator_lease, lease_id);
-                status_ok()
-            }
-            Err(code) => {
-                lease.revoke();
-                let _ = remove_managed_validator_lease(lease_id);
-                code
-            }
-        }
+        start_authority(
+            addr,
+            $host,
+            $validator,
+            $validator_context,
+            $out_validator_lease,
+            |authenticator| TransportConfig::quic_server_authenticated(identity, authenticator),
+        )
     }};
 }
 

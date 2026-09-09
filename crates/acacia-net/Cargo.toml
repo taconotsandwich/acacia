@@ -12,7 +12,7 @@ name = "acacia_net"
 
 [features]
 # Game-layer modules.
-default = ["replication", "script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic"]
+default = ["replication", "script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic", "websocket"]
 replication = []
 script-replication = ["replication", "dep:acacia-scripting-core", "acacia-scripting-core/managed", "dep:acacia-script-rs"]
 prediction = []
@@ -30,6 +30,7 @@ rpc = []
 # stack from the build; the in-memory loopback transport stays available and
 # NetPlugin then requires an explicit transport. Networked games keep this on.
 quic = ["dep:quinn", "dep:rustls", "dep:rcgen", "dep:webpki-roots", "dep:tokio"]
+websocket = ["dep:tokio-tungstenite", "dep:tokio-rustls", "dep:rustls", "dep:tokio", "dep:futures"]
 
 # Core-level optional features.
 tap = []
@@ -66,6 +67,7 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 # Workspace deps that are already pinned in the root Cargo.toml.
 bytes = { workspace = true }
 flume = { workspace = true }
+futures = { workspace = true, optional = true }
 glam = { workspace = true }
 hmac = { workspace = true }
 lz4_flex = { workspace = true, optional = true }
@@ -78,7 +80,9 @@ webpki-roots = { version = "=1.0.9", optional = true }
 serde = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, optional = true, features = ["rt-multi-thread", "fs", "sync", "macros", "time"] }
+tokio = { workspace = true, optional = true, features = ["rt-multi-thread", "fs", "sync", "macros", "time", "net", "io-util"] }
+tokio-tungstenite = { workspace = true, optional = true }
+tokio-rustls = { workspace = true, optional = true }
 tracing = { workspace = true }
 xxhash-rust = { workspace = true }
 zeroize = { workspace = true }

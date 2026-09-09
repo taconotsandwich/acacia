@@ -139,7 +139,7 @@ public sealed partial class NetworkingIntegrationTests
     public void OrdinarySession_RejectsNativeQuicWithoutAnOwnedWorld()
     {
         using NetSession session = NetSession.Create();
-        using QuicServerIdentity identity = QuicServerIdentity.FromDer(
+        using NetworkServerIdentity identity = NetworkServerIdentity.FromDer(
             new[] { new byte[] { 1 } },
             new byte[] { 2 });
 
@@ -200,7 +200,7 @@ public sealed partial class NetworkingIntegrationTests
     public void ManagedHost_RawBackpressureMapsToStatusCode()
     {
         int port = PickFreePort();
-        using NetSession host = NetSession.Create();
+        using NetSession host = NetSession.CreateStandalone();
         host.StartHost(WebSocketServer((ushort)port));
         ReadOnlySpan<byte> payload = new byte[] { 1 };
 

@@ -421,7 +421,7 @@ public sealed partial class NetworkingIntegrationTests {
     public async Task ManagedWebSocketUpstreamDisconnectStopsOnlyTheClientRole()
     {
         int port = PickFreePort();
-        using NetSession server = NetSession.Create();
+        using var server = new NativeServerHarness();
         using NetSession client = NetSession.Create();
         bool disconnected = false;
         client.ClientDisconnected += (_, _) => disconnected = true;
@@ -456,7 +456,7 @@ public sealed partial class NetworkingIntegrationTests {
     public async Task ManagedWebSocketRemotePeerDisconnectKeepsServerRoleActive()
     {
         int port = PickFreePort();
-        using NetSession server = NetSession.Create();
+        using var server = new NativeServerHarness();
         using NetSession client = NetSession.Create();
         server.StartServer(WebSocketServer((ushort)port));
         client.StartClient(WebSocketClient(

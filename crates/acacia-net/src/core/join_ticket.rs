@@ -446,7 +446,7 @@ fn verify_ticket(
 /// It still validates the complete bounded ACJT envelope before any identity
 /// becomes visible to gameplay.
 #[cfg(feature = "ffi")]
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 pub(crate) fn decode_validated_ticket_identity(
     ticket: &[u8],
 ) -> Result<JoinTicketIdentity, JoinTicketValidationError> {

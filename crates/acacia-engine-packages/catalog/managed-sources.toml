@@ -468,6 +468,7 @@ files = [
 requirements = [["acacia-networking"]]
 files = [
   "NativeMethodsNet.cs",
+  "NativeMethodsWebSocket.cs",
   "Networking/AcaciaNet.SessionAndIdentity.cs",
   "Networking/AcaciaNet.cs",
   "Networking/AcaciaNetPostcard.cs",
@@ -479,6 +480,7 @@ files = [
   "Networking/ManagedWebSocketNetBackend.Types.cs",
   "Networking/ManagedWebSocketNetBackend.cs",
   "Networking/NativeNetBackend.cs",
+  "Networking/NativeNetBackend.Authority.cs",
   "Networking/NetBackend.cs",
   "Networking/NetSession.Admission.cs",
   "Networking/NetSession.Diagnostics.cs",
@@ -491,6 +493,7 @@ files = [
   "Networking/NetworkAuthentication.Wire.cs",
   "Networking/NetworkAuthentication.cs",
   "Networking/QuicTls.cs",
+  "Networking/WebSocketServerSecurity.cs",
   "NetworkingAttributes.cs",
 ]
 

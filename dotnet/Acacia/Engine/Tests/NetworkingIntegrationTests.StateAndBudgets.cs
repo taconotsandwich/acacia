@@ -101,12 +101,12 @@ public sealed partial class NetworkingIntegrationTests {
     }
 
     [Fact]
-    public void StateMachine_QuicServerIdentityDisposeGuardsAccessWhileSnapshotRemainsValid()
+    public void StateMachine_NetworkServerIdentityDisposeGuardsAccessWhileSnapshotRemainsValid()
     {
-        QuicServerIdentity identity = QuicServerIdentity.FromDer(
+        NetworkServerIdentity identity = NetworkServerIdentity.FromDer(
             new[] { new byte[] { 1, 2, 3 } },
             new byte[] { 9, 8, 7, 6 });
-        QuicServerCredentialSnapshot snapshot = identity.CreateCredentialSnapshot();
+        NetworkServerCredentialSnapshot snapshot = identity.CreateCredentialSnapshot();
 
         identity.Dispose();
         identity.Dispose();
@@ -127,11 +127,11 @@ public sealed partial class NetworkingIntegrationTests {
         byte[] expectedKey = Enumerable.Range(1, 64).Select(value => (byte)value).ToArray();
         for (int iteration = 0; iteration < 32; iteration++)
         {
-            using QuicServerIdentity identity = QuicServerIdentity.FromDer(
+            using NetworkServerIdentity identity = NetworkServerIdentity.FromDer(
                 new[] { new byte[] { 1, 2, 3 } },
                 expectedKey);
             using var start = new ManualResetEventSlim(false);
-            QuicServerCredentialSnapshot? snapshot = null;
+            NetworkServerCredentialSnapshot? snapshot = null;
             Exception? snapshotError = null;
             Task snapshotTask = Task.Run(() =>
             {
@@ -173,8 +173,8 @@ public sealed partial class NetworkingIntegrationTests {
             return;
 
         QuicLocalDevelopmentIdentity development = QuicLocalDevelopmentIdentity.Generate();
-        QuicServerIdentity serverIdentity = development.ServerIdentity;
-        QuicServerCredentialSnapshot snapshot = serverIdentity.CreateCredentialSnapshot();
+        NetworkServerIdentity serverIdentity = development.ServerIdentity;
+        NetworkServerCredentialSnapshot snapshot = serverIdentity.CreateCredentialSnapshot();
 
         development.Dispose();
         development.Dispose();
@@ -191,7 +191,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         int port = PickFreePort();
         string path = "/acacia-net-test";
-        using NetSession server = NetSession.Create();
+        using var server = new NativeServerHarness();
         using NetSession client = NetSession.Create();
         var received = new List<uint>();
         ClientId serverObservedClient = ClientId.None;
@@ -232,7 +232,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         int port = PickFreePort();
         string path = "/acacia-net-large-inbox-test";
-        using NetSession server = NetSession.Create();
+        using var server = new NativeServerHarness();
         using NetSession client = NetSession.Create();
         var received = new List<uint>();
 
@@ -321,7 +321,7 @@ public sealed partial class NetworkingIntegrationTests {
             11,
             ChannelKind.ReliableOrdered,
             new byte[] { 1 });
-        malformed[5] = (byte)ChannelKind.ReliableUnordered;
+        malformed[1] = (byte)ChannelKind.ReliableUnordered;
 
         Assert.False(ManagedNetWire.TryDecode(
             malformed,
@@ -335,7 +335,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         int port = PickFreePort();
         string path = "/acacia-net-invalid-channel";
-        using NetSession server = NetSession.Create();
+        using var server = new NativeServerHarness();
         using var socket = new ClientWebSocket();
         NetworkCredentials credentials = NewCredentials();
         byte[] credentialSnapshot = credentials.CreateSnapshot();
@@ -359,7 +359,7 @@ public sealed partial class NetworkingIntegrationTests {
                 System.Security.Cryptography.CryptographicOperations.ZeroMemory(authentication);
             }
 
-            byte[] identityFrame = new byte[ManagedNetWire.HeaderSize + sizeof(ulong)];
+            byte[] identityFrame = new byte[ManagedNetWire.IdentityFrameSize];
             WebSocketReceiveResult identityResult = await socket.ReceiveAsync(
                 identityFrame,
                 CancellationToken.None);
@@ -373,7 +373,7 @@ public sealed partial class NetworkingIntegrationTests {
                 31,
                 ChannelKind.ReliableOrdered,
                 new byte[] { 1 });
-            invalidFrame[5] = byte.MaxValue;
+            invalidFrame[1] = byte.MaxValue;
             await socket.SendAsync(
                 invalidFrame.AsMemory(),
                 WebSocketMessageType.Binary,
@@ -413,15 +413,11 @@ public sealed partial class NetworkingIntegrationTests {
             NetworkEndpoint.WebSocket("game.example.test", 443, secure: true),
             NewCredentials());
 
-        Assert.Equal(
-            NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
-            localServer.CredentialTransportPolicy);
+        Assert.Equal(0u, localServer.WebSocketSecurity!.Mode);
         Assert.Equal(
             NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
             localClient.CredentialTransportPolicy);
-        Assert.Equal(
-            NetworkCredentialTransportPolicy.RequireEncryption,
-            remoteServer.CredentialTransportPolicy);
+        Assert.Equal(0u, remoteServer.WebSocketSecurity!.Mode);
         Assert.Equal(
             NetworkCredentialTransportPolicy.RequireEncryption,
             remoteClient.CredentialTransportPolicy);

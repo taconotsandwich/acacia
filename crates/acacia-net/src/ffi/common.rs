@@ -7,7 +7,7 @@ use crate::core::error::NetError;
 use crate::core::message::MessageTypeId;
 use crate::core::net::{ConnectionId, NetworkSession};
 
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 use super::FfiJoinTicketValidator;
 use super::{net_status, AUTHENTICATED_ABI_V1};
 
@@ -155,7 +155,7 @@ pub(super) fn claim_standalone_session(
     super::standalone::StandaloneSession::with_world_claim(app, world_claim)
 }
 
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 /// Invoke the managed join-ticket validator while its lease holds the callback
 /// and context alive.
 ///

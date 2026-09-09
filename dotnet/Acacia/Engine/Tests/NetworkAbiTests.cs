@@ -158,7 +158,7 @@ public sealed class NetworkAbiTests
             (typeof(IssuedJoinTicket), "Acacia.Engine.Networking"),
             (typeof(JoinTicketIdentity), "Acacia.Engine.Networking"),
             (typeof(JoinTicketAuthenticator), "Acacia.Engine.Networking"),
-            (typeof(QuicServerIdentity), "Acacia.Engine.Networking"),
+            (typeof(NetworkServerIdentity), "Acacia.Engine.Networking"),
             (typeof(QuicClientTrust), "Acacia.Engine.Networking"),
             (typeof(QuicLocalDevelopmentIdentity), "Acacia.Engine.Networking"),
         };

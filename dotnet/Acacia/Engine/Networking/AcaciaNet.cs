@@ -249,15 +249,14 @@ public sealed class NetworkServerOptions
     public string Host { get; init; } = "";
     public ushort Port { get; init; }
     public string Path { get; init; } = "/";
-    public bool Secure { get; init; }
-    public QuicServerIdentity? QuicIdentity { get; init; }
+    public NetworkServerIdentity? QuicIdentity { get; init; }
     public required JoinTicketAuthenticator Authenticator { get; init; }
-    public NetworkCredentialTransportPolicy CredentialTransportPolicy { get; init; } =
-        NetworkCredentialTransportPolicy.RequireEncryption;
+    public WebSocketServerSecurity? WebSocketSecurity { get; init; }
+    public IReadOnlyList<string> AllowedOrigins { get; init; } = Array.Empty<string>();
 
     public static NetworkServerOptions Quic(
         ushort port,
-        QuicServerIdentity identity,
+        NetworkServerIdentity identity,
         JoinTicketAuthenticator authenticator,
         string host = "[::]") => new()
         {
@@ -273,8 +272,8 @@ public sealed class NetworkServerOptions
         JoinTicketAuthenticator authenticator,
         string host = "127.0.0.1",
         string path = "/",
-        bool secure = false,
-        NetworkCredentialTransportPolicy? credentialTransportPolicy = null)
+        WebSocketServerSecurity? security = null,
+        IReadOnlyList<string>? allowedOrigins = null)
     {
         ArgumentNullException.ThrowIfNull(authenticator);
         string resolvedHost = string.IsNullOrWhiteSpace(host) ? "127.0.0.1" : host.Trim();
@@ -284,12 +283,9 @@ public sealed class NetworkServerOptions
             Host = resolvedHost,
             Port = port,
             Path = path,
-            Secure = secure,
+            WebSocketSecurity = security ?? WebSocketServerSecurity.LocalDevelopment(),
+            AllowedOrigins = allowedOrigins?.ToArray() ?? Array.Empty<string>(),
             Authenticator = authenticator,
-            CredentialTransportPolicy = NetworkCredentialPolicyDefaults.ForWebSocket(
-                secure,
-                resolvedHost,
-                credentialTransportPolicy),
         };
     }
 }

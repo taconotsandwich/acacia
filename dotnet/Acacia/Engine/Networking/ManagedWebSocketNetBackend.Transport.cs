@@ -20,28 +20,6 @@ internal sealed partial class ManagedWebSocketNetBackend
         }
     }
 
-    internal static async Task RejectSocketAsync(
-        WebSocket socket,
-        WebSocketCloseStatus status,
-        string reason)
-    {
-        try
-        {
-            using var timeout = new CancellationTokenSource(CloseHandshakeTimeoutMilliseconds);
-            await CloseSocketAsync(socket, status, reason, timeout.Token).ConfigureAwait(false);
-        }
-        finally
-        {
-            try
-            {
-                socket.Abort();
-            }
-            catch
-            {
-            }
-        }
-    }
-
     private async Task<byte[]> ReceiveOneBinaryMessageAsync(
         WebSocket socket,
         int maximumBytes,
@@ -220,21 +198,6 @@ internal sealed partial class ManagedWebSocketNetBackend
     {
         foreach (SharedOutboundFrame frame in discarded)
             frame.Release(budget);
-    }
-
-    private static async Task SendClientIdentityAssignmentAsync(
-        Peer peer,
-        ClientId authoritativeId,
-        CancellationToken ct)
-    {
-        byte[] frame = ManagedNetWire.EncodeClientIdentityAssignment(authoritativeId.Raw);
-        if (peer.Socket.State != WebSocketState.Open)
-            throw new WebSocketException("WebSocket closed before identity assignment.");
-        await peer.Socket.SendAsync(
-            frame.AsMemory(),
-            WebSocketMessageType.Binary,
-            true,
-            ct).ConfigureAwait(false);
     }
 
     private (long Generation, CancellationToken Token) BeginRun()

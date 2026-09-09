@@ -400,6 +400,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING'))))">
     <Compile Include="NativeMethodsNet.cs" />
+    <Compile Include="NativeMethodsWebSocket.cs" />
     <Compile Include="Networking/AcaciaNet.SessionAndIdentity.cs" />
     <Compile Include="Networking/AcaciaNet.cs" />
     <Compile Include="Networking/AcaciaNetPostcard.cs" />
@@ -411,6 +412,7 @@
     <Compile Include="Networking/ManagedWebSocketNetBackend.Types.cs" />
     <Compile Include="Networking/ManagedWebSocketNetBackend.cs" />
     <Compile Include="Networking/NativeNetBackend.cs" />
+    <Compile Include="Networking/NativeNetBackend.Authority.cs" />
     <Compile Include="Networking/NetBackend.cs" />
     <Compile Include="Networking/NetSession.Admission.cs" />
     <Compile Include="Networking/NetSession.Diagnostics.cs" />
@@ -423,6 +425,7 @@
     <Compile Include="Networking/NetworkAuthentication.Wire.cs" />
     <Compile Include="Networking/NetworkAuthentication.cs" />
     <Compile Include="Networking/QuicTls.cs" />
+    <Compile Include="Networking/WebSocketServerSecurity.cs" />
     <Compile Include="NetworkingAttributes.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))))">

@@ -10,9 +10,9 @@ internal sealed partial class ManagedWebSocketNetBackend
         lock (_lock)
         {
             if (!IsGenerationActiveLocked(peer.Generation)
-                || _peers.Count + _reservedPeerAdmissions >= MaxPeerCount)
+                || _peers.Count >= MaxPeerCount)
                 return false;
-            if (_events.Count + _reservedConnectedEvents >= MaxEventCount)
+            if (_events.Count >= MaxEventCount)
             {
                 _droppedEventCount++;
                 return false;
@@ -20,47 +20,6 @@ internal sealed partial class ManagedWebSocketNetBackend
             _peers[peer.Id] = peer;
             _events.Enqueue(CreateEvent(kind: 0, peer.Id, hasConn: true, DisconnectReason.ClosedByPeer));
             return true;
-        }
-    }
-
-    private bool TryReservePeerAdmission(long generation)
-    {
-        lock (_lock)
-        {
-            if (!IsGenerationActiveLocked(generation)
-                || _peers.Count + _reservedPeerAdmissions >= MaxPeerCount
-                || _events.Count + _reservedConnectedEvents >= MaxEventCount)
-            {
-                return false;
-            }
-            _reservedPeerAdmissions++;
-            _reservedConnectedEvents++;
-            return true;
-        }
-    }
-
-    private bool CommitPeerAdmission(Peer peer)
-    {
-        lock (_lock)
-        {
-            if (!IsGenerationActiveLocked(peer.Generation))
-                return false;
-            _reservedPeerAdmissions--;
-            _reservedConnectedEvents--;
-            _peers[peer.Id] = peer;
-            _events.Enqueue(CreateEvent(kind: 0, peer.Id, hasConn: true, DisconnectReason.ClosedByPeer));
-            return true;
-        }
-    }
-
-    private void ReleasePeerAdmission(long generation)
-    {
-        lock (_lock)
-        {
-            if (_generation != generation)
-                return;
-            _reservedPeerAdmissions--;
-            _reservedConnectedEvents--;
         }
     }
 
@@ -154,7 +113,7 @@ internal sealed partial class ManagedWebSocketNetBackend
     {
         if (!_acceptQueuedWork)
             return false;
-        if (_events.Count + _reservedConnectedEvents >= MaxEventCount)
+        if (_events.Count >= MaxEventCount)
         {
             _droppedEventCount++;
             return false;
