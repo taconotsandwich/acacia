@@ -1,3 +1,4 @@
+mod browser;
 mod coverage;
 pub use coverage::{
     contract_coverage, write_coverage_json, ContractCoverage, ContractCoverageReport,
