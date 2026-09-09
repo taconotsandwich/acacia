@@ -1,3 +1,8 @@
+mod capture;
+pub use capture::{
+    display_output, run_bounded, BoundedPipeCapture, BoundedPipeOutput, CapturedOutput,
+};
+
 use std::{
     fmt,
     process::{Child, Command},

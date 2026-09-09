@@ -1,3 +1,4 @@
+use acacia_process_supervisor::run_bounded;
 use std::{
     ffi::OsString,
     io,
@@ -6,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-use crate::{bounded_process::run_bounded, executable_artifact::ExecutableFileIdentity};
+use crate::executable_artifact::ExecutableFileIdentity;
 
 mod host_environment;
 mod target_compile;

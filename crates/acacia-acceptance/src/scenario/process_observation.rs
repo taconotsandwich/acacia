@@ -1,3 +1,4 @@
+use acacia_process_supervisor::BoundedPipeCapture;
 use std::{
     path::Path,
     process::ExitStatus,
@@ -6,8 +7,7 @@ use std::{
 };
 
 use crate::{
-    bounded_file::read_bounded_nofollow_regular_file, bounded_process::BoundedPipeCapture,
-    ScenarioProcessId, ScenarioProcessRegistry,
+    bounded_file::read_bounded_nofollow_regular_file, ScenarioProcessId, ScenarioProcessRegistry,
 };
 
 const PROCESS_POLL_INTERVAL: Duration = Duration::from_millis(10);

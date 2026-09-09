@@ -1,3 +1,4 @@
+use acacia_process_supervisor::{display_output, BoundedPipeCapture};
 use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -12,7 +13,6 @@ use super::{
     WORKER_ROOT_ENV,
 };
 use crate::{
-    bounded_process::{display_output, BoundedPipeCapture},
     executable_artifact::{ExecutableRole, RequiredExecutableArtifact},
     scenario::{
         adapters::PlatformBuildAdapter,

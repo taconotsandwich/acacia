@@ -1,3 +1,4 @@
+use acacia_process_supervisor::{display_output, BoundedPipeCapture};
 use std::{
     collections::BTreeSet,
     process::{Command, Stdio},
@@ -5,7 +6,6 @@ use std::{
 };
 
 use crate::{
-    bounded_process::{display_output, BoundedPipeCapture},
     AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit,
     ObservationValue, ObservedObservation, ScenarioScope,
 };

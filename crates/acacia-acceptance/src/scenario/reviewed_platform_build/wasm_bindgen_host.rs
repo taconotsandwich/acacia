@@ -1,3 +1,4 @@
+use acacia_process_supervisor::run_bounded;
 use std::{
     fs, io,
     path::{Component, Path, PathBuf},
@@ -9,7 +10,6 @@ use serde::Deserialize;
 
 use crate::{
     bounded_file::read_bounded_nofollow_regular_file,
-    bounded_process::run_bounded,
     executable_artifact::{HostedExecutableArtifact, RequiredExecutableArtifact},
 };
 

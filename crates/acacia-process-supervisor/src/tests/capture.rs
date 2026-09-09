@@ -13,7 +13,7 @@ use std::{
 use super::{read_bounded_pipe, run_bounded};
 
 const CHILD_MODE: &str = "ACACIA_C11_BOUNDED_CHILD_MODE";
-const CHILD_FILTER: &str = "bounded_process::tests::c11_bounded_subprocess_child";
+const CHILD_FILTER: &str = "capture::tests::c11_bounded_subprocess_child";
 
 #[test]
 fn bounded_subprocess_captures_both_streams() {

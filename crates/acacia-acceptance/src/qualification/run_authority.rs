@@ -1,3 +1,4 @@
+use acacia_process_supervisor::{display_output, run_bounded};
 use std::{
     collections::BTreeMap,
     fs,
@@ -14,7 +15,6 @@ use acacia_validation::{
 
 use super::{acceptance_catalog_digest, require_fixture_inventory, INVENTORY_DOCUMENT};
 use crate::{
-    bounded_process::{display_output, run_bounded},
     fixture_inventory_digest, AutomatedEvidenceEnvelope, AutomatedEvidenceReport,
     AutomatedRunAuthority, AutomatedRunSubject, ExecutionTarget, FeatureCorpusSnapshot,
     FixtureIdentity, ReviewedFeatureCorpus,

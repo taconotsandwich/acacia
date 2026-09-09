@@ -1,3 +1,4 @@
+use acacia_process_supervisor::{display_output, BoundedPipeCapture};
 use std::{
     fs::{self, OpenOptions},
     io::Write,
@@ -18,7 +19,6 @@ use super::{
     process::{drain_worker_processes, read_bounded_regular_file, wait_for_worker_exit},
 };
 use crate::{
-    bounded_process::{display_output, BoundedPipeCapture},
     executable_artifact::ExecutableFileIdentity,
     identify_fixture_source,
     scenario::{prepare_command_environment, set_controlled_command_path},

@@ -1,3 +1,4 @@
+use acacia_process_supervisor::run_bounded;
 use std::{
     ffi::OsString,
     fs, io,
@@ -11,8 +12,7 @@ use super::{
     WEB_RUST_TARGET,
 };
 use crate::{
-    bounded_file::read_bounded_nofollow_regular_file, bounded_process::run_bounded,
-    bounded_wasm::validate_bounded_core_wasm,
+    bounded_file::read_bounded_nofollow_regular_file, bounded_wasm::validate_bounded_core_wasm,
 };
 
 const TARGET_PROBE_TIMEOUT: Duration = Duration::from_secs(30);

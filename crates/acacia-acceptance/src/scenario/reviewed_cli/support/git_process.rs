@@ -1,3 +1,4 @@
+use acacia_process_supervisor::{display_output, run_bounded};
 #[cfg(test)]
 use std::ffi::OsString;
 use std::{
@@ -10,7 +11,6 @@ use std::{
 
 use super::inventory::read_bounded_artifact_file;
 use crate::{
-    bounded_process::{display_output, run_bounded},
     executable_artifact::ExecutableFileIdentity,
     scenario::{
         prepare_command_environment, set_controlled_command_path, system_command_directories,

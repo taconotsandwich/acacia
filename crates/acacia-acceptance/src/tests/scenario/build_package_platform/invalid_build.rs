@@ -1,3 +1,4 @@
+use acacia_process_supervisor::{display_output, BoundedPipeCapture};
 use std::{
     path::Path,
     process::{Command, Stdio},
@@ -14,7 +15,6 @@ use super::{
     process::{drain_worker_processes, wait_for_worker_exit},
 };
 use crate::{
-    bounded_process::{display_output, BoundedPipeCapture},
     identify_fixture_source,
     scenario::{prepare_command_environment, set_controlled_command_path},
     FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,

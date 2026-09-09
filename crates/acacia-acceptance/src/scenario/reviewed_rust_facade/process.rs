@@ -1,11 +1,9 @@
+use acacia_process_supervisor::{display_output, BoundedPipeCapture};
 use std::{process::Stdio, time::Duration};
 
-use crate::{
-    bounded_process::{display_output, BoundedPipeCapture},
-    scenario::{
-        process_observation::{drain_worker_processes, wait_for_worker_exit},
-        CargoProcessAction, ScenarioScope,
-    },
+use crate::scenario::{
+    process_observation::{drain_worker_processes, wait_for_worker_exit},
+    CargoProcessAction, ScenarioScope,
 };
 
 use super::fixture;

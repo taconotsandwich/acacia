@@ -1,3 +1,4 @@
+use acacia_process_supervisor::{display_output, BoundedPipeCapture};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
@@ -28,7 +29,6 @@ use super::{
     process::{drain_worker_processes, wait_for_worker_exit},
 };
 use crate::{
-    bounded_process::{display_output, BoundedPipeCapture},
     identify_fixture_source,
     scenario::reviewed_cli::package_model::{
         cache_graph, read_lockfile, reviewed_diamond_lockfile, write_project_manifest,

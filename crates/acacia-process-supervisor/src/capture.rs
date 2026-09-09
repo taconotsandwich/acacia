@@ -6,22 +6,22 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_process_supervisor::ProcessContainment;
+use crate::ProcessContainment;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 const DESCENDANT_EXIT_GRACE: Duration = Duration::from_millis(250);
 const CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
-pub(crate) const MAX_CAPTURE_BYTES_PER_STREAM: usize = 8 * 1024 * 1024;
+pub const MAX_CAPTURE_BYTES_PER_STREAM: usize = 8 * 1024 * 1024;
 const MAX_DISPLAY_BYTES_PER_STREAM: usize = 16 * 1024;
 
 #[derive(Debug)]
-pub(crate) struct CapturedOutput {
-    pub(crate) status: ExitStatus,
-    pub(crate) stdout: Vec<u8>,
-    pub(crate) stderr: Vec<u8>,
+pub struct CapturedOutput {
+    pub status: ExitStatus,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
 }
 
-pub(crate) fn run_bounded(
+pub fn run_bounded(
     command: &mut Command,
     description: &str,
     timeout: Duration,
@@ -130,7 +130,7 @@ fn terminate_after_capture_failure(
     )
 }
 
-pub(crate) fn display_output(bytes: &[u8]) -> String {
+pub fn display_output(bytes: &[u8]) -> String {
     let preview_length = bytes.len().min(MAX_DISPLAY_BYTES_PER_STREAM);
     let output = String::from_utf8_lossy(&bytes[..preview_length]);
     let trimmed = output.trim();
@@ -267,7 +267,7 @@ struct CaptureEvent {
     capture: StreamCapture,
 }
 
-pub(crate) struct BoundedPipeCapture {
+pub struct BoundedPipeCapture {
     receiver: Receiver<CaptureEvent>,
     stdout: Option<StreamCapture>,
     stderr: Option<StreamCapture>,
@@ -276,11 +276,11 @@ pub(crate) struct BoundedPipeCapture {
 }
 
 impl BoundedPipeCapture {
-    pub(crate) fn configure(command: &mut Command) {
+    pub fn configure(command: &mut Command) {
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
     }
 
-    pub(crate) fn attach(child: &mut Child, description: &str) -> Result<Self, String> {
+    pub fn attach(child: &mut Child, description: &str) -> Result<Self, String> {
         let stdout = child.stdout.take().ok_or_else(|| {
             format!("{description}: child stdout pipe was not available after spawn")
         })?;
@@ -290,7 +290,7 @@ impl BoundedPipeCapture {
         Self::from_pipes(stdout, stderr, description)
     }
 
-    pub(crate) fn from_pipes(
+    pub fn from_pipes(
         stdout: ChildStdout,
         stderr: ChildStderr,
         description: &str,
@@ -333,12 +333,12 @@ impl BoundedPipeCapture {
         })
     }
 
-    pub(crate) fn poll_issue(&mut self, description: &str) -> Option<String> {
+    pub fn poll_issue(&mut self, description: &str) -> Option<String> {
         self.drain_available();
         self.issue(description)
     }
 
-    pub(crate) fn finish(mut self, description: &str) -> BoundedPipeOutput {
+    pub fn finish(mut self, description: &str) -> BoundedPipeOutput {
         let deadline = Instant::now() + CLEANUP_TIMEOUT;
         self.drain_available();
         while !self.complete() && !self.channel_disconnected {
@@ -466,10 +466,10 @@ impl BoundedPipeCapture {
 }
 
 #[derive(Debug)]
-pub(crate) struct BoundedPipeOutput {
-    pub(crate) stdout: Vec<u8>,
-    pub(crate) stderr: Vec<u8>,
-    pub(crate) issues: Vec<String>,
+pub struct BoundedPipeOutput {
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+    pub issues: Vec<String>,
 }
 
 impl BoundedPipeOutput {
@@ -544,5 +544,5 @@ fn read_bounded_pipe(mut reader: impl Read) -> StreamCapture {
 }
 
 #[cfg(test)]
-#[path = "tests/bounded_process/mod.rs"]
+#[path = "tests/capture.rs"]
 mod tests;
