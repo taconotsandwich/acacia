@@ -116,7 +116,16 @@ fi
 container_network_port=7777
 container_http_port=8080
 
-if temporary_dir="$(mktemp -d "${TMPDIR:-/tmp}/acacia-server-smoke.XXXXXX")"; then
+if ! workspace_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"; then
+    fail workspace-root "cannot resolve the repository root"
+    finish
+fi
+scratch_root="$workspace_root/target/acacia-dev/server-images/tmp"
+if ! mkdir -p -- "$scratch_root"; then
+    fail temporary-dir "cannot create $scratch_root"
+    finish
+fi
+if temporary_dir="$(mktemp -d "$scratch_root/smoke.XXXXXX")"; then
     cid_file="$temporary_dir/container.cid"
 else
     fail temporary-dir "could not create a private temporary directory"

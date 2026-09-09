@@ -15,7 +15,9 @@ use toml::{Table, Value};
 #[test]
 fn server_image_projects_stage_with_resolvable_native_dependencies() {
     let workspace = workspace_root();
-    let staged = tempfile::tempdir().expect("staged server projects");
+    let scratch = workspace.join("target/acacia-dev/server-images");
+    fs::create_dir_all(&scratch).expect("server image scratch directory");
+    let staged = tempfile::tempdir_in(scratch).expect("staged server projects");
     for variant in ["rust", "coreclr", "mixed"] {
         let project = staged.path().join(variant);
         stage_project(&workspace, &project, variant);
@@ -136,15 +138,17 @@ fn run(
     arguments: &[OsString],
     timeout: Duration,
 ) {
-    let temporary = logs.join("tmp");
-    fs::create_dir_all(&temporary).expect("compiler temporary directory");
+    let temporary = tempfile::Builder::new()
+        .prefix("tmp-")
+        .tempdir_in(logs)
+        .expect("compiler temporary directory");
     let mut process = ProcessGuard::spawn_with_args(
         &workspace.join(executable),
         arguments,
         workspace,
         logs,
         name,
-        &[("TMPDIR", temporary.to_string_lossy().into_owned())],
+        &[("TMPDIR", temporary.path().to_string_lossy().into_owned())],
     );
     let status = process.wait_timeout(timeout);
     if status.is_none() {
