@@ -324,7 +324,6 @@ fn render_host_cargo_toml(
     let tests = features.iter().any(|feature| feature == "project-tests");
     let test_dependencies = testing::dependencies(acacia_runtime_dir, features, target);
     let target_section = entry::cargo_target(target);
-    let platform_dependencies = entry::dependencies(acacia_runtime_dir, target, tests);
     let feature_list = features
         .iter()
         .map(|feature| format!("\"{}\"", toml_escape(feature)))
@@ -389,7 +388,6 @@ fn render_host_cargo_toml(
          acacia-runtime = {{ path = \"{runtime}\", default-features = false, features = [{features}] }}\n\
          {plugin_dependencies}\n\
          {test_dependencies}\n\
-         {platform_dependencies}\n\
          \n\
          {profiles}",
         runtime = toml_escape(&acacia_runtime_dir.display().to_string()),

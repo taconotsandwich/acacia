@@ -35,10 +35,7 @@ fn portable_test_hosts_generate_the_platform_library_and_runtime_services() {
                 .is_empty(),
             target == TargetPlatform::Web
         );
-        assert_eq!(
-            deps.get("acacia-winit").is_some(),
-            target == TargetPlatform::Android
-        );
+        assert!(deps.get("acacia-winit").is_none());
         let source = tempfile::tempdir().unwrap();
         let snapshot = tempfile::tempdir().unwrap();
         std::fs::write(source.path().join(file), b"compiled platform library").unwrap();

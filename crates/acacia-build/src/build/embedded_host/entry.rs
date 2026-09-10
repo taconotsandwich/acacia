@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use crate::platform::TargetPlatform;
 
 pub(super) fn is_library(target: TargetPlatform) -> bool {
@@ -28,21 +26,6 @@ pub(super) fn cargo_target(target: TargetPlatform) -> &'static str {
     }
 }
 
-pub(super) fn dependencies(runtime: &Path, target: TargetPlatform, tests: bool) -> String {
-    if target == TargetPlatform::Android && tests {
-        let path = runtime
-            .parent()
-            .expect("runtime lives in crates")
-            .join("acacia-winit");
-        format!(
-            "acacia-winit = {{ path = \"{}\", default-features = false }}\n",
-            super::toml_escape(&path.display().to_string())
-        )
-    } else {
-        String::new()
-    }
-}
-
 pub(super) fn test_main(target: TargetPlatform) -> &'static str {
     match target {
         TargetPlatform::Android => ANDROID_TEST_ENTRY,
@@ -65,7 +48,7 @@ fn main() {
 
 const ANDROID_TEST_ENTRY: &str = r#"extern crate acacia_test;
 #[no_mangle]
-fn android_main(android_app: acacia_winit::AndroidApp) {
+fn android_main(android_app: acacia_runtime::android::AndroidApp) {
     acacia_runtime::init_logging();
     acacia_runtime::android::prepare_assets(&android_app);
     let worker = std::thread::spawn(|| acacia_test_host::run_packaged_player_tcp(40123));
