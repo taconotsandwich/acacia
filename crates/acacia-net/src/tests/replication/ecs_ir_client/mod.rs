@@ -28,6 +28,7 @@ use crate::replication::script::{
 };
 use crate::replication::script_reference::{detach_script_reference_fields, NetworkReferenceId};
 
+mod assets;
 mod cleanup;
 mod dispatch;
 mod fixtures;

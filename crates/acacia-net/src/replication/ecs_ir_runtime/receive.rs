@@ -6,18 +6,32 @@ use super::super::bridge::{ReplicationBridgeRole, MAX_REPLICATION_BRIDGE_BATCHES
 use super::super::ecs_ir_wire::{decode_ecs_ir_message, EcsIrMessage};
 use super::disconnect::terminal_disconnect;
 use super::emit::{flush_pending_replies, send_or_retain_reply};
+use super::pending_assets::WaitingBatch;
 use super::state::{PendingReply, RuntimeResources};
 
 pub(super) fn process_inbound(world: &mut World, resources: &mut RuntimeResources) {
     flush_pending_replies(world, resources);
-    let batches = resources
-        .bridge
-        .drain_inbound(MAX_REPLICATION_BRIDGE_BATCHES);
-    for batch in batches {
+    let mut batches = resources.runtime.pending_assets.drain();
+    batches.extend(
+        resources
+            .bridge
+            .drain_inbound(MAX_REPLICATION_BRIDGE_BATCHES)
+            .into_iter()
+            .map(|batch| WaitingBatch {
+                batch,
+                since: crate::core::clock::Instant::now(),
+            }),
+    );
+    for waiting in batches {
+        let batch = &waiting.batch;
         if resources.runtime.role() == ReplicationBridgeRole::Host && batch.peer.0 == 0 {
             continue;
         }
         if !resources.runtime.peers.contains(&batch.peer) {
+            continue;
+        }
+        if resources.runtime.pending_assets.contains(batch.peer) {
+            retain_waiting(world, resources, waiting);
             continue;
         }
         if !resources.runtime.catalog_usable {
@@ -43,7 +57,9 @@ pub(super) fn process_inbound(world: &mut World, resources: &mut RuntimeResource
         };
         match resources.runtime.role() {
             ReplicationBridgeRole::Client => {
-                process_client_message(world, resources, batch.peer, message)
+                if process_client_message(world, resources, batch.peer, message) {
+                    retain_waiting(world, resources, waiting);
+                }
             }
             ReplicationBridgeRole::Server | ReplicationBridgeRole::Host => {
                 process_server_message(world, resources, batch.peer, message)
@@ -58,12 +74,19 @@ pub(super) fn process_inbound(world: &mut World, resources: &mut RuntimeResource
     }
 }
 
+fn retain_waiting(world: &mut World, resources: &mut RuntimeResources, waiting: WaitingBatch) {
+    let peer = waiting.batch.peer;
+    if let Err(error) = resources.runtime.pending_assets.push(waiting) {
+        terminal_disconnect(world, resources, peer, error.to_owned());
+    }
+}
+
 fn process_client_message(
     world: &mut World,
     resources: &mut RuntimeResources,
     peer: ConnectionId,
     message: EcsIrMessage,
-) {
+) -> bool {
     match message {
         EcsIrMessage::Rpc(call) => process_rpc(world, resources, peer, call),
         EcsIrMessage::SchemaOffer(offer) => {
@@ -82,7 +105,7 @@ fn process_client_message(
                 Ok(acceptance) => acceptance,
                 Err(error) => {
                     terminal_disconnect(world, resources, peer, error);
-                    return;
+                    return false;
                 }
             };
             let generation_changed = resources
@@ -99,9 +122,10 @@ fn process_client_message(
                         peer,
                         format!("failed to reset peer state for a new schema generation: {error}"),
                     );
-                    return;
+                    return false;
                 }
                 resources.runtime.pending_replies.remove_peer(peer);
+                resources.runtime.pending_assets.remove_peer(peer);
             }
             if let Err(error) =
                 send_or_retain_reply(resources, peer, PendingReply::SchemaAccept(acceptance))
@@ -122,19 +146,20 @@ fn process_client_message(
                     peer,
                     "snapshot arrived before schema acceptance".to_owned(),
                 );
-                return;
+                return false;
             }
+            let Some(catalog) = resources.runtime.catalog.as_ref() else {
+                terminal_disconnect(
+                    world,
+                    resources,
+                    peer,
+                    "script replication catalog is unavailable".into(),
+                );
+                return false;
+            };
             let apply = resources
-                .runtime
-                .catalog
-                .as_ref()
-                .ok_or_else(|| "script replication catalog is unavailable".to_owned())
-                .and_then(|catalog| {
-                    resources
-                        .client
-                        .apply_snapshot(world, peer, catalog, &batch)
-                        .map_err(|error| error.to_string())
-                });
+                .client
+                .apply_snapshot(world, peer, catalog, &batch);
             match apply {
                 Ok(ack) => {
                     if let Err(error) =
@@ -143,7 +168,10 @@ fn process_client_message(
                         terminal_disconnect(world, resources, peer, error);
                     }
                 }
-                Err(error) => terminal_disconnect(world, resources, peer, error),
+                Err(super::super::ecs_ir_client::EcsIrClientApplyError::NodeAssetNotReady(_)) => {
+                    return true
+                }
+                Err(error) => terminal_disconnect(world, resources, peer, error.to_string()),
             }
         }
         EcsIrMessage::InitialStateComplete(sequence) => {
@@ -160,6 +188,7 @@ fn process_client_message(
             "client received a server-incompatible ECS IR message".to_owned(),
         ),
     }
+    false
 }
 
 fn process_server_message(

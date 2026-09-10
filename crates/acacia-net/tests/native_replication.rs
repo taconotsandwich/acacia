@@ -37,10 +37,12 @@ use acacia_scripting_core::{
 const PEER: ConnectionId = ConnectionId(7);
 const MANAGED: ScriptTypeId = ScriptTypeId(0xa100_0000_0000_0001);
 
-#[path = "native_replication/contracts.rs"]
-mod contracts;
+#[path = "native_replication/assets.rs"]
+mod assets;
 #[path = "native_replication/commands.rs"]
 mod commands;
+#[path = "native_replication/contracts.rs"]
+mod contracts;
 #[cfg(feature = "interest")]
 #[path = "native_replication/interest.rs"]
 mod interest;

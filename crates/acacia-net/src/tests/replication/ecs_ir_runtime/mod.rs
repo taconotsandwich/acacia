@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+mod assets;
 mod readiness;
 mod rpc;
 #[cfg(feature = "ffi")]

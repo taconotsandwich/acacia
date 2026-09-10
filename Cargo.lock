@@ -1634,8 +1634,10 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-loader",
  "acacia-net-derive",
  "acacia-node",
  "acacia-script-rs",

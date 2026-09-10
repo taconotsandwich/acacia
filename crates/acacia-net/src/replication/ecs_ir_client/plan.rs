@@ -114,7 +114,7 @@ pub(super) struct ClientReplicationState<'a> {
 pub(super) struct SpawnPlan {
     pub(super) network_id: NetworkEntityId,
     pub(super) lease: SpawnLeasePlan,
-    pub(super) dimension: Option<acacia_node::NodeDimension>,
+    pub(super) node: Option<super::super::ecs_ir_wire::EcsIrNode>,
 }
 
 pub(super) struct DespawnPlan {
@@ -127,6 +127,7 @@ pub(super) struct DespawnPlan {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum SpawnLeasePlan {
+    Asset(Entity),
     Reserved(Entity),
     ExistingPhysical(Entity),
     NewPhysical,
@@ -138,6 +139,7 @@ pub(super) enum EntityTarget {
     Spawn {
         network_id: NetworkEntityId,
         existing: Option<Entity>,
+        authored: bool,
     },
 }
 
@@ -172,6 +174,7 @@ pub(super) struct TouchedScript {
 }
 
 pub(super) struct ScriptStorageWrite {
+    pub(super) enabled: bool,
     pub(super) script_type_id: u64,
     pub(super) insert: bool,
     pub(super) value: ScriptStorageValue,

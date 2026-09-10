@@ -4,6 +4,7 @@ mod current;
 mod emission;
 mod errors;
 mod membership;
+mod nodes;
 mod ordering;
 mod references;
 mod report;

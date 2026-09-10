@@ -48,13 +48,15 @@ pub(super) fn prepare_owners(
                 Some(lease) => {
                     let existing = match lease {
                         SpawnLeasePlan::NewPhysical => None,
-                        SpawnLeasePlan::Reserved(entity)
+                        SpawnLeasePlan::Asset(entity)
+                        | SpawnLeasePlan::Reserved(entity)
                         | SpawnLeasePlan::ExistingPhysical(entity) => Some(*entity),
                     };
                     (
                         EntityTarget::Spawn {
                             network_id,
                             existing,
+                            authored: false,
                         },
                         existing,
                     )

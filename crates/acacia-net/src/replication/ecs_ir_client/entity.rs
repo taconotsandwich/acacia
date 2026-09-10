@@ -88,6 +88,7 @@ pub(super) fn prepare_entity(
             "release-all entity mutation carries script deltas",
         ));
     }
+    let authored_spawn = matches!(target, EntityTarget::Spawn { authored: true, .. });
     let has_incoming = !incoming.is_empty();
     let incoming_script_ids = incoming
         .iter()
@@ -181,7 +182,9 @@ pub(super) fn prepare_entity(
         .collect::<BTreeSet<_>>();
     for script_type_id in &new_scripts {
         let info = &metadata.scripts[script_type_id];
-        if pending_origin(&pending, &info.type_name).is_some() {
+        if pending_origin(&pending, &info.type_name).is_some_and(|origin| {
+            !authored_spawn || origin != PendingScriptFieldOrigin::AuthoredFields
+        }) {
             return Err(EcsIrClientApplyError::PendingStorageConflict {
                 script_type_id: *script_type_id,
             });
@@ -217,8 +220,20 @@ pub(super) fn prepare_entity(
     let mut fixed = BTreeMap::<u64, Vec<u8>>::new();
     for script_type_id in &new_scripts {
         let info = &metadata.scripts[script_type_id];
+        let mut blob = info.field_map.default_blob.clone();
+        if authored_spawn {
+            super::authored::seed(
+                &pending,
+                &info.type_name,
+                &info.field_map,
+                &mut blob,
+                &mut dynamic,
+            )?;
+        }
+        let enabled = pending.is_enabled(&info.type_name).unwrap_or(true);
         pending.insert_existing_native(info.type_name.clone());
-        fixed.insert(*script_type_id, info.field_map.default_blob.clone());
+        pending.set_enabled(&info.type_name, enabled);
+        fixed.insert(*script_type_id, blob);
     }
     for script in &incoming {
         let script_type_id = script.key.script_type_id();
@@ -383,6 +398,7 @@ pub(super) fn prepare_entity(
                 &dynamic,
             )?;
             Ok(ScriptStorageWrite {
+                enabled: pending.is_enabled(&script.type_name).unwrap_or(true),
                 script_type_id,
                 insert,
                 value,

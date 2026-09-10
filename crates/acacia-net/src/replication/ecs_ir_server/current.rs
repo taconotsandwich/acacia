@@ -22,6 +22,8 @@ pub(super) struct RuntimeScriptStorage {
 }
 
 pub(super) struct CurrentScripts {
+    pub(super) node_groups: BTreeMap<NetworkEntityId, BTreeSet<NetworkEntityId>>,
+    pub(super) group_roots: BTreeMap<NetworkEntityId, NetworkEntityId>,
     pub(super) scripts: BTreeMap<EcsIrScriptKey, RuntimeScriptStorage>,
     pub(super) dependencies: BTreeMap<u64, Vec<u64>>,
     pub(super) local_keys: HashMap<(Entity, u64), EcsIrScriptKey>,
@@ -173,7 +175,7 @@ pub(super) fn collect_current_scripts(
         .iter()
         .map(|(entity, _, _)| *entity)
         .collect::<Vec<_>>();
-    replicated_entities.dedup();
+    let local_groups = super::nodes::collect_groups(world, &mut replicated_entities)?;
     world
         .get_resource_mut::<NetworkEntityRegistry>()
         .ok_or(EcsIrServerError::MissingResource("NetworkEntityRegistry"))?
@@ -192,6 +194,24 @@ pub(super) fn collect_current_scripts(
     let mut network_entities = HashMap::new();
     let mut local_entities = BTreeMap::new();
     let mut entities = BTreeSet::new();
+    let mut node_groups = BTreeMap::<NetworkEntityId, BTreeSet<NetworkEntityId>>::new();
+    let mut group_roots = BTreeMap::new();
+    for entity in replicated_entities {
+        let network_entity = registry
+            .id_for(entity)
+            .ok_or(EcsIrServerError::MissingNetworkIdentity { entity })?;
+        #[cfg(feature = "interest")]
+        network_entities.insert(entity, network_entity);
+        local_entities.insert(network_entity, entity);
+        entities.insert(network_entity);
+        if let Some(root) = local_groups.get(&entity) {
+            let root = registry
+                .id_for(*root)
+                .ok_or(EcsIrServerError::MissingNetworkIdentity { entity: *root })?;
+            node_groups.entry(root).or_default().insert(network_entity);
+            group_roots.insert(network_entity, root);
+        }
+    }
     for (entity, script_type_id, attachment_identity) in attached {
         let network_entity = registry
             .id_for(entity)
@@ -214,10 +234,6 @@ pub(super) fn collect_current_scripts(
         }
         local_keys.insert((entity, script_type_id), key);
         entity_scripts.entry(entity).or_default().push(key);
-        #[cfg(feature = "interest")]
-        network_entities.insert(entity, network_entity);
-        local_entities.insert(network_entity, entity);
-        entities.insert(network_entity);
     }
     for keys in entity_scripts.values_mut() {
         keys.sort_unstable();
@@ -234,6 +250,8 @@ pub(super) fn collect_current_scripts(
         })
         .collect();
     Ok(CurrentScripts {
+        node_groups,
+        group_roots,
         scripts,
         dependencies,
         local_keys,

@@ -15,6 +15,12 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
             let mut target = Fixture::new(mixed);
             let entity = source.spawn(120, mixed);
             initialize_node(&mut source.world, entity, NodeDimension::D2).unwrap();
+            source
+                .world
+                .get_component_mut::<LocalTransform2D>(entity)
+                .unwrap()
+                .position = glam::Vec2::new(12.0, -8.0);
+            source.world.propagate_transforms_2d();
             let bridge = bridge();
             emit(&mut EcsIrServerReplication::new(), &mut source, &bridge);
             let batch = take_batch(&bridge);
@@ -51,7 +57,7 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
                         .get_component::<LocalTransform2D>(replica)
                         .unwrap()
                         .position,
-                    glam::Vec2::new(3.0, 7.0)
+                    glam::Vec2::new(12.0, -8.0)
                 );
             }
             assert_eq!(target.world.alive_count(), 1);

@@ -7,10 +7,13 @@ use crate::replication::entity::NetworkEntityId;
 use crate::replication::schema::{ScriptSchemaAccept, ScriptSchemaOffer};
 use crate::replication::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
 
+mod node;
+pub use node::{EcsIrNode, EcsIrNodeSource};
+
 pub const MAX_SCRIPT_SNAPSHOTS_PER_BATCH: usize = 16_384;
 
 const MAGIC: [u8; 4] = *b"ACIR";
-const ECS_IR_WIRE_VERSION: u8 = 4;
+const ECS_IR_WIRE_VERSION: u8 = 5;
 const HEADER_BYTES: usize = 8;
 const KIND_SCHEMA_OFFER: u8 = 1;
 const KIND_SCHEMA_ACCEPT: u8 = 2;
@@ -20,7 +23,7 @@ const KIND_INITIAL_COMPLETE: u8 = 5;
 const KIND_INITIAL_READY: u8 = 6;
 const KIND_RPC: u8 = 7;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum EcsIrMessage {
     SchemaOffer(ScriptSchemaOffer),
     SchemaAccept(ScriptSchemaAccept),
@@ -46,7 +49,7 @@ impl EcsIrAck {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct EcsIrSnapshotBatch {
     sequence: NonZeroU64,
     spawns: Vec<NetworkEntityId>,
@@ -55,12 +58,6 @@ pub struct EcsIrSnapshotBatch {
     scripts: Vec<Vec<u8>>,
     owners: Vec<EcsIrEntityOwner>,
     nodes: Vec<EcsIrNode>,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct EcsIrNode {
-    pub entity: NetworkEntityId,
-    pub dimension: acacia_node::NodeDimension,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -168,6 +165,7 @@ impl EcsIrSnapshotBatch {
                 return Err(EcsIrWireError::NodeWithoutSpawn);
             }
         }
+        node::validate_nodes(&nodes, &self.despawns)?;
         self.nodes = nodes;
         Ok(self)
     }
@@ -199,6 +197,12 @@ impl EcsIrSnapshotBatch {
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum EcsIrWireError {
+    #[error("ECS IR node source must identify a complete asset instance in the same batch")]
+    InvalidNodeSource,
+    #[error("ECS IR node pose is invalid or disagrees with its dimension")]
+    InvalidNodePose,
+    #[error("ECS IR node parent is invalid")]
+    InvalidNodeParent,
     #[error("ECS IR payload exceeds the transport limit")]
     PayloadLimit,
     #[error("ECS IR payload has an invalid header")]
@@ -372,8 +376,7 @@ fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) -> Result<(
     }
     write_count(output, batch.nodes.len())?;
     for node in &batch.nodes {
-        output.extend_from_slice(&node.entity.get().to_le_bytes());
-        output.push(node.dimension.as_u8());
+        node.encode(output);
     }
     Ok(())
 }
@@ -437,16 +440,12 @@ fn decode_snapshot(bytes: &[u8]) -> Result<EcsIrSnapshotBatch, EcsIrWireError> {
         MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
         EcsIrWireError::StructuralLimit,
     )?;
-    if cursor.remaining() < node_count * 9 {
+    if cursor.remaining() < node_count * 19 {
         return Err(EcsIrWireError::Truncated);
     }
     let mut nodes = Vec::with_capacity(node_count);
     for _ in 0..node_count {
-        let entity =
-            NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
-        let dimension = acacia_node::NodeDimension::from_u8(cursor.read_array::<1>()?[0])
-            .ok_or(EcsIrWireError::InvalidNodeDimension)?;
-        nodes.push(EcsIrNode { entity, dimension });
+        nodes.push(EcsIrNode::decode(&mut cursor)?);
     }
     cursor.finish()?;
     EcsIrSnapshotBatch::new(sequence, spawns, despawns, removed_scripts, scripts)?

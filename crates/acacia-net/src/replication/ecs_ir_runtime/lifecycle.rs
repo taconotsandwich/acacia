@@ -270,6 +270,7 @@ pub(super) fn reset_protocol_state(
     runtime.offers_sent.clear();
     runtime.accepted_generations.clear();
     runtime.pending_replies.clear();
+    runtime.pending_assets.clear();
     runtime.initial_state = Default::default();
     runtime.cleanup_pending_peers.clear();
     server.reset();

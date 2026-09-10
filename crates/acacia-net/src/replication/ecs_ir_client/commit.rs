@@ -77,14 +77,15 @@ pub(super) fn preflight_commit_batch(
             .map(|despawn| despawn.entity),
     )?;
 
+    super::nodes::preflight(world, peer, &plan.spawns)?;
     let mut spawn_targets = BTreeMap::new();
     let mut new_spawn_count = 0usize;
     for spawn in &plan.spawns {
-        if let Some(dimension) = spawn.dimension {
+        if let Some(dimension) = spawn.node.map(|node| node.dimension) {
             let entity = match spawn.lease {
-                SpawnLeasePlan::Reserved(entity) | SpawnLeasePlan::ExistingPhysical(entity) => {
-                    Some(entity)
-                }
+                SpawnLeasePlan::Asset(entity)
+                | SpawnLeasePlan::Reserved(entity)
+                | SpawnLeasePlan::ExistingPhysical(entity) => Some(entity),
                 SpawnLeasePlan::NewPhysical => None,
             };
             acacia_node::validate_node_initialization(world, entity, dimension)?;
@@ -98,6 +99,16 @@ pub(super) fn preflight_commit_batch(
             ));
         }
         match spawn.lease {
+            SpawnLeasePlan::Asset(entity) => {
+                if mappings.resolve_inbound(peer, spawn.network_id)?.is_some()
+                    || !world.is_alive(entity)
+                {
+                    return Err(EcsIrClientApplyError::CommitInvariant(
+                        "staged asset identity changed",
+                    ));
+                }
+                new_spawn_count += 1;
+            }
             SpawnLeasePlan::Reserved(entity)
                 if mappings.resolve_inbound(peer, spawn.network_id)? == Some(entity)
                     && mappings.inbound_state(
@@ -166,6 +177,7 @@ pub(super) fn preflight_commit_batch(
             EntityTarget::Spawn {
                 network_id,
                 existing,
+                ..
             } => {
                 if network_id != entity_plan.network_id {
                     return Err(EcsIrClientApplyError::CommitInvariant(
@@ -178,9 +190,9 @@ pub(super) fn preflight_commit_batch(
                     ),
                 )?;
                 let entity = match lease {
-                    SpawnLeasePlan::Reserved(entity) | SpawnLeasePlan::ExistingPhysical(entity) => {
-                        Some(*entity)
-                    }
+                    SpawnLeasePlan::Asset(entity)
+                    | SpawnLeasePlan::Reserved(entity)
+                    | SpawnLeasePlan::ExistingPhysical(entity) => Some(*entity),
                     SpawnLeasePlan::NewPhysical => None,
                 };
                 if entity != existing {
@@ -373,6 +385,13 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
     let mut spawned_entities = BTreeMap::new();
     for spawn in &spawns {
         let entity = match spawn.lease {
+            SpawnLeasePlan::Asset(entity) => {
+                world
+                    .resource_mut::<NetworkEntityMappings>()
+                    .insert(peer, spawn.network_id, entity, InboundEntityDomain::EcsIr)
+                    .expect("staged asset mapping was preflighted");
+                entity
+            }
             SpawnLeasePlan::Reserved(reserved) => {
                 let hydrated = world
                     .resource_mut::<NetworkEntityMappings>()
@@ -406,12 +425,14 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
                 entity
             }
         };
-        if let Some(dimension) = spawn.dimension {
+        if let Some(dimension) = spawn.node.map(|node| node.dimension) {
             acacia_node::initialize_node(world, entity, dimension)
                 .expect("node initialization changed after commit preflight");
         }
         spawned_entities.insert(spawn.network_id, entity);
     }
+
+    super::nodes::commit(world, peer, &spawns);
 
     for owner in owners {
         let entity = match owner.target {
@@ -498,7 +519,8 @@ fn commit_entity_plan(
         let script_type_id = ScriptTypeId(storage.script_type_id);
         if storage.insert {
             let fixed_size = fixed_fields.len();
-            let slot = ScriptSlot::new(GCHandle(0), entity_bits(entity), callback_mask);
+            let mut slot = ScriptSlot::new(GCHandle(0), entity_bits(entity), callback_mask);
+            slot.enabled = u8::from(storage.enabled);
             store
                 .insert(
                     entity,

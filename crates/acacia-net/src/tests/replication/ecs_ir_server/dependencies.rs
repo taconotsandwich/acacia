@@ -82,6 +82,7 @@ fn stale_cursor_cannot_rotate_new_dependencies_behind_known_updates() {
         ..PeerBaseline::default()
     };
     let membership = ServerMembershipCache {
+        node_groups: BTreeMap::new(),
         revision: Some(NonZeroU64::MIN),
         entities: BTreeSet::from([entity]),
         snapshot_ranks: order
@@ -408,6 +409,8 @@ pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKe
 
 fn empty_current_scripts() -> CurrentScripts {
     CurrentScripts {
+        node_groups: BTreeMap::new(),
+        group_roots: BTreeMap::new(),
         owners: BTreeMap::new(),
         scripts: BTreeMap::new(),
         dependencies: BTreeMap::new(),

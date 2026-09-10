@@ -14,7 +14,7 @@ name = "acacia_net"
 # Game-layer modules.
 default = ["replication", "native-script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic", "websocket"]
 replication = []
-script-replication = ["replication", "authority", "rpc", "dep:acacia-node", "dep:acacia-scripting-core", "acacia-scripting-core/managed"]
+script-replication = ["replication", "authority", "rpc", "dep:acacia-node", "acacia-node/managed-scripting", "dep:acacia-loader", "dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 native-script-replication = ["script-replication", "dep:acacia-script-rs"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
@@ -59,6 +59,7 @@ insecure-skip-verify = ["quic"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-core = { path = "../acacia-core" }
 acacia-net-derive = { path = "../acacia-net-derive" }
@@ -94,6 +95,7 @@ uuid = { workspace = true }
 web-time = "=1.1.0"
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std"] }
 acacia-script-rs = { path = "../acacia-script-rs", features = ["plugin"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 serde = { workspace = true }

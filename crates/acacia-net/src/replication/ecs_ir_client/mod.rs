@@ -1,7 +1,10 @@
+mod assets;
+mod authored;
 mod commit;
 mod entity;
 mod error;
 mod native;
+mod nodes;
 mod owner;
 mod plan;
 mod prepare;
@@ -69,6 +72,7 @@ pub const MAX_ECS_IR_CLIENT_OWNED_SCRIPTS: usize = 262_144;
 
 #[derive(Default)]
 pub struct EcsIrClientReplication {
+    assets: assets::AssetLoads,
     last_applied: HashMap<ConnectionId, NonZeroU64>,
     known_peers: HashSet<ConnectionId>,
     reference_mappings: HashMap<ConnectionId, BTreeMap<NetworkEntityId, NetworkReferenceMap>>,
@@ -120,34 +124,36 @@ impl EcsIrClientReplication {
         } else {
             None
         };
-        let schema = schema_candidate
-            .as_ref()
-            .or(self.schema.as_ref())
-            .expect("compiled client schema was installed");
-        let plan = prepare_batch(
-            world,
-            peer,
-            catalog,
-            &schema.metadata,
-            &schema.requirements,
-            batch,
-            ClientReplicationState {
-                references: ClientReferenceMappingState {
-                    peer: self.reference_mappings.get(&peer),
-                    total: self.reference_mapping_count,
-                },
-                ownership: ClientOwnershipState {
-                    peer: self.script_ownership.get(&peer),
-                    total: self.owned_script_count,
-                },
-            },
-        )?;
-        preflight_commit_batch(world, peer, &plan)?;
-        let storage_publication = prepare_storage_publication(world, [(peer, &plan)])?;
+        let instances = self.assets.prepare(world, peer, batch)?;
         let sequence = batch.sequence();
-        run_once_in_dispatch_scope(world, move |world| {
-            world.defer_component_hooks(move |world| {
-                let mut plan = plan;
+        world.try_defer_component_hooks(move |world| {
+            let mut staged = assets::StagedNodes::new(world, peer, instances)?;
+            let world = &mut *staged.world;
+            let schema = schema_candidate
+                .as_ref()
+                .or(self.schema.as_ref())
+                .expect("compiled client schema was installed");
+            let mut plan = prepare_batch(
+                world,
+                peer,
+                catalog,
+                schema,
+                batch,
+                &staged.entities,
+                ClientReplicationState {
+                    references: ClientReferenceMappingState {
+                        peer: self.reference_mappings.get(&peer),
+                        total: self.reference_mapping_count,
+                    },
+                    ownership: ClientOwnershipState {
+                        peer: self.script_ownership.get(&peer),
+                        total: self.owned_script_count,
+                    },
+                },
+            )?;
+            preflight_commit_batch(world, peer, &plan)?;
+            let storage_publication = prepare_storage_publication(world, [(peer, &plan)])?;
+            let ack = run_once_in_dispatch_scope(world, move |world| {
                 preflight_commit_batch(world, peer, &plan)?;
                 let storage_token = storage_publication.begin(world)?;
                 let committed = plan.take_client_commit();
@@ -160,7 +166,9 @@ impl EcsIrClientReplication {
                 commit_batch(world, peer, plan);
                 storage_publication.finish(world, storage_token);
                 Ok(EcsIrAck::new(sequence))
-            })
+            })?;
+            staged.publish();
+            Ok(ack)
         })
     }
 
@@ -209,6 +217,7 @@ impl EcsIrClientReplication {
         peer: ConnectionId,
     ) -> Result<usize, EcsIrClientApplyError> {
         reject_managed_dispatch_reentry(world)?;
+        self.assets.clear_peer(peer);
         self.validate_reference_accounting()?;
         self.validate_ownership_accounting()?;
         let plan = prepare_peer_cleanup(
@@ -245,6 +254,7 @@ impl EcsIrClientReplication {
 
     pub fn reset(&mut self, world: &mut World) -> Result<usize, EcsIrClientApplyError> {
         reject_managed_dispatch_reentry(world)?;
+        self.assets.clear();
         self.validate_reference_accounting()?;
         self.validate_ownership_accounting()?;
         let mappings = world

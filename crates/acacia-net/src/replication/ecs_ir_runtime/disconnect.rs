@@ -46,6 +46,7 @@ pub(super) fn terminal_disconnect_without_world(
     resources.runtime.offers_sent.remove(&peer);
     resources.runtime.accepted_generations.remove(&peer);
     resources.runtime.pending_replies.remove_peer(peer);
+    resources.runtime.pending_assets.remove_peer(peer);
     resources.runtime.initial_state.remove_peer(peer);
     if resources.bridge.peers().contains(&peer) {
         resources.runtime.cleanup_pending_peers.insert(peer);

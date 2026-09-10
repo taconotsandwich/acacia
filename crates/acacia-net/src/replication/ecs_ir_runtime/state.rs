@@ -129,6 +129,7 @@ impl PendingReplyQueues {
 
 #[derive(Default)]
 pub(super) struct EcsIrRuntimeState {
+    pub(super) pending_assets: super::pending_assets::PendingAssets,
     pub(super) initial_state: super::readiness::InitialStateProgress,
     pub(super) session: Option<SessionIdentity>,
     pub(super) catalog_source: Option<CatalogSourceIdentity>,

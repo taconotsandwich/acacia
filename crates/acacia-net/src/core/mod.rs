@@ -10,7 +10,7 @@
 
 pub mod auth;
 pub mod channel;
-mod clock;
+pub(crate) mod clock;
 pub mod codec;
 pub mod error;
 pub mod join_ticket;

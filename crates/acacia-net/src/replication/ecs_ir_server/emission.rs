@@ -11,7 +11,7 @@ use super::super::script::ScriptReplicationCatalog;
 use super::baseline::{
     MaterializedSnapshot, PeerBaseline, ScriptSnapshotFingerprint, SnapshotMaterializationCache,
 };
-use super::chunk::{flush_chunk, push_change, Change, PendingChunk};
+use super::chunk::{flush_chunk, push_change, Change, InitialSpawn, PendingChunk};
 use super::current::{CurrentScripts, RuntimeScriptStorage};
 use super::errors::EcsIrServerError;
 use super::membership::{
@@ -141,12 +141,39 @@ pub(super) fn emit_peer(
             catalog,
         )?;
     }
-    for entity in spawns {
-        push_change(
-            Change::Spawn(
+    let visible = desired
+        .map_or(&baseline.known_entities, |desired| &desired.entities)
+        .clone();
+    for members in super::nodes::ordered_spawn_groups(world, current, &spawns)? {
+        let mut group = InitialSpawn {
+            nodes: Vec::new(),
+            scripts: Vec::new(),
+        };
+        for entity in members {
+            group.nodes.push((
                 super::super::EcsIrEntityOwner::new(entity, current.owners[&entity])?,
-                acacia_node::node_dimension(world, current.local_entities[&entity]),
-            ),
+                super::nodes::snapshot(world, current, entity, &visible)?,
+            ));
+            if let Some(keys) = current.entity_scripts.get(&current.local_entities[&entity]) {
+                for key in keys {
+                    let snapshot = materialize_cached_snapshot(
+                        world,
+                        catalog,
+                        *key,
+                        current.scripts[key],
+                        snapshot_cache,
+                        reference_identities,
+                    )?;
+                    group
+                        .scripts
+                        .push((*key, snapshot.fingerprint, snapshot.bytes));
+                    snapshots.remove(key);
+                }
+            }
+        }
+        // Initial state is indivisible, including required scripts and the complete asset hierarchy.
+        push_change(
+            Change::Spawn(group),
             peer,
             baseline,
             &mut pending,
@@ -156,7 +183,6 @@ pub(super) fn emit_peer(
         )?;
     }
 
-    let visible = desired.map_or(&baseline.known_entities, |desired| &desired.entities);
     let owner_updates = visible
         .iter()
         .filter(|id| !spawned.contains(id))

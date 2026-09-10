@@ -12,6 +12,14 @@ use super::super::script_reference::ScriptReferenceCompositionError;
 
 #[derive(Debug, Error)]
 pub enum EcsIrClientApplyError {
+    #[error("replicated node asset {0} is still loading")]
+    NodeAssetNotReady(acacia_core::AssetId),
+    #[error("replicated node asset cannot be hydrated: {0}")]
+    NodeAsset(String),
+    #[error("replicated node hierarchy is invalid")]
+    NodeHierarchy,
+    #[error("authored script fields are invalid: {0}")]
+    AuthoredFields(String),
     #[error("replicated node initialization failed: {0}")]
     NodeInitialization(#[from] acacia_node::NodeInitializationError),
     #[error("native script storage failed: {0}")]
