@@ -27,7 +27,7 @@ fn web_worklet_bundle_requires_cross_origin_isolation() {
 }
 
 #[test]
-fn default_web_bundle_omits_worklet_isolation_files_and_guard() {
+fn explicitly_disabled_worklet_omits_isolation_files_and_guard() {
     let (_dir, bundle_dir) = bundle_web_project(false);
 
     assert!(!bundle_dir.join("_headers").exists());
@@ -53,7 +53,7 @@ name = "web-worklet"
 version = "0.1.0"
 
 [engine.packages]
-enabled = []
+enabled = ["acacia-audio"]
 
 [build.features]
 audio_web_worklet = {audio_web_worklet}
@@ -67,4 +67,84 @@ audio_web_worklet = {audio_web_worklet}
     super::web_bundle::bundle_web(&ctx, &dir.path().join("linked"), &bundle_dir, "web-worklet")
         .unwrap();
     (dir, bundle_dir)
+}
+
+#[test]
+fn default_audio_web_builds_configure_worklets_in_both_profiles() {
+    use super::release_profile::{apply_runtime_build_config, runtime_build_config};
+    for profile in [BuildProfile::Dev, BuildProfile::Release] {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("acacia.toml"),
+            r#"
+[project]
+name = "web-audio"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = ["acacia-audio"]
+"#,
+        )
+        .unwrap();
+        let mut ctx = BuildContext::new(dir.path(), profile, TargetPlatform::Web).unwrap();
+        assert!(ctx.uses_audio_worklet());
+        let config = runtime_build_config(&ctx);
+        assert!(config.build_std);
+        assert_eq!(config.toolchain.as_deref(), Some("nightly"));
+        let mut command = std::process::Command::new("cargo");
+        apply_runtime_build_config(&ctx, &mut command);
+        let env: std::collections::HashMap<_, _> = command
+            .get_envs()
+            .filter_map(|(key, value)| {
+                value.map(|value| {
+                    (
+                        key.to_string_lossy().into_owned(),
+                        value.to_string_lossy().into_owned(),
+                    )
+                })
+            })
+            .collect();
+        assert_eq!(
+            env.get("RUSTUP_TOOLCHAIN").map(String::as_str),
+            Some("nightly")
+        );
+        assert_eq!(
+            env.get("CARGO_UNSTABLE_BUILD_STD").map(String::as_str),
+            Some("std,panic_abort")
+        );
+        assert!(env["CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS"].contains("--shared-memory"));
+        assert!(env["CFLAGS_wasm32-unknown-unknown"].contains("-matomics"));
+        let bundle = dir.path().join("bundle");
+        super::web_bundle::bundle_web(&ctx, &dir.path().join("linked"), &bundle, "web-audio")
+            .unwrap();
+        assert!(bundle.join("_headers").exists());
+        ctx.target = TargetPlatform::MacOS;
+        assert!(!ctx.uses_audio_worklet());
+        assert!(!runtime_build_config(&ctx).build_std);
+    }
+}
+
+#[test]
+fn web_without_audio_keeps_the_standard_toolchain_and_boot() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        r#"
+[project]
+name = "silent-web"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    assert!(!ctx.uses_audio_worklet());
+    assert!(super::release_profile::runtime_build_config(&ctx)
+        .toolchain
+        .is_none());
+    let bundle = dir.path().join("bundle");
+    super::web_bundle::bundle_web(&ctx, &dir.path().join("linked"), &bundle, "silent-web").unwrap();
+    assert!(!bundle.join("_headers").exists());
 }

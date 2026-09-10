@@ -1,4 +1,5 @@
 use super::*;
+use crate::platform::BuildProfile;
 
 fn plugin() -> EmbeddedNativePlugin {
     EmbeddedNativePlugin {

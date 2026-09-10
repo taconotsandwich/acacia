@@ -7,7 +7,7 @@ use acacia_engine_packages::{
 };
 use acacia_project::manifest::BuildReleaseSection;
 
-use crate::platform::{BuildProfile, TargetPlatform};
+use crate::platform::TargetPlatform;
 
 use super::{
     cargo_jobs::append_explicit_jobs,
@@ -15,10 +15,7 @@ use super::{
         copy_workspace_cargo_lock, embedded_host_cargo_layout, EmbeddedHostCargoLayout,
         EmbeddedNativePlugin, HOST_CARGO_CONFIG,
     },
-    release_profile::{
-        apply_release_rustflags, cargo_uses_host_default_layout, release_build_std_env,
-        release_profile_cargo_env,
-    },
+    release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
     runtime::{
         remove_runtime_build_receipt, snapshot_host_runtime_artifact, write_runtime_build_receipt,
     },
@@ -228,21 +225,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         };
         configure_runtime_build_env(cargo_target, &triple, &mut command)?;
     }
-    if ctx.profile == BuildProfile::Release {
-        for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release, ctx.host_kind())
-        {
-            command.env(key, value);
-        }
-        for (key, value) in release_build_std_env(&ctx.manifest.build.release, ctx.host_kind()) {
-            command.env(key, value);
-        }
-        apply_release_rustflags(
-            &ctx.manifest.build.release,
-            &ctx.resolved_target,
-            ctx.manifest.build.features.audio_web_worklet,
-            &mut command,
-        );
-    }
+    apply_runtime_build_config(ctx, &mut command);
 
     let status = command.status().map_err(|error| {
         CliError::Other(format!("failed to run no_std host cargo build: {error}"))

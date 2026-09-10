@@ -47,7 +47,7 @@ pub(super) fn bundle_web(
         output_dir,
         app_name,
         &player_config,
-        ctx.manifest.build.features.audio_web_worklet,
+        ctx.uses_audio_worklet(),
     )?;
     // The manifest binds every other bundle file's length and digest, so it can
     // only be written after the bundle is complete.

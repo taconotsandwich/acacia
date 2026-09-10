@@ -322,7 +322,7 @@ fn features_defaults_keep_current_behavior() {
             && features.audio_qoa
             && features.audio_convolution
     );
-    assert!(!features.audio_web_worklet);
+    assert!(features.audio_web_worklet);
     assert!(!features.audio_hrtf);
     // Unset, not false: the build derives this one from the content it packs.
     assert_eq!(features.node_references, None);

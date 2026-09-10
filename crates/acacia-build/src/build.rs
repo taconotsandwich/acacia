@@ -211,11 +211,11 @@ pub fn cmd_build_with_options(
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
     validate_host_build_config(&ctx, options.managed_mode.is_some())?;
-    if ctx.profile == BuildProfile::Release {
+    if ctx.profile == BuildProfile::Release || ctx.uses_audio_worklet() {
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
         validate_release_build_config(
-            &ctx.manifest.build.release,
-            ctx.target == TargetPlatform::Web && ctx.manifest.build.features.audio_web_worklet,
+            &release_profile::runtime_build_config(&ctx),
+            ctx.uses_audio_worklet(),
             ctx.host_kind(),
             host_profile_name,
         )?;

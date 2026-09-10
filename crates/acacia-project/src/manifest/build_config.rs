@@ -271,8 +271,8 @@ pub struct BuildFeaturesSection {
     pub audio_qoa: bool,
     pub audio_convolution: bool,
     pub audio_hrtf: bool,
-    /// Use the Web AudioWorklet host for web builds. Default `false`. `true`
-    /// requires a nightly build-std release and cross-origin-isolated hosting.
+    /// Use AudioWorklet for web audio. Default `true`; builds select nightly
+    /// build-std and require cross-origin-isolated hosting in every profile.
     pub audio_web_worklet: bool,
     /// Keep the packed-node serialized reference decoder compiled in. Default
     /// unset, which derives the answer from the worlds the build packs: a
@@ -306,7 +306,7 @@ impl Default for BuildFeaturesSection {
             audio_qoa: true,
             audio_convolution: true,
             audio_hrtf: false,
-            audio_web_worklet: false,
+            audio_web_worklet: true,
             node_references: None,
             tracing_level: TracingLevel::default(),
         }

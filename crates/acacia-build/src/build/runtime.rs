@@ -17,10 +17,7 @@ use crate::platform::{BuildProfile, TargetPlatform};
 use super::{
     cargo_jobs::append_explicit_jobs,
     node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities},
-    release_profile::{
-        apply_release_rustflags, cargo_uses_host_default_layout, release_build_std_env,
-        release_profile_cargo_env,
-    },
+    release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
     runtime_toolchain::configure_runtime_build_env,
     workspace_root, BuildContext, CliError,
 };
@@ -149,9 +146,8 @@ pub(super) fn step_compile_runtime(
         &ctx.manifest.build.features,
         ctx.profile,
     ));
-    if let Some(feature) = audio_web_worklet_cargo_feature(&ctx.manifest.build.features, ctx.target)
-    {
-        features.push(feature.to_string());
+    if ctx.uses_audio_worklet() {
+        features.push("audio-web-worklet".to_string());
     }
     if let Some(feature) = node_reference_cargo_feature(
         ctx.manifest.build.features.node_references,
@@ -177,21 +173,7 @@ pub(super) fn step_compile_runtime(
     // injected as `CARGO_PROFILE_RELEASE_*` overrides: a configured project
     // reshapes the profile without touching the engine workspace manifest,
     // and default knobs (equal to the manifest values) change nothing.
-    if ctx.profile == BuildProfile::Release {
-        for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release, ctx.host_kind())
-        {
-            command.env(key, value);
-        }
-        for (key, value) in release_build_std_env(&ctx.manifest.build.release, ctx.host_kind()) {
-            command.env(key, value);
-        }
-        apply_release_rustflags(
-            &ctx.manifest.build.release,
-            &ctx.resolved_target,
-            ctx.manifest.build.features.audio_web_worklet,
-            &mut command,
-        );
-    }
+    apply_runtime_build_config(ctx, &mut command);
 
     let status = command
         .status()
@@ -514,13 +496,6 @@ pub(super) fn build_features_cargo_features(
         }
     }
     list
-}
-
-pub(super) fn audio_web_worklet_cargo_feature(
-    features: &BuildFeaturesSection,
-    target: TargetPlatform,
-) -> Option<&'static str> {
-    (features.audio_web_worklet && target == TargetPlatform::Web).then_some("audio-web-worklet")
 }
 
 pub(super) fn dynamic_plugin_cargo_features(
