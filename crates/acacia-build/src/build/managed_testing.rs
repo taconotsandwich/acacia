@@ -55,7 +55,7 @@ pub(super) fn prepare_test_build_props(
     } else {
         None
     };
-    let directory = context.cache_dir.join("project-tests");
+    let directory = super::managed_msbuild::script_build_cache_dir(context);
     std::fs::create_dir_all(&directory)?;
     let props = directory.join("Directory.Build.props");
     std::fs::write(

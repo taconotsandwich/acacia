@@ -1,0 +1,90 @@
+use super::*;
+use crate::{
+    build::context::TestBuildHost,
+    platform::{BuildProfile, TargetPlatform},
+};
+
+fn context(project: &Path, testing: bool) -> BuildContext {
+    std::fs::write(project.join("acacia.toml"), "[project]\nname = \"browser-cache\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n").unwrap();
+    let mut context = BuildContext::new(project, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    if testing {
+        context.test_host = Some(TestBuildHost::Player);
+        context.cache_dir = context.cache_dir.join("player-tests");
+    }
+    context
+}
+
+fn write_native_assets(directory: &Path, content: &str) {
+    std::fs::create_dir_all(directory).unwrap();
+    for name in ["dotnet.native.wasm", "dotnet.native.js"] {
+        std::fs::write(directory.join(name), content).unwrap();
+    }
+}
+
+#[test]
+fn browser_relinked_staging_and_cleanup_follow_the_selected_build_cache() {
+    for testing in [false, true] {
+        let directory = tempfile::tempdir().unwrap();
+        let context = context(directory.path(), testing);
+        let ordinary_cache = acacia_paths::project_cache_dir(directory.path()).join("scripts");
+        let test_cache =
+            acacia_paths::project_cache_dir(directory.path()).join("player-tests/project-tests");
+        let suffix = "obj/Game/Debug/net10.0/browser-wasm/wasm/for-publish";
+        let ordinary_native = ordinary_cache.join(suffix);
+        let test_native = test_cache.join(suffix);
+        write_native_assets(&ordinary_native, "ordinary");
+        write_native_assets(&test_native, "test");
+        let selected_cache = if testing {
+            &test_cache
+        } else {
+            &ordinary_cache
+        };
+        let other_configuration =
+            selected_cache.join("obj/Game/Release/net10.0/browser-wasm/wasm/for-publish");
+        write_native_assets(&other_configuration, "release");
+        let scripts = directory.path().join("assets/scripts");
+        let local_native = scripts.join("obj/Debug/net10.0/browser-wasm/wasm/for-publish");
+        write_native_assets(&local_native, "local");
+        let output = directory.path().join("staged");
+        std::fs::create_dir(&output).unwrap();
+
+        stage_relinked_browser_native_assets(&context, &output, "Debug").unwrap();
+        for name in ["dotnet.native.wasm", "dotnet.native.js"] {
+            assert_eq!(
+                std::fs::read_to_string(output.join(name)).unwrap(),
+                if testing { "test" } else { "ordinary" },
+            );
+        }
+        clean_browser_wasm_publish_cache(&context, &scripts.join("Game.csproj"), "Debug").unwrap();
+        assert_eq!(ordinary_native.exists(), testing);
+        assert_eq!(test_native.exists(), !testing);
+        assert_eq!(local_native.exists(), testing);
+        assert!(other_configuration.join("dotnet.native.wasm").is_file());
+    }
+}
+
+#[test]
+fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
+    let directory = tempfile::tempdir().unwrap();
+    let context = context(directory.path(), true);
+    let cache = acacia_paths::project_cache_dir(directory.path());
+    let suffix = "Debug/net10.0/browser-wasm/wasm/for-publish";
+    write_native_assets(&cache.join("scripts/obj/Game").join(suffix), "ordinary");
+    let output = directory.path().join("staged");
+    std::fs::create_dir(&output).unwrap();
+    let error = stage_relinked_browser_native_assets(&context, &output, "Debug").unwrap_err();
+    assert!(error.to_string().contains("found 0"));
+
+    for project in ["Game", "OtherEntry"] {
+        write_native_assets(
+            &cache
+                .join("player-tests/project-tests/obj")
+                .join(project)
+                .join(suffix),
+            project,
+        );
+    }
+    let error = stage_relinked_browser_native_assets(&context, &output, "Debug").unwrap_err();
+    assert!(error.to_string().contains("found 2"));
+    assert!(std::fs::read_dir(output).unwrap().next().is_none());
+}

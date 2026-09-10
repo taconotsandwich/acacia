@@ -324,6 +324,8 @@ fn coreclr_publish_size_knobs_are_gated_overridable_and_default_to_readytorun() 
 #[test]
 fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("acacia.toml"), "[project]\nname = \"browser-cache\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n").unwrap();
+    let context = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Web).unwrap();
     let scripts_dir = dir.path().join("assets/scripts");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let csproj = scripts_dir.join("GameAssembly.csproj");
@@ -363,7 +365,7 @@ fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     std::fs::write(cache_normal_obj.join("keep.txt"), "keep").unwrap();
     std::fs::write(release_browser_obj.join("keep.txt"), "keep").unwrap();
 
-    clean_browser_wasm_publish_cache(dir.path(), &csproj, "Debug").unwrap();
+    clean_browser_wasm_publish_cache(&context, &csproj, "Debug").unwrap();
 
     assert!(!browser_bin.exists());
     assert!(!browser_obj.exists());

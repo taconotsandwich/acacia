@@ -3,7 +3,7 @@ use std::path::Path;
 
 use acacia_fs::{walk_files, WalkOptions};
 
-use super::{BuildContext, CliError};
+use super::{managed_msbuild::script_build_cache_dir, BuildContext, CliError};
 
 const RELEASE_RUNTIME_FILES: [&str; 4] = [
     "dotnet.js",
@@ -13,22 +13,22 @@ const RELEASE_RUNTIME_FILES: [&str; 4] = [
 ];
 
 pub(super) fn clean_browser_wasm_publish_cache(
-    project_root: &Path,
+    ctx: &BuildContext,
     csproj: &Path,
     configuration: &str,
 ) -> Result<(), CliError> {
-    let project_root = project_root
-        .canonicalize()
-        .unwrap_or_else(|_| project_root.to_path_buf());
-    let Some(script_project_dir) = csproj.parent() else {
-        return Ok(());
-    };
-
-    let cache_dir = acacia_paths::project_cache_dir(&project_root);
-    remove_browser_wasm_dirs_for_configuration(&script_project_dir.join("bin"), configuration)?;
-    remove_browser_wasm_dirs_for_configuration(&cache_dir.join("scripts/bin"), configuration)?;
-    remove_browser_wasm_dirs_for_configuration(&script_project_dir.join("obj"), configuration)?;
-    remove_browser_wasm_dirs_for_configuration(&cache_dir.join("scripts/obj"), configuration)?;
+    let cache_dir = script_build_cache_dir(ctx);
+    for directory in ["bin", "obj"] {
+        if ctx.test_host.is_none() {
+            if let Some(script_project_dir) = csproj.parent() {
+                remove_browser_wasm_dirs_for_configuration(
+                    &script_project_dir.join(directory),
+                    configuration,
+                )?;
+            }
+        }
+        remove_browser_wasm_dirs_for_configuration(&cache_dir.join(directory), configuration)?;
+    }
 
     Ok(())
 }
@@ -85,7 +85,7 @@ pub(super) fn stage_relinked_browser_native_assets(
     output_dir: &Path,
     configuration: &str,
 ) -> Result<(), CliError> {
-    let obj_root = ctx.cache_dir.join("scripts/obj");
+    let obj_root = script_build_cache_dir(ctx).join("obj");
     let mut wasm_candidates = Vec::new();
     if obj_root.exists() {
         for path in walk_files(&obj_root, WalkOptions::default().unsorted())? {
@@ -194,3 +194,7 @@ fn is_browser_publish_native_asset(path: &Path, configuration: &str) -> bool {
             .components()
             .any(|component| component.as_os_str() == OsStr::new("browser-wasm"))
 }
+
+#[cfg(test)]
+#[path = "../tests/build/browser_wasm.rs"]
+mod tests;

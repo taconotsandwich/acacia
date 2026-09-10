@@ -74,7 +74,7 @@ pub(super) fn build_web_csharp_project(
     let host_js_arg = msbuild_absolute_path(&host_js)?;
     let bridge_c_arg = msbuild_absolute_path(&bridge_c)?;
 
-    clean_browser_wasm_publish_cache(&ctx.project_dir, csproj, configuration)?;
+    clean_browser_wasm_publish_cache(ctx, csproj, configuration)?;
 
     let dotnet = super::dotnet_sdk(ctx)?;
     dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
