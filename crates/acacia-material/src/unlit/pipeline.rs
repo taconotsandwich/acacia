@@ -82,18 +82,14 @@ impl UnlitPipelineRes {
             entries: &[],
         })?;
 
-        let pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("unlit_pipeline"),
-                bind_group_layouts: &[
-                    Some(camera_layout),
-                    Some(&empty_layout),
-                    Some(model_layout),
-                    Some(material_layout),
-                    Some(instance_layout),
-                ],
-                immediate_size: 0,
-            })?;
+        let pipeline_layout = crate::binding_layouts::GeometryLayouts {
+            camera: camera_layout,
+            scene: &empty_layout,
+            model: model_layout,
+            material: material_layout,
+            instances: instance_layout,
+        }
+        .create(gpu, "unlit_pipeline", &[])?;
 
         let vertex_layout = SurfaceVertex::layout();
 
@@ -183,45 +179,20 @@ impl UnlitPipelineRes {
         let gpu_driven_instance_bgl =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("instance_buffer_gpu_driven"),
-                entries: &[
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ],
+                entries: &crate::binding_layouts::instance_entries(true),
             })?;
 
         // The GPU_DRIVEN_INSTANCING shader omits the group-2 model uniform, so
         // group 2 here is the empty layout (not model_layout). Groups 0/1/3/4
         // keep their indices so camera/material/instance bindings line up.
-        let gpu_driven_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("unlit_pipeline_gpu_driven"),
-                bind_group_layouts: &[
-                    Some(camera_layout),
-                    Some(&empty_layout),
-                    Some(&empty_layout),
-                    Some(material_layout),
-                    Some(&gpu_driven_instance_bgl),
-                ],
-                immediate_size: 0,
-            })?;
+        let gpu_driven_pipeline_layout = crate::binding_layouts::GeometryLayouts {
+            camera: camera_layout,
+            scene: &empty_layout,
+            model: &empty_layout,
+            material: material_layout,
+            instances: &gpu_driven_instance_bgl,
+        }
+        .create(gpu, "unlit_pipeline_gpu_driven", &[])?;
 
         let gpu_driven_pipeline =
             gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
@@ -297,66 +268,22 @@ impl UnlitPipelineRes {
             let bindless_textures_bgl =
                 gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                     label: Some("bindless_textures"),
-                    entries: &[
-                        acacia_gpu::api::BindGroupLayoutEntry {
-                            binding: 0,
-                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                            ty: acacia_gpu::api::BindingType::Texture {
-                                sample_type: acacia_gpu::api::TextureSampleType::Float {
-                                    filterable: true,
-                                },
-                                view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                                multisampled: false,
-                            },
-                            count: Some(
-                                std::num::NonZeroU32::new(
-                                    crate::bindless::DEFAULT_BINDLESS_CAPACITY,
-                                )
-                                .expect("capacity >= 1"),
-                            ),
-                        },
-                        acacia_gpu::api::BindGroupLayoutEntry {
-                            binding: 1,
-                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                            ty: acacia_gpu::api::BindingType::Sampler(
-                                acacia_gpu::api::SamplerBindingType::Filtering,
-                            ),
-                            count: None,
-                        },
-                        // Per-material params storage buffer (binding 2),
-                        // matching `BindlessTextures`'s group-5 layout. The
-                        // bindless fragment reads each instance's own
-                        // base_color/tiling/offset/alpha_cutoff/has_texture
-                        // here, replacing the shared group-3 uniform.
-                        acacia_gpu::api::BindGroupLayoutEntry {
-                            binding: 2,
-                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                            ty: acacia_gpu::api::BindingType::Buffer {
-                                ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                                has_dynamic_offset: false,
-                                min_binding_size: None,
-                            },
-                            count: None,
-                        },
-                    ],
+                    entries: &crate::binding_layouts::bindless_entries(
+                        crate::bindless::DEFAULT_BINDLESS_CAPACITY,
+                    ),
                 })?;
 
             // Groups 0-4 are exactly the gpu_driven layout; group 5 is the
             // bindless array. The non-bindless pipelines' layouts are
             // untouched.
-            let bindless_pipeline_layout =
-                gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                    label: Some("unlit_pipeline_bindless"),
-                    bind_group_layouts: &[
-                        Some(camera_layout),
-                        Some(&empty_layout),
-                        Some(&empty_layout),
-                        Some(material_layout),
-                        Some(&gpu_driven_instance_bgl),
-                        Some(&bindless_textures_bgl),
-                    ],
-                    immediate_size: 0,
-                })?;
+            let bindless_pipeline_layout = crate::binding_layouts::GeometryLayouts {
+                camera: camera_layout,
+                scene: &empty_layout,
+                model: &empty_layout,
+                material: material_layout,
+                instances: &gpu_driven_instance_bgl,
+            }
+            .create(gpu, "unlit_pipeline_bindless", &[&bindless_textures_bgl])?;
 
             let pipeline =
                 gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {

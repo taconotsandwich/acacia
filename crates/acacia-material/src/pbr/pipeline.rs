@@ -113,30 +113,22 @@ impl PbrPipelineRes {
             entries: &[],
         })?;
 
-        let pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("pbr_gbuffer_pipeline"),
-                bind_group_layouts: &[
-                    Some(camera_layout),
-                    Some(&empty_layout),
-                    Some(model_layout),
-                    Some(material_layout),
-                    Some(instance_layout),
-                ],
-                immediate_size: 0,
-            })?;
-        let transparent_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("pbr_transparent_pipeline"),
-                bind_group_layouts: &[
-                    Some(camera_layout),
-                    Some(light_layout),
-                    Some(model_layout),
-                    Some(material_layout),
-                    Some(instance_layout),
-                ],
-                immediate_size: 0,
-            })?;
+        let pipeline_layout = crate::binding_layouts::GeometryLayouts {
+            camera: camera_layout,
+            scene: &empty_layout,
+            model: model_layout,
+            material: material_layout,
+            instances: instance_layout,
+        }
+        .create(gpu, "pbr_gbuffer_pipeline", &[])?;
+        let transparent_pipeline_layout = crate::binding_layouts::GeometryLayouts {
+            camera: camera_layout,
+            scene: light_layout,
+            model: model_layout,
+            material: material_layout,
+            instances: instance_layout,
+        }
+        .create(gpu, "pbr_transparent_pipeline", &[])?;
 
         // Scene-color snapshot bind group layout (group 5 of the transmissive
         // pipeline): the mip-pyramided opaque scene texture + trilinear
@@ -180,19 +172,18 @@ impl PbrPipelineRes {
                     },
                 ],
             })?;
-        let transmissive_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("pbr_forward_transmissive_pipeline"),
-                bind_group_layouts: &[
-                    Some(camera_layout),
-                    Some(light_layout),
-                    Some(model_layout),
-                    Some(material_layout),
-                    Some(instance_layout),
-                    Some(&scene_color_bg_layout),
-                ],
-                immediate_size: 0,
-            })?;
+        let transmissive_pipeline_layout = crate::binding_layouts::GeometryLayouts {
+            camera: camera_layout,
+            scene: light_layout,
+            model: model_layout,
+            material: material_layout,
+            instances: instance_layout,
+        }
+        .create(
+            gpu,
+            "pbr_forward_transmissive_pipeline",
+            &[&scene_color_bg_layout],
+        )?;
 
         let vertex_layout = SurfaceVertex::layout();
 

@@ -103,16 +103,7 @@ impl InstanceGpuBuffer {
             gpu,
             &acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("instance_buffer"),
-                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                    ty: acacia_gpu::api::BindingType::Buffer {
-                        ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
+                entries: &crate::binding_layouts::instance_entries(false),
             },
         )
     }
@@ -132,28 +123,7 @@ impl InstanceGpuBuffer {
             gpu,
             &acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("instance_buffer_gpu_driven"),
-                entries: &[
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ],
+                entries: &crate::binding_layouts::instance_entries(true),
             },
         )
     }

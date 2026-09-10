@@ -24,7 +24,6 @@
 //! gate no longer needs the group-3 uniform to be the neutral identity.
 
 use std::collections::HashMap;
-use std::num::NonZeroU32;
 
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, TextureStore, BINDLESS_TEXTURE_ARRAY_SIZE};
@@ -152,40 +151,7 @@ impl BindlessTextures {
 
         let layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
             label: Some("bindless_textures"),
-            entries: &[
-                acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Texture {
-                        sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
-                        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: Some(NonZeroU32::new(capacity).expect("capacity >= 1")),
-                },
-                acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Sampler(
-                        acacia_gpu::api::SamplerBindingType::Filtering,
-                    ),
-                    count: None,
-                },
-                // Per-material params storage buffer: one `MaterialParams`
-                // per slot, read-only in the fragment stage. Indexed by the
-                // per-instance `material_index`, exactly like the texture
-                // array above.
-                acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Buffer {
-                        ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
+            entries: &crate::binding_layouts::bindless_entries(capacity),
         })?;
 
         Ok(Self {

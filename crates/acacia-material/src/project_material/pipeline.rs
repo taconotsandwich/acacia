@@ -93,13 +93,14 @@ pub(super) fn create_surface_pipeline(
     target: RenderTargetSettings,
     pass: &MaterialPass,
 ) -> Result<RenderPipelineHandle, acacia_gpu::GpuError> {
-    let layouts = [
-        fixed_layouts[0],
-        fixed_layouts[1],
-        fixed_layouts[2],
-        material_layout,
-        fixed_layouts[3],
-    ];
+    let layouts = crate::binding_layouts::GeometryLayouts {
+        camera: fixed_layouts[0],
+        scene: fixed_layouts[1],
+        model: fixed_layouts[2],
+        material: material_layout,
+        instances: fixed_layouts[3],
+    }
+    .ordered();
     let vertex_layout = SurfaceVertex::layout();
     let color_targets = [Some(ColorTargetState {
         format: target.hdr_format,
