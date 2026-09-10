@@ -67,6 +67,7 @@ mod packages;
 mod progress;
 #[path = "build/project_play.rs"]
 mod project_play;
+mod release_paths;
 #[path = "build/release_profile.rs"]
 mod release_profile;
 #[path = "build/runtime.rs"]

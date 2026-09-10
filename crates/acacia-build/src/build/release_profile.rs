@@ -216,7 +216,7 @@ fn target_rustflags_key(target_triple: &str) -> String {
     )
 }
 
-fn resolved_command_env(command: &Command, key: &str) -> Option<String> {
+pub(super) fn resolved_command_env(command: &Command, key: &str) -> Option<String> {
     match command
         .get_envs()
         .find(|(name, _)| *name == OsStr::new(key))

@@ -242,6 +242,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
             ctx.manifest.build.features.audio_web_worklet,
             &mut command,
         );
+        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
     }
 
     let status = command.status().map_err(|error| {
