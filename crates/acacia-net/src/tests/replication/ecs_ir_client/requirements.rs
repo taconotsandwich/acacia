@@ -46,6 +46,7 @@ fn automatic_prerequisite_cannot_be_removed_as_a_direct_network_script() {
         .unwrap();
     let removal = EcsIrSnapshotBatch::new(
         NonZeroU64::new(2).unwrap(),
+        Default::default(),
         Vec::new(),
         Vec::new(),
         vec![EcsIrScriptKey::new(fixture.network_id, REQUIRED_SCRIPT_TYPE_ID).unwrap()],
@@ -119,6 +120,7 @@ fn removing_direct_script_prunes_orphaned_automatic_requirements() {
 
     let removal = EcsIrSnapshotBatch::new(
         NonZeroU64::new(2).unwrap(),
+        Default::default(),
         Vec::new(),
         Vec::new(),
         vec![EcsIrScriptKey::new(fixture.network_id, DEPENDENT_SCRIPT_TYPE_ID).unwrap()],
@@ -179,6 +181,7 @@ fn local_requirement_root_demotes_automatic_script_before_direct_removal() {
     fixture.attach_local_root(entity);
     let removal = EcsIrSnapshotBatch::new(
         NonZeroU64::new(2).unwrap(),
+        Default::default(),
         Vec::new(),
         Vec::new(),
         vec![EcsIrScriptKey::new(fixture.network_id, DEPENDENT_SCRIPT_TYPE_ID).unwrap()],
@@ -407,6 +410,7 @@ fn final_physical_despawn_tears_down_retained_local_script_once() {
         .unwrap();
     let despawn = EcsIrSnapshotBatch::new(
         NonZeroU64::new(2).unwrap(),
+        Default::default(),
         Vec::new(),
         vec![fixture.network_id],
         Vec::new(),

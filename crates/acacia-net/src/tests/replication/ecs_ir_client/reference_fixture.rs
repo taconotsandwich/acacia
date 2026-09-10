@@ -154,6 +154,7 @@ impl ReferenceFixture {
         }
         let batch = EcsIrSnapshotBatch::new(
             NonZeroU64::new(sequence).unwrap(),
+            Default::default(),
             if spawn {
                 vec![self.network_id]
             } else {

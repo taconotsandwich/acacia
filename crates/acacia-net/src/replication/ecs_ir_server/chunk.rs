@@ -2,11 +2,11 @@ use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 use crate::core::net::ConnectionId;
 
 use super::super::bridge::ReplicationBridgeSession;
-use super::super::ecs_ir_wire::EcsIrInputAck;
 use super::super::ecs_ir_wire::{
     encode_ecs_ir_message, EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch,
     MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
 };
+use super::super::ecs_ir_wire::{EcsIrInputAck, EcsIrSnapshotTime};
 use super::super::entity::NetworkEntityId;
 use super::super::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
 use super::super::EcsIrEntityOwner;
@@ -93,7 +93,8 @@ pub(super) fn flush_chunk(
         mut input_acks,
         scan_cursor_after,
         encoded_bytes: _,
-    } = std::mem::replace(pending, PendingChunk::new());
+        time,
+    } = std::mem::replace(pending, PendingChunk::new(pending.time));
     spawns.sort_unstable();
     nodes.sort_unstable_by_key(|node| node.entity);
     input_acks.sort_unstable_by_key(|ack| ack.key());
@@ -115,7 +116,7 @@ pub(super) fn flush_chunk(
         .iter()
         .map(|(key, _)| *key)
         .collect::<Vec<_>>();
-    let batch = EcsIrSnapshotBatch::new(sequence, spawns, despawns, removals, scripts)?
+    let batch = EcsIrSnapshotBatch::new(sequence, time, spawns, despawns, removals, scripts)?
         .with_owners(owners)?
         .with_nodes(nodes)?
         .with_input_acks(input_acks)?;
@@ -144,6 +145,7 @@ pub(super) fn flush_chunk(
 }
 
 pub(super) struct PendingChunk {
+    time: EcsIrSnapshotTime,
     pub(super) spawns: Vec<NetworkEntityId>,
     pub(super) despawns: Vec<NetworkEntityId>,
     pub(super) removals: Vec<EcsIrScriptKey>,
@@ -157,8 +159,9 @@ pub(super) struct PendingChunk {
 }
 
 impl PendingChunk {
-    pub(super) fn new() -> Self {
+    pub(super) fn new(time: EcsIrSnapshotTime) -> Self {
         Self {
+            time,
             spawns: Vec::new(),
             despawns: Vec::new(),
             removals: Vec::new(),
@@ -168,7 +171,7 @@ impl PendingChunk {
             nodes: Vec::new(),
             input_acks: Vec::new(),
             scan_cursor_after: None,
-            encoded_bytes: 44,
+            encoded_bytes: 60,
         }
     }
 

@@ -9,17 +9,15 @@ pub struct EcsIrInputAck {
     key: EcsIrScriptKey,
     owner: ConnectionId,
     sequence: InputSeq,
-    server_tick: u64,
 }
 
 impl EcsIrInputAck {
-    pub const ENCODED_LEN: usize = 40;
+    pub const ENCODED_LEN: usize = 32;
 
     pub fn new(
         key: EcsIrScriptKey,
         owner: ConnectionId,
         sequence: InputSeq,
-        server_tick: u64,
     ) -> Result<Self, EcsIrWireError> {
         if owner.0 == 0 {
             return Err(EcsIrWireError::InvalidInputAck);
@@ -28,7 +26,6 @@ impl EcsIrInputAck {
             key,
             owner,
             sequence,
-            server_tick,
         })
     }
 
@@ -41,9 +38,6 @@ impl EcsIrInputAck {
     pub const fn sequence(self) -> InputSeq {
         self.sequence
     }
-    pub const fn server_tick(self) -> u64 {
-        self.server_tick
-    }
 
     pub(crate) fn encode(self, output: &mut Vec<u8>) {
         output.extend_from_slice(&self.key.entity().get().to_le_bytes());
@@ -51,7 +45,6 @@ impl EcsIrInputAck {
         output.extend_from_slice(&self.owner.0.to_le_bytes());
         output.extend_from_slice(&self.sequence.0.to_le_bytes());
         output.extend_from_slice(&0_u32.to_le_bytes());
-        output.extend_from_slice(&self.server_tick.to_le_bytes());
     }
 
     pub(super) fn decode(cursor: &mut Cursor<'_>) -> Result<Self, EcsIrWireError> {
@@ -63,7 +56,7 @@ impl EcsIrInputAck {
         if cursor.read_u32()? != 0 {
             return Err(EcsIrWireError::InvalidInputAck);
         }
-        Self::new(key, owner, sequence, cursor.read_u64()?)
+        Self::new(key, owner, sequence)
     }
 }
 

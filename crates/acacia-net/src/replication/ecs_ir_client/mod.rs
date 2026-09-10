@@ -55,7 +55,7 @@ use std::collections::BTreeSet;
 
 use crate::core::net::ConnectionId;
 
-use super::ecs_ir_wire::{EcsIrAck, EcsIrSnapshotBatch};
+use super::ecs_ir_wire::{EcsIrAck, EcsIrSnapshotBatch, EcsIrSnapshotTime};
 use super::entity::{
     InboundEntityDomain, NetworkEntityId, NetworkEntityMappings, MAX_NETWORK_ENTITY_PEERS,
 };
@@ -74,6 +74,7 @@ pub const MAX_ECS_IR_CLIENT_OWNED_SCRIPTS: usize = 262_144;
 pub struct EcsIrClientReplication {
     assets: assets::AssetLoads,
     last_applied: HashMap<ConnectionId, NonZeroU64>,
+    last_time: HashMap<ConnectionId, EcsIrSnapshotTime>,
     known_peers: HashSet<ConnectionId>,
     reference_mappings: HashMap<ConnectionId, BTreeMap<NetworkEntityId, NetworkReferenceMap>>,
     reference_mapping_count: usize,
@@ -92,6 +93,13 @@ impl EcsIrClientReplication {
     ) -> Result<EcsIrAck, EcsIrClientApplyError> {
         reject_managed_dispatch_reentry(world)?;
         self.validate_sequence(peer, batch.sequence())?;
+        if self.last_time.get(&peer).is_some_and(|previous| {
+            batch.time().tick < previous.tick || batch.time().elapsed_nanos < previous.elapsed_nanos
+        }) {
+            return Err(EcsIrClientApplyError::CommitInvariant(
+                "authority snapshot time moved backwards",
+            ));
+        }
         let local_batch = catalog
             .decode_network_batch(batch)
             .map_err(|error| match error {
@@ -165,6 +173,7 @@ impl EcsIrClientReplication {
                 }
                 self.known_peers.insert(peer);
                 self.last_applied.insert(peer, sequence);
+                self.last_time.insert(peer, batch.time());
                 commit_batch(world, peer, plan);
                 storage_publication.finish(world, storage_token);
                 let generation = world
@@ -254,6 +263,7 @@ impl EcsIrClientReplication {
                 let committed = plan.take_client_commit();
                 self.publish_commit(peer, committed);
                 self.last_applied.remove(&peer);
+                self.last_time.remove(&peer);
                 if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
                     progress.clear_peer(peer);
                 }
@@ -330,6 +340,7 @@ impl EcsIrClientReplication {
                 }
                 let storage_token = storage_publication.begin(world)?;
                 self.last_applied.clear();
+                self.last_time.clear();
                 if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
                     progress.clear();
                 }

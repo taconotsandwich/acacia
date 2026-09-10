@@ -166,6 +166,7 @@ fn required_component_change_advances_revision_and_rebuilds_client_plan() {
     );
     let empty = EcsIrSnapshotBatch::new(
         NonZeroU64::new(2).unwrap(),
+        Default::default(),
         Vec::new(),
         Vec::new(),
         Vec::new(),

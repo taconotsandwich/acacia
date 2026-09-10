@@ -117,7 +117,11 @@ pub(super) fn emit_peer(
             .copied(),
     );
 
-    let mut pending = PendingChunk::new();
+    let time = world
+        .get_resource::<acacia_scripting_core::time::TimeResource>()
+        .map_or_else(Default::default, |time| *time);
+    let time = super::super::ecs_ir_wire::EcsIrSnapshotTime::from_time(&time)?;
+    let mut pending = PendingChunk::new(time);
     let spawned = spawns.iter().copied().collect::<BTreeSet<_>>();
     for entity in despawns {
         push_change(

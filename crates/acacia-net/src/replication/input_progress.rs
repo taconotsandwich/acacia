@@ -30,6 +30,7 @@ struct AppliedInput {
     attachment: (Entity, u64),
     generation: u64,
     snapshot_sequence: u64,
+    server_tick: u64,
     ack: EcsIrInputAck,
 }
 
@@ -110,6 +111,7 @@ impl ScriptInputProgress {
                     attachment,
                     generation,
                     snapshot_sequence: batch.sequence().get(),
+                    server_tick: batch.time().tick,
                     ack: *ack,
                 },
             );
@@ -137,7 +139,7 @@ impl ScriptInputProgress {
             .then_some(NetworkInputAck {
                 snapshot_sequence: input.snapshot_sequence,
                 sequence: input.ack.sequence(),
-                server_tick: input.ack.server_tick(),
+                server_tick: input.server_tick,
             })
         })
     }
@@ -192,10 +194,7 @@ pub(crate) fn server_ack(
     if input.owner != peer {
         return None;
     }
-    let tick = world
-        .get_resource::<acacia_scripting_core::time::TimeResource>()?
-        .fixed_frame_count;
-    EcsIrInputAck::new(key, peer, input.sequence, tick).ok()
+    EcsIrInputAck::new(key, peer, input.sequence).ok()
 }
 
 pub(crate) fn validate_client(

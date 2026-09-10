@@ -10,7 +10,6 @@ fn with_ack(batch: EcsIrSnapshotBatch, owner: u64) -> EcsIrSnapshotBatch {
             EcsIrScriptKey::new(snapshot.entity(), snapshot.script_type_id()).unwrap(),
             ConnectionId(owner),
             InputSeq(u32::MAX),
-            u64::MAX,
         )
         .unwrap()])
         .unwrap()
@@ -49,9 +48,16 @@ fn input_ack_wire_keeps_state_and_rejects_malformed_receipts() {
         Err(EcsIrWireError::InvalidInputAck)
     );
     assert_eq!(
-        EcsIrSnapshotBatch::new(NonZeroU64::MIN, vec![], vec![], vec![], vec![])
-            .unwrap()
-            .with_input_acks(vec![ack]),
+        EcsIrSnapshotBatch::new(
+            NonZeroU64::MIN,
+            Default::default(),
+            vec![],
+            vec![],
+            vec![],
+            vec![]
+        )
+        .unwrap()
+        .with_input_acks(vec![ack]),
         Err(EcsIrWireError::InvalidInputAck)
     );
 }
@@ -106,6 +112,7 @@ fn input_ack_cannot_confirm_a_partial_script_state() {
     .unwrap();
     let batch = EcsIrSnapshotBatch::new(
         NonZeroU64::MIN,
+        Default::default(),
         batch.spawns().to_vec(),
         vec![],
         vec![],
@@ -129,4 +136,63 @@ fn input_ack_cannot_confirm_a_partial_script_state() {
         .is_err());
     assert_eq!(fixture.world.alive_count(), 0);
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
+}
+
+#[test]
+fn snapshot_time_cannot_regress_until_peer_cleanup() {
+    use crate::replication::EcsIrSnapshotTime;
+    let mut fixture = Fixture::new();
+    let stamp = |batch: EcsIrSnapshotBatch, tick, elapsed_nanos| {
+        EcsIrSnapshotBatch::new(
+            batch.sequence(),
+            EcsIrSnapshotTime {
+                tick,
+                elapsed_nanos,
+            },
+            batch.spawns().to_vec(),
+            batch.despawns().to_vec(),
+            batch.removed_scripts().to_vec(),
+            batch.scripts().to_vec(),
+        )
+        .unwrap()
+    };
+    let initial = stamp(fixture.snapshot_batch(1), 10, 1_000);
+    fixture
+        .client
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &initial)
+        .unwrap();
+    for (tick, elapsed) in [(9, 1_000), (10, 999)] {
+        let invalid = stamp(
+            fixture.snapshot_batch_with_health(2, 42, false),
+            tick,
+            elapsed,
+        );
+        assert!(fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &invalid)
+            .is_err());
+        assert_eq!(
+            fixture.client.last_applied(fixture.peer),
+            Some(NonZeroU64::MIN)
+        );
+    }
+    let next = stamp(fixture.snapshot_batch_with_health(2, 42, false), 10, 1_000);
+    fixture
+        .client
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &next)
+        .unwrap();
+    fixture
+        .client
+        .clear_peer(&mut fixture.world, fixture.peer)
+        .unwrap();
+    let restarted = fixture.snapshot_batch(1);
+    fixture
+        .client
+        .apply_snapshot(
+            &mut fixture.world,
+            fixture.peer,
+            &fixture.catalog,
+            &restarted,
+        )
+        .unwrap();
 }

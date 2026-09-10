@@ -12,14 +12,14 @@ use snapshot::{decode_snapshot, encode_snapshot};
 mod input;
 pub use input::EcsIrInputAck;
 mod clock;
-pub use clock::EcsIrClockSample;
+pub use clock::{EcsIrClockSample, EcsIrSnapshotTime};
 mod node;
 pub use node::{EcsIrNode, EcsIrNodeSource};
 
 pub const MAX_SCRIPT_SNAPSHOTS_PER_BATCH: usize = 16_384;
 
 const MAGIC: [u8; 4] = *b"ACIR";
-const ECS_IR_WIRE_VERSION: u8 = 6;
+const ECS_IR_WIRE_VERSION: u8 = 7;
 const HEADER_BYTES: usize = 8;
 const KIND_SCHEMA_OFFER: u8 = 1;
 const KIND_SCHEMA_ACCEPT: u8 = 2;
@@ -62,6 +62,7 @@ impl EcsIrAck {
 #[derive(Clone, Debug, PartialEq)]
 pub struct EcsIrSnapshotBatch {
     sequence: NonZeroU64,
+    time: EcsIrSnapshotTime,
     spawns: Vec<NetworkEntityId>,
     despawns: Vec<NetworkEntityId>,
     removed_scripts: Vec<EcsIrScriptKey>,
@@ -99,6 +100,7 @@ impl EcsIrScriptKey {
 impl EcsIrSnapshotBatch {
     pub fn new(
         sequence: NonZeroU64,
+        time: EcsIrSnapshotTime,
         spawns: Vec<NetworkEntityId>,
         despawns: Vec<NetworkEntityId>,
         removed_scripts: Vec<EcsIrScriptKey>,
@@ -129,6 +131,7 @@ impl EcsIrSnapshotBatch {
         }
         Ok(Self {
             sequence,
+            time,
             spawns,
             despawns,
             removed_scripts,
@@ -198,6 +201,10 @@ impl EcsIrSnapshotBatch {
 
     pub const fn sequence(&self) -> NonZeroU64 {
         self.sequence
+    }
+
+    pub const fn time(&self) -> EcsIrSnapshotTime {
+        self.time
     }
 
     pub fn spawns(&self) -> &[NetworkEntityId] {

@@ -209,7 +209,6 @@ impl ScriptReplicationCatalog {
                     EcsIrScriptKey::new(key.entity(), type_id).map_err(invalid)?,
                     ack.owner(),
                     ack.sequence(),
-                    ack.server_tick(),
                 )
                 .map_err(invalid)
             })
@@ -217,6 +216,7 @@ impl ScriptReplicationCatalog {
         input_acks.sort_unstable_by_key(|ack| ack.key());
         EcsIrSnapshotBatch::new(
             batch.sequence(),
+            batch.time(),
             batch.spawns().to_vec(),
             batch.despawns().to_vec(),
             removals,

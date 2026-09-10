@@ -212,10 +212,17 @@ fn shared_entity_restores_local_owner_when_replication_releases_it() {
         .resource_mut::<NetworkEntityMappings>()
         .insert(PEER, id, entity, InboundEntityDomain::Components)
         .unwrap();
-    let batch = EcsIrSnapshotBatch::new(NonZeroU64::MIN, vec![id], vec![], vec![], vec![])
-        .unwrap()
-        .with_owners(vec![EcsIrEntityOwner::new(id, Some(PEER)).unwrap()])
-        .unwrap();
+    let batch = EcsIrSnapshotBatch::new(
+        NonZeroU64::MIN,
+        Default::default(),
+        vec![id],
+        vec![],
+        vec![],
+        vec![],
+    )
+    .unwrap()
+    .with_owners(vec![EcsIrEntityOwner::new(id, Some(PEER)).unwrap()])
+    .unwrap();
     let mut client = EcsIrClientReplication::default();
     client
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &batch)

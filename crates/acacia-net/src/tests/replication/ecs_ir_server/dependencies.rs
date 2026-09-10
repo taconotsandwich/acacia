@@ -123,7 +123,11 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
     assert_eq!(order, vec![prerequisite, dependent]);
 
     let mut baseline = PeerBaseline::default();
-    let mut pending = PendingChunk::new();
+    let time = crate::replication::EcsIrSnapshotTime {
+        tick: u64::MAX,
+        elapsed_nanos: 123_456_789,
+    };
+    let mut pending = PendingChunk::new(time);
     pending.encoded_bytes =
         MAX_APPLICATION_PAYLOAD_BYTES - 4 - chunk_snapshot(&catalog, prerequisite).len();
     let mut report = PeerEmission {
@@ -162,6 +166,7 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
         panic!("expected prerequisite snapshot")
     };
     assert_eq!(snapshot_keys(&first), [prerequisite]);
+    assert_eq!(first.time(), time);
 
     flush_chunk(
         peer,
@@ -176,6 +181,7 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
         panic!("expected dependent snapshot")
     };
     assert_eq!(snapshot_keys(&second), [dependent]);
+    assert_eq!(second.time(), time);
     assert_eq!(second.sequence(), NonZeroU64::new(2).unwrap());
 }
 
@@ -219,7 +225,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
         ]),
         ..PeerBaseline::default()
     };
-    let mut pending = PendingChunk::new();
+    let mut pending = PendingChunk::new(Default::default());
     pending.encoded_bytes = MAX_APPLICATION_PAYLOAD_BYTES - 16;
     let mut report = PeerEmission {
         chunks: 0,
@@ -284,7 +290,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
     .unwrap();
     let add_bridge = bridge_with(&[peer]);
     let mut add_baseline = PeerBaseline::default();
-    let mut add_pending = PendingChunk::new();
+    let mut add_pending = PendingChunk::new(Default::default());
     let mut add_report = PeerEmission {
         chunks: 0,
         bytes: 0,
@@ -355,7 +361,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
         ]),
         ..PeerBaseline::default()
     };
-    let mut remove_pending = PendingChunk::new();
+    let mut remove_pending = PendingChunk::new(Default::default());
     let mut remove_report = PeerEmission {
         chunks: 0,
         bytes: 0,

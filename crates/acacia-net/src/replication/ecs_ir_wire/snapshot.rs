@@ -5,6 +5,8 @@ pub(super) fn encode_snapshot(
     batch: &EcsIrSnapshotBatch,
 ) -> Result<(), EcsIrWireError> {
     output.extend_from_slice(&batch.sequence.get().to_le_bytes());
+    output.extend_from_slice(&batch.time.tick.to_le_bytes());
+    output.extend_from_slice(&batch.time.elapsed_nanos.to_le_bytes());
     write_count(output, batch.spawns.len())?;
     for id in &batch.spawns {
         output.extend_from_slice(&id.get().to_le_bytes());
@@ -42,6 +44,10 @@ pub(super) fn encode_snapshot(
 pub(super) fn decode_snapshot(bytes: &[u8]) -> Result<EcsIrSnapshotBatch, EcsIrWireError> {
     let mut cursor = Cursor::new(bytes);
     let sequence = NonZeroU64::new(cursor.read_u64()?).ok_or(EcsIrWireError::ZeroSequence)?;
+    let time = EcsIrSnapshotTime {
+        tick: cursor.read_u64()?,
+        elapsed_nanos: cursor.read_u64()?,
+    };
     let spawn_count = cursor.read_count(
         MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
         EcsIrWireError::StructuralLimit,
@@ -114,7 +120,7 @@ pub(super) fn decode_snapshot(bytes: &[u8]) -> Result<EcsIrSnapshotBatch, EcsIrW
         input_acks.push(EcsIrInputAck::decode(&mut cursor)?);
     }
     cursor.finish()?;
-    EcsIrSnapshotBatch::new(sequence, spawns, despawns, removed_scripts, scripts)?
+    EcsIrSnapshotBatch::new(sequence, time, spawns, despawns, removed_scripts, scripts)?
         .with_owners(owners)?
         .with_nodes(nodes)?
         .with_input_acks(input_acks)

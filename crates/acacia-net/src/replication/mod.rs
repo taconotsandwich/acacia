@@ -90,7 +90,7 @@ pub use ecs_ir_server::{
 #[cfg(feature = "script-replication")]
 pub use ecs_ir_wire::{
     decode_ecs_ir_message, encode_ecs_ir_message, EcsIrAck, EcsIrMessage, EcsIrScriptKey,
-    EcsIrSnapshotBatch, EcsIrWireError, MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
+    EcsIrSnapshotBatch, EcsIrSnapshotTime, EcsIrWireError, MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
 };
 pub use entity::{
     InboundEntityDomain, InboundEntityLeaseState, InboundEntityRelease, NetworkEntityAllocator,

@@ -54,17 +54,25 @@ fn asset_loading_holds_completion_and_later_snapshots_without_blocking_other_pee
             node
         })
         .collect();
-    let initial = EcsIrSnapshotBatch::new(NonZeroU64::MIN, ids.to_vec(), vec![], vec![], vec![])
-        .unwrap()
-        .with_nodes(nodes)
-        .unwrap();
+    let initial = EcsIrSnapshotBatch::new(
+        NonZeroU64::MIN,
+        Default::default(),
+        ids.to_vec(),
+        vec![],
+        vec![],
+        vec![],
+    )
+    .unwrap()
+    .with_nodes(nodes)
+    .unwrap();
     let second = NonZeroU64::new(2).unwrap();
     push(&client, peer, EcsIrMessage::Snapshot(initial));
     push(
         &client,
         peer,
         EcsIrMessage::Snapshot(
-            EcsIrSnapshotBatch::new(second, vec![], vec![], vec![], vec![]).unwrap(),
+            EcsIrSnapshotBatch::new(second, Default::default(), vec![], vec![], vec![], vec![])
+                .unwrap(),
         ),
     );
     push(

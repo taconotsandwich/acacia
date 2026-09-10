@@ -142,6 +142,7 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
         .unwrap();
         let partial = EcsIrSnapshotBatch::new(
             batch.sequence(),
+            batch.time(),
             vec![],
             vec![],
             vec![],

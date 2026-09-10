@@ -128,7 +128,7 @@ fn initial_spawn_cannot_be_split_at_a_chunk_boundary() {
             vec![1],
         )],
     };
-    let mut pending = PendingChunk::new();
+    let mut pending = PendingChunk::new(Default::default());
     pending.encoded_bytes = MAX_APPLICATION_PAYLOAD_BYTES - 24;
     assert!(!pending.can_push(&Change::Spawn(group)));
 }

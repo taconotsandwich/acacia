@@ -592,6 +592,7 @@ fn malformed_native_field_rejects_mixed_spawn_without_publishing_storage() {
         .collect();
     let corrupt = EcsIrSnapshotBatch::new(
         batch.sequence(),
+        batch.time(),
         batch.spawns().to_vec(),
         Vec::new(),
         Vec::new(),

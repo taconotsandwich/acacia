@@ -34,3 +34,28 @@ impl EcsIrClockSample {
         Ok(sample)
     }
 }
+
+/// The authority's fixed simulation time for every state in one batch.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct EcsIrSnapshotTime {
+    pub tick: u64,
+    pub elapsed_nanos: u64,
+}
+
+impl EcsIrSnapshotTime {
+    pub fn from_time(
+        time: &acacia_scripting_core::time::TimeResource,
+    ) -> Result<Self, EcsIrWireError> {
+        let elapsed = std::time::Duration::try_from_secs_f64(time.fixed_elapsed)
+            .map_err(|_| EcsIrWireError::InvalidClock)?;
+        Ok(Self {
+            tick: time.fixed_frame_count,
+            elapsed_nanos: u64::try_from(elapsed.as_nanos())
+                .map_err(|_| EcsIrWireError::InvalidClock)?,
+        })
+    }
+
+    pub fn elapsed(self) -> f64 {
+        std::time::Duration::from_nanos(self.elapsed_nanos).as_secs_f64()
+    }
+}

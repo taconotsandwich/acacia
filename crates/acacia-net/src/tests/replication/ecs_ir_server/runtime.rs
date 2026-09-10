@@ -515,7 +515,7 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
     let count = MAX_SCRIPT_SNAPSHOTS_PER_BATCH + 1;
     let catalog = super::dependencies::chunk_catalog(1);
     let (mut baseline, keys) = removal_baseline(count);
-    let mut pending = PendingChunk::new();
+    let mut pending = PendingChunk::new(Default::default());
     let mut report = PeerEmission {
         chunks: 0,
         bytes: 0,
@@ -554,7 +554,7 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
 
     let continuation = bridge_with(&[peer]);
     let remaining = *baseline.script_fingerprints.keys().next().unwrap();
-    let mut pending = PendingChunk::new();
+    let mut pending = PendingChunk::new(Default::default());
     push_change(
         Change::Remove(remaining),
         peer,
@@ -587,7 +587,7 @@ fn one_chunk_never_crosses_the_application_byte_ceiling() {
     let key = EcsIrScriptKey::new(NetworkEntityId::new(1).unwrap(), 1).unwrap();
     let bytes = vec![0; MAX_APPLICATION_PAYLOAD_BYTES / 2];
     let fingerprint = ScriptSnapshotFingerprint::from_encoded(&bytes);
-    let mut pending = PendingChunk::new();
+    let mut pending = PendingChunk::new(Default::default());
     let first = Change::Script(key, fingerprint, bytes.clone(), None);
     assert!(pending.can_push(&first));
     pending.push(first);

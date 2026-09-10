@@ -114,6 +114,7 @@ impl Fixture {
         .unwrap();
         let batch = EcsIrSnapshotBatch::new(
             NonZeroU64::new(sequence).unwrap(),
+            Default::default(),
             if spawn {
                 vec![self.network_id]
             } else {
@@ -277,6 +278,7 @@ impl RequiredFixture {
         .unwrap();
         let batch = EcsIrSnapshotBatch::new(
             NonZeroU64::new(sequence).unwrap(),
+            Default::default(),
             vec![self.network_id],
             Vec::new(),
             Vec::new(),

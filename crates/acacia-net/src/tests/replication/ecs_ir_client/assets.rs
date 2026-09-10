@@ -55,6 +55,7 @@ fn fixture(
     let scripts = fixture.dependent_batch(1).scripts().to_vec();
     let batch = EcsIrSnapshotBatch::new(
         NonZeroU64::MIN,
+        Default::default(),
         vec![root_id, fixture.network_id],
         vec![],
         vec![],
@@ -198,11 +199,17 @@ fn loading_asset_defers_the_snapshot_without_consuming_its_sequence() {
 fn late_join_does_not_recreate_an_authored_child_removed_by_the_server() {
     let (mut fixture, batch, _handle) = fixture(false);
     let root = batch.nodes()[0];
-    let surviving =
-        EcsIrSnapshotBatch::new(NonZeroU64::MIN, vec![root.entity], vec![], vec![], vec![])
-            .unwrap()
-            .with_nodes(vec![root])
-            .unwrap();
+    let surviving = EcsIrSnapshotBatch::new(
+        NonZeroU64::MIN,
+        Default::default(),
+        vec![root.entity],
+        vec![],
+        vec![],
+        vec![],
+    )
+    .unwrap()
+    .with_nodes(vec![root])
+    .unwrap();
     fixture
         .client
         .apply_snapshot(
