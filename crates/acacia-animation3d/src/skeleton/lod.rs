@@ -1,5 +1,8 @@
 use super::{BoneTransform, Skeleton};
 
+mod outputs;
+use outputs::BoneOutput;
+
 /// Derived pose layout. Authored/managed bone identities always address `source`;
 /// only evaluation uses the parent-closed, compact `skeleton`.
 #[derive(Debug, Clone)]
@@ -8,6 +11,7 @@ pub struct SkeletonLod {
     skeleton: Skeleton,
     bones: Vec<u16>,
     indices: Vec<Option<u16>>,
+    outputs: Vec<BoneOutput>,
 }
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -94,6 +98,7 @@ impl SkeletonLod {
                 .collect(),
         );
         Ok(Self {
+            outputs: outputs::compile_outputs(source, &indices),
             source: source.clone(),
             skeleton,
             bones,

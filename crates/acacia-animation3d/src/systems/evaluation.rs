@@ -540,12 +540,20 @@ fn evaluate_single_entity_with_runtime(
         || !scratch.has_evaluated
         || targets.skinning.matrices.len() != skeleton.bone_count as usize
     {
-        compute_skinning_matrices_into(
-            skeleton,
-            &targets.pose_output.local_transforms,
-            &mut scratch.model_space,
-            &mut targets.skinning.matrices,
-        );
+        if let (Some(lod), Some(slot)) = (&lod, eval_result.output_slot) {
+            lod.skinning_matrices_into(
+                &scratch.arena.slot(slot).transforms,
+                &mut scratch.model_space,
+                &mut targets.skinning.matrices,
+            );
+        } else {
+            compute_skinning_matrices_into(
+                skeleton,
+                &targets.pose_output.local_transforms,
+                &mut scratch.model_space,
+                &mut targets.skinning.matrices,
+            );
+        }
     }
 
     // Reset triggers so they only fire for one evaluation frame.

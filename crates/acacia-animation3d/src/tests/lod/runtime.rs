@@ -7,6 +7,8 @@ use crate::skeleton::{BoneLodLevel, SkeletonLod};
 
 #[path = "constraints.rs"]
 mod constraints;
+#[path = "outputs.rs"]
+mod outputs;
 #[path = "sampling.rs"]
 mod sampling;
 
