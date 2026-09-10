@@ -4,6 +4,7 @@ use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportTarget, ImporterRequest,
 };
 use acacia_core::AssetId;
+use acacia_process_supervisor::{ProcessRunError, ProcessRunErrorKind};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -47,6 +48,7 @@ pub enum ImportFailureKind {
     InputsChanged,
     StoreRejected,
     TimedOut,
+    Canceled,
 }
 
 impl ImportFailureKind {
@@ -62,6 +64,7 @@ impl ImportFailureKind {
             Self::InputsChanged => "inputs_changed",
             Self::StoreRejected => "store_rejected",
             Self::TimedOut => "timed_out",
+            Self::Canceled => "canceled",
         }
     }
 }
@@ -117,6 +120,7 @@ pub struct ImportFailure {
     // context stays behind a pointer to keep those results small.
     context: Box<ImportFailureContext>,
     message: String,
+    process: Option<Box<ProcessRunError>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -127,6 +131,8 @@ struct ImportFailureFields {
     target: ImportTarget,
     context: ImportFailureContext,
     message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    process: Option<Box<ProcessRunError>>,
 }
 
 impl ImportFailure {
@@ -153,6 +159,7 @@ impl ImportFailure {
             target,
             context: Box::new(context),
             message,
+            process: None,
         })
     }
 
@@ -175,19 +182,51 @@ impl ImportFailure {
     pub fn message(&self) -> &str {
         &self.message
     }
+
+    pub fn with_process(mut self, error: ProcessRunError) -> Self {
+        self.kind = process_failure_kind(error.kind);
+        self.process = Some(Box::new(error));
+        self
+    }
+
+    pub fn process(&self) -> Option<&ProcessRunError> {
+        self.process.as_deref()
+    }
+
+    pub fn into_process(mut self) -> Result<ProcessRunError, Self> {
+        match self.process.take() {
+            Some(error) => Ok(*error),
+            None => Err(self),
+        }
+    }
+}
+
+fn process_failure_kind(kind: ProcessRunErrorKind) -> ImportFailureKind {
+    match kind {
+        ProcessRunErrorKind::Canceled => ImportFailureKind::Canceled,
+        ProcessRunErrorKind::Deadline => ImportFailureKind::TimedOut,
+        _ => ImportFailureKind::ImporterUnavailable,
+    }
 }
 
 impl TryFrom<ImportFailureFields> for ImportFailure {
     type Error = ImportFailureContractError;
 
     fn try_from(fields: ImportFailureFields) -> Result<Self, Self::Error> {
-        Self::new(
+        let failure = Self::new(
             fields.phase,
             fields.kind,
             fields.target,
             fields.context,
             fields.message,
-        )
+        )?;
+        match fields.process {
+            Some(error) if failure.kind == process_failure_kind(error.kind) => {
+                Ok(failure.with_process(*error))
+            }
+            Some(_) => Err(ImportFailureContractError::ProcessKindMismatch),
+            None => Ok(failure),
+        }
     }
 }
 
@@ -199,6 +238,7 @@ impl From<ImportFailure> for ImportFailureFields {
             target: failure.target,
             context: *failure.context,
             message: failure.message,
+            process: failure.process,
         }
     }
 }
@@ -210,6 +250,7 @@ impl PartialEq for ImportFailure {
             && self.target == other.target
             && self.context == other.context
             && self.message == other.message
+            && self.process == other.process
     }
 }
 
@@ -300,6 +341,8 @@ pub enum ImportFailureMatchError {
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ImportFailureContractError {
+    #[error("import failure kind does not match its process failure")]
+    ProcessKindMismatch,
     #[error("import failure message must not be empty")]
     EmptyMessage,
     #[error("import failure project root must not be empty or contain control characters")]

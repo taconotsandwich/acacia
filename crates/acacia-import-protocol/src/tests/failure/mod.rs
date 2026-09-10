@@ -5,6 +5,60 @@ use acacia_asset::{
 };
 
 #[test]
+fn process_failures_retain_kind_cleanup_and_output_across_the_wire() {
+    for (process_kind, import_kind) in [
+        (ProcessRunErrorKind::Canceled, ImportFailureKind::Canceled),
+        (ProcessRunErrorKind::Deadline, ImportFailureKind::TimedOut),
+        (
+            ProcessRunErrorKind::Spawn,
+            ImportFailureKind::ImporterUnavailable,
+        ),
+        (
+            ProcessRunErrorKind::Capture,
+            ImportFailureKind::ImporterUnavailable,
+        ),
+        (
+            ProcessRunErrorKind::Wait,
+            ImportFailureKind::ImporterUnavailable,
+        ),
+        (
+            ProcessRunErrorKind::Descendants,
+            ImportFailureKind::ImporterUnavailable,
+        ),
+    ] {
+        let mut process = acacia_process_supervisor::check_cancellation(
+            "importer compiler stopped",
+            None,
+            &|| true,
+        )
+        .unwrap_err();
+        process.kind = process_kind;
+        process.cleanup_complete = false;
+        process.stdout = b"compiler progress".to_vec();
+        process.stderr = b"cleanup diagnostic".to_vec();
+        let failure = ImportFailure::new(
+            ImportFailurePhase::Preparation,
+            ImportFailureKind::ImporterUnavailable,
+            ImportTarget::default(),
+            ImportFailureContext::Project {
+                project_root: "/authored".into(),
+            },
+            process.to_string(),
+        )
+        .unwrap()
+        .with_process(process.clone());
+        let encoded = serde_json::to_vec(&failure).unwrap();
+        let decoded: ImportFailure = serde_json::from_slice(&encoded).unwrap();
+        assert_eq!(decoded.kind(), import_kind);
+        assert_eq!(decoded.process(), Some(&process));
+        assert_eq!(decoded.into_process().unwrap(), process);
+        let mut mismatched = serde_json::to_value(&failure).unwrap();
+        mismatched["kind"] = serde_json::json!("invalid_output");
+        assert!(serde_json::from_value::<ImportFailure>(mismatched).is_err());
+    }
+}
+
+#[test]
 fn wire_round_trip_preserves_structured_fields() {
     let failure = ImportFailure::new(
         ImportFailurePhase::Execution,

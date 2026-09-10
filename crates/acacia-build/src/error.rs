@@ -17,7 +17,7 @@ pub enum BuildError {
     Node(#[from] acacia_node::NodeError),
 
     #[error(transparent)]
-    Import(#[from] acacia_import::ImportFailure),
+    Import(acacia_import::ImportFailure),
 
     #[error(transparent)]
     AssetRegistry(#[from] acacia_asset::AssetRegistryError),
@@ -117,6 +117,15 @@ impl From<acacia_project::native_plugins::NativePluginError> for BuildError {
                 Self::Process(error)
             }
             other => Self::Other(other.to_string()),
+        }
+    }
+}
+
+impl From<acacia_import::ImportFailure> for BuildError {
+    fn from(error: acacia_import::ImportFailure) -> Self {
+        match error.into_process() {
+            Ok(error) => Self::Process(error),
+            Err(error) => Self::Import(error),
         }
     }
 }
