@@ -37,11 +37,11 @@ impl PendingCommands {
 impl Drop for PendingCommands {
     fn drop(&mut self) {
         for command in self.commands.drain(..) {
-            if let CoreCommand::CloneRecursiveInto { root, .. } = command {
+            for &entity in command.reserved_entities() {
                 // SAFETY: `apply_core_commands` keeps the world exclusively
                 // borrowed while this queue is live.
                 unsafe {
-                    (*self.world).release_reserved_entity(root);
+                    (*self.world).release_reserved_entity(entity);
                 }
             }
         }
@@ -108,8 +108,12 @@ pub fn apply_core_commands(
     let mut first_error = StatusCode::Ok;
     while let Some(cmd) = commands.pop_front() {
         match cmd {
-            #[cfg(feature = "managed")]
-            CoreCommand::World(command) => (command.0)(world),
+            CoreCommand::World(command) => {
+                let status = command.apply(world);
+                if first_error == StatusCode::Ok {
+                    first_error = status;
+                }
+            }
             #[cfg(feature = "managed")]
             CoreCommand::Despawn(entity) => {
                 // Managed script teardown fires via the World despawn observer,
