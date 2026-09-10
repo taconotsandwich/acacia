@@ -129,12 +129,12 @@ fn immediate_abort_panics_travel_as_encoded_rustflags() {
     };
     assert_eq!(
         release_encoded_rustflags(&release, None, None).as_deref(),
-        Some("-Zunstable-options\x1f-Cpanic=immediate-abort")
+        Some("-Zunstable-options\x1f-Cpanic=immediate-abort\x1f-Cforce-unwind-tables=no")
     );
     // Inherited flags keep their place ahead of ours.
     assert_eq!(
         release_encoded_rustflags(&release, None, Some("-C target-cpu=native")).as_deref(),
-        Some("-C\x1ftarget-cpu=native\x1f-Zunstable-options\x1f-Cpanic=immediate-abort")
+        Some("-C\x1ftarget-cpu=native\x1f-Zunstable-options\x1f-Cpanic=immediate-abort\x1f-Cforce-unwind-tables=no")
     );
     // An encoded flag carrying a space survives the round trip, and the
     // encoded form wins over `RUSTFLAGS` exactly as cargo resolves it.
@@ -145,12 +145,12 @@ fn immediate_abort_panics_travel_as_encoded_rustflags() {
             Some("-C target-cpu=native")
         )
         .as_deref(),
-        Some("-C\x1flink-arg=-Wl,-dead_strip\x1f-Zunstable-options\x1f-Cpanic=immediate-abort")
+        Some("-C\x1flink-arg=-Wl,-dead_strip\x1f-Zunstable-options\x1f-Cpanic=immediate-abort\x1f-Cforce-unwind-tables=no")
     );
     // An exported-but-empty encoded value means "no inherited flags".
     assert_eq!(
         release_encoded_rustflags(&release, Some(""), Some("-C target-cpu=native")).as_deref(),
-        Some("-Zunstable-options\x1f-Cpanic=immediate-abort")
+        Some("-Zunstable-options\x1f-Cpanic=immediate-abort\x1f-Cforce-unwind-tables=no")
     );
 }
 
@@ -346,7 +346,7 @@ fn web_worklet_target_rustflags_keep_immediate_abort() {
     assert_eq!(
         command_env(&command, &target_key).as_deref(),
         Some(
-            "-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base -Zunstable-options -Cpanic=immediate-abort"
+            "-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base -Zunstable-options -Cpanic=immediate-abort -Cforce-unwind-tables=no"
         )
     );
 }
