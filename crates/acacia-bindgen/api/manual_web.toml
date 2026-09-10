@@ -2,6 +2,7 @@
 name = "AudioPlayOptions"
 kind = "struct"
 skip_csharp = true
+web_byte_slices = [{ pointer = "spatializer_name", length = "spatializer_length" }]
 fields = [
     { name = "flags", type = "u32" },
     { name = "bus_id", type = "u32" },

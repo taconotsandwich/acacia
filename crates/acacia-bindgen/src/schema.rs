@@ -41,6 +41,14 @@ pub struct TypeDef {
     pub csharp_name: String,
     #[serde(default)]
     pub skip_csharp: bool,
+    #[serde(default)]
+    pub web_byte_slices: Vec<WebByteSlice>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WebByteSlice {
+    pub pointer: String,
+    pub length: String,
 }
 
 pub(crate) fn default_repr() -> String {

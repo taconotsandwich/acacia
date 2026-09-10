@@ -77,6 +77,12 @@ pub enum LoadError {
         parameter: String,
         multiplier: String,
     },
+    #[error("invalid web byte slice {pointer}/{length} in {ty}")]
+    InvalidWebByteSlice {
+        ty: String,
+        pointer: String,
+        length: String,
+    },
 }
 
 /// The merged result of every API descriptor, from every registered source.
@@ -208,6 +214,23 @@ impl ApiModel {
 
         // Validate type references in struct fields.
         for ty in &self.types {
+            for slice in &ty.web_byte_slices {
+                if ty.kind != TypeKind::Struct
+                    || !ty
+                        .fields
+                        .iter()
+                        .any(|field| field.name == slice.pointer && field.ty == "*const u8")
+                    || !ty.fields.iter().any(|field| {
+                        field.name == slice.length && matches!(field.ty.as_str(), "u32" | "usize")
+                    })
+                {
+                    return Err(LoadError::InvalidWebByteSlice {
+                        ty: ty.name.clone(),
+                        pointer: slice.pointer.clone(),
+                        length: slice.length.clone(),
+                    });
+                }
+            }
             for field in &ty.fields {
                 let fty = strip_pointer(&field.ty);
                 if !known_types.contains(fty) {
