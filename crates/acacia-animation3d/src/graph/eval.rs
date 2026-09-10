@@ -27,6 +27,7 @@ use crate::skeleton::Skeleton;
 use crate::sync::{SyncGroupConfig, compute_sync_time};
 
 mod blending;
+mod lod;
 mod nodes;
 mod pose_ops;
 mod runtime;

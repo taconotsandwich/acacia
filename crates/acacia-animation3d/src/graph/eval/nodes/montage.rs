@@ -43,7 +43,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     blend::layer_blend(
                         &source_pose,
                         &montage_pose,
-                        mask,
+                        &ctx.bone_mask(mask),
                         sample.weight,
                         arena.slot_mut(*out),
                     );

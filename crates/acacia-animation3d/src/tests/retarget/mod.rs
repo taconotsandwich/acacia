@@ -2,6 +2,7 @@ use super::*;
 use crate::skeleton::BoneTransform;
 use glam::{Mat4, Vec3};
 
+mod lod;
 mod runtime;
 mod sampling;
 

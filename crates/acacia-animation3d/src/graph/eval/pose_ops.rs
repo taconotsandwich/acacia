@@ -201,11 +201,15 @@ pub(super) fn apply_mirror_mapping(
     input: &PoseBuffer,
     mapping: &MirrorMapping,
     output: &mut PoseBuffer,
+    ctx: &EvalContext<'_>,
 ) {
     let len = output.transforms.len().min(input.transforms.len());
     output.transforms[..len].copy_from_slice(&input.transforms[..len]);
 
     for &(left, right) in &mapping.bone_pairs {
+        let (Some(left), Some(right)) = (ctx.bone_index(left), ctx.bone_index(right)) else {
+            continue;
+        };
         let left = left as usize;
         let right = right as usize;
         if left >= len || right >= len {
@@ -216,6 +220,9 @@ pub(super) fn apply_mirror_mapping(
     }
 
     for &center in &mapping.center_bones {
+        let Some(center) = ctx.bone_index(center) else {
+            continue;
+        };
         let center = center as usize;
         if center < len {
             output.transforms[center] =
@@ -232,6 +239,7 @@ pub(super) fn apply_look_at(
     delta_time: f32,
     state: &mut [u8],
     state_offset: u32,
+    ctx: &EvalContext<'_>,
 ) {
     if config.bone_chain.is_empty() {
         return;
@@ -243,6 +251,9 @@ pub(super) fn apply_look_at(
     let response_alpha = (1.0 - (-response * delta_time.max(0.0)).exp()).clamp(0.0, 1.0);
 
     for (chain_index, &bone) in config.bone_chain.iter().enumerate() {
+        let Some(bone) = ctx.bone_index(bone) else {
+            continue;
+        };
         let bone_index = bone as usize;
         if bone_index >= skeleton.bone_count as usize || bone_index >= pose.transforms.len() {
             continue;
@@ -345,6 +356,15 @@ pub(super) fn apply_foot_placement(
 
     let local_from_world = entity_global.inverse();
     let solve_foot = |foot_bone: u16, chain: [u16; 3], pose: &mut PoseBuffer| {
+        let (Some(foot_bone), Some(root), Some(mid), Some(tip)) = (
+            ctx.bone_index(foot_bone),
+            ctx.bone_index(chain[0]),
+            ctx.bone_index(chain[1]),
+            ctx.bone_index(chain[2]),
+        ) else {
+            return;
+        };
+        let chain = [root, mid, tip];
         if foot_bone as usize >= skeleton.bone_count as usize {
             return;
         }

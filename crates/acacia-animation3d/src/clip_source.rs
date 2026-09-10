@@ -12,6 +12,7 @@ use crate::root_motion::RootMotionDelta;
 use crate::skeleton::Skeleton;
 
 mod context;
+mod lod;
 mod streaming;
 pub use context::{ClipSampleDiagnostic, ClipSamplingContext};
 pub use streaming::ClipStreamCache;
@@ -97,6 +98,7 @@ pub struct ClipSamplingScratch {
     pub streams: ClipStreamCache,
     source_pose: Vec<crate::skeleton::BoneTransform>,
     retarget: RetargetScratch,
+    lod_retarget: Option<lod::RetargetLodSampling>,
 }
 
 impl LoadedClipSource<'_> {

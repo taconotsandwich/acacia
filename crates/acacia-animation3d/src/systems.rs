@@ -56,6 +56,7 @@ use morph_vertices::build_morphed_vertex_bytes;
 // ---------------------------------------------------------------------------
 
 include!("systems/evaluation.rs");
+include!("systems/lod.rs");
 include!("systems/evaluation_samples.rs");
 include!("systems/frame_demand.rs");
 include!("systems/simulation.rs");
@@ -73,3 +74,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/timing/mod.rs"]
 mod timing_tests;
+
+#[cfg(test)]
+#[path = "tests/lod/runtime.rs"]
+mod lod_tests;

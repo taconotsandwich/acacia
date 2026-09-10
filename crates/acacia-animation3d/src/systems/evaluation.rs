@@ -101,6 +101,9 @@ impl AnimationGraphSkeletonMismatchReports {
 impl acacia_core::Resource for AnimationGraphSkeletonMismatchReports {}
 
 struct AnimationEntityEvaluationScratch {
+    lod: Option<Arc<crate::skeleton::SkeletonLod>>,
+    lod_binding_key: Option<(usize, usize, u8)>,
+    expanded_pose: Vec<BoneTransform>,
     clip_sampling: crate::clip_source::ClipSamplingScratch,
     reported_sampling_errors: HashSet<String>,
     arena: PoseArena,
@@ -124,6 +127,9 @@ struct AnimationEntityEvaluationScratch {
 impl Default for AnimationEntityEvaluationScratch {
     fn default() -> Self {
         Self {
+            lod: None,
+            lod_binding_key: None,
+            expanded_pose: Vec::new(),
             clip_sampling: Default::default(),
             reported_sampling_errors: HashSet::new(),
             arena: PoseArena::new(0, 0),
@@ -405,7 +411,22 @@ fn evaluate_single_entity_with_runtime(
         motion_match_async_queries,
         scratch,
     } = runtime;
-    let bone_count = skeleton.bone_count;
+    let lod = match scratch.prepare_lod(skeleton, graph, animator) {
+        Ok(lod) => lod,
+        Err(error) => {
+            let message = error.to_string();
+            if scratch.reported_sampling_errors.insert(message.clone()) {
+                tracing::error!(?entity, "animation bone LOD failed: {message}");
+            }
+            write_rest_pose(skeleton, targets.pose_output, targets.skinning, scratch);
+            if let Some(delta) = targets.root_motion {
+                *delta = RootMotionDelta::default();
+            }
+            return;
+        }
+    };
+    let evaluation_skeleton = lod.as_ref().map_or(skeleton, |lod| lod.skeleton());
+    let bone_count = evaluation_skeleton.bone_count;
     let max_slots = if graph.max_concurrent_poses > 0 {
         graph.max_concurrent_poses
     } else {
@@ -429,9 +450,10 @@ fn evaluate_single_entity_with_runtime(
         sampling: crate::clip_source::ClipSamplingContext::new(
             skeleton_id,
             std::mem::take(&mut scratch.clip_sampling),
-        ),
+        )
+        .with_lod(lod.clone()),
         delta_time: effective_dt,
-        skeleton,
+        skeleton: evaluation_skeleton,
         asset_server: options.asset_server,
         physics_world,
         entity_global,
@@ -492,13 +514,14 @@ fn evaluate_single_entity_with_runtime(
     // Copy the output pose to PoseOutput.
     let pose_changed = if let Some(slot_idx) = eval_result.output_slot {
         let result = scratch.arena.slot(slot_idx);
-        let len = targets
-            .pose_output
-            .local_transforms
-            .len()
-            .min(result.transforms.len());
-        let changed = targets.pose_output.local_transforms[..len] != result.transforms[..len];
-        targets.pose_output.local_transforms[..len].copy_from_slice(&result.transforms[..len]);
+        let result = if let Some(lod) = &lod {
+            lod.expand(&result.transforms, &mut scratch.expanded_pose);
+            &scratch.expanded_pose
+        } else {
+            &result.transforms
+        };
+        let changed = targets.pose_output.local_transforms != *result;
+        targets.pose_output.local_transforms.clone_from(result);
         changed
     } else {
         // No output node in the graph -- fall back to the skeleton rest pose.

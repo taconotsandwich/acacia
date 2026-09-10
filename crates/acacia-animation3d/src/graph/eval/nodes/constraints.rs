@@ -19,7 +19,7 @@ impl Evaluation<'_, '_, '_, '_> {
             } => {
                 let input_pose = arena.slot(*input).clone();
                 if let Some(mapping) = resolve_mirror_mapping(ctx.asset_server, *mirror_map_id) {
-                    apply_mirror_mapping(&input_pose, &mapping, arena.slot_mut(*out));
+                    apply_mirror_mapping(&input_pose, &mapping, arena.slot_mut(*out), ctx);
                 } else {
                     copy_pose_slot(arena, *input, *out);
                 }
@@ -42,7 +42,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     blend::layer_blend(
                         &pose_base,
                         &pose_overlay,
-                        mask,
+                        &ctx.bone_mask(mask),
                         alpha,
                         arena.slot_mut(*out),
                     );
@@ -62,16 +62,22 @@ impl Evaluation<'_, '_, '_, '_> {
 
             GraphNode::IKTwoBone { input, config, out } => {
                 copy_pose_slot(arena, *input, *out);
-                ik::solve_two_bone_ik(
-                    ctx.skeleton,
-                    arena.slot_mut(*out),
-                    config.root_bone,
-                    config.mid_bone,
-                    config.tip_bone,
-                    params.vec3(config.target_param),
-                    params.vec3(config.pole_param),
-                    params.float(config.blend_weight),
-                );
+                if let (Some(root), Some(mid), Some(tip)) = (
+                    ctx.bone_index(config.root_bone),
+                    ctx.bone_index(config.mid_bone),
+                    ctx.bone_index(config.tip_bone),
+                ) {
+                    ik::solve_two_bone_ik(
+                        ctx.skeleton,
+                        arena.slot_mut(*out),
+                        root,
+                        mid,
+                        tip,
+                        params.vec3(config.target_param),
+                        params.vec3(config.pole_param),
+                        params.float(config.blend_weight),
+                    );
+                }
                 let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);
@@ -81,25 +87,28 @@ impl Evaluation<'_, '_, '_, '_> {
                 copy_pose_slot(arena, *input, *out);
                 let target = params.vec3(config.target_param);
                 let weight = params.float(config.blend_weight);
-                match config.solver {
-                    ChainIKSolver::CCD => ik::solve_ccd_ik(
-                        ctx.skeleton,
-                        arena.slot_mut(*out),
-                        &config.bone_chain,
-                        target,
-                        config.max_iterations,
-                        config.convergence_threshold,
-                        weight,
-                    ),
-                    ChainIKSolver::FABRIK => ik::solve_fabrik(
-                        ctx.skeleton,
-                        arena.slot_mut(*out),
-                        &config.bone_chain,
-                        target,
-                        config.max_iterations,
-                        config.convergence_threshold,
-                        weight,
-                    ),
+                // A chain is atomic: omitting any member bypasses the solver.
+                if let Some(chain) = ctx.bone_chain(&config.bone_chain) {
+                    match config.solver {
+                        ChainIKSolver::CCD => ik::solve_ccd_ik(
+                            ctx.skeleton,
+                            arena.slot_mut(*out),
+                            &chain,
+                            target,
+                            config.max_iterations,
+                            config.convergence_threshold,
+                            weight,
+                        ),
+                        ChainIKSolver::FABRIK => ik::solve_fabrik(
+                            ctx.skeleton,
+                            arena.slot_mut(*out),
+                            &chain,
+                            target,
+                            config.max_iterations,
+                            config.convergence_threshold,
+                            weight,
+                        ),
+                    }
                 }
                 let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
@@ -122,6 +131,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     ctx.delta_time,
                     state,
                     *state_offset,
+                    ctx,
                 );
                 let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
@@ -140,7 +150,12 @@ impl Evaluation<'_, '_, '_, '_> {
 
             GraphNode::FullBodyIK { input, config, out } => {
                 copy_pose_slot(arena, *input, *out);
-                fbik::solve_full_body_ik(ctx.skeleton, arena.slot_mut(*out), config, params);
+                fbik::solve_full_body_ik(
+                    ctx.skeleton,
+                    arena.slot_mut(*out),
+                    &ctx.full_body_config(config),
+                    params,
+                );
                 let delta = get_slot_root_motion(slot_root_motion, *input);
                 set_slot_root_motion(slot_root_motion, *out, delta);
                 copy_slot_sampled_clips(slot_sampled_clips, *input, *out);

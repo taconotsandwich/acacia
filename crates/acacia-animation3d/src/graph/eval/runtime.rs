@@ -8,6 +8,8 @@ use crate::inertialization::InertializationState;
 use crate::pose::PoseBuffer;
 use crate::root_motion::RootMotionDelta;
 
+mod lod;
+
 // ---------------------------------------------------------------------------
 // GraphInstance
 // ---------------------------------------------------------------------------
@@ -61,6 +63,7 @@ impl GraphInstance {
 
 #[derive(Debug, Clone, Default)]
 pub struct GraphRuntimeState {
+    pub(crate) pose_bones: Option<Vec<u16>>,
     pub inertializers: HashMap<u32, InertializeRuntimeState>,
     pub motion_match_inertializers: HashMap<u32, InertializeRuntimeState>,
     pub state_machine_transition_poses: HashMap<u32, PoseBuffer>,
@@ -72,6 +75,7 @@ pub struct GraphRuntimeState {
 
 impl GraphRuntimeState {
     pub fn clear(&mut self) {
+        self.pose_bones = None;
         self.inertializers.clear();
         self.motion_match_inertializers.clear();
         self.state_machine_transition_poses.clear();

@@ -8,6 +8,7 @@ use crate::skeleton::Skeleton;
 
 mod apply;
 mod compile;
+mod lod;
 #[cfg(feature = "authoring")]
 mod source;
 mod validation;

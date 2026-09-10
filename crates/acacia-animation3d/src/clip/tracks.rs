@@ -30,8 +30,20 @@ impl ClipTracks {
         Ok(())
     }
     pub(crate) fn sample(&self, time: f32, skeleton: &Skeleton, output: &mut PoseBuffer) {
+        self.sample_mapped(time, skeleton, output, |bone| Some(bone));
+    }
+
+    pub(crate) fn sample_mapped(
+        &self,
+        time: f32,
+        skeleton: &Skeleton,
+        output: &mut PoseBuffer,
+        index: impl Fn(u16) -> Option<u16>,
+    ) {
         for track in &self.bones {
-            let idx = track.bone_index as usize;
+            let Some(idx) = index(track.bone_index).map(usize::from) else {
+                continue;
+            };
             let Some(transform) = output.transforms.get_mut(idx) else {
                 continue;
             };
