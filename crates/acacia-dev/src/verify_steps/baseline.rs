@@ -396,6 +396,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         // Same artifact-lock queueing as the bindgen step above.
         .with_timeout(Duration::from_secs(1_200)),
     ];
+    steps.extend(coroutine_steps());
     steps.extend(window_steps());
     steps
 }

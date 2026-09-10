@@ -165,6 +165,7 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         size: core::mem::size_of::<T>(),
         align: core::mem::align_of::<T>(),
         construct: construct_thunk::<T>,
+        behavior: None,
         register_column: register_column::<T>,
         deserialize,
         awake: slots[0],
@@ -315,6 +316,7 @@ pub fn deserialize_thunk<T: 'static>(instance: &mut dyn Any, _payload: &[u8]) ->
 /// resolution picks the gated `…Slot` impl when `Ty` implements the trait and
 /// the unconditional `…SlotFallback` impl otherwise.
 pub struct Probe<T>(pub PhantomData<T>);
+pub use crate::behavior::export::{behavior_thunk, BehaviorSlot, BehaviorSlotFallback};
 
 /// Generate, for one callback trait, its dispatch thunk plus the autoref
 /// `…Slot` / `…SlotFallback` probe pair. All three items live in this module so

@@ -72,6 +72,7 @@ pub fn register_script_components(
     }
 
     let registered = pending.len();
+    crate::behavior::Behaviors::register(world);
     for item in pending {
         // The host owns id issuance; plugin code never runs the id statics.
         let id = ComponentTypeId::next_dynamic();
@@ -82,6 +83,7 @@ pub fn register_script_components(
         let name: &'static str = Box::leak(item.name.into_boxed_str());
 
         (item.register_column)(world, id, name);
+        crate::behavior::lifecycle::install_owner(world, id);
 
         // The id was just minted for a type we read out of this very registry,
         // so the assignment cannot miss.

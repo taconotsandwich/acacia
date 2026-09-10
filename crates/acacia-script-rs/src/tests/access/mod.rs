@@ -99,6 +99,7 @@ fn record_ev<T: Default + Clone + Send + Sync + 'static>(
         size: size_of::<T>(),
         align: align_of::<T>(),
         construct: construct_thunk::<T>,
+        behavior: None,
         register_column: register_column::<T>,
         deserialize: deserialize_thunk::<T>,
         awake: None,

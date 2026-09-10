@@ -1,0 +1,411 @@
+use crate::__private::{
+    access_list, access_name, behavior_thunk, deserialize_thunk, make_record, EMPTY_ACCESS,
+    EMPTY_FIELDS,
+};
+use crate::behavior::*;
+use crate::{NativeScriptRegistry, ResourceAccessRegistry, ScriptCtx, TimeResource};
+use acacia_ecs::{Component, ComponentTypeId, Entity, Schedule, World, WorldAccess};
+use alloc::sync::Arc;
+
+mod barriers;
+mod concurrency;
+mod lifecycle;
+
+#[derive(Clone, Default)]
+enum Mode {
+    #[default]
+    Complete,
+    Timer(f32),
+    Phases,
+    Busy,
+    Panic(Entity),
+    Destroy(Entity),
+    Disable,
+    Instantiate(Entity),
+    Missing(Entity),
+    RawInstantiate(Entity),
+    Cancel(BehaviorHandle),
+    Violate,
+    Duplicate,
+    Branch,
+    Parallel(Arc<concurrency::Probe>),
+}
+#[derive(Clone, Default)]
+struct State {
+    mode: Mode,
+    step: u32,
+    value: u32,
+    result: Option<Entity>,
+}
+impl State {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, input: BehaviorInput) -> BehaviorStep {
+        let step = self.step;
+        self.step += 1;
+        match self.mode.clone() {
+            Mode::Complete => {
+                self.value += 1;
+                BehaviorStep::Complete
+            }
+            Mode::Timer(seconds) => {
+                if step == 0 {
+                    BehaviorStep::seconds(seconds)
+                } else {
+                    self.value += 1;
+                    BehaviorStep::Complete
+                }
+            }
+            Mode::Phases => match step {
+                0 | 1 => BehaviorStep::next_fixed_update(),
+                2 | 3 => BehaviorStep::end_of_frame(),
+                4 => BehaviorStep::next_frame(),
+                _ => BehaviorStep::Complete,
+            },
+            Mode::Busy => BehaviorStep::Continue,
+            Mode::Panic(target) => {
+                cx.destroy(target);
+                panic!("behavior failed");
+            }
+            Mode::Destroy(target) => {
+                if step == 0 {
+                    cx.destroy(target);
+                    BehaviorStep::Continue
+                } else {
+                    assert!(!cx.is_alive(target));
+                    self.value += 1;
+                    BehaviorStep::Complete
+                }
+            }
+            Mode::Disable => {
+                if step == 0 {
+                    cx.set_script_enabled(false);
+                    BehaviorStep::Continue
+                } else {
+                    self.value += 1;
+                    BehaviorStep::Complete
+                }
+            }
+            Mode::Instantiate(target) => {
+                if step == 0 {
+                    BehaviorStep::Instantiate(target)
+                } else {
+                    let entity = input.instantiated.expect("barrier result").unwrap();
+                    assert!(cx.is_alive(entity));
+                    self.result = Some(entity);
+                    BehaviorStep::Complete
+                }
+            }
+            Mode::Missing(target) => {
+                if step == 0 {
+                    BehaviorStep::Instantiate(target)
+                } else {
+                    assert!(input.instantiated.unwrap().is_err());
+                    BehaviorStep::Complete
+                }
+            }
+            Mode::RawInstantiate(target) => {
+                cx.instantiate(target).unwrap();
+                BehaviorStep::Complete
+            }
+            Mode::Cancel(handle) => {
+                handle.cancel();
+                BehaviorStep::Complete
+            }
+            Mode::Violate => {
+                let _ = cx.get::<Secret>();
+                BehaviorStep::Complete
+            }
+            Mode::Duplicate => {
+                cx.start_behavior();
+                BehaviorStep::Complete
+            }
+            Mode::Branch => {
+                if step == 6 {
+                    return BehaviorStep::Complete;
+                }
+                if step % 2 == 0 {
+                    self.value += step;
+                    BehaviorStep::seconds(0.0)
+                } else {
+                    BehaviorStep::next_frame()
+                }
+            }
+            Mode::Parallel(probe) => {
+                probe.run(cx);
+                self.value += 1;
+                BehaviorStep::Complete
+            }
+        }
+    }
+}
+#[derive(Clone, Default)]
+struct Left(State);
+impl Component for Left {
+    fn name() -> &'static str {
+        "behavior_tests::Left"
+    }
+}
+impl Behavior for Left {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, input: BehaviorInput) -> BehaviorStep {
+        self.0.resume(cx, input)
+    }
+}
+#[derive(Clone, Default)]
+struct Right(State);
+impl Component for Right {
+    fn name() -> &'static str {
+        "behavior_tests::Right"
+    }
+}
+impl Behavior for Right {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, input: BehaviorInput) -> BehaviorStep {
+        self.0.resume(cx, input)
+    }
+}
+struct Secret;
+impl Component for Secret {
+    fn name() -> &'static str {
+        "behavior_tests::Secret"
+    }
+}
+#[derive(Default)]
+struct Counter(u32);
+impl acacia_ecs::Resource for Counter {}
+
+struct Fixture {
+    world: World,
+    registry: Arc<NativeScriptRegistry>,
+    schedule: Schedule,
+    entities: [Entity; 2],
+    columns: [ComponentTypeId; 2],
+}
+impl Fixture {
+    fn new(declared: bool, conflict: bool) -> Self {
+        static TIME: [&str; 1] = [access_name("TimeResource")];
+        static COUNTER: [&str; 1] = [access_name("Counter")];
+        let access = [
+            EMPTY_ACCESS,
+            EMPTY_ACCESS,
+            if declared {
+                access_list(&TIME)
+            } else {
+                EMPTY_ACCESS
+            },
+            if conflict {
+                access_list(&COUNTER)
+            } else {
+                EMPTY_ACCESS
+            },
+            EMPTY_ACCESS,
+        ];
+        let mut records = [
+            make_record::<Left>(
+                Left::name(),
+                deserialize_thunk::<Left>,
+                [None; 11],
+                access,
+                EMPTY_FIELDS,
+            ),
+            make_record::<Right>(
+                Right::name(),
+                deserialize_thunk::<Right>,
+                [None; 11],
+                access,
+                EMPTY_FIELDS,
+            ),
+        ];
+        records[0].behavior = Some(behavior_thunk::<Left>);
+        records[0].execution_order = -10;
+        records[1].behavior = Some(behavior_thunk::<Right>);
+        let mut registry = crate::test_support::registry_of(&records);
+        let mut world = crate::test_support::world_with_columns(&mut registry);
+        world.register_component::<Secret>(Secret::name());
+        world.insert_resource(TimeResource {
+            delta_time: 0.25,
+            ..Default::default()
+        });
+        world.insert_resource(Counter::default());
+        let mut resources = ResourceAccessRegistry::new();
+        resources.register::<TimeResource>();
+        resources.register::<Counter>();
+        registry.set_resource_access(resources);
+        crate::resolve_script_access(&world, &mut registry).unwrap();
+        let columns = [
+            crate::test_support::cid_of(&registry, Left::name()),
+            crate::test_support::cid_of(&registry, Right::name()),
+        ];
+        let entities = [world.spawn(), world.spawn()];
+        world
+            .add_boxed_component_by_id(entities[0], columns[0], Box::new(Left::default()))
+            .unwrap();
+        world
+            .add_boxed_component_by_id(entities[1], columns[1], Box::new(Right::default()))
+            .unwrap();
+        for i in 0..2 {
+            crate::lifecycle::states_mut(&mut world).seed_attached(entities[i], columns[i], true);
+        }
+        let registry = Arc::new(registry);
+        let mut schedule = Schedule::new();
+        install_behavior_systems(&mut schedule, registry.clone());
+        install_behavior_systems(&mut schedule, registry.clone());
+        Self {
+            world,
+            registry,
+            schedule,
+            entities,
+            columns,
+        }
+    }
+    fn start(&mut self, i: usize, mode: Mode) -> BehaviorHandle {
+        let cell = WorldAccess::from_shared(&self.world);
+        let mut row = cell
+            .component_row_mut_by_id_unasserted(self.entities[i], self.columns[i])
+            .unwrap();
+        let state = State {
+            mode,
+            ..Default::default()
+        };
+        if i == 0 {
+            row.any_mut().unwrap().downcast_mut::<Left>().unwrap().0 = state;
+        } else {
+            row.any_mut().unwrap().downcast_mut::<Right>().unwrap().0 = state;
+        }
+        drop(row);
+        self.world
+            .get_component::<Behaviors>(self.entities[i])
+            .unwrap()
+            .start(self.columns[i])
+    }
+    fn state(&self, i: usize) -> State {
+        if i == 0 {
+            crate::test_support::script::<Left>(&self.world, self.entities[i], self.columns[i])
+                .0
+                .clone()
+        } else {
+            crate::test_support::script::<Right>(&self.world, self.entities[i], self.columns[i])
+                .0
+                .clone()
+        }
+    }
+    fn tick(&mut self, frame: u64, phase: BehaviorPhase) -> BehaviorReport {
+        self.world
+            .get_resource_mut::<TimeResource>()
+            .unwrap()
+            .frame_count = frame;
+        pump_behaviors(&mut self.world, &self.registry, phase)
+    }
+}
+
+#[test]
+fn typed_state_advances_and_completes_on_both_access_paths() {
+    for declared in [false, true] {
+        let mut f = Fixture::new(declared, false);
+        let handle = f.start(0, Mode::Branch);
+        for frame in 0..7 {
+            assert!(f.tick(frame, BehaviorPhase::Update).failures.is_empty());
+        }
+        assert_eq!(handle.status(), BehaviorStatus::Completed);
+        assert_eq!(f.state(0).value, 6);
+    }
+}
+#[test]
+fn sleeping_state_is_inspectable_and_not_resumed() {
+    let mut f = Fixture::new(true, false);
+    let handle = f.start(0, Mode::Timer(1.0));
+    f.tick(0, BehaviorPhase::Update);
+    for frame in 1..4 {
+        assert_eq!(f.tick(frame, BehaviorPhase::Update).steps, 0);
+    }
+    let rows = f
+        .world
+        .get_component::<Behaviors>(f.entities[0])
+        .unwrap()
+        .snapshots();
+    assert_eq!(rows[0].wait, Some(WaitCondition::Seconds(0.25)));
+    assert_eq!(f.state(0).step, 1);
+    f.tick(4, BehaviorPhase::Update);
+    assert_eq!(handle.status(), BehaviorStatus::Completed);
+}
+#[test]
+fn zero_seconds_and_phase_waits_preserve_boundaries() {
+    let mut f = Fixture::new(true, false);
+    let zero = f.start(0, Mode::Timer(0.0));
+    f.tick(7, BehaviorPhase::FixedUpdate);
+    f.tick(7, BehaviorPhase::Update);
+    assert_eq!(zero.status(), BehaviorStatus::Running);
+    f.tick(8, BehaviorPhase::Update);
+    assert_eq!(zero.status(), BehaviorStatus::Completed);
+    let handle = f.start(0, Mode::Phases);
+    for (phase, frame, step) in [
+        (BehaviorPhase::Update, 9, 1),
+        (BehaviorPhase::FixedUpdate, 9, 2),
+        (BehaviorPhase::FixedUpdate, 9, 3),
+        (BehaviorPhase::EndOfFrame, 9, 4),
+        (BehaviorPhase::Update, 10, 4),
+        (BehaviorPhase::EndOfFrame, 10, 5),
+        (BehaviorPhase::Update, 10, 5),
+        (BehaviorPhase::Update, 11, 6),
+    ] {
+        f.tick(frame, phase);
+        assert_eq!(f.state(0).step, step);
+    }
+    assert_eq!(handle.status(), BehaviorStatus::Completed);
+}
+#[test]
+fn failures_are_isolated_and_structural_commands_rollback() {
+    for declared in [false, true] {
+        let mut f = Fixture::new(declared, false);
+        let target = f.world.spawn();
+        let bad = f.start(0, Mode::Panic(target));
+        let good = f.start(1, Mode::Complete);
+        assert_eq!(f.tick(0, BehaviorPhase::Update).failures.len(), 1);
+        assert_eq!(
+            bad.status(),
+            BehaviorStatus::Faulted(BehaviorFault::Panicked)
+        );
+        assert_eq!(good.status(), BehaviorStatus::Completed);
+        assert!(f.world.is_alive(target));
+    }
+}
+#[test]
+fn undeclared_access_and_unbounded_steps_are_contained() {
+    for (mode, fault) in [
+        (Mode::Violate, BehaviorFault::Panicked),
+        (Mode::Busy, BehaviorFault::StepBudgetExceeded),
+        (Mode::Duplicate, BehaviorFault::Panicked),
+        (Mode::Timer(f32::NAN), BehaviorFault::Panicked),
+    ] {
+        let mut f = Fixture::new(true, false);
+        let bad = f.start(0, mode);
+        let good = f.start(1, Mode::Complete);
+        assert_eq!(f.tick(0, BehaviorPhase::Update).failures.len(), 1);
+        assert_eq!(bad.status(), BehaviorStatus::Faulted(fault));
+        assert_eq!(good.status(), BehaviorStatus::Completed);
+    }
+}
+#[test]
+fn declared_instantiation_delivers_a_live_result_after_the_barrier() {
+    let mut f = Fixture::new(true, false);
+    let prototype = f.world.spawn();
+    let handle = f.start(0, Mode::Instantiate(prototype));
+    f.tick(0, BehaviorPhase::Update);
+    assert_eq!(handle.status(), BehaviorStatus::Running);
+    assert!(f.state(0).result.is_none());
+    f.tick(0, BehaviorPhase::EndOfFrame);
+    assert_eq!(handle.status(), BehaviorStatus::Completed);
+    assert!(f.world.is_alive(f.state(0).result.unwrap()));
+}
+#[test]
+fn structural_continuations_wait_for_committed_effects() {
+    let mut f = Fixture::new(true, false);
+    let target = f.world.spawn();
+    let handle = f.start(0, Mode::Destroy(target));
+    f.tick(0, BehaviorPhase::Update);
+    assert!(!f.world.is_alive(target));
+    assert_eq!(f.state(0).step, 1);
+    f.tick(0, BehaviorPhase::EndOfFrame);
+    assert_eq!(handle.status(), BehaviorStatus::Completed);
+    let owner = f.entities[0];
+    let handle = f.start(0, Mode::Destroy(owner));
+    f.tick(1, BehaviorPhase::Update);
+    assert_eq!(handle.status(), BehaviorStatus::Cancelled);
+}

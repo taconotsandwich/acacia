@@ -240,6 +240,7 @@ mod wiring {
         let handle = Arc::new(registry);
         install_native_script_teardown_observer(&mut app.world, handle.clone());
         install_lifecycle_systems(app, &handle);
+        acacia_script_rs::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
 
         // Keep the registry alive for the process and mark wiring done.
         app.world

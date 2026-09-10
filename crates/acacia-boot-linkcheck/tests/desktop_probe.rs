@@ -80,7 +80,7 @@ fn format_command_failure(description: &str, output: &Output) -> String {
 }
 
 #[test]
-fn desktop_probe_boots_ticks_and_exits_zero() {
+fn desktop_probe_runs_the_behavior_sequence_and_returns_its_exit_code() {
     let data_dir = tempfile::tempdir().expect("temporary data directory should be created");
     let image =
         acacia_boot::test_fixtures::scripted_content_image_with_u32_field(SCRIPT_NAME, "limit", 3);
@@ -88,9 +88,10 @@ fn desktop_probe_boots_ticks_and_exits_zero() {
         .expect("content image should be written");
 
     let output = run_probe(data_dir.path());
-    assert!(
-        output.status.success(),
-        "desktop probe should exit zero:\n{}",
+    assert_eq!(
+        output.status.code(),
+        Some(acacia_boot_linkcheck::BEHAVIOR_EXIT_CODE),
+        "desktop probe should finish every behavior wait and mutation:\n{}",
         format_command_failure("desktop probe", &output)
     );
 }

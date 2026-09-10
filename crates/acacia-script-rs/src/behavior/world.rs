@@ -1,0 +1,176 @@
+use super::effects::{DeferredEffects, DeferredInstantiation};
+use super::store::BehaviorTask;
+use super::{BehaviorFault, BehaviorInput, BehaviorStep, BehaviorThunk, WaitCondition};
+use crate::invoke::{DeferredScope, FrameTiming};
+use crate::lifecycle::DeclaredToggleScope;
+use crate::{Callback, ScriptCtx, ScriptSeams};
+use acacia_ecs::{Access, ComponentTypeId, Disabled, DisabledByParent, Entity, World, WorldAccess};
+use acacia_scripting_core::script_commands::{self, DeferredWorldScope};
+
+pub(super) enum WorldService<'w> {
+    Exclusive(&'w mut World),
+    Declared {
+        world: WorldAccess<'w>,
+        access: &'w Access,
+        name: &'w str,
+        pending: &'w mut DeferredEffects,
+    },
+}
+impl WorldService<'_> {
+    pub fn view(&self) -> WorldAccess<'_> {
+        match self {
+            Self::Exclusive(world) => WorldAccess::from_shared(world),
+            Self::Declared { world, .. } => *world,
+        }
+    }
+    pub fn is_active(&self, entity: Entity) -> bool {
+        let world = self.view();
+        world.is_alive(entity)
+            && !world.has_component_by_id(entity, ComponentTypeId::of::<Disabled>())
+            && !world
+                .get_component::<DisabledByParent>(entity)
+                .is_some_and(|gate| gate.0)
+    }
+    pub fn resume(
+        &mut self,
+        entity: Entity,
+        task: &mut BehaviorTask,
+        thunk: BehaviorThunk,
+        timing: FrameTiming,
+        seams: &ScriptSeams,
+    ) -> Result<(BehaviorStep, bool), BehaviorFault> {
+        let input = core::mem::take(&mut task.input);
+        match self {
+            Self::Exclusive(world) => {
+                let mut scope = DeferredWorldScope::enter(world);
+                let step = invoke(
+                    WorldAccess::from_shared(scope.world()),
+                    None,
+                    entity,
+                    task.owner,
+                    thunk,
+                    input,
+                    timing,
+                    seams,
+                )?;
+                scope.commit();
+                script_commands::flush_core_commands(world);
+                Ok((step, false))
+            }
+            Self::Declared {
+                world,
+                access,
+                name,
+                pending,
+            } => {
+                let scope = DeferredScope::enter_without_write_access_cell(*world);
+                let toggles = DeclaredToggleScope::enter();
+                let step = invoke(
+                    *world,
+                    Some((access, name)),
+                    entity,
+                    task.owner,
+                    thunk,
+                    input,
+                    timing,
+                    seams,
+                )?;
+                let commands = scope.commit_and_take();
+                let states = toggles.commit_and_take();
+                Ok((step, pending.commands(commands, states)))
+            }
+        }
+    }
+    pub fn instantiate(
+        &mut self,
+        entity: Entity,
+        task: &mut BehaviorTask,
+        prototype: Entity,
+        timing: FrameTiming,
+        seams: &ScriptSeams,
+    ) {
+        match self {
+            Self::Exclusive(world) => {
+                let mut scope = DeferredWorldScope::enter(world);
+                let mut context = ScriptCtx::new(
+                    entity,
+                    timing.delta_time,
+                    timing.fixed_delta_time,
+                    timing.elapsed,
+                    WorldAccess::from_shared(scope.world()),
+                    seams,
+                )
+                .for_behavior(task.owner);
+                let result = context.instantiate(prototype);
+                drop(context);
+                scope.commit();
+                script_commands::flush_core_commands(world);
+                task.input = BehaviorInput {
+                    instantiated: Some(result),
+                };
+                task.ready = true;
+            }
+            Self::Declared { pending, .. } => {
+                pending.request(DeferredInstantiation {
+                    entity,
+                    owner: task.owner,
+                    handle: task.handle.clone(),
+                    prototype,
+                    timing,
+                });
+                task.ready = false;
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn invoke(
+    world: WorldAccess<'_>,
+    declared: Option<(&Access, &str)>,
+    entity: Entity,
+    owner: ComponentTypeId,
+    thunk: BehaviorThunk,
+    input: BehaviorInput,
+    timing: FrameTiming,
+    seams: &ScriptSeams,
+) -> Result<BehaviorStep, BehaviorFault> {
+    let mut instance = if declared.is_some() {
+        world.component_row_mut_by_id(entity, owner)
+    } else {
+        world.component_row_mut_by_id_unasserted(entity, owner)
+    }
+    .ok_or(BehaviorFault::MissingImplementation)?;
+    let value = instance
+        .any_mut()
+        .ok_or(BehaviorFault::MissingImplementation)?;
+    let mut context = match declared {
+        None => ScriptCtx::new(
+            entity,
+            timing.delta_time,
+            timing.fixed_delta_time,
+            timing.elapsed,
+            world,
+            seams,
+        ),
+        Some((access, name)) => ScriptCtx::new_declared(
+            entity,
+            timing.delta_time,
+            timing.fixed_delta_time,
+            timing.elapsed,
+            world,
+            access,
+            seams,
+            name,
+            Callback::Update,
+        ),
+    }
+    .for_behavior(owner);
+    let step = thunk(value, &mut context, input).map_err(|_| BehaviorFault::Panicked)?;
+    if let BehaviorStep::Wait(WaitCondition::Seconds(seconds)) = step {
+        if !seconds.is_finite() || seconds < 0.0 {
+            return Err(BehaviorFault::InvalidWait);
+        }
+    }
+    Ok(step)
+}

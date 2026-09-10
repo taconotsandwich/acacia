@@ -50,6 +50,7 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         size: size_of::<Mover>(),
         align: align_of::<Mover>(),
         construct: crate::__private::construct_thunk::<Mover>,
+        behavior: None,
         register_column: crate::__private::register_column::<Mover>,
         deserialize: crate::__private::deserialize_thunk::<Mover>,
         awake: None,

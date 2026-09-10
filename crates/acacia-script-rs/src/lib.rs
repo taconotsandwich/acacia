@@ -77,6 +77,7 @@ mod test_prelude {
 pub mod access;
 pub mod application;
 pub mod attach;
+pub mod behavior;
 pub mod callbacks;
 pub mod ctx;
 pub mod identity;
@@ -173,6 +174,9 @@ pub use access::{
 pub use application::run_native_application_signal;
 pub use attach::{
     attach_pending_native_scripts, NativeAttachError, NativeAttachFailure, NativeAttachReport,
+};
+pub use behavior::{
+    Behavior, BehaviorFault, BehaviorHandle, BehaviorInput, BehaviorStatus, BehaviorStep,
 };
 pub use callbacks::{
     Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost,

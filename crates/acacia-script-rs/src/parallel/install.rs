@@ -49,7 +49,7 @@ use super::{Allowlists, DeclaredScriptNode, DeclaredStage, StartedSet};
 /// [`Access::add_resource_read`] panic on a read-after-write. For the lifecycle
 /// table the guard is vacuous - it is not on the host's script-facing resource
 /// allowlist, so no script can declare it - but the shape stays uniform.
-fn build_declared_node_access(
+pub(crate) fn build_declared_node_access(
     resolved: &Access,
     disabled_cid: ComponentTypeId,
     dbp_cid: ComponentTypeId,
@@ -65,7 +65,11 @@ fn build_declared_node_access(
         }
     }
 
-    for cid in [disabled_cid, dbp_cid] {
+    for cid in [
+        disabled_cid,
+        dbp_cid,
+        ComponentTypeId::of::<crate::behavior::Behaviors>(),
+    ] {
         if !access.component_writes().contains(&cid) {
             access.add_component_read(cid);
         }
