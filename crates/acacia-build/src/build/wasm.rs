@@ -13,7 +13,8 @@ pub(super) fn run_wasm_bindgen(
 ) -> Result<(), CliError> {
     require_web_entry_export(wasm_path)?;
     let bindgen = resolve_wasm_bindgen_cli(ctx)?;
-    let output = std::process::Command::new(&bindgen)
+    let mut command = std::process::Command::new(&bindgen);
+    command
         .arg("--target")
         .arg("web")
         .args(wasm_bindgen_profile_args(ctx.profile))
@@ -21,9 +22,8 @@ pub(super) fn run_wasm_bindgen(
         .arg(out_dir)
         .arg("--out-name")
         .arg("acacia_runtime")
-        .arg(wasm_path)
-        .output()
-        .map_err(|err| CliError::Other(format!("failed to run wasm-bindgen: {err}")))?;
+        .arg(wasm_path);
+    let output = ctx.run_command(&mut command, "generate browser wasm bindings")?;
 
     if output.status.success() {
         return Ok(());
@@ -167,7 +167,8 @@ fn resolve_wasm_bindgen_cli(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         .join("wasm-bindgen")
         .join(&version);
     let binary = root.join("bin").join(wasm_bindgen_binary_name());
-    if wasm_bindgen_binary_matches(&binary, &version) {
+    let _lock = lock_wasm_bindgen_install(ctx, &root)?;
+    if wasm_bindgen_binary_matches(ctx, &binary, &version)? {
         return Ok(binary);
     }
 
@@ -186,15 +187,15 @@ fn resolve_wasm_bindgen_cli(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         .arg(&root)
         .arg("--locked");
     super::cargo_jobs::append_explicit_jobs(&mut command);
-    let status = command
-        .status()
-        .map_err(|err| CliError::Other(format!("failed to install wasm-bindgen-cli: {err}")))?;
-    if !status.success() {
+    let output = ctx.run_command(&mut command, "install wasm-bindgen-cli")?;
+    if !output.status.success() {
         return Err(CliError::Other(format!(
-            "cargo install wasm-bindgen-cli {version} failed"
+            "cargo install wasm-bindgen-cli {version} failed ({}): {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
         )));
     }
-    if wasm_bindgen_binary_matches(&binary, &version) {
+    if wasm_bindgen_binary_matches(ctx, &binary, &version)? {
         Ok(binary)
     } else {
         Err(CliError::Other(format!(
@@ -212,18 +213,50 @@ fn wasm_bindgen_binary_name() -> &'static str {
     }
 }
 
-fn wasm_bindgen_binary_matches(binary: &Path, version: &str) -> bool {
-    if !binary.is_file() {
-        return false;
-    }
-    let Ok(output) = std::process::Command::new(binary).arg("--version").output() else {
-        return false;
+fn lock_wasm_bindgen_install(ctx: &BuildContext, root: &Path) -> Result<std::fs::File, CliError> {
+    let should_cancel = || {
+        ctx.process_cancellation
+            .as_ref()
+            .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
     };
+    acacia_process_supervisor::check_cancellation(
+        "lock wasm-bindgen installation",
+        ctx.process_deadline,
+        &should_cancel,
+    )?;
+    std::fs::create_dir_all(root)?;
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(root.join("install.lock"))?;
+    acacia_process_supervisor::lock_file(
+        &lock,
+        "lock wasm-bindgen installation",
+        ctx.process_deadline,
+        &should_cancel,
+    )?;
+    Ok(lock)
+}
+
+fn wasm_bindgen_binary_matches(
+    ctx: &BuildContext,
+    binary: &Path,
+    version: &str,
+) -> Result<bool, CliError> {
+    if !binary.is_file() {
+        return Ok(false);
+    }
+    let output = ctx.run_command(
+        std::process::Command::new(binary).arg("--version"),
+        "inspect wasm-bindgen version",
+    )?;
     if !output.status.success() {
-        return false;
+        return Ok(false);
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
-    stdout.trim() == format!("wasm-bindgen {version}")
+    Ok(stdout.trim() == format!("wasm-bindgen {version}"))
 }
 
 #[derive(serde::Deserialize)]
