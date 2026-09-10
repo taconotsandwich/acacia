@@ -17,6 +17,18 @@ fn shader_preparation_holds_payload_target_and_identity_together() {
     assert_eq!(entries[0].abi.emitted_symbol, "main");
     assert_eq!(words[0], SPIRV_MAGIC);
 
+    let mut changed_payload = descriptor.clone();
+    Arc::make_mut(&mut changed_payload.artifact.payload)[8] ^= 1;
+    let error = prepare_shader(&changed_payload, vk::API_VERSION_1_2, &environment).unwrap_err();
+    assert!(error.to_string().contains("digest"));
+
+    let mut required_feature = descriptor.clone();
+    let mut abi = decode_ash_backend_abi(&required_feature.artifact.backend_abi).unwrap();
+    abi.reflection.required_features |= GraphicsFeatures::SHADER_F16;
+    required_feature.artifact.backend_abi = crate::encode_ash_backend_abi(&abi).unwrap().into();
+    let error = prepare_shader(&required_feature, vk::API_VERSION_1_2, &environment).unwrap_err();
+    assert!(error.to_string().contains("not enabled"));
+
     let mut wrong_backend = descriptor.clone();
     wrong_backend.artifact.backend = BackendId::WGPU;
     assert!(matches!(

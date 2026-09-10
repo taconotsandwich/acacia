@@ -17,6 +17,28 @@ const FIRST_BAKED_CONSTANT_OFFSET: usize =
 
 fn fixture() -> AshBackendAbi {
     AshBackendAbi {
+        reflection: crate::VulkanShaderReflection {
+            payload_digest: [8; 32],
+            entries: vec![crate::VulkanEntryReflection {
+                bindings: [(0, 0, 64), (3, 4, 128)]
+                    .map(
+                        |(descriptor_set, binding, minimum_size)| crate::ShaderBinding {
+                            key: crate::ShaderBindingKey {
+                                descriptor_set,
+                                binding,
+                            },
+                            array: crate::ShaderBindingArray::None,
+                            ty: crate::ShaderBindingType::Buffer {
+                                ty: acacia_rhi::BufferBindingType::Uniform,
+                                minimum_size,
+                            },
+                        },
+                    )
+                    .to_vec(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
         target: VulkanTarget {
             api_version: [1, 1, 0],
             spirv_version: [1, 3],
@@ -89,6 +111,9 @@ fn two_entry_fixture() -> AshBackendAbi {
     second.id = ShaderEntryPointId::new(1, 3).unwrap();
     second.emitted_symbol = "second".to_string();
     abi.shader.entry_points.push(second);
+    abi.reflection
+        .entries
+        .push(abi.reflection.entries[0].clone());
     abi
 }
 
@@ -118,13 +143,48 @@ fn codec_round_trips_canonical_abi() {
     let encoded = encode_ash_backend_abi(&expected).unwrap();
     assert_eq!(&encoded[0..4], b"ASHA");
     assert_eq!(&encoded[4..6], &1u16.to_le_bytes());
-    assert_eq!(&encoded[6..8], &0u16.to_le_bytes());
+    assert_eq!(&encoded[6..8], &1u16.to_le_bytes());
     assert_eq!(&encoded[8..14], &[1, 0, 1, 0, 0, 0]);
     assert_eq!(&encoded[14..18], &[1, 0, 3, 0]);
     assert_eq!(&encoded[18..20], &[0, 0]);
     let decoded = decode_ash_backend_abi(&encoded).unwrap();
     assert_eq!(encode_ash_backend_abi(&decoded).unwrap(), encoded);
     assert_eq!(decoded, expected);
+}
+
+#[test]
+fn codec_rejects_reflection_that_disagrees_with_the_shader_abi() {
+    let valid = fixture();
+    let encoded = encode_ash_backend_abi(&valid).unwrap();
+    let reflection_offset =
+        encoded.len() - postcard::to_stdvec(&valid.reflection).unwrap().len() - 4;
+    let mut cases = Vec::new();
+    let mut missing_digest = valid.clone();
+    missing_digest.reflection.payload_digest = [0; 32];
+    cases.push(missing_digest);
+    let mut missing_entry = valid.clone();
+    missing_entry.reflection.entries.clear();
+    cases.push(missing_entry);
+    let mut wrong_binding = valid.clone();
+    wrong_binding.reflection.entries[0].bindings[0].key.binding = 9;
+    cases.push(wrong_binding);
+    let mut wrong_size = valid;
+    if let crate::ShaderBindingType::Buffer {
+        ref mut minimum_size,
+        ..
+    } = wrong_size.reflection.entries[0].bindings[0].ty
+    {
+        *minimum_size += 4;
+    }
+    cases.push(wrong_size);
+    for invalid in cases {
+        assert_encoder_rejects(&invalid);
+        let metadata = postcard::to_stdvec(&invalid.reflection).unwrap();
+        let mut bytes = encoded[..reflection_offset].to_vec();
+        bytes.extend_from_slice(&(metadata.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&metadata);
+        assert_decoder_rejects(&bytes);
+    }
 }
 
 #[test]
@@ -140,6 +200,7 @@ fn codec_round_trips_absent_optionals_and_empty_collections() {
     extension.sized_bindings.clear();
     extension.buffer_binding_requirements.clear();
     extension.baked_constants.clear();
+    expected.reflection.entries[0].bindings.clear();
 
     let encoded = encode_ash_backend_abi(&expected).unwrap();
     assert_eq!(decode_ash_backend_abi(&encoded).unwrap(), expected);
@@ -175,7 +236,7 @@ fn decoder_rejects_unsupported_version() {
     assert_decoder_rejects(&wrong_major);
 
     let mut wrong_minor = encoded;
-    wrong_minor[6..8].copy_from_slice(&1u16.to_le_bytes());
+    wrong_minor[6..8].copy_from_slice(&0u16.to_le_bytes());
     assert_decoder_rejects(&wrong_minor);
 }
 

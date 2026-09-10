@@ -29,10 +29,7 @@ pub(super) fn validate_render_shader_interfaces(
         "maxVertexOutputComponents",
     )?;
     if descriptor.primitive.topology == PrimitiveTopology::PointList
-        && !vertex
-            .interface
-            .output_built_ins
-            .contains(&naga::BuiltIn::PointSize)
+        && !vertex.interface.writes_point_size
     {
         return Err(invalid(
             "point-list pipelines require the vertex entry point to write PointSize",
@@ -72,12 +69,7 @@ pub(super) fn validate_render_shader_interfaces(
             )));
         }
     }
-    if fragment
-        .interface
-        .output_built_ins
-        .contains(&naga::BuiltIn::FragDepth)
-        && descriptor.depth_stencil.is_none()
-    {
+    if fragment.interface.writes_frag_depth && descriptor.depth_stencil.is_none() {
         return Err(invalid(
             "a fragment entry point that writes FragDepth requires a depth attachment",
         ));
@@ -256,7 +248,7 @@ fn validate_fragment_outputs(
         && !fragment.interface.outputs.iter().any(|output| {
             output.location == 0
                 && output.blend_src.unwrap_or(0) == 0
-                && output.ty.scalar == naga::Scalar::F32
+                && output.ty.scalar == super::shader_interfaces::ShaderScalar::F32
                 && output.ty.components == 4
         })
     {
@@ -354,9 +346,9 @@ fn validate_native_fixed_state(
 
 fn color_target_type(format: TextureFormat) -> RhiResult<ShaderNumericType> {
     let scalar = match format.sample_class(TextureAspect::All) {
-        Some(TextureSampleClass::Float) => naga::Scalar::F32,
-        Some(TextureSampleClass::Sint) => naga::Scalar::I32,
-        Some(TextureSampleClass::Uint) => naga::Scalar::U32,
+        Some(TextureSampleClass::Float) => super::shader_interfaces::ShaderScalar::F32,
+        Some(TextureSampleClass::Sint) => super::shader_interfaces::ShaderScalar::I32,
+        Some(TextureSampleClass::Uint) => super::shader_interfaces::ShaderScalar::U32,
         Some(TextureSampleClass::Depth) | None => {
             return Err(invalid("depth/stencil format cannot be a color target"));
         }
@@ -392,7 +384,7 @@ fn color_target_type(format: TextureFormat) -> RhiResult<ShaderNumericType> {
     Ok(ShaderNumericType { scalar, components })
 }
 
-fn vertex_format_scalar(format: VertexFormat) -> naga::Scalar {
+fn vertex_format_scalar(format: VertexFormat) -> super::shader_interfaces::ShaderScalar {
     match format {
         VertexFormat::Uint8x2
         | VertexFormat::Uint8x4
@@ -401,7 +393,7 @@ fn vertex_format_scalar(format: VertexFormat) -> naga::Scalar {
         | VertexFormat::Uint32
         | VertexFormat::Uint32x2
         | VertexFormat::Uint32x3
-        | VertexFormat::Uint32x4 => naga::Scalar::U32,
+        | VertexFormat::Uint32x4 => super::shader_interfaces::ShaderScalar::U32,
         VertexFormat::Sint8x2
         | VertexFormat::Sint8x4
         | VertexFormat::Sint16x2
@@ -409,8 +401,8 @@ fn vertex_format_scalar(format: VertexFormat) -> naga::Scalar {
         | VertexFormat::Sint32
         | VertexFormat::Sint32x2
         | VertexFormat::Sint32x3
-        | VertexFormat::Sint32x4 => naga::Scalar::I32,
-        _ => naga::Scalar::F32,
+        | VertexFormat::Sint32x4 => super::shader_interfaces::ShaderScalar::I32,
+        _ => super::shader_interfaces::ShaderScalar::F32,
     }
 }
 

@@ -101,7 +101,8 @@ pub(super) fn compile_ash_variant(variant: &PreparedVariant) -> Result<AshVarian
 
     // Keep SPIR-V 1.3 synchronized with emit_spirv's lang_version; it is the
     // Vulkan 1.1 baseline carried by this artifact.
-    let abi = AshBackendAbi {
+    let mut abi = AshBackendAbi {
+        reflection: Default::default(),
         target: VulkanTarget {
             api_version: [1, 1, 0],
             spirv_version: [1, 3],
@@ -111,6 +112,8 @@ pub(super) fn compile_ash_variant(variant: &PreparedVariant) -> Result<AshVarian
             entry_points,
         },
     };
+    acacia_rhi_ash::bake_ash_shader_reflection(&mut abi, &payload)
+        .map_err(|error| format!("failed to bake Vulkan reflection: {error}"))?;
     let backend_abi = encode_ash_backend_abi(&abi)
         .map_err(|error| format!("failed to encode Vulkan backend ABI: {error}"))?;
     Ok(AshVariantArtifact {

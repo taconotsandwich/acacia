@@ -17,7 +17,7 @@ use io::Writer;
 
 const MAGIC: &[u8; 4] = b"ASHA";
 const MAJOR: u16 = 1;
-const MINOR: u16 = 0;
+const MINOR: u16 = 1;
 const ENTRY_MINIMUM_SIZE: usize = 56;
 const BINDING_SIZE: usize = 16;
 const SIZED_BINDING_SIZE: usize = 8;
@@ -44,6 +44,10 @@ pub fn encode_ash_backend_abi(abi: &AshBackendAbi) -> Result<Vec<u8>, AshAbiErro
     for entry in &abi.shader.entry_points {
         encode_entry(&mut writer, entry)?;
     }
+    let reflection = postcard::to_stdvec(&abi.reflection)
+        .map_err(|error| AshAbiError::new(format!("Vulkan reflection encoding failed: {error}")))?;
+    writer.count(reflection.len(), "reflection length")?;
+    writer.bytes(&reflection);
     Ok(writer.finish())
 }
 
@@ -73,10 +77,18 @@ pub fn decode_ash_backend_abi(bytes: &[u8]) -> Result<AshBackendAbi, AshAbiError
     for _ in 0..entry_count {
         entry_points.push(decode_entry(&mut reader)?);
     }
+    let reflection_length = reader.count("reflection length")?;
+    let (reflection, trailing) =
+        postcard::take_from_bytes(reader.take(reflection_length, "reflection")?)
+            .map_err(|error| AshAbiError::new(format!("invalid Vulkan reflection: {error}")))?;
+    if !trailing.is_empty() {
+        return Err(AshAbiError::new("trailing bytes inside Vulkan reflection"));
+    }
     if !reader.is_empty() {
         return Err(AshAbiError::new("trailing bytes after Vulkan ABI"));
     }
     let abi = AshBackendAbi {
+        reflection,
         target: VulkanTarget {
             api_version,
             spirv_version,
@@ -263,6 +275,7 @@ fn validate(abi: &AshBackendAbi) -> Result<(), AshAbiError> {
         validate_encoded_name_length(&entry.emitted_symbol, "emitted entry point name")?;
         validate_entry(entry)?;
     }
+    abi.reflection.validate(&abi.shader)?;
     Ok(())
 }
 

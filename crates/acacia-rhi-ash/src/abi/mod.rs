@@ -1,4 +1,6 @@
 mod codec;
+mod reflection;
+pub use reflection::VulkanShaderReflection;
 
 use std::{error::Error, fmt};
 
@@ -75,4 +77,5 @@ pub struct VulkanEntryPointExtension {
 pub struct AshBackendAbi {
     pub target: VulkanTarget,
     pub shader: ShaderAbi<VulkanEntryPointExtension>,
+    pub reflection: VulkanShaderReflection,
 }
