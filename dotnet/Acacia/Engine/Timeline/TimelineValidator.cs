@@ -147,6 +147,20 @@ public static class TimelineValidator
             ValidateClipBindingReferences(track, bindingKinds, diagnostics);
             ValidateClipOverlap(track, diagnostics);
             ValidateZeroDurationClips(track, diagnostics);
+            var binder = track.Binder;
+            if (binder == null) TimelineRegistry.TryCreate(track.TypeId, out binder);
+            if (binder != null)
+            {
+                foreach (var clip in track.Clips)
+                {
+                    if (binder.ValidateClip(clip) is not { } message) continue;
+                    diagnostics.Add(new(
+                        TimelineDiagnosticSeverity.Error,
+                        "InvalidPropertyClip",
+                        $"track '{track.Name}' targeting '{binder.PropertyPath}': {message}",
+                        TrackId: track.Id, ClipId: clip.Id, BindingId: track.BindingId));
+                }
+            }
         }
     }
 

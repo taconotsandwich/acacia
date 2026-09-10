@@ -34,6 +34,9 @@ public interface ITrackBinder
     /// </summary>
     void OnClipExit(EntityRef entity, TimelineClip clip) { }
 
+    /// <summary>Return an authoring diagnostic for an incompatible clip, or null when valid.</summary>
+    string? ValidateClip(TimelineClip clip) => null;
+
     /// <summary>
     /// Stable identifier for the target property this binder writes to. The blend coordinator
     /// pools values by <c>(entity, PropertyPath)</c>, so two binders that share a property

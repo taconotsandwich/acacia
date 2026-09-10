@@ -725,6 +725,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">
     <Compile Include="Timeline/AnimationOverrideBinder.cs" />
+    <Compile Include="Timeline/AnimationPropertyAttribute.cs" />
     <Compile Include="Timeline/AudioTrackBinder.cs" />
     <Compile Include="Timeline/ClipExtrapolation.cs" />
     <Compile Include="Timeline/Generated/TimelineValidator.g.cs" />

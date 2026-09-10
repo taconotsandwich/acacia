@@ -844,6 +844,7 @@ files = [
 requirements = [["acacia-timeline"]]
 files = [
   "Timeline/AnimationOverrideBinder.cs",
+  "Timeline/AnimationPropertyAttribute.cs",
   "Timeline/AudioTrackBinder.cs",
   "Timeline/ClipExtrapolation.cs",
   "Timeline/Generated/TimelineValidator.g.cs",

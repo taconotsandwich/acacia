@@ -85,9 +85,9 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     public void ValidateOrThrow()
     {
         var diagnostics = Validate();
-        var error = diagnostics.FirstOrDefault(static d => d.Severity == TimelineDiagnosticSeverity.Error);
-        if (error.Severity == TimelineDiagnosticSeverity.Error)
-            throw new InvalidOperationException(error.Message);
+        foreach (var diagnostic in diagnostics)
+            if (diagnostic.Severity == TimelineDiagnosticSeverity.Error)
+                throw new InvalidOperationException(diagnostic.Message);
     }
 
     private static void ResolveBinders(TimelineAsset asset)
