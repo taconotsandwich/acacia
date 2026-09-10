@@ -198,6 +198,10 @@ impl WgpuDevice {
         info: AdapterInfo,
     ) -> Self {
         let lost = Arc::new(Mutex::new(None));
+        #[cfg(target_arch = "wasm32")]
+        device.on_uncaptured_error(Arc::new(|error| {
+            tracing::error!("uncaptured WebGPU error: {error}");
+        }));
         let lost_callback = Arc::clone(&lost);
         device.set_device_lost_callback(move |reason, message| {
             *lost_callback.lock() = Some(format!("{reason:?}: {message}"));

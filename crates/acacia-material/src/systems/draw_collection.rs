@@ -74,6 +74,7 @@ pub fn collect_draw_lists(
         model_bind_groups,
         material_bind_groups,
         default_materials,
+        instance_gpu_buffer,
     ) = gpu_resources;
     let (
         material_store,
@@ -96,6 +97,7 @@ pub fn collect_draw_lists(
         Some(mut model_bind_groups),
         Some(mut material_bind_groups),
         Some(default_materials),
+        Some(instance_gpu_buffer),
     ) = (
         gpu,
         buffers,
@@ -108,10 +110,12 @@ pub fn collect_draw_lists(
         model_bind_groups,
         material_bind_groups,
         default_materials,
+        instance_gpu_buffer,
     )
     else {
         return;
     };
+    let instances = instance_gpu_buffer.buffer;
     let mut live_entities: HashSet<Entity> = HashSet::new();
     let mut live_materials = HashSet::new();
     let mut live_skinned_entities: HashSet<Entity> = HashSet::new();
@@ -179,6 +183,7 @@ pub fn collect_draw_lists(
                 buffers: &mut buffers,
                 uploads: &mut uploads,
                 bind_groups: &mut bind_groups,
+                instances,
             },
             default_materials.model_layout,
             &model_matrix,
@@ -319,6 +324,7 @@ pub fn collect_draw_lists(
                     buffers: &mut buffers,
                     uploads: &mut uploads,
                     bind_groups: &mut bind_groups,
+                    instances,
                 },
                 default_materials.model_layout,
                 &model_matrix,

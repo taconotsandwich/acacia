@@ -53,7 +53,7 @@ var<uniform> acacia_camera: AcaciaCameraUniforms;
 @group(2) @binding(0)
 var<uniform> acacia_model: mat4x4<f32>;
 
-@group(4) @binding(0)
+@group(2) @binding(1)
 var<storage, read> acacia_instances: array<AcaciaInstanceData>;
 
 fn acacia_transform_tangent(

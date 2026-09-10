@@ -1,9 +1,8 @@
 use super::*;
 
-mod resources;
 mod unlit_forward;
 
-use resources::forward_plus_bind_group;
+use super::scene_bindings::forward_plus_bind_group;
 
 /// Forward unlit pass for opaque geometry.
 pub struct OpaqueUnlitFeature;

@@ -6,6 +6,7 @@ pub(super) fn collect_draw_lists_for_camera(
 ) -> bool {
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<BufferStore>().is_none()
+        || world.get_resource::<InstanceGpuBuffer>().is_none()
         || world.get_resource::<FrameUploadBatch>().is_none()
         || world.get_resource::<BindGroupStore>().is_none()
         || world.get_resource::<TextureStore>().is_none()
@@ -23,6 +24,7 @@ pub(super) fn collect_draw_lists_for_camera(
         return false;
     }
 
+    let instances = world.resource::<InstanceGpuBuffer>().buffer;
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut buffers = world.remove_resource::<BufferStore>().unwrap();
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
@@ -129,6 +131,7 @@ pub(super) fn collect_draw_lists_for_camera(
                     buffers: &mut buffers,
                     uploads: &mut uploads,
                     bind_groups: &mut bind_groups,
+                    instances,
                 },
                 unlit_pipeline.model_bg_layout,
                 &model_matrix,
@@ -283,6 +286,7 @@ pub(super) fn collect_draw_lists_for_camera(
                         buffers: &mut buffers,
                         uploads: &mut uploads,
                         bind_groups: &mut bind_groups,
+                        instances,
                     },
                     unlit_pipeline.model_bg_layout,
                     &model_matrix,
@@ -410,6 +414,7 @@ pub(super) fn collect_draw_lists_for_camera(
                     buffers: &mut buffers,
                     uploads: &mut uploads,
                     bind_groups: &mut bind_groups,
+                    instances,
                 },
                 unlit_pipeline.model_bg_layout,
                 &model_matrix,

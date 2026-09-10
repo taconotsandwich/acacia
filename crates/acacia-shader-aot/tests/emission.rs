@@ -299,7 +299,7 @@ fn lit_forward_reflection_shapes_material_group() {
         "lit_forward",
         &["BINDLESS", "GPU_DRIVEN_INSTANCING"],
     );
-    let textures = binding_at(bindless, 6, 0);
+    let textures = binding_at(bindless, 3, 0);
     assert_eq!(
         textures.count,
         Some(BindingArraySize::Dynamic),
@@ -313,7 +313,7 @@ fn lit_forward_reflection_shapes_material_group() {
             multisampled: false,
         }
     );
-    let material_params = binding_at(bindless, 6, 2);
+    let material_params = binding_at(bindless, 3, 2);
     assert!(
         matches!(
             material_params.ty,

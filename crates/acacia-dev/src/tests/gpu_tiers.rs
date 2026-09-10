@@ -49,6 +49,10 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         target: CargoTestTarget::IntegrationTest("render2d_frame"),
     },
     GpuGateExpectation {
+        id: "gpu.render3d-bindings",
+        target: CargoTestTarget::IntegrationTest("render3d_bindings"),
+    },
+    GpuGateExpectation {
         id: "gpu.ui-pixels",
         target: CargoTestTarget::IntegrationTest("ui_pixels"),
     },
@@ -147,6 +151,7 @@ fn gpu_gate_groups_have_stable_machine_identities() {
             "gpu.tilemap-frame-upload",
             "gpu.downlevel-storage-buffer-contract",
             "gpu.render2d-frame",
+            "gpu.render3d-bindings",
             "gpu.ui-pixels",
             "gpu.ui-layer-graph",
             "gpu.window-frame-capture",

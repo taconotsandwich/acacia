@@ -75,10 +75,6 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                     tracing::warn!("forward_opaque_pbr: LightBuffer3D missing");
                     return;
                 };
-                let Some(instance_buffer) = world.get_resource::<InstanceGpuBuffer>() else {
-                    tracing::warn!("forward_opaque_pbr: InstanceGpuBuffer missing");
-                    return;
-                };
                 let indirect_args = if res.gpu.supports_multi_draw_indirect() {
                     world
                         .get_resource::<IndirectDrawBuffer>()
@@ -96,10 +92,6 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                     tracing::warn!("forward_opaque_pbr: light bind group lookup failed");
                     return;
                 };
-                let Ok(instance_bg) = res.bind_groups.get_group(instance_buffer.bind_group) else {
-                    tracing::warn!("forward_opaque_pbr: instance bind group lookup failed");
-                    return;
-                };
 
                 let pass = ctx.pass();
                 // Forward (lit) layout: camera at 0, lights at 1, instances at 4
@@ -107,7 +99,6 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                 // vary per draw.
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, light_bg, &[]);
-                pass.set_bind_group(4, instance_bg, &[]);
 
                 // Opaque draws render front-to-back order-independently, so no
                 // reversal (unlike the transparent pass). Rebind the pipeline

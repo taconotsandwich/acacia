@@ -52,7 +52,7 @@ impl Resource for GpuDrivenDraw {}
 /// byte-identical and the #4/#5 paths are untouched). When this resource is
 /// present with `enabled == true` AND a `BindlessTextures` registry resource is
 /// present AND the GPU-driven path is already active, the unlit forward pass
-/// selects the `bindless_pipeline` and binds the group-5 bindless texture array.
+/// selects the `bindless_pipeline` and binds the group-3 bindless texture array.
 /// Each instance then samples its own albedo from that array via its
 /// `InstanceData::material_id`, so N differently-textured instances draw in ONE
 /// GPU-driven call with no per-draw texture rebind. Absent the resource (the

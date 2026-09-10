@@ -55,6 +55,38 @@ impl BindGroupStore {
         textures: &TextureStore,
         samplers: &SamplerCache,
     ) -> Result<BindGroupHandle, GpuError> {
+        let group = self.build_group(gpu, layout, entries, buffers, textures, samplers)?;
+        Ok(self.groups.insert(group))
+    }
+
+    /// Replace the resources behind an existing handle. Previously encoded
+    /// commands retain their bind group until those commands release it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn replace_group(
+        &mut self,
+        handle: BindGroupHandle,
+        gpu: &GpuDevice,
+        layout: BindGroupLayoutHandle,
+        entries: &[BindGroupEntry],
+        buffers: &BufferStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+    ) -> Result<(), GpuError> {
+        self.groups.get(handle)?;
+        let group = self.build_group(gpu, layout, entries, buffers, textures, samplers)?;
+        *self.groups.get_mut(handle)? = group;
+        Ok(())
+    }
+
+    fn build_group(
+        &self,
+        gpu: &GpuDevice,
+        layout: BindGroupLayoutHandle,
+        entries: &[BindGroupEntry],
+        buffers: &BufferStore,
+        textures: &TextureStore,
+        samplers: &SamplerCache,
+    ) -> Result<BindGroup, GpuError> {
         let layout = self.layouts.get(layout)?;
         let resolved = entries
             .iter()
@@ -79,12 +111,11 @@ impl BindGroupStore {
                 Ok(DeviceBindGroupEntry { binding, resource })
             })
             .collect::<Result<Vec<_>, GpuError>>()?;
-        let group = gpu.create_bind_group(&BindGroupDescriptor {
+        gpu.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout,
             entries: &resolved,
-        })?;
-        Ok(self.groups.insert(group))
+        })
     }
 
     pub fn get_layout(&self, handle: BindGroupLayoutHandle) -> Result<&BindGroupLayout, GpuError> {

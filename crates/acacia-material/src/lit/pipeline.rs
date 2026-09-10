@@ -30,29 +30,23 @@ pub struct LitPipelineRes {
     pub light_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
-    pub instance_bg_layout: BindGroupLayoutHandle,
-    /// Empty bind group bound on the GPU-driven lit path at the layout slots the
-    /// GPU-driven lit shader does not read (group 2 model, group 5 forward-plus).
-    /// Bound only to satisfy wgpu's "all layout slots bound" rule.
-    pub empty_bg: acacia_gpu::api::BindGroup,
-    /// Raw group-4 layout (instances + visible_indices) for the GPU-driven lit
-    /// pipeline, kept so the draw loop can build the inline group-4 bind group
+    /// Raw group-2 layout (instances + visible_indices) for the GPU-driven lit
+    /// pipeline, kept so the draw loop can build the inline group-2 bind group
     /// from graph-resolved buffers at execute time. Identical in shape to the
     /// unlit path's `gpu_driven_instance_bgl`.
     pub gpu_driven_instance_bgl: acacia_gpu::api::BindGroupLayout,
     /// GPU-driven + BINDLESS lit pipeline (slice 5). Compiled from the lit
     /// shader with `GPU_DRIVEN_INSTANCING` + `BINDLESS`; samples each instance's
     /// albedo + per-material params (base_color / tiling / offset / alpha_cutoff
-    /// / shininess / has_texture) from a dedicated group-6 bindless array, and
+    /// / shininess / has_texture) from a dedicated group-3 bindless array, and
     /// runs Blinn-Phong over the group-1 light buffer EXACTLY as the legacy
     /// (NON-Forward+) lit fragment does. Selected by the `OpaqueUnlitFeature`
     /// lit sub-pass GPU-driven branch when a `LitGpuDrivenState` +
     /// `BindlessTextures` are present. `None` when the adapter lacks the bindless
     /// features, so the lit GPU-driven path is simply never taken there (the
-    /// producer also gates on it). Group 5 is the empty layout (Forward+ is never
-    /// combined with this path); group 6 is the bindless array.
+    /// producer also gates on it). Bindless materials occupy group 3.
     pub bindless_pipeline: Option<acacia_gpu::api::RenderPipeline>,
-    /// Group-6 layout the lit bindless pipeline was built with (capacity
+    /// Group-3 layout the lit bindless pipeline was built with (capacity
     /// `DEFAULT_BINDLESS_CAPACITY`). A `BindlessTextures` of the same capacity is
     /// layout-compatible. `None` mirrors `bindless_pipeline`.
     pub bindless_textures_bgl: Option<acacia_gpu::api::BindGroupLayout>,
@@ -113,7 +107,6 @@ impl LitPipelineRes {
         let light_layout = bind_groups.get_layout(layouts.light_bg_layout).unwrap();
         let model_layout = bind_groups.get_layout(layouts.model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
-        let instance_layout = bind_groups.get_layout(layouts.instance_bg_layout).unwrap();
         let forward_plus_bg_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("forward_plus_lighting"),
@@ -121,37 +114,24 @@ impl LitPipelineRes {
                     forward_plus_storage_entry(0),
                     forward_plus_storage_entry(1),
                     forward_plus_storage_entry(2),
+                    forward_plus_storage_entry(3),
                 ],
             })?;
 
-        // The instance buffer lives at @group(4); forward-plus storage layouts
-        // are at @group(5) in the WGSL so they don't collide with the shared
-        // instance buffer binding used by every PBR/Lit/Stylized/Unlit shader.
-        let pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("lit_pipeline"),
-                bind_group_layouts: &[
-                    Some(camera_layout),
-                    Some(light_layout),
-                    Some(model_layout),
-                    Some(material_layout),
-                    Some(instance_layout),
-                ],
-                immediate_size: 0,
-            })?;
-        let forward_plus_pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("lit_forward_plus_pipeline"),
-                bind_group_layouts: &[
-                    Some(camera_layout),
-                    Some(light_layout),
-                    Some(model_layout),
-                    Some(material_layout),
-                    Some(instance_layout),
-                    Some(&forward_plus_bg_layout),
-                ],
-                immediate_size: 0,
-            })?;
+        let pipeline_layout = crate::binding_layouts::GeometryLayouts {
+            camera: camera_layout,
+            scene: light_layout,
+            model: model_layout,
+            material: material_layout,
+        }
+        .create(gpu, "lit_pipeline")?;
+        let forward_plus_pipeline_layout = crate::binding_layouts::GeometryLayouts {
+            camera: camera_layout,
+            scene: &forward_plus_bg_layout,
+            model: model_layout,
+            material: material_layout,
+        }
+        .create(gpu, "lit_forward_plus_pipeline")?;
 
         let vertex_layout = SurfaceVertex::layout();
 
@@ -281,46 +261,12 @@ impl LitPipelineRes {
 
         // --- GPU-driven + BINDLESS lit pipeline (slice 5) ---
         // The empty layout fills the GPU-driven lit pipeline's group-2 (model)
-        // and group-5 (forward-plus) slots, which the GPU_DRIVEN_INSTANCING +
+        // and group-3 (forward-plus) slots, which the GPU_DRIVEN_INSTANCING +
         // BINDLESS shader does not read. Groups 0/1/3/4/6 keep their indices.
-        let empty_layout =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("lit_empty"),
-                entries: &[],
-            })?;
-        let empty_bg = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("lit_empty"),
-            layout: &empty_layout,
-            entries: &[],
-        })?;
-
-        // Two-binding group-4 (instances + visible_indices) for the GPU-driven
-        // vertex shader, identical in shape to the unlit path's layout.
         let gpu_driven_instance_bgl =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("lit_instance_buffer_gpu_driven"),
-                entries: &[
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ],
+                entries: &crate::binding_layouts::instance_entries(true),
             })?;
 
         // Built only when the adapter advertises the bindless features (mirrors
@@ -328,132 +274,81 @@ impl LitPipelineRes {
         let bindless_features = acacia_gpu::api::GraphicsFeatures::TEXTURE_BINDING_ARRAY
             | acacia_gpu::api::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
             | acacia_gpu::api::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
-        let (bindless_pipeline, bindless_textures_bgl) = if gpu
-            .features()
-            .contains(bindless_features)
-        {
-            let mut bindless_defines = BTreeSet::new();
-            bindless_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
-            bindless_defines.insert("BINDLESS".to_string());
-            let bindless_package =
-                crate::shader_package::variant(shaders, "lit_forward", bindless_defines)?;
-            let bindless_shader_module =
-                gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                    label: Some("lit_shader_bindless"),
-                    package: &bindless_package,
-                })?;
+        let (bindless_pipeline, bindless_textures_bgl) =
+            if gpu.features().contains(bindless_features) {
+                let mut bindless_defines = BTreeSet::new();
+                bindless_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
+                bindless_defines.insert("BINDLESS".to_string());
+                let bindless_package =
+                    crate::shader_package::variant(shaders, "lit_forward", bindless_defines)?;
+                let bindless_shader_module =
+                    gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                        label: Some("lit_shader_bindless"),
+                        package: &bindless_package,
+                    })?;
 
-            // Group-6 layout: the bindless albedo array + sampler + per-slot
-            // params. Built with the SAME descriptor
-            // `BindlessTextures::with_capacity` uses (capacity
-            // DEFAULT_BINDLESS_CAPACITY), so a registry of that capacity
-            // produces a layout-compatible bind group.
-            let bindless_textures_bgl =
-                gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                    label: Some("lit_bindless_textures"),
-                    entries: &[
-                        acacia_gpu::api::BindGroupLayoutEntry {
-                            binding: 0,
-                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                            ty: acacia_gpu::api::BindingType::Texture {
-                                sample_type: acacia_gpu::api::TextureSampleType::Float {
-                                    filterable: true,
-                                },
-                                view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                                multisampled: false,
-                            },
-                            count: Some(
-                                std::num::NonZeroU32::new(
-                                    crate::bindless::DEFAULT_BINDLESS_CAPACITY,
-                                )
-                                .expect("capacity >= 1"),
-                            ),
+                // Retain this layout for both the pipeline and its material registry.
+                let bindless_textures_bgl =
+                    gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                        label: Some("lit_bindless_textures"),
+                        entries: &crate::binding_layouts::bindless_entries(
+                            crate::bindless::DEFAULT_BINDLESS_CAPACITY,
+                        ),
+                    })?;
+
+                let bindless_pipeline_layout = crate::binding_layouts::GeometryLayouts {
+                    camera: camera_layout,
+                    scene: light_layout,
+                    model: &gpu_driven_instance_bgl,
+                    material: &bindless_textures_bgl,
+                }
+                .create(gpu, "lit_pipeline_bindless")?;
+
+                let pipeline =
+                    gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+                        label: Some("lit_bindless"),
+                        layout: Some(&bindless_pipeline_layout),
+                        vertex: acacia_gpu::api::VertexState {
+                            module: &bindless_shader_module,
+                            entry_point: Some("vs_main"),
+                            buffers: std::slice::from_ref(&vertex_layout),
+                            compilation_options: Default::default(),
                         },
-                        acacia_gpu::api::BindGroupLayoutEntry {
-                            binding: 1,
-                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                            ty: acacia_gpu::api::BindingType::Sampler(
-                                acacia_gpu::api::SamplerBindingType::Filtering,
-                            ),
-                            count: None,
+                        fragment: Some(acacia_gpu::api::FragmentState {
+                            module: &bindless_shader_module,
+                            entry_point: Some("fs_main"),
+                            targets: &[Some(acacia_gpu::api::ColorTargetState {
+                                format: hdr_format,
+                                blend: None,
+                                write_mask: acacia_gpu::api::ColorWrites::ALL,
+                            })],
+                            compilation_options: Default::default(),
+                        }),
+                        primitive: acacia_gpu::api::PrimitiveState {
+                            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                            front_face: acacia_gpu::api::FrontFace::Ccw,
+                            cull_mode: Some(acacia_gpu::api::Face::Back),
+                            ..Default::default()
                         },
-                        acacia_gpu::api::BindGroupLayoutEntry {
-                            binding: 2,
-                            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                            ty: acacia_gpu::api::BindingType::Buffer {
-                                ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                                has_dynamic_offset: false,
-                                min_binding_size: None,
-                            },
-                            count: None,
+                        depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                            format: depth_format,
+                            depth_write_enabled: Some(true),
+                            depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                            stencil: acacia_gpu::api::StencilState::default(),
+                            bias: acacia_gpu::api::DepthBiasState::default(),
+                        }),
+                        multisample: acacia_gpu::api::MultisampleState {
+                            count: sample_count,
+                            ..Default::default()
                         },
-                    ],
-                })?;
+                        multiview_mask: None,
+                        cache: None,
+                    })?;
 
-            // Pipeline layout slots: 0 camera, 1 light, 2 empty (model
-            // unused), 3 material (dummy; bindless reads params from group 6),
-            // 4 instances+visible, 5 empty (Forward+ unused on this path), 6
-            // bindless array. `max_bind_groups >= 7` so slot 6 is available.
-            let bindless_pipeline_layout =
-                gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                    label: Some("lit_pipeline_bindless"),
-                    bind_group_layouts: &[
-                        Some(camera_layout),
-                        Some(light_layout),
-                        Some(&empty_layout),
-                        Some(material_layout),
-                        Some(&gpu_driven_instance_bgl),
-                        Some(&empty_layout),
-                        Some(&bindless_textures_bgl),
-                    ],
-                    immediate_size: 0,
-                })?;
-
-            let pipeline =
-                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-                    label: Some("lit_bindless"),
-                    layout: Some(&bindless_pipeline_layout),
-                    vertex: acacia_gpu::api::VertexState {
-                        module: &bindless_shader_module,
-                        entry_point: Some("vs_main"),
-                        buffers: std::slice::from_ref(&vertex_layout),
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(acacia_gpu::api::FragmentState {
-                        module: &bindless_shader_module,
-                        entry_point: Some("fs_main"),
-                        targets: &[Some(acacia_gpu::api::ColorTargetState {
-                            format: hdr_format,
-                            blend: None,
-                            write_mask: acacia_gpu::api::ColorWrites::ALL,
-                        })],
-                        compilation_options: Default::default(),
-                    }),
-                    primitive: acacia_gpu::api::PrimitiveState {
-                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                        front_face: acacia_gpu::api::FrontFace::Ccw,
-                        cull_mode: Some(acacia_gpu::api::Face::Back),
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
-                        format: depth_format,
-                        depth_write_enabled: Some(true),
-                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
-                        stencil: acacia_gpu::api::StencilState::default(),
-                        bias: acacia_gpu::api::DepthBiasState::default(),
-                    }),
-                    multisample: acacia_gpu::api::MultisampleState {
-                        count: sample_count,
-                        ..Default::default()
-                    },
-                    multiview_mask: None,
-                    cache: None,
-                })?;
-
-            (Some(pipeline), Some(bindless_textures_bgl))
-        } else {
-            (None, None)
-        };
+                (Some(pipeline), Some(bindless_textures_bgl))
+            } else {
+                (None, None)
+            };
 
         Ok(Self {
             opaque_pipeline,
@@ -473,8 +368,6 @@ impl LitPipelineRes {
             light_bg_layout: layouts.light_bg_layout,
             model_bg_layout: layouts.model_bg_layout,
             material_bg_layout,
-            instance_bg_layout: layouts.instance_bg_layout,
-            empty_bg,
             gpu_driven_instance_bgl,
             bindless_pipeline,
             bindless_textures_bgl,

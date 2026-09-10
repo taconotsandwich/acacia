@@ -112,7 +112,7 @@ fn lighting_shader_preprocesses_successfully() {
 }
 
 /// `HAS_IBL`-enabled lighting shader must expose the IBL bindings
-/// at group 6 that `DeferredLightingPipelineRes` reserves.
+/// at group 3 that `DeferredLightingPipelineRes` reserves.
 #[test]
 #[cfg(feature = "shader-authoring")]
 fn lighting_shader_ibl_variant_contains_bindings() {
@@ -122,6 +122,6 @@ fn lighting_shader_ibl_variant_contains_bindings() {
     assert!(source.contains("ibl_prefilter"));
     assert!(source.contains("ibl_brdf_lut"));
     assert!(source.contains("IblParams"));
-    assert!(source.contains("@group(6)"));
+    assert!(source.contains("@group(3)"));
     assert!(source.contains("fresnel_schlick"));
 }

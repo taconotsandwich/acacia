@@ -12,6 +12,7 @@ pub(super) type CollectDrawGpuResources<'a> = (
     Option<ResMut<'a, ModelBindGroupStore>>,
     Option<ResMut<'a, MaterialBindGroupStore>>,
     Option<Res<'a, DefaultMaterialBindGroups>>,
+    Option<Res<'a, InstanceGpuBuffer>>,
 );
 
 pub(super) type CollectDrawSceneResources<'a> = (

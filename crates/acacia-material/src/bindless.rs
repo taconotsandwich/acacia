@@ -2,7 +2,7 @@
 //! (spec task #15).
 //!
 //! Owns a single `binding_array<texture_2d<f32>>` plus one shared sampler on a
-//! dedicated bind group (group 5). The GPU-driven unlit pipeline's `BINDLESS`
+//! dedicated bind group (group 3). The GPU-driven unlit pipeline's `BINDLESS`
 //! variant indexes this array per instance (by `InstanceData::material_id`), so
 //! a single draw of N instances can sample N distinct albedo textures with no
 //! per-draw texture rebind -- completing the multi-material batching that the
@@ -24,16 +24,12 @@
 //! gate no longer needs the group-3 uniform to be the neutral identity.
 
 use std::collections::HashMap;
-use std::num::NonZeroU32;
 
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, TextureStore, BINDLESS_TEXTURE_ARRAY_SIZE};
 
-/// Bind group index reserved for the bindless texture array. Groups 0-4 are
-/// taken by the existing unlit pipelines (camera / empty / model-or-empty /
-/// material / instances). Group 5 is free and the device requests
-/// `max_bind_groups >= 7`, so this never collides.
-pub const BINDLESS_GROUP: u32 = 5;
+/// Material group index, shared by per-draw and bindless pipeline variants.
+pub const BINDLESS_GROUP: u32 = 3;
 
 /// Default capacity of the bindless albedo array. Mirrors the GPU crate's
 /// `BINDLESS_TEXTURE_ARRAY_SIZE` (the same value the device raises
@@ -125,12 +121,19 @@ unsafe impl Sync for BindlessTextures {}
 
 impl BindlessTextures {
     /// Create a registry with the default capacity.
-    pub fn new(gpu: &GpuDevice) -> Result<Self, acacia_gpu::GpuError> {
-        Self::with_capacity(gpu, DEFAULT_BINDLESS_CAPACITY)
+    pub fn new(
+        gpu: &GpuDevice,
+        layout: &acacia_gpu::api::BindGroupLayout,
+    ) -> Result<Self, acacia_gpu::GpuError> {
+        Self::with_capacity(gpu, layout, DEFAULT_BINDLESS_CAPACITY)
     }
 
     /// Create a registry whose array can hold up to `capacity` textures.
-    pub fn with_capacity(gpu: &GpuDevice, capacity: u32) -> Result<Self, acacia_gpu::GpuError> {
+    pub fn with_capacity(
+        gpu: &GpuDevice,
+        layout: &acacia_gpu::api::BindGroupLayout,
+        capacity: u32,
+    ) -> Result<Self, acacia_gpu::GpuError> {
         let capacity = capacity.max(1);
         // Match the per-material default sampler (`TextureSampler::default()` in
         // acacia-material) EXACTLY -- Repeat wrap on U/V + Linear mag/min/mipmap
@@ -150,48 +153,10 @@ impl BindlessTextures {
             ..Default::default()
         })?;
 
-        let layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("bindless_textures"),
-            entries: &[
-                acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Texture {
-                        sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
-                        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: Some(NonZeroU32::new(capacity).expect("capacity >= 1")),
-                },
-                acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Sampler(
-                        acacia_gpu::api::SamplerBindingType::Filtering,
-                    ),
-                    count: None,
-                },
-                // Per-material params storage buffer: one `MaterialParams`
-                // per slot, read-only in the fragment stage. Indexed by the
-                // per-instance `material_index`, exactly like the texture
-                // array above.
-                acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Buffer {
-                        ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        })?;
-
         Ok(Self {
             capacity,
             sampler,
-            layout,
+            layout: layout.clone(),
             views: HashMap::new(),
             params: HashMap::new(),
             params_buffer: None,
@@ -204,7 +169,7 @@ impl BindlessTextures {
         self.capacity
     }
 
-    /// The bind group layout for group 5; passed to the bindless pipeline.
+    /// The bind group layout for group 3; passed to the bindless pipeline.
     pub fn layout(&self) -> &acacia_gpu::api::BindGroupLayout {
         &self.layout
     }
@@ -266,39 +231,19 @@ impl BindlessTextures {
         true
     }
 
-    /// (Re)build the group-5 bind group from the registered views + params and a
+    /// (Re)build the group-3 bind group from the registered views + params and a
     /// single fallback view used for every unregistered texture slot.
     ///
-    /// `PARTIALLY_BOUND_BINDING_ARRAY` permits trailing slots to be unbound, but
-    /// shaders that index an unregistered *interior* slot are UB; binding a
-    /// known fallback for every gap keeps every index well-defined. `fallback`
-    /// is typically a 1x1 white texture's view. The params storage buffer is
-    /// built to the SAME length as the texture view list (gaps filled with the
-    /// neutral [`MaterialParams::default`]) so every valid `material_index`
-    /// resolves a params record too.
+    /// Populate the layout's full array capacity with registered views or the
+    /// fallback, typically a 1x1 white texture. The params storage buffer spans
+    /// the same slots, with neutral [`MaterialParams::default`] values for gaps.
+    /// Every slot therefore has valid texture and material data.
     pub fn rebuild_bind_group(
         &mut self,
         gpu: &GpuDevice,
         fallback: &acacia_gpu::api::TextureView,
     ) -> Result<(), acacia_gpu::GpuError> {
-        // Build a dense [0, max_registered] view list so each slot resolves to
-        // either its registered view or the fallback. Capping at the highest
-        // registered slot keeps the bound count small while satisfying every
-        // index the shader can produce for a registered material. The params
-        // buffer spans the same range (the storage array is indexed by the same
-        // `material_index`), so size it to the max of the two registered sets.
-        let highest = self.views.keys().chain(self.params.keys()).copied().max();
-        let Some(highest) = highest else {
-            // Nothing registered yet: bind a single fallback + one neutral
-            // params entry so the array and storage buffer are non-empty and
-            // the group is valid.
-            let views = [fallback];
-            let params = [MaterialParams::default()];
-            self.params_buffer = Some(Self::make_params_buffer(gpu, &params)?);
-            self.bind_group = Some(self.make_bind_group(gpu, &views)?);
-            return Ok(());
-        };
-        let len = (highest + 1) as usize;
+        let len = self.capacity as usize;
         let mut views: Vec<&acacia_gpu::api::TextureView> = Vec::with_capacity(len);
         let mut params: Vec<MaterialParams> = Vec::with_capacity(len);
         for slot in 0..len as u32 {

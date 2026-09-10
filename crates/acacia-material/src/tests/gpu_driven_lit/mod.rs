@@ -72,7 +72,6 @@ fn dummy_lit_state() -> LitGpuDrivenState {
             max_per_batch: 1,
         },
         max_instances: 64,
-        representative_material_bg: BindGroupHandle::PLACEHOLDER,
     }
 }
 
@@ -106,7 +105,6 @@ fn producer_yields_to_unlit_gpu_driven_path() {
             max_per_batch: 1,
         },
         max_instances: 64,
-        representative_material_bg: BindGroupHandle::PLACEHOLDER,
     });
     // Any stale lit state must be cleared (lit yields to unlit this frame).
     world.insert_resource(dummy_lit_state());

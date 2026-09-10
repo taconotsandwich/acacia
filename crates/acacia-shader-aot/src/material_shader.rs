@@ -97,7 +97,7 @@ fn validate_reserved_bindings(prepared: &PreparedVariant) -> Result<(), String> 
                 },
             )),
             (2, 0) => Some(("acacia_model", naga::AddressSpace::Uniform)),
-            (4, 0) => Some((
+            (2, 1) => Some((
                 "acacia_instances",
                 naga::AddressSpace::Storage {
                     access: naga::StorageAccess::LOAD,

@@ -1,5 +1,6 @@
 pub mod advanced_plugin;
 pub mod authored_features;
+mod binding_layouts;
 pub mod bindless;
 pub mod camera_uniforms;
 pub mod decal_feature;

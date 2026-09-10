@@ -14,21 +14,19 @@ pub struct DeferredLightingPipelineRes {
     /// to no-shadow lighting and this falls back to `pipeline`.
     pub shadow_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     /// Pipeline used when IBL resources are bound but no shadow atlas is
-    /// present. Pipeline layout reserves empty bind-group slots at 3, 4,
-    /// and 5 so group 6 stays at index 6.
+    /// present. Group 2 is empty when shadows are absent; IBL uses group 3.
     pub ibl_pipeline: acacia_gpu::api::RenderPipeline,
     /// Pipeline used when both shadows and IBL are present. `None` under the
     /// same capability gate as `shadow_pipeline`; falls back to `ibl_pipeline`.
     pub shadow_ibl_pipeline: Option<acacia_gpu::api::RenderPipeline>,
+    pub scene_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub gbuffer_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// `None` when shadow lighting variants are unsupported (same gate as
     /// `shadow_pipeline`). The layout declares a Comparison sampler + CubeArray
     /// texture, which fail validation on capability-limited devices.
     pub shadow_bg_layout: Option<acacia_gpu::api::BindGroupLayout>,
     pub ibl_bg_layout: acacia_gpu::api::BindGroupLayout,
-    /// Empty bind-group layout used to fill optional slots 4 (SSAO) and
-    /// 5 (volumetrics) in the IBL pipeline layouts. Stored on the
-    /// resource so the corresponding `empty_bg` keeps the layout alive.
+    /// Empty shadow slot for the IBL-only variant.
     pub empty_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub empty_bg: acacia_gpu::api::BindGroup,
 }
@@ -39,9 +37,6 @@ impl DeferredLightingPipelineRes {
     pub fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        camera_bg_layout_handle: BindGroupLayoutHandle,
-        light_buffer_bg_layout_handle: BindGroupLayoutHandle,
-        bind_groups: &BindGroupStore,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let hdr_format = target_settings.hdr_format;
@@ -215,7 +210,7 @@ impl DeferredLightingPipelineRes {
             None
         };
 
-        // IBL bind group layout (group 6 in lighting.wgsl when HAS_IBL):
+        // IBL bind group layout (group 3 in lighting.wgsl when HAS_IBL):
         //   0: prefilter cube texture (filterable Float, Cube)
         //   1: prefilter sampler (filtering)
         //   2: brdf LUT texture (filterable Float, 2D)
@@ -300,9 +295,7 @@ impl DeferredLightingPipelineRes {
                 ],
             })?;
 
-        // Empty bind-group layout to fill optional slots 3/4/5 in the IBL
-        // pipelines when they're not in use. Required because pipeline
-        // layouts are positional: group 6 must sit at index 6.
+        // IBL remains at group 3 when the shadow group at 2 is empty.
         let empty_bg_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("deferred_lighting_empty"),
@@ -314,33 +307,47 @@ impl DeferredLightingPipelineRes {
             entries: &[],
         })?;
 
-        let camera_layout = bind_groups.get_layout(camera_bg_layout_handle).unwrap();
-        let light_buffer_layout = bind_groups
-            .get_layout(light_buffer_bg_layout_handle)
-            .unwrap();
+        let scene_bg_layout =
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some("deferred_scene"),
+                entries: &[
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                ],
+            })?;
 
         let pipeline_layout =
             gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
                 label: Some("deferred_lighting_pipeline"),
-                bind_group_layouts: &[
-                    Some(&gbuffer_bg_layout),
-                    Some(camera_layout),
-                    Some(light_buffer_layout),
-                ],
+                bind_group_layouts: &[Some(&gbuffer_bg_layout), Some(&scene_bg_layout)],
                 immediate_size: 0,
             })?;
 
-        // No-shadow + IBL pipeline: empty layouts at groups 3, 4, 5 so the
-        // IBL bind group lands at group 6 where the WGSL expects it.
+        // No-shadow IBL reserves only the shadow slot at group 2.
         let ibl_pipeline_layout =
             gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
                 label: Some("deferred_lighting_ibl_pipeline"),
                 bind_group_layouts: &[
                     Some(&gbuffer_bg_layout),
-                    Some(camera_layout),
-                    Some(light_buffer_layout),
-                    Some(&empty_bg_layout),
-                    Some(&empty_bg_layout),
+                    Some(&scene_bg_layout),
                     Some(&empty_bg_layout),
                     Some(&ibl_bg_layout),
                 ],
@@ -364,7 +371,7 @@ impl DeferredLightingPipelineRes {
 
         // The two `HAS_SHADOWS` variants (shadow + shadow_ibl) are only built
         // when the device supports cube-array shadow sampling. Their shader
-        // modules, pipeline layouts (which bind `shadow_bg_layout` at group 3),
+        // modules, pipeline layouts (which bind `shadow_bg_layout` at group 2),
         // and pipelines all live here so capability-limited devices skip them
         // and `shadow_pipeline` / `shadow_ibl_pipeline` stay `None`.
         let (shadow_pipeline, shadow_ibl_pipeline) = if let Some(shadow_bg_layout) =
@@ -399,25 +406,20 @@ impl DeferredLightingPipelineRes {
                     label: Some("deferred_lighting_shadow_pipeline"),
                     bind_group_layouts: &[
                         Some(&gbuffer_bg_layout),
-                        Some(camera_layout),
-                        Some(light_buffer_layout),
+                        Some(&scene_bg_layout),
                         Some(shadow_bg_layout),
                     ],
                     immediate_size: 0,
                 })?;
 
-            // Shadows + IBL pipeline: shadow layout at group 3, then empty
-            // at 4 and 5, then IBL at 6.
+            // Shadows and IBL occupy groups 2 and 3.
             let shadow_ibl_pipeline_layout =
                 gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
                     label: Some("deferred_lighting_shadow_ibl_pipeline"),
                     bind_group_layouts: &[
                         Some(&gbuffer_bg_layout),
-                        Some(camera_layout),
-                        Some(light_buffer_layout),
+                        Some(&scene_bg_layout),
                         Some(shadow_bg_layout),
-                        Some(&empty_bg_layout),
-                        Some(&empty_bg_layout),
                         Some(&ibl_bg_layout),
                     ],
                     immediate_size: 0,
@@ -447,6 +449,7 @@ impl DeferredLightingPipelineRes {
             shadow_pipeline,
             ibl_pipeline,
             shadow_ibl_pipeline,
+            scene_bg_layout,
             gbuffer_bg_layout,
             shadow_bg_layout,
             ibl_bg_layout,
