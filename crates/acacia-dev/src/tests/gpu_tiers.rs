@@ -85,7 +85,7 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         target: CargoTestTarget::Lib,
     },
     GpuGateExpectation {
-        id: "gpu.material-instance-upload",
+        id: "gpu.material-instance-upload-dedup",
         target: CargoTestTarget::Lib,
     },
     GpuGateExpectation {
@@ -169,7 +169,7 @@ fn gpu_gate_groups_have_stable_machine_identities() {
             "gpu.material-light-upload",
             "gpu.material-instance-upload",
             "gpu.material-lod-mesh",
-            "gpu.material-instance-upload",
+            "gpu.material-instance-upload-dedup",
             "gpu.material-unlit-vertex-override",
             "gpu.light2d-plugin",
             "gpu.shell-model-thumbnails",

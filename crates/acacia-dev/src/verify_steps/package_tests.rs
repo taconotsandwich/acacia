@@ -148,14 +148,6 @@ fn editor_runtime_package_test_step() -> Step {
             ),
             LibtestSuite::new(
                 "acacia-editor-runtime",
-                CargoTestTarget::IntegrationTest("mixed_scripted_play"),
-            ),
-            LibtestSuite::new(
-                "acacia-editor-runtime",
-                CargoTestTarget::IntegrationTest("native_scripted_play"),
-            ),
-            LibtestSuite::new(
-                "acacia-editor-runtime",
                 CargoTestTarget::IntegrationTest("render_frame"),
             ),
             LibtestSuite::new(

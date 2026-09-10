@@ -344,7 +344,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             300,
         ),
         required_gpu_step(
-            "gpu.material-instance-upload",
+            "gpu.material-instance-upload-dedup",
             "material instance buffer upload dedup contract",
             vec![
                 "test",
