@@ -2068,6 +2068,7 @@ dependencies = [
  "acacia-video",
  "acacia-window",
  "acacia-winit",
+ "android-activity",
  "crossbeam-channel",
  "ctrlc",
  "js-sys",

@@ -67,7 +67,7 @@ const ANDROID_TEST_ENTRY: &str = r#"extern crate acacia_test;
 #[no_mangle]
 fn android_main(android_app: acacia_winit::AndroidApp) {
     acacia_runtime::init_logging();
-    acacia_winit::prepare_android_assets(&android_app);
+    acacia_runtime::android::prepare_assets(&android_app);
     let worker = std::thread::spawn(|| acacia_test_host::run_packaged_player_tcp(40123));
     while !worker.is_finished() {
         android_app.poll_events(Some(std::time::Duration::from_millis(10)), |_| {});

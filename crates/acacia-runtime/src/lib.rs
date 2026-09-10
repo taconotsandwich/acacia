@@ -22,6 +22,8 @@ compile_error!(
 #[cfg(feature = "scripting")]
 include!("../../../bindings/output/ffi_retain.rs");
 
+#[cfg(target_os = "android")]
+pub mod android;
 mod asset_data;
 mod config;
 #[cfg(feature = "scripting")]
@@ -551,7 +553,7 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
     // Extract APK-bundled assets to internal storage and point
     // `ACACIA_DATA_DIR` at them before `build_app()` boots the project, since
     // boot reads asset data and managed scripts from that directory.
-    acacia_winit::prepare_android_assets(&android_app);
+    android::prepare_assets(&android_app);
     let app = match prepare_app_for_execution(build_app()) {
         Ok(app) => app,
         Err(error) => {

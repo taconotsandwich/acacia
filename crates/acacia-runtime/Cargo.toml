@@ -539,6 +539,9 @@ acacia-video = { path = "../acacia-video", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-winit = { path = "../acacia-winit", optional = true }
 
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "=0.6.1", default-features = false, features = ["native-activity"] }
+
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # default-features = false keeps the hot-reload (notify watcher) choice with
 # the crate-level `hot-reload` forward above.
