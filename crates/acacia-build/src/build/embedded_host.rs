@@ -45,7 +45,11 @@ pub(super) struct EmbeddedNativePlugin {
     pub(super) crate_dir: PathBuf,
     /// Whether the dedicated-server graph selects the plugin's `server` feature.
     pub(super) server_feature: bool,
+    pub(super) tests_feature: bool,
 }
+
+#[path = "embedded_host/testing.rs"]
+mod testing;
 
 pub(super) fn plugin_declares_server_feature(manifest: &toml::Value) -> bool {
     manifest
@@ -102,7 +106,12 @@ pub(super) fn compile_embedded_host_runtime(
     let host_dir = ctx.build_dir.join("runtime-host");
     let mut features =
         runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
-    features.push("native-plugin-embedded".to_string());
+    if !plugins.is_empty() {
+        features.push("native-plugin-embedded".to_string());
+    }
+    if ctx.test_host == Some(super::context::TestBuildHost::Player) {
+        features.extend(["project-tests".to_owned(), "scripting-rs".to_owned()]);
+    }
     features.extend(build_features_cargo_features(
         &ctx.manifest.build.features,
         ctx.profile,
@@ -130,9 +139,8 @@ pub(super) fn compile_embedded_host_runtime(
     // The generated host is the one graph that carries this CLI's engine crates
     // and the plugin's side by side, so a plugin anchored to another acacia
     // checkout collides here rather than in the plugin's own build.
-    super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(
-        |error| super::native_plugins::explain_engine_checkout(&plugins[0].crate_dir, error),
-    )?;
+    super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml"))
+        .map_err(|error| explain_host_error(plugins, error))?;
 
     let profile_dir = if ctx.profile.cargo_profile() == "dev" {
         "debug"
@@ -205,13 +213,15 @@ pub(super) fn compile_embedded_host_runtime(
         );
     }
 
-    let status = command
-        .status()
-        .map_err(|e| CliError::Other(format!("failed to run embedded host cargo build: {e}")))?;
-    if !status.success() {
-        return Err(super::native_plugins::explain_engine_checkout(
-            &plugins[0].crate_dir,
-            CliError::Other(format!("embedded host cargo build failed ({status})")),
+    let output = ctx.run_command(&mut command, "embedded host cargo build")?;
+    if !output.status.success() {
+        return Err(explain_host_error(
+            plugins,
+            CliError::Other(format!(
+                "embedded host cargo build failed ({}): {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            )),
         ));
     }
 
@@ -222,6 +232,13 @@ pub(super) fn compile_embedded_host_runtime(
 
     eprintln!("  runtime compiled to {}", snapshot_dir.display());
     Ok(snapshot_dir)
+}
+
+fn explain_host_error(plugins: &[EmbeddedNativePlugin], error: CliError) -> CliError {
+    match plugins.first() {
+        Some(plugin) => super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error),
+        None => error,
+    }
 }
 
 fn generate_embedded_host_crate(
@@ -278,6 +295,8 @@ fn render_host_cargo_toml(
     host_kind: BuildHostKind,
     server: bool,
 ) -> String {
+    let tests = features.iter().any(|feature| feature == "project-tests");
+    let test_dependencies = testing::dependencies(acacia_runtime_dir, features);
     let feature_list = features
         .iter()
         .map(|feature| format!("\"{}\"", toml_escape(feature)))
@@ -298,13 +317,25 @@ fn render_host_cargo_toml(
         .iter()
         .enumerate()
         .map(|(index, plugin)| {
-            let server_features = if server && plugin.server_feature {
-                ", default-features = false, features = [\"server\"]"
+            let mut selected = Vec::new();
+            if server && plugin.server_feature {
+                selected.push("server");
+            }
+            if tests && plugin.tests_feature {
+                selected.push("acacia-tests");
+            }
+            let defaults = if server && plugin.server_feature {
+                ", default-features = false"
             } else {
                 ""
             };
+            let plugin_features = if selected.is_empty() {
+                defaults.to_owned()
+            } else {
+                format!("{defaults}, features = {selected:?}")
+            };
             format!(
-                "project_plugin_{index} = {{ path = \"{}\", package = \"{}\"{server_features} }}\n",
+                "project_plugin_{index} = {{ path = \"{}\", package = \"{}\"{plugin_features} }}\n",
                 toml_escape(&plugin.crate_dir.display().to_string()),
                 toml_escape(&plugin.package_name)
             )
@@ -330,6 +361,7 @@ fn render_host_cargo_toml(
          [dependencies]\n\
          acacia-runtime = {{ path = \"{runtime}\", default-features = false, features = [{features}] }}\n\
          {plugin_dependencies}\n\
+         {test_dependencies}\n\
          \n\
          {profiles}",
         runtime = toml_escape(&acacia_runtime_dir.display().to_string()),
@@ -356,7 +388,9 @@ fn render_host_main_rs(
             "internal-window" | "acacia-window" | "acacia-ui" | "acacia-video"
         )
     });
-    let main_body = if server {
+    let main_body = if features.iter().any(|feature| feature == "project-tests") {
+        testing::MAIN
+    } else if server {
         SERVER_MAIN
     } else if windowed {
         WINDOWED_MAIN

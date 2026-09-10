@@ -72,6 +72,7 @@ pub struct BuildContext {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum TestBuildHost {
     App,
+    Player,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

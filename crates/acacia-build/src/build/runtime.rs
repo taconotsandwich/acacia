@@ -52,7 +52,8 @@ pub(super) fn step_compile_runtime(
     if ctx.target == TargetPlatform::Bare {
         return Err(CliError::BareHostPending);
     }
-    if !ctx.host_plugins.is_empty() {
+    if !ctx.host_plugins.is_empty() || ctx.test_host == Some(super::context::TestBuildHost::Player)
+    {
         let plugins = ctx.host_plugins.clone();
         return super::embedded_host::compile_embedded_host_runtime(
             ctx,

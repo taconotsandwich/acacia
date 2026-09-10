@@ -41,7 +41,10 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     }
 
     let release = ctx.profile == BuildProfile::Release;
-    let embedded = release || ctx.host_kind().is_no_std() || rust_scripting_product;
+    let embedded = release
+        || ctx.host_kind().is_no_std()
+        || rust_scripting_product
+        || ctx.test_host == Some(super::context::TestBuildHost::Player);
     let profile_subdir = if release { "release" } else { "debug" };
     let target_triple = ctx.rust_target().to_string();
 
@@ -135,6 +138,10 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 package_name: package_name.to_string(),
                 crate_dir: plugin_crate_dir,
                 server_feature: super::embedded_host::plugin_declares_server_feature(parsed),
+                tests_feature: parsed
+                    .get("features")
+                    .and_then(toml::Value::as_table)
+                    .is_some_and(|features| features.contains_key("acacia-tests")),
             };
             embedded_names.push(key.clone());
             eprintln!("  selected native plugin '{key}' for the embedded host cargo graph");

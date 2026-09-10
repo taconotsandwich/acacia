@@ -6,7 +6,63 @@ fn plugin() -> EmbeddedNativePlugin {
         package_name: "ticker-package".to_string(),
         crate_dir: PathBuf::from("/tmp/ticker"),
         server_feature: true,
+        tests_feature: true,
     }
+}
+
+#[test]
+fn player_test_graph_selects_only_available_services_and_declared_cases() {
+    for managed in [false, true] {
+        let mut features = vec![
+            "project-tests".into(),
+            "scripting-rs".into(),
+            "acacia-input".into(),
+        ];
+        if managed {
+            features.push("scripting".into());
+        }
+        let document = render_host_cargo_toml(
+            Path::new("/engine/crates/acacia-runtime"),
+            &[plugin()],
+            &features,
+            &BuildReleaseSection::default(),
+            BuildHostKind::Std,
+            false,
+        );
+        let document: toml::Value = toml::from_str(&document).unwrap();
+        let deps = &document["dependencies"];
+        let host = deps["acacia-test-host"]["features"].as_array().unwrap();
+        assert!(host.contains(&"player".into()));
+        assert!(host.contains(&"input".into()));
+        assert_eq!(host.contains(&"managed".into()), managed);
+        assert!(!host.contains(&"rendering".into()));
+        assert!(!host.contains(&"ui".into()));
+        assert_eq!(deps["acacia-test"]["features"][0].as_str(), Some("native"));
+        assert_eq!(
+            deps["project_plugin_0"]["features"][0].as_str(),
+            Some("acacia-tests")
+        );
+        assert_eq!(
+            deps["acacia-test-host"]["default-features"].as_bool(),
+            Some(false)
+        );
+    }
+    let shipping = render_host_cargo_toml(
+        Path::new("/engine/crates/acacia-runtime"),
+        &[plugin()],
+        &["scripting-rs".into()],
+        &BuildReleaseSection::default(),
+        BuildHostKind::Std,
+        false,
+    );
+    let shipping: toml::Value = toml::from_str(&shipping).unwrap();
+    assert!(shipping["dependencies"].get("acacia-test-host").is_none());
+    assert!(shipping["dependencies"].get("acacia-test").is_none());
+    assert!(shipping["dependencies"]["project_plugin_0"]
+        .get("features")
+        .is_none());
+    let error = explain_host_error(&[], CliError::Other("managed-only build failed".into()));
+    assert!(error.to_string().contains("managed-only build failed"));
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[cfg(test)]
 use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
@@ -66,6 +66,9 @@ mod node_capabilities;
 mod package_dependencies;
 #[path = "build/packages.rs"]
 mod packages;
+#[path = "build/player_testing.rs"]
+mod player_testing;
+pub use player_testing::{build_packaged_project_tests, TestPlayerBuild, TestPlayerBuildOptions};
 #[path = "build/progress.rs"]
 mod progress;
 #[path = "build/project_play.rs"]
@@ -200,7 +203,7 @@ pub fn cmd_build_with_options(
         )));
     }
 
-    let mut ctx = match role {
+    let ctx = match role {
         ImportRole::Client => {
             BuildContext::new_with_host(project_dir, profile, target, options.host.as_deref())?
         }
@@ -212,6 +215,10 @@ pub fn cmd_build_with_options(
         )?,
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
+    build_context(ctx, options).map(|_| ())
+}
+
+fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, CliError> {
     validate_host_build_config(&ctx, options.managed_mode.is_some())?;
     if ctx.profile == BuildProfile::Release {
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
@@ -325,7 +332,7 @@ pub fn cmd_build_with_options(
             Ok(())
         })?;
     }
-    Ok(())
+    Ok(bundle_dir)
 }
 
 #[cfg(test)]
