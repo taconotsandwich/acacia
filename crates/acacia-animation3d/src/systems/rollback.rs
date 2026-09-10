@@ -4,9 +4,15 @@ use crate::ragdoll::{RagdollControl, RagdollMapping};
 use acacia_ecs::World;
 use serde::{Deserialize, Serialize};
 
+#[path = "rollback/assets.rs"]
+mod assets;
+use assets::SnapshotAssets;
+
 /// Animation-owned state at a completed simulation boundary. Restore the rest
 /// of the world (including parents and the physics backend) to the same tick
 /// before applying this snapshot. Entity identities and bound assets must match.
+/// All reachable clips (including streamed segments) must already be loaded.
+/// Keep this checkpoint alive during replay to retain their residency pins.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnimationSnapshot {
     version: u16,
@@ -24,13 +30,15 @@ pub struct AnimationSnapshot {
     mapping_identity: Option<u128>,
     physics_pose: Option<Vec<BoneTransform>>,
     physics_ready: bool,
+    assets: SnapshotAssets,
 }
 
 impl AnimationSnapshot {
     const TYPE_NAME: &'static str = "acacia.animation.snapshot";
 
     pub fn capture(world: &World, entity: Entity) -> Result<Self, AnimationStateError> {
-        let animator = component::<Animator3D>(world, entity)?.capture_state()?;
+        let controller = component::<Animator3D>(world, entity)?;
+        let animator = controller.capture_state()?;
         let reference = component::<SkeletonRef>(world, entity)?;
         let skeleton = reference
             .skeleton
@@ -69,6 +77,12 @@ impl AnimationSnapshot {
             .unwrap_or_default();
         #[cfg(not(feature = "physics"))]
         let (physics_pose, physics_ready) = (None, false);
+        let graph = controller
+            .graph_instance
+            .graph
+            .get()
+            .ok_or(AnimationStateError::GraphNotReady)?;
+        let assets = SnapshotAssets::capture(world, &controller, &graph)?;
         let result = Self {
             version: 1,
             entity,
@@ -98,12 +112,8 @@ impl AnimationSnapshot {
                 .transpose()?,
             physics_pose,
             physics_ready,
+            assets,
         };
-        let graph = component::<Animator3D>(world, entity)?
-            .graph_instance
-            .graph
-            .get()
-            .ok_or(AnimationStateError::GraphNotReady)?;
         result
             .animator
             .validate_skeleton(&graph, skeleton.bone_count)?;
@@ -127,7 +137,7 @@ impl AnimationSnapshot {
 
     /// Validate everything before changing any component or cache. This does not
     /// evaluate the graph, emit events, or consume wall-clock time.
-    pub fn restore(&self, world: &mut World) -> Result<(), AnimationStateError> {
+    pub fn restore(&mut self, world: &mut World) -> Result<(), AnimationStateError> {
         let entity = self.entity;
         let mut animator = component::<Animator3D>(world, entity)?.clone();
         animator.restore_state(&self.animator)?;
@@ -154,6 +164,10 @@ impl AnimationSnapshot {
         self.animator
             .validate_skeleton(&graph, skeleton.bone_count)?;
         self.validate(&skeleton)?;
+        let assets = SnapshotAssets::capture(world, &animator, &graph)?;
+        if !self.assets.matches(&assets) {
+            return invalid("animation snapshot dependency revisions changed");
+        }
         if world
             .get_component::<RagdollMapping>(entity)
             .map(|value| crate::state_codec::identity(&*value))
@@ -171,6 +185,7 @@ impl AnimationSnapshot {
         let mut model = Vec::new();
         let mut matrices = Vec::new();
         compute_skinning_matrices_into(&skeleton, &self.pose, &mut model, &mut matrices);
+        self.assets = assets;
         world.insert(entity, animator);
         world.insert(
             entity,

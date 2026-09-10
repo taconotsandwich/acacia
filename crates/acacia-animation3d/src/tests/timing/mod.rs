@@ -2,6 +2,7 @@ use super::*;
 
 mod motion_replay;
 mod rollback;
+mod rollback_assets;
 
 #[cfg(feature = "runtime-render")]
 mod render;

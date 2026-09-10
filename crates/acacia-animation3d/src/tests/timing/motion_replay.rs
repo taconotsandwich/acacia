@@ -75,7 +75,7 @@ fn pending_motion_query_replays_at_the_same_tick_without_its_worker() {
         1
     );
     let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
-    let saved = AnimationSnapshot::from_bytes(&saved.to_bytes()).unwrap();
+    let mut saved = AnimationSnapshot::from_bytes(&saved.to_bytes().unwrap()).unwrap();
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     close(query_cursor(&app), 0.2);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);

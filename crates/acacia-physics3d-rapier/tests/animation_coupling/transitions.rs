@@ -407,7 +407,7 @@ fn rollback_restores_ragdoll_blend_and_animated_pose_cache() {
         .unwrap();
     tick(&mut app);
     let saved = AnimationSnapshot::capture(&app.world, controller).unwrap();
-    let saved = AnimationSnapshot::from_bytes(&saved.to_bytes()).unwrap();
+    let mut saved = AnimationSnapshot::from_bytes(&saved.to_bytes().unwrap()).unwrap();
     let body_at_capture = app
         .world
         .resource::<PhysicsWorld3D>()
