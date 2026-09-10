@@ -5,7 +5,9 @@ use acacia_material::{init_gpu_pipeline_resources, GpuPipelineConfig, GpuPipelin
 use acacia_render::RenderTargetSettings;
 use acacia_shader_aot::{build_shader_library, ShaderBackend};
 
+mod deferred;
 mod geometry;
+mod scene;
 
 pub fn portable_gpu() -> Option<GpuDevice> {
     acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_backend_factory(
@@ -128,4 +130,6 @@ impl Fixture {
 pub fn qualify(gpu: &GpuDevice) {
     let mut fixture = Fixture::new(gpu);
     geometry::growth_rebinds_draws_and_retains_encoded_resources(&mut fixture);
+    scene::forward_plus_and_transmission_use_the_scene_group(&mut fixture);
+    deferred::optional_lighting_groups_render(&fixture);
 }
