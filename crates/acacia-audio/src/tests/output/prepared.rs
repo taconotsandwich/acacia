@@ -290,6 +290,8 @@ fn buffer_position_and_markers_follow_copied_pcm_even_when_a_rendered_block_is_l
     consumer.clock.advance_rendered(8);
     let mut partial = [0.0; 3];
     consumer.render(&mut partial);
+    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().dsp_sample, 8);
     assert_eq!(monitor.position_seconds(), 11.0 / 48_000.0);
     assert_eq!(monitor.played_seconds(), 3.0 / 48_000.0);
     consumer.render(&mut [0.0; 13]);
