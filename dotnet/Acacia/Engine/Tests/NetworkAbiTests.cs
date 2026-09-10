@@ -9,6 +9,7 @@ public sealed class NetworkAbiTests
 {
     private static readonly string[] WorldBackedImports =
     [
+        "acacia_net_script_rpc_send",
         "acacia_net_entity_identity",
         "acacia_net_peer_ready",
         "acacia_net_entity_find",
