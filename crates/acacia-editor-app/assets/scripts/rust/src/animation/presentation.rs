@@ -25,8 +25,13 @@ impl Animation {
         if self.document != Some((document, generation)) {
             self.items.clear(commands);
             self.editing = Default::default();
+            #[cfg(feature = "editor-package-acacia-animation3d")]
+            self.retarget.cancel();
             self.document = Some((document, generation));
         }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        self.retarget
+            .publish(commands, document, snapshot, collections);
         let view = snapshot.animation_panel.as_ref();
         let selection = &snapshot.animation_selection;
         self.context = selection.context.clone();
@@ -37,7 +42,10 @@ impl Animation {
         let key = selection.selected.as_ref();
         for (name, value) in [
             ("animation-selected", view.is_some()),
-            ("animation-empty", view.is_none()),
+            (
+                "animation-empty",
+                view.is_none() && !retarget_open(snapshot),
+            ),
             ("animation-has-lanes", !lanes.is_empty()),
             ("animation-no-lanes", view.is_some() && lanes.is_empty()),
             ("animation-has-key", key.is_some()),
@@ -212,4 +220,16 @@ fn style(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: 
             UiLengthPercentage::px(value),
         )),
     );
+}
+
+fn retarget_open(snapshot: &EditorPanelSnapshot) -> bool {
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    {
+        snapshot.retarget_panel.is_some()
+    }
+    #[cfg(not(feature = "editor-package-acacia-animation3d"))]
+    {
+        let _ = snapshot;
+        false
+    }
 }

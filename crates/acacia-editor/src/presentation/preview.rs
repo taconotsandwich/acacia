@@ -84,6 +84,44 @@ pub fn asset_preview_context(
     snapshot: &EditorPanelSnapshot,
     structure: &AssetStructurePanel,
 ) -> (String, String, String, bool) {
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    if let Some(view) = snapshot
+        .retarget_panel
+        .as_ref()
+        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
+    {
+        if let Some(preview) = &view.preview {
+            return (
+                "Retarget motion preview".into(),
+                match &preview.pose {
+                    Ok(_) => format!(
+                        "{:.3} / {:.3} s. Source: blue. Target: orange.",
+                        preview.time, preview.duration
+                    ),
+                    Err(error) => error.clone(),
+                },
+                if cfg!(feature = "editor-package-acacia-rendering3d") {
+                    "Scrub in Animation. Drag here to orbit.".into()
+                } else {
+                    "Preview rendering requires the rendering3d editor package.".into()
+                },
+                cfg!(feature = "editor-package-acacia-rendering3d") && preview.pose.is_ok(),
+            );
+        }
+        if view.source_skeleton.is_some() && view.target_skeleton.is_some() {
+            return (
+                "Retarget rest-pose comparison".into(),
+                "Source: blue. Target: orange. Both show their imported rest pose.".into(),
+                if cfg!(feature = "editor-package-acacia-rendering3d") {
+                    "Drag to orbit. Choose a source clip in Animation to preview mapped motion."
+                        .into()
+                } else {
+                    "Preview rendering requires the rendering3d editor package.".into()
+                },
+                cfg!(feature = "editor-package-acacia-rendering3d"),
+            );
+        }
+    }
     let Some(asset) = selected_asset(snapshot) else {
         return (
             "Asset Preview".to_string(),

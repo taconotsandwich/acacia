@@ -1,5 +1,5 @@
 <html>
-<head><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="game_view.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="icons.css"></head>
+<head><link rel="ui-component" href="retarget.html"><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="game_view.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="icons.css"></head>
 <body>
   <ui-template name="declared-tool">
     <button id="declared-tool" data-action="viewport-declared-tool" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png" data-bind-visible="$item.asset"><div id="declared-tool-builtin-icon" class="asset-icon tool-builtin-icon" data-bind-class="$item.builtin-icon" data-bind-visible="$item.builtin"></div><ui-use component="bound-tooltip" text="$item.label"></ui-use></button>
@@ -384,6 +384,7 @@
           <div class="timeline-transport" data-bind-visible="timeline-selected"><label data-bind-text="timeline-playhead"></label><label class="timeline-duration" data-bind-text="timeline-duration"></label><label class="timeline-counts" data-bind-text="timeline-counts"></label></div>
         </div>
         <div id="animation-panel" class="panel" focusable="true" tab-index="-1">
+          <ui-use component="retarget-panel"></ui-use>
           <div class="panel-scope scope-header"><label data-bind-text="animation-title"></label><label data-bind-text="animation-context"></label></div>
           <div class="animation-toolbar">
             <label class="animation-status" data-bind-text="animation-status"></label>

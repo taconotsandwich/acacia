@@ -219,6 +219,13 @@ impl AssetPreview {
         let source = asset.and_then(|asset| css_source_preview(snapshot, asset));
         self.selectable = asset.is_some_and(is_ui_document_asset);
         self.skeleton = snapshot.skeleton_inspection.is_some();
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        {
+            self.skeleton |= snapshot
+                .retarget_panel
+                .as_ref()
+                .is_some_and(|view| view.asset_id.to_string() == snapshot.selected_asset_id);
+        }
         self.has_image = has_preview && source.is_none();
         let identity = asset.map(|asset| asset.id.as_str()).unwrap_or_default();
         self.control.transition(
@@ -269,7 +276,7 @@ impl AssetPreview {
         }
         for (key, value) in [
             ("preview-ui", self.selectable),
-            ("preview-skeleton", self.skeleton),
+            ("preview-skeleton", snapshot.skeleton_inspection.is_some()),
             ("preview-info", !detail.is_empty() || !message.is_empty()),
             ("preview-image", self.has_image),
             ("preview-source-visible", source.is_some()),

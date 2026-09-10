@@ -8,6 +8,8 @@ use crate::{collection_elements::CollectionElements, elements::Elements};
 
 mod editing;
 mod presentation;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+mod retarget;
 
 const GUTTER: f32 = 240.0;
 
@@ -25,6 +27,8 @@ pub struct Animation {
     context: String,
     capture: Option<Capture>,
     editing: editing::Editing,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    retarget: retarget::Retarget,
 }
 
 impl Animation {
@@ -33,6 +37,8 @@ impl Animation {
     }
 
     pub fn cancel(&mut self, session: &SessionHandle) -> bool {
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        self.retarget.cancel();
         let active = self.capture.take().is_some();
         self.editing.cancel(&session.read().snapshot) || active
     }
@@ -82,6 +88,10 @@ impl Animation {
         event: &UiActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        if let Some(result) = self.retarget.handle(event, session) {
+            return Some(result);
+        }
         if !event.authored_id().starts_with("animation-") {
             return None;
         }

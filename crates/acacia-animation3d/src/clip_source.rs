@@ -59,33 +59,13 @@ impl ClipSource {
         let clip = resolve_asset::<AnimationClip3D>(server, self.clip_id)?;
         let retarget = if let Some(id) = self.retarget_map {
             let map = resolve_asset::<RetargetMap>(server, id)?;
-            if map.source_skeleton() != clip.skeleton_id {
-                return Err(ClipSampleError::SourceMismatch {
-                    clip: clip.skeleton_id,
-                    map: map.source_skeleton(),
-                });
-            }
-            if map.target_skeleton() != target_id {
-                return Err(ClipSampleError::TargetMismatch {
-                    target: target_id,
-                    map: map.target_skeleton(),
-                });
-            }
+            validate_clip_identity(&clip, target_id, Some(&map))?;
             let source = resolve_asset::<Skeleton>(server, map.source_skeleton())?;
             Some((map, source))
         } else {
-            if clip.skeleton_id != AssetId::NIL
-                && target_id != AssetId::NIL
-                && clip.skeleton_id != target_id
-            {
-                return Err(ClipSampleError::MapRequired {
-                    source_skeleton: clip.skeleton_id,
-                    target: target_id,
-                });
-            }
             None
         };
-        Ok(LoadedClipSource { clip, retarget })
+        LoadedClipSource::from_assets(clip, target_id, retarget)
     }
 }
 
@@ -102,6 +82,21 @@ pub struct ClipSamplingScratch {
 }
 
 impl LoadedClipSource {
+    /// Bind already loaded assets, including editor drafts, through the same
+    /// skeleton-identity checks as an asset-server-resolved clip source.
+    pub fn from_assets(
+        clip: Arc<AnimationClip3D>,
+        target_id: AssetId,
+        retarget: Option<(Arc<RetargetMap>, Arc<Skeleton>)>,
+    ) -> Result<Self, ClipSampleError> {
+        validate_clip_identity(
+            &clip,
+            target_id,
+            retarget.as_ref().map(|(map, _)| map.as_ref()),
+        )?;
+        Ok(Self { clip, retarget })
+    }
+
     pub fn sample(
         &self,
         target: &Skeleton,
@@ -137,6 +132,36 @@ impl LoadedClipSource {
             None => Ok(delta),
         }
     }
+}
+
+fn validate_clip_identity(
+    clip: &AnimationClip3D,
+    target_id: AssetId,
+    map: Option<&RetargetMap>,
+) -> Result<(), ClipSampleError> {
+    if let Some(map) = map {
+        if map.source_skeleton() != clip.skeleton_id {
+            return Err(ClipSampleError::SourceMismatch {
+                clip: clip.skeleton_id,
+                map: map.source_skeleton(),
+            });
+        }
+        if map.target_skeleton() != target_id {
+            return Err(ClipSampleError::TargetMismatch {
+                target: target_id,
+                map: map.target_skeleton(),
+            });
+        }
+    } else if clip.skeleton_id != AssetId::NIL
+        && target_id != AssetId::NIL
+        && clip.skeleton_id != target_id
+    {
+        return Err(ClipSampleError::MapRequired {
+            source_skeleton: clip.skeleton_id,
+            target: target_id,
+        });
+    }
+    Ok(())
 }
 
 pub(crate) fn resolve_asset<T: Asset>(

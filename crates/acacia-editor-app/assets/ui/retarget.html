@@ -1,0 +1,48 @@
+<html><head><style>
+.retarget-panel { display: flex; flex-direction: column; flex-shrink: 0; max-height: 100%; overflow-y: auto; gap: 4px; padding: 6px; }
+.retarget-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
+.retarget-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
+.retarget-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
+.retarget-asset { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.retarget-status { flex-shrink: 0; white-space: pre-wrap; color: #9a9a9a; font-size: 11px; }
+.retarget-mapping { display: flex; flex-direction: column; flex-shrink: 0; border-bottom-width: 1px; border-color: #343434; padding: 4px 0; }
+</style></head><body>
+<ui-template name="retarget-mapping">
+  <div class="retarget-mapping" data-item-key="$key">
+    <div class="retarget-row"><label>Source</label><button id="retarget-bone-source" class="flat-button retarget-asset" data-action="retarget-bone-source" data-bind-text="$item.source" focusable="false"></button><label>Target</label><button id="retarget-bone-target" class="flat-button retarget-asset" data-action="retarget-bone-target" data-bind-text="$item.target" focusable="false"></button></div>
+    <div class="retarget-row">
+      <button id="retarget-optional" class="flat-button" data-action="retarget-optional" data-bind-text="$item.optional" focusable="false"></button>
+      <button id="retarget-translation" class="flat-button" data-action="retarget-translation" data-bind-text="$item.translation" focusable="false"></button>
+      <button id="retarget-relative-scale" class="flat-button" data-action="retarget-relative-scale" data-bind-text="$item.scale" focusable="false"></button>
+      <button id="retarget-root" class="flat-button" data-action="retarget-root" data-bind-text="$item.root" focusable="false"></button>
+      <button id="retarget-remove" class="flat-button destructive" data-action="retarget-remove" focusable="false">Remove</button>
+    </div>
+  </div>
+</ui-template>
+<ui-component name="retarget-panel">
+  <div class="retarget-panel">
+    <div class="retarget-row" data-bind-visible="retarget-closed"><input id="retarget-create-name" placeholder="Retarget map name" data-bind-value="retarget-create-name"><button id="retarget-create" class="flat-button" data-action="retarget-create" focusable="false">Create retarget map</button><button id="retarget-open" class="flat-button" data-action="retarget-open" data-bind-visible="retarget-selected" focusable="false">Open selected map</button></div>
+    <div data-bind-visible="retarget-open">
+      <label data-bind-text="retarget-name"></label>
+      <div class="retarget-row">
+        <button id="retarget-apply" class="flat-button" data-action="retarget-apply" data-bind-enabled="retarget-apply" focusable="false">Apply</button>
+        <button id="retarget-discard" class="flat-button" data-action="retarget-discard" focusable="false">Discard</button>
+        <button id="retarget-close" class="flat-button" data-action="retarget-close" focusable="false">Close</button>
+        <button id="retarget-undo" class="flat-button" data-action="retarget-undo" data-bind-enabled="retarget-undo" focusable="false">Undo draft</button>
+        <button id="retarget-redo" class="flat-button" data-action="retarget-redo" data-bind-enabled="retarget-redo" focusable="false">Redo draft</button>
+        <button id="retarget-validate" class="flat-button" data-action="retarget-validate" focusable="false">Validate</button>
+      </div>
+      <label class="retarget-status" data-bind-text="retarget-status"></label>
+      <div class="retarget-row"><label>Source skeleton</label><button id="retarget-source" class="flat-button retarget-asset" data-action="retarget-source" data-bind-text="retarget-source" focusable="false"></button></div>
+      <div class="retarget-row"><label>Target skeleton</label><button id="retarget-target" class="flat-button retarget-asset" data-action="retarget-target" data-bind-text="retarget-target" focusable="false"></button></div>
+      <label class="retarget-status">Click a skeleton, bone, or source clip to cycle through imported choices.</label>
+      <div class="retarget-row"><label>Translation scale</label><input id="retarget-scale" data-bind-value="retarget-scale"><button id="retarget-unmapped" class="flat-button" data-action="retarget-unmapped" data-bind-text="retarget-unmapped" focusable="false"></button></div>
+      <div class="retarget-row"><label>Rest alignment XYZ (degrees)</label><input id="retarget-alignment-x" data-bind-value="retarget-alignment-x"><input id="retarget-alignment-y" data-bind-value="retarget-alignment-y"><input id="retarget-alignment-z" data-bind-value="retarget-alignment-z"></div>
+      <div class="retarget-row"><button id="retarget-match" class="flat-button" data-action="retarget-match" focusable="false">Match exact paths</button><button id="retarget-add" class="flat-button" data-action="retarget-add" focusable="false">Add mapping</button></div>
+      <div id="retarget-mappings" data-items="retarget-mappings" data-item-template="retarget-mapping"></div>
+      <div class="retarget-row"><button id="retarget-clip" class="flat-button retarget-asset" data-action="retarget-clip" data-bind-text="retarget-clip" focusable="false"></button><label>Time (seconds)</label><input id="retarget-time" data-bind-value="retarget-time"></div>
+      <label class="retarget-status" data-bind-text="retarget-preview-status"></label>
+    </div>
+  </div>
+</ui-component>
+</body></html>

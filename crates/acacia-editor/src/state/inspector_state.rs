@@ -187,6 +187,8 @@ impl EditorState {
             // Same for the selected animation clip source.
             animation_panel: None,
             animation_selection: crate::presentation::animation::AnimationSelection::default(),
+            #[cfg(feature = "editor-package-acacia-animation3d")]
+            retarget_panel: None,
             skeleton_inspection: None,
             inspector_skeleton_inspection: None,
             can_redo: self.history.can_redo(),

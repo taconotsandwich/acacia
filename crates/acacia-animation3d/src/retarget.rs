@@ -50,7 +50,7 @@ pub enum RetargetTranslation {
     ScaledDelta,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RetargetBoneMapping {
     pub source: BonePath,
@@ -60,7 +60,7 @@ pub struct RetargetBoneMapping {
     pub relative_scale: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RetargetRootMotion {
     pub source: BonePath,
@@ -68,7 +68,7 @@ pub struct RetargetRootMotion {
 }
 
 /// Source data compiled against the referenced skeleton assets.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RetargetMapDescriptor {
     pub source_skeleton: AssetId,

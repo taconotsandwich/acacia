@@ -35,6 +35,43 @@ impl ViewportRenderer {
         selected: Option<usize>,
         frame: bool,
     ) {
+        self.show_pose_markers(
+            pose_markers(pose, mode, selected),
+            pose.bounds_min,
+            pose.bounds_max,
+            frame,
+        );
+    }
+
+    pub fn show_retarget_pose(
+        &mut self,
+        pose: &acacia_editor::retarget_authoring::RetargetPosePreview,
+        frame: bool,
+    ) {
+        let thickness = ((Vec3::from_array(pose.bounds_max) - Vec3::from_array(pose.bounds_min))
+            .length()
+            * 0.006)
+            .max(0.001);
+        let mut markers = Vec::new();
+        for (pose, color) in [(&pose.source, 0), (&pose.target, 1)] {
+            let bones: Vec<_> = pose
+                .parents
+                .iter()
+                .copied()
+                .zip(pose.model_matrices.iter().map(Mat4::from_cols_array))
+                .collect();
+            append_pose_markers(&mut markers, &bones, color, None, thickness);
+        }
+        self.show_pose_markers(markers, pose.bounds_min, pose.bounds_max, frame);
+    }
+
+    fn show_pose_markers(
+        &mut self,
+        markers: Vec<Marker>,
+        bounds_min: [f32; 3],
+        bounds_max: [f32; 3],
+        frame: bool,
+    ) {
         let mesh = Handle::<Mesh>::new(AssetId::new());
         mesh.set_loading();
         mesh.set_loaded(cube_mesh());
@@ -54,7 +91,7 @@ impl ViewportRenderer {
                 );
             }
         }
-        for marker in pose_markers(pose, mode, selected) {
+        for marker in markers {
             let entity = self.app.world.spawn();
             self.app.world.add_component(
                 entity,
@@ -77,8 +114,8 @@ impl ViewportRenderer {
         self.set_selection(None);
         self.set_view_mode(ViewportViewMode::D3);
         if frame {
-            let min = Vec3::from_array(pose.bounds_min);
-            let max = Vec3::from_array(pose.bounds_max);
+            let min = Vec3::from_array(bounds_min);
+            let max = Vec3::from_array(bounds_max);
             self.editor_camera
                 .frame((min + max) * 0.5, ((max - min).length() * 0.6).max(0.1));
         }
@@ -97,47 +134,61 @@ fn pose_markers(
         if bind && mode == SkeletonPreviewMode::Rest || !bind && mode == SkeletonPreviewMode::Bind {
             continue;
         }
-        for bone in &pose.bones {
-            let matrix = Mat4::from_cols_array(if bind {
-                &bone.bind_model
-            } else {
-                &bone.rest_model
-            });
-            let position = matrix.w_axis.truncate();
-            let highlighted = selected == Some(bone.index);
-            let color = if highlighted { 2 } else { color };
-            markers.push(Marker {
-                transform: GlobalTransform3D {
-                    position,
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::splat(thickness * if highlighted { 3.0 } else { 2.0 }),
-                },
-                color,
-            });
-            if let Some(parent) = bone.parent.and_then(|index| pose.bones.get(index)) {
-                let matrix = Mat4::from_cols_array(if bind {
-                    &parent.bind_model
-                } else {
-                    &parent.rest_model
-                });
-                if let Some(marker) = link(matrix.w_axis.truncate(), position, thickness, color) {
+        let bones: Vec<_> = pose
+            .bones
+            .iter()
+            .map(|bone| {
+                (
+                    bone.parent,
+                    Mat4::from_cols_array(if bind {
+                        &bone.bind_model
+                    } else {
+                        &bone.rest_model
+                    }),
+                )
+            })
+            .collect();
+        append_pose_markers(&mut markers, &bones, color, selected, thickness);
+    }
+    markers
+}
+
+fn append_pose_markers(
+    markers: &mut Vec<Marker>,
+    bones: &[(Option<usize>, Mat4)],
+    color: usize,
+    selected: Option<usize>,
+    thickness: f32,
+) {
+    for (index, (parent, matrix)) in bones.iter().enumerate() {
+        let position = matrix.w_axis.truncate();
+        let highlighted = selected == Some(index);
+        let color = if highlighted { 2 } else { color };
+        markers.push(Marker {
+            transform: GlobalTransform3D {
+                position,
+                rotation: Quat::IDENTITY,
+                scale: Vec3::splat(thickness * if highlighted { 3.0 } else { 2.0 }),
+            },
+            color,
+        });
+        if let Some((_, matrix)) = parent.and_then(|index| bones.get(index))
+            && let Some(marker) = link(matrix.w_axis.truncate(), position, thickness, color)
+        {
+            markers.push(marker);
+        }
+        if highlighted {
+            for (index, axis) in [matrix.x_axis, matrix.y_axis, matrix.z_axis]
+                .into_iter()
+                .enumerate()
+            {
+                let end = position + axis.truncate().normalize_or_zero() * thickness * 12.0;
+                if let Some(marker) = link(position, end, thickness, 3 + index) {
                     markers.push(marker);
-                }
-            }
-            if highlighted {
-                for (index, axis) in [matrix.x_axis, matrix.y_axis, matrix.z_axis]
-                    .into_iter()
-                    .enumerate()
-                {
-                    let end = position + axis.truncate().normalize_or_zero() * thickness * 12.0;
-                    if let Some(marker) = link(position, end, thickness, 3 + index) {
-                        markers.push(marker);
-                    }
                 }
             }
         }
     }
-    markers
 }
 
 fn link(start: Vec3, end: Vec3, thickness: f32, color: usize) -> Option<Marker> {

@@ -4,6 +4,8 @@ pub mod asset_inspector;
 pub mod asset_structure;
 pub mod assets;
 pub mod build;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub mod retarget;
 mod views;
 pub use views::AssetBrowserView;
 pub mod hierarchy;

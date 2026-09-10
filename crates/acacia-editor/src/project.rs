@@ -56,7 +56,15 @@ mod asset_bytes;
 #[path = "project/skeleton.rs"]
 mod skeleton;
 #[cfg(feature = "editor-package-acacia-animation3d")]
-pub(crate) use skeleton::{selected_skeleton_view, skeleton_view_for_asset};
+pub(crate) use skeleton::{inspect_skeleton, selected_skeleton_view, skeleton_view_for_asset};
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "project/retarget.rs"]
+mod retarget;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub(crate) use retarget::{
+    commit_retarget_map_edit, create_retarget_map, open_retarget_map_source, read_retarget_preview,
+    read_retarget_skeletons,
+};
 #[path = "project/asset_create.rs"]
 mod asset_create;
 #[path = "project/asset_document.rs"]

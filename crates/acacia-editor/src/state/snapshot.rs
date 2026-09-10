@@ -115,6 +115,8 @@ pub struct EditorPanelSnapshot {
     /// `AnimationClip3D` `.acaciadata`.
     pub animation_panel: Option<AnimationPanelView>,
     pub animation_selection: crate::presentation::animation::AnimationSelection,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    pub retarget_panel: Option<crate::retarget_authoring::RetargetEditorSnapshot>,
     /// Read-only imported skeleton data, including an explicit failure when its
     /// active-target object cannot be read or validated.
     pub skeleton_inspection: Option<super::SkeletonInspectionView>,

@@ -24,6 +24,8 @@ pub mod project;
 pub mod project_capabilities;
 pub mod protocol;
 pub mod recent;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub mod retarget_authoring;
 pub mod session;
 pub mod settings_fields;
 pub mod state;
