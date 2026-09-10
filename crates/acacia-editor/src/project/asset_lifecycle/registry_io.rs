@@ -102,6 +102,7 @@ pub(crate) fn project_import_service_for_project_target(
             role,
             target,
             RegistryValidationMode::TolerateUnbound,
+            acacia_import::ImportPreparationControl::default(),
         )
     }
     #[cfg(any(test, feature = "import-worker-fixtures"))]

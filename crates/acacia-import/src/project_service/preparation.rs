@@ -1,0 +1,49 @@
+use super::*;
+
+#[derive(Clone, Debug, Default)]
+pub struct ImportPreparationControl {
+    pub deadline: Option<std::time::Instant>,
+    pub canceled: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl ImportPreparationControl {
+    pub(crate) fn check(&self) -> Result<(), acacia_process_supervisor::ProcessRunError> {
+        acacia_process_supervisor::check_cancellation(
+            "prepare project importers",
+            self.deadline,
+            &|| self.canceled.load(std::sync::atomic::Ordering::Acquire),
+        )
+    }
+}
+
+impl ProjectImportService {
+    pub fn open(
+        project_root: impl AsRef<Path>,
+        role: HostPluginRole,
+        target: &ImportTarget,
+    ) -> Result<Self, ImportFailure> {
+        Self::open_with_registry_validation_mode(
+            project_root,
+            role,
+            target,
+            RegistryValidationMode::Strict,
+            ImportPreparationControl::default(),
+        )
+    }
+
+    pub fn open_with_registry_validation_mode(
+        project_root: impl AsRef<Path>,
+        role: HostPluginRole,
+        target: &ImportTarget,
+        registry_validation_mode: RegistryValidationMode,
+        control: ImportPreparationControl,
+    ) -> Result<Self, ImportFailure> {
+        Self::build(
+            project_root.as_ref(),
+            role,
+            target.clone(),
+            ImporterRegistryFactory::Project(control),
+            registry_validation_mode,
+        )
+    }
+}

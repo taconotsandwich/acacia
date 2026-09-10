@@ -29,6 +29,9 @@ use factory::{canonical_project_root, ImporterRegistryFactory};
 mod transaction;
 pub use transaction::ProjectImportTransaction;
 
+mod preparation;
+pub use preparation::ImportPreparationControl;
+
 #[derive(Clone)]
 pub struct ProjectImportService {
     inner: Arc<ProjectImportServiceInner>,
@@ -63,34 +66,6 @@ enum CatalogState {
 }
 
 impl ProjectImportService {
-    pub fn open(
-        project_root: impl AsRef<Path>,
-        role: HostPluginRole,
-        target: &ImportTarget,
-    ) -> Result<Self, ImportFailure> {
-        Self::open_with_registry_validation_mode(
-            project_root,
-            role,
-            target,
-            RegistryValidationMode::Strict,
-        )
-    }
-
-    pub fn open_with_registry_validation_mode(
-        project_root: impl AsRef<Path>,
-        role: HostPluginRole,
-        target: &ImportTarget,
-        registry_validation_mode: RegistryValidationMode,
-    ) -> Result<Self, ImportFailure> {
-        Self::build(
-            project_root.as_ref(),
-            role,
-            target.clone(),
-            ImporterRegistryFactory::Project,
-            registry_validation_mode,
-        )
-    }
-
     #[cfg(feature = "import-worker-fixtures")]
     pub fn open_with_worker(
         project_root: impl AsRef<Path>,

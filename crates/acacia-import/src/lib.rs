@@ -126,7 +126,8 @@ pub use pipeline::{
 pub use plugin::AssetWatcherPlugin;
 pub use project_catalog::HostPluginRole;
 pub use project_service::{
-    ProjectGenerationActivation, ProjectImportService, ProjectImportTransaction,
+    ImportPreparationControl, ProjectGenerationActivation, ProjectImportService,
+    ProjectImportTransaction,
 };
 pub use systems::poll_watcher_system;
 #[cfg(feature = "acacia-tilemap")]

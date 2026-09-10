@@ -11,6 +11,7 @@ use acacia_project::{
 };
 
 use crate::pipeline::failure::project_failure;
+use crate::project_service::ImportPreparationControl;
 use crate::registry::ImporterRegistry;
 #[cfg(feature = "import-worker-fixtures")]
 use crate::worker::validate_worker_executable;
@@ -57,11 +58,12 @@ pub(crate) fn project_importer_registry(
     project_dir: &Path,
     role: HostPluginRole,
     target: &ImportTarget,
+    control: &ImportPreparationControl,
 ) -> Result<ImporterRegistry, ImportFailure> {
     project_importer_registry_result(
         project_dir,
         target,
-        build_project_importer_registry(project_dir, role, target),
+        build_project_importer_registry(project_dir, role, target, control),
     )
 }
 
@@ -85,6 +87,18 @@ fn project_importer_registry_result(
     result: Result<ImporterRegistry, ProjectImporterCatalogError>,
 ) -> Result<ImporterRegistry, ImportFailure> {
     result.map_err(|error| {
+        if let ProjectImporterCatalogError::NativePlugin(NativePluginError::Process(process)) =
+            error
+        {
+            return project_failure(
+                project_dir,
+                target,
+                ImportFailurePhase::Preparation,
+                ImportFailureKind::ImporterUnavailable,
+                &process,
+            )
+            .with_process(process);
+        }
         project_failure(
             project_dir,
             target,
@@ -99,8 +113,9 @@ fn build_project_importer_registry(
     project_dir: &Path,
     role: HostPluginRole,
     target: &ImportTarget,
+    control: &ImportPreparationControl,
 ) -> Result<ImporterRegistry, ProjectImporterCatalogError> {
-    let initialization = project_worker_initialization(project_dir, role, target)?;
+    let initialization = project_worker_initialization(project_dir, role, target, control)?;
     let executable = resolve_worker_executable()
         .map_err(|error| ProjectImporterCatalogError::ResolveWorker(error.to_string()))?;
     ImporterRegistry::start_worker(&executable, &initialization).map_err(Into::into)
@@ -113,7 +128,12 @@ fn build_project_importer_registry_with_worker(
     target: &ImportTarget,
     executable: &Path,
 ) -> Result<ImporterRegistry, ProjectImporterCatalogError> {
-    let initialization = project_worker_initialization(project_dir, role, target)?;
+    let initialization = project_worker_initialization(
+        project_dir,
+        role,
+        target,
+        &ImportPreparationControl::default(),
+    )?;
     let executable = validate_worker_executable(executable.to_path_buf())
         .map_err(|error| ProjectImporterCatalogError::ResolveWorker(error.to_string()))?;
     ImporterRegistry::start_worker(&executable, &initialization).map_err(Into::into)
@@ -123,11 +143,16 @@ fn project_worker_initialization(
     project_dir: &Path,
     role: HostPluginRole,
     target: &ImportTarget,
+    control: &ImportPreparationControl,
 ) -> Result<WorkerInitialization, ProjectImporterCatalogError> {
+    control.check().map_err(NativePluginError::from)?;
     validate_host_role(role, target)?;
     let manifest = ProjectManifest::load(project_dir)?;
     let engine_packages = manifest.resolve_engine_packages()?.enabled().to_vec();
-    let host_artifacts = prepare_host_importer_artifacts(project_dir, &manifest, role)?;
+    let host_artifacts =
+        prepare_host_importer_artifacts(project_dir, &manifest, role, control.deadline, &|| {
+            control.canceled.load(std::sync::atomic::Ordering::Acquire)
+        })?;
     let artifact_role = match role {
         HostPluginRole::Client => NativeImporterHostRole::Client,
         HostPluginRole::Server => NativeImporterHostRole::Server,

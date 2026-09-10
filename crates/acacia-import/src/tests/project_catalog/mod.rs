@@ -20,7 +20,12 @@ enabled = []
     .expect("write project manifest");
     let target = ImportTarget::default();
 
-    let failure = match project_importer_registry(project.path(), HostPluginRole::Client, &target) {
+    let failure = match project_importer_registry(
+        project.path(),
+        HostPluginRole::Client,
+        &target,
+        &ImportPreparationControl::default(),
+    ) {
         Ok(_) => panic!("invalid engine identity must reject registry preparation"),
         Err(failure) => failure,
     };
@@ -42,7 +47,12 @@ fn project_registry_rejects_native_host_role_target_mismatch() {
     let project = tempfile::tempdir().expect("project tempdir");
     let target = ImportTarget::standard("linux", ImportRole::Server).unwrap();
 
-    let failure = match project_importer_registry(project.path(), HostPluginRole::Client, &target) {
+    let failure = match project_importer_registry(
+        project.path(),
+        HostPluginRole::Client,
+        &target,
+        &ImportPreparationControl::default(),
+    ) {
         Ok(_) => panic!("client native artifacts must not serve a server target"),
         Err(failure) => failure,
     };
@@ -52,4 +62,43 @@ fn project_registry_rejects_native_host_role_target_mismatch() {
     assert_eq!(failure.target(), &target);
     assert!(failure.message().contains("host role `client`"));
     assert!(failure.message().contains("target role `server`"));
+}
+
+#[test]
+fn project_preparation_retains_cancellation_before_loading_the_manifest() {
+    use std::{
+        sync::{atomic::AtomicBool, Arc},
+        time::Instant,
+    };
+    let project = tempfile::tempdir().unwrap();
+    for (canceled, deadline, expected) in [
+        (
+            true,
+            None,
+            acacia_process_supervisor::ProcessRunErrorKind::Canceled,
+        ),
+        (
+            false,
+            Some(Instant::now()),
+            acacia_process_supervisor::ProcessRunErrorKind::Deadline,
+        ),
+    ] {
+        let control = ImportPreparationControl {
+            deadline,
+            canceled: Arc::new(AtomicBool::new(canceled)),
+        };
+        let failure = crate::ProjectImportService::open_with_registry_validation_mode(
+            project.path(),
+            HostPluginRole::Client,
+            &ImportTarget::default(),
+            crate::RegistryValidationMode::Strict,
+            control,
+        )
+        .unwrap_err();
+        assert_eq!(failure.phase(), ImportFailurePhase::Preparation);
+        let process = failure.into_process().unwrap();
+        assert_eq!(process.kind, expected);
+        assert!(process.cleanup_complete);
+        assert!(!project.path().join(".acacia").exists());
+    }
 }
