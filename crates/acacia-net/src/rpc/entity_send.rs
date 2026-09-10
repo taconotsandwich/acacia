@@ -1,4 +1,8 @@
 use std::collections::{HashSet, VecDeque};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 
 use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
@@ -14,7 +18,8 @@ use super::RpcTarget;
 use super::{admission::SendState, budget::RpcSendPermit};
 
 struct PendingCall {
-    _permit: RpcSendPermit,
+    _permit: Arc<RpcSendPermit>,
+    prediction_cancelled: Option<Arc<AtomicBool>>,
     entity: Entity,
     network_entity: NetworkEntityId,
     target: Option<RpcTarget>,
@@ -79,11 +84,8 @@ pub(crate) fn queue_reserved_rpc(
         .get_resource::<ScriptRpcInbox>()
         .and_then(|inbox| inbox.method(method))
         .ok_or(ScriptRpcError::UnknownMethod)?;
-    let recipients = SendState::from_world(world, &bridge, entity).recipients(
-        entity,
-        method_info.direction,
-        target,
-    )?;
+    let recipients =
+        SendState::from_world(world, &bridge, entity).recipients(entity, method_info, target)?;
     if recipients.is_empty() {
         return Ok(());
     }
@@ -111,10 +113,28 @@ pub(crate) fn queue_reserved_rpc(
     .map_err(|_| ScriptRpcError::Capacity)?;
     let bytes =
         encode_ecs_ir_message(&EcsIrMessage::Rpc(call)).map_err(|_| ScriptRpcError::Capacity)?;
+    let permit = Arc::new(permit);
+    let prediction_cancelled = if method_info.predict {
+        Some(super::prediction::queue(
+            world,
+            super::prediction::PredictionRequest {
+                entity,
+                method: method_info,
+                sequence,
+                input_tick,
+                payload: payload.to_vec(),
+                upstream: recipients[0],
+                permit: permit.clone(),
+            },
+        )?)
+    } else {
+        None
+    };
     let outbox = world.get_resource_mut::<ScriptRpcOutbox>().unwrap();
     outbox.synchronize(status.generation);
     outbox.calls.push_back(PendingCall {
         _permit: permit,
+        prediction_cancelled,
         entity,
         network_entity: identity.network_id,
         target,
@@ -138,6 +158,13 @@ pub(crate) fn flush_script_rpcs(world: &mut World) {
     let mut blocked = HashSet::new();
     for _ in 0..outbox.calls.len() {
         let mut pending = outbox.calls.pop_front().unwrap();
+        if pending
+            .prediction_cancelled
+            .as_ref()
+            .is_some_and(|cancelled| cancelled.load(Ordering::Acquire))
+        {
+            continue;
+        }
         if network_identity(world, pending.entity)
             .is_none_or(|identity| identity.network_id != pending.network_entity)
         {

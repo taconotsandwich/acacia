@@ -86,10 +86,19 @@ impl<'a> SendState<'a> {
     pub(crate) fn recipients(
         &self,
         entity: Entity,
-        direction: ScriptRpcDirection,
+        method: super::ScriptRpcMethod,
         target: Option<RpcTarget>,
     ) -> Result<Vec<ConnectionId>, ScriptRpcError> {
-        validate_direction(self.bridge.status().role, direction, target)?;
+        let session = self.bridge.status();
+        validate_direction(session.role, method.direction, target)?;
+        if method.predict
+            && (session.local_client_id.is_none()
+                || self
+                    .identity
+                    .is_none_or(|identity| identity.owner != session.local_client_id))
+        {
+            return Err(ScriptRpcError::NotOwner);
+        }
         let identity = self.identity.ok_or(ScriptRpcError::UnknownEntity)?;
         let peers = self.bridge.peers();
         let single = match target {
@@ -138,7 +147,7 @@ pub(crate) fn preflight(
         .get_resource::<ScriptRpcInbox>()
         .and_then(|inbox| inbox.method(method))
         .ok_or(ScriptRpcError::UnknownMethod)?;
-    SendState::from_world(world, &bridge, entity).recipients(entity, method.direction, target)?;
+    SendState::from_world(world, &bridge, entity).recipients(entity, method, target)?;
     Ok(bridge.status().generation)
 }
 

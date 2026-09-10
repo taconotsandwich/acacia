@@ -15,21 +15,33 @@ use std::time::Duration;
 #[allow(non_snake_case)]
 #[derive(Clone, Default)]
 struct ActorMirror {
-    #[replicated]
+    #[replicated(predict)]
     Health: i32,
 }
 
 #[acacia_net::network_methods]
 impl ActorMirror {
     #[server_rpc(name = "ApplyInput", predict)]
-    fn apply_input(&mut self, _ctx: &mut ScriptCtx<'_>, health: i32) {
-        self.Health = health;
+    fn apply_input(
+        &mut self,
+        _ctx: &mut ScriptCtx<'_>,
+        context: acacia_net::rpc::ScriptRpcContext,
+        health: i32,
+    ) {
+        self.Health = if context.phase == acacia_net::rpc::ScriptRpcPhase::Authority {
+            health.min(60)
+        } else {
+            health
+        };
     }
 }
 
 fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
     let mut client = App::new();
     let mut registry = NativeScriptRegistry::new();
+    let mut resources = acacia_script_rs::access::ResourceAccessRegistry::new();
+    resources.register::<acacia_net::rpc::ScriptRpcContext>();
+    registry.set_resource_access(resources);
     registry.register_linked(None).unwrap();
     acacia_script_rs::register_script_components(&mut client.world, &mut registry).unwrap();
     let registry = Arc::new(registry);
@@ -56,6 +68,9 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     let (mut client, registry) = rust_client();
     let mut server = App::new();
     server.world = std::mem::take(source);
+    server.add_exclusive_system(acacia_ecs::Phase::Update, |world| {
+        script_update(world, 0.016)
+    });
     server.add_plugin(EcsIrReplicationPlugin);
     server
         .world
@@ -153,8 +168,129 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
             .stop_and_wait(Duration::from_secs(1))
             .unwrap();
     }
+    for _ in 0..4 {
+        server.update();
+        client.update();
+    }
+    {
+        let _binding = enter_world_ptr(&mut server.world).unwrap();
+        server.world.despawn(entity);
+    }
+    verify_compiled_client_prediction(&mut client, &mut server, &registry, probe);
     *source = server.world;
     let _binding = enter_world_ptr(source as *mut World).unwrap();
-    source.despawn(entity);
     assert_eq!(source.alive_count(), 0);
+}
+
+fn verify_compiled_client_prediction(
+    server: &mut App,
+    client: &mut App,
+    registry: &NativeScriptRegistry,
+    probe: &Probe,
+) {
+    server
+        .world
+        .insert_resource(acacia_scripting_core::time::TimeResource {
+            fixed_frame_count: 400,
+            ..Default::default()
+        });
+    let address = ([127, 0, 0, 1], 7302).into();
+    server
+        .world
+        .resource::<NetworkSession>()
+        .start_server(address)
+        .unwrap();
+    server.update();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .start_client(address)
+        .unwrap();
+    for _ in 0..24 {
+        server.update();
+        client.update();
+    }
+    let peer = server.world.resource::<NetworkSession>().connections()[0];
+    let upstream = client.world.resource::<NetworkSession>().connections()[0];
+    let method = ActorMirror::RPC_METHODS[0];
+    let entry = registry.get(ScriptTypeId(method.script_type)).unwrap();
+    let entity = server.world.spawn();
+    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    pending.scripts.insert(
+        entry.name().as_str().to_owned(),
+        acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+    );
+    server.world.add_component(entity, pending);
+    let report = acacia_script_rs::attach_pending_native_scripts(&mut server.world, registry);
+    assert_eq!(report.attached, 1);
+    assert!(report.failures.is_empty());
+    acacia_net::replication::set_network_owner(&mut server.world, entity, Some(peer)).unwrap();
+    for _ in 0..24 {
+        server.update();
+        client.update();
+    }
+    let id = server
+        .world
+        .resource::<NetworkEntityRegistry>()
+        .id_for(entity)
+        .unwrap();
+    let replica = client
+        .world
+        .resource::<NetworkEntityMappings>()
+        .resolve_inbound(upstream, id)
+        .unwrap()
+        .unwrap();
+    let handle = attach(&mut client.world, replica, probe);
+    let managed_type = managed_script_type_id(ACTOR).0;
+    for (tick, predicted, authoritative) in [(u32::MAX, 100, 60), (0, 52, 52)] {
+        {
+            let mut scope = acacia_scripting_core::script_commands::DeferredWorldScope::enter(
+                &mut client.world,
+            );
+            {
+                let _binding = enter_world_ptr(scope.world()).unwrap();
+                assert_eq!((probe.send_input)(handle, predicted, tick), 0);
+            }
+            scope.commit();
+            acacia_scripting_core::script_commands::flush_core_commands(&mut client.world);
+        }
+        client.update();
+        {
+            let _binding = enter_world_ptr(&mut client.world).unwrap();
+            assert_eq!((probe.verify_input)(handle, predicted, 1), 0);
+        }
+        for _ in 0..24 {
+            server.update();
+            client.update();
+        }
+        let component = entry.component_type_id().unwrap();
+        let actor = acacia_script_rs::read_component::<ActorMirror>(
+            WorldAccess::from_shared(&server.world),
+            entity,
+            component,
+        )
+        .unwrap();
+        assert_eq!(actor.Health, authoritative);
+        let ack = acacia_net::replication::network_input_ack(&client.world, replica, managed_type)
+            .expect("C# client must receive the Rust authority input receipt");
+        assert_eq!(ack.sequence.0, tick);
+        assert_eq!(ack.server_tick, 400);
+        {
+            let _binding = enter_world_ptr(&mut client.world).unwrap();
+            assert_eq!((probe.verify_input)(handle, authoritative, 1), 0);
+        }
+    }
+    for app in [&*client, &*server] {
+        app.world
+            .resource::<NetworkSession>()
+            .stop_and_wait(Duration::from_secs(1))
+            .unwrap();
+    }
+    for _ in 0..4 {
+        server.update();
+        client.update();
+    }
+    assert!(!client.world.is_alive(replica));
+    assert_eq!(client.world.alive_count(), 0);
+    server.world.despawn(entity);
 }

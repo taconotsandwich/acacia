@@ -227,7 +227,7 @@ impl ReplicationBridgeSession {
         Ok(generation)
     }
 
-    pub(crate) fn bind_local_client(
+    pub fn bind_local_client(
         &self,
         client: Option<ConnectionId>,
     ) -> Result<(), ReplicationBridgeError> {

@@ -204,12 +204,20 @@ pub(crate) fn validate_client(
     catalog: &super::ScriptReplicationCatalog,
     batch: &EcsIrSnapshotBatch,
 ) -> Result<(), super::EcsIrClientApplyError> {
-    if batch.input_acks().is_empty() {
-        return Ok(());
-    }
     let mut field_counts = BTreeMap::new();
     for bytes in batch.scripts() {
         let snapshot = super::script::decode_script_snapshot(bytes)?;
+        if catalog
+            .record(snapshot.script_type_id())
+            .is_some_and(|record| {
+                record.fields().iter().any(|field| field.predict())
+                    && record.fields().len() != snapshot.fields().len()
+            })
+        {
+            return Err(super::EcsIrClientApplyError::CommitInvariant(
+                "predicted scripts require complete authoritative state",
+            ));
+        }
         field_counts.insert(
             (snapshot.entity(), snapshot.script_type_id()),
             snapshot.fields().len(),

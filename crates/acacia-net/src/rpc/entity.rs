@@ -20,6 +20,7 @@ pub use acacia_scripting_core::script_rpc::{ScriptRpcDirection, ScriptRpcMethod}
 /// caller's simulation claim; `received_frame` comes from the host clock.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ScriptRpcContext {
+    pub phase: ScriptRpcPhase,
     pub sender: ConnectionId,
     pub entity: Entity,
     pub network_entity: NetworkEntityId,
@@ -29,6 +30,15 @@ pub struct ScriptRpcContext {
 }
 
 impl Resource for ScriptRpcContext {}
+
+/// Execution origin supplied by the engine, never by a network sender.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum ScriptRpcPhase {
+    Authority = 0,
+    Prediction = 1,
+    Replay = 2,
+}
 
 pub struct ScriptRpcInvocation {
     pub(crate) attachment_identity: Option<u64>,
@@ -260,6 +270,7 @@ impl ScriptRpcInbox {
         self.pending.push_back(ScriptRpcInvocation {
             attachment_identity: receipt.attachment_identity,
             context: ScriptRpcContext {
+                phase: ScriptRpcPhase::Authority,
                 sender: receipt.sender,
                 entity: receipt.entity,
                 network_entity: call.entity(),

@@ -1,12 +1,10 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 #[cfg(feature = "native-script-replication")]
-use acacia_script_rs::replication::{
-    capture_script_fields, prepare_script_fields, NativeScriptFieldSnapshot,
-};
+use acacia_script_rs::replication::{capture_script_fields, prepare_script_fields};
 use acacia_scripting_core::DynamicScriptFields;
 #[cfg(feature = "native-script-replication")]
-use acacia_scripting_core::ScriptTypeId;
+use acacia_scripting_core::{ScriptFieldSnapshot, ScriptTypeId};
 
 #[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;
@@ -19,7 +17,7 @@ pub(super) fn capture(
     world: &World,
     entity: Entity,
     script: &ScriptMetadata,
-) -> Result<NativeScriptFieldSnapshot, EcsIrClientApplyError> {
+) -> Result<ScriptFieldSnapshot, EcsIrClientApplyError> {
     let native = world
         .get_resource::<NativeScriptReplication>()
         .ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
@@ -61,7 +59,7 @@ pub(super) fn prepare(
             entity,
             entry,
             &script.field_map,
-            &NativeScriptFieldSnapshot {
+            &ScriptFieldSnapshot {
                 fixed,
                 dynamic: fields,
             },

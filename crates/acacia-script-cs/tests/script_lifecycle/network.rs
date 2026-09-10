@@ -19,6 +19,8 @@ const ACTOR: &str = "ScriptTestAssembly.NetworkActor";
 
 struct Probe {
     create: extern "C" fn() -> u64,
+    send_input: extern "C" fn(u64, i32, u32) -> i32,
+    verify_input: extern "C" fn(u64, i32, u32) -> i32,
     set: extern "C" fn(u64, i32) -> i32,
     verify: extern "C" fn(u64, i32, i32) -> i32,
     clock: extern "C" fn(u64, f64) -> i32,
@@ -31,6 +33,16 @@ impl Probe {
         let name = "ScriptTestAssembly.NetworkActorProbe, ScriptTestAssembly";
         unsafe {
             Self {
+                send_input: std::mem::transmute(
+                    runtime
+                        .get_function_pointer(assembly, name, "SendInput")
+                        .unwrap(),
+                ),
+                verify_input: std::mem::transmute(
+                    runtime
+                        .get_function_pointer(assembly, name, "VerifyInput")
+                        .unwrap(),
+                ),
                 register: std::mem::transmute(
                     runtime
                         .get_function_pointer(assembly, name, "RegisterNetworkActor")

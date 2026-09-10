@@ -174,6 +174,7 @@ impl EcsIrClientReplication {
                     progress.publish(world, generation, peer, batch);
                     world.insert_resource(progress);
                 }
+                crate::rpc::prediction::applied_snapshot(world, peer, batch);
                 Ok(EcsIrAck::new(sequence))
             })?;
             staged.publish();

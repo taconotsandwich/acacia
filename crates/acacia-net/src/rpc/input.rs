@@ -39,7 +39,10 @@ impl ScriptRpcExecution {
     /// InputTick must advance once per simulated input for this script attachment.
     #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
     pub(crate) fn acknowledge(self) -> Result<(), ScriptRpcError> {
-        if self.method.direction != ScriptRpcDirection::Server || !self.method.require_owner {
+        if self.context.phase != super::ScriptRpcPhase::Authority
+            || self.method.direction != ScriptRpcDirection::Server
+            || !self.method.require_owner
+        {
             return Err(ScriptRpcError::NotOwner);
         }
         if self.attachment.is_none() {
@@ -57,7 +60,10 @@ impl ScriptRpcExecution {
     }
 
     pub(crate) fn validate(self, world: &World) -> Result<(), ScriptRpcError> {
-        if self.method.direction != ScriptRpcDirection::Server || !self.method.require_owner {
+        if self.context.phase != super::ScriptRpcPhase::Authority
+            || self.method.direction != ScriptRpcDirection::Server
+            || !self.method.require_owner
+        {
             return Err(ScriptRpcError::NotOwner);
         }
         if self.attachment.is_none() {

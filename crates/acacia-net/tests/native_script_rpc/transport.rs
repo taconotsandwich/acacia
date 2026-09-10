@@ -28,7 +28,7 @@ fn side(fabric: &LoopbackFabric, local: SocketAddr, role: ReplicationBridgeRole)
     fixture
 }
 
-fn tick(server: &mut Fixture, client: &mut Fixture) {
+pub(super) fn tick(server: &mut Fixture, client: &mut Fixture) {
     for _ in 0..24 {
         server.app.update();
         client.app.update();
@@ -37,7 +37,7 @@ fn tick(server: &mut Fixture, client: &mut Fixture) {
     }
 }
 
-fn pair() -> (Fixture, Fixture, ConnectionId, ConnectionId) {
+pub(super) fn pair() -> (Fixture, Fixture, ConnectionId, ConnectionId) {
     let fabric = LoopbackFabric::new();
     let mut server = side(&fabric, address(7101), ReplicationBridgeRole::Server);
     let mut client = side(&fabric, address(7102), ReplicationBridgeRole::Client);
@@ -87,7 +87,7 @@ fn pair() -> (Fixture, Fixture, ConnectionId, ConnectionId) {
     (server, client, peer, upstream)
 }
 
-fn stop(fixture: &Fixture) {
+pub(super) fn stop(fixture: &Fixture) {
     fixture
         .app
         .world

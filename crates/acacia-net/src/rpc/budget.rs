@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use super::{ScriptRpcError, MAX_SCRIPT_RPC_PAYLOAD_BYTES};
 
-const MAX_OUTBOUND_CALLS: usize = 1024;
+pub(crate) const MAX_OUTBOUND_CALLS: usize = 1024;
 const MAX_OUTBOUND_BYTES: usize = 4 * 1024 * 1024;
 const WIRE_OVERHEAD: usize = 40;
 

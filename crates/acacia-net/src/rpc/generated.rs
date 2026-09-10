@@ -87,7 +87,7 @@ pub fn send<T: Component + ScriptRpcMethods>(
         #[cfg(feature = "interest")]
         interest,
     }
-    .recipients(ctx.entity(), expected.direction, target)?;
+    .recipients(ctx.entity(), *expected, target)?;
     let generation = bridge.status().generation;
     drop(bridge);
     ctx.resource::<NetworkScriptCommands>()

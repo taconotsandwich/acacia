@@ -34,8 +34,12 @@ const GOLDEN: &[u8] = &[
 #[derive(Clone, Default)]
 struct Player {
     #[field]
-    #[replicated]
+    #[replicated(predict)]
     number: u64,
+    #[field]
+    #[replicated]
+    authority_updates: u64,
+    phases: Vec<acacia_net::rpc::ScriptRpcPhase>,
     calls: u32,
     context: Option<ScriptRpcContext>,
     values: Vec<u8>,
@@ -80,6 +84,21 @@ impl Player {
     fn predicted_input(&mut self, _ctx: &mut ScriptCtx<'_>, number: u64) {
         self.number = number;
         self.calls += 1;
+    }
+
+    #[server_rpc(name = "Step", predict)]
+    fn step(&mut self, ctx: &mut ScriptCtx<'_>, context: ScriptRpcContext, delta: u64) {
+        use acacia_net::rpc::ScriptRpcPhase;
+        self.phases.push(context.phase);
+        self.number += if context.phase == ScriptRpcPhase::Authority {
+            delta.min(3)
+        } else {
+            delta
+        };
+        self.authority_updates += 1;
+        if context.phase != ScriptRpcPhase::Authority {
+            ctx.destroy(ctx.entity());
+        }
     }
 
     #[client_rpc(name = "Notice", target = "single")]
@@ -150,6 +169,9 @@ impl Fixture {
             });
         let bridge = app.world.resource::<ReplicationBridgeSession>();
         bridge.transition(role, 1).unwrap();
+        if role == ReplicationBridgeRole::Client {
+            bridge.bind_local_client(Some(PEER)).unwrap();
+        }
         bridge.connect_peer(PEER).unwrap();
         drop(bridge);
         Self {
@@ -448,3 +470,6 @@ fn generated_senders_share_capacity_with_deferred_and_outbound_calls() {
 mod input;
 #[path = "native_script_rpc/transport.rs"]
 mod transport;
+
+#[path = "native_script_rpc/prediction.rs"]
+mod prediction;

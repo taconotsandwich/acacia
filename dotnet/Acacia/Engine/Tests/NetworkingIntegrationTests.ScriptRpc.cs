@@ -61,7 +61,20 @@ public sealed partial class NetworkingIntegrationTests
         Assert.Equal(new byte[] { 8, 9 }, script.Values);
         Assert.Equal(new[] { -1, int.MaxValue }, script.Deltas);
         Assert.Equal(new RpcContext(new ClientId(ulong.MaxValue), ulong.MaxValue - 1,
-            ulong.MaxValue - 2, uint.MaxValue, ulong.MaxValue - 3), script.LastContext);
+            ulong.MaxValue - 2, uint.MaxValue, ulong.MaxValue - 3, RpcPhase.Authority), script.LastContext);
+    }
+
+    [Theory]
+    [InlineData(RpcPhase.Prediction)]
+    [InlineData(RpcPhase.Replay)]
+    public void GeneratedRpcReceivesTheHostPredictionPhase(RpcPhase phase)
+    {
+        byte[] bytes = RpcArguments([1, 0, 0]);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(36), (uint)phase);
+        var script = new RpcGameplayFixture();
+        ((IGeneratedScriptMethods)script).InvokeScriptMethod(XxHash3.HashUtf8("Game.Player::Apply"), bytes);
+        Assert.Equal(phase, script.LastContext.Phase);
+        Assert.Equal(1, script.Calls);
     }
 
     [Theory]
@@ -86,7 +99,7 @@ public sealed partial class NetworkingIntegrationTests
     public void GeneratedRpcRejectsTrailingArgumentsAndMalformedContext(bool malformedContext)
     {
         byte[] bytes = RpcArguments(malformedContext ? [1, 0, 0] : [1, 0, 0, 99]);
-        if (malformedContext) bytes[36] = 1;
+        if (malformedContext) bytes[36] = 3;
         var script = new RpcGameplayFixture();
         Assert.Throws<InvalidOperationException>(() =>
             ((IGeneratedScriptMethods)script).InvokeScriptMethod(XxHash3.HashUtf8("Game.Player::Apply"), bytes));

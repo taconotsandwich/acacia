@@ -11,10 +11,7 @@ use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields};
 
 use crate::{field_access::PreparedScriptFields, FieldKind, ScriptFieldValues, ScriptTypeEntry};
 
-pub struct NativeScriptFieldSnapshot {
-    pub fixed: Vec<u8>,
-    pub dynamic: DynamicScriptFields,
-}
+use acacia_scripting_core::ScriptFieldSnapshot;
 
 /// Compile native declarations into the same canonical field metadata used by C#.
 pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, String> {
@@ -97,7 +94,7 @@ pub fn capture_script_fields(
     entity: Entity,
     entry: &ScriptTypeEntry,
     metadata: &FieldBlobEntry,
-) -> Result<NativeScriptFieldSnapshot, String> {
+) -> Result<ScriptFieldSnapshot, String> {
     let access = entry
         .field_access()
         .ok_or("native script has no field access bindings")?;
@@ -114,7 +111,7 @@ pub fn prepare_script_fields(
     entity: Option<Entity>,
     entry: &ScriptTypeEntry,
     metadata: &FieldBlobEntry,
-    snapshot: &NativeScriptFieldSnapshot,
+    snapshot: &ScriptFieldSnapshot,
 ) -> Result<PreparedScriptFields, String> {
     if snapshot.fixed.len() != metadata.blob_size as usize {
         return Err("native script fixed fields have the wrong length".into());
@@ -142,7 +139,7 @@ pub fn prepare_script_fields(
 fn encode_field_values(
     metadata: &FieldBlobEntry,
     values: ScriptFieldValues,
-) -> Result<NativeScriptFieldSnapshot, String> {
+) -> Result<ScriptFieldSnapshot, String> {
     let values = authored_fields_to_value_table(values);
     let mut fixed = vec![0; metadata.blob_size as usize];
     try_apply_value_table_to_blob(&values, &metadata.fields, &mut fixed)?;
@@ -158,7 +155,7 @@ fn encode_field_values(
             );
         }
     }
-    Ok(NativeScriptFieldSnapshot { fixed, dynamic })
+    Ok(ScriptFieldSnapshot { fixed, dynamic })
 }
 
 fn field_tag(kind: FieldKind) -> u8 {

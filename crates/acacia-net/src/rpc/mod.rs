@@ -69,7 +69,8 @@ pub(crate) mod script_commands;
 #[cfg(feature = "script-replication")]
 pub use entity::{
     ScriptRpcCall, ScriptRpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInbox,
-    ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcWireError, MAX_SCRIPT_RPC_PAYLOAD_BYTES,
+    ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcPhase, ScriptRpcWireError,
+    MAX_SCRIPT_RPC_PAYLOAD_BYTES,
 };
 #[cfg(feature = "script-replication")]
 pub use entity_dispatch::take_script_rpc;
@@ -100,7 +101,10 @@ pub trait ServerRpcMarker: crate::core::message::NetMessage {}
 /// connection(s) receive the payload via [`RpcTarget`].
 pub trait ClientRpcMarker: crate::core::message::NetMessage {}
 
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(feature = "script-replication")]
 mod input;
-#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+#[cfg(feature = "script-replication")]
 pub use input::ScriptRpcExecution;
+
+#[cfg(feature = "script-replication")]
+pub(crate) mod prediction;
