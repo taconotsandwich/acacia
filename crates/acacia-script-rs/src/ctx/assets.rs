@@ -20,7 +20,7 @@
 //! every context, and a script's asset operation is an ordinary in-process
 //! indirect call into the image that owns the table.
 //!
-//! The seam names the eleven *operations* rather than forwarding an
+//! The seam names the twelve *operations* rather than forwarding an
 //! `AssetOpError` or a `HandleState`, for the reason
 //! [`CommandSeam`](super::CommandSeam) names the five verbs rather than
 //! forwarding a `CoreCommand`: both of those types come from `acacia-loader`,
@@ -45,7 +45,17 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use acacia_core::AssetId;
-use acacia_ecs::World;
+use acacia_ecs::{Entity, World};
+pub use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
+use acacia_scripting_core::StatusCode;
+
+/// The catalog marker used to load reusable node assets from a script plugin.
+#[derive(Debug)]
+pub struct NodeAsset;
+impl acacia_core::Resource for NodeAsset {}
+impl acacia_core::Asset for NodeAsset {
+    const TYPE_NAME: &'static str = "acacia.node.nodeasset";
+}
 
 #[cfg(feature = "assets")]
 use acacia_loader::HandleState;
@@ -185,6 +195,7 @@ fn mirror_state(state: HandleState) -> AssetState {
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct AssetSeam {
+    spawn_node: fn(&World, u64, SpawnOptions) -> Result<Entity, StatusCode>,
     /// Load the asset filed under a catalog key, answering with its handle.
     load_key: fn(&World, &str) -> Result<u64, AssetError>,
     /// Load the asset with a stable id, answering with its handle.
@@ -222,6 +233,7 @@ impl AssetSeam {
     /// rather than a panic or a handle that stands for nothing.
     pub fn unavailable() -> Self {
         Self {
+            spawn_node: |_, _, _| Err(StatusCode::NotReady),
             load_key: |_, _| Err(AssetError::Unavailable),
             load_id: |_, _| Err(AssetError::Unavailable),
             state: |_| Err(AssetError::Unavailable),
@@ -245,6 +257,7 @@ impl AssetSeam {
     #[cfg(feature = "assets")]
     pub fn local() -> Self {
         Self {
+            spawn_node: acacia_node::script_spawn::enqueue_node_asset,
             load_key: |world, key| load_by_key(world, key).map_err(flatten),
             load_id: |world, id| load_by_id(world, id).map_err(flatten),
             state: |handle| handle_state(handle).map(mirror_state).map_err(flatten),
@@ -370,5 +383,23 @@ impl Default for AssetSeam {
         {
             Self::unavailable()
         }
+    }
+}
+
+impl super::ScriptCtx<'_> {
+    /// Reserve a loaded asset's root and enqueue its complete hierarchy.
+    /// Components become visible after this exclusive callback's flush barrier.
+    pub fn spawn_node(
+        &mut self,
+        asset: &AssetHandle<NodeAsset>,
+        options: SpawnOptions,
+    ) -> Result<Entity, StatusCode> {
+        if let Some(view) = self.declared_view() {
+            view.structural_violation("spawn_node", super::INSTANTIATE_GUIDANCE);
+        }
+        if !self.seams().commands().is_deferred() {
+            return Err(StatusCode::InvalidArgument);
+        }
+        asset.spawn_node(self.world_ref(), options)
     }
 }

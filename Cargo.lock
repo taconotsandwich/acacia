@@ -2215,6 +2215,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-node",
  "acacia-script-manifest",
  "acacia-script-rs-derive",
  "acacia-scripting-core",

@@ -66,7 +66,9 @@ use crate::mask::Callback;
 use declared_view::DeclaredView;
 use violation::INSTANTIATE_GUIDANCE;
 
-pub use assets::{AssetError, AssetHandle, AssetSeam, AssetState};
+pub use assets::{
+    AssetError, AssetHandle, AssetSeam, AssetState, NodeAsset, SpawnOptions, SpawnPlacement,
+};
 pub use commands::CommandSeam;
 pub use events::EventStream;
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};

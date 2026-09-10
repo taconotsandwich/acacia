@@ -188,7 +188,7 @@ pub use callbacks::{
 };
 pub use ctx::{
     AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, EventIds,
-    EventStream, ResourceIds, ScriptCtx, ScriptSeams,
+    EventStream, NodeAsset, ResourceIds, ScriptCtx, ScriptSeams, SpawnOptions, SpawnPlacement,
 };
 pub use field_access::{ScriptFieldAccess, ScriptFieldAccessError, ScriptFieldValues};
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};

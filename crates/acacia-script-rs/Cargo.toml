@@ -44,18 +44,22 @@ replication = ["std", "acacia-scripting-core/managed-data"]
 assets = [
     "std",
     "dep:acacia-loader",
+    "dep:acacia-node",
     "acacia-scripting-core/assets",
 ]
 dimension-2d = [
     "acacia-ecs/dimension-2d",
+    "acacia-node?/dimension-2d",
     "acacia-scripting-core/dimension-2d",
 ]
 dimension-3d = [
     "acacia-ecs/dimension-3d",
+    "acacia-node?/dimension-3d",
     "acacia-scripting-core/dimension-3d",
 ]
 
 [dependencies]
+acacia-node = { path = "../acacia-node", default-features = false, features = ["script-spawn"], optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }

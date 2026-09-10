@@ -20,7 +20,7 @@ use super::{AssetError, AssetSeam, AssetState};
 ///
 /// # Why the handle carries the seam by value
 ///
-/// [`AssetSeam`] is [`Copy`] and eleven `fn` pointers wide, and the handle
+/// [`AssetSeam`] is [`Copy`] and twelve `fn` pointers wide, and the handle
 /// stores a copy rather than borrowing one from a
 /// [`ScriptCtx`](crate::ScriptCtx). That is deliberate: `Drop` runs wherever the
 /// handle happens to die - after the callback returned, inside a script struct's
@@ -62,6 +62,14 @@ impl<T: Asset> AssetHandle<T> {
             seam,
             _marker: PhantomData,
         }
+    }
+
+    pub(super) fn spawn_node(
+        &self,
+        world: &acacia_ecs::World,
+        options: super::SpawnOptions,
+    ) -> Result<acacia_core::Entity, acacia_scripting_core::StatusCode> {
+        (self.seam.spawn_node)(world, self.raw, options)
     }
 
     /// How far along the asset this handle stands for is.
