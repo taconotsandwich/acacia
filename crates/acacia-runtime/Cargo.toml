@@ -34,6 +34,9 @@ default = [
     "parallel",
     "input-maps",
     "platform-accessibility",
+    "linux-x11",
+    "linux-wayland",
+    "linux-decorations",
     "lockfree-handles",
     "concurrent-registry",
     "audio-vorbis",
@@ -216,6 +219,9 @@ server = [
 web = []
 acacia-core = ["acacia-script-cs?/acacia-core"]
 platform-accessibility = ["acacia-winit?/accessibility"]
+linux-x11 = ["acacia-winit?/x11"]
+linux-wayland = ["acacia-winit?/wayland"]
+linux-decorations = ["acacia-winit?/wayland-decorations"]
 internal-window = ["dep:acacia-window", "dep:acacia-winit", "acacia-script-cs?/internal-window"]
 acacia-input = [
     "acacia-core",

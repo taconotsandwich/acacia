@@ -113,6 +113,9 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
     let features = BuildFeaturesSection::default();
     let release = vec![
         "platform-accessibility".to_string(),
+        "linux-x11".to_string(),
+        "linux-wayland".to_string(),
+        "linux-decorations".to_string(),
         "async-loading".to_string(),
         "submit-validation".to_string(),
         "runtime-codecs".to_string(),

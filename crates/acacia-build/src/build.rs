@@ -110,6 +110,7 @@ use context::{validate_engine_package_target_support, validate_platform_build_pa
 pub use context::{BuildContext, OwnedHostSelection};
 use engine_paths::{resolve_engine_paths, workspace_root};
 use host_config::validate_host_build_config;
+mod window_config;
 #[cfg(test)]
 use managed::managed_engine_package_defines_for_build;
 use managed::step_compile_csharp;
@@ -211,6 +212,13 @@ pub fn cmd_build_with_options(
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
     validate_host_build_config(&ctx, options.managed_mode.is_some())?;
+    window_config::validate_window_build_config(
+        ctx.target,
+        !ctx.is_server()
+            && !ctx.host_kind().is_no_std()
+            && ctx.engine_packages.contains("acacia-window"),
+        &ctx.manifest.build.features,
+    )?;
     if ctx.profile == BuildProfile::Release {
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
         validate_release_build_config(
