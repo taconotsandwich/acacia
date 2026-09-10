@@ -10,6 +10,12 @@ use wasm_bindgen::prelude::*;
 
 use crate::{evidence::RemoteEvidence, runtime_host, TestSession};
 
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaTestPanic)]
+    fn report_browser_panic(message: &str);
+}
+
 /// One browser document owns one managed runtime and one test case. The desktop
 /// adapter opens a fresh document for discovery and each selected case.
 #[wasm_bindgen]
@@ -21,6 +27,9 @@ pub struct WebTestWorker {
 impl WebTestWorker {
     #[wasm_bindgen(constructor)]
     pub fn new(canvas_id: String, data_url: String, scripts_url: String) -> Result<Self, JsValue> {
+        // Wasm panics abort their future, so the bridge must retire the pending
+        // request directly instead of waiting for that future to resolve.
+        std::panic::set_hook(Box::new(|info| report_browser_panic(&info.to_string())));
         Ok(Self {
             state: Rc::new(RefCell::new(Some(WebWorker {
                 canvas_id,
