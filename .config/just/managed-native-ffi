@@ -43,7 +43,7 @@ rm -f "$out/libacacia_http.$extension" "$out/libacacia_net.$extension" \
 stage() {
     local target=$1 messages=$out/.$1.messages status=0 finished built
     shift
-    env -u CARGO_BUILD_TARGET cargo build "$@" --lib \
+    env -u CARGO_BUILD_TARGET cargo build --locked "$@" --lib \
         --message-format=json-render-diagnostics >"$messages" || status=$?
     jq -R -j '(try fromjson catch null) as $message
         | if ($message | type) == "object" then
