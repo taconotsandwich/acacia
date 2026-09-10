@@ -21,6 +21,7 @@ struct PointerSpec {
     mutable: bool,
     pointer_depth: usize,
     length_param: Option<usize>,
+    length_multiplier: Option<usize>,
     fixed_bytes: Option<usize>,
     c_string_array: bool,
     string_out: bool,
@@ -126,6 +127,10 @@ fn pointer_spec(
         .is_none()
         .then(|| fixed_bytes_for_pointer(param, base))
         .flatten();
+    let length_multiplier = param.web_length_multiplier.as_ref().map(|name| {
+        func.params.iter().position(|candidate| candidate.name == *name)
+            .expect("validated web length multiplier")
+    });
     let unsupported = pointer_depth > 1
         && !c_string_array
         && !string_out
@@ -137,6 +142,7 @@ fn pointer_spec(
         mutable,
         pointer_depth,
         length_param,
+        length_multiplier,
         fixed_bytes,
         c_string_array,
         string_out,

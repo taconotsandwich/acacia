@@ -97,7 +97,7 @@ name = "acacia_entity_get_children_batch"
 returns = "StatusCode"
 params = [
     { name = "entities", type = "*const Entity" },
-    { name = "out_children", type = "*mut Entity" },
+    { name = "out_children", type = "*mut Entity", web_length_multiplier = "children_per_entity" },
     { name = "out_counts", type = "*mut i32" },
     { name = "children_per_entity", type = "i32" },
     { name = "count", type = "usize" },

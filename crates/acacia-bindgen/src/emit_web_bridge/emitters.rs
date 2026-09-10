@@ -244,6 +244,9 @@ fn emit_function_spec_js(model: &ApiModel, func: &FunctionDesc, out: &mut String
                 if let Some(bytes) = spec.fixed_bytes {
                     parts.push(format!("fixedBytes: {bytes}"));
                 }
+                if let Some(index) = spec.length_multiplier {
+                    parts.push(format!("lengthMultiplier: {index}"));
+                }
                 if spec.c_string_array {
                     parts.push("cStringArray: true".to_string());
                 }
