@@ -40,12 +40,12 @@ impl TestRunner {
                 .as_deref()
                 .map(crate::coverage::read_catalog)
                 .transpose()?;
-            if !matches!(request.target, TestTarget::Native | TestTarget::Web)
-                || request.device.is_some()
+            if matches!(request.target, TestTarget::Native | TestTarget::Web)
+                && request.device.is_some()
             {
                 return Err(TestFailure::new(
                     FailureKind::Capability,
-                    "this runner requires a native or browser target without a device selector",
+                    "a device selector requires an Android or iOS simulator target",
                 ));
             }
             if (request.target != TestTarget::Native || request.runtime != TestRuntime::Default)
@@ -152,7 +152,7 @@ impl TestRunner {
                     descriptor,
                     &root.join(index.to_string()),
                     Arc::clone(&canceled),
-                    request.update_baselines,
+                    request,
                     &mut event,
                 );
                 event(TestEvent::Finished {

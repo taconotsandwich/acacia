@@ -18,7 +18,7 @@ pub(super) fn run_case(
     descriptor: TestDescriptor,
     artifacts: &Path,
     canceled: Arc<AtomicBool>,
-    update_baselines: bool,
+    request: &crate::TestRunRequest,
     event: &mut impl FnMut(TestEvent),
 ) -> TestResult {
     let started = Instant::now();
@@ -48,9 +48,14 @@ pub(super) fn run_case(
             };
             TestFailure::new(kind, error.to_string())
         };
-        let mut backend =
-            WorkerClient::spawn(image, timeout, Arc::clone(&canceled), started + timeout)
-                .map_err(transport_failure)?;
+        let mut backend = WorkerClient::spawn(
+            image,
+            request.device.as_deref(),
+            timeout,
+            Arc::clone(&canceled),
+            started + timeout,
+        )
+        .map_err(transport_failure)?;
         let session_failure = |failure: TestFailure| {
             if failure.kind == FailureKind::Infrastructure {
                 let mut mapped = transport_failure(failure.message.clone());
@@ -82,7 +87,7 @@ pub(super) fn run_case(
                     } else {
                         user_data.path().to_owned()
                     },
-                    update_baselines,
+                    update_baselines: request.update_baselines,
                 })
                 .map_err(session_failure)?;
             let mut cancel_case = false;
@@ -151,7 +156,7 @@ pub(super) fn run_case(
                     }
                     result = finished;
                     backend
-                        .retain_evidence(project, artifacts, update_baselines, &mut result)
+                        .retain_evidence(project, artifacts, request.update_baselines, &mut result)
                         .map_err(infrastructure)?;
                     Ok(())
                 }

@@ -263,3 +263,6 @@ fn run(
 fn error(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
+
+#[cfg(all(test, unix))]
+mod failure_tests;

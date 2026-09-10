@@ -99,7 +99,7 @@ fn discover_image(
     canceled: Arc<AtomicBool>,
 ) -> Result<Vec<TestDescriptor>, TestFailure> {
     let timeout = Duration::from_secs(60);
-    let mut backend = WorkerClient::spawn(image, timeout, canceled, Instant::now() + timeout)
+    let mut backend = WorkerClient::spawn(image, None, timeout, canceled, Instant::now() + timeout)
         .map_err(infrastructure)?;
     let response = backend.test_session(TestSessionRequest::Discover {
         project_root: project.to_owned(),

@@ -21,12 +21,14 @@ pub(crate) struct WorkerClient {
 
 enum Lease {
     Native,
+    Device(crate::device::DeviceLease),
     Browser(crate::browser::BrowserLease),
 }
 impl Lease {
     fn close(&mut self) -> Result<(), String> {
         match self {
             Self::Native => Ok(()),
+            Self::Device(lease) => lease.close(),
             Self::Browser(lease) => lease.close(),
         }
     }
@@ -35,6 +37,7 @@ impl Lease {
 impl WorkerClient {
     pub(crate) fn spawn(
         image: &crate::TestImage,
+        device: Option<&str>,
         timeout: Duration,
         canceled: Arc<AtomicBool>,
         deadline: Instant,
@@ -63,7 +66,14 @@ impl WorkerClient {
                     Lease::Browser(lease),
                 )
             }
-            _ => return Err("this worker requires a native or browser target".into()),
+            crate::TestTarget::Android | crate::TestTarget::IosSimulator => {
+                let (lease, socket) =
+                    crate::device::DeviceLease::launch(image, device, &canceled, deadline)?;
+                (
+                    LineChannel::over_socket(socket, timeout)?,
+                    Lease::Device(lease),
+                )
+            }
         };
         channel.set_cancellation(canceled);
         channel.set_deadline(deadline);
@@ -164,7 +174,7 @@ impl WorkerClient {
         let platform = self.lease.close();
         let cleanup = match (cleanup, platform) {
             (Ok(()), result) | (result, Ok(())) => result,
-            (Err(error), Err(platform)) => Err(format!("{error}; browser cleanup: {platform}")),
+            (Err(error), Err(platform)) => Err(format!("{error}; platform cleanup: {platform}")),
         };
         match (response, cleanup) {
             (Ok(()), cleanup) => cleanup,

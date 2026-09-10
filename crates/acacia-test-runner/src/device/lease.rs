@@ -66,3 +66,6 @@ fn acquire_in(
     // process waits would let a third caller lock a different inode.
     Ok(file)
 }
+
+#[cfg(test)]
+mod tests;
