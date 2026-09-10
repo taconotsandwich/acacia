@@ -86,3 +86,64 @@ fn a_second_host_install_leaves_one_driver_and_keeps_the_clock() {
         "two installs must not leave two script-clock drivers in the schedule"
     );
 }
+
+#[test]
+fn mixed_script_hosts_observe_one_tick_per_fixed_iteration() {
+    use crate::schedule_sets::{
+        NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
+    };
+    use acacia_ecs::{FixedTimestep, Resource};
+
+    #[derive(Default)]
+    struct Observed(Vec<(u8, u64)>);
+    impl Resource for Observed {}
+
+    let mut app = app_with_script_clock();
+    app.world
+        .insert_resource(FixedTimestep::with_fixed_delta(0.125));
+    app.world.insert_resource(Observed::default());
+    for (host, set) in [
+        (0, NATIVE_SCRIPTS_FIXED_UPDATE_SET),
+        (1, NATIVE_SCRIPTS_DECLARED_FIXED_SET),
+    ] {
+        app.add_exclusive_system_to_set(Phase::FixedUpdate, set, move |world| {
+            let tick = world.resource::<TimeResource>().fixed_frame_count;
+            world.resource_mut::<Observed>().0.push((host, tick));
+        });
+    }
+    install_script_time(&mut app);
+    app.world.resource_mut::<FixedTimestep>().delta_secs = 0.375;
+    app.world
+        .resource_mut::<Time>()
+        .advance_before_schedule(Duration::from_millis(375));
+    app.update();
+    let time = app.world.resource::<TimeResource>();
+    assert_eq!(time.frame_count, 1);
+    assert_eq!(time.fixed_frame_count, 3);
+    assert_eq!(time.fixed_elapsed, 0.375);
+    drop(time);
+    let mut observed = app.world.resource::<Observed>().0.clone();
+    observed.sort_unstable();
+    assert_eq!(observed, [(0, 1), (0, 2), (0, 3), (1, 1), (1, 2), (1, 3)]);
+
+    app.world.resource_mut::<FixedTimestep>().delta_secs = 0.03125;
+    app.world
+        .resource_mut::<Time>()
+        .advance_before_schedule(Duration::from_micros(31250));
+    app.update();
+    assert_eq!(app.world.resource::<TimeResource>().fixed_frame_count, 3);
+    assert_eq!(app.world.resource::<TimeResource>().frame_count, 2);
+}
+
+#[test]
+fn fixed_elapsed_tracks_timestep_changes_and_minimal_hosts() {
+    let mut app = App::new();
+    install_script_time(&mut app);
+    app.world.resource_mut::<TimeResource>().fixed_delta_time = 0.125;
+    app.update();
+    app.world.resource_mut::<TimeResource>().fixed_delta_time = 0.25;
+    app.update();
+    let time = app.world.resource::<TimeResource>();
+    assert_eq!(time.fixed_frame_count, 2);
+    assert_eq!(time.fixed_elapsed, 0.375);
+}

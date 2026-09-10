@@ -19576,6 +19576,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Get the completed or current fixed simulation tick.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_fixed_frame_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_time_get_fixed_frame_count_native();
+
+    internal static ulong acacia_time_get_fixed_frame_count()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_fixed_frame_count_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_fixed_frame_count_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_fixed_frame_count", __ffiStart);
+        }
+    }
+
+    /// <summary>Get elapsed fixed simulation time in seconds.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_fixed_elapsed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial double acacia_time_get_fixed_elapsed_native();
+
+    internal static double acacia_time_get_fixed_elapsed()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_fixed_elapsed_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_fixed_elapsed_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_fixed_elapsed", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the TrailRenderer3D lifetime in seconds.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_time")]

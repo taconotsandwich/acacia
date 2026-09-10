@@ -30,6 +30,9 @@ public static class Time
 
     /// <summary>Total fixed iterations entered, including the current iteration.</summary>
     public static ulong FixedTickCount => NativeMethods.acacia_time_get_fixed_tick_count();
+    public static ulong FixedFrameCount => NativeMethods.acacia_time_get_fixed_frame_count();
+
+    public static double FixedElapsedTime => NativeMethods.acacia_time_get_fixed_elapsed();
 
     /// <summary>Total elapsed time in seconds since engine start.</summary>
     public static double ElapsedTime

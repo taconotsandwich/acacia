@@ -1,3 +1,5 @@
+mod clock;
+
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -81,6 +83,7 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
             let mut calls = CALLS.lock().unwrap_or_else(|error| error.into_inner());
             for entry in entries {
                 calls.push((entry.script_type_id, entry.flags, world_available));
+                clock::capture(entry.script_type_id, dispatch_phase);
             }
         }
         record_order(managed_label(dispatch_phase));
@@ -107,6 +110,7 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
 }
 
 fn reset_capture() {
+    clock::reset();
     CALLS
         .lock()
         .unwrap_or_else(|error| error.into_inner())
