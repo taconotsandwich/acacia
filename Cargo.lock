@@ -2397,6 +2397,7 @@ dependencies = [
  "linkme",
  "serde",
  "serde_json",
+ "uuid",
 ]
 
 [[package]]

@@ -1,5 +1,6 @@
 extern crate self as acacia_test;
 
+mod aliases;
 mod command;
 mod descriptor;
 mod observation;
@@ -18,6 +19,7 @@ pub use result::{FailureKind, TestEvent, TestFailure, TestLog, TestResult, TestS
 #[cfg(test)]
 mod tests;
 
+pub use aliases::fixture_aliases;
 pub use command::{TestCommand, UiTestAction};
 pub use session::{TestProgress, TestSessionRequest, TestSessionResponse};
 pub use worker::{

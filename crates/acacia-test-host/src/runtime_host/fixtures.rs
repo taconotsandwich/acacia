@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use acacia_ecs::{Name, World};
 use acacia_runtime::PlayerBootInfo;
@@ -34,24 +34,16 @@ pub(crate) fn managed_tests(world: &mut World) -> Result<Vec<TestDescriptor>, St
 }
 
 pub(crate) fn aliases(world: &World) -> BTreeMap<String, NodeRef> {
-    let mut names = BTreeMap::new();
-    let mut ids = BTreeMap::new();
-    let mut ambiguous = BTreeSet::new();
+    let mut nodes = Vec::new();
     world.for_each_component::<Name>(|entity, name| {
         if let Some(id) = world.get_entity_id(entity) {
-            let node = NodeRef::from_uuid(id);
-            ids.insert(id.to_string(), node);
-            if names.insert(name.0.clone(), node).is_some() {
-                ambiguous.insert(name.0.clone());
-            }
+            nodes.push((id, name.0.clone()));
         }
     });
-    for name in ambiguous {
-        names.remove(&name);
-    }
-    // A user-authored name cannot replace another node's stable UUID alias.
-    names.extend(ids);
-    names
+    acacia_test::fixture_aliases(nodes)
+        .into_iter()
+        .map(|(alias, id)| (alias, NodeRef::from_uuid(id)))
+        .collect()
 }
 
 pub(crate) fn preflight(

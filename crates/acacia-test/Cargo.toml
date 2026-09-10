@@ -12,6 +12,7 @@ native = ["dep:acacia-test-derive", "dep:acacia-script-rs", "dep:linkme", "dep:a
 acacia-test-derive = { path = "../acacia-test-derive", optional = true }
 serde.workspace = true
 serde_json.workspace = true
+uuid.workspace = true
 acacia-script-rs = { path = "../acacia-script-rs", optional = true }
 linkme = { workspace = true, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, optional = true }
