@@ -45,11 +45,11 @@ struct ForwardPlusCluster {
     _pad1: u32,
 };
 
-@group(5) @binding(0)
+@group(4) @binding(0)
 var<storage, read> forward_plus_params: ForwardPlusParams;
-@group(5) @binding(1)
+@group(4) @binding(1)
 var<storage, read> forward_plus_clusters: array<ForwardPlusCluster>;
-@group(5) @binding(2)
+@group(4) @binding(2)
 var<storage, read> forward_plus_light_indices: array<u32>;
 
 fn forward_plus_cluster_index(in: VertexOutput) -> u32 {
@@ -87,8 +87,8 @@ fn forward_plus_cluster_index(in: VertexOutput) -> u32 {
 // Non-uniform indexing is required because the index varies per fragment across
 // the draw. This path is NON-Forward+ only (BINDLESS and FORWARD_PLUS are never
 // combined this slice), so the fragment below loops the full light buffer.
-@group(6) @binding(0) var bindless_textures: binding_array<texture_2d<f32>>;
-@group(6) @binding(1) var bindless_sampler: sampler;
+@group(5) @binding(0) var bindless_textures: binding_array<texture_2d<f32>>;
+@group(5) @binding(1) var bindless_sampler: sampler;
 
 // Per-material parameters, one entry per bindless slot (same index as the
 // texture: `material_index`). Replaces the per-batch group-3 `material` uniform
@@ -105,7 +105,7 @@ struct MaterialParams {
     shininess:    f32,
     _pad:         f32,
 };
-@group(6) @binding(2) var<storage, read> material_params: array<MaterialParams>;
+@group(5) @binding(2) var<storage, read> material_params: array<MaterialParams>;
 #endif
 
 // The Blinn-Phong helpers take `shininess` as an explicit parameter rather than

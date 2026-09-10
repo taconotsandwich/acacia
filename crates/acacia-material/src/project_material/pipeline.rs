@@ -88,7 +88,7 @@ pub(super) fn create_surface_pipeline(
     bind_groups: &BindGroupStore,
     pipelines: &mut PipelineCache,
     shader_module: ShaderModuleHandle,
-    fixed_layouts: [BindGroupLayoutHandle; 4],
+    fixed_layouts: [BindGroupLayoutHandle; 3],
     material_layout: BindGroupLayoutHandle,
     target: RenderTargetSettings,
     pass: &MaterialPass,
@@ -98,7 +98,6 @@ pub(super) fn create_surface_pipeline(
         scene: fixed_layouts[1],
         model: fixed_layouts[2],
         material: material_layout,
-        instances: fixed_layouts[3],
     }
     .ordered();
     let vertex_layout = SurfaceVertex::layout();

@@ -44,7 +44,7 @@
 //! no runtime texture, no per-entity vertex override (skinned draws excluded),
 //! and the adapter must advertise the bindless features (the lit GPU-driven path
 //! is bindless-only -- per-material `base_color` / `shininess` / tiling / offset
-//! / cutoff can only be reproduced byte-identically via the group-6
+//! / cutoff can only be reproduced byte-identically via the group-5
 //! `MaterialParams`).
 
 use acacia_ecs::{GlobalTransform3D, Resource, World};
@@ -114,7 +114,7 @@ impl Resource for LitGpuDrivenDraw {}
 /// lit analogue of [`UnlitGpuDrivenState`]; carries the multi-batch cull
 /// parameters, the cull output capacity, and a representative group-3 lit
 /// material bind group bound as a DUMMY (the bindless lit fragment derives every
-/// per-material field from the group-6 `MaterialParams`, so any valid lit
+/// per-material field from the group-5 `MaterialParams`, so any valid lit
 /// material bind group satisfies the pipeline layout's group-3 slot).
 ///
 /// Presence is the per-frame switch [`LitGpuCullFeature`] reads to schedule the
@@ -134,7 +134,7 @@ pub struct LitGpuDrivenState {
     /// DUMMY to satisfy the bindless lit pipeline layout (which still lists the
     /// group-3 material layout for binding-index stability). The bindless lit
     /// fragment does NOT read group 3 -- it derives base_color / tiling / offset
-    /// / alpha_cutoff / shininess / has_texture per-instance from the group-6
+    /// / alpha_cutoff / shininess / has_texture per-instance from the group-5
     /// `MaterialParams` -- so any valid lit material bind group works here.
     pub representative_material_bg: BindGroupHandle,
 }
@@ -151,7 +151,7 @@ pub struct LitBatches {
     /// slot`), in batch-builder push order.
     pub instances: InstanceBuffer,
     /// Bindless albedo + per-material params registry (built against a white
-    /// fallback), bound at group 6 on the lit bindless pipeline.
+    /// fallback), bound at group 5 on the lit bindless pipeline.
     pub bindless_textures: BindlessTextures,
     /// Cull configuration for the frustum-only `GpuCullFeature`.
     pub cull: MultiBatchCull,
@@ -411,7 +411,7 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
 
     // Capture a group-3 lit bind group from any ELIGIBLE command as the bindless
     // pipeline's group-3 DUMMY (the bindless lit fragment ignores group 3; the
-    // per-material params live on group 6). Bail to legacy if none resolves.
+    // per-material params live on group 5). Bail to legacy if none resolves.
     let representative_material_bg = {
         let draw_lists = world.resource::<DrawLists>();
         representative_material_bind_group(&draw_lists.lit, &eligible_entity_indices)

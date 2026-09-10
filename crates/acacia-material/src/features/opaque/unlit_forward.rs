@@ -106,18 +106,10 @@ impl OpaqueUnlitFeature {
                         })
                         .ok()
                 });
-                let Some(instance_buffer) = world.get_resource::<InstanceGpuBuffer>() else {
-                    tracing::warn!("unlit_forward: InstanceGpuBuffer missing");
-                    return;
-                };
-                let Ok(instance_bg) = res.bind_groups.get_group(instance_buffer.bind_group) else {
-                    tracing::warn!("unlit_forward: instance bind group lookup failed");
-                    return;
-                };
 
                 // GPU-driven instanced draw: when enabled and the GPU culling
                 // buffers resolve, draw on the GPU-driven path. The compacted
-                // `visible_instances` list is consumed via a two-binding group-4
+                // `visible_instances` list is consumed via a two-binding group-2
                 // bind group built inline from graph buffers. Two variants:
                 //   * homogeneous (#4): one shared mesh, ONE draw_indexed_indirect.
                 //   * multi-batch (#5): K distinct meshes concatenated into one
@@ -187,18 +179,18 @@ impl OpaqueUnlitFeature {
                             if let (None, Some(index_count)) = (&batches, homogeneous_index_count) {
                                 ctx.write_buffer(indirect_buffer, 0, &index_count.to_le_bytes());
                             }
-                            let Ok(group4) =
+                            let Ok(draw_group) =
                                 res.gpu
                                     .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                                         label: Some("unlit_gpu_driven_instances"),
                                         layout: &pipeline_res.gpu_driven_instance_bgl,
                                         entries: &[
                                             acacia_gpu::api::BindGroupEntry {
-                                                binding: 0,
+                                                binding: 1,
                                                 resource: instance_data.as_entire_binding(),
                                             },
                                             acacia_gpu::api::BindGroupEntry {
-                                                binding: 1,
+                                                binding: 2,
                                                 resource: visible_instances.as_entire_binding(),
                                             },
                                         ],
@@ -209,13 +201,13 @@ impl OpaqueUnlitFeature {
                             };
                             // Bindless multi-material path (#15): active only
                             // when `BindlessDraw { enabled: true }` AND a
-                            // `BindlessTextures` registry (with a built group-5
+                            // `BindlessTextures` registry (with a built group-4
                             // bind group) are present AND the adapter compiled
                             // the bindless pipeline. Then we draw with
-                            // `bindless_pipeline` and bind the group-5 texture
+                            // `bindless_pipeline` and bind the group-4 texture
                             // array; each instance samples its own albedo by its
                             // `material_id`. Otherwise this is exactly the #4/#5
-                            // path (gpu_driven_pipeline, no group 5).
+                            // path (gpu_driven_pipeline, no group 4).
                             let bindless_registry =
                                 world.get_resource::<crate::bindless::BindlessTextures>();
                             let bindless = world
@@ -243,14 +235,13 @@ impl OpaqueUnlitFeature {
                             // uniform). They are bound with empty_bg only to
                             // satisfy wgpu's "all layout slots bound" rule.
                             pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
-                            pass.set_bind_group(2, &pipeline_res.empty_bg, &[]);
                             pass.set_bind_group(3, mat_bg, &[]);
-                            pass.set_bind_group(4, &group4, &[]);
-                            // Group 5: the bindless texture array, only on the
+                            pass.set_bind_group(2, &draw_group, &[]);
+                            // Group 4: the bindless texture array, only on the
                             // bindless path (the bindless pipeline layout is the
                             // sole one declaring it).
                             if let Some((_, bindless_bg)) = bindless {
-                                pass.set_bind_group(5, bindless_bg, &[]);
+                                pass.set_bind_group(4, bindless_bg, &[]);
                             }
                             pass.set_vertex_buffer(0, vb.slice(..));
                             pass.set_index_buffer(
@@ -298,7 +289,6 @@ impl OpaqueUnlitFeature {
                     let pass = ctx.pass();
                     pass.set_bind_group(0, camera_bg, &[]);
                     pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
-                    pass.set_bind_group(4, instance_bg, &[]);
 
                     for cmd in &draw_lists.unlit {
                         if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
@@ -363,7 +353,7 @@ impl OpaqueUnlitFeature {
                         // `draw_lists.lit`; draw them here in ONE bindless
                         // `multi_draw_indexed_indirect` (each instance sampling
                         // its own albedo + per-material params, incl. shininess,
-                        // from the group-6 bindless array), then fall through to
+                        // from the group-5 bindless array), then fall through to
                         // the legacy lit loop below for the ineligible leftovers,
                         // in the SAME render pass. Active only NON-Forward+ (the
                         // producer keeps Forward+ frames fully legacy) and only
@@ -410,17 +400,17 @@ impl OpaqueUnlitFeature {
                                     res.buffers.get(mb.vertex_buffer).ok(),
                                     res.buffers.get(mb.index_buffer).ok(),
                                 ) {
-                                    let Ok(group4) = res.gpu.create_bind_group(
+                                    let Ok(draw_group) = res.gpu.create_bind_group(
                                         &acacia_gpu::api::BindGroupDescriptor {
                                             label: Some("lit_gpu_driven_instances"),
                                             layout: &lit_pipeline.gpu_driven_instance_bgl,
                                             entries: &[
                                                 acacia_gpu::api::BindGroupEntry {
-                                                    binding: 0,
+                                                    binding: 1,
                                                     resource: instance_data.as_entire_binding(),
                                                 },
                                                 acacia_gpu::api::BindGroupEntry {
-                                                    binding: 1,
+                                                    binding: 2,
                                                     resource: visible_instances.as_entire_binding(),
                                                 },
                                             ],
@@ -439,11 +429,10 @@ impl OpaqueUnlitFeature {
                                     // Groups 2 (model) and 5 (forward-plus) use
                                     // the empty layout on this path; bound only to
                                     // satisfy wgpu's "all layout slots bound" rule.
-                                    pass.set_bind_group(2, &lit_pipeline.empty_bg, &[]);
                                     pass.set_bind_group(3, mat_bg, &[]);
-                                    pass.set_bind_group(4, &group4, &[]);
-                                    pass.set_bind_group(5, &lit_pipeline.empty_bg, &[]);
-                                    pass.set_bind_group(6, bindless_bg, &[]);
+                                    pass.set_bind_group(2, &draw_group, &[]);
+                                    pass.set_bind_group(4, &lit_pipeline.empty_bg, &[]);
+                                    pass.set_bind_group(5, bindless_bg, &[]);
                                     pass.set_vertex_buffer(0, vb.slice(..));
                                     pass.set_index_buffer(
                                         ib.slice(..),
@@ -464,9 +453,8 @@ impl OpaqueUnlitFeature {
                         current_pipeline = None;
                         pass.set_bind_group(0, camera_bg, &[]);
                         pass.set_bind_group(1, light_bg, &[]);
-                        pass.set_bind_group(4, instance_bg, &[]);
                         if let Some(bg) = forward_plus_bg.as_ref() {
-                            pass.set_bind_group(5, bg, &[]);
+                            pass.set_bind_group(4, bg, &[]);
                         }
                         let use_forward_plus = forward_plus_bg.is_some();
                         for cmd in &draw_lists.lit {
@@ -541,7 +529,6 @@ impl OpaqueUnlitFeature {
                         current_pipeline = None;
                         pass.set_bind_group(0, camera_bg, &[]);
                         pass.set_bind_group(1, light_bg, &[]);
-                        pass.set_bind_group(4, instance_bg, &[]);
                         for cmd in &draw_lists.stylized {
                             if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                                 continue;
@@ -613,7 +600,6 @@ impl OpaqueUnlitFeature {
                                 res,
                                 camera_bg,
                                 light_bg,
-                                instance_bg,
                                 indirect_args,
                             );
                         }

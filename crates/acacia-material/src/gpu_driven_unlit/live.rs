@@ -24,7 +24,7 @@ pub struct UnlitGpuDrivenState {
     /// DUMMY to satisfy the bindless pipeline layout (which still lists the
     /// group-3 material layout for binding-index stability). The bindless
     /// fragment NO LONGER reads group 3 -- it derives `base_color` / `tiling` /
-    /// `offset` / `alpha_cutoff` / `has_texture` per-instance from the group-5
+    /// `offset` / `alpha_cutoff` / `has_texture` per-instance from the group-4
     /// `MaterialParams` storage buffer -- so any valid material bind group works
     /// here and it need NOT be neutral. Captured by the producer from any
     /// eligible command (whose bind group is guaranteed to exist) before that
@@ -114,7 +114,7 @@ pub(crate) fn stable_key(bytes: &[u8; 16]) -> u64 {
 /// (here: transparent) path.
 ///
 /// Per-material `base_color` / `tiling` / `offset` / `alpha_cutoff` are now
-/// reproduced byte-identically via the group-5 `MaterialParams` storage buffer,
+/// reproduced byte-identically via the group-4 `MaterialParams` storage buffer,
 /// so they no longer constrain eligibility (the old neutral-uniform gate is
 /// gone).
 fn is_gpu_driven_alpha_mode(material: &UnlitMaterial) -> bool {
@@ -211,7 +211,7 @@ pub(crate) fn representative_material_bind_group(
 /// [`build_unlit_batches`]), a fully-uploaded albedo texture (or no texture,
 /// `has_texture = 0`), and no per-entity vertex override. The per-material
 /// `base_color` / `tiling` / `offset` / `alpha_cutoff` are reproduced exactly
-/// via the group-5 `MaterialParams` storage buffer, so they no longer gate
+/// via the group-4 `MaterialParams` storage buffer, so they no longer gate
 /// eligibility. Because bindless uses one shared sampler and does not carry UV
 /// rotation or runtime textures and always culls back faces, those settings
 /// must remain at their defaults. Visible unlit draws that fail this test (e.g.
@@ -224,7 +224,7 @@ pub(crate) fn representative_material_bind_group(
 /// so it observes their output) and before the render graph is built. It
 /// overwrites the CPU [`InstanceBuffer`] with the per-batch records the cull
 /// consumes; the GPU `InstanceGpuBuffer` other passes bind (and the legacy
-/// leftover draws use at group 4) was already uploaded by
+/// leftover draws use at group 2) was already uploaded by
 /// `prepare_instance_buffer` earlier in PreRender, so lit/PBR/stylized draws --
 /// and the unlit leftovers -- are unaffected.
 pub fn build_gpu_driven_unlit_batches(world: &mut World) {
@@ -302,7 +302,7 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     // them to their commands' `entity_index` so we can (a) capture an eligible
     // command's group-3 material bind group as the GPU-driven draw's DUMMY (the
     // bindless path no longer reads group 3; it derives colour per-instance from
-    // the group-5 `MaterialParams`) and (b) remove only the eligible commands
+    // the group-4 `MaterialParams`) and (b) remove only the eligible commands
     // from the legacy list, leaving the ineligible leftovers for the legacy loop.
     let (ineligible_set, eligible_entity_indices) =
         build_eligible_entity_indices(&batches.ineligible, &entity_indices);
@@ -328,7 +328,7 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
 
     // Capture a group-3 bind group from any ELIGIBLE command in
     // `draw_lists.unlit` to bind as the bindless pipeline's group-3 DUMMY. The
-    // bindless fragment ignores group 3 (per-material params live on group 5),
+    // bindless fragment ignores group 3 (per-material params live on group 4),
     // so any eligible command's bind group is fine -- it need NOT be neutral. If
     // somehow none resolves, bail to pure legacy rather than leave the layout
     // slot unbound.

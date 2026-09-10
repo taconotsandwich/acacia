@@ -5,18 +5,11 @@ pub(crate) struct GeometryLayouts<T> {
     pub scene: T,
     pub model: T,
     pub material: T,
-    pub instances: T,
 }
 
 impl<T: Copy> GeometryLayouts<T> {
-    pub fn ordered(&self) -> [T; 5] {
-        [
-            self.camera,
-            self.scene,
-            self.model,
-            self.material,
-            self.instances,
-        ]
+    pub fn ordered(&self) -> [T; 4] {
+        [self.camera, self.scene, self.model, self.material]
     }
 }
 
@@ -38,7 +31,7 @@ impl GeometryLayouts<&api::BindGroupLayout> {
 }
 
 pub(crate) fn instance_entries(gpu_driven: bool) -> Vec<api::BindGroupLayoutEntry> {
-    (0..if gpu_driven { 2 } else { 1 })
+    (1..if gpu_driven { 3 } else { 2 })
         .map(|binding| api::BindGroupLayoutEntry {
             binding,
             visibility: api::ShaderStages::VERTEX,

@@ -115,14 +115,6 @@ impl RenderFeature for TransparentFeature {
                         })
                         .ok()
                 });
-                let Some(instance_buffer) = world.get_resource::<InstanceGpuBuffer>() else {
-                    tracing::warn!("transparent: InstanceGpuBuffer missing");
-                    return;
-                };
-                let Ok(instance_bg) = res.bind_groups.get_group(instance_buffer.bind_group) else {
-                    tracing::warn!("transparent: instance bind group lookup failed");
-                    return;
-                };
 
                 let pass = ctx.pass();
                 let use_forward_plus = forward_plus_bg.is_some();
@@ -155,7 +147,6 @@ impl RenderFeature for TransparentFeature {
                                 res,
                                 camera_bg,
                                 light_bg,
-                                instance_bg,
                                 indirect_args,
                             );
                         }
@@ -181,7 +172,6 @@ impl RenderFeature for TransparentFeature {
                             if current_kind != Some(MaterialPipelineKind::Unlit) {
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, &unlit_pipeline.empty_bg, &[]);
-                                pass.set_bind_group(4, instance_bg, &[]);
                                 current_kind = Some(MaterialPipelineKind::Unlit);
                             }
                         }
@@ -204,9 +194,8 @@ impl RenderFeature for TransparentFeature {
                             if current_kind != Some(MaterialPipelineKind::Lit) {
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, *light_bg, &[]);
-                                pass.set_bind_group(4, instance_bg, &[]);
                                 if let Some(bg) = forward_plus_bg.as_ref() {
-                                    pass.set_bind_group(5, bg, &[]);
+                                    pass.set_bind_group(4, bg, &[]);
                                 }
                                 current_kind = Some(MaterialPipelineKind::Lit);
                             }
@@ -227,7 +216,6 @@ impl RenderFeature for TransparentFeature {
                             if current_kind != Some(MaterialPipelineKind::Pbr) {
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, *light_bg, &[]);
-                                pass.set_bind_group(4, instance_bg, &[]);
                                 current_kind = Some(MaterialPipelineKind::Pbr);
                             }
                         }
@@ -247,7 +235,6 @@ impl RenderFeature for TransparentFeature {
                             if current_kind != Some(MaterialPipelineKind::Stylized) {
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, *light_bg, &[]);
-                                pass.set_bind_group(4, instance_bg, &[]);
                                 current_kind = Some(MaterialPipelineKind::Stylized);
                             }
                         }

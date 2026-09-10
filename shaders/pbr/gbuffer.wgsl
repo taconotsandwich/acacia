@@ -95,9 +95,9 @@ struct SceneColorParams {
     _pad1:   f32,
     _pad2:   f32,
 };
-@group(5) @binding(0) var scene_color_texture: texture_2d<f32>;
-@group(5) @binding(1) var scene_color_sampler: sampler;
-@group(5) @binding(2) var<uniform> scene_color: SceneColorParams;
+@group(4) @binding(0) var scene_color_texture: texture_2d<f32>;
+@group(4) @binding(1) var scene_color_sampler: sampler;
+@group(4) @binding(2) var<uniform> scene_color: SceneColorParams;
 
 // Forward transmissive fragment entry (KHR_materials_transmission +
 // KHR_materials_volume + KHR_materials_ior). Transmission is glass/liquid,

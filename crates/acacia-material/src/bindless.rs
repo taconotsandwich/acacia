@@ -2,7 +2,7 @@
 //! (spec task #15).
 //!
 //! Owns a single `binding_array<texture_2d<f32>>` plus one shared sampler on a
-//! dedicated bind group (group 5). The GPU-driven unlit pipeline's `BINDLESS`
+//! dedicated bind group (group 4). The GPU-driven unlit pipeline's `BINDLESS`
 //! variant indexes this array per instance (by `InstanceData::material_id`), so
 //! a single draw of N instances can sample N distinct albedo textures with no
 //! per-draw texture rebind -- completing the multi-material batching that the
@@ -30,9 +30,9 @@ use acacia_gpu::{GpuDevice, TextureStore, BINDLESS_TEXTURE_ARRAY_SIZE};
 
 /// Bind group index reserved for the bindless texture array. Groups 0-4 are
 /// taken by the existing unlit pipelines (camera / empty / model-or-empty /
-/// material / instances). Group 5 is free and the device requests
+/// material / instances). Group 4 is free and the device requests
 /// `max_bind_groups >= 7`, so this never collides.
-pub const BINDLESS_GROUP: u32 = 5;
+pub const BINDLESS_GROUP: u32 = 4;
 
 /// Default capacity of the bindless albedo array. Mirrors the GPU crate's
 /// `BINDLESS_TEXTURE_ARRAY_SIZE` (the same value the device raises
@@ -170,7 +170,7 @@ impl BindlessTextures {
         self.capacity
     }
 
-    /// The bind group layout for group 5; passed to the bindless pipeline.
+    /// The bind group layout for group 4; passed to the bindless pipeline.
     pub fn layout(&self) -> &acacia_gpu::api::BindGroupLayout {
         &self.layout
     }
@@ -232,7 +232,7 @@ impl BindlessTextures {
         true
     }
 
-    /// (Re)build the group-5 bind group from the registered views + params and a
+    /// (Re)build the group-4 bind group from the registered views + params and a
     /// single fallback view used for every unregistered texture slot.
     ///
     /// `PARTIALLY_BOUND_BINDING_ARRAY` permits trailing slots to be unbound, but

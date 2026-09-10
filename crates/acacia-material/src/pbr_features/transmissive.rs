@@ -83,10 +83,6 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: LightBuffer3D missing");
                     return;
                 };
-                let Some(instance_buffer) = world.get_resource::<InstanceGpuBuffer>() else {
-                    tracing::warn!("forward_transmissive: InstanceGpuBuffer missing");
-                    return;
-                };
                 let indirect_args = if res.gpu.supports_multi_draw_indirect() {
                     world
                         .get_resource::<IndirectDrawBuffer>()
@@ -104,10 +100,6 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: light bind group lookup failed");
                     return;
                 };
-                let Ok(instance_bg) = res.bind_groups.get_group(instance_buffer.bind_group) else {
-                    tracing::warn!("forward_transmissive: instance bind group lookup failed");
-                    return;
-                };
 
                 let pass = ctx.pass();
                 // Transmissive layout: the forward (lit) groups plus the
@@ -116,8 +108,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
                 // model (2) and material (3) vary per draw.
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, light_bg, &[]);
-                pass.set_bind_group(4, instance_bg, &[]);
-                pass.set_bind_group(5, &scene_color.fragment_bind_group, &[]);
+                pass.set_bind_group(4, &scene_color.fragment_bind_group, &[]);
 
                 // Opaque depth semantics render order-independently (no
                 // back-to-front reversal). Rebind the pipeline only across a

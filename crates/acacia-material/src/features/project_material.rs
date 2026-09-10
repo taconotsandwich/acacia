@@ -10,7 +10,6 @@ pub(super) fn draw_authored_command(
     resources: &RenderResources<'_>,
     camera: &BindGroup,
     light: &BindGroup,
-    instance: &BindGroup,
     indirect: Option<&Buffer>,
 ) {
     let Ok(model) = resources.bind_groups.get_group(command.model_bind_group) else {
@@ -30,7 +29,6 @@ pub(super) fn draw_authored_command(
     pass.set_bind_group(1, light, &[]);
     pass.set_bind_group(2, model, &[]);
     pass.set_bind_group(3, material, &[]);
-    pass.set_bind_group(4, instance, &[]);
     pass.set_vertex_buffer(0, vertex.slice(..));
     pass.set_index_buffer(index.slice(..), acacia_gpu::IndexFormat::Uint32);
     for pipeline in command

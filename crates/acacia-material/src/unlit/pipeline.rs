@@ -15,27 +15,26 @@ pub struct UnlitPipelineRes {
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
-    pub instance_bg_layout: BindGroupLayoutHandle,
     pub empty_bg: acacia_gpu::api::BindGroup,
     /// Opaque pipeline compiled with the `GPU_DRIVEN_INSTANCING` define and a
-    /// two-binding group-4 layout (instances + visible_indices). Selected by
+    /// two-binding group-2 layout (instances + visible_indices). Selected by
     /// the `OpaqueUnlitFeature` GPU-driven branch for the homogeneous instanced
     /// draw; the default pipelines above are unaffected.
     pub gpu_driven_pipeline: acacia_gpu::api::RenderPipeline,
-    /// Raw group-4 layout for the GPU-driven pipeline, kept so the draw loop can
+    /// Raw group-2 layout for the GPU-driven pipeline, kept so the draw loop can
     /// build the inline bind group (binding 0 = instance_data, binding 1 =
     /// visible_instances) from graph-resolved buffers at execute time.
     pub gpu_driven_instance_bgl: acacia_gpu::api::BindGroupLayout,
     /// GPU-driven pipeline compiled with both `GPU_DRIVEN_INSTANCING` and
     /// `BINDLESS` (spec task #15). Identical to `gpu_driven_pipeline` except it
-    /// adds a group-5 `binding_array<texture_2d<f32>>` + sampler and samples each
+    /// adds a group-4 `binding_array<texture_2d<f32>>` + sampler and samples each
     /// instance's albedo by its per-instance `material_id`. Selected by the
     /// `OpaqueUnlitFeature` bindless branch when a `BindlessTextures` registry +
     /// `BindlessDraw { enabled: true }` opt-in are present; the other pipelines
     /// are unaffected. `None` when the adapter lacks the bindless features, so
     /// the bindless path is simply never taken there.
     pub bindless_pipeline: Option<acacia_gpu::api::RenderPipeline>,
-    /// Group-5 layout the bindless pipeline was built with (capacity
+    /// Group-4 layout the bindless pipeline was built with (capacity
     /// `DEFAULT_BINDLESS_CAPACITY`). Bind groups from a `BindlessTextures` of the
     /// same capacity are layout-compatible with it. `None` mirrors
     /// `bindless_pipeline`.
@@ -51,7 +50,6 @@ impl UnlitPipelineRes {
         bind_groups: &mut BindGroupStore,
         camera_bg_layout: BindGroupLayoutHandle,
         model_bg_layout: BindGroupLayoutHandle,
-        instance_bg_layout: BindGroupLayoutHandle,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let hdr_format = target_settings.hdr_format;
@@ -68,7 +66,6 @@ impl UnlitPipelineRes {
         let camera_layout = bind_groups.get_layout(camera_bg_layout).unwrap();
         let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
-        let instance_layout = bind_groups.get_layout(instance_bg_layout).unwrap();
 
         let empty_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
@@ -87,7 +84,6 @@ impl UnlitPipelineRes {
             scene: &empty_layout,
             model: model_layout,
             material: material_layout,
-            instances: instance_layout,
         }
         .create(gpu, "unlit_pipeline", &[])?;
 
@@ -160,12 +156,8 @@ impl UnlitPipelineRes {
             None,
         )?;
 
-        // GPU-driven instanced variant. Compiled from the same shader with the
-        // GPU_DRIVEN_INSTANCING define, using a two-binding group-4 layout
-        // (instances + visible_indices). The group-2 model uniform layout is
-        // still listed so groups 0/1/3 keep their indices; the draw loop simply
-        // never binds group 2 on this path. This costs one extra pipeline at
-        // init and changes no behavior unless the GPU-driven branch selects it.
+        // GPU-driven draws read model matrices from instances and visible indices
+        // in group 2 instead of a per-model uniform.
         let mut gpu_driven_defines = BTreeSet::new();
         gpu_driven_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
         let gpu_driven_package =
@@ -182,15 +174,11 @@ impl UnlitPipelineRes {
                 entries: &crate::binding_layouts::instance_entries(true),
             })?;
 
-        // The GPU_DRIVEN_INSTANCING shader omits the group-2 model uniform, so
-        // group 2 here is the empty layout (not model_layout). Groups 0/1/3/4
-        // keep their indices so camera/material/instance bindings line up.
         let gpu_driven_pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: camera_layout,
             scene: &empty_layout,
-            model: &empty_layout,
+            model: &gpu_driven_instance_bgl,
             material: material_layout,
-            instances: &gpu_driven_instance_bgl,
         }
         .create(gpu, "unlit_pipeline_gpu_driven", &[])?;
 
@@ -236,7 +224,7 @@ impl UnlitPipelineRes {
             })?;
 
         // Bindless multi-material GPU-driven variant (#15). Compiled with
-        // GPU_DRIVEN_INSTANCING + BINDLESS, adding a dedicated group-5
+        // GPU_DRIVEN_INSTANCING + BINDLESS, adding a dedicated group-4
         // `binding_array<texture_2d<f32>>` + sampler that each instance indexes
         // by its `material_id`. Built only when the adapter advertises the
         // bindless features, so on adapters lacking them this is `None` and the
@@ -261,7 +249,7 @@ impl UnlitPipelineRes {
                     package: &bindless_package,
                 })?;
 
-            // Group-5 layout: the bindless albedo array + its sampler. Built
+            // Group-4 layout: the bindless albedo array + its sampler. Built
             // with the SAME descriptor `BindlessTextures::with_capacity`
             // uses (capacity DEFAULT_BINDLESS_CAPACITY), so a registry of
             // that capacity produces a layout-compatible bind group.
@@ -273,15 +261,14 @@ impl UnlitPipelineRes {
                     ),
                 })?;
 
-            // Groups 0-4 are exactly the gpu_driven layout; group 5 is the
+            // Groups 0-3 are exactly the gpu_driven layout; group 4 is the
             // bindless array. The non-bindless pipelines' layouts are
             // untouched.
             let bindless_pipeline_layout = crate::binding_layouts::GeometryLayouts {
                 camera: camera_layout,
                 scene: &empty_layout,
-                model: &empty_layout,
+                model: &gpu_driven_instance_bgl,
                 material: material_layout,
-                instances: &gpu_driven_instance_bgl,
             }
             .create(gpu, "unlit_pipeline_bindless", &[&bindless_textures_bgl])?;
 
@@ -341,7 +328,6 @@ impl UnlitPipelineRes {
             camera_bg_layout,
             model_bg_layout,
             material_bg_layout,
-            instance_bg_layout,
             empty_bg,
             gpu_driven_pipeline,
             gpu_driven_instance_bgl,

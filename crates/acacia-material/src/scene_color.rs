@@ -7,7 +7,7 @@
 //! `scene_color_copy` compute pass snapshots `hdr` into a self-managed
 //! mip-pyramided texture ([`SceneColorTarget`]) using the same
 //! copy-then-box-downsample idiom as the bloom and HiZ pyramids. The
-//! `forward_transmissive` render pass then binds the pyramid at group 5 and
+//! `forward_transmissive` render pass then binds the pyramid at group 4 and
 //! shades refraction from it.
 //!
 //! Single snapshot, no recursion: transmissive surfaces see the opaque world
@@ -55,7 +55,7 @@ fn scene_color_mip_count(width: u32, height: u32) -> u32 {
 }
 
 /// GPU-side uniform matching `SceneColorParams` in `shaders/pbr/gbuffer.wgsl`
-/// (group 5, binding 2). Padded to 16 bytes.
+/// (group 4, binding 2). Padded to 16 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct SceneColorParamsGpu {
@@ -106,7 +106,7 @@ pub struct SceneColorTarget {
     /// `SceneColorParams` uniform (mip_max). Kept alive for the bind group.
     #[allow(dead_code)]
     params_buffer: acacia_gpu::api::Buffer,
-    /// Group-5 bind group for the forward transmissive pipeline: full-chain
+    /// Group-4 bind group for the forward transmissive pipeline: full-chain
     /// view + trilinear sampler + params uniform.
     pub fragment_bind_group: acacia_gpu::api::BindGroup,
 }
@@ -122,7 +122,7 @@ unsafe impl Sync for SceneColorTarget {}
 impl SceneColorTarget {
     /// Create the pyramid texture, its build pipelines, and all cacheable
     /// bind groups. `scene_color_bg_layout` is
-    /// [`PbrPipelineRes::scene_color_bg_layout`] (group 5 of the transmissive
+    /// [`PbrPipelineRes::scene_color_bg_layout`] (group 4 of the transmissive
     /// pipeline); taking it as a parameter keeps this constructible in GPU
     /// tests without the full pipeline resource.
     pub fn new(

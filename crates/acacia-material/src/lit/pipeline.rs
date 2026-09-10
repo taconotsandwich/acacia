@@ -30,29 +30,28 @@ pub struct LitPipelineRes {
     pub light_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
-    pub instance_bg_layout: BindGroupLayoutHandle,
     /// Empty bind group bound on the GPU-driven lit path at the layout slots the
-    /// GPU-driven lit shader does not read (group 2 model, group 5 forward-plus).
+    /// GPU-driven lit shader does not read (group 4 forward-plus).
     /// Bound only to satisfy wgpu's "all layout slots bound" rule.
     pub empty_bg: acacia_gpu::api::BindGroup,
-    /// Raw group-4 layout (instances + visible_indices) for the GPU-driven lit
-    /// pipeline, kept so the draw loop can build the inline group-4 bind group
+    /// Raw group-2 layout (instances + visible_indices) for the GPU-driven lit
+    /// pipeline, kept so the draw loop can build the inline group-2 bind group
     /// from graph-resolved buffers at execute time. Identical in shape to the
     /// unlit path's `gpu_driven_instance_bgl`.
     pub gpu_driven_instance_bgl: acacia_gpu::api::BindGroupLayout,
     /// GPU-driven + BINDLESS lit pipeline (slice 5). Compiled from the lit
     /// shader with `GPU_DRIVEN_INSTANCING` + `BINDLESS`; samples each instance's
     /// albedo + per-material params (base_color / tiling / offset / alpha_cutoff
-    /// / shininess / has_texture) from a dedicated group-6 bindless array, and
+    /// / shininess / has_texture) from a dedicated group-5 bindless array, and
     /// runs Blinn-Phong over the group-1 light buffer EXACTLY as the legacy
     /// (NON-Forward+) lit fragment does. Selected by the `OpaqueUnlitFeature`
     /// lit sub-pass GPU-driven branch when a `LitGpuDrivenState` +
     /// `BindlessTextures` are present. `None` when the adapter lacks the bindless
     /// features, so the lit GPU-driven path is simply never taken there (the
-    /// producer also gates on it). Group 5 is the empty layout (Forward+ is never
-    /// combined with this path); group 6 is the bindless array.
+    /// producer also gates on it). Group 4 is the empty layout (Forward+ is never
+    /// combined with this path); group 5 is the bindless array.
     pub bindless_pipeline: Option<acacia_gpu::api::RenderPipeline>,
-    /// Group-6 layout the lit bindless pipeline was built with (capacity
+    /// Group-5 layout the lit bindless pipeline was built with (capacity
     /// `DEFAULT_BINDLESS_CAPACITY`). A `BindlessTextures` of the same capacity is
     /// layout-compatible. `None` mirrors `bindless_pipeline`.
     pub bindless_textures_bgl: Option<acacia_gpu::api::BindGroupLayout>,
@@ -113,7 +112,6 @@ impl LitPipelineRes {
         let light_layout = bind_groups.get_layout(layouts.light_bg_layout).unwrap();
         let model_layout = bind_groups.get_layout(layouts.model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
-        let instance_layout = bind_groups.get_layout(layouts.instance_bg_layout).unwrap();
         let forward_plus_bg_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("forward_plus_lighting"),
@@ -124,15 +122,11 @@ impl LitPipelineRes {
                 ],
             })?;
 
-        // The instance buffer lives at @group(4); forward-plus storage layouts
-        // are at @group(5) in the WGSL so they don't collide with the shared
-        // instance buffer binding used by every PBR/Lit/Stylized/Unlit shader.
         let pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: camera_layout,
             scene: light_layout,
             model: model_layout,
             material: material_layout,
-            instances: instance_layout,
         }
         .create(gpu, "lit_pipeline", &[])?;
         let forward_plus_pipeline_layout = crate::binding_layouts::GeometryLayouts {
@@ -140,7 +134,6 @@ impl LitPipelineRes {
             scene: light_layout,
             model: model_layout,
             material: material_layout,
-            instances: instance_layout,
         }
         .create(gpu, "lit_forward_plus_pipeline", &[&forward_plus_bg_layout])?;
 
@@ -272,7 +265,7 @@ impl LitPipelineRes {
 
         // --- GPU-driven + BINDLESS lit pipeline (slice 5) ---
         // The empty layout fills the GPU-driven lit pipeline's group-2 (model)
-        // and group-5 (forward-plus) slots, which the GPU_DRIVEN_INSTANCING +
+        // and group-4 (forward-plus) slots, which the GPU_DRIVEN_INSTANCING +
         // BINDLESS shader does not read. Groups 0/1/3/4/6 keep their indices.
         let empty_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
@@ -285,7 +278,7 @@ impl LitPipelineRes {
             entries: &[],
         })?;
 
-        // Two-binding group-4 (instances + visible_indices) for the GPU-driven
+        // Two-binding group-2 (instances + visible_indices) for the GPU-driven
         // vertex shader, identical in shape to the unlit path's layout.
         let gpu_driven_instance_bgl =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
@@ -311,7 +304,7 @@ impl LitPipelineRes {
                         package: &bindless_package,
                     })?;
 
-                // Group-6 layout: the bindless albedo array + sampler + per-slot
+                // Group-5 layout: the bindless albedo array + sampler + per-slot
                 // params. Built with the SAME descriptor
                 // `BindlessTextures::with_capacity` uses (capacity
                 // DEFAULT_BINDLESS_CAPACITY), so a registry of that capacity
@@ -324,16 +317,12 @@ impl LitPipelineRes {
                         ),
                     })?;
 
-                // Pipeline layout slots: 0 camera, 1 light, 2 empty (model
-                // unused), 3 material (dummy; bindless reads params from group 6),
-                // 4 instances+visible, 5 empty (Forward+ unused on this path), 6
-                // bindless array. `max_bind_groups >= 7` so slot 6 is available.
+                // Group 4 reserves the Forward+ slot; group 5 holds bindless materials.
                 let bindless_pipeline_layout = crate::binding_layouts::GeometryLayouts {
                     camera: camera_layout,
                     scene: light_layout,
-                    model: &empty_layout,
+                    model: &gpu_driven_instance_bgl,
                     material: material_layout,
-                    instances: &gpu_driven_instance_bgl,
                 }
                 .create(
                     gpu,
@@ -405,7 +394,6 @@ impl LitPipelineRes {
             light_bg_layout: layouts.light_bg_layout,
             model_bg_layout: layouts.model_bg_layout,
             material_bg_layout,
-            instance_bg_layout: layouts.instance_bg_layout,
             empty_bg,
             gpu_driven_instance_bgl,
             bindless_pipeline,

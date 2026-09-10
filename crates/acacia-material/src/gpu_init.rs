@@ -34,7 +34,6 @@ pub struct GpuPipelineInit {
     pub shadow_depth_pipeline: ShadowDepthPipelineRes,
     // Layout handles (for the editor's render cache)
     pub model_bg_layout: BindGroupLayoutHandle,
-    pub instance_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
     pub lit_material_bg_layout: BindGroupLayoutHandle,
     pub default_material_bg: BindGroupHandle,
@@ -72,15 +71,13 @@ pub fn init_gpu_pipeline_resources(
 ) -> Result<GpuPipelineInit, ShaderError> {
     let camera_ub = CameraUniformBuffer::new(gpu, buffers, bind_groups);
     let model_bg_layout = create_model_bind_group_layout(gpu, bind_groups);
-    let instance_gpu_buffer = InstanceGpuBuffer::new(gpu, buffers, bind_groups);
-    let instance_bg_layout = instance_gpu_buffer.bind_group_layout;
+    let instance_gpu_buffer = InstanceGpuBuffer::new(gpu, buffers);
     let unlit_pipeline = UnlitPipelineRes::new(
         gpu,
         shaders,
         bind_groups,
         camera_ub.layout,
         model_bg_layout,
-        instance_bg_layout,
         config.target,
     )?;
 
@@ -133,7 +130,6 @@ pub fn init_gpu_pipeline_resources(
         camera_bg_layout: camera_ub.layout,
         light_bg_layout: light_buffer.bind_group_layout,
         model_bg_layout,
-        instance_bg_layout,
     };
     let lit_pipeline =
         LitPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
@@ -208,7 +204,6 @@ pub fn init_gpu_pipeline_resources(
         deferred_lighting_pipeline,
         shadow_depth_pipeline,
         model_bg_layout,
-        instance_bg_layout,
         material_bg_layout,
         lit_material_bg_layout,
         default_material_bg,
