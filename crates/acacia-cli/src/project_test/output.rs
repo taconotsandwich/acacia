@@ -163,3 +163,10 @@ fn json(
     })?;
     writeln!(output)
 }
+
+pub(super) fn image(
+    output: &mut impl Write,
+    image: &acacia_test_runner::TestImage,
+) -> io::Result<()> {
+    json(output, image, false)
+}

@@ -32,6 +32,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Discover and run authored project tests.
+    #[cfg(feature = "test")]
+    Test {
+        #[command(subcommand)]
+        action: acacia_cli::project_test::TestAction,
+    },
     /// Build an Acacia project for a target platform.
     #[cfg(feature = "build")]
     Build {
@@ -352,6 +358,8 @@ fn main() {
     let cli = Cli::parse();
 
     let result = match cli.command {
+        #[cfg(feature = "test")]
+        Commands::Test { action } => acacia_cli::project_test::cmd_test(action),
         #[cfg(feature = "build")]
         Commands::Build {
             project,
