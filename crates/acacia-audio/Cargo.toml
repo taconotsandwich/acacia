@@ -104,6 +104,9 @@ rustfft                     = { workspace = true, optional = true }
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+libc.workspace = true
+
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 cpal = { workspace = true, features = ["wasm-bindgen"] }
 wasm-bindgen.workspace = true

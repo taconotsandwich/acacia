@@ -279,6 +279,7 @@ dependencies = [
  "hound",
  "insta",
  "lewton",
+ "libc",
  "ogg",
  "proptest",
  "ropus",

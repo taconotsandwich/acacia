@@ -19,6 +19,21 @@ impl RenderWorker {
         let thread = std::thread::Builder::new()
             .name("acacia-audio-render".into())
             .spawn(move || {
+                #[cfg(target_os = "macos")]
+                {
+                    // This worker must replenish short output buffers before
+                    // the device consumes them, including during UI/build load.
+                    // SAFETY: QoS applies only to the calling worker thread.
+                    let status = unsafe {
+                        libc::pthread_set_qos_class_self_np(
+                            libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE,
+                            0,
+                        )
+                    };
+                    if status != 0 {
+                        eprintln!("audio render worker QoS request failed: {status}");
+                    }
+                }
                 while !closing.load(Ordering::Acquire) {
                     producer.pump();
                     std::thread::sleep(std::time::Duration::from_millis(1));
