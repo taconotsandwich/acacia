@@ -32,6 +32,9 @@ toml.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 
+[target.'cfg(unix)'.dev-dependencies]
+libc = "=0.2.189"
+
 [features]
 test = ["dep:acacia-test", "dep:acacia-test-runner", "dep:serde", "dep:serde_json", "dep:ctrlc", "acacia-test-runner/build"]
 default = ["build", "run", "test"]

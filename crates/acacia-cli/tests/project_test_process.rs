@@ -1,0 +1,177 @@
+#![cfg(all(unix, feature = "test"))]
+
+use std::{
+    fs,
+    os::unix::fs::PermissionsExt,
+    path::PathBuf,
+    process::{Child, Command, ExitStatus, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
+
+#[test]
+fn interrupting_test_commands_reports_cancellation_and_reaps_the_compiler() {
+    for action in ["list", "run"] {
+        let mut fixture = Fixture::start(action, "30");
+        fixture.wait_for_compiler();
+        let signal = unsafe { libc::kill(fixture.child.id().try_into().unwrap(), libc::SIGINT) };
+        assert_eq!(
+            signal,
+            0,
+            "signal owned CLI: {}",
+            std::io::Error::last_os_error()
+        );
+        fixture.assert_failure("canceled");
+    }
+}
+
+#[test]
+fn listing_tests_reports_the_build_deadline_and_reaps_the_compiler() {
+    let mut fixture = Fixture::start("list", "5");
+    fixture.wait_for_compiler();
+    fixture.assert_failure("timeout");
+}
+
+struct Fixture {
+    child: Child,
+    compiler_marker: PathBuf,
+    stdout: PathBuf,
+    stderr: PathBuf,
+    _directory: tempfile::TempDir,
+}
+
+impl Fixture {
+    fn start(action: &str, timeout: &str) -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let project = directory.path().join("project");
+        let scripts = project.join("scripts");
+        fs::create_dir_all(scripts.join("src")).unwrap();
+        fs::write(
+            project.join("acacia.toml"),
+            r#"[project]
+name = "CliCancellationQualification"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = ["acacia-script-rs"]
+[native_plugins]
+game = { path = "scripts", importers = false }
+"#,
+        )
+        .unwrap();
+        fs::write(
+            scripts.join("Cargo.toml"),
+            "[package]\nname = \"cli-cancellation-qualification\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[features]\nacacia-tests = []\n",
+        )
+        .unwrap();
+        fs::write(scripts.join("src/lib.rs"), "").unwrap();
+        let compiler = directory.path().join("blocked-cargo");
+        fs::write(
+            &compiler,
+            "#!/bin/sh\nsleep 120 &\nprintf '[%s,%s]' \"$$\" \"$!\" > \"$ACACIA_CLI_COMPILER_MARKER.tmp\"\nmv \"$ACACIA_CLI_COMPILER_MARKER.tmp\" \"$ACACIA_CLI_COMPILER_MARKER\"\nwait\n",
+        )
+        .unwrap();
+        fs::set_permissions(&compiler, fs::Permissions::from_mode(0o755)).unwrap();
+        let compiler_marker = directory.path().join("compiler-pids.json");
+        let stdout = directory.path().join("stdout");
+        let stderr = directory.path().join("stderr");
+        let child = Command::new(env!("CARGO_BIN_EXE_acacia"))
+            .args(["test", action, "--project"])
+            .arg(&project)
+            .args(["--format", "json", "--build-timeout-secs", timeout])
+            .env("CARGO", compiler)
+            .env("ACACIA_CLI_COMPILER_MARKER", &compiler_marker)
+            .stdin(Stdio::null())
+            .stdout(fs::File::create(&stdout).unwrap())
+            .stderr(fs::File::create(&stderr).unwrap())
+            .spawn()
+            .unwrap();
+        Self {
+            child,
+            compiler_marker,
+            stdout,
+            stderr,
+            _directory: directory,
+        }
+    }
+
+    fn compiler_pids(&self) -> Option<[i32; 2]> {
+        fs::read(&self.compiler_marker)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+    }
+
+    fn wait_for_compiler(&mut self) {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while self.compiler_pids().is_none() {
+            assert!(
+                self.child.try_wait().unwrap().is_none() && Instant::now() < deadline,
+                "CLI did not enter the compiler: {}",
+                self.output()
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn wait(&mut self) -> ExitStatus {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            if let Some(status) = self.child.try_wait().unwrap() {
+                return status;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "CLI did not exit: {}",
+                self.output()
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn assert_failure(&mut self, expected: &str) {
+        let status = self.wait();
+        assert!(!status.success(), "{}", self.output());
+        // Parsing the entire stream rejects an extra JSON event or diagnostic.
+        let document: serde_json::Value = serde_json::from_slice(&fs::read(&self.stdout).unwrap())
+            .unwrap_or_else(|error| panic!("invalid JSON: {error}; {}", self.output()));
+        assert_eq!(document["error"]["kind"], expected, "{}", self.output());
+        let pids = self.compiler_pids().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while pids.into_iter().any(alive) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert!(
+            pids.into_iter().all(|pid| !alive(pid)),
+            "compiler descendants survived: {pids:?}"
+        );
+        fs::remove_file(&self.compiler_marker).unwrap();
+    }
+
+    fn output(&self) -> String {
+        format!(
+            "stdout={}\nstderr={}",
+            fs::read_to_string(&self.stdout).unwrap(),
+            fs::read_to_string(&self.stderr).unwrap()
+        )
+    }
+}
+
+fn alive(pid: i32) -> bool {
+    assert!(pid > 0, "invalid owned process ID");
+    unsafe { libc::kill(pid, 0) == 0 }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        if self.child.try_wait().ok().flatten().is_none() {
+            let _ = self.child.kill();
+        }
+        let _ = self.child.wait();
+        // A failed assertion must also release the fixture's compiler processes.
+        if let Some(pids) = self.compiler_pids() {
+            for pid in pids.into_iter().filter(|pid| *pid > 0) {
+                unsafe { libc::kill(pid, libc::SIGKILL) };
+            }
+        }
+    }
+}

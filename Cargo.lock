@@ -449,6 +449,7 @@ dependencies = [
  "acacia-test-runner",
  "clap",
  "ctrlc",
+ "libc",
  "semver",
  "serde",
  "serde_json",
