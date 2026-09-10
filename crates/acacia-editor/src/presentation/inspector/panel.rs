@@ -64,6 +64,13 @@ impl InspectorPanel {
             ui_collapsed: false,
         };
         if !focused {
+            #[cfg(feature = "editor-package-acacia-animation3d")]
+            panel.rows.extend(
+                crate::presentation::asset_structure::skeleton::skeleton_inspector_rows(
+                    snapshot,
+                    selected_structure_id,
+                ),
+            );
             for section in snapshot
                 .inspector_sections
                 .iter()

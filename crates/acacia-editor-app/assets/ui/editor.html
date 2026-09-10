@@ -307,6 +307,11 @@
             <button id="preview-mode-world2d" class="flat-button" data-action="preview-mode-world2d" data-bind-class="preview-mode-world2d" focusable="false"><img src="project://assets/ui/icons/globe-alt.png"><ui-use component="tooltip" text="World — preview with a synthetic 2D world placement"></ui-use></button>
           </div>
           <div class="preview-info" data-bind-visible="preview-info"><label data-bind-text="preview-detail"></label><label class="preview-message" data-bind-text="preview-message"></label></div>
+          <div class="preview-modes" data-bind-visible="preview-skeleton">
+            <button class="flat-button" data-action="preview-skeleton-rest" focusable="false">Rest</button>
+            <button class="flat-button" data-action="preview-skeleton-bind" focusable="false">Bind</button>
+            <button class="flat-button" data-action="preview-skeleton-overlay" focusable="false">Overlay</button>
+          </div>
           <div id="asset-preview-input" class="viewport asset-preview" focusable="false" accessibility-label="Asset Preview" data-bind-visible="preview-image">
             <img id="asset-preview-surface">
             <img id="asset-preview-overlay">

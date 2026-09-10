@@ -115,6 +115,10 @@ pub struct EditorPanelSnapshot {
     /// `AnimationClip3D` `.acaciadata`.
     pub animation_panel: Option<AnimationPanelView>,
     pub animation_selection: crate::presentation::animation::AnimationSelection,
+    /// Read-only imported skeleton data, including an explicit failure when its
+    /// active-target object cannot be read or validated.
+    pub skeleton_inspection: Option<super::SkeletonInspectionView>,
+    pub inspector_skeleton_inspection: Option<super::SkeletonInspectionView>,
     /// Project-relative path of the open world document, or `None` when none is
     /// open. Doubles as the document id on the wire.
     pub world_document_path: Option<String>,

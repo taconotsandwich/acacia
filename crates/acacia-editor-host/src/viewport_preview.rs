@@ -118,6 +118,50 @@ pub fn sync_asset_preview(
     active_key: &mut Option<ViewportPreviewKey>,
 ) -> Result<bool, String> {
     let snapshot = session.snapshot();
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
+    if let Some(view) = &snapshot.skeleton_inspection {
+        #[cfg(feature = "editor-package-acacia-ui")]
+        renderer.set_ui_selection_highlight(None);
+        let pose = match &view.data {
+            Ok(pose) => pose,
+            Err(_) => {
+                let empty = empty_viewport_preview_world("skeleton-error");
+                if preview_content_matches(active_key.as_ref(), &empty.key) {
+                    return Ok(false);
+                }
+                renderer.reload_world(&empty.world)?;
+                renderer.set_selection(None);
+                *active_key = Some(empty.key);
+                return Ok(true);
+            }
+        };
+        let matching_structure = selection.asset_id.as_str() == view.asset_id;
+        let selected = selection
+            .element_id
+            .as_str()
+            .strip_prefix("bone:")
+            .and_then(|index| index.parse::<usize>().ok())
+            .filter(|index| matching_structure && *index < pose.bones.len());
+        let mode = selection.skeleton_mode;
+        let key = ViewportPreviewKey::Skeleton {
+            asset_id: view.asset_id.clone(),
+            object_sha256: view.object_sha256.clone(),
+            selected,
+            mode,
+        };
+        if preview_content_matches(active_key.as_ref(), &key) {
+            return Ok(false);
+        }
+        let frame = !matches!(active_key, Some(ViewportPreviewKey::Skeleton { asset_id, object_sha256, .. })
+            if *asset_id == view.asset_id && *object_sha256 == view.object_sha256);
+        renderer.reload_world(&empty_viewport_preview_world("skeleton").world)?;
+        renderer.show_skeleton_pose(pose, mode, selected, frame);
+        *active_key = Some(key);
+        return Ok(true);
+    }
     let preview = asset_preview_world(selection, &snapshot)?;
     renderer.set_selection(preview.selection.clone());
     // Mirror the Asset Structure element selection into the UI-document preview

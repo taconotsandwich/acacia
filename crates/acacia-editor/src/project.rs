@@ -52,6 +52,11 @@ use crate::state::{TimelineClipView, TimelineSampleEdit, TimelineSampleValue, Ti
 mod animation;
 #[path = "project/asset_bytes.rs"]
 mod asset_bytes;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+#[path = "project/skeleton.rs"]
+mod skeleton;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+pub(crate) use skeleton::{selected_skeleton_view, skeleton_view_for_asset};
 #[path = "project/asset_create.rs"]
 mod asset_create;
 #[path = "project/asset_document.rs"]

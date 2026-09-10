@@ -30,6 +30,8 @@ pub struct EditorPresentation {
     pub asset_structure: TreeView,
     pub assets: AssetBrowserView,
     pub structure_selection: AssetElementSelection,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    pub skeleton_preview_mode: crate::state::SkeletonPreviewMode,
     pub profiler: ProfilerView,
     pub game_view: GameViewSettings,
     pub build: build::BuildView,

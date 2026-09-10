@@ -42,6 +42,8 @@ impl UiDocumentPreviewMode {
 pub struct AssetPreviewSelection {
     pub asset_id: String,
     pub element_id: String,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    pub skeleton_mode: crate::state::SkeletonPreviewMode,
     #[cfg(feature = "editor-package-acacia-ui")]
     pub ui_mode: UiDocumentPreviewMode,
 }
@@ -52,6 +54,8 @@ impl AssetPreviewSelection {
         Self {
             asset_id: structure.asset_id,
             element_id: structure.selected_id,
+            #[cfg(feature = "editor-package-acacia-animation3d")]
+            skeleton_mode: snapshot.presentation.skeleton_preview_mode,
             #[cfg(feature = "editor-package-acacia-ui")]
             ui_mode: snapshot.presentation.ui_preview_mode,
         }
@@ -102,6 +106,23 @@ pub fn asset_preview_context(
     } else {
         structure_kind
     };
+    if let Some(view) = &snapshot.skeleton_inspection {
+        let detail = match &view.data {
+            Ok(_) if !cfg!(feature = "editor-package-acacia-rendering3d") =>
+                "Skeleton rendering requires the rendering3d editor package. Bone properties remain available in the Inspector.".into(),
+            Ok(pose) => format!(
+                "{} bones. Select a bone in Asset Structure to inspect its matrices.",
+                pose.bones.len()
+            ),
+            Err(error) => error.clone(),
+        };
+        return (
+            format!("Skeleton: {}", view.asset_name),
+            detail,
+            "Right-drag to orbit. Rest: blue. Bind: orange. Selected: yellow.".into(),
+            cfg!(feature = "editor-package-acacia-rendering3d") && view.data.is_ok(),
+        );
+    }
     let image_preview = is_image_path(&asset.path);
     let component_summary =
         node_asset_preview_component_summary(snapshot, asset, selected_id.as_str());
@@ -139,6 +160,10 @@ pub fn asset_preview_context(
 /// not on bridge/view state, so it is exercised directly by the sink tests.
 pub fn asset_has_preview(asset: &AssetEntry) -> bool {
     is_image_path(&asset.path)
+        || (cfg!(all(
+            feature = "editor-package-acacia-animation3d",
+            feature = "editor-package-acacia-rendering3d"
+        )) && asset.kind == "acacia.animation3d.skeleton")
         || is_node_asset(asset)
         || is_ui_document_preview_asset_cfg(asset)
         || is_css_stylesheet_preview_asset_cfg(asset)

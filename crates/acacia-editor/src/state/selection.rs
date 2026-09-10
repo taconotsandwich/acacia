@@ -21,6 +21,15 @@ impl EditorState {
             .unwrap_or_else(|| self.current_selection())
     }
 
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    pub(crate) fn inspector_asset_id(&self) -> Option<String> {
+        if self.project_settings_target {
+            return None;
+        }
+        let target = self.inspector_target();
+        (target.node_id.is_empty() && !target.asset_id.is_empty()).then_some(target.asset_id)
+    }
+
     pub(super) fn validated_inspector_lock(&self) -> Option<SelectionState> {
         self.inspector_locked_target
             .as_ref()

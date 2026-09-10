@@ -79,6 +79,12 @@ mod selection;
 mod selection_overlay;
 #[path = "viewport/sizing.rs"]
 mod sizing;
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-editor"
+))]
+#[path = "viewport/skeleton_preview.rs"]
+mod skeleton_preview;
 #[path = "viewport/startup.rs"]
 mod startup;
 #[path = "viewport/surfaces.rs"]

@@ -17,6 +17,16 @@ pub enum ViewportPreviewKey {
         selected_node_id: String,
         source_stamp: ViewportSourceStamp,
     },
+    #[cfg(all(
+        feature = "editor-package-acacia-animation3d",
+        feature = "editor-package-acacia-editor"
+    ))]
+    Skeleton {
+        asset_id: String,
+        object_sha256: String,
+        selected: Option<usize>,
+        mode: acacia_editor::state::SkeletonPreviewMode,
+    },
     #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument {
         asset_id: String,

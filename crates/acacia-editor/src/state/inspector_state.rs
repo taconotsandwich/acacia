@@ -187,6 +187,8 @@ impl EditorState {
             // Same for the selected animation clip source.
             animation_panel: None,
             animation_selection: crate::presentation::animation::AnimationSelection::default(),
+            skeleton_inspection: None,
+            inspector_skeleton_inspection: None,
             can_redo: self.history.can_redo(),
             undo_label: self.history.undo_label().unwrap_or_default().to_string(),
             redo_label: self.history.redo_label().unwrap_or_default().to_string(),
