@@ -72,7 +72,16 @@ impl Start for NativeServerProbe {
             vec![identity.certificate_der().to_vec()],
             identity.private_key_der().to_vec(),
         )
-        .expect("WebSocket TLS identity");
+        .expect("WebSocket TLS identity")
+        .with_allowed_origins(
+            std::env::var("ACACIA_CONFORMANCE_BROWSER_ORIGINS")
+                .unwrap_or_default()
+                .split(',')
+                .filter(|origin| !origin.is_empty())
+                .map(str::to_owned)
+                .collect(),
+        )
+        .expect("browser origin allowlist");
         let listeners = ServerListeners::new(
             vec![
                 ServerListener::Quic {

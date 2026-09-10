@@ -72,7 +72,7 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
         {
             if (_error is not null) throw new InvalidOperationException(_error);
             if (_elapsed.Elapsed > TimeSpan.FromSeconds(90))
-                throw new TimeoutException($"Gameplay phase {_phase} timed out: {Network.LastErrorDetail}");
+                throw new TimeoutException($"Gameplay phase {_phase} timed out: {DiagnosticState()}; {Network.LastErrorDetail}");
             if (_ticket is { IsCompleted: true })
             {
                 TicketResponse ticket = _ticket.GetAwaiter().GetResult();
@@ -110,17 +110,26 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
         }
     }
 
+    private string DiagnosticState()
+    {
+        string peers = string.Join(",", Network.Connections.Select(peer =>
+            $"{peer}:ready={Network.IsPeerReady(peer)}:clock={Network.TryGetTime(peer, out _)}"));
+        string actors = string.Join(",", ConformanceActor.Clients.Select(actor =>
+            $"{Identity(actor).NetworkId}:owner={Identity(actor).Owner}:observer={actor.Observer}:moves={actor.Moves}"));
+        return $"client={Network.IsClient} local={Network.LocalClientId} peers=[{peers}] advertised={_advertised} actors=[{actors}]";
+    }
+
     private static NetworkIdentity Identity(ConformanceActor actor)
     {
         Require(Network.TryGetIdentity(actor.Node, out NetworkIdentity identity), "missing actor identity");
-        Require(Network.TryFind(identity.NetworkId, out Node? found) && found == actor.Node, "network lookup mismatch");
+        Require(Network.TryFind(identity.NetworkId, out Node? found) && actor.Node.Equals(found), "network lookup mismatch");
         return identity;
     }
 
     private static void VerifyHydration(ConformanceActor actor)
     {
         Require(actor.IsAlive && actor.AwakeHealth == 120, "Awake did not see the initial health");
-        Require(actor.Node.ChildCount == 1 && actor.Node.GetChild(0).Parent == actor.Node,
+        Require(actor.Node.ChildCount == 1 && actor.Node.Equals(actor.Node.GetChild(0).Parent),
             "actor hierarchy was not hydrated");
         Identity(actor);
     }

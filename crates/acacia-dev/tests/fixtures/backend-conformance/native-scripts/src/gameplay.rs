@@ -130,6 +130,10 @@ impl Gameplay {
                 .expect("spawn actor");
             cx.set_network_owner(actor, Some(peer))
                 .expect("assign actor");
+            cx.network_interest()
+                .expect("authoritative interest controls")
+                .set_entity_interest(actor, Default::default(), NetworkRelevancy::AlwaysRelevant)
+                .expect("publish actor");
             self.actors.insert(peer, actor);
         }
     }

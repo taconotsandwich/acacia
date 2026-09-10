@@ -197,6 +197,7 @@ pub(super) fn stage_browser(workspace: &Path, project: &Path) {
     manifest["engine"]["packages"]["enabled"] = Value::Array(
         [
             "acacia-networking",
+            "acacia-window",
             "acacia-script-cs",
             "acacia-platform-build",
             "acacia-platform-web",

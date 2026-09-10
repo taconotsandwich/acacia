@@ -25,6 +25,7 @@ public sealed partial class ConformanceGameplayServer : AcaciaScript, IUpdate, I
             if (!Network.IsPeerReady(peer) || _actors.ContainsKey(peer)) continue;
             Node actor = World.Spawn(_asset.Asset);
             Network.SetOwner(actor, peer);
+            Network.Interest.Track(actor, System.Numerics.Vector3.Zero, NetworkVisibility.Always);
             _actors.Add(peer, actor);
         }
     }

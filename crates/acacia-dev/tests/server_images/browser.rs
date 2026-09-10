@@ -205,6 +205,7 @@ for (const method of ["log", "info", "warn", "error"]) {
     const original = console[method].bind(console);
     console[method] = (...values) => {
         original(...values);
+        if (method === "error") globalThis.acaciaGameplayErrors.push(values.map(String).join(" "));
         for (const value of values) {
             if (typeof value !== "string") continue;
             const marker = "ACACIA_GAMEPLAY_CLIENT ";

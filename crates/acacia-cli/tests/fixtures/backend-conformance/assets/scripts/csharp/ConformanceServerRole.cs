@@ -125,6 +125,9 @@ internal static class ConformanceServerRole
         string transport = Required("ACACIA_CONFORMANCE_TRANSPORT");
         string host = Optional("ACACIA_CONFORMANCE_GAME_HOST", "127.0.0.1");
 
+        string[] browserOrigins = (Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_BROWSER_ORIGINS") ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries);
+
         s_subscriptions.Add(Network.OnMessage<ConformancePing>(HandlePing));
         s_subscriptions.Add(Network.OnMessage<ConformanceReady>(HandleReady));
 
@@ -144,7 +147,7 @@ internal static class ConformanceServerRole
                     authenticator,
                     NetworkListener.Quic(port, s_quicIdentity.ServerIdentity, host),
                     NetworkListener.WebSocket(port, host, "/acacia",
-                        WebSocketServerSecurity.Tls(s_quicIdentity.ServerIdentity))));
+                        WebSocketServerSecurity.Tls(s_quicIdentity.ServerIdentity), browserOrigins)));
                 break;
             case "websocket":
                 Network.StartServer(NetworkServerOptions.WebSocket(
@@ -152,7 +155,7 @@ internal static class ConformanceServerRole
                     authenticator,
                     host,
                     "/acacia",
-                    security: WebSocketServerSecurity.LocalDevelopment()));
+                    security: WebSocketServerSecurity.LocalDevelopment(), allowedOrigins: browserOrigins));
                 break;
             default:
                 throw new InvalidOperationException(
