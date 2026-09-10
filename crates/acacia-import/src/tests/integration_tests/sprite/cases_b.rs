@@ -351,7 +351,7 @@ value = 1.0
     assert_eq!(clip.sample_rate, 30.0);
     assert_eq!(clip.tracks.len(), 1);
     assert_eq!(clip.tracks[0].bone_index, 0);
-    assert_eq!(clip.tracks[0].translations.keyframes.len(), 2);
+    assert_eq!(clip.tracks[0].translations.len(), 2);
     assert_eq!(clip.tracks[0].translations.sample(1.0).x, 2.0);
     assert_eq!(clip.morph_tracks.len(), 1);
     assert_eq!(clip.morph_tracks[0].target_name, "Smile");

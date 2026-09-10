@@ -60,8 +60,8 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
     .unwrap();
     assert_eq!(clip.tracks.len(), 1);
     assert_eq!(clip.tracks[0].bone_index, 0);
-    assert!(clip.tracks[0].rotations.keyframes.is_empty());
-    assert!(clip.tracks[0].scales.keyframes.is_empty());
+    assert!(clip.tracks[0].rotations.is_empty());
+    assert!(clip.tracks[0].scales.is_empty());
 
     let file = node_file(by_subasset(&imported.result, "node.acacia"));
     assert!(

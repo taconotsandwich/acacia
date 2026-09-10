@@ -1,6 +1,8 @@
 use super::*;
 use std::f32::consts::FRAC_PI_2;
 
+mod compression;
+
 fn kf<T>(time: f32, value: T) -> Keyframe<T>
 where
     T: Serialize,
@@ -66,9 +68,9 @@ fn test_new_sorts_keyframes_by_total_time_order() {
         InterpolationMode::Linear,
     );
 
-    assert_eq!(curve.keyframes[0].time, 0.0);
-    assert_eq!(curve.keyframes[1].time, 1.0);
-    assert_eq!(curve.keyframes[2].time, 2.0);
+    assert_eq!(curve.key(0).unwrap().time, 0.0);
+    assert_eq!(curve.key(1).unwrap().time, 1.0);
+    assert_eq!(curve.key(2).unwrap().time, 2.0);
     assert!((curve.sample(0.5) - 0.5).abs() < 1e-6);
 }
 
@@ -93,7 +95,7 @@ fn test_negative_nan_time_uses_total_order_without_panic() {
         InterpolationMode::Linear,
     );
 
-    assert!(curve.keyframes[0].time.is_nan());
+    assert!(curve.key(0).unwrap().time.is_nan());
     assert!((curve.sample(0.5) - 0.5).abs() < 1e-6);
 }
 

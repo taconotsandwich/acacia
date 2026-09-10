@@ -60,7 +60,10 @@ pub mod node_descriptors;
 
 // Re-exports (only types that exist so far; expanded as batches complete)
 #[cfg(feature = "runtime")]
-pub use clip::{AnimationClip3D, BoneTrack, LoopMode};
+pub use clip::{
+    AnimationClip3D, BoneTrack, ClipCompressionError, ClipCompressionSettings, LoopMode,
+    RootMotionErrorBounds, TransformErrorBounds,
+};
 #[cfg(feature = "runtime")]
 pub use clip_source::{ClipSampleError, ClipSamplingScratch, ClipSource, LoadedClipSource};
 #[cfg(feature = "runtime")]

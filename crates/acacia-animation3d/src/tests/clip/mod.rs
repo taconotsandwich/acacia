@@ -2,6 +2,8 @@ use super::*;
 use crate::curve::{InterpolationMode, Keyframe};
 use glam::Mat4;
 
+mod compression;
+
 fn kf<T: Serialize>(time: f32, value: T) -> Keyframe<T> {
     Keyframe { time, value }
 }

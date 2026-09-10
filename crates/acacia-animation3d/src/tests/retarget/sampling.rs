@@ -189,7 +189,7 @@ fn clips_blend_spaces_and_montages_retarget_before_blending() {
         .get()
         .unwrap();
     assert_eq!(
-        source.tracks[0].translations.keyframes[1].value,
+        source.tracks[0].translations.key(1).unwrap().value,
         Vec3::X * 4.0
     );
 }

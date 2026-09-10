@@ -13,6 +13,11 @@ use acacia_core::AssetId;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::{Quat, Vec3};
 
+mod compression;
+pub use compression::{
+    ClipCompressionError, ClipCompressionSettings, RootMotionErrorBounds, TransformErrorBounds,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LoopMode {
     Once,
@@ -340,17 +345,17 @@ impl AnimationClip3D {
 
             let transform = &mut output.transforms[idx];
             let rest = skeleton.rest_pose.get(idx).copied().unwrap_or(*transform);
-            transform.translation = if track.translations.keyframes.is_empty() {
+            transform.translation = if track.translations.is_empty() {
                 rest.translation
             } else {
                 track.translations.sample(t)
             };
-            transform.rotation = if track.rotations.keyframes.is_empty() {
+            transform.rotation = if track.rotations.is_empty() {
                 rest.rotation
             } else {
                 track.rotations.sample(t)
             };
-            transform.scale = if track.scales.keyframes.is_empty() {
+            transform.scale = if track.scales.is_empty() {
                 rest.scale
             } else {
                 track.scales.sample(t)

@@ -3,6 +3,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::math::slerp_shortest;
 
+mod quantization;
+mod storage;
+mod value;
+pub use quantization::CurveCompressionError;
+use storage::CurveKeys;
+pub use value::CurveValue;
+
 // ---------------------------------------------------------------------------
 // Catmull-Rom helpers
 // ---------------------------------------------------------------------------
@@ -46,13 +53,12 @@ pub enum InterpolationMode {
     CubicSpline,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct AnimationCurve<T>
 where
     T: Serialize,
 {
-    /// Keyframes sorted by `f32::total_cmp` time order, non-empty.
-    pub keyframes: Vec<Keyframe<T>>,
+    keys: CurveKeys<T>,
     pub interpolation: InterpolationMode,
 }
 
@@ -62,14 +68,30 @@ impl<T: Serialize> AnimationCurve<T> {
         // times sort by IEEE total order instead of panicking during sampling.
         keyframes.sort_by(|a, b| a.time.total_cmp(&b.time));
         Self {
-            keyframes,
+            keys: CurveKeys::Lossless(keyframes),
             interpolation,
         }
     }
 
     /// Duration of the curve: last keyframe's time, or 0 if empty.
     pub fn duration(&self) -> f32 {
-        self.keyframes.last().map_or(0.0, |kf| kf.time)
+        if self.is_empty() {
+            0.0
+        } else {
+            self.keys.time(self.len() - 1)
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.keys.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn is_compressed(&self) -> bool {
+        matches!(self.keys, CurveKeys::Quantized(_))
     }
 
     /// Binary search for the segment containing `time`.
@@ -81,13 +103,13 @@ impl<T: Serialize> AnimationCurve<T> {
     /// keyframe, returns `(len - 2, 1.0)`. If before the first, returns
     /// `(0, 0.0)`.
     pub fn find_segment(&self, time: f32) -> (usize, f32) {
-        let len = self.keyframes.len();
+        let len = self.len();
         if len <= 1 {
             return (0, 0.0);
         }
 
-        let first = self.keyframes[0].time;
-        let last = self.keyframes[len - 1].time;
+        let first = self.keys.time(0);
+        let last = self.keys.time(len - 1);
 
         if !matches!(time.total_cmp(&first), std::cmp::Ordering::Greater) {
             return (0, 0.0);
@@ -97,10 +119,7 @@ impl<T: Serialize> AnimationCurve<T> {
         }
 
         // Binary search: find the first keyframe with time > t.
-        let upper = match self
-            .keyframes
-            .binary_search_by(|kf| kf.time.total_cmp(&time))
-        {
+        let upper = match self.keys.search(time) {
             Ok(i) => i,
             Err(i) => i,
         };
@@ -116,8 +135,8 @@ impl<T: Serialize> AnimationCurve<T> {
         };
         let upper = lower + 1;
 
-        let seg_start = self.keyframes[lower].time;
-        let seg_end = self.keyframes[upper].time;
+        let seg_start = self.keys.time(lower);
+        let seg_end = self.keys.time(upper);
         let seg_len = seg_end - seg_start;
 
         let alpha = if seg_len > 0.0 {
@@ -130,35 +149,89 @@ impl<T: Serialize> AnimationCurve<T> {
     }
 }
 
+impl<T: CurveValue> AnimationCurve<T> {
+    /// Decode one key without materializing the curve. An out-of-range request
+    /// returns None for both storage forms.
+    pub fn key(&self, index: usize) -> Option<Keyframe<T>> {
+        (index < self.len()).then(|| Keyframe {
+            time: self.keys.time(index),
+            value: self.keys.value(index),
+        })
+    }
+
+    pub fn keyframes(&self) -> impl ExactSizeIterator<Item = Keyframe<T>> + '_ {
+        (0..self.len()).map(|index| self.key(index).expect("index is in curve range"))
+    }
+
+    fn key_value(&self, index: usize) -> T {
+        self.keys.value(index)
+    }
+}
+
+const CURVE_MAGIC: u32 = 0x4355_5256;
+const CURVE_FORMAT: u16 = 1;
+
+#[derive(Serialize, Deserialize)]
+struct CurvePayload<T: Serialize> {
+    magic: u32,
+    version: u16,
+    keys: CurveKeys<T>,
+    interpolation: InterpolationMode,
+}
+
+impl<T: Serialize> Serialize for AnimationCurve<T> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut fields = serializer.serialize_struct("AnimationCurve", 4)?;
+        fields.serialize_field("magic", &CURVE_MAGIC)?;
+        fields.serialize_field("version", &CURVE_FORMAT)?;
+        fields.serialize_field("keys", &self.keys)?;
+        fields.serialize_field("interpolation", &self.interpolation)?;
+        fields.end()
+    }
+}
+
+impl<'de, T: CurveValue + Deserialize<'de>> Deserialize<'de> for AnimationCurve<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let payload = CurvePayload::<T>::deserialize(deserializer)?;
+        if payload.magic != CURVE_MAGIC || payload.version != CURVE_FORMAT {
+            return Err(serde::de::Error::custom(
+                "unsupported animation curve header",
+            ));
+        }
+        payload.keys.validate().map_err(serde::de::Error::custom)?;
+        Ok(Self {
+            keys: payload.keys,
+            interpolation: payload.interpolation,
+        })
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Sampling: f32
 // ---------------------------------------------------------------------------
 
 impl AnimationCurve<f32> {
     pub fn sample(&self, time: f32) -> f32 {
-        if self.keyframes.is_empty() {
+        if self.is_empty() {
             return 0.0;
         }
-        if self.keyframes.len() == 1 {
-            return self.keyframes[0].value;
+        if self.len() == 1 {
+            return self.key_value(0);
         }
 
         let (idx, alpha) = self.find_segment(time);
-        let a = self.keyframes[idx].value;
-        let b = self.keyframes[idx + 1].value;
+        let a = self.key_value(idx);
+        let b = self.key_value(idx + 1);
 
         match self.interpolation {
             InterpolationMode::Step => a,
             InterpolationMode::Linear => a + (b - a) * alpha,
             InterpolationMode::CubicSpline => {
                 // Catmull-Rom: derive tangents from neighboring keyframes.
-                let p0 = if idx > 0 {
-                    self.keyframes[idx - 1].value
-                } else {
-                    a
-                };
-                let p3 = if idx + 2 < self.keyframes.len() {
-                    self.keyframes[idx + 2].value
+                let p0 = if idx > 0 { self.key_value(idx - 1) } else { a };
+                let p3 = if idx + 2 < self.len() {
+                    self.key_value(idx + 2)
                 } else {
                     b
                 };
@@ -174,28 +247,24 @@ impl AnimationCurve<f32> {
 
 impl AnimationCurve<Vec3> {
     pub fn sample(&self, time: f32) -> Vec3 {
-        if self.keyframes.is_empty() {
+        if self.is_empty() {
             return Vec3::ZERO;
         }
-        if self.keyframes.len() == 1 {
-            return self.keyframes[0].value;
+        if self.len() == 1 {
+            return self.key_value(0);
         }
 
         let (idx, alpha) = self.find_segment(time);
-        let a = self.keyframes[idx].value;
-        let b = self.keyframes[idx + 1].value;
+        let a = self.key_value(idx);
+        let b = self.key_value(idx + 1);
 
         match self.interpolation {
             InterpolationMode::Step => a,
             InterpolationMode::Linear => a.lerp(b, alpha),
             InterpolationMode::CubicSpline => {
-                let p0 = if idx > 0 {
-                    self.keyframes[idx - 1].value
-                } else {
-                    a
-                };
-                let p3 = if idx + 2 < self.keyframes.len() {
-                    self.keyframes[idx + 2].value
+                let p0 = if idx > 0 { self.key_value(idx - 1) } else { a };
+                let p3 = if idx + 2 < self.len() {
+                    self.key_value(idx + 2)
                 } else {
                     b
                 };
@@ -211,16 +280,16 @@ impl AnimationCurve<Vec3> {
 
 impl AnimationCurve<Quat> {
     pub fn sample(&self, time: f32) -> Quat {
-        if self.keyframes.is_empty() {
+        if self.is_empty() {
             return Quat::IDENTITY;
         }
-        if self.keyframes.len() == 1 {
-            return self.keyframes[0].value;
+        if self.len() == 1 {
+            return self.key_value(0);
         }
 
         let (idx, alpha) = self.find_segment(time);
-        let a = self.keyframes[idx].value;
-        let b = self.keyframes[idx + 1].value;
+        let a = self.key_value(idx);
+        let b = self.key_value(idx + 1);
 
         match self.interpolation {
             InterpolationMode::Step => a,
