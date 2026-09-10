@@ -29,6 +29,29 @@ fn server_image_projects_stage_with_resolvable_native_dependencies() {
     for variant in ["rust", "coreclr", "mixed"] {
         let project = staged.path().join(variant);
         stage_project(&workspace, &project, variant);
+        {
+            let mut transaction = acacia_asset::ProjectImportStore::begin_write(&project).unwrap();
+            let mut registry: toml::Value =
+                toml::from_str(&transaction.registry().to_toml().unwrap()).unwrap();
+            for entry in registry["assets"].as_array_mut().unwrap() {
+                entry.as_table_mut().unwrap().remove("importer");
+            }
+            *transaction.registry_mut() =
+                acacia_asset::AssetRegistry::from_toml(&toml::to_string(&registry).unwrap())
+                    .unwrap();
+            transaction.commit().unwrap();
+        }
+        stage_project(&workspace, &project, variant);
+        {
+            let transaction = acacia_asset::ProjectImportStore::begin_write(&project).unwrap();
+            let actor = transaction
+                .registry()
+                .lookup_by_path("assets/nodes/actor.acacia")
+                .unwrap();
+            let importer = actor.importer().expect("restaged actor must be importable");
+            assert_eq!(importer.importer_id(), "node");
+            assert!(importer.settings().values().is_empty());
+        }
         if variant != "coreclr" {
             output(
                 &project,

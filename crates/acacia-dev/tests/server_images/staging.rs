@@ -147,40 +147,47 @@ fn stage_gameplay(project: &Path, variant: &str) {
         write_toml(&scene_path, &scene);
     }
     let mut transaction = acacia_asset::ProjectImportStore::begin_write(project).unwrap();
-    if let Some(entry) = transaction
-        .registry()
-        .lookup_by_path("assets/nodes/actor.acacia")
-    {
-        assert_eq!(
-            entry.id().to_string(),
-            ACTOR_ASSET_ID,
-            "shared fixture asset identity"
-        );
-    } else {
-        let mut registry: Value =
-            toml::from_str(&transaction.registry().to_toml().unwrap()).unwrap();
-        let entry = toml::from_str::<Value>(&format!(
-            r#"
+    let mut registry: Value = toml::from_str(&transaction.registry().to_toml().unwrap()).unwrap();
+    let entries = registry
+        .as_table_mut()
+        .unwrap()
+        .entry("assets")
+        .or_insert_with(|| Value::Array(vec![]))
+        .as_array_mut()
+        .unwrap();
+    let actor = toml::from_str::<Value>(&format!(
+        r#"
 id = "{ACTOR_ASSET_ID}"
 path = "assets/nodes/actor.acacia"
 key = "project://assets/nodes/actor.acacia"
 type_name = "acacia.node.nodeasset"
 labels = []
+
+[importer]
+importer_id = "node"
+[importer.settings]
 "#
-        ))
-        .unwrap();
-        registry
+    ))
+    .unwrap();
+    if let Some(entry) = entries
+        .iter_mut()
+        .find(|entry| entry["path"].as_str() == Some("assets/nodes/actor.acacia"))
+    {
+        assert_eq!(
+            entry["id"].as_str(),
+            Some(ACTOR_ASSET_ID),
+            "shared fixture asset identity"
+        );
+        entry
             .as_table_mut()
             .unwrap()
-            .entry("assets")
-            .or_insert_with(|| Value::Array(vec![]))
-            .as_array_mut()
-            .unwrap()
-            .push(entry);
-        *transaction.registry_mut() =
-            acacia_asset::AssetRegistry::from_toml(&toml::to_string(&registry).unwrap()).unwrap();
-        transaction.commit().unwrap();
+            .insert("importer".into(), actor["importer"].clone());
+    } else {
+        entries.push(actor);
     }
+    *transaction.registry_mut() =
+        acacia_asset::AssetRegistry::from_toml(&toml::to_string(&registry).unwrap()).unwrap();
+    transaction.commit().unwrap();
 }
 
 pub(super) fn stage_browser(workspace: &Path, project: &Path) {
