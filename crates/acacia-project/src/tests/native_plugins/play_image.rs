@@ -8,7 +8,8 @@ fn fixture() -> (tempfile::TempDir, PlayImageBuild) {
         "[project]\nname = \"publication\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let build = PlayImageBuild::generate(temp.path(), &[], None, false, false).unwrap();
+    let build =
+        PlayImageBuild::generate(temp.path(), &[], None, false, false, None, &|| false).unwrap();
     std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
     (temp, build)
 }
@@ -25,11 +26,11 @@ fn failed_or_invalid_metadata_preserves_the_published_image() {
         &build,
         "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
     );
-    let first = build.publish().unwrap();
+    let first = build.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
     for body in ["exit 2", "printf '%s' 'invalid json' > \"$2\""] {
         emitter(&build, body);
-        assert!(build.publish().is_err());
+        assert!(build.publish(None, &|| false).is_err());
         assert_eq!(
             std::fs::read(build.root.join("current.json")).unwrap(),
             descriptor
@@ -48,7 +49,7 @@ fn a_descriptor_cannot_select_an_executable_outside_its_project_images() {
         &build,
         "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
     );
-    let mut image = build.publish().unwrap();
+    let mut image = build.publish(None, &|| false).unwrap();
     ProjectPlayImage::load(temp.path()).unwrap();
     let outside = temp.path().join("outside");
     std::fs::write(&outside, "outside executable").unwrap();
@@ -70,10 +71,10 @@ fn server_metadata_does_not_replace_the_client_play_image() {
         &build,
         "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
     );
-    let client = build.publish().unwrap();
+    let client = build.publish(None, &|| false).unwrap();
     build.server = true;
     emitter(&build, "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"\nexit 0");
-    let server = build.publish().unwrap();
+    let server = build.publish(None, &|| false).unwrap();
     assert_ne!(client.executable, server.executable);
     assert_eq!(
         ProjectPlayImage::load(temp.path()).unwrap().executable,
@@ -104,13 +105,13 @@ esac
     );
     std::fs::write(&build.binary, source).unwrap();
     std::fs::set_permissions(&build.binary, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let first = build.publish().unwrap();
+    let first = build.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
     let scripts = std::fs::read(&first.manifest).unwrap();
     let declarations = std::fs::read(&first.editor_declarations).unwrap();
     for state_value in ["invalid", "skip", "failure", "bad-dimension"] {
         std::fs::write(&state, state_value).unwrap();
-        assert!(build.publish().is_err(), "{state_value}");
+        assert!(build.publish(None, &|| false).is_err(), "{state_value}");
         assert_eq!(
             std::fs::read(build.root.join("current.json")).unwrap(),
             descriptor
@@ -125,4 +126,88 @@ esac
             first.executable
         );
     }
+}
+
+#[test]
+fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
+    let (temp, first) = fixture();
+    let source = first.root.join("source/src/main.rs");
+    let original = std::fs::read(&source).unwrap();
+    let started = Instant::now();
+    let error = PlayImageBuild::generate(
+        temp.path(),
+        &[],
+        None,
+        false,
+        false,
+        Some(started + Duration::from_millis(40)),
+        &|| false,
+    )
+    .err()
+    .expect("second build must wait for the held lock");
+    assert_process_error(
+        &error,
+        acacia_process_supervisor::ProcessRunErrorKind::Deadline,
+    );
+    assert!(started.elapsed() < Duration::from_secs(1));
+    assert_eq!(std::fs::read(source).unwrap(), original);
+}
+
+#[test]
+fn canceling_metadata_emission_keeps_the_previous_publication() {
+    let (temp, build) = fixture();
+    emitter(
+        &build,
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+    );
+    let first = build.publish(None, &|| false).unwrap();
+    let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
+    let started = temp.path().join("metadata-started");
+    emitter(
+        &build,
+        &format!("printf started > {started:?}\nexec sleep 30"),
+    );
+    let error = build
+        .publish(Some(Instant::now() + Duration::from_secs(15)), &|| {
+            started.is_file()
+        })
+        .unwrap_err();
+    assert!(started.is_file(), "metadata process did not start: {error}");
+    assert_process_error(
+        &error,
+        acacia_process_supervisor::ProcessRunErrorKind::Canceled,
+    );
+    assert_eq!(
+        std::fs::read(build.root.join("current.json")).unwrap(),
+        descriptor
+    );
+    assert_eq!(
+        ProjectPlayImage::load(temp.path()).unwrap().executable,
+        first.executable
+    );
+}
+
+#[test]
+fn expired_publication_budget_does_not_launch_the_image() {
+    let (temp, build) = fixture();
+    let started = temp.path().join("metadata-started");
+    emitter(&build, &format!("printf started > {started:?}"));
+    let error = build.publish(Some(Instant::now()), &|| false).unwrap_err();
+    assert_process_error(
+        &error,
+        acacia_process_supervisor::ProcessRunErrorKind::Deadline,
+    );
+    assert!(!started.exists());
+    assert!(!build.root.join("current.json").exists());
+}
+
+fn assert_process_error(
+    error: &PlayImageBuildError,
+    expected: acacia_process_supervisor::ProcessRunErrorKind,
+) {
+    let PlayImageBuildError::Process(process) = error else {
+        panic!("expected a typed process failure: {error}");
+    };
+    assert_eq!(process.kind, expected);
+    assert!(process.cleanup_complete, "{process}");
 }

@@ -100,6 +100,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     if !script_plugins.is_empty() {
         let (host, host_triple) = inspection_host(ctx, &target_triple)?;
         let inspected = build_project_play_image(
+            ctx,
             &ctx.project_dir,
             &script_plugins,
             host,

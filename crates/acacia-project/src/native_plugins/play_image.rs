@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 use acacia_asset::hash_file;
 use serde::{Deserialize, Serialize};
@@ -7,6 +8,20 @@ use serde::{Deserialize, Serialize};
 use super::ResolvedNativePlugin;
 
 const IMAGE_NAME: &str = "acacia-project-play";
+
+#[derive(Debug, thiserror::Error)]
+pub enum PlayImageBuildError {
+    #[error(transparent)]
+    Process(#[from] acacia_process_supervisor::ProcessRunError),
+    #[error("{0}")]
+    Other(String),
+}
+
+impl From<String> for PlayImageBuildError {
+    fn from(message: String) -> Self {
+        Self::Other(message)
+    }
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ProjectPlayImage {
@@ -86,7 +101,9 @@ impl PlayImageBuild {
         target: Option<&str>,
         release: bool,
         server: bool,
-    ) -> Result<Self, String> {
+        deadline: Option<Instant>,
+        should_cancel: &(dyn Fn() -> bool + Send + Sync),
+    ) -> Result<Self, PlayImageBuildError> {
         let project_root = project_root
             .canonicalize()
             .map_err(|error| error.to_string())?;
@@ -95,7 +112,12 @@ impl PlayImageBuild {
         std::fs::create_dir_all(&source).map_err(|error| error.to_string())?;
         let lock = super::open_build_lock("project-play", &root.join("build.lock"))
             .map_err(|error| error.to_string())?;
-        lock.lock().map_err(|error| error.to_string())?;
+        acacia_process_supervisor::lock_file(
+            &lock,
+            "lock project Play build",
+            deadline,
+            should_cancel,
+        )?;
         let (manifest, main) = render(plugins, server)?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
@@ -104,7 +126,7 @@ impl PlayImageBuild {
             let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
                 .parent()
                 .and_then(Path::parent)
-                .ok_or("engine workspace directory is missing")?;
+                .ok_or_else(|| "engine workspace directory is missing".to_owned())?;
             std::fs::copy(workspace.join("Cargo.lock"), &cargo_lock)
                 .map_err(|error| error.to_string())?;
         }
@@ -154,7 +176,16 @@ impl PlayImageBuild {
     }
 
     /// Publish only after both compilation and metadata emission succeed.
-    pub fn publish(&self) -> Result<ProjectPlayImage, String> {
+    pub fn publish(
+        &self,
+        deadline: Option<Instant>,
+        should_cancel: &(dyn Fn() -> bool + Send + Sync),
+    ) -> Result<ProjectPlayImage, PlayImageBuildError> {
+        acacia_process_supervisor::check_cancellation(
+            "publish project Play image",
+            deadline,
+            should_cancel,
+        )?;
         let digest = hash_file(&self.binary).map_err(|error| error.to_string())?;
         let directory = self.root.join("images").join(digest.to_string());
         std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
@@ -165,11 +196,19 @@ impl PlayImageBuild {
             std::fs::rename(&pending, &executable).map_err(|error| error.to_string())?;
         }
         if hash_file(&executable).map_err(|error| error.to_string())? != digest {
-            return Err("published project Play executable does not match its build".to_owned());
+            return Err("published project Play executable does not match its build"
+                .to_owned()
+                .into());
         }
         let manifest = directory.join("scripts.json");
         let pending_manifest = directory.join("scripts.pending");
-        Self::emit_metadata(&executable, "--emit-script-manifests", &pending_manifest)?;
+        Self::emit_metadata(
+            &executable,
+            "--emit-script-manifests",
+            &pending_manifest,
+            deadline,
+            should_cancel,
+        )?;
         let bytes = std::fs::read(&pending_manifest)
             .map_err(|error| format!("read project Play metadata: {error}"))?;
         serde_json::from_slice::<acacia_script_manifest::ScriptManifestJson>(&bytes)
@@ -180,6 +219,8 @@ impl PlayImageBuild {
             &executable,
             "--emit-editor-declarations",
             &pending_declarations,
+            deadline,
+            should_cancel,
         )?;
         let json = std::fs::read_to_string(&pending_declarations)
             .map_err(|error| format!("read project editor declarations: {error}"))?;
@@ -193,9 +234,16 @@ impl PlayImageBuild {
                 && std::fs::read(pending).map_err(|error| error.to_string())?
                     != std::fs::read(published).map_err(|error| error.to_string())?
             {
-                return Err("project Play metadata changed without a new executable".to_owned());
+                return Err("project Play metadata changed without a new executable"
+                    .to_owned()
+                    .into());
             }
         }
+        acacia_process_supervisor::check_cancellation(
+            "publish project Play metadata",
+            deadline,
+            should_cancel,
+        )?;
         std::fs::rename(pending_manifest, &manifest).map_err(|error| error.to_string())?;
         std::fs::rename(pending_declarations, &editor_declarations)
             .map_err(|error| error.to_string())?;
@@ -217,26 +265,33 @@ impl PlayImageBuild {
         Ok(image)
     }
 
-    fn emit_metadata(executable: &Path, option: &str, destination: &Path) -> Result<(), String> {
+    fn emit_metadata(
+        executable: &Path,
+        option: &str,
+        destination: &Path,
+        deadline: Option<Instant>,
+        should_cancel: &(dyn Fn() -> bool + Send + Sync),
+    ) -> Result<(), PlayImageBuildError> {
         match std::fs::remove_file(destination) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(error.to_string().into()),
         }
         let mut command = Command::new(executable);
         command.arg(option).arg(destination);
-        let started = std::time::Instant::now();
-        let output = super::runtime_build::run_cancellable_cargo_build(
+        let limit = Instant::now() + Duration::from_secs(60);
+        let output = acacia_process_supervisor::run_captured(
+            &mut command,
             "project Play metadata",
-            command,
-            &|| started.elapsed() >= std::time::Duration::from_secs(60),
-        )
-        .map_err(|error| format!("project Play metadata failed (60-second limit): {error}"))?;
+            Some(deadline.map_or(limit, |end| end.min(limit))),
+            should_cancel,
+        )?;
         if !output.status.success() {
             return Err(format!(
                 "project Play metadata failed: {}",
                 String::from_utf8_lossy(&output.stderr)
-            ));
+            )
+            .into());
         }
         Ok(())
     }

@@ -15,6 +15,7 @@ pub(super) struct ProjectScriptManifest {
 }
 
 pub(super) fn build_project_play_image(
+    ctx: &super::BuildContext,
     project_root: &Path,
     plugins: &[ResolvedNativePlugin],
     target: TargetPlatform,
@@ -22,19 +23,35 @@ pub(super) fn build_project_play_image(
     release: bool,
     server: bool,
 ) -> Result<ProjectScriptManifest, CliError> {
-    let build =
-        PlayImageBuild::generate(project_root, plugins, Some(target_triple), release, server)
-            .map_err(CliError::Other)?;
+    let should_cancel = || {
+        ctx.process_cancellation
+            .as_ref()
+            .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
+    };
+    let build = PlayImageBuild::generate(
+        project_root,
+        plugins,
+        Some(target_triple),
+        release,
+        server,
+        ctx.process_deadline,
+        &should_cancel,
+    )
+    .map_err(CliError::from)?;
     let mut command = build.command();
     append_explicit_jobs(&mut command);
     configure_runtime_build_env(target, target_triple, &mut command)?;
-    let status = command.status()?;
-    if !status.success() {
+    let output = ctx.run_command(&mut command, "build project Play executable")?;
+    if !output.status.success() {
         return Err(CliError::Other(format!(
-            "project Play executable failed to build ({status})"
+            "project Play executable failed to build ({}): {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
         )));
     }
-    let image = build.publish().map_err(CliError::Other)?;
+    let image = build
+        .publish(ctx.process_deadline, &should_cancel)
+        .map_err(CliError::from)?;
     let bytes = std::fs::read(&image.manifest)?;
     let document: ScriptManifestJson = serde_json::from_slice(&bytes)
         .map_err(|error| CliError::Other(format!("invalid project script manifest: {error}")))?;

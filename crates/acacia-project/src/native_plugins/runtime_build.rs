@@ -49,13 +49,13 @@ pub fn build_runtime_plugins(
         })?;
         let build_lock_path = plugin_cache_dir.join("build.lock");
         let build_lock = open_build_lock(&plugin.key, &build_lock_path)?;
-        build_lock
-            .lock()
-            .map_err(|source| NativePluginError::LockBuild {
-                plugin: plugin.key.clone(),
-                path: build_lock_path,
-                source,
-            })?;
+        acacia_process_supervisor::lock_file(
+            &build_lock,
+            &format!("lock native plugin {}", plugin.key),
+            None,
+            should_cancel,
+        )
+        .map_err(|error| process_failure(&plugin.key, error))?;
 
         let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
         let mut command = Command::new(cargo);
@@ -100,12 +100,16 @@ pub fn build_runtime_plugins(
                 plugin: "project-play".to_owned(),
             });
         }
-        let image =
-            super::play_image::PlayImageBuild::generate(&project_dir, &scripts, None, false, false)
-                .map_err(|message| NativePluginError::BuildFailed {
-                    plugin: "project-play".to_owned(),
-                    message,
-                })?;
+        let image = super::play_image::PlayImageBuild::generate(
+            &project_dir,
+            &scripts,
+            None,
+            false,
+            false,
+            None,
+            should_cancel,
+        )
+        .map_err(play_image_failure)?;
         let output = run_cancellable_cargo_build("project-play", image.command(), should_cancel)?;
         if !output.status.success() {
             return Err(NativePluginError::BuildFailed {
@@ -119,11 +123,8 @@ pub fn build_runtime_plugins(
             });
         }
         let image = image
-            .publish()
-            .map_err(|message| NativePluginError::BuildFailed {
-                plugin: "project-play".to_owned(),
-                message,
-            })?;
+            .publish(None, should_cancel)
+            .map_err(play_image_failure)?;
         artifacts.push(image.executable);
     }
     Ok(artifacts)
@@ -178,3 +179,15 @@ fn build_failure_message(output: &Output) -> String {
 #[cfg(all(test, unix))]
 #[path = "../tests/native_plugins/runtime_process.rs"]
 mod tests;
+
+fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePluginError {
+    match error {
+        super::play_image::PlayImageBuildError::Process(error) => {
+            process_failure("project-play", error)
+        }
+        super::play_image::PlayImageBuildError::Other(message) => NativePluginError::BuildFailed {
+            plugin: "project-play".to_owned(),
+            message,
+        },
+    }
+}

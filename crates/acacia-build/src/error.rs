@@ -99,3 +99,13 @@ impl From<acacia_scripting_build::NativeAotError> for BuildError {
         }
     }
 }
+
+impl From<acacia_project::native_plugins::play_image::PlayImageBuildError> for BuildError {
+    fn from(error: acacia_project::native_plugins::play_image::PlayImageBuildError) -> Self {
+        use acacia_project::native_plugins::play_image::PlayImageBuildError;
+        match error {
+            PlayImageBuildError::Process(error) => Self::Process(error),
+            PlayImageBuildError::Other(message) => Self::Other(message),
+        }
+    }
+}
