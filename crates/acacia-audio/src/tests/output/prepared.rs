@@ -1,12 +1,24 @@
 use super::*;
 use crate::mixer::diagnostics::AudioDiagnostics;
-use crate::mixer::{limits::RenderLimits, reclaim::reclaim_channel};
+use crate::mixer::reclaim::reclaim_channel;
 use crate::test_allocation::{measure_memory_operations, MemoryOperations};
 use crate::transport::{runtime_channel, RuntimeSender};
 use crate::{AudioCommand, PlaybackState, VoiceId, VoiceMonitor, VoiceSource, VoiceStart};
 
 fn bridge(
     frames: usize,
+) -> (
+    RenderProducer,
+    PreparedConsumer,
+    RuntimeSender,
+    AudioRuntimeControl,
+) {
+    bridge_with_callback(frames, frames)
+}
+
+fn bridge_with_callback(
+    frames: usize,
+    callback_frames: usize,
 ) -> (
     RenderProducer,
     PreparedConsumer,
@@ -22,18 +34,37 @@ fn bridge(
     let (reclaim_tx, reclaim_rx) = reclaim_channel(2);
     let control = AudioRuntimeControl::new();
     control.begin_generation();
-    let mut mixer = MixerEngine::new_realtime(&config, AudioDiagnostics::default(), reclaim_tx);
-    mixer.prepare_render(RenderLimits::new(frames, 1), config.sample_rate);
+    let mixer = MixerEngine::new_realtime(&config, AudioDiagnostics::default(), reclaim_tx);
     let (producer, consumer, _) = RenderProducer::new(
         mixer,
         receiver,
         reclaim_rx,
         control.clone(),
         &config,
-        frames,
+        callback_frames,
         1,
     );
     (producer, consumer, sender, control)
+}
+
+#[test]
+fn small_device_quanta_preserve_two_configured_blocks_of_prepared_audio() {
+    let (mut producer, mut consumer, sender, control) = bridge_with_callback(512, 128);
+    play(
+        &sender,
+        &control,
+        vec![0.25; 2048],
+        48_000,
+        VoiceStart::default(),
+    );
+    producer.pump();
+    let mut output = [0.0; 128];
+    for _ in 0..8 {
+        assert_eq!(consumer.render(&mut output), 0);
+        assert_eq!(output, [0.25; 128]);
+    }
+    assert_eq!(consumer.render(&mut output), 128);
+    assert_eq!(output, [0.0; 128]);
 }
 
 fn play(

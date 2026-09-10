@@ -60,13 +60,20 @@ impl RenderProducer {
         max_frames: usize,
         channels: usize,
     ) -> (Self, PreparedConsumer, Arc<DspClock>) {
+        // A fixed device quantum (128 frames on AudioWorklet) must not reduce
+        // the configured producer block size and its scheduling headroom.
+        let max_frames = max_frames.max(config.buffer_size as usize).max(1);
+        mixer.prepare_render(
+            crate::RenderLimits::new(max_frames, channels),
+            config.sample_rate,
+        );
+        control.set_render_resources(&mixer);
         let clock = mixer.clock_handle();
         mixer.clock = Arc::new(clock.render_clock());
         let delivery = DeliveryQueue::default();
         mixer.defer_publications(delivery.clone());
         let (ready, ready_rx) = rtrb::RingBuffer::new(BLOCKS);
         let (recycled_tx, recycled) = rtrb::RingBuffer::new(BLOCKS);
-        let max_frames = max_frames.max(1);
         let requested_frames = Arc::new(AtomicUsize::new(
             (config.buffer_size as usize).clamp(1, max_frames),
         ));

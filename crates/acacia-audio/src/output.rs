@@ -19,7 +19,6 @@ pub(crate) use lifetime::OutputLifetime;
 
 use crate::config::AudioConfig;
 use crate::mixer::diagnostics::AudioDiagnostics;
-use crate::mixer::limits::RenderLimits;
 use crate::mixer::reclaim::reclaim_channel;
 use crate::mixer::reclaim::ReclaimReceiver;
 use crate::mixer::MixerEngine;
@@ -171,12 +170,7 @@ fn build_output_attempt(
     mixer_config.validate().map_err(|error| {
         cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error.to_string())
     })?;
-    let mut mixer = MixerEngine::new_realtime(&mixer_config, diagnostics.clone(), reclaim_tx);
-    mixer.prepare_render(
-        RenderLimits::new(max_callback_frames, channels),
-        sample_rate,
-    );
-    runtime_control.set_render_resources(&mixer);
+    let mixer = MixerEngine::new_realtime(&mixer_config, diagnostics.clone(), reclaim_tx);
     let (producer, mut consumer, clock) = prepared::RenderProducer::new(
         mixer,
         command_rx,
