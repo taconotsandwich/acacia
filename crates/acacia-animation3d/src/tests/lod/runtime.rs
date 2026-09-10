@@ -11,6 +11,8 @@ mod constraints;
 mod outputs;
 #[path = "sampling.rs"]
 mod sampling;
+#[path = "workload.rs"]
+mod workload;
 
 fn skeleton() -> Skeleton {
     let mut skeleton = Skeleton::new(
