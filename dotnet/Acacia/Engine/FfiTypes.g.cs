@@ -930,6 +930,16 @@ internal struct FfiColor
     public float A;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNodeSpawnOptions
+{
+    public Entity Parent;
+    public byte Placement;
+    public byte KeepWorldPose;
+    public FfiTransform2D Pose2d;
+    public FfiTransform3D Pose3d;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 public enum FfiRenderMode : byte
 {

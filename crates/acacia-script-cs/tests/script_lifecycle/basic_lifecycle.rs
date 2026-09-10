@@ -45,10 +45,7 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
     std::fs::create_dir_all(&root).expect("data asset cache directory must be created");
     let value = acacia_binary::Value::Table(
         [
-            (
-                "Damage".to_string(),
-                acacia_binary::Value::Float(25.5),
-            ),
+            ("Damage".to_string(), acacia_binary::Value::Float(25.5)),
             ("Level".to_string(), acacia_binary::Value::Integer(7)),
             (
                 "Name".to_string(),
@@ -154,7 +151,7 @@ dimension = "general"
         enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
     let type_name = "ScriptTestAssembly.SerializedNodeSpawner";
     let type_id = managed_script_type_id(type_name);
-    let mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_DESTROY);
+    let mask = CallbackMask::NONE;
     let register_status = unsafe {
         acacia_script_cs::ffi::script::acacia_script_register_type(
             acacia_script_cs::types::FfiScriptTypeId(type_id.0),
@@ -175,6 +172,37 @@ dimension = "general"
     );
     assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
     let result = unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) };
+    assert_eq!(result, 0);
+    let alive = world.alive_count();
+    {
+        let _scope = acacia_scripting_core::script_commands::DeferredWorldScope::enter(&mut world);
+        assert_eq!(
+            unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) },
+            0
+        );
+    }
+    assert_eq!(
+        world.alive_count(),
+        alive,
+        "aborted CLR spawn must release its reservation"
+    );
+    {
+        let scope = acacia_scripting_core::script_commands::DeferredWorldScope::enter(&mut world);
+        assert_eq!(
+            unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) },
+            0
+        );
+        scope.commit();
+    }
+    assert_eq!(
+        acacia_scripting_core::script_commands::flush_core_commands(&mut world),
+        acacia_script_cs::StatusCode::Ok
+    );
+    assert_eq!(
+        world.alive_count(),
+        alive + 1,
+        "committed CLR spawn must materialize once"
+    );
     let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
         acacia_script_cs::types::FfiEntity(entity_bits),
         acacia_script_cs::types::FfiScriptTypeId(type_id.0),

@@ -569,6 +569,7 @@ fn ffi_rust_type(ty: &str, all_types: &[crate::schema::TypeDef]) -> String {
         "i32" => "i32".to_owned(),
         "i64" => "i64".to_owned(),
         "bool" => "u8".to_owned(),
+        "Entity" | "Transform2D" | "Transform3D" => rust_ffi_name(ty),
         _ => {
             if let Some(t) = all_types.iter().find(|t| t.name == ty) {
                 if t.generate_ffi {

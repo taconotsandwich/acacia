@@ -194,7 +194,7 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
             z: 1.0,
         },
     };
-    let entity = acacia_node_asset_instantiate(handle, transform, 1);
+    let entity = acacia_node_asset_instantiate(handle, spawn_options(transform, 2));
     assert_ne!(entity, FfiEntity(0));
     assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
     assert!(clear_world_ptr());
@@ -208,10 +208,7 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
     assert_eq!(source.instance_root, entity);
 }
 
-/// A general-rooted asset has no transform to place, so it instantiates only
-/// when no root placement is requested (`has_transform == 0`). This is the
-/// regression guard: the C# spawn path passes `has_transform == 0` whenever no
-/// `WorldPose` was supplied, which must succeed for general/2D roots.
+/// A general-rooted asset instantiates when no world pose is requested.
 #[test]
 fn node_asset_instantiate_general_root_without_transform_succeeds() {
     clear_world_ptr();
@@ -224,7 +221,7 @@ fn node_asset_instantiate_general_root_without_transform_succeeds() {
         &general_root_toml(uuid::Uuid::new_v4(), uuid::Uuid::new_v4()),
     );
 
-    let entity = acacia_node_asset_instantiate(handle, identity_transform(), 0);
+    let entity = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 0));
     clear_world_ptr();
 
     assert_ne!(
@@ -239,7 +236,7 @@ fn node_asset_instantiate_general_root_without_transform_succeeds() {
     );
 }
 
-/// Requesting root placement (`has_transform == 1`) on a general-rooted asset is
+/// Requesting 3D placement on a general-rooted asset is
 /// rejected: a general node has no transform to place. The failure surfaces as a
 /// null entity plus a descriptive last-error, never a silent identity placement.
 #[cfg(feature = "dimension-3d")]
@@ -255,7 +252,7 @@ fn node_asset_instantiate_general_root_with_transform_rejected() {
         &general_root_toml(uuid::Uuid::new_v4(), uuid::Uuid::new_v4()),
     );
 
-    let entity = acacia_node_asset_instantiate(handle, identity_transform(), 1);
+    let entity = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 2));
     clear_world_ptr();
 
     assert_eq!(
@@ -273,16 +270,12 @@ fn node_asset_instantiate_general_root_with_transform_rejected() {
     assert!(len > 0, "a descriptive error is set on rejection");
     let detail = std::str::from_utf8(&buf[..len as usize]).expect("error is valid utf8");
     assert!(
-        detail.contains("root placement") && detail.contains("general"),
+        detail.contains("3D placement requires a 3D root"),
         "error must name the placement violation, got: {detail}"
     );
 }
 
-/// Without the 3D engine package, requesting root placement (`has_transform ==
-/// 1`) is rejected up front: the 3D-root branch is compiled out, so the call
-/// short-circuits to a null entity plus a last-error naming the missing package,
-/// never touching the world. This locks the featureless gate contract added when
-/// `dimension-3d` became a real toggle.
+/// Without the 3D engine package, a 3D world pose is rejected before allocation.
 #[cfg(not(feature = "dimension-3d"))]
 #[test]
 fn node_asset_instantiate_with_transform_requires_core3d() {
@@ -296,7 +289,7 @@ fn node_asset_instantiate_with_transform_requires_core3d() {
         &general_root_toml(uuid::Uuid::new_v4(), uuid::Uuid::new_v4()),
     );
 
-    let entity = acacia_node_asset_instantiate(handle, identity_transform(), 1);
+    let entity = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 2));
     clear_world_ptr();
 
     assert_eq!(
@@ -339,6 +332,73 @@ fn node_asset_instantiate_no_world_returns_null_entity() {
             z: 1.0,
         },
     };
-    let entity = acacia_node_asset_instantiate(0, transform, 1);
+    let entity = acacia_node_asset_instantiate(0, spawn_options(transform, 2));
     assert_eq!(entity, FfiEntity(0), "returns null entity without world");
+}
+
+fn spawn_options(
+    pose_3d: FfiTransform3D,
+    placement: u8,
+) -> acacia_scripting_core::FfiNodeSpawnOptions {
+    acacia_scripting_core::FfiNodeSpawnOptions {
+        parent: FfiEntity(0),
+        placement,
+        keep_world_pose: 0,
+        pose_3d,
+        pose_2d: acacia_scripting_core::FfiTransform2D {
+            position: acacia_scripting_core::FfiVec2 { x: 0.0, y: 0.0 },
+            rotation: 0.0,
+            scale: acacia_scripting_core::FfiVec2 { x: 1.0, y: 1.0 },
+        },
+    }
+}
+
+#[test]
+fn node_asset_ffi_reserves_until_flush_and_keeps_data_after_unload() {
+    use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+    clear_world_ptr();
+    let mut world = World::new();
+    acacia_node::ensure_node_runtime(&mut world);
+    let handle = load_handle(
+        &mut world,
+        &general_root_toml(uuid::Uuid::new_v4(), uuid::Uuid::new_v4()),
+    );
+    let scope = DeferredWorldScope::enter(&mut world);
+    let root = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 0));
+    assert_ne!(root.0, 0);
+    let mut dimension = 255;
+    assert_eq!(
+        unsafe { crate::ffi::node::acacia_node_get_dimension(root, &mut dimension) },
+        StatusCode::Ok
+    );
+    assert_eq!(dimension, acacia_node::NodeDimension::General.as_u8());
+    assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
+    scope.commit();
+    assert!(world.is_reserved_entity(root.into()));
+    assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+    assert!(acacia_node::is_node_entity(&world, root.into()));
+    assert_eq!(world.alive_count(), 1);
+    clear_world_ptr();
+}
+
+#[test]
+fn node_asset_ffi_rollback_leaves_no_spawned_nodes() {
+    use acacia_scripting_core::script_commands::DeferredWorldScope;
+    clear_world_ptr();
+    let mut world = World::new();
+    acacia_node::ensure_node_runtime(&mut world);
+    let handle = load_handle(
+        &mut world,
+        &general_root_toml(uuid::Uuid::new_v4(), uuid::Uuid::new_v4()),
+    );
+    let root;
+    {
+        let _scope = DeferredWorldScope::enter(&mut world);
+        root = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 0));
+        assert_ne!(root.0, 0);
+    }
+    assert!(!world.is_alive(root.into()));
+    assert_eq!(world.alive_count(), 0);
+    assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
+    clear_world_ptr();
 }

@@ -497,6 +497,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiScriptTypeId, id) == 0);
     assert!(std::mem::size_of::<FfiGCHandle>() == 8);
     assert!(std::mem::offset_of!(FfiGCHandle, handle) == 0);
+    assert!(std::mem::size_of::<FfiNodeSpawnOptions>() == 72);
+    assert!(std::mem::offset_of!(FfiNodeSpawnOptions, parent) == 0);
+    assert!(std::mem::offset_of!(FfiNodeSpawnOptions, placement) == 8);
+    assert!(std::mem::offset_of!(FfiNodeSpawnOptions, keep_world_pose) == 9);
+    assert!(std::mem::offset_of!(FfiNodeSpawnOptions, pose_2d) == 12);
+    assert!(std::mem::offset_of!(FfiNodeSpawnOptions, pose_3d) == 32);
     assert!(std::mem::size_of::<FfiFfiUiCanvas>() == 88);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, document_id) == 0);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, render_mode) == 16);

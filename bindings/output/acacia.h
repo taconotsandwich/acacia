@@ -90,6 +90,7 @@ typedef struct acacia_component_type_id acacia_component_type_id;
 typedef struct acacia_script_type_id acacia_script_type_id;
 typedef struct acacia_g_c_handle acacia_g_c_handle;
 typedef struct acacia_ffi_color acacia_ffi_color;
+typedef struct acacia_node_spawn_options acacia_node_spawn_options;
 typedef struct acacia_ffi_ui_canvas acacia_ffi_ui_canvas;
 typedef struct acacia_ffi_text_renderer acacia_ffi_text_renderer;
 typedef struct acacia_video_snapshot acacia_video_snapshot;
@@ -901,6 +902,14 @@ struct acacia_ffi_color {
     float g;
     float b;
     float a;
+};
+
+struct acacia_node_spawn_options {
+    acacia_entity parent;
+    uint8_t placement;
+    uint8_t keep_world_pose;
+    acacia_transform2_d pose_2d;
+    acacia_transform3_d pose_3d;
 };
 
 typedef uint8_t acacia_ffi_render_mode;
@@ -1809,7 +1818,7 @@ acacia_status_code acacia_node_find_tags_batch(const uint8_t* bytes, int32_t len
 uint64_t acacia_node_asset_load_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_node_asset_unload(uint64_t handle);
 acacia_status_code acacia_node_asset_root_dimension(uint64_t handle, uint8_t* out_dimension);
-acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_transform3_d transform, uint8_t has_transform);
+acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_node_spawn_options options);
 acacia_status_code acacia_particle_emitter_get(acacia_entity entity, acacia_particle_emitter* out);
 acacia_status_code acacia_particle_emitter_set(acacia_entity entity, const acacia_particle_emitter* data);
 acacia_status_code acacia_particle_emitter_play(acacia_entity entity);

@@ -784,6 +784,16 @@ pub struct FfiTweenDebugInfoFfi {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNodeSpawnOptions {
+    pub parent: FfiEntity,
+    pub placement: u8,
+    pub keep_world_pose: u8,
+    pub pose_2d: FfiTransform2D,
+    pub pose_3d: FfiTransform3D,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiFfiRenderMode(pub u8);
 

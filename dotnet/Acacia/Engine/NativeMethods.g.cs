@@ -15424,21 +15424,21 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Instantiate a node asset. When has_transform is non-zero the 3D root transform places the root (a 3D-rooted-asset affordance); when zero no root placement is requested and the asset spawns at its authored transforms.</summary>
+    /// <summary>Spawn a loaded node asset through the host world-command queue. Placement: 0 authored, 1 world-space 2D, 2 world-space 3D. A zero parent means world root.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_asset_instantiate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial Entity acacia_node_asset_instantiate_native(ulong handle, FfiTransform3D transform, byte has_transform);
+    private static partial Entity acacia_node_asset_instantiate_native(ulong handle, FfiNodeSpawnOptions options);
 
-    internal static Entity acacia_node_asset_instantiate(ulong handle, FfiTransform3D transform, byte has_transform)
+    internal static Entity acacia_node_asset_instantiate(ulong handle, FfiNodeSpawnOptions options)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_node_asset_instantiate_native(handle, transform, has_transform);
+            return acacia_node_asset_instantiate_native(handle, options);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_node_asset_instantiate_native(handle, transform, has_transform);
+            return acacia_node_asset_instantiate_native(handle, options);
         }
         finally
         {

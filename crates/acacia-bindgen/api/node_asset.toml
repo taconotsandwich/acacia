@@ -28,7 +28,6 @@ name = "acacia_node_asset_instantiate"
 returns = "Entity"
 params = [
     { name = "handle", type = "u64" },
-    { name = "transform", type = "Transform3D" },
-    { name = "has_transform", type = "u8" },
+    { name = "options", type = "NodeSpawnOptions" },
 ]
-doc = "Instantiate a node asset. When has_transform is non-zero the 3D root transform places the root (a 3D-rooted-asset affordance); when zero no root placement is requested and the asset spawns at its authored transforms."
+doc = "Spawn a loaded node asset through the host world-command queue. Placement: 0 authored, 1 world-space 2D, 2 world-space 3D. A zero parent means world root."
