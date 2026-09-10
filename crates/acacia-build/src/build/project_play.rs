@@ -34,6 +34,7 @@ pub(super) fn build_project_play_image(
         Some(target_triple),
         release,
         server,
+        false,
         ctx.process_deadline,
         &should_cancel,
     )

@@ -31,7 +31,10 @@ fn rebuild(project: &Path) -> Result<(), String> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project).unwrap();
     let plugins =
         acacia_project::native_plugins::resolve_native_plugins(project, &manifest).unwrap();
-    let build = PlayImageBuild::generate(project, &plugins, None, false, false, None, &|| false)
+    let build =
+        PlayImageBuild::generate(project, &plugins, None, false, false, false, None, &|| {
+            false
+        })
         .map_err(|error| error.to_string())?;
     // Exercise the metadata half of the generated project image; no world or
     // render backend is needed to export declarations from a rebuilt plugin.

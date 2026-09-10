@@ -2,13 +2,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use acacia_asset::hash_file;
+use acacia_asset::{hash_file, Sha256Digest};
 use acacia_engine_identity::{capture, EngineBuildIdentity};
 use serde::{Deserialize, Serialize};
 
 use super::ResolvedNativePlugin;
 
 const IMAGE_NAME: &str = "acacia-project-play";
+const IMPORT_WORKER_NAME: &str = "acacia-import-worker";
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlayImageBuildError {
@@ -94,6 +95,7 @@ pub struct PlayImageBuild {
     target: Option<String>,
     release: bool,
     server: bool,
+    tests: bool,
     script_crates: Vec<PathBuf>,
 }
 
@@ -104,13 +106,18 @@ impl PlayImageBuild {
         target: Option<&str>,
         release: bool,
         server: bool,
+        tests: bool,
         deadline: Option<Instant>,
         should_cancel: &(dyn Fn() -> bool + Send + Sync),
     ) -> Result<Self, PlayImageBuildError> {
         let project_root = project_root
             .canonicalize()
             .map_err(|error| error.to_string())?;
-        let root = image_root(&project_root);
+        let root = if tests {
+            image_root(&project_root).join("tests")
+        } else {
+            image_root(&project_root)
+        };
         let source = root.join("source/src");
         std::fs::create_dir_all(&source).map_err(|error| error.to_string())?;
         let lock = super::open_build_lock("project-play", &root.join("build.lock"))
@@ -127,7 +134,7 @@ impl PlayImageBuild {
             .ok_or_else(|| "engine workspace directory is missing".to_owned())?
             .to_path_buf();
         let engine_identity = capture::from_source(&engine_root)?;
-        let (manifest, main) = render(plugins, server)?;
+        let (manifest, main) = render(plugins, server, tests)?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
         let cargo_lock = root.join("source/Cargo.lock");
@@ -151,6 +158,7 @@ impl PlayImageBuild {
             target: target.map(str::to_owned),
             release,
             server,
+            tests,
             script_crates: plugins
                 .iter()
                 .map(|plugin| plugin.crate_dir.clone())
@@ -178,6 +186,9 @@ impl PlayImageBuild {
         if self.release {
             command.arg("--release");
         }
+        if self.tests {
+            command.arg("--bin").arg(IMPORT_WORKER_NAME);
+        }
         if self.server {
             command.env("ACACIA_SERVER", "1");
         }
@@ -197,18 +208,31 @@ impl PlayImageBuild {
         )?;
         capture::require_unchanged(&self.engine_root, &self.engine_identity)?;
         let digest = hash_file(&self.binary).map_err(|error| error.to_string())?;
-        let directory = self.root.join("images").join(digest.to_string());
+        let worker = self.tests.then(|| {
+            self.binary.with_file_name(format!(
+                "{IMPORT_WORKER_NAME}{}",
+                std::env::consts::EXE_SUFFIX
+            ))
+        });
+        let worker_digest = worker
+            .as_deref()
+            .map(hash_file)
+            .transpose()
+            .map_err(|error| format!("read project test import worker: {error}"))?;
+        let image_key = match &worker_digest {
+            Some(worker_digest) => format!("{digest}-{worker_digest}"),
+            None => digest.to_string(),
+        };
+        let directory = self.root.join("images").join(image_key);
         std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
         let executable = directory.join(format!("{IMAGE_NAME}{}", std::env::consts::EXE_SUFFIX));
-        if !executable.is_file() {
-            let pending = directory.join("executable.pending");
-            std::fs::copy(&self.binary, &pending).map_err(|error| error.to_string())?;
-            std::fs::rename(&pending, &executable).map_err(|error| error.to_string())?;
-        }
-        if hash_file(&executable).map_err(|error| error.to_string())? != digest {
-            return Err("published project Play executable does not match its build"
-                .to_owned()
-                .into());
+        publish_executable(&self.binary, &executable, &digest)?;
+        if let (Some(worker), Some(worker_digest)) = (worker, worker_digest) {
+            let destination = directory.join(format!(
+                "{IMPORT_WORKER_NAME}{}",
+                std::env::consts::EXE_SUFFIX
+            ));
+            publish_executable(&worker, &destination, &worker_digest)?;
         }
         let manifest = directory.join("scripts.json");
         let pending_manifest = directory.join("scripts.pending");
@@ -311,6 +335,25 @@ pub fn image_root(project_root: &Path) -> PathBuf {
     acacia_paths::project_cache_dir(project_root).join("play")
 }
 
+fn publish_executable(
+    source: &Path,
+    destination: &Path,
+    digest: &Sha256Digest,
+) -> Result<(), String> {
+    if !destination.is_file() {
+        let pending = destination.with_extension("pending");
+        std::fs::copy(source, &pending).map_err(|error| error.to_string())?;
+        std::fs::rename(&pending, destination).map_err(|error| error.to_string())?;
+    }
+    if &hash_file(destination).map_err(|error| error.to_string())? != digest {
+        return Err(format!(
+            "published executable {} does not match its build",
+            destination.display()
+        ));
+    }
+    Ok(())
+}
+
 fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if std::fs::read(path).ok().as_deref() != Some(bytes) {
         std::fs::write(path, bytes).map_err(|error| error.to_string())?;
@@ -318,7 +361,11 @@ fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-fn render(plugins: &[ResolvedNativePlugin], server: bool) -> Result<(String, String), String> {
+fn render(
+    plugins: &[ResolvedNativePlugin],
+    server: bool,
+    tests: bool,
+) -> Result<(String, String), String> {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .ok_or("engine crates directory is missing")?;
@@ -364,6 +411,43 @@ fn render(plugins: &[ResolvedNativePlugin], server: bool) -> Result<(String, Str
         )])),
     );
     let mut main = String::new();
+    if tests {
+        dependencies
+            .get_mut("acacia-play-child")
+            .and_then(toml::Value::as_table_mut)
+            .expect("play child dependency is a table")
+            .insert(
+                "features".into(),
+                toml::Value::Array(vec!["project-tests".into()]),
+            );
+        dependencies.insert(
+            "acacia-import".into(),
+            toml::Value::Table(toml::Table::from_iter([
+                (
+                    "path".into(),
+                    crates.join("acacia-import").display().to_string().into(),
+                ),
+                (
+                    "features".into(),
+                    toml::Value::Array(vec!["import-worker".into()]),
+                ),
+            ])),
+        );
+        manifest.insert(
+            "bin".into(),
+            toml::Value::Array(vec![toml::Value::Table(toml::Table::from_iter([
+                ("name".into(), IMPORT_WORKER_NAME.into()),
+                (
+                    "path".into(),
+                    crates
+                        .join("acacia-import/src/bin/acacia-import-worker.rs")
+                        .display()
+                        .to_string()
+                        .into(),
+                ),
+            ]))]),
+        );
+    }
     for (index, plugin) in plugins.iter().enumerate() {
         let linkable = plugin
             .cargo_manifest
@@ -396,6 +480,21 @@ fn render(plugins: &[ResolvedNativePlugin], server: bool) -> Result<(String, Str
         {
             dependency.insert("default-features".into(), false.into());
             dependency.insert("features".into(), toml::Value::Array(vec!["server".into()]));
+        }
+        if tests
+            && plugin
+                .cargo_manifest
+                .get("features")
+                .and_then(|features| features.get("acacia-tests"))
+                .is_some()
+        {
+            let features = dependency
+                .entry("features")
+                .or_insert_with(|| toml::Value::Array(Vec::new()));
+            features
+                .as_array_mut()
+                .expect("dependency features are an array")
+                .push("acacia-tests".into());
         }
         dependencies.insert(alias.clone(), toml::Value::Table(dependency));
         main.push_str(&format!("extern crate {alias};\n"));

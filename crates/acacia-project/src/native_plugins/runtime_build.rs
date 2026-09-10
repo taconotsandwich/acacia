@@ -106,6 +106,7 @@ pub fn build_runtime_plugins(
             None,
             false,
             false,
+            false,
             None,
             should_cancel,
         )

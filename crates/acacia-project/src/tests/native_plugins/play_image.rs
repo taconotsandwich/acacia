@@ -9,7 +9,8 @@ fn fixture() -> (tempfile::TempDir, PlayImageBuild) {
     )
     .unwrap();
     let build =
-        PlayImageBuild::generate(temp.path(), &[], None, false, false, None, &|| false).unwrap();
+        PlayImageBuild::generate(temp.path(), &[], None, false, false, false, None, &|| false)
+            .unwrap();
     std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
     (temp, build)
 }
@@ -138,6 +139,7 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
         temp.path(),
         &[],
         None,
+        false,
         false,
         false,
         Some(started + Duration::from_millis(40)),
@@ -269,4 +271,107 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
         ProjectPlayImage::load(project.path()).unwrap().executable,
         image.executable
     );
+}
+
+#[test]
+fn test_images_publish_the_real_import_worker_with_immutable_identity() {
+    let (temp, regular) = fixture();
+    emitter(
+        &regular,
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+    );
+    let ordinary = regular.publish(None, &|| false).unwrap();
+    drop(regular);
+    let build =
+        PlayImageBuild::generate(temp.path(), &[], None, false, false, true, None, &|| false)
+            .unwrap();
+    let manifest: toml::Table =
+        toml::from_str(&std::fs::read_to_string(build.root.join("source/Cargo.toml")).unwrap())
+            .unwrap();
+    let worker_source = manifest["bin"][0]["path"].as_str().unwrap();
+    assert_eq!(
+        Path::new(worker_source).canonicalize().unwrap(),
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../acacia-import/src/bin/acacia-import-worker.rs")
+            .canonicalize()
+            .unwrap()
+    );
+    let command = build.command().unwrap();
+    let arguments = command.get_args().collect::<Vec<_>>();
+    assert!(arguments
+        .windows(2)
+        .any(|pair| pair[0] == "--bin" && pair[1] == IMPORT_WORKER_NAME));
+
+    std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
+    emitter(
+        &build,
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+    );
+    let worker = build.binary.with_file_name(IMPORT_WORKER_NAME);
+    std::fs::write(&worker, "first worker").unwrap();
+    let first = build.publish(None, &|| false).unwrap();
+    std::fs::write(&worker, "rebuilt worker").unwrap();
+    let second = build.publish(None, &|| false).unwrap();
+    assert_ne!(first.executable.parent(), second.executable.parent());
+    assert_eq!(
+        std::fs::read_to_string(first.executable.with_file_name(IMPORT_WORKER_NAME)).unwrap(),
+        "first worker"
+    );
+    assert_eq!(
+        std::fs::read_to_string(second.executable.with_file_name(IMPORT_WORKER_NAME)).unwrap(),
+        "rebuilt worker"
+    );
+    assert_eq!(
+        ProjectPlayImage::load(temp.path()).unwrap().executable,
+        ordinary.executable
+    );
+}
+
+#[test]
+fn test_feature_selection_respects_each_plugin_and_shipping_build() {
+    let mut plugin = ResolvedNativePlugin {
+        key: "scripts".into(),
+        package_name: "authored".into(),
+        library_name: "authored".into(),
+        crate_dir: PathBuf::from("/authored/scripts"),
+        workspace_root: PathBuf::from("/authored"),
+        cargo_manifest: toml::from_str("[features]\nserver = []\nacacia-tests = []\n").unwrap(),
+        carries_rust_scripts: true,
+    };
+    for server in [false, true] {
+        for tests in [false, true] {
+            let (manifest, _) = render(&[plugin.clone()], server, tests).unwrap();
+            let manifest: toml::Table = toml::from_str(&manifest).unwrap();
+            let dependency = &manifest["dependencies"]["project_script_0"];
+            let selected = dependency
+                .get("features")
+                .and_then(toml::Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            assert_eq!(selected.contains(&"acacia-tests".into()), tests);
+            assert_eq!(selected.contains(&"server".into()), server);
+            assert_eq!(
+                dependency
+                    .get("default-features")
+                    .and_then(toml::Value::as_bool),
+                server.then_some(false)
+            );
+            assert_eq!(
+                manifest["dependencies"].get("acacia-import").is_some(),
+                tests
+            );
+            assert_eq!(
+                manifest["dependencies"]["acacia-play-child"]
+                    .get("features")
+                    .is_some(),
+                tests
+            );
+        }
+    }
+    plugin.cargo_manifest = toml::from_str("[features]\nserver = []\n").unwrap();
+    let (manifest, _) = render(&[plugin], false, true).unwrap();
+    let manifest: toml::Table = toml::from_str(&manifest).unwrap();
+    assert!(manifest["dependencies"]["project_script_0"]
+        .get("features")
+        .is_none());
 }
