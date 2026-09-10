@@ -160,7 +160,7 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
                 ConformanceActor other = ConformanceActor.Clients.First(actor => actor.Observer);
                 bool rejected = false;
                 try { other.SendMove(99, 123); }
-                catch (InvalidOperationException) { rejected = true; }
+                catch (NetException error) when (error.Error == NetError.Conflict) { rejected = true; }
                 Require(rejected, "non-owner input was accepted");
                 _actor!.SendMove(12, 0);
                 _phase = 3;
