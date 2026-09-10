@@ -69,8 +69,8 @@ pub use load::{
 };
 pub use load::{
     instantiate_node_file, instantiate_node_file_with_sources, node_file_root_dimension,
-    require_node_format, validate_node_file, NodeInstantiationResult, NodeLoadResult,
-    NodeRootPlacement,
+    require_node_format, validate_node_file, NodeInstantiationOptions, NodeInstantiationResult,
+    NodeLoadResult, NodeRootPlacement,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use merge::{three_way_merge, MergeResult};

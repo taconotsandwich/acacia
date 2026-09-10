@@ -66,6 +66,52 @@ pub fn validate_node_initialization(
     Ok(())
 }
 
+/// Materialize a node on a reserved entity without replacing its identity or transforms.
+pub fn initialize_node(
+    world: &mut World,
+    entity: Entity,
+    dimension: NodeDimension,
+) -> Result<(), NodeInitializationError> {
+    validate_node_initialization(world, Some(entity), dimension)?;
+    register_node_runtime_components(world);
+    world.add_component(entity, NodeMarker);
+    world.add_component(entity, dimension);
+    match dimension {
+        NodeDimension::General => {}
+        NodeDimension::D2 => {
+            #[cfg(feature = "dimension-2d")]
+            {
+                use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+                if world.get_component::<LocalTransform2D>(entity).is_none() {
+                    world.add_component(entity, LocalTransform2D::identity());
+                }
+                if world.get_component::<GlobalTransform2D>(entity).is_none() {
+                    world.add_component(entity, GlobalTransform2D::identity());
+                }
+            }
+        }
+        NodeDimension::D3 => {
+            #[cfg(feature = "dimension-3d")]
+            {
+                use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+                if world.get_component::<LocalTransform3D>(entity).is_none() {
+                    world.add_component(entity, LocalTransform3D::identity());
+                }
+                if world.get_component::<GlobalTransform3D>(entity).is_none() {
+                    world.add_component(entity, GlobalTransform3D::identity());
+                }
+            }
+        }
+    }
+    if world.get_component::<RenderLayers>(entity).is_none() {
+        world.add_component(entity, RenderLayers::default());
+    }
+    if world.get_component::<Tags>(entity).is_none() {
+        world.add_component(entity, Tags::default());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,50 +179,4 @@ mod tests {
         );
         assert!(world.get_component::<NodeMarker>(entity).is_none());
     }
-}
-
-/// Materialize a node on a reserved entity without replacing its identity or transforms.
-pub fn initialize_node(
-    world: &mut World,
-    entity: Entity,
-    dimension: NodeDimension,
-) -> Result<(), NodeInitializationError> {
-    validate_node_initialization(world, Some(entity), dimension)?;
-    register_node_runtime_components(world);
-    world.add_component(entity, NodeMarker);
-    world.add_component(entity, dimension);
-    match dimension {
-        NodeDimension::General => {}
-        NodeDimension::D2 => {
-            #[cfg(feature = "dimension-2d")]
-            {
-                use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
-                if world.get_component::<LocalTransform2D>(entity).is_none() {
-                    world.add_component(entity, LocalTransform2D::identity());
-                }
-                if world.get_component::<GlobalTransform2D>(entity).is_none() {
-                    world.add_component(entity, GlobalTransform2D::identity());
-                }
-            }
-        }
-        NodeDimension::D3 => {
-            #[cfg(feature = "dimension-3d")]
-            {
-                use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
-                if world.get_component::<LocalTransform3D>(entity).is_none() {
-                    world.add_component(entity, LocalTransform3D::identity());
-                }
-                if world.get_component::<GlobalTransform3D>(entity).is_none() {
-                    world.add_component(entity, GlobalTransform3D::identity());
-                }
-            }
-        }
-    }
-    if world.get_component::<RenderLayers>(entity).is_none() {
-        world.add_component(entity, RenderLayers::default());
-    }
-    if world.get_component::<Tags>(entity).is_none() {
-        world.add_component(entity, Tags::default());
-    }
-    Ok(())
 }

@@ -57,6 +57,35 @@ pub struct NodeInstantiationResult {
     pub source_entities: HashMap<Uuid, Entity>,
 }
 
+/// Placement, source tracking, and optional preallocated identities for one instance.
+#[derive(Default)]
+pub struct NodeInstantiationOptions<'a> {
+    pub root_placement: Option<NodeRootPlacement>,
+    pub source_path: Option<&'a str>,
+    /// A complete source-node map. Every value must be a distinct, live reservation.
+    /// Validation errors leave it unchanged; materialization errors retire the instance.
+    pub targets: Option<&'a HashMap<Uuid, Entity>>,
+}
+
+fn validate_instantiation_targets(
+    world: &World,
+    nodes: &[NodeData],
+    targets: &HashMap<Uuid, Entity>,
+) -> Result<(), NodeError> {
+    if targets.len() != nodes.len()
+        || nodes.iter().any(|node| !targets.contains_key(&node.id))
+        || targets.values().copied().collect::<HashSet<_>>().len() != targets.len()
+    {
+        return Err(NodeError::InvalidInstantiationTargets);
+    }
+    for entity in targets.values() {
+        if !world.is_reserved_entity(*entity) {
+            return Err(NodeError::InvalidInstantiationTarget(*entity));
+        }
+    }
+    Ok(())
+}
+
 fn spawned_entity(
     uuid_to_entity: &HashMap<Uuid, Entity>,
     node_id: Uuid,
@@ -121,17 +150,15 @@ fn prepare_reference_tables(
         if node.refs.is_empty() {
             continue;
         }
-        let table = node.refs.materialize(schema.clone()).map_err(|error| {
-            NodeError::ReferenceTable {
-                node: node.id,
-                message: error.to_string(),
-            }
-        })?;
+        let table =
+            node.refs
+                .materialize(schema.clone())
+                .map_err(|error| NodeError::ReferenceTable {
+                    node: node.id,
+                    message: error.to_string(),
+                })?;
         let table = crate::reference_persistence::sweep_unreachable_node_references(
-            node,
-            &field_map,
-            registry,
-            table,
+            node, &field_map, registry, table,
         )
         .map_err(|message| NodeError::ReferenceTable {
             node: node.id,

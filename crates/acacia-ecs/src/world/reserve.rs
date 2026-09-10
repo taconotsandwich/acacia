@@ -33,6 +33,13 @@ impl World {
         entity
     }
 
+    /// Whether this handle is alive and has not entered component storage.
+    pub fn is_reserved_entity(&self, entity: Entity) -> bool {
+        self.entity_location(entity)
+            .is_some_and(|(_, row)| row == u32::MAX as usize)
+            && !self.pending_reserved_releases.lock().contains(&entity)
+    }
+
     /// Release an entity that was reserved but never inserted into an archetype.
     ///
     /// This is rollback, not despawn: no component storage exists and despawn

@@ -1,8 +1,8 @@
 use acacia_ecs::World;
 use acacia_node::{
     ensure_node_runtime, instantiate_node_file_with_sources, NodeComponentRegistry, NodeData,
-    NodeError, NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable, TransformData2D,
-    NODE_FILE_FORMAT,
+    NodeError, NodeFile, NodeHeader, NodeInstantiationOptions, NodeSettings,
+    SerializedReferenceTable, TransformData2D, NODE_FILE_FORMAT,
 };
 use acacia_scripting_core::{
     field_tlv, PendingScriptFields, ScriptReferenceField, ScriptReferenceFieldRegistry,
@@ -70,14 +70,24 @@ fn native_reference_metadata_remaps_reusable_node_targets() {
     world.insert_resource(reference_fields);
 
     let registry = world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let targets = [
+        (root, world.reserve_entity()),
+        (child, world.reserve_entity()),
+    ]
+    .into_iter()
+    .collect();
     let result = instantiate_node_file_with_sources(
         &mut world,
         &registry,
         &node_file(root, child, SCRIPT_NAME),
-        None,
-        None,
+        NodeInstantiationOptions {
+            targets: Some(&targets),
+            ..Default::default()
+        },
     )
     .unwrap();
+    assert_eq!(result.source_entities, targets);
+    assert_eq!(world.alive_count(), 2);
 
     let root_entity = result.source_entities[&root];
     let child_entity = result.source_entities[&child];
@@ -105,8 +115,7 @@ fn reusable_node_rejects_fields_without_a_selected_script_owner() {
         &mut world,
         &registry,
         &node_file(root, child, "missing::Script"),
-        None,
-        None,
+        NodeInstantiationOptions::default(),
     )
     .unwrap_err();
 

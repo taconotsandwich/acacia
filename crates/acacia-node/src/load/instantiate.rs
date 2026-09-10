@@ -28,8 +28,10 @@ pub fn instantiate_node_file(
         registry,
         node_file.clone(),
         &HashSet::new(),
-        root_placement,
-        None,
+        NodeInstantiationOptions {
+            root_placement,
+            ..Default::default()
+        },
     )
     .map(|result| result.load)
 }
@@ -49,18 +51,10 @@ pub fn instantiate_node_file_with_sources(
     world: &mut World,
     registry: &NodeComponentRegistry,
     node_file: &NodeFile,
-    root_placement: Option<NodeRootPlacement>,
-    source_path: Option<&str>,
+    options: NodeInstantiationOptions<'_>,
 ) -> Result<NodeInstantiationResult, NodeError> {
     // See `instantiate_node_file`: no raw TOML, so no explicit-3d presence set.
-    instantiate_node_file_internal(
-        world,
-        registry,
-        node_file.clone(),
-        &HashSet::new(),
-        root_placement,
-        source_path,
-    )
+    instantiate_node_file_internal(world, registry, node_file.clone(), &HashSet::new(), options)
 }
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
@@ -78,8 +72,11 @@ fn instantiate_node_asset_internal(
         registry,
         node_file,
         &explicit_3d,
-        root_placement,
-        source_path,
+        NodeInstantiationOptions {
+            root_placement,
+            source_path,
+            targets: None,
+        },
     )
 }
 
@@ -88,9 +85,13 @@ fn instantiate_node_file_internal(
     registry: &NodeComponentRegistry,
     node_file: NodeFile,
     explicit_3d: &HashSet<Uuid>,
-    root_placement: Option<NodeRootPlacement>,
-    source_path: Option<&str>,
+    options: NodeInstantiationOptions<'_>,
 ) -> Result<NodeInstantiationResult, NodeError> {
+    let NodeInstantiationOptions {
+        root_placement,
+        source_path,
+        targets,
+    } = options;
     #[cfg(feature = "managed-scripting")]
     let mut node_file = {
         let mut node_file = node_file;
@@ -121,6 +122,17 @@ fn instantiate_node_file_internal(
 
     let sorted_nodes = topological_sort(&node_file.nodes);
     validate_sorted_node_count(sorted_nodes.len(), node_file.nodes.len())?;
+    let root_count = node_file
+        .nodes
+        .iter()
+        .filter(|node| node.parent.is_none())
+        .count();
+    if root_count != 1 {
+        return Err(NodeError::InvalidRootCount(root_count));
+    }
+    if let Some(targets) = targets {
+        validate_instantiation_targets(world, &node_file.nodes, targets)?;
+    }
 
     let mut uuid_to_entity: HashMap<Uuid, Entity> = HashMap::new();
     let mut all_entities = Vec::with_capacity(sorted_nodes.len());
@@ -132,7 +144,14 @@ fn instantiate_node_file_internal(
 
     // First pass: spawn entities and assign fresh UUIDs.
     for node in &sorted_nodes {
-        let entity = world.spawn();
+        let entity = match targets {
+            Some(targets) => {
+                let entity = targets[&node.id];
+                world.flush_reserved_entity(entity);
+                entity
+            }
+            None => world.spawn(),
+        };
         world.assign_id(entity);
         uuid_to_entity.insert(node.id, entity);
         all_entities.push(entity);
@@ -284,12 +303,6 @@ fn instantiate_node_file_internal(
                 root_entities.push(entity);
             }
         }
-    }
-
-    // A reusable node asset must have exactly one root node.
-    if root_entities.len() != 1 {
-        despawn_entities(world, &all_entities);
-        return Err(NodeError::InvalidRootCount(root_entities.len()));
     }
 
     if let Some(source_path) = source_path {
