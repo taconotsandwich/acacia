@@ -11,6 +11,8 @@ use super::{ControlledClock, RuntimePlayBackend};
 
 mod adapter;
 mod editor;
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+pub(super) use editor::viewport::EditorViewport;
 mod fixture;
 mod managed;
 mod rendering;
@@ -118,6 +120,15 @@ impl RuntimePlayBackend {
         } else {
             None
         };
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
+        let mut editor_host = editor_host;
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
+        if options.presentation == TestPresentation::Offscreen {
+            if let Some(host) = &mut editor_host {
+                let (width, height) = self.viewport_size();
+                self.test_editor_viewport = Some(host.install_viewport(width, height)?);
+            }
+        }
         let mut world = if editor_host.is_some() {
             fixture::empty()
         } else {
@@ -140,7 +151,8 @@ impl RuntimePlayBackend {
         .map_err(setup)?;
         let mut evidence =
             Evidence::new(artifact_root, root, id, update_baselines).map_err(setup)?;
-        let offscreen = options.presentation == TestPresentation::Offscreen;
+        let offscreen =
+            options.host == TestHost::App && options.presentation == TestPresentation::Offscreen;
         self.test_offscreen = offscreen;
         self.test_host = Some(options.host);
         let (width, height) = self.viewport_size();
@@ -213,6 +225,10 @@ impl RuntimePlayBackend {
         let result = pollster::block_on(session.case.finish(self, cancel));
         self.test_offscreen = false;
         self.test_host = None;
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
+        {
+            self.test_editor_viewport = None;
+        }
         Ok(TestSessionResponse::Finished { result })
     }
 }
@@ -226,11 +242,10 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
     options.validate().map_err(setup)?;
     if !matches!(options.host, TestHost::App | TestHost::Editor)
         || options.presentation == TestPresentation::Windowed
-        || (options.host == TestHost::Editor && options.presentation == TestPresentation::Offscreen)
     {
         return Err(TestFailure::new(
             FailureKind::Capability,
-            "this worker supports App Headless/Offscreen or Editor Headless presentation",
+            "this worker supports App and Editor Headless/Offscreen presentation",
         ));
     }
     if options.host == TestHost::Editor {
@@ -248,6 +263,14 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
             FailureKind::Capability,
             "offscreen presentation requires the rendering package in the project and worker",
         ));
+    }
+    if options.host == TestHost::Editor
+        && options.presentation == TestPresentation::Offscreen
+        && !(cfg!(feature = "editor-package-acacia-rendering3d")
+            && packages.contains("acacia-rendering3d"))
+    {
+        return Err(TestFailure::new(FailureKind::Capability,
+            "Editor offscreen capture requires the rendering3d viewport package in the project and worker"));
     }
     for requirement in &options.requires {
         let supported = match requirement.as_str() {
@@ -292,3 +315,7 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
 #[cfg(test)]
 #[path = "../tests/full/testing.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "editor-package-acacia-rendering3d"))]
+#[path = "../tests/full/testing/editor_rendering.rs"]
+mod editor_rendering_tests;

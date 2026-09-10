@@ -71,7 +71,31 @@ impl acacia_test_host::Host for RuntimePlayBackend {
     }
 
     fn capture_frame(&mut self) -> acacia_test_host::CaptureFuture<'_> {
-        Box::pin(super::rendering::capture(self))
+        Box::pin(async move {
+            if self.test_host == Some(acacia_test::TestHost::Editor) {
+                #[cfg(feature = "editor-package-acacia-rendering3d")]
+                if let Some(viewport) = self
+                    .test_editor_viewport
+                    .as_ref()
+                    .and_then(std::rc::Weak::upgrade)
+                {
+                    return viewport
+                        .try_borrow_mut()
+                        .map_err(|error| {
+                            TestFailure::new(
+                                acacia_test::FailureKind::Infrastructure,
+                                error.to_string(),
+                            )
+                        })?
+                        .capture();
+                }
+                return Err(TestFailure::new(
+                    acacia_test::FailureKind::Capability,
+                    "the Editor authoring session has no active offscreen viewport",
+                ));
+            }
+            super::rendering::capture(self).await
+        })
     }
 
     fn execute_ui(

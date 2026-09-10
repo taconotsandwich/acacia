@@ -8,7 +8,12 @@ use acacia_editor::{host::EditorHost, session::EditorSession};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_test::{native::EditorRouteCallback, FailureKind, TestFailure};
 
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+pub(super) mod viewport;
+
 pub(super) struct EditorTestHost {
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    viewport: Option<Rc<RefCell<viewport::EditorViewport>>>,
     session: Rc<RefCell<EditorSession>>,
     // Drop the session before removing the project it owns.
     _project: tempfile::TempDir,
@@ -64,9 +69,27 @@ impl EditorTestHost {
             Ok(())
         })?;
         Ok(Self {
+            #[cfg(feature = "editor-package-acacia-rendering3d")]
+            viewport: None,
             session,
             _project: project,
         })
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub(super) fn install_viewport(
+        &mut self,
+        width: u32,
+        height: u32,
+    ) -> Result<std::rc::Weak<RefCell<viewport::EditorViewport>>, TestFailure> {
+        let viewport = Rc::new(RefCell::new(viewport::EditorViewport::new(
+            self.session.clone(),
+            width,
+            height,
+        )?));
+        let target = Rc::downgrade(&viewport);
+        self.viewport = Some(viewport);
+        Ok(target)
     }
 
     pub(super) fn native_callback(&self) -> EditorRouteCallback {

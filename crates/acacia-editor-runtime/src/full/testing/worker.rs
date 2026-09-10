@@ -21,6 +21,10 @@ impl ProjectTestWorker for RuntimePlayBackend {
         let result = pollster::block_on(acacia_test_host::shutdown(self, case));
         self.test_offscreen = false;
         self.test_host = None;
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
+        {
+            self.test_editor_viewport = None;
+        }
         // Managed async cleanup continues using this authoring session.
         drop(editor_host);
         result

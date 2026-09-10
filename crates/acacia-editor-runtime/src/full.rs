@@ -83,6 +83,11 @@ pub struct RuntimePlayBackend {
     test_offscreen: bool,
     #[cfg(feature = "project-tests")]
     test_host: Option<acacia_test::TestHost>,
+    #[cfg(all(
+        feature = "project-tests",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
+    test_editor_viewport: Option<std::rc::Weak<std::cell::RefCell<testing::EditorViewport>>>,
     viewport_width: u32,
     viewport_height: u32,
     viewport_resized_pending: bool,
@@ -113,6 +118,11 @@ impl Default for RuntimePlayBackend {
             test_offscreen: false,
             #[cfg(feature = "project-tests")]
             test_host: None,
+            #[cfg(all(
+                feature = "project-tests",
+                feature = "editor-package-acacia-rendering3d"
+            ))]
+            test_editor_viewport: None,
             viewport_width: DEFAULT_PLAY_VIEWPORT_WIDTH,
             viewport_height: DEFAULT_PLAY_VIEWPORT_HEIGHT,
             viewport_resized_pending: true,

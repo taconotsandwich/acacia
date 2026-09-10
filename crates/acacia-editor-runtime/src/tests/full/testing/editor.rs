@@ -146,11 +146,12 @@ fn authoring_host_installs_typed_component_metadata_for_real_inspector_mutations
 }
 
 #[test]
-fn unsupported_authoring_presentation_and_gameplay_requirements_reject_before_start() {
+fn missing_authoring_viewport_and_gameplay_capabilities_reject_before_start() {
     use acacia_editor_play::PlayModeBackend;
     let root = project();
     for (presentation, requires) in [
         (acacia_test::TestPresentation::Offscreen, Vec::new()),
+        (acacia_test::TestPresentation::Windowed, Vec::new()),
         (
             acacia_test::TestPresentation::Headless,
             vec!["input".into()],
