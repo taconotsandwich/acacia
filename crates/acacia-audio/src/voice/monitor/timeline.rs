@@ -22,6 +22,41 @@ pub(crate) struct RenderProgress {
     pub looping: bool,
 }
 
+impl RenderProgress {
+    pub(crate) fn slice(&self, start: u64, end: u64) -> Option<Self> {
+        let first = start
+            .saturating_sub(self.dsp_sample)
+            .min(self.frames as u64) as usize;
+        let last = end.saturating_sub(self.dsp_sample).min(self.frames as u64) as usize;
+        if first >= last {
+            return None;
+        }
+        let position = |frame: usize| {
+            if frame == self.frames {
+                return self.end;
+            }
+            let next = self.start + frame as f64 * self.step;
+            if let Some(region) = self.loop_region.as_ref().filter(|_| self.looping) {
+                if next >= region.end {
+                    return region.start + (next - region.start) % (region.end - region.start);
+                }
+            }
+            if self.looping {
+                next
+            } else {
+                next.min(self.end)
+            }
+        };
+        Some(Self {
+            start: position(first),
+            end: position(last),
+            frames: last - first,
+            dsp_sample: self.dsp_sample.saturating_add(first as u64),
+            ..self.clone()
+        })
+    }
+}
+
 struct Markers {
     positions: Box<[(f64, u32)]>,
     sample_rate: f64,
@@ -113,6 +148,19 @@ impl PlaybackTimeline {
                     .is_some_and(|region| progress.start + advanced >= region.start),
             Ordering::Release,
         );
+        self.record_markers(progress, writer);
+    }
+
+    pub(super) fn record_markers(
+        &self,
+        progress: RenderProgress,
+        writer: Option<&mut MarkerWriter>,
+    ) {
+        let advanced = if progress.looping {
+            progress.frames as f64 * progress.step
+        } else {
+            (progress.end - progress.start).max(0.0)
+        };
         let Some(markers) = &self.markers else {
             return;
         };

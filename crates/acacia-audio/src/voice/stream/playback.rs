@@ -1,0 +1,102 @@
+use super::*;
+use crate::voice::monitor::delivery::DeliveryQueue;
+
+#[derive(Default)]
+pub(super) struct PlaybackCursor {
+    sequence: AtomicU64,
+    generation: AtomicU64,
+    frames: AtomicU64,
+}
+
+impl PlaybackCursor {
+    fn publish(&self, generation: u64, frames: u64) {
+        // Exactly one writer: the device consumer. A direct MixerEngine uses
+        // the render cursor instead. Readers never wait for either writer.
+        self.sequence.fetch_add(1, Ordering::AcqRel);
+        self.generation.store(generation, Ordering::Relaxed);
+        self.frames.store(frames, Ordering::Relaxed);
+        self.sequence.fetch_add(1, Ordering::Release);
+    }
+
+    pub(super) fn read(&self) -> Option<StreamingVoiceCursor> {
+        let before = self.sequence.load(Ordering::Acquire);
+        if before & 1 != 0 {
+            return None;
+        }
+        let cursor = StreamingVoiceCursor {
+            generation: self.generation.load(Ordering::Acquire),
+            consumed_frames: self.frames.load(Ordering::Acquire),
+        };
+        (before == self.sequence.load(Ordering::Acquire)).then_some(cursor)
+    }
+}
+
+/// A source-to-output mapping prepared alongside PCM. Its allocation and final
+/// destruction belong to the producer; consumption only publishes atomics.
+pub(crate) struct StreamPlayback {
+    ring: Arc<StreamingVoiceRing>,
+    generation: u64,
+    start: f64,
+    end: u64,
+    step: f64,
+    sample: u64,
+    frames: usize,
+}
+
+impl StreamPlayback {
+    pub(crate) fn consume(&self, start: u64, end: u64) {
+        let until = end.min(self.sample.saturating_add(self.frames as u64));
+        if until <= start.max(self.sample) {
+            return;
+        }
+        let frames = crate::resample::snap_source_frame(
+            self.start + (until - self.sample) as f64 * self.step,
+        )
+        .floor() as u64;
+        self.ring
+            .playback
+            .publish(self.generation, frames.min(self.end));
+    }
+}
+
+impl Drop for StreamPlayback {
+    fn drop(&mut self) {
+        self.ring.pending_playback.fetch_sub(1, Ordering::Release);
+    }
+}
+
+impl StreamingVoiceConsumer {
+    pub(crate) fn route_delivery(&mut self, queue: DeliveryQueue) {
+        self.ring.deferred_playback.store(true, Ordering::Release);
+        self.delivery = Some(queue);
+    }
+}
+
+impl StreamingVoiceSource {
+    pub(crate) fn stage_playback(
+        &self,
+        sample: u64,
+        frames: usize,
+        phase: f64,
+        step: f64,
+        consumed: usize,
+    ) {
+        let Some(queue) = &self.delivery else {
+            return;
+        };
+        if frames == 0 {
+            return;
+        }
+        let start = self.ring.consumed_frames.load(Ordering::Acquire);
+        self.ring.pending_playback.fetch_add(1, Ordering::Relaxed);
+        queue.stage_stream(StreamPlayback {
+            ring: Arc::clone(&self.ring),
+            generation: self.generation,
+            start: start as f64 + phase,
+            end: start.saturating_add(consumed as u64),
+            step,
+            sample,
+            frames,
+        });
+    }
+}

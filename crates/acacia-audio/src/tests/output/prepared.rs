@@ -92,7 +92,7 @@ fn consumer_copies_prepared_pitch_conversion_and_delivers_completion_after_consu
     assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 0);
     assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 4);
     consumer.render(&mut output);
-    assert!(!monitor.read().state.is_terminal());
+    assert_eq!(monitor.read().state, PlaybackState::Finished);
     producer.pump();
     assert_eq!(monitor.read().state, PlaybackState::Finished);
     assert_eq!(monitor.read().dsp_sample, 16);
@@ -179,7 +179,7 @@ fn producer_starvation_keeps_device_time_and_resumes_from_the_unplayed_source() 
 }
 
 #[test]
-fn streaming_pitch_changes_consume_source_only_on_the_producer() {
+fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
     let (mut producer, mut consumer, sender, control) = bridge(64);
     let (mut source, stream) = crate::streaming_voice(48_000, 1).unwrap();
     let observed = stream.clone();
@@ -197,7 +197,7 @@ fn streaming_pitch_changes_consume_source_only_on_the_producer() {
         .unwrap();
     producer.pump();
     let before = observed.cursor().unwrap().consumed_frames;
-    assert_eq!(before, 128);
+    assert_eq!(before, 0);
     sender
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
@@ -218,16 +218,115 @@ fn streaming_pitch_changes_consume_source_only_on_the_producer() {
             deallocations: 0
         }
     );
-    assert_eq!(observed.cursor().unwrap().consumed_frames, before);
+    assert_eq!(observed.cursor().unwrap().consumed_frames, 128);
     producer.pump();
     let converted = observed.cursor().unwrap().consumed_frames;
-    assert!(
-        converted > before + 64,
-        "pitch conversion must run during preparation"
-    );
+    assert_eq!(converted, 128, "preparation must not advance playback");
     let mut pitched = [0.0; 64];
     assert_eq!(consumer.render(&mut pitched), 0);
-    assert_eq!(observed.cursor().unwrap().consumed_frames, converted);
+    assert_eq!(observed.cursor().unwrap().consumed_frames, converted + 96);
     assert!(pitched.iter().all(|sample| sample.is_finite()));
     assert!(pitched.iter().any(|sample| sample.abs() > 0.1));
+}
+
+#[test]
+fn stream_playback_cursor_holds_during_starvation_and_tracks_partial_blocks() {
+    let (mut producer, mut consumer, sender, control) = bridge(8);
+    let (mut source, stream) = crate::streaming_voice(48_000, 1).unwrap();
+    let observed = stream.clone();
+    source.write_interleaved(&(1..=64).map(|n| n as f32).collect::<Vec<_>>());
+    sender
+        .try_send(RuntimeAudioCommand {
+            generation: control.current_generation(),
+            command: AudioCommand::PlayStream {
+                voice_id: VoiceId(1),
+                stream,
+                release: None,
+                start: VoiceStart::default(),
+            },
+        })
+        .unwrap();
+    producer.pump();
+    assert_eq!(observed.cursor().unwrap().consumed_frames, 0);
+    let mut first = [0.0; 3];
+    consumer.render(&mut first);
+    assert_eq!(first, [1.0, 2.0, 3.0]);
+    assert_eq!(observed.cursor().unwrap().consumed_frames, 3);
+    let mut rest = [0.0; 21];
+    assert_eq!(consumer.render(&mut rest), 8);
+    assert_eq!(observed.cursor().unwrap().consumed_frames, 16);
+    assert_eq!(consumer.clock.current_samples(), 24);
+    assert_eq!(&rest[13..], &[0.0; 8]);
+    producer.pump();
+    assert_eq!(observed.cursor().unwrap().consumed_frames, 16);
+    consumer.render(&mut first);
+    assert_eq!(first, [17.0, 18.0, 19.0]);
+    assert_eq!(observed.cursor().unwrap().consumed_frames, 19);
+    source.flush();
+    assert_eq!(observed.cursor().unwrap().consumed_frames, 0);
+    consumer.render(&mut first);
+    assert_eq!(
+        observed.cursor().unwrap().consumed_frames,
+        0,
+        "old queued PCM cannot advance a new seek generation"
+    );
+}
+
+#[test]
+fn buffer_position_and_markers_follow_copied_pcm_even_when_a_rendered_block_is_late() {
+    let (mut producer, mut consumer, sender, control) = bridge(8);
+    let monitor = VoiceMonitor::new(&[0.0, 12.0 / 48_000.0], 48_000, 0.0, 0.0);
+    play(
+        &sender,
+        &control,
+        vec![0.25; 32],
+        48_000,
+        VoiceStart {
+            monitor: Some(monitor.clone()),
+            ..Default::default()
+        },
+    );
+    producer.pump();
+    consumer.clock.advance_rendered(8);
+    let mut partial = [0.0; 3];
+    consumer.render(&mut partial);
+    assert_eq!(monitor.position_seconds(), 11.0 / 48_000.0);
+    assert_eq!(monitor.played_seconds(), 3.0 / 48_000.0);
+    consumer.render(&mut [0.0; 13]);
+    assert_eq!(monitor.position_seconds(), 16.0 / 48_000.0);
+    assert_eq!(monitor.played_seconds(), 8.0 / 48_000.0);
+    producer.pump();
+    assert_eq!(monitor.poll_marker().unwrap().index, 1);
+    assert!(
+        monitor.poll_marker().is_none(),
+        "the discarded initial marker must not fire"
+    );
+}
+
+#[test]
+fn stream_end_waits_until_its_last_pcm_is_consumed_and_recycled() {
+    let (mut producer, mut consumer, sender, control) = bridge(8);
+    let (mut source, stream) = crate::streaming_voice(48_000, 1).unwrap();
+    let observed = stream.clone();
+    source.write_interleaved(&[0.25; 8]);
+    source.finish();
+    sender
+        .try_send(RuntimeAudioCommand {
+            generation: control.current_generation(),
+            command: AudioCommand::PlayStream {
+                voice_id: VoiceId(1),
+                stream,
+                release: None,
+                start: VoiceStart::default(),
+            },
+        })
+        .unwrap();
+    producer.pump();
+    assert!(observed.is_active());
+    assert_eq!(observed.ended_generation(), None);
+    consumer.render(&mut [0.0; 8]);
+    producer.pump();
+    assert!(!observed.is_active());
+    assert_eq!(observed.cursor().unwrap().consumed_frames, 8);
+    assert_eq!(observed.ended_generation(), Some(source.generation()));
 }

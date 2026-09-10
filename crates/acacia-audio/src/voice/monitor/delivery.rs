@@ -4,15 +4,15 @@ use std::sync::{
     Arc, Mutex,
 };
 
-/// Producer-side publication staging. The device consumer only advances its
-/// clock; this queue is drained by the renderer after that clock reaches each
-/// publication. Neither its locks nor its payload destruction run on the device.
+/// Producer-side staging transferred with its PCM. Device consumption publishes
+/// atomics; marker delivery and payload destruction remain on the producer.
 #[derive(Clone, Default)]
 pub(crate) struct DeliveryQueue(Arc<DeliveryData>);
 
 #[derive(Default)]
 struct DeliveryData {
     publications: Mutex<Vec<Publication>>,
+    streams: Mutex<Vec<crate::voice::stream::playback::StreamPlayback>>,
     consumed: AtomicU64,
 }
 
@@ -28,50 +28,27 @@ enum Publication {
         monitor: VoiceMonitor,
         state: PlaybackState,
         sample: u64,
+        delivered: bool,
     },
     Progress {
         monitor: VoiceMonitor,
         progress: RenderProgress,
         writer: Arc<Mutex<Option<MarkerWriter>>>,
+        consumed: Option<std::ops::Range<u64>>,
     },
 }
 
 impl DeliveryQueue {
-    pub(crate) fn deliver_through(&self, sample: u64) {
-        self.0.consumed.store(sample, Ordering::Relaxed);
+    pub(crate) fn stage_stream(&self, progress: crate::voice::stream::playback::StreamPlayback) {
         self.0
-            .publications
+            .streams
             .lock()
-            .expect("audio publication delivery")
-            .retain_mut(|publication| {
-                let at = match publication {
-                    Publication::State { sample, .. } => *sample,
-                    Publication::Progress { progress, .. } => {
-                        progress.dsp_sample.saturating_add(progress.frames as u64)
-                    }
-                };
-                if at > sample {
-                    return true;
-                }
-                match publication {
-                    Publication::State {
-                        monitor,
-                        state,
-                        sample,
-                    } => monitor.update(*state, *sample),
-                    Publication::Progress {
-                        monitor,
-                        progress,
-                        writer,
-                    } => {
-                        monitor.record_progress(
-                            progress.clone(),
-                            writer.lock().expect("audio marker delivery").as_mut(),
-                        );
-                    }
-                }
-                false
-            });
+            .expect("stream playback staging")
+            .push(progress);
+    }
+
+    pub(crate) fn set_consumed(&self, sample: u64) {
+        self.0.consumed.store(sample, Ordering::Relaxed);
     }
 
     pub(crate) fn retire(&self, sample: u64) {
@@ -154,6 +131,7 @@ impl VoiceMonitor {
                     monitor: Self(Arc::clone(&self.0), None),
                     state,
                     sample,
+                    delivered: false,
                 });
             }
         }
@@ -173,9 +151,13 @@ impl VoiceMonitor {
                 monitor: Self(Arc::clone(&self.0), None),
                 progress,
                 writer: Arc::clone(&route.writer),
+                consumed: None,
             });
     }
 }
+
+mod batch;
+pub(crate) use batch::PlaybackBatch;
 
 #[cfg(test)]
 #[path = "../../tests/voice/delivery.rs"]

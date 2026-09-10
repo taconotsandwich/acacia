@@ -286,6 +286,9 @@ impl MixerEngine {
                 .report(crate::PlaybackState::Stopped, sample);
             reclaimer.defer(Reclaim::Voice(scheduled.voice));
         });
+        if let Some(delivery) = &self.delivery {
+            delivery.retire(sample);
+        }
         self.master_volume = 1.0;
         self.speed_of_sound = self.default_speed_of_sound;
         self.listener = ListenerState::default();

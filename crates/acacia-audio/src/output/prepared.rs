@@ -17,6 +17,7 @@ const BLOCKS: usize = 2;
 
 struct Block {
     samples: Box<[f32]>,
+    playback: crate::voice::monitor::delivery::PlaybackBatch,
     frames: usize,
     start: u64,
     generation: u64,
@@ -91,6 +92,7 @@ impl RenderProducer {
                 .map(|_| {
                     Box::new(Block {
                         samples: vec![0.0; max_frames * channels].into_boxed_slice(),
+                        playback: Default::default(),
                         frames: 0,
                         start: 0,
                         generation: 0,
@@ -112,7 +114,7 @@ impl RenderProducer {
             self.delivery.retire(consumed);
             self.mixer.clock = Arc::new(self.clock.render_clock());
         }
-        self.delivery.deliver_through(consumed);
+        self.delivery.set_consumed(consumed);
         drain_reclaims(&self.reclaims);
         super::drain_runtime_commands(
             &mut self.mixer,
@@ -122,6 +124,8 @@ impl RenderProducer {
             &mut self.pending_command,
         );
         while let Ok(block) = self.recycled.pop() {
+            let mut block = block;
+            block.playback.finish();
             self.free.push(block);
         }
         if self.clock.is_paused() {
@@ -155,6 +159,7 @@ impl RenderProducer {
                 self.clock.sample_rate(),
             );
             self.mixer.clock.advance_rendered(block.frames as u64);
+            self.delivery.take(&mut block.playback);
             if let Err(rtrb::PushError::Full(block)) = self.ready.push(block) {
                 self.free.push(block);
                 break;
@@ -189,7 +194,7 @@ impl PreparedConsumer {
             if self.current.is_none() {
                 self.current = self.ready.pop().ok();
             }
-            let Some(block) = &self.current else {
+            let Some(block) = &mut self.current else {
                 missing += frames - written;
                 break;
             };
@@ -221,7 +226,16 @@ impl PreparedConsumer {
             output[written * self.channels..(written + count) * self.channels].copy_from_slice(
                 &block.samples[offset * self.channels..(offset + count) * self.channels],
             );
+            block
+                .playback
+                .consume(sample, sample.saturating_add(count as u64));
             written += count;
+            if offset + count == block.frames && !self.recycled.is_abandoned() {
+                let block = self.current.take().expect("consumed prepared block");
+                if let Err(rtrb::PushError::Full(block)) = self.recycled.push(block) {
+                    self.current = Some(block);
+                }
+            }
         }
         self.clock.advance_rendered(frames as u64);
         missing

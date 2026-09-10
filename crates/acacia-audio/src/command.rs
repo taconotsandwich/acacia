@@ -74,6 +74,15 @@ impl Default for VoiceStart {
 
 impl AudioCommand {
     pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
+        if let Self::PlayStream {
+            stream, release, ..
+        } = self
+        {
+            stream.route_delivery(queue.clone());
+            if let Some(release) = release {
+                release.route_delivery(queue.clone());
+            }
+        }
         if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self {
             if let Some(monitor) = &mut start.monitor {
                 monitor.route_delivery(queue);

@@ -29,16 +29,19 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     mixer.render(&mut [0.0; 32], 16, 2, 48_000);
     mixer.advance_clock(16);
     mixer.drain_reclaims();
+    let mut batch = crate::voice::monitor::delivery::PlaybackBatch::default();
+    delivery.take(&mut batch);
     assert_eq!(monitor.read().state, PlaybackState::Pending);
     assert_eq!(monitor.position_seconds(), 0.0);
     assert!(monitor.poll_marker().is_none());
-    delivery.deliver_through(3);
+    batch.consume(0, 3);
     assert_eq!(monitor.read().state, PlaybackState::Scheduled);
-    delivery.deliver_through(4);
+    batch.consume(3, 4);
     assert_eq!(monitor.read().state, PlaybackState::Playing);
-    delivery.deliver_through(11);
+    batch.consume(4, 11);
     assert!(!monitor.read().state.is_terminal());
-    delivery.deliver_through(12);
+    batch.consume(11, 12);
+    batch.finish();
     assert_eq!(
         monitor.read(),
         VoiceStatus {
@@ -80,7 +83,7 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
             dsp_sample: 32
         }
     );
-    delivery.deliver_through(512);
+    delivery.set_consumed(512);
     assert!(public.poll_marker().is_none());
     assert_eq!(public.read().state, PlaybackState::Stopped);
 }
@@ -88,7 +91,7 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
 #[test]
 fn cancellation_before_rendering_retires_without_waiting_for_a_paused_device() {
     let delivery = DeliveryQueue::default();
-    delivery.deliver_through(32);
+    delivery.set_consumed(32);
     for _ in 0..1024 {
         let mut monitor = VoiceMonitor::default();
         let public = monitor.clone();
