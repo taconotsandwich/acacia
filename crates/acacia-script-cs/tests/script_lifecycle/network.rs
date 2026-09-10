@@ -240,12 +240,18 @@ dimension = "general"
     );
     std::fs::write(directory.path().join("actor.acacia"), &authored).unwrap();
     std::fs::write(directory.path().join("asset-id"), asset.uuid().as_bytes()).unwrap();
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", TEST_NAME, "--test-threads=1", "--nocapture"])
         .env(SOURCE_DIRECTORY, directory.path())
-        .status()
+        .output()
         .unwrap();
-    assert!(status.success(), "CLR source process failed: {status}");
+    assert!(
+        output.status.success(),
+        "CLR source process failed: {}\n{}\n{}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
     let (assembly, _) = build_and_get_paths();
     let _serial = serial();
     let probe = Probe::load(shared_host().runtime(), &assembly);
