@@ -164,6 +164,8 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(editor_core.packages.contains(REQUIRED_ENGINE_PACKAGE));
     assert!(editor_core.packages.contains(EDITOR_CORE_PACKAGE));
     assert!(!editor_core.packages.contains("acacia-rendering"));
+    assert!(!editor_core.packages.contains("acacia-ui"));
+    assert!(package_spec(EDITOR_CORE_PACKAGE).unwrap().crates.contains(&"acacia-ui-compiler"));
 
     let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
     assert!(two_d.packages.contains(EDITOR_CORE_PACKAGE));
