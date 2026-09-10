@@ -181,10 +181,11 @@ fn test_bundle_ios() {
     // OTHER_LDFLAGS is emitted in pbxproj array form (one quoted flag each);
     // the objc runtime and iconv arrive as dylibs, not frameworks. With no
     // managed archive staged, only the base flags appear.
-    assert!(pbxproj.contains("\"-lacacia_runtime\","));
+    assert!(pbxproj.contains(
+        "\"-force_load\",\n                    \"$(PROJECT_DIR)/Libraries/libacacia_runtime.a\","
+    ));
     assert!(pbxproj.contains("\"-lobjc\","));
     assert!(pbxproj.contains("\"-liconv\","));
-    assert!(!pbxproj.contains("-force_load"));
     assert!(pbxproj.contains(
         "\"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)\","
     ));

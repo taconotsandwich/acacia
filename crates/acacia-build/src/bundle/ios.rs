@@ -81,8 +81,12 @@ pub fn bundle_ios(
     // Libraries/ and statically link them via OTHER_LDFLAGS. CoreCLR (dev)
     // builds carry no archive, so this is a no-op and the app links only the
     // Rust runtime.
+    // Runtime registrations live in linker sections, without ordinary symbol
+    // references from main. Load every archive member before section stripping
+    // so authored scripts and tests reach the final app's registration tables.
     let mut ldflags = vec![
-        "-lacacia_runtime".to_string(),
+        "-force_load".to_string(),
+        "$(PROJECT_DIR)/Libraries/libacacia_runtime.a".to_string(),
         "-lobjc".to_string(),
         "-liconv".to_string(),
     ];
