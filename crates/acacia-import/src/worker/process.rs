@@ -160,6 +160,11 @@ impl WorkerProcess {
         };
         let startup_result = loop {
             if let Err(error) = control.check() {
+                // Cleanup joins the driver. Release its channels first so a
+                // handshake completing concurrently cannot wait for commands
+                // owned by this same startup call.
+                drop(commands_tx);
+                drop(startup_rx);
                 terminate_shared_process(&process);
                 handoff_reaper(&process, reaper, Some(driver), retirement.clone());
                 return Err(WorkerStartupError::Process(

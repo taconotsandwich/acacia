@@ -73,3 +73,57 @@ fn worker_cleanup_does_not_join_a_driver_that_keeps_waiting() {
     assert!(error.contains("retained a pipe"));
     assert!(started.elapsed() < Duration::from_secs(1));
 }
+
+#[test]
+fn failed_handshake_stops_driver_while_the_command_sender_remains_open() {
+    let (mut child, containment) = ProcessContainment::spawn(
+        Command::new("sh")
+            .args(["-c", "printf malformed"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped()),
+    )
+    .unwrap();
+    let process_id = child.id();
+    let stdin = Arc::new(Mutex::new(child.stdin.take().unwrap()));
+    let stdout = child.stdout.take().unwrap();
+    let _fixture = Fixture(Arc::new(Mutex::new(ProcessState {
+        child,
+        containment,
+        termination_requested: false,
+        termination_error: None,
+    })));
+    let (commands_tx, commands_rx) = mpsc::channel();
+    let (startup_tx, startup_rx) = mpsc::sync_channel(1);
+    let (finished_tx, finished_rx) = mpsc::channel();
+    let driver = std::thread::spawn(move || {
+        run_driver(
+            stdin,
+            stdout,
+            commands_rx,
+            startup_tx,
+            PathBuf::from("malformed-worker"),
+            process_id,
+            SessionToken::new([1; 32]),
+            WorkerInitialization::new(
+                "test-engine",
+                ImportTarget::default(),
+                vec!["acacia-core".into()],
+                Vec::new(),
+            )
+            .unwrap(),
+            "test-worker".into(),
+        );
+        let _ = finished_tx.send(());
+    });
+    let startup = startup_rx.recv_timeout(Duration::from_secs(2));
+    let stopped = finished_rx.recv_timeout(Duration::from_secs(1));
+    // Release the sender even on regression, then join before reporting it.
+    drop(commands_tx);
+    drop(startup_rx);
+    driver.join().unwrap();
+    assert!(matches!(
+        startup,
+        Ok(Err(WorkerStartupError::ReadHello { .. }))
+    ));
+    assert!(stopped.is_ok(), "failed handshake kept accepting commands");
+}

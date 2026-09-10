@@ -22,13 +22,15 @@ fn build_control_interrupts_a_worker_that_never_sends_hello() {
     let executable = directory.path().join("stalled-worker");
     std::fs::write(
         &executable,
-        "#!/bin/sh\necho $$ > \"$0.pid\"\nsleep 30 & wait\n",
+        "#!/bin/sh\nsleep 30 &\nprintf '%s' \"$!\" > \"$0.child\"\nprintf '%s' \"$$\" > \"$0.pid\"\nwait\n",
     )
     .unwrap();
     std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).unwrap();
     for cancel in [false, true] {
         let marker = executable.with_extension("pid");
+        let descendant = executable.with_extension("child");
         let _ = std::fs::remove_file(&marker);
+        let _ = std::fs::remove_file(&descendant);
         let canceled = Arc::new(AtomicBool::new(false));
         let signal = Arc::clone(&canceled);
         let started = marker.clone();
@@ -42,12 +44,14 @@ fn build_control_interrupts_a_worker_that_never_sends_hello() {
             deadline: Some(Instant::now() + Duration::from_millis(if cancel { 5000 } else { 500 })),
             canceled,
         };
+        let started = Instant::now();
         let result = WorkerSupervisor::start(
             &executable,
             &initialization(),
             pool_config(1, Duration::from_secs(10), Duration::from_secs(10)),
             control,
         );
+        let elapsed = started.elapsed();
         trigger.join().unwrap();
         let error = match result {
             Err(WorkerStartupError::Process(error)) => error,
@@ -62,7 +66,9 @@ fn build_control_interrupts_a_worker_that_never_sends_hello() {
             }
         );
         assert!(error.cleanup_complete, "{error}");
+        assert!(elapsed < Duration::from_secs(2), "startup took {elapsed:?}");
         wait_for_process_exit(wait_for_pid(&marker));
+        wait_for_process_exit(wait_for_pid(&descendant));
     }
 }
 

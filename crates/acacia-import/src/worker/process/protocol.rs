@@ -59,7 +59,8 @@ pub(super) fn run_driver(
         &initialization,
         expected_build_identity,
     );
-    if startup.send(catalog).is_err() {
+    let ready = catalog.is_ok();
+    if startup.send(catalog).is_err() || !ready {
         return;
     }
     let mut next_request_id = 1;
