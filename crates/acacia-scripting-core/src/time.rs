@@ -37,11 +37,11 @@ impl Default for TimeResource {
 
 impl Resource for TimeResource {}
 
-#[cfg(feature = "std")]
+#[cfg(feature = "managed")]
 mod snapshot;
-#[cfg(feature = "std")]
+#[cfg(feature = "managed")]
 pub(crate) use snapshot::script_time_snapshot;
-#[cfg(feature = "std")]
+#[cfg(feature = "managed")]
 pub use snapshot::with_script_time_snapshot;
 
 pub const SCRIPT_FIXED_TIME_SET: &str = "acacia_script_fixed_time";
