@@ -70,9 +70,11 @@ pub mod schedule_sets;
 pub mod script_commands;
 #[cfg(feature = "managed")]
 pub mod script_fatal;
+#[cfg(feature = "managed-data")]
 pub mod script_field_snapshot;
 pub mod script_host;
 pub mod script_rpc;
+#[cfg(feature = "managed-data")]
 pub use script_field_snapshot::ScriptFieldSnapshot;
 pub mod spawn;
 pub use replication_policy::ReplicationPolicy;
