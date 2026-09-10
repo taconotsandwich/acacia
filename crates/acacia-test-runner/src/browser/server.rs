@@ -324,23 +324,23 @@ fn percent_decode(value: &str) -> Result<String, String> {
 }
 
 const BRIDGE: &str = r#"
-while (typeof globalThis.__acaciaTestExchange !== 'function') {
-    const error = document.querySelector('#acacia-error');
-    if (error && error.textContent.trim()) {
-        await fetch('/__acacia_test/answer', {method:'POST', body:JSON.stringify({id:null,response:{Invalid:error.textContent}})});
-        throw new Error(error.textContent);
-    }
-    await new Promise(resolve => setTimeout(resolve, 20));
-}
 for (;;) {
     const next = await fetch('/__acacia_test/next');
     if (next.status === 204) continue;
     const request = await next.text();
+    const envelope = JSON.parse(request);
     let response;
-    try { response = await globalThis.__acaciaTestExchange(request); }
-    catch (error) { response = JSON.stringify({id:null,response:{Invalid:String(error)}}); }
+    try {
+        while (typeof globalThis.__acaciaTestExchange !== 'function') {
+            const error = document.querySelector('#acacia-error');
+            if (error && error.textContent.trim()) throw new Error(error.textContent);
+            await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        response = await globalThis.__acaciaTestExchange(request);
+    }
+    catch (error) { response = JSON.stringify({id:envelope.id,response:{Invalid:String(error)}}); }
     await fetch('/__acacia_test/answer', {method:'POST', body:response});
-    if (JSON.parse(request).request === 'Shutdown') break;
+    if (envelope.request === 'Shutdown') break;
 }
 "#;
 
