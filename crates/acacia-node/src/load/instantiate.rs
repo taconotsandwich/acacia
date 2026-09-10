@@ -75,7 +75,7 @@ fn instantiate_node_asset_internal(
         NodeInstantiationOptions {
             root_placement,
             source_path,
-            targets: None,
+            ..Default::default()
         },
     )
 }
@@ -88,6 +88,7 @@ fn instantiate_node_file_internal(
     options: NodeInstantiationOptions<'_>,
 ) -> Result<NodeInstantiationResult, NodeError> {
     let NodeInstantiationOptions {
+        asset_id,
         root_placement,
         source_path,
         targets,
@@ -305,7 +306,8 @@ fn instantiate_node_file_internal(
         }
     }
 
-    if let Some(source_path) = source_path {
+    if source_path.is_some() || asset_id.is_some() {
+        let source_path = source_path.unwrap_or_default();
         let instance_root = root_entities[0];
         NodeInstanceSource::register(world);
         for node in &sorted_nodes {
@@ -319,6 +321,7 @@ fn instantiate_node_file_internal(
             world.add_component(
                 entity,
                 NodeInstanceSource {
+                    asset_id,
                     source_path: source_path.to_string(),
                     source_node: node.id,
                     instance_root,

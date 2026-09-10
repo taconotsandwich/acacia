@@ -70,6 +70,7 @@ fn native_reference_metadata_remaps_reusable_node_targets() {
     world.insert_resource(reference_fields);
 
     let registry = world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let asset_id = acacia_core::AssetId::from_uuid(Uuid::from_u128(222));
     let targets = [
         (root, world.reserve_entity()),
         (child, world.reserve_entity()),
@@ -81,6 +82,7 @@ fn native_reference_metadata_remaps_reusable_node_targets() {
         &registry,
         &node_file(root, child, SCRIPT_NAME),
         NodeInstantiationOptions {
+            asset_id: Some(asset_id),
             targets: Some(&targets),
             ..Default::default()
         },
@@ -88,6 +90,15 @@ fn native_reference_metadata_remaps_reusable_node_targets() {
     .unwrap();
     assert_eq!(result.source_entities, targets);
     assert_eq!(world.alive_count(), 2);
+    for entity in targets.values() {
+        assert_eq!(
+            world
+                .get_component::<acacia_node::NodeInstanceSource>(*entity)
+                .unwrap()
+                .asset_id,
+            Some(asset_id),
+        );
+    }
 
     let root_entity = result.source_entities[&root];
     let child_entity = result.source_entities[&child];

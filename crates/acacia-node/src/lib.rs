@@ -57,7 +57,7 @@ pub use file::{
     NodeSettings, SerializedReferenceEntry, SerializedReferenceTable, COMPONENT_ENABLED_FIELD,
     COMPONENT_METADATA_TABLE, MAX_SERIALIZED_REFERENCE_ID, NODE_FILE_FORMAT,
 };
-pub use instance::{NodeAsset, NodeAssetLoader};
+pub use instance::{NodeAsset, NodeAssetLoader, NodeInstanceSource};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use lazy::{LazyNodeFile, NodeSkeleton};
 #[cfg(feature = "managed-scripting")]

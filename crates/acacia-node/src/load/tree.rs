@@ -251,6 +251,7 @@ fn load_parsed(
                 world.add_component(
                     entity,
                     NodeInstanceSource {
+                        asset_id: None,
                         source_path: member.source_path.clone(),
                         source_node: member.source_node_id,
                         instance_root: root_entity,

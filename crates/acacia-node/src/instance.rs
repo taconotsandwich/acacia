@@ -1,6 +1,6 @@
 use alloc::string::{String, ToString};
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::World;
 use uuid::Uuid;
 
@@ -15,6 +15,7 @@ pub struct NodeInstance {
 /// Source-node metadata for each runtime entity materialized from a node asset.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NodeInstanceSource {
+    pub asset_id: Option<AssetId>,
     pub source_path: String,
     pub source_node: Uuid,
     pub instance_root: Entity,

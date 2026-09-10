@@ -41,6 +41,7 @@ fn reserved_instance_preserves_identities_hierarchy_and_source_mapping() {
         &registry,
         &file,
         NodeInstantiationOptions {
+            asset_id: Some(AssetId::from_uuid(Uuid::from_u128(1000))),
             source_path: Some("actors/player.acacia"),
             targets: Some(&targets),
             ..Default::default()
@@ -61,6 +62,10 @@ fn reserved_instance_preserves_identities_hierarchy_and_source_mapping() {
             node.name.as_ref()
         );
         let source = world.get_component::<NodeInstanceSource>(entity).unwrap();
+        assert_eq!(
+            source.asset_id,
+            Some(AssetId::from_uuid(Uuid::from_u128(1000)))
+        );
         assert_eq!(source.source_node, node.id);
         assert_eq!(source.instance_root, root);
         assert_eq!(source.source_path, "actors/player.acacia");
@@ -151,4 +156,34 @@ fn failed_component_load_retires_the_whole_reserved_instance() {
     assert!(result.is_err());
     assert_eq!(world.alive_count(), 0);
     assert!(targets.values().all(|entity| !world.is_alive(*entity)));
+}
+
+#[test]
+fn packed_asset_identity_survives_recursive_cloning_without_a_source_path() {
+    let mut world = setup_world();
+    let registry = setup_registry();
+    let file = fixture();
+    let asset_id = AssetId::from_uuid(Uuid::from_u128(2000));
+    let loaded = instantiate_node_file_with_sources(
+        &mut world,
+        &registry,
+        &file,
+        NodeInstantiationOptions {
+            asset_id: Some(asset_id),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let root = loaded.load.root_entities[0];
+    let cloned = world.clone_entity_recursive(root, None).unwrap();
+    for entity in [
+        cloned,
+        world.get_component::<Children>(cloned).unwrap().0[0],
+    ] {
+        let source = world.get_component::<NodeInstanceSource>(entity).unwrap();
+        assert_eq!(source.asset_id, Some(asset_id));
+        assert_eq!(source.instance_root, cloned);
+        assert!(source.source_path.is_empty());
+    }
+    assert_eq!(world.alive_count(), 4);
 }

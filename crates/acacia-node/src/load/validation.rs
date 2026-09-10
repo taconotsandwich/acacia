@@ -6,7 +6,7 @@ use std::path::Path;
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use acacia_api_desc::DescriptorKey;
-use acacia_core::Entity;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::tags::Name;
 use acacia_ecs::World;
 #[cfg(all(test, feature = "std", feature = "dimension-3d"))]
@@ -60,6 +60,7 @@ pub struct NodeInstantiationResult {
 /// Placement, source tracking, and optional preallocated identities for one instance.
 #[derive(Default)]
 pub struct NodeInstantiationOptions<'a> {
+    pub asset_id: Option<AssetId>,
     pub root_placement: Option<NodeRootPlacement>,
     pub source_path: Option<&'a str>,
     /// A complete source-node map. Every value must be a distinct, live reservation.

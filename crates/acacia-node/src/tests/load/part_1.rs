@@ -255,6 +255,7 @@ fn spawn_node_clone_safety_fixture(world: &mut World, suffix: &str) -> NodeClone
     world.add_component(
         root,
         NodeInstanceSource {
+            asset_id: Some(AssetId::from_uuid(Uuid::from_u128(73))),
             source_path: format!("res://sources/root-{suffix}.acacia"),
             source_node: root_source,
             instance_root: root,
@@ -263,6 +264,7 @@ fn spawn_node_clone_safety_fixture(world: &mut World, suffix: &str) -> NodeClone
     world.add_component(
         remapped_child,
         NodeInstanceSource {
+            asset_id: Some(AssetId::from_uuid(Uuid::from_u128(73))),
             source_path: format!("res://sources/child-{suffix}.acacia"),
             source_node: remapped_child_source,
             instance_root: root,
@@ -271,6 +273,7 @@ fn spawn_node_clone_safety_fixture(world: &mut World, suffix: &str) -> NodeClone
     world.add_component(
         external_child,
         NodeInstanceSource {
+            asset_id: Some(AssetId::from_uuid(Uuid::from_u128(73))),
             source_path: format!("res://sources/external-{suffix}.acacia"),
             source_node: external_child_source,
             instance_root: external_root,

@@ -6,7 +6,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiTransform3D, StatusCode};
 
-fn loaded_node_asset(handle: u64) -> Result<acacia_node::NodeFile, String> {
+fn loaded_node_asset(handle: u64) -> Result<(AssetId, acacia_node::NodeFile), String> {
     let Some(asset) = acacia_scripting_core::assets::asset_handles().get(&handle) else {
         return Err("invalid node asset handle".to_string());
     };
@@ -27,7 +27,7 @@ fn loaded_node_asset(handle: u64) -> Result<acacia_node::NodeFile, String> {
     }
     typed
         .get()
-        .map(|tree_asset| tree_asset.0.clone())
+        .map(|tree_asset| (typed.id(), tree_asset.0.clone()))
         .ok_or_else(|| "node asset data is missing".to_string())
 }
 
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn acacia_node_asset_root_dimension(
         return StatusCode::InvalidArgument;
     }
 
-    let tree_file = match loaded_node_asset(handle) {
+    let (_, tree_file) = match loaded_node_asset(handle) {
         Ok(tree_file) => tree_file,
         Err(err) => {
             set_last_error(&err);
@@ -133,7 +133,7 @@ pub extern "C" fn acacia_node_asset_instantiate(
     _transform: FfiTransform3D,
     has_transform: u8,
 ) -> FfiEntity {
-    let tree_file = match loaded_node_asset(handle) {
+    let (asset_id, tree_file) = match loaded_node_asset(handle) {
         Ok(tree_file) => tree_file,
         Err(err) => {
             set_last_error(&err);
@@ -164,7 +164,17 @@ pub extern "C" fn acacia_node_asset_instantiate(
             }
         };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            acacia_node::instantiate_node_file(world, &registry, &tree_file, root_placement)
+            acacia_node::instantiate_node_file_with_sources(
+                world,
+                &registry,
+                &tree_file,
+                acacia_node::NodeInstantiationOptions {
+                    asset_id: Some(asset_id),
+                    root_placement,
+                    ..Default::default()
+                },
+            )
+            .map(|instance| instance.load)
         }));
         world.insert_resource(registry);
         let result = match result {

@@ -198,6 +198,14 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
     assert_ne!(entity, FfiEntity(0));
     assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
     assert!(clear_world_ptr());
+    let entity = acacia_core::Entity::from(entity);
+    let source = world
+        .get_component::<acacia_node::NodeInstanceSource>(entity)
+        .unwrap();
+    assert_eq!(source.asset_id, Some(id));
+    assert_ne!(id.uuid(), asset_id);
+    assert_eq!(source.source_node, node_id);
+    assert_eq!(source.instance_root, entity);
 }
 
 /// A general-rooted asset has no transform to place, so it instantiates only
