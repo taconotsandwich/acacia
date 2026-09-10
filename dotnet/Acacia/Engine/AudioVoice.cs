@@ -19,7 +19,10 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     {
         get
         {
-            ThrowIfInvalid();
+            if (Id.IsEmpty)
+                throw new InvalidOperationException("Audio voice handle is empty.");
+            // Completion can race a caller's IsValid check. The monitor retains
+            // its final position until game-side reconciliation removes it.
             double position = NativeMethods.acacia_audio_voice_get_position(Id.NativeValue);
             if (!double.IsFinite(position))
                 throw new InvalidOperationException(NativeErrors.Describe("Audio voice position is unavailable"));

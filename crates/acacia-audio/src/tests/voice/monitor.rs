@@ -137,6 +137,33 @@ fn stop_pause_eviction_and_rejection_have_distinct_states() {
     );
 }
 
+#[cfg(feature = "ffi")]
+#[test]
+fn managed_position_survives_completion_until_game_side_reconciliation() {
+    use crate::ffi::{acacia_audio_voice_get_position, acacia_audio_voice_get_state};
+    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+
+    let config = AudioConfig::default();
+    let mut engine = MixerEngine::new_from_config(&config);
+    let (sender, receiver) = crossbeam_channel::bounded(8);
+    let mut state = AudioState::new(sender, &config);
+    let clip = AudioClip::buffered(Arc::from([0.0; 2]), 48_000, 1, 2, 0.0);
+    let voice = state.play(&clip, &PlayOptions::default()).unwrap();
+    let mut world = acacia_ecs::world::World::new();
+    world.insert_resource(state);
+    set_world_ptr(&mut world);
+
+    assert_eq!(acacia_audio_voice_get_state(voice.0), 1);
+    engine.apply_command(receiver.recv().unwrap()).unwrap();
+    engine.render(&mut [0.0; 8], 4, 2, 48_000);
+    assert_eq!(acacia_audio_voice_get_state(voice.0), 0);
+    assert_eq!(acacia_audio_voice_get_position(voice.0), 2.0 / 48_000.0);
+
+    world.resource_mut::<AudioState>().reconcile_voices();
+    assert!(acacia_audio_voice_get_position(voice.0).is_nan());
+    clear_world_ptr();
+}
+
 #[test]
 fn generation_reset_retires_active_and_scheduled_voices() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
