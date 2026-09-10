@@ -109,16 +109,20 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
     assert!(project.join("fixture-ran.txt").exists());
     assert!(!project.join("gameplay-ran.txt").exists());
 
-    for (name, host, marker) in [
+    for (name, host, marker, expected_kind, expected_message) in [
         (
             "RejectsEditorInputDuringStartup",
             TestHost::Editor,
             "rejected-editor-cleanup.txt",
+            FailureKind::Capability,
+            "gameplay input and semantic UI actions cannot target an Editor authoring session",
         ),
         (
             "RejectsAppInputDuringStartup",
             TestHost::App,
             "rejected-app-cleanup.txt",
+            FailureKind::Assertion,
+            "gamepad button",
         ),
     ] {
         let mut request = TestRunRequest::new(project);
@@ -141,8 +145,8 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
             result
                 .failures
                 .iter()
-                .any(|failure| failure.kind == FailureKind::Setup
-                    && failure.message.contains("gamepad button")),
+                .any(|failure| failure.kind == expected_kind
+                    && failure.message.contains(expected_message)),
             "{result:#?}"
         );
         assert_eq!(
