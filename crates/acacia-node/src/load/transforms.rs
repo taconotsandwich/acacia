@@ -56,18 +56,18 @@ fn validate_finite_array<const N: usize>(
 fn normalize_rotation(node_id: Uuid, rotation: [f32; 4]) -> Result<Quat, NodeError> {
     validate_finite_array(node_id, "LocalTransform3D", "rotation", &rotation)?;
     let quat = Quat::from_xyzw(rotation[0], rotation[1], rotation[2], rotation[3]);
-    if quat.length_squared() <= MIN_QUAT_LENGTH_SQUARED {
+    if !quat.length_squared().is_finite() || quat.length_squared() <= MIN_QUAT_LENGTH_SQUARED {
         return Err(transform_error(
             node_id,
             "LocalTransform3D",
-            "rotation quaternion must have non-zero length",
+            "rotation quaternion must have finite non-zero length",
         ));
     }
     Ok(quat.normalize())
 }
 
 #[cfg(feature = "dimension-3d")]
-pub(super) fn local_transform_from_data(
+pub(crate) fn local_transform_from_data(
     node_id: Uuid,
     transform: &TransformData3D,
 ) -> Result<LocalTransform3D, NodeError> {
@@ -81,7 +81,7 @@ pub(super) fn local_transform_from_data(
 }
 
 #[cfg(feature = "dimension-2d")]
-pub(super) fn local_transform_2d_from_data(
+pub(crate) fn local_transform_2d_from_data(
     node_id: Uuid,
     transform: &TransformData2D,
 ) -> Result<LocalTransform2D, NodeError> {
@@ -102,7 +102,7 @@ pub(super) fn local_transform_2d_from_data(
 }
 
 #[cfg(feature = "dimension-3d")]
-pub(super) fn validate_root_transform_override(
+pub(crate) fn validate_root_transform_override(
     node_id: Uuid,
     transform: LocalTransform3D,
 ) -> Result<LocalTransform3D, NodeError> {
@@ -126,7 +126,7 @@ pub(super) fn validate_root_transform_override(
 }
 
 #[cfg(feature = "dimension-2d")]
-pub(super) fn validate_root_transform_2d_override(
+pub(crate) fn validate_root_transform_2d_override(
     node_id: Uuid,
     transform: LocalTransform2D,
 ) -> Result<LocalTransform2D, NodeError> {

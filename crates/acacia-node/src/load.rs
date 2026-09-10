@@ -12,9 +12,9 @@ use acacia_ecs::transform3d::LocalTransform3D;
 #[path = "load/transforms.rs"]
 mod transforms;
 #[cfg(feature = "dimension-2d")]
-use transforms::{local_transform_2d_from_data, validate_root_transform_2d_override};
+pub(crate) use transforms::{local_transform_2d_from_data, validate_root_transform_2d_override};
 #[cfg(feature = "dimension-3d")]
-use transforms::{local_transform_from_data, validate_root_transform_override};
+pub(crate) use transforms::{local_transform_from_data, validate_root_transform_override};
 
 #[derive(Debug, Clone, Copy)]
 pub enum NodeRootPlacement {

@@ -10,6 +10,7 @@ use crate::status::StatusCode;
 pub struct WorldCommand {
     command: Box<dyn FnOnce(&mut World) -> StatusCode + Send + Sync>,
     entities: Vec<Entity>,
+    node_dimensions: Vec<(Entity, u8)>,
 }
 
 impl core::fmt::Debug for WorldCommand {
@@ -22,14 +23,27 @@ impl core::fmt::Debug for WorldCommand {
 }
 
 impl WorldCommand {
-    pub(super) fn new(
+    pub fn new(
         entities: Vec<Entity>,
         command: impl FnOnce(&mut World) -> StatusCode + Send + Sync + 'static,
     ) -> Self {
         Self {
             command: Box::new(command),
             entities,
+            node_dimensions: Vec::new(),
         }
+    }
+
+    pub fn with_node_dimension(mut self, entity: Entity, dimension: u8) -> Self {
+        assert!(self.entities.contains(&entity));
+        self.node_dimensions.push((entity, dimension));
+        self
+    }
+
+    pub(super) fn node_dimension(&self, entity: Entity) -> Option<u8> {
+        self.node_dimensions
+            .iter()
+            .find_map(|(node, dimension)| (*node == entity).then_some(*dimension))
     }
 
     pub(super) fn reserved_entities(&self) -> &[Entity] {
@@ -37,7 +51,9 @@ impl WorldCommand {
     }
 
     pub(super) fn apply(self, world: &mut World) -> StatusCode {
-        let Self { command, entities } = self;
+        let Self {
+            command, entities, ..
+        } = self;
         let cleanup = ReservationCleanup { world, entities };
         if let Some(entity) = cleanup
             .entities

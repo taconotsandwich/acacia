@@ -203,9 +203,16 @@ pub fn node_dimension(world: &World, entity: Entity) -> Option<NodeDimension> {
     if !world.is_alive(entity) {
         return None;
     }
-    world
-        .get_component::<NodeDimension>(entity)
-        .map(|dimension| *dimension)
+    if let Some(dimension) = world.get_component::<NodeDimension>(entity) {
+        return Some(*dimension);
+    }
+    #[cfg(feature = "scripting")]
+    if let Some(dimension) =
+        acacia_scripting_core::script_commands::pending_node_dimension(world, entity)
+    {
+        return NodeDimension::from_u8(dimension);
+    }
+    None
 }
 
 /// Whether a direct parent/child edge between two node kinds satisfies the

@@ -397,6 +397,23 @@ pub fn take_commands_for(world: *mut acacia_ecs::World) -> Vec<CoreCommand> {
     })
 }
 
+/// The dimension of a node reserved by a queued spawn in this world.
+pub fn pending_node_dimension(world: &acacia_ecs::World, entity: Entity) -> Option<u8> {
+    if !world.is_reserved_entity(entity) {
+        return None;
+    }
+    with_core_commands(|buffer| {
+        let buffer = buffer.borrow();
+        if buffer.world != Some(world as *const _ as usize) {
+            return None;
+        }
+        buffer.commands.iter().find_map(|command| match command {
+            CoreCommand::World(command) => command.node_dimension(entity),
+            _ => None,
+        })
+    })
+}
+
 pub fn clear_commands() {
     discard_commands(false);
 }
