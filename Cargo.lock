@@ -1998,6 +1998,7 @@ dependencies = [
  "naga",
  "parking_lot",
  "send_wrapper",
+ "tracing",
  "unicode-ident",
  "wgpu",
 ]
