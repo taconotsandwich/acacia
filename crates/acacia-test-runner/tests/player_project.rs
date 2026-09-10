@@ -42,7 +42,7 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
         "PlayerConformance",
     );
     let project = &directory.project;
-    write_project(project);
+    write_project(project, target);
     let runner = project_support::runner();
     let cases = runner
         .discover(project, Default::default())
@@ -128,7 +128,7 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
     assert!(built.join("data/catalog.bin").is_file());
 }
 
-fn write_project(project: &Path) {
+fn write_project(project: &Path, target: TestTarget) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
@@ -141,19 +141,29 @@ fn write_project(project: &Path) {
             fs::remove_file(path).unwrap();
         }
     }
+    let mut packages = vec!["acacia-script-rs"];
+    match target {
+        TestTarget::Native => {}
+        TestTarget::Android => packages.push("acacia-platform-android"),
+        TestTarget::IosSimulator => packages.push("acacia-platform-ios-sim"),
+        TestTarget::Web => unreachable!("native Player cases do not target Web"),
+    }
     fs::write(
         project.join("acacia.toml"),
-        r#"[project]
+        format!(
+            r#"[project]
 name = "PlayerConformance"
 [engine]
 version = "0.1.0"
 [engine.packages]
-enabled = ["acacia-script-rs"]
+enabled = {}
 [native_plugins]
-game = { path = "scripts", importers = false }
+game = {{ path = "scripts", importers = false }}
 [build]
 startup_world = "assets/worlds/startup.acacia"
 "#,
+            serde_json::to_string(&packages).unwrap()
+        ),
     )
     .unwrap();
     let mut manifest = String::from("[package]\nname = \"player-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n");
