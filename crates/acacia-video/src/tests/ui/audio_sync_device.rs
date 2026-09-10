@@ -32,6 +32,7 @@ impl DevicePlayback {
             path.to_string_lossy()
         );
         let (mut app, entity) = audio_world(&markup);
+        app.world.resource_mut::<AudioConfig>().master.volume_db = -80.0;
         if mismatch {
             app.world.resource_mut::<AudioConfig>().sample_rate = REQUESTED_OUTPUT_RATE;
         }
