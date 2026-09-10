@@ -7,7 +7,7 @@
 <button id="suspend">Suspend context</button>
 <button id="resume">Resume context</button>
 <button id="stall">Block main thread for 500 ms</button>
-<button id="overrun">Overrun one audio callback</button>
+<button id="overrun">Delay the audio producer once</button>
 <button id="end">End play session</button>
 <button id="restart">Restart play session</button>
 <pre id="status">Loading</pre>
@@ -18,6 +18,17 @@
 const contexts = [];
 /** @type {AudioWorkletNode[]} */
 const worklets = [];
+/** @type {Set<Worker>} */
+const renderWorkers = new Set();
+const NativeWorker = globalThis.Worker;
+globalThis.Worker = class extends NativeWorker {
+  /** @param {string | URL} url @param {WorkerOptions} [options] */
+  constructor(url, options) {
+    super(url, options);
+    if (options?.name === 'acacia-audio-render') renderWorkers.add(this);
+  }
+  terminate() { super.terminate(); renderWorkers.delete(this); }
+};
 /** @type {Map<BaseAudioContext, {analyser: AnalyserNode, samples: Float32Array}>} */
 const meters = new Map();
 /** @param {AudioNode} node */
@@ -33,7 +44,8 @@ function meterOutput(node) {
 }
 function devicePeak() {
   let peak = 0;
-  for (const meter of meters.values()) {
+  for (const [context, meter] of meters) {
+    if (context.state !== 'running') continue;
     meter.analyser.getFloatTimeDomainData(meter.samples);
     for (const sample of meter.samples) peak = Math.max(peak, Math.abs(sample));
   }
@@ -57,25 +69,26 @@ globalThis.AudioWorkletNode = class extends NativeAudioWorkletNode {
   }
 };
 
-const { default: init, boot, tick, status, end_session, overrun_callback } = await import('./pkg/acacia_audio_web_output.js');
+const { default: init, boot, tick, status, end_session, delay_producer } = await import('./pkg/acacia_audio_web_output.js');
 await init();
 boot();
 const read = () => ({
   ...JSON.parse(status()), isolated: crossOriginIsolated,
   contexts: contexts.map(context => ({ state: context.state, time: context.currentTime })),
-  worklets: worklets.length,
+  worklets: worklets.filter(node => node.context.state !== 'closed').length,
+  renderWorkers: renderWorkers.size,
   devicePeak: devicePeak(),
 });
 const render = () => { document.querySelector('#status').textContent = JSON.stringify(read()); };
 setInterval(() => { tick(); render(); }, 16);
 let stallResult = null;
 document.querySelector('#enable').addEventListener('click', render);
-document.querySelector('#overrun').addEventListener('click', overrun_callback);
+document.querySelector('#overrun').addEventListener('click', delay_producer);
 document.querySelector('#suspend').addEventListener('click', async () => {
-  await Promise.all(contexts.map(context => context.suspend()));
+  await Promise.all(contexts.filter(context => context.state !== 'closed').map(context => context.suspend()));
 });
 document.querySelector('#resume').addEventListener('click', async () => {
-  await Promise.all(contexts.map(context => context.resume()));
+  await Promise.all(contexts.filter(context => context.state !== 'closed').map(context => context.resume()));
 });
 document.querySelector('#stall').addEventListener('click', () => {
   const before = read();
@@ -92,6 +105,7 @@ document.querySelector('#restart').addEventListener('click', () => {
   boot();
   render();
 });
+window.addEventListener('pagehide', end_session);
 Object.defineProperty(globalThis, 'audioAcceptance', {
   value: { read, getStall: () => stallResult },
 });
