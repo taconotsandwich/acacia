@@ -11,6 +11,7 @@ struct Backend {
     complete_body: bool,
     capture: Option<image::RgbaImage>,
     capture_polls: u32,
+    queue_gameplay_input: bool,
 }
 
 impl Host for Backend {
@@ -38,8 +39,11 @@ impl Host for Backend {
             "fixture has no UI",
         ))
     }
-    fn queue_input(&mut self, _: &TestCommand) -> Result<(), String> {
-        Err("fixture has no input".into())
+    fn queue_input(&mut self, _: &TestCommand) -> Result<(), acacia_test::TestFailure> {
+        Err(acacia_test::TestFailure::new(
+            acacia_test::FailureKind::Capability,
+            "fixture has no input",
+        ))
     }
     fn step(&mut self) -> Result<(), String> {
         self.frame += 1;
@@ -67,7 +71,12 @@ impl Host for Backend {
         let done = self.cancel_frame.map_or(self.complete_body, |frame| {
             self.frame - frame >= self.cleanup_frames
         });
-        Ok(serde_json::json!({"status": if done {"passed"} else {"running"}}).to_string())
+        let commands = if self.queue_gameplay_input {
+            vec![TestCommand::ReleaseAll]
+        } else {
+            Vec::new()
+        };
+        Ok(serde_json::json!({"status": if done {"passed"} else {"running"}, "commands": commands}).to_string())
     }
 }
 
@@ -297,4 +306,44 @@ fn failed_capture_preserves_source_and_still_awaits_cleanup() {
     assert_eq!(result.failures[0].source.as_ref().unwrap().line, 20);
     assert_eq!(host.frame, 2);
     assert_eq!(host.shutdowns, 1);
+}
+
+#[test]
+fn input_rejection_preserves_the_host_failure_kind_and_current_clock() {
+    let (_directory, mut session) = session(10);
+    let mut host = Backend {
+        frame: 6,
+        queue_gameplay_input: true,
+        ..Default::default()
+    };
+    let state = pollster::block_on(session.advance(&mut host));
+    assert_eq!(state.status, TestStatus::Failed);
+    assert_eq!(state.failures.len(), 1);
+    assert_eq!(state.failures[0].kind, FailureKind::Capability);
+    assert_eq!(state.failures[0].frame, Some(7));
+    assert_eq!(state.failures[0].fixed_tick, Some(3));
+}
+
+#[test]
+fn rejected_initial_input_keeps_its_kind_and_allows_async_cleanup() {
+    let (_directory, mut session) = session(10);
+    let mut host = Backend {
+        queue_gameplay_input: true,
+        cleanup_frames: 2,
+        ..Default::default()
+    };
+    let failure = pollster::block_on(session.start_managed(&mut host, None)).unwrap_err();
+    assert_eq!(failure.kind, FailureKind::Capability);
+    host.queue_gameplay_input = false;
+    let result = pollster::block_on(session.finish(&mut host, true));
+    assert_eq!(host.frame, 2);
+    assert_eq!(host.shutdowns, 1);
+    assert!(result
+        .failures
+        .iter()
+        .any(|failure| failure.kind == FailureKind::Canceled));
+    assert!(!result
+        .failures
+        .iter()
+        .any(|failure| failure.kind == FailureKind::Teardown));
 }

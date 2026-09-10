@@ -157,16 +157,20 @@ impl Host for ApplicationHost {
         }
     }
 
-    fn queue_input(&mut self, command: &TestCommand) -> Result<(), String> {
+    fn queue_input(&mut self, command: &TestCommand) -> Result<(), TestFailure> {
         #[cfg(feature = "input")]
         {
-            let app = self.app.as_ref().ok_or("application test is not active")?;
+            let app = self
+                .app
+                .as_ref()
+                .ok_or_else(|| TestFailure::assertion("application test is not active"))?;
             crate::input::queue(&app.world, &mut self.pending, command)
+                .map_err(TestFailure::assertion)
         }
         #[cfg(not(feature = "input"))]
         {
             let _ = command;
-            Err("application has no input package".into())
+            Err(capability("application has no input package"))
         }
     }
 
@@ -204,7 +208,7 @@ impl Host for ApplicationHost {
                 .ok_or_else(|| capability("application test is not active"))?;
             let commands = crate::ui::resolve(&app.world, aliases, canvas, element, action)?;
             for command in commands {
-                self.queue_input(&command).map_err(capability)?;
+                self.queue_input(&command)?;
             }
             Ok(())
         }

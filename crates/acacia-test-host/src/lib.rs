@@ -39,6 +39,9 @@ pub trait Host {
     fn shutdown(&mut self) -> Result<(), String>;
     fn is_active(&self) -> bool;
     fn capture_logs(&mut self);
-    fn queue_input(&mut self, command: &acacia_test::TestCommand) -> Result<(), String>;
+    fn queue_input(
+        &mut self,
+        command: &acacia_test::TestCommand,
+    ) -> Result<(), acacia_test::TestFailure>;
     fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, String>;
 }

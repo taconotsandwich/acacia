@@ -230,10 +230,7 @@ impl WebWorker {
             .session
             .as_mut()
             .expect("test session was just installed");
-        session
-            .start_managed(&mut self.host, None)
-            .await
-            .map_err(setup)?;
+        session.start_managed(&mut self.host, None).await?;
         let state = session.progress();
         Ok(TestSessionResponse::Progress { state })
     }

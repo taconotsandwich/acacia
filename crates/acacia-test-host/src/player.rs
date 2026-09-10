@@ -224,7 +224,7 @@ impl PlayerWorker {
             .as_mut()
             .expect("test session was just installed");
         if managed {
-            pollster::block_on(session.start_managed(&mut self.host, None)).map_err(setup)?;
+            pollster::block_on(session.start_managed(&mut self.host, None))?;
         }
         let state = session.progress();
         Ok(TestSessionResponse::Progress { state })

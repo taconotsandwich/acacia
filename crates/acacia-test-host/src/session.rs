@@ -43,14 +43,15 @@ impl TestSession {
         &mut self,
         host: &mut dyn Host,
         editor_callback: Option<usize>,
-    ) -> Result<(), String> {
+    ) -> Result<(), TestFailure> {
         let progress = managed::start(
             host,
             &self.descriptor.id,
             &self.aliases,
             &self.evidence.root,
             editor_callback,
-        )?;
+        )
+        .map_err(|error| TestFailure::new(FailureKind::Setup, error))?;
         self.accept(host, progress).await
     }
 
@@ -93,10 +94,10 @@ impl TestSession {
                     Ok(()) => {
                         let result = match self.poll(host) {
                             Ok(progress) => self.accept(host, progress).await,
-                            Err(error) => Err(error),
+                            Err(error) => Err(TestFailure::new(FailureKind::Script, error)),
                         };
-                        if let Err(error) = result {
-                            self.fail(TestFailure::new(FailureKind::Script, error));
+                        if let Err(failure) = result {
+                            self.fail(failure);
                         }
                     }
                     Err(error) => self.fail(TestFailure::new(FailureKind::Script, error)),
@@ -212,8 +213,8 @@ impl TestSession {
         let deadline = Instant::now() + Duration::from_secs(2);
         for _ in 0..120 {
             let running = progress.status == TestStatus::Running;
-            if let Err(error) = self.accept(host, progress).await {
-                self.fail(TestFailure::new(FailureKind::Teardown, error));
+            if let Err(failure) = self.accept(host, progress).await {
+                self.fail(failure);
                 return;
             }
             if !running {
@@ -275,7 +276,11 @@ impl TestSession {
         }
     }
 
-    async fn accept(&mut self, host: &mut dyn Host, progress: TestProgress) -> Result<(), String> {
+    async fn accept(
+        &mut self,
+        host: &mut dyn Host,
+        progress: TestProgress,
+    ) -> Result<(), TestFailure> {
         self.status = if self.failures.is_empty() {
             progress.status
         } else {
@@ -315,7 +320,8 @@ impl TestSession {
                 host.queue_input(&command)?;
             } else {
                 self.evidence
-                    .accept(command, self.frames, self.fixed_ticks)?;
+                    .accept(command, self.frames, self.fixed_ticks)
+                    .map_err(TestFailure::assertion)?;
             }
         }
         Ok(())
