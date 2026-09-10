@@ -73,10 +73,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         target: CargoTestTarget::Lib,
     },
     GpuGateExpectation {
-        id: "gpu.material-instance-upload",
-        target: CargoTestTarget::Lib,
-    },
-    GpuGateExpectation {
         id: "gpu.material-light-upload",
         target: CargoTestTarget::Lib,
     },
@@ -167,7 +163,6 @@ fn gpu_gate_groups_have_stable_machine_identities() {
             "gpu.acacia-gpu-library",
             "gpu.animation-morph-target",
             "gpu.material-light-upload",
-            "gpu.material-instance-upload",
             "gpu.material-lod-mesh",
             "gpu.material-instance-upload",
             "gpu.material-unlit-vertex-override",

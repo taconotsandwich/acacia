@@ -314,14 +314,6 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             300,
         ),
         required_gpu_step(
-            "gpu.material-instance-upload",
-            "material instance buffer upload contract",
-            vec!["test", "-p", "acacia-material", "--lib", "instance_gpu_buffer::tests::", "--"],
-            LibtestSelection::new(Some("instance_gpu_buffer::tests::"), false, false),
-            LibtestSuite::new("acacia-material", CargoTestTarget::Lib),
-            300,
-        ),
-        required_gpu_step(
             "gpu.material-lod-mesh",
             "material LOD mesh GPU resolution contract",
             vec![
