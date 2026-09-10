@@ -8,9 +8,10 @@
 use std::ffi::OsString;
 use std::process::ExitCode;
 
+#[cfg(feature = "play-backend")]
 use acacia_editor_play::PlayModeBackend;
 
-use crate::{emit, serve, Command};
+use crate::{emit, Command};
 
 /// The child binary's entry point: this crate's command line, served by the
 /// editor's live runtime backend.
@@ -19,19 +20,32 @@ use crate::{emit, serve, Command};
 /// script crates, which is what puts the project's records in the very image
 /// whose registry `--emit-script-manifests` renders.
 pub fn main() -> ExitCode {
-    let mut backend = acacia_editor_runtime::RuntimePlayBackend::new();
-    run(std::env::args_os().skip(1), &mut backend)
+    finish(execute(std::env::args_os().skip(1), || {
+        #[cfg(feature = "play-backend")]
+        {
+            serve_stdio(&mut acacia_editor_runtime::RuntimePlayBackend::new())
+        }
+        #[cfg(not(feature = "play-backend"))]
+        {
+            Err("this inspection image has no Play backend".to_owned())
+        }
+    }))
 }
 
 /// Run a command line against `backend`, and answer with the exit code it
 /// earned: zero for a session served to its end or a document written, non-zero
 /// for a command line the child refused or a job it could not finish.
+#[cfg(feature = "play-backend")]
 pub fn run<I>(args: I, backend: &mut dyn PlayModeBackend) -> ExitCode
 where
     I: IntoIterator,
     I::Item: Into<OsString>,
 {
-    match execute(args, backend) {
+    finish(execute(args, || serve_stdio(backend)))
+}
+
+fn finish(result: Result<(), String>) -> ExitCode {
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("acacia-play-child: {message}");
@@ -42,13 +56,13 @@ where
 
 /// The command line, run to completion. The error is the single line the child
 /// prints to stderr before exiting non-zero.
-pub(crate) fn execute<I>(args: I, backend: &mut dyn PlayModeBackend) -> Result<(), String>
+pub(crate) fn execute<I>(args: I, serve: impl FnOnce() -> Result<(), String>) -> Result<(), String>
 where
     I: IntoIterator,
     I::Item: Into<OsString>,
 {
     match Command::parse(args).map_err(|error| error.to_string())? {
-        Command::Serve => serve_stdio(backend),
+        Command::Serve => serve(),
         Command::EmitEditorDeclarations(path) => {
             emit::emit_editor_declarations(&path).map_err(|error| error.to_string())
         }
@@ -59,9 +73,10 @@ where
 }
 
 /// Serve `backend` over this process's own stdin and stdout.
+#[cfg(feature = "play-backend")]
 fn serve_stdio(backend: &mut dyn PlayModeBackend) -> Result<(), String> {
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
-    serve::run(stdin.lock(), stdout.lock(), backend)
+    crate::serve::run(stdin.lock(), stdout.lock(), backend)
         .map_err(|error| format!("serving play mode failed: {error}"))
 }

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_project::native_plugins::play_image::{image_root, PlayImageBuild};
+use acacia_project::native_plugins::play_image::{image_root, ProjectImageBuild, ScriptImageMode};
 
 const PLUGIN: &str = include_str!("rust_fixture_plugin.rs");
 
@@ -31,7 +31,8 @@ fn rebuild(project: &Path) -> Result<(), String> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project).unwrap();
     let plugins =
         acacia_project::native_plugins::resolve_native_plugins(project, &manifest).unwrap();
-    let build = PlayImageBuild::generate(project, &plugins, None, false, false)?;
+    let build =
+        ProjectImageBuild::generate(project, &plugins, None, false, false, ScriptImageMode::Play)?;
     // Exercise the metadata half of the generated project image; no world or
     // render backend is needed to export declarations from a rebuilt plugin.
     let source = image_root(project).join("source");

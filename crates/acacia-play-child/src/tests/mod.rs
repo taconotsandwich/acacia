@@ -11,7 +11,6 @@ mod emit;
 
 #[cfg(feature = "play-backend")]
 mod backends;
-#[cfg(feature = "play-backend")]
 mod entry;
 #[cfg(feature = "play-backend")]
 mod serve;

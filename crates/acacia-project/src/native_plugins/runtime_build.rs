@@ -107,12 +107,18 @@ pub fn build_runtime_plugins(
                 plugin: "project-play".to_owned(),
             });
         }
-        let image =
-            super::play_image::PlayImageBuild::generate(&project_dir, &scripts, None, false, false)
-                .map_err(|message| NativePluginError::BuildFailed {
-                    plugin: "project-play".to_owned(),
-                    message,
-                })?;
+        let image = super::play_image::ProjectImageBuild::generate(
+            &project_dir,
+            &scripts,
+            None,
+            false,
+            false,
+            super::play_image::ScriptImageMode::Play,
+        )
+        .map_err(|message| NativePluginError::BuildFailed {
+            plugin: "project-play".to_owned(),
+            message,
+        })?;
         let output = run_cancellable_cargo_build("project-play", image.command(), should_cancel)?;
         if !output.status.success() {
             return Err(NativePluginError::BuildFailed {

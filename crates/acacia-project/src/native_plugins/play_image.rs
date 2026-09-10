@@ -6,7 +6,20 @@ use serde::{Deserialize, Serialize};
 
 use super::ResolvedNativePlugin;
 
-const IMAGE_NAME: &str = "acacia-project-play";
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScriptImageMode {
+    Play,
+    Inspection,
+}
+
+impl ScriptImageMode {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Play => "acacia-project-play",
+            Self::Inspection => "acacia-project-inspect",
+        }
+    }
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ProjectPlayImage {
@@ -68,8 +81,9 @@ impl ProjectPlayImage {
 }
 
 /// The generated crate and output paths shared by editor and build commands.
-pub struct PlayImageBuild {
+pub struct ProjectImageBuild {
     _lock: std::fs::File,
+    mode: ScriptImageMode,
     root: PathBuf,
     project_root: PathBuf,
     binary: PathBuf,
@@ -79,24 +93,30 @@ pub struct PlayImageBuild {
     script_crates: Vec<PathBuf>,
 }
 
-impl PlayImageBuild {
+impl ProjectImageBuild {
     pub fn generate(
         project_root: &Path,
         plugins: &[ResolvedNativePlugin],
         target: Option<&str>,
         release: bool,
         server: bool,
+        mode: ScriptImageMode,
     ) -> Result<Self, String> {
         let project_root = project_root
             .canonicalize()
             .map_err(|error| error.to_string())?;
-        let root = image_root(&project_root);
+        let root = match mode {
+            ScriptImageMode::Play => image_root(&project_root),
+            ScriptImageMode::Inspection => {
+                acacia_paths::project_cache_dir(&project_root).join("script-inspection")
+            }
+        };
         let source = root.join("source/src");
         std::fs::create_dir_all(&source).map_err(|error| error.to_string())?;
         let lock = super::open_build_lock("project-play", &root.join("build.lock"))
             .map_err(|error| error.to_string())?;
         lock.lock().map_err(|error| error.to_string())?;
-        let (manifest, main) = render(plugins, server)?;
+        let (manifest, main) = render(plugins, server, mode)?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
         let cargo_lock = root.join("source/Cargo.lock");
@@ -113,9 +133,10 @@ impl PlayImageBuild {
             binary.push(target);
         }
         binary.push(if release { "release" } else { "debug" });
-        binary.push(format!("{IMAGE_NAME}{}", std::env::consts::EXE_SUFFIX));
+        binary.push(format!("{}{}", mode.name(), std::env::consts::EXE_SUFFIX));
         Ok(Self {
             _lock: lock,
+            mode,
             root,
             project_root,
             binary,
@@ -137,7 +158,7 @@ impl PlayImageBuild {
             .arg("--target-dir")
             .arg(self.root.join("target"))
             .arg("--bin")
-            .arg(IMAGE_NAME)
+            .arg(self.mode.name())
             .current_dir(&self.project_root)
             .env_remove("CARGO_BUILD_TARGET")
             .env_remove("ACACIA_SERVER");
@@ -158,7 +179,11 @@ impl PlayImageBuild {
         let digest = hash_file(&self.binary).map_err(|error| error.to_string())?;
         let directory = self.root.join("images").join(digest.to_string());
         std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-        let executable = directory.join(format!("{IMAGE_NAME}{}", std::env::consts::EXE_SUFFIX));
+        let executable = directory.join(format!(
+            "{}{}",
+            self.mode.name(),
+            std::env::consts::EXE_SUFFIX
+        ));
         if !executable.is_file() {
             let pending = directory.join("executable.pending");
             std::fs::copy(&self.binary, &pending).map_err(|error| error.to_string())?;
@@ -206,7 +231,7 @@ impl PlayImageBuild {
             project_root: self.project_root.clone(),
             script_crates: self.script_crates.clone(),
         };
-        if self.server {
+        if self.server || self.mode == ScriptImageMode::Inspection {
             return Ok(image);
         }
         let bytes = serde_json::to_vec(&image).map_err(|error| error.to_string())?;
@@ -253,28 +278,32 @@ fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-fn render(plugins: &[ResolvedNativePlugin], server: bool) -> Result<(String, String), String> {
+fn render(
+    plugins: &[ResolvedNativePlugin],
+    server: bool,
+    mode: ScriptImageMode,
+) -> Result<(String, String), String> {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .ok_or("engine crates directory is missing")?;
     let mut manifest = toml::Table::new();
-    manifest.insert(
-        "package".into(),
-        toml::Value::Table(toml::Table::from_iter([
-            ("name".into(), IMAGE_NAME.into()),
-            ("version".into(), "0.0.0".into()),
-            ("edition".into(), "2021".into()),
-            ("publish".into(), false.into()),
-            (
-                "build".into(),
-                crates
-                    .join("acacia-play-child/build.rs")
-                    .display()
-                    .to_string()
-                    .into(),
-            ),
-        ])),
-    );
+    let mut package = toml::Table::from_iter([
+        ("name".into(), mode.name().into()),
+        ("version".into(), "0.0.0".into()),
+        ("edition".into(), "2021".into()),
+        ("publish".into(), false.into()),
+    ]);
+    if mode == ScriptImageMode::Play {
+        package.insert(
+            "build".into(),
+            crates
+                .join("acacia-play-child/build.rs")
+                .display()
+                .to_string()
+                .into(),
+        );
+    }
+    manifest.insert("package".into(), toml::Value::Table(package));
     manifest.insert("workspace".into(), toml::Value::Table(toml::Table::new()));
     let workspace = crates
         .parent()
@@ -289,14 +318,25 @@ fn render(plugins: &[ResolvedNativePlugin], server: bool) -> Result<(String, Str
     let mut dependencies = toml::Table::new();
     dependencies.insert(
         "acacia-play-child".into(),
-        toml::Value::Table(toml::Table::from_iter([(
-            "path".into(),
-            crates
-                .join("acacia-play-child")
-                .display()
-                .to_string()
-                .into(),
-        )])),
+        toml::Value::Table(toml::Table::from_iter([
+            (
+                "path".into(),
+                crates
+                    .join("acacia-play-child")
+                    .display()
+                    .to_string()
+                    .into(),
+            ),
+            ("default-features".into(), false.into()),
+            (
+                "features".into(),
+                toml::Value::Array(if mode == ScriptImageMode::Play {
+                    vec!["play-backend".into()]
+                } else {
+                    vec![]
+                }),
+            ),
+        ])),
     );
     let mut main = String::new();
     for (index, plugin) in plugins.iter().enumerate() {

@@ -11,7 +11,7 @@ use acacia_scripting_core::ScriptReferenceFieldRegistry;
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
-    project_play::build_project_play_image, runtime_toolchain::configure_runtime_build_env,
+    project_play::inspect_project_scripts, runtime_toolchain::configure_runtime_build_env,
     workspace_root, BuildContext, CliError,
 };
 
@@ -99,7 +99,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         .collect::<Vec<_>>();
     if !script_plugins.is_empty() {
         let (host, host_triple) = inspection_host(ctx, &target_triple)?;
-        let inspected = build_project_play_image(
+        let inspected = inspect_project_scripts(
             &ctx.project_dir,
             &script_plugins,
             host,
