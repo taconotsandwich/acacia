@@ -74,6 +74,8 @@ pub struct ModelImportSettings {
     pub import_morphs: bool,
     pub animation_sample_rate: f32,
     pub animation_loop: bool,
+    #[cfg(feature = "animation")]
+    pub animation_compression: acacia_animation3d::ClipCompressionSettings,
     pub scale: f32,
     pub flip_uv_v: bool,
     pub material_pipeline: MaterialPipeline,

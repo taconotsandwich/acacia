@@ -9,6 +9,10 @@
 pub(crate) mod mesh;
 #[cfg(feature = "mesh")]
 use mesh::build_mesh;
+#[cfg(feature = "animation")]
+mod animation;
+#[cfg(feature = "animation")]
+use animation::build_clip;
 
 use std::collections::HashMap;
 use std::fs;
@@ -19,20 +23,14 @@ use acacia_animation3d::graph::descriptor::encode_clip_graph_descriptor;
 #[cfg(feature = "animation")]
 use acacia_animation3d::graph::node::AnimationGraph;
 #[cfg(feature = "animation")]
-use acacia_animation3d::{
-    AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform, InterpolationMode, Keyframe,
-    LoopMode, MorphTrack, Skeleton, scoped_morph_target_name,
-};
+use acacia_animation3d::{AnimationClip3D, BoneTransform, Skeleton};
 #[cfg(feature = "mesh")]
 use acacia_asset::ImportAssetDependency;
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput, ImportResult};
 use acacia_core::{Asset, AssetId};
 
 #[cfg(feature = "animation")]
-use crate::document::{
-    ModelAnimation, ModelBoneTrack, ModelInterpolation, ModelKeyframe, ModelMorphTrack,
-    ModelSkeleton,
-};
+use crate::document::ModelSkeleton;
 use crate::document::{ModelDocument, TextureSource};
 use crate::material::write_material;
 #[cfg(all(feature = "mesh", feature = "animation"))]
@@ -65,14 +63,18 @@ use acacia_mesh::{
 /// and returning them. `texture_encoder` handles embedded texture bytes;
 /// [`crate::texture::PassthroughEncoder`] writes them unchanged.
 ///
-/// Node, LOD, and lightmap UV settings are consumed here; every
-/// other setting shapes the document upstream in the frontend.
+/// Output settings (node generation, LOD, lightmap UVs, compression, and
+/// morph bindings) are consumed here; source interpretation stays in the
+/// format frontend.
 pub fn emit_model(
     ctx: &ImportExecuteRequest,
     doc: &ModelDocument,
     settings: &ModelImportSettings,
     texture_encoder: &dyn TextureEncoder,
 ) -> Result<ImportResult, AssetRegistryError> {
+    #[cfg(feature = "animation")]
+    animation::validate_compression_targets(&doc.animations, &settings.animation_compression)
+        .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", ctx.source_path())))?;
     let mut packed_doc = doc.clone();
     let packed_textures = crate::packing::pack_pbr_textures(&mut packed_doc)?;
     let doc = &packed_doc;
@@ -243,7 +245,16 @@ pub fn emit_model(
         let mut first_clip_id = None;
         for (index, animation) in doc.animations.iter().enumerate() {
             let fragment = format!("animation/{index}.acaciadata");
-            let clip = build_clip(animation, skeleton_id);
+            let clip = animation::compress_clip(
+                build_clip(animation, skeleton_id),
+                &settings.animation_compression,
+            )
+            .map_err(|error| {
+                AssetRegistryError::Import(format!(
+                    "animation {index} '{}': {error}",
+                    animation.name
+                ))
+            })?;
             let bytes = acacia_animation3d::asset_codec::encode(&clip)
                 .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
             let clip_id = ctx.subasset_id(&fragment)?;
@@ -510,65 +521,6 @@ fn build_skeleton(skeleton: &ModelSkeleton) -> Skeleton {
             .collect(),
         skeleton.inverse_bind_matrices.clone(),
     )
-}
-
-#[cfg(feature = "animation")]
-fn build_clip(animation: &ModelAnimation, skeleton_id: AssetId) -> AnimationClip3D {
-    let mut clip = AnimationClip3D::new(skeleton_id, animation.duration, animation.sample_rate);
-    clip.tracks = animation.bone_tracks.iter().map(build_bone_track).collect();
-    clip.morph_tracks = animation
-        .morph_tracks
-        .iter()
-        .map(build_morph_track)
-        .collect();
-    clip.loop_mode = if animation.looping {
-        LoopMode::Loop
-    } else {
-        LoopMode::Once
-    };
-    clip
-}
-
-#[cfg(feature = "animation")]
-fn build_bone_track(track: &ModelBoneTrack) -> BoneTrack {
-    let interpolation = interpolation_mode(track.interpolation);
-    BoneTrack {
-        bone_index: track.bone_index,
-        translations: AnimationCurve::new(keyframes(&track.translations), interpolation),
-        rotations: AnimationCurve::new(keyframes(&track.rotations), interpolation),
-        scales: AnimationCurve::new(keyframes(&track.scales), interpolation),
-    }
-}
-
-#[cfg(feature = "animation")]
-fn build_morph_track(track: &ModelMorphTrack) -> MorphTrack {
-    MorphTrack {
-        target_name: scoped_morph_target_name(track.target_bone_index, &track.target_name),
-        weights: AnimationCurve::new(
-            keyframes(&track.weights),
-            interpolation_mode(track.interpolation),
-        ),
-    }
-}
-
-#[cfg(feature = "animation")]
-fn keyframes<T: Copy + serde::Serialize>(source: &[ModelKeyframe<T>]) -> Vec<Keyframe<T>> {
-    source
-        .iter()
-        .map(|keyframe| Keyframe {
-            time: keyframe.time,
-            value: keyframe.value,
-        })
-        .collect()
-}
-
-#[cfg(feature = "animation")]
-fn interpolation_mode(mode: ModelInterpolation) -> InterpolationMode {
-    match mode {
-        ModelInterpolation::Step => InterpolationMode::Step,
-        ModelInterpolation::Linear => InterpolationMode::Linear,
-        ModelInterpolation::CubicSpline => InterpolationMode::CubicSpline,
-    }
 }
 
 #[cfg(all(feature = "mesh", feature = "animation"))]

@@ -182,6 +182,8 @@ struct AnimationClip3DDocument {
     morph_tracks: Vec<AnimationClip3DMorphTrackDocument>,
     #[serde(default)]
     root_motion: Option<AnimationClip3DRootMotionDocument>,
+    #[serde(default)]
+    compression: acacia_animation3d::ClipCompressionSettings,
 }
 
 #[cfg(feature = "acacia-animation3d")]
@@ -470,6 +472,9 @@ fn import_animation_clip_3d(
             )?,
         });
     }
+    let clip = clip
+        .compressed(&file.compression)
+        .map_err(|error| field_error("compression", error.to_string()))?;
     let bytes = acacia_animation3d::asset_codec::encode(&clip).map_err(|err| {
         AssetRegistryError::Import(format!("failed to encode AnimationClip3D: {err}"))
     })?;

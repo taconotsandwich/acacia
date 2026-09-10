@@ -20,6 +20,11 @@ pub fn model_import_settings_schema(
             float(30.0, Some(1.0), Some(1_000.0)),
         ),
         ("animation_loop", boolean(false)),
+        #[cfg(feature = "animation")]
+        (
+            "animation_compression",
+            crate::compression_settings::schema(),
+        ),
         ("scale", float(1.0, Some(f64::EPSILON), None)),
         ("flip_uv_v", boolean(false)),
         ("generate_lightmap_uvs", optional(boolean(false))),

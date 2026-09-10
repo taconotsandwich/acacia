@@ -32,6 +32,10 @@ pub fn decode_model_import_settings(
         import_morphs: read_boolean(values, "import_morphs")?,
         animation_sample_rate: read_float(values, "animation_sample_rate")?,
         animation_loop: read_boolean(values, "animation_loop")?,
+        #[cfg(feature = "animation")]
+        animation_compression: crate::compression_settings::decode(
+            values.get("animation_compression"),
+        )?,
         scale: read_float(values, "scale")?,
         flip_uv_v: read_boolean(values, "flip_uv_v")?,
         material_pipeline: decode_material_pipeline(read_string(values, "material_pipeline")?)?,
@@ -206,6 +210,15 @@ fn validate_model_settings(
         return Err(invalid_setting(
             "$.lightmap_uv_padding",
             "padding must be less than half the lightmap UV resolution",
+        ));
+    }
+    #[cfg(feature = "animation")]
+    if !settings.import_animations
+        && settings.animation_compression != acacia_animation3d::ClipCompressionSettings::default()
+    {
+        return Err(invalid_setting(
+            "$.animation_compression",
+            "disabled animation requires default compression settings",
         ));
     }
     if !settings.import_animations

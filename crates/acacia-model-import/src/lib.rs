@@ -127,6 +127,8 @@ macro_rules! model_import_algorithm {
 
 pub const MODEL_IMPORT_ALGORITHM: &str = model_import_algorithm!();
 
+#[cfg(feature = "animation")]
+mod compression_settings;
 mod document;
 mod emit;
 mod frontend_helpers;
