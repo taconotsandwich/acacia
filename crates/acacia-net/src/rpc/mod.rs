@@ -64,6 +64,7 @@ pub(crate) mod entity_send;
 #[cfg(feature = "script-replication")]
 pub(crate) mod registration;
 #[cfg(feature = "script-replication")]
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
 pub(crate) mod script_commands;
 #[cfg(feature = "script-replication")]
 pub use entity::{

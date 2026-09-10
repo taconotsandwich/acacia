@@ -1,30 +1,45 @@
-use acacia_core::{Entity, Resource};
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+use acacia_core::Entity;
+use acacia_core::Resource;
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
 use crate::core::net::ConnectionId;
 
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
 use super::{set_network_owner, NetworkIdentityError, ReplicationBridgeSession};
 
 /// Host entrypoints into the existing script command queue, shared by both scripting languages.
+#[cfg_attr(
+    not(any(feature = "native-script-replication", feature = "ffi")),
+    derive(Default)
+)]
 pub struct NetworkScriptCommands {
     pub(crate) rpc_budget: crate::rpc::budget::RpcSendBudget,
+    #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
     set_owner: fn(Entity, Option<ConnectionId>, u64) -> Result<(), NetworkIdentityError>,
+    #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
     send_rpc:
         fn(crate::rpc::script_commands::ScriptRpcRequest) -> Result<(), crate::rpc::ScriptRpcError>,
 }
 
 impl Resource for NetworkScriptCommands {}
 
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
 impl Default for NetworkScriptCommands {
     fn default() -> Self {
         Self {
             rpc_budget: Default::default(),
+            #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
             set_owner: enqueue_owner_change,
+            #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
             send_rpc: crate::rpc::script_commands::enqueue_rpc,
         }
     }
 }
 
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
 impl NetworkScriptCommands {
     pub(crate) fn send_rpc(
         &self,
@@ -47,6 +62,7 @@ impl NetworkScriptCommands {
     }
 }
 
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
 pub(crate) fn enqueue_owner_change(
     entity: Entity,
     owner: Option<ConnectionId>,
