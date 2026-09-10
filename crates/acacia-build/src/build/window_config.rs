@@ -4,6 +4,21 @@ use crate::platform::TargetPlatform;
 
 use super::CliError;
 
+pub(super) fn window_cargo_features(features: &BuildFeaturesSection) -> Vec<String> {
+    [
+        (features.platform_accessibility, "platform-accessibility"),
+        (features.linux_x11, "linux-x11"),
+        (features.linux_wayland, "linux-wayland"),
+        (
+            features.linux_wayland && features.linux_decorations,
+            "linux-decorations",
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(enabled, name)| enabled.then(|| name.to_string()))
+    .collect()
+}
+
 pub(super) fn validate_window_build_config(
     target: TargetPlatform,
     windowed: bool,

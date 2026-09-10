@@ -417,22 +417,7 @@ pub(super) fn build_features_cargo_features(
     profile: BuildProfile,
 ) -> Vec<String> {
     let release = profile == BuildProfile::Release;
-    let mut list = Vec::new();
-    if features.platform_accessibility {
-        list.push("platform-accessibility".to_string());
-    }
-    for (enabled, name) in [
-        (features.linux_x11, "linux-x11"),
-        (features.linux_wayland, "linux-wayland"),
-        (
-            features.linux_wayland && features.linux_decorations,
-            "linux-decorations",
-        ),
-    ] {
-        if enabled {
-            list.push(name.to_string());
-        }
-    }
+    let mut list = super::window_config::window_cargo_features(features);
     if features.async_loading {
         list.push("async-loading".to_string());
     }
