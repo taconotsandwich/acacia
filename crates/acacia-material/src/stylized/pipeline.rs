@@ -58,7 +58,7 @@ impl StylizedPipelineRes {
             model: model_layout,
             material: material_layout,
         }
-        .create(gpu, "stylized_pipeline", &[])?;
+        .create(gpu, "stylized_pipeline")?;
 
         let vertex_layout = SurfaceVertex::layout();
 

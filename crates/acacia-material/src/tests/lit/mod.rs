@@ -71,15 +71,15 @@ fn forward_plus_shader_variant_preprocesses_successfully() {
 
 #[test]
 #[cfg(feature = "shader-authoring")]
-fn bindless_shader_variant_preprocesses_with_group5_bindings() {
+fn bindless_shader_variant_preprocesses_with_group3_bindings() {
     let mut defines = BTreeSet::new();
     defines.insert("GPU_DRIVEN_INSTANCING".to_string());
     defines.insert("BINDLESS".to_string());
     let source = LitMaterial::shader_source_with_defines(&defines);
-    // Group-5 bindless array + sampler + params storage are declared.
-    assert!(source.contains("@group(5) @binding(0) var bindless_textures"));
-    assert!(source.contains("@group(5) @binding(1) var bindless_sampler"));
-    assert!(source.contains("@group(5) @binding(2) var<storage, read> material_params"));
+    // Group-3 bindless array + sampler + params storage are declared.
+    assert!(source.contains("@group(3) @binding(0) var bindless_textures"));
+    assert!(source.contains("@group(3) @binding(1) var bindless_sampler"));
+    assert!(source.contains("@group(3) @binding(2) var<storage, read> material_params"));
     // The BINDLESS fragment reads per-instance shininess from its params slot.
     assert!(source.contains("p.shininess"));
     // The GPU-driven vertex path carries the per-instance material index.
@@ -89,7 +89,7 @@ fn bindless_shader_variant_preprocesses_with_group5_bindings() {
 /// Every lit shader variant registered by the pipeline (baseline,
 /// FORWARD_PLUS, LOD_CROSSFADE, their combination, and the slice-5
 /// GPU_DRIVEN_INSTANCING + BINDLESS) must parse and validate as WGSL. This
-/// guards the bindless variant's group-5 bindings + the shared
+/// guards the bindless variant's group-3 bindings + the shared
 /// (shininess-parameterised) Blinn-Phong helpers against a malformed module
 /// before any GPU pipeline build.
 #[test]

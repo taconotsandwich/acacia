@@ -44,11 +44,11 @@
 //! no runtime texture, no per-entity vertex override (skinned draws excluded),
 //! and the adapter must advertise the bindless features (the lit GPU-driven path
 //! is bindless-only -- per-material `base_color` / `shininess` / tiling / offset
-//! / cutoff can only be reproduced byte-identically via the group-5
+//! / cutoff can only be reproduced byte-identically via the group-3
 //! `MaterialParams`).
 
 use acacia_ecs::{GlobalTransform3D, Resource, World};
-use acacia_gpu::{BindGroupHandle, BufferStore, GpuDevice, TextureStore};
+use acacia_gpu::{BufferStore, GpuDevice, TextureStore};
 use acacia_mesh::VertexFormat;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
@@ -63,8 +63,8 @@ use glam::Mat4;
 use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, MultiBatchDraw};
 use crate::gpu_driven_unlit::{
-    build_batch_resources, build_eligible_entity_indices, cached_lod_gpu_mesh,
-    representative_material_bind_group, stable_key, UnlitBatchInput, UnlitGpuDrivenState,
+    build_batch_resources, build_eligible_entity_indices, cached_lod_gpu_mesh, stable_key,
+    UnlitBatchInput, UnlitGpuDrivenState,
 };
 use crate::lit::LitMaterial;
 use crate::material::{AlphaMode, MaterialPipelineKind, MaterialStore};
@@ -112,10 +112,8 @@ impl Resource for LitGpuDrivenDraw {}
 /// Per-frame state published by [`build_gpu_driven_lit_batches`] when the live
 /// lit forward pass is routed through the GPU-driven batch path this frame. The
 /// lit analogue of [`UnlitGpuDrivenState`]; carries the multi-batch cull
-/// parameters, the cull output capacity, and a representative group-3 lit
-/// material bind group bound as a DUMMY (the bindless lit fragment derives every
-/// per-material field from the group-5 `MaterialParams`, so any valid lit
-/// material bind group satisfies the pipeline layout's group-3 slot).
+/// parameters and the cull output capacity. Materials come from the bindless
+/// registry at group 3.
 ///
 /// Presence is the per-frame switch [`LitGpuCullFeature`] reads to schedule the
 /// cull, and the signal the `OpaqueUnlitFeature` lit sub-pass reads to take its
@@ -130,13 +128,6 @@ pub struct LitGpuDrivenState {
     /// `GpuCullFeature::max_instances` sized so every batch's `visible_indices`
     /// segment fits (floored at 64 like the unlit path).
     pub max_instances: u32,
-    /// A group-3 lit material bind group bound on the GPU-driven draw purely as a
-    /// DUMMY to satisfy the bindless lit pipeline layout (which still lists the
-    /// group-3 material layout for binding-index stability). The bindless lit
-    /// fragment does NOT read group 3 -- it derives base_color / tiling / offset
-    /// / alpha_cutoff / shininess / has_texture per-instance from the group-5
-    /// `MaterialParams` -- so any valid lit material bind group works here.
-    pub representative_material_bg: BindGroupHandle,
 }
 
 impl Resource for LitGpuDrivenState {}
@@ -151,7 +142,7 @@ pub struct LitBatches {
     /// slot`), in batch-builder push order.
     pub instances: InstanceBuffer,
     /// Bindless albedo + per-material params registry (built against a white
-    /// fallback), bound at group 5 on the lit bindless pipeline.
+    /// fallback), bound at group 3 on the lit bindless pipeline.
     pub bindless_textures: BindlessTextures,
     /// Cull configuration for the frustum-only `GpuCullFeature`.
     pub cull: MultiBatchCull,
@@ -409,18 +400,6 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
     let (_ineligible_set, eligible_entity_indices) =
         build_eligible_entity_indices(&batches.ineligible, &entity_indices);
 
-    // Capture a group-3 lit bind group from any ELIGIBLE command as the bindless
-    // pipeline's group-3 DUMMY (the bindless lit fragment ignores group 3; the
-    // per-material params live on group 5). Bail to legacy if none resolves.
-    let representative_material_bg = {
-        let draw_lists = world.resource::<DrawLists>();
-        representative_material_bind_group(&draw_lists.lit, &eligible_entity_indices)
-    };
-    let Some(representative_material_bg) = representative_material_bg else {
-        clear_gpu_driven_lit_resources(world);
-        return;
-    };
-
     // Remove only the eligible commands from the legacy lit list, leaving the
     // ineligible leftovers for the legacy lit loop after the GPU-driven batch.
     {
@@ -433,7 +412,6 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
     let state = LitGpuDrivenState {
         cull: batches.cull,
         max_instances: batches.required_cull_capacity().max(64),
-        representative_material_bg,
     };
     world.insert_resource(batches.gpu_driven_draw);
     world.insert_resource(batches.multi_batch_args);

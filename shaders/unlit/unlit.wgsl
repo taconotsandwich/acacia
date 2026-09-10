@@ -26,18 +26,17 @@ fn transform_uv(uv: vec2<f32>, tiling: vec2<f32>, offset: vec2<f32>, rotation: f
     return rotated + offset;
 }
 
+#ifndef BINDLESS
 @group(3) @binding(0) var<uniform> material: MaterialUniforms;
 @group(3) @binding(1) var albedo_texture: texture_2d<f32>;
 @group(3) @binding(2) var albedo_sampler: sampler;
+#endif
 
 #ifdef BINDLESS
-// Bindless albedo array on a dedicated group (5) so groups 0-4 keep the exact
-// bindings the non-bindless pipelines use. Each GPU-driven instance indexes
-// this array by its own `material_index`, so a single draw of N instances can
-// sample N distinct textures with no per-draw rebind. Non-uniform indexing is
-// required because the index varies per fragment across the draw.
-@group(4) @binding(0) var bindless_textures: binding_array<texture_2d<f32>>;
-@group(4) @binding(1) var bindless_sampler: sampler;
+// Bindless materials use group 3 in place of the per-draw material bindings.
+// Each instance selects its texture and parameters through material_index.
+@group(3) @binding(0) var bindless_textures: binding_array<texture_2d<f32>>;
+@group(3) @binding(1) var bindless_sampler: sampler;
 
 // Per-material parameters, one entry per bindless slot (same index as the
 // texture: `material_index`). This replaces the per-batch group-3 `material`
@@ -57,7 +56,7 @@ struct MaterialParams {
     shininess:    f32,
     _pad:         f32,
 };
-@group(4) @binding(2) var<storage, read> material_params: array<MaterialParams>;
+@group(3) @binding(2) var<storage, read> material_params: array<MaterialParams>;
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {

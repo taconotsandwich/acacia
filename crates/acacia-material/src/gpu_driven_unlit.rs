@@ -92,10 +92,7 @@ mod live;
 pub(crate) use builder::build_batch_resources;
 use builder::DedupIndex;
 pub use builder::{build_unlit_batches, GpuDrivenUnlitConfig, UnlitBatchInput, UnlitBatches};
-pub(crate) use live::{
-    build_eligible_entity_indices, cached_lod_gpu_mesh, representative_material_bind_group,
-    stable_key,
-};
+pub(crate) use live::{build_eligible_entity_indices, cached_lod_gpu_mesh, stable_key};
 pub use live::{
     build_gpu_driven_unlit_batches, BindlessInstanceSlots, UnlitGpuCullFeature, UnlitGpuDrivenState,
 };

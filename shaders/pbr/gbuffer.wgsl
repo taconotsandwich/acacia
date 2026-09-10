@@ -85,9 +85,8 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
 // Scene-color snapshot bindings for the forward transmissive pass. The
 // snapshot is the mip-pyramided copy of everything opaque (deferred lighting
 // + forward opaque + skybox) taken by the scene_color_copy pass; rougher
-// transmission reads blurrier mips. Only `fs_transmissive` statically uses
-// group 5, so pipelines built from the other entry points with 5-group
-// layouts validate unchanged.
+// transmission reads blurrier mips. Only `fs_transmissive` uses the snapshot
+// bindings in scene group 1; the other entry points use their own scene layout.
 struct SceneColorParams {
     // Highest sampleable mip index of the snapshot pyramid.
     mip_max: f32,

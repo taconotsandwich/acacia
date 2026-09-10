@@ -14,17 +14,10 @@ impl<T: Copy> GeometryLayouts<T> {
 }
 
 impl GeometryLayouts<&api::BindGroupLayout> {
-    pub fn create(
-        &self,
-        gpu: &GpuDevice,
-        label: &str,
-        extra: &[&api::BindGroupLayout],
-    ) -> Result<api::PipelineLayout, GpuError> {
-        let mut layouts = self.ordered().map(Some).to_vec();
-        layouts.extend(extra.iter().copied().map(Some));
+    pub fn create(&self, gpu: &GpuDevice, label: &str) -> Result<api::PipelineLayout, GpuError> {
         gpu.create_pipeline_layout(&api::PipelineLayoutDescriptor {
             label: Some(label),
-            bind_group_layouts: &layouts,
+            bind_group_layouts: &self.ordered().map(Some),
             immediate_size: 0,
         })
     }

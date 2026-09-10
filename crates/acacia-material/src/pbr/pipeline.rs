@@ -42,7 +42,7 @@ pub struct PbrPipelineRes {
     /// semantics as the forward-opaque family (depth-test + depth-write on,
     /// no blending: transmission is glass, not alpha blending) but renders
     /// with `fs_transmissive` after the scene-color snapshot, with the
-    /// snapshot bound as bind group 4.
+    /// snapshot sharing bind group 1 with the lights.
     pub forward_transmissive_pipeline: acacia_gpu::api::RenderPipeline,
     /// Crossfade-enabled variant of [`Self::forward_transmissive_pipeline`].
     pub forward_transmissive_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
@@ -54,7 +54,7 @@ pub struct PbrPipelineRes {
     pub light_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
-    /// Layout of the scene-color snapshot bind group (group 4 of the
+    /// Layout of the scene-color snapshot and lights (group 1 of the
     /// transmissive pipeline): the mip-pyramided opaque scene texture, its
     /// sampler, and the `SceneColorParams` uniform. Stored raw (not in the
     /// `BindGroupStore`) like the deferred-lighting layouts; the
@@ -117,14 +117,14 @@ impl PbrPipelineRes {
             model: model_layout,
             material: material_layout,
         }
-        .create(gpu, "pbr_gbuffer_pipeline", &[])?;
+        .create(gpu, "pbr_gbuffer_pipeline")?;
         let transparent_pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: camera_layout,
             scene: light_layout,
             model: model_layout,
             material: material_layout,
         }
-        .create(gpu, "pbr_transparent_pipeline", &[])?;
+        .create(gpu, "pbr_transparent_pipeline")?;
 
         // Scene-color snapshot bind group layout (group 1 of the transmissive
         // pipeline): lights plus the mip-pyramided opaque scene texture + trilinear
@@ -184,7 +184,7 @@ impl PbrPipelineRes {
             model: model_layout,
             material: material_layout,
         }
-        .create(gpu, "pbr_forward_transmissive_pipeline", &[])?;
+        .create(gpu, "pbr_forward_transmissive_pipeline")?;
 
         let vertex_layout = SurfaceVertex::layout();
 
@@ -351,7 +351,7 @@ impl PbrPipelineRes {
         // Forward-transmissive: the forward-opaque configuration (no blending,
         // depth-test + depth-write on, alpha masked out of the color writes)
         // with the `fs_transmissive` entry point and the 6-group layout that
-        // appends the scene-color snapshot at group 4. Depth-write stays ON:
+        // binds lights and the scene-color snapshot at group 1. Depth-write stays ON:
         // transmissive surfaces are opaque geometry for depth purposes (glass,
         // not alpha blending), so they must occlude later passes (transparents,
         // depth-reading post effects) exactly like forward-opaque draws.

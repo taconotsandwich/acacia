@@ -144,18 +144,28 @@ impl OpaqueUnlitFeature {
                     // The homogeneous (#4) index-count patch still needs the
                     // shared command's index count; multi-batch (#5) does not.
                     let homogeneous_index_count = shared.map(|cmd| cmd.gpu_mesh.index_count);
-                    if let (
-                        Some(material_bind_group),
-                        Some(instance_data),
-                        Some(visible_instances),
-                        Some(indirect_buffer),
-                    ) = (
-                        representative_mbg,
+                    let bindless_registry =
+                        world.get_resource::<crate::bindless::BindlessTextures>();
+                    let bindless = world
+                        .get_resource::<crate::draw::BindlessDraw>()
+                        .map(|b| b.enabled)
+                        .unwrap_or(false)
+                        .then(|| {
+                            let registry = bindless_registry.as_deref()?;
+                            let bind_group = registry.bind_group()?;
+                            let pipeline = pipeline_res.bindless_pipeline.as_ref()?;
+                            Some((pipeline, bind_group))
+                        })
+                        .flatten();
+                    if let (Some(instance_data), Some(visible_instances), Some(indirect_buffer)) = (
                         resolve("instance_data"),
                         resolve("visible_instances"),
                         resolve("indirect_args"),
                     ) {
-                        let material_ok = res.bind_groups.get_group(material_bind_group).ok();
+                        let material_ok = bindless.map(|(_, group)| group).or_else(|| {
+                            representative_mbg
+                                .and_then(|handle| res.bind_groups.get_group(handle).ok())
+                        });
                         // Vertex/index buffers: the unified pair for multi-batch,
                         // else the shared mesh's own buffers (homogeneous #4). The
                         // homogeneous path has no unified buffers, so it sources
@@ -199,28 +209,6 @@ impl OpaqueUnlitFeature {
                                 tracing::warn!("unlit_forward: GPU-driven bind group failed");
                                 return;
                             };
-                            // Bindless multi-material path (#15): active only
-                            // when `BindlessDraw { enabled: true }` AND a
-                            // `BindlessTextures` registry (with a built group-4
-                            // bind group) are present AND the adapter compiled
-                            // the bindless pipeline. Then we draw with
-                            // `bindless_pipeline` and bind the group-4 texture
-                            // array; each instance samples its own albedo by its
-                            // `material_id`. Otherwise this is exactly the #4/#5
-                            // path (gpu_driven_pipeline, no group 4).
-                            let bindless_registry =
-                                world.get_resource::<crate::bindless::BindlessTextures>();
-                            let bindless = world
-                                .get_resource::<crate::draw::BindlessDraw>()
-                                .map(|b| b.enabled)
-                                .unwrap_or(false)
-                                .then(|| {
-                                    let registry = bindless_registry.as_deref()?;
-                                    let bind_group = registry.bind_group()?;
-                                    let pipeline = pipeline_res.bindless_pipeline.as_ref()?;
-                                    Some((pipeline, bind_group))
-                                })
-                                .flatten();
                             let supports_multi_draw = res.gpu.supports_multi_draw_indirect();
                             let pass = ctx.pass();
                             match bindless {
@@ -230,19 +218,10 @@ impl OpaqueUnlitFeature {
                                 None => pass.set_pipeline(&pipeline_res.gpu_driven_pipeline),
                             }
                             pass.set_bind_group(0, camera_bg, &[]);
-                            // Groups 1 and 2 use the empty layout on this path
-                            // (the GPU-driven shader has no per-draw model
-                            // uniform). They are bound with empty_bg only to
-                            // satisfy wgpu's "all layout slots bound" rule.
+                            // Unlit shaders reserve the empty scene group.
                             pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
                             pass.set_bind_group(3, mat_bg, &[]);
                             pass.set_bind_group(2, &draw_group, &[]);
-                            // Group 4: the bindless texture array, only on the
-                            // bindless path (the bindless pipeline layout is the
-                            // sole one declaring it).
-                            if let Some((_, bindless_bg)) = bindless {
-                                pass.set_bind_group(4, bindless_bg, &[]);
-                            }
                             pass.set_vertex_buffer(0, vb.slice(..));
                             pass.set_index_buffer(
                                 ib.slice(..),
@@ -353,7 +332,7 @@ impl OpaqueUnlitFeature {
                         // `draw_lists.lit`; draw them here in ONE bindless
                         // `multi_draw_indexed_indirect` (each instance sampling
                         // its own albedo + per-material params, incl. shininess,
-                        // from the group-5 bindless array), then fall through to
+                        // from the group-3 bindless array), then fall through to
                         // the legacy lit loop below for the ineligible leftovers,
                         // in the SAME render pass. Active only NON-Forward+ (the
                         // producer keeps Forward+ frames fully legacy) and only
@@ -362,7 +341,7 @@ impl OpaqueUnlitFeature {
                         // skipped and the legacy lit loop draws every lit command.
                         let lit_state =
                             world.get_resource::<crate::gpu_driven_lit::LitGpuDrivenState>();
-                        if let Some(lit_state) = lit_state {
+                        if lit_state.is_some() {
                             let resolve = |name: &str| {
                                 res.resource_names
                                     .get(name)
@@ -382,7 +361,6 @@ impl OpaqueUnlitFeature {
                                 Some(bindless_pipeline),
                                 Some(bindless_bg),
                                 Some(mb),
-                                Ok(mat_bg),
                                 Some(instance_data),
                                 Some(visible_instances),
                                 Some(indirect_buffer),
@@ -390,8 +368,6 @@ impl OpaqueUnlitFeature {
                                 lit_pipeline.bindless_pipeline.as_ref(),
                                 bindless,
                                 lit_batches,
-                                res.bind_groups
-                                    .get_group(lit_state.representative_material_bg),
                                 resolve("instance_data"),
                                 resolve("visible_instances"),
                                 resolve("indirect_args"),
@@ -426,13 +402,8 @@ impl OpaqueUnlitFeature {
                                     pass.set_pipeline(bindless_pipeline);
                                     pass.set_bind_group(0, camera_bg, &[]);
                                     pass.set_bind_group(1, light_bg, &[]);
-                                    // Groups 2 (model) and 5 (forward-plus) use
-                                    // the empty layout on this path; bound only to
-                                    // satisfy wgpu's "all layout slots bound" rule.
-                                    pass.set_bind_group(3, mat_bg, &[]);
                                     pass.set_bind_group(2, &draw_group, &[]);
-                                    pass.set_bind_group(4, &lit_pipeline.empty_bg, &[]);
-                                    pass.set_bind_group(5, bindless_bg, &[]);
+                                    pass.set_bind_group(3, bindless_bg, &[]);
                                     pass.set_vertex_buffer(0, vb.slice(..));
                                     pass.set_index_buffer(
                                         ib.slice(..),
