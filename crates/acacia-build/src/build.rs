@@ -223,6 +223,7 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
     if ctx.profile == BuildProfile::Release {
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
         validate_release_build_config(
+            &ctx,
             &ctx.manifest.build.release,
             ctx.target == TargetPlatform::Web && ctx.manifest.build.features.audio_web_worklet,
             ctx.host_kind(),

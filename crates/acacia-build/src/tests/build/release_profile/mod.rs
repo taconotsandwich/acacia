@@ -606,3 +606,4 @@ fn build_std_rejects_a_toolchain_without_unstable_flag_support() {
     assert!(error.contains("rustup component add rust-src --toolchain nightly"));
     assert!(error.contains("toolchain = \"nightly\""));
 }
+mod control;
