@@ -81,3 +81,113 @@ fn project_testing_managed_evidence_rejects_unmodeled_build_properties() {
         assert!(changed.configuration_error().is_some(), "{project}");
     }
 }
+
+#[test]
+fn project_testing_authored_steps_serialize_builds_and_require_executed_cases() {
+    let tier = VerifyTier::parse("test-framework").unwrap();
+    let steps = tier.steps();
+    let authored = steps
+        .iter()
+        .filter(|step| {
+            step.args.contains(&"acacia-test-runner") && step.args.contains(&"--ignored")
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(authored.len(), 7);
+    for step in &authored {
+        assert!(step
+            .args
+            .windows(2)
+            .any(|pair| pair == ["--features", "build"]));
+        assert!(step.args.contains(&"--test-threads=1"));
+        assert!(step
+            .scheduling_resources()
+            .contains(&StepResource::ProjectPlayBuild));
+        assert!(step.no_cache);
+        assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
+        assert!(step.timeout >= Duration::from_secs(3_600));
+        let EvidencePolicy::LibtestTarget(target) = &step.evidence_policy else {
+            panic!("authored case execution must produce parsed test evidence");
+        };
+        assert!(target.selection.ignored_only);
+        assert_eq!(target.required_suites.len(), 1);
+        assert!(matches!(
+            target.required_suites[0].target,
+            CargoTestTarget::IntegrationTest(_)
+        ));
+        assert!(step.configuration_error().is_none(), "{}", step.id.as_str());
+    }
+    for id in [
+        "player.project-tests-coreclr",
+        "player.project-tests-nativeaot",
+    ] {
+        let step = authored.iter().find(|step| step.id.as_str() == id).unwrap();
+        let EvidencePolicy::LibtestTarget(target) = &step.evidence_policy else {
+            unreachable!()
+        };
+        assert!(target.selection.exact);
+        assert!(target.selection.filter.is_some());
+        assert!(step
+            .scheduling_resources()
+            .contains(&StepResource::DotnetOutput));
+    }
+    let desktop = authored
+        .iter()
+        .find(|step| step.id.as_str() == "player.project-tests-native")
+        .unwrap();
+    let EvidencePolicy::LibtestTarget(target) = &desktop.evidence_policy else {
+        unreachable!()
+    };
+    assert!(target.selection.exact);
+    assert_eq!(
+        target.selection.filter,
+        Some("native_cases_execute_in_the_packaged_player_with_packed_assets")
+    );
+    let fast = fast_steps();
+    assert!(authored
+        .iter()
+        .all(|step| !fast.iter().any(|member| member.id == step.id)));
+}
+
+#[test]
+fn project_testing_registered_tier_is_in_complete_validation() {
+    let all = all_steps();
+    for member in VerifyTier::TestFramework.steps() {
+        assert!(
+            all.iter().any(|step| step.id == member.id),
+            "missing {}",
+            member.id.as_str()
+        );
+    }
+    assert!(!VerifyTier::TestFramework.is_aggregate());
+}
+
+#[test]
+fn project_testing_headless_and_gpu_checks_use_separate_positive_selections() {
+    let fast = fast_steps();
+    for (id, filter) in [
+        (
+            "fast.test-framework-sessions",
+            "full::testing::tests::session_tests",
+        ),
+        ("fast.test-framework-ui", "full::testing::tests::ui_tests"),
+    ] {
+        let step = fast.iter().find(|step| step.id.as_str() == id).unwrap();
+        assert!(step.args.contains(&filter));
+        assert!(!step.args.contains(&"--skip"));
+        assert_eq!(step.evidence_policy.required_capability(), None);
+        assert!(step.configuration_error().is_none());
+    }
+    let steps = VerifyTier::TestFramework.steps();
+    let gpu = steps
+        .iter()
+        .find(|step| step.id.as_str() == "gpu.project-tests-capture")
+        .unwrap();
+    assert!(gpu.args.contains(&"full::testing::tests::rendering_tests"));
+    assert!(!gpu.args.contains(&"--test-threads=1"));
+    assert_eq!(
+        gpu.evidence_policy.required_capability(),
+        Some(RequiredCapabilityKind::GpuAdapter)
+    );
+    assert!(gpu.scheduling_resources().contains(&StepResource::Gpu));
+    assert!(gpu.configuration_error().is_none());
+}

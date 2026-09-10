@@ -68,6 +68,10 @@ const DOMAINS: &[DomainDefinition] = &[
         subject: "physics backend contracts",
     },
     DomainDefinition {
+        id: "player",
+        subject: "packaged Player runtime contracts",
+    },
+    DomainDefinition {
         id: "quality",
         subject: "repository quality contracts",
     },
@@ -102,6 +106,10 @@ const DOMAINS: &[DomainDefinition] = &[
     DomainDefinition {
         id: "viewport",
         subject: "viewport behavior contracts",
+    },
+    DomainDefinition {
+        id: "web",
+        subject: "browser runtime contracts",
     },
 ];
 

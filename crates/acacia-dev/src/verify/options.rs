@@ -13,8 +13,9 @@ use super::{
         acceptance_steps, all_steps, coreclr_steps, dogfood_runtime_steps, dogfood_steps,
         editor_steps, fast_steps, feature_isolation_steps, gpu_readback_steps, gpu_runtime_steps,
         gpu_shell_steps, gpu_software_steps, gpu_steps, input_steps, linux_steps, mac_steps,
-        packed_player_steps, physics_steps, quality_steps, release_steps, replay_steps,
-        tilemap_steps, ui_doc_steps, ui_linux_steps, ui_mac_steps, viewport_steps, windows_steps,
+        packed_player_steps, physics_steps, project_test_steps, quality_steps, release_steps,
+        replay_steps, tilemap_steps, ui_doc_steps, ui_linux_steps, ui_mac_steps, viewport_steps,
+        windows_steps,
     },
 };
 
@@ -29,6 +30,7 @@ pub(crate) enum VerifyTier {
     Tilemap,
     Physics,
     PackedPlayer,
+    TestFramework,
     Acceptance,
     CoreClr,
     Gpu,
@@ -60,6 +62,7 @@ impl VerifyTier {
         Self::Tilemap,
         Self::Physics,
         Self::PackedPlayer,
+        Self::TestFramework,
         Self::Acceptance,
         Self::CoreClr,
         Self::Gpu,
@@ -91,6 +94,7 @@ impl VerifyTier {
             "tilemap" => Ok(Self::Tilemap),
             "physics" => Ok(Self::Physics),
             "packed-player" => Ok(Self::PackedPlayer),
+            "test-framework" => Ok(Self::TestFramework),
             "acceptance" => Ok(Self::Acceptance),
             "coreclr" => Ok(Self::CoreClr),
             "gpu" => Ok(Self::Gpu),
@@ -110,7 +114,7 @@ impl VerifyTier {
             "windows" => Ok(Self::Windows),
             "all" => Ok(Self::AllAvailable),
             other => Err(format!(
-                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, packed-player, acceptance, coreclr, gpu, gpu-software, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, quality, mac, linux, windows, or all)"
+                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, packed-player, test-framework, acceptance, coreclr, gpu, gpu-software, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, quality, mac, linux, windows, or all)"
             )),
         }
     }
@@ -126,6 +130,7 @@ impl VerifyTier {
             Self::Tilemap => "tilemap",
             Self::Physics => "physics",
             Self::PackedPlayer => "packed-player",
+            Self::TestFramework => "test-framework",
             Self::Acceptance => "acceptance",
             Self::CoreClr => "coreclr",
             Self::Gpu => "gpu",
@@ -165,6 +170,9 @@ impl VerifyTier {
             Self::Tilemap => "Tilemap rendering, picking, collision, and shader checks",
             Self::Physics => "2D and 3D physics backend checks",
             Self::PackedPlayer => "Real packaged video player lifecycle check",
+            Self::TestFramework => {
+                "Project test SDK, lifecycle, and authored runtime qualification"
+            }
             Self::Acceptance => "Deterministic acceptance scenario checks",
             Self::CoreClr => "Managed runtime loading and injection checks",
             Self::Gpu => "All focused GPU checks",
@@ -199,6 +207,7 @@ impl VerifyTier {
             Self::Tilemap => tilemap_steps(),
             Self::Physics => physics_steps(),
             Self::PackedPlayer => packed_player_steps(),
+            Self::TestFramework => project_test_steps(),
             Self::Acceptance => acceptance_steps(),
             Self::CoreClr => coreclr_steps(),
             Self::Gpu => gpu_steps(),

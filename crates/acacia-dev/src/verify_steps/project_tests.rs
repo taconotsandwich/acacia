@@ -83,7 +83,190 @@ fn project_test_fast_steps() -> Vec<Step> {
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(1_200)),
+        project_runtime_test_step(
+            "fast.test-framework-sessions",
+            "project test App session lifecycle and input delivery",
+            "full::testing::tests::session_tests",
+        ),
+        project_runtime_test_step(
+            "fast.test-framework-ui",
+            "project test semantic UI routing without a device",
+            "full::testing::tests::ui_tests",
+        ),
+        project_runtime_test_step(
+            "fast.test-framework-clocks",
+            "project test independent frame and fixed clocks",
+            "full::tests::clock",
+        ),
         dotnet_testing_test_step(),
     ]);
     steps
+}
+
+pub(crate) fn project_test_steps() -> Vec<Step> {
+    let mut steps = project_test_fast_steps();
+    steps.extend([
+        import_fixture_worker_step(),
+        project_rendering_test_step(),
+        project_runtime_test_step(
+            "editor.project-tests-enter-hooks",
+            "project fixture preparation before gameplay entry",
+            "full::tests::enter_hooks",
+        ),
+        project_runtime_test_step(
+            "editor.project-tests-logs",
+            "project test console evidence and startup diagnostics",
+            "full::tests::logs",
+        ),
+        project_runtime_test_step(
+            "editor.project-tests-authoring",
+            "project test authoring sessions and production routes",
+            "full::testing::editor::tests",
+        )
+        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER),
+        project_fixture_test_step(
+            "editor.project-tests-native",
+            "native project test isolation and gameplay conformance",
+            "native_project",
+            None,
+        ),
+        project_fixture_test_step(
+            "player.project-tests-native",
+            "native packed Player conformance",
+            "player_project",
+            Some("native_cases_execute_in_the_packaged_player_with_packed_assets"),
+        ),
+        project_fixture_test_step(
+            "coreclr.project-tests-managed",
+            "managed static discovery, gameplay conformance, and shipping exclusion",
+            "managed_project",
+            None,
+        )
+        .using_exclusive_resource(StepResource::DotnetOutput),
+        project_fixture_test_step(
+            "coreclr.project-tests-managed-editor",
+            "managed authoring routes and rejected startup cleanup",
+            "managed_editor_project",
+            None,
+        )
+        .using_exclusive_resource(StepResource::DotnetOutput),
+        project_fixture_test_step(
+            "player.project-tests-coreclr",
+            "managed packed CoreCLR Player conformance",
+            "managed_player_project",
+            Some("managed_cases_execute_in_the_packaged_player_with_packed_assets"),
+        )
+        .using_exclusive_resource(StepResource::DotnetOutput),
+        project_fixture_test_step(
+            "player.project-tests-nativeaot",
+            "managed packed NativeAOT Player conformance",
+            "managed_player_project",
+            Some("managed_cases_execute_in_the_nativeaot_player_with_packed_assets"),
+        )
+        .using_exclusive_resource(StepResource::DotnetOutput),
+        project_fixture_test_step(
+            "web.project-tests-managed",
+            "managed packed browser Player conformance",
+            "managed_web_project",
+            Some("managed_cases_execute_in_the_browser_player_with_packed_assets"),
+        )
+        .using_exclusive_resource(StepResource::DotnetOutput),
+    ]);
+    steps
+}
+
+fn project_runtime_test_step(id: &'static str, name: &'static str, filter: &'static str) -> Step {
+    libtest_step(
+        id,
+        name,
+        vec![
+            "test",
+            "--locked",
+            "-p",
+            "acacia-editor-runtime",
+            "--features",
+            "project-tests,import-worker-fixtures",
+            "--lib",
+            filter,
+            "--",
+            "--test-threads=1",
+        ],
+        LibtestSelection::new(Some(filter), false, false),
+        vec![LibtestSuite::new("acacia-editor-runtime", CargoTestTarget::Lib).unix_only()],
+    )
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_timeout(Duration::from_secs(1_800))
+}
+
+fn project_fixture_test_step(
+    id: &'static str,
+    name: &'static str,
+    target: &'static str,
+    filter: Option<&'static str>,
+) -> Step {
+    let mut args = vec![
+        "test",
+        "--locked",
+        "-p",
+        "acacia-test-runner",
+        "--features",
+        "build",
+        "--test",
+        target,
+    ];
+    if let Some(filter) = filter {
+        args.push(filter);
+    }
+    args.extend(["--", "--ignored", "--test-threads=1"]);
+    if filter.is_some() {
+        args.push("--exact");
+    }
+    libtest_step(
+        id,
+        name,
+        args,
+        LibtestSelection::new(filter, filter.is_some(), true),
+        vec![LibtestSuite::new(
+            "acacia-test-runner",
+            CargoTestTarget::IntegrationTest(target),
+        )
+        .unix_only()],
+    )
+    .requiring_host(HostPlatform::UnixDesktop)
+    // Each harness stages the fresh import worker beside its own executable.
+    // Sharing this resource prevents another fixture from replacing that worker.
+    .using_exclusive_resource(StepResource::ProjectPlayBuild)
+    .with_env("CARGO_BUILD_JOBS", "3")
+    .with_env("CARGO_INCREMENTAL", "0")
+    .no_cache()
+    // A fixture has several independently bounded builds: discovery, runtime
+    // packaging, and subsequent snapshot comparison. Cold discovery alone was
+    // measured above thirteen minutes; case frame/wall limits remain separate.
+    .with_timeout(Duration::from_secs(7_200))
+}
+
+fn project_rendering_test_step() -> Step {
+    const FILTER: &str = "full::testing::tests::rendering_tests";
+    required_libtest_step(
+        "gpu.project-tests-capture",
+        "project test live renderer frame evidence",
+        vec![
+            "test",
+            "--locked",
+            "-p",
+            "acacia-editor-runtime",
+            "--features",
+            "project-tests,import-worker-fixtures",
+            "--lib",
+            FILTER,
+        ],
+        RequiredCapabilityKind::GpuAdapter,
+        LibtestSelection::new(Some(FILTER), false, false),
+        vec![LibtestSuite::new("acacia-editor-runtime", CargoTestTarget::Lib).unix_only()],
+    )
+    .requiring_host(HostPlatform::UnixDesktop)
+    .using_exclusive_resource(StepResource::Gpu)
+    .no_cache()
+    .with_timeout(Duration::from_secs(1_800))
 }

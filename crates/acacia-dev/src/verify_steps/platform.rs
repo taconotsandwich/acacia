@@ -20,6 +20,7 @@ pub(crate) fn is_gpu_gate(step: &Step) -> bool {
 pub(crate) fn gpu_steps() -> Vec<Step> {
     let mut steps = gpu_runtime_steps();
     steps.extend(gpu_readback_steps());
+    steps.push(project_rendering_test_step());
     steps.extend(gpu_suite_steps());
     steps.extend(gpu_inventory_steps());
     steps.extend(gpu_shell_steps());
