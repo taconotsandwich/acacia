@@ -1,0 +1,110 @@
+use super::*;
+use clap::Parser;
+use std::time::Duration;
+
+#[derive(Parser)]
+struct TestCli {
+    #[command(subcommand)]
+    action: TestAction,
+}
+
+#[test]
+fn selection_and_report_options_parse_into_the_shared_runner_request() {
+    let cli = TestCli::try_parse_from([
+        "acacia-test",
+        "run",
+        "--project",
+        "game",
+        "--filter",
+        "movement",
+        "--tag",
+        "smoke",
+        "--tag",
+        "input",
+        "--id",
+        "walk",
+        "--id",
+        "run",
+        "--host",
+        "player",
+        "--target",
+        "web",
+        "--presentation",
+        "offscreen",
+        "--format",
+        "jsonl",
+        "--contracts",
+        "contracts.json",
+        "--coverage-report",
+        "ci/coverage.json",
+        "--json-report",
+        "ci/results.json",
+        "--junit-report",
+        "ci/results.xml",
+        "--update-baselines",
+    ])
+    .unwrap();
+    let TestAction::Run(args) = cli.action else {
+        panic!()
+    };
+    assert_eq!(args.host, Some(acacia_test::TestHost::Player));
+    assert_eq!(args.target, acacia_test_runner::TestTarget::Web);
+    assert_eq!(
+        args.presentation,
+        Some(acacia_test::TestPresentation::Offscreen)
+    );
+    assert_eq!(args.format, OutputFormat::Jsonl);
+    assert_eq!(args.json_report, Some("ci/results.json".into()));
+    assert_eq!(args.junit_report, Some("ci/results.xml".into()));
+    assert_eq!(args.coverage_report, Some("ci/coverage.json".into()));
+    assert!(args.update_baselines);
+    let request = args.selection.into_request();
+    assert_eq!(request.project, std::path::PathBuf::from("game"));
+    assert_eq!(request.filter.as_deref(), Some("movement"));
+    assert_eq!(request.tags, ["smoke", "input"]);
+    assert_eq!(request.ids, ["walk", "run"]);
+}
+
+#[test]
+fn image_budgets_parse_for_list_run_and_the_editor_build_command() {
+    for action in ["list", "run"] {
+        let default = TestCli::try_parse_from(["acacia-test", action]).unwrap();
+        assert_eq!(
+            default.action.build_timeout(),
+            acacia_test_runner::DEFAULT_BUILD_TIMEOUT
+        );
+        let selected =
+            TestCli::try_parse_from(["acacia-test", action, "--build-timeout-secs", "3600"])
+                .unwrap();
+        assert_eq!(selected.action.build_timeout(), Duration::from_secs(3600));
+        assert!(
+            TestCli::try_parse_from(["acacia-test", action, "--build-timeout-secs", "0",]).is_err()
+        );
+    }
+    let editor =
+        TestCli::try_parse_from(["acacia-test", "build", "--build-timeout-ms", "1234567"]).unwrap();
+    assert_eq!(
+        editor.action.build_timeout(),
+        Duration::from_millis(1234567)
+    );
+}
+
+#[test]
+fn malformed_modes_and_unpaired_coverage_options_fail_before_execution() {
+    for (option, value) in [
+        ("--host", "mobile"),
+        ("--presentation", "hidden"),
+        ("--format", "xml"),
+        ("--target", "ios-device"),
+        ("--managed-runtime", "mono"),
+        ("--coverage-report", "coverage.json"),
+    ] {
+        assert!(TestCli::try_parse_from(["acacia-test", "run", option, value]).is_err());
+    }
+    let cli = TestCli::try_parse_from(["acacia-test", "run"]).unwrap();
+    let TestAction::Run(args) = cli.action else {
+        panic!()
+    };
+    assert!(!args.update_baselines);
+    assert_eq!(args.format, OutputFormat::Human);
+}

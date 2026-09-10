@@ -445,6 +445,8 @@ dependencies = [
  "acacia-pkg",
  "acacia-project",
  "acacia-run",
+ "acacia-test",
+ "acacia-test-runner",
  "clap",
  "semver",
  "tempfile",
