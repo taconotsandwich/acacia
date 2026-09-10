@@ -1,4 +1,6 @@
 mod args;
+mod output;
+mod reports;
 pub use args::{BuildArgs, ListArgs, OutputFormat, RunArgs, Selection, TestAction};
 
 #[cfg(test)]
