@@ -25,6 +25,11 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
     private ClientId _observer;
     private bool _advertised;
     private bool _transferObserved;
+    private ConformanceActor? _observerActor;
+    private uint _reported;
+    private ulong _watched;
+    private bool _sawHidden;
+    private bool _sawReentry;
     private ulong _retired;
     private ulong _nonce;
     private int _phase;
@@ -139,11 +144,10 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
             case 1:
                 if (!Ack(uint.MaxValue, 100, 1)) return;
                 Require(_actor!.PeakPrediction == 200, "local input did not predict");
-                _holdUntil = _elapsed.Elapsed.TotalSeconds + 0.5;
                 _phase = 2;
                 break;
             case 2:
-                if (_elapsed.Elapsed.TotalSeconds < _holdUntil || ConformanceActor.Clients.Count < 2) return;
+                if (ObserverProgress() < 1) return;
                 ConformanceActor other = ConformanceActor.Clients.First(actor => actor.Observer);
                 bool rejected = false;
                 try { other.SendMove(99, 123); }
@@ -154,13 +158,22 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
                 break;
             case 3:
                 if (!Ack(0, 12, 2)) return;
-                _holdUntil = _elapsed.Elapsed.TotalSeconds + 0.5;
                 _phase = 4;
                 break;
             case 4:
-                if (_elapsed.Elapsed.TotalSeconds < _holdUntil) return;
+                if (ObserverProgress() < 2) return;
+                _actor!.SendSetHidden(true, 1);
+                _phase = 10;
+                break;
+            case 10:
+                if (ObserverProgress() < 3) return;
+                _actor!.SendSetHidden(false, 2);
+                _phase = 11;
+                break;
+            case 11:
+                if (ObserverProgress() < 4) return;
                 _retired = Identity(_actor!).NetworkId;
-                _actor!.SendRetire(1);
+                _actor!.SendRetire(3);
                 _phase = 5;
                 break;
             case 5:
@@ -168,7 +181,7 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
                 _actor = Owned();
                 if (_actor is null) return;
                 Require(Identity(_actor).NetworkId != _retired && _actor.Moves == 0, "respawn reused old state");
-                _actor.SendHandOff(_observer.Raw, 2);
+                _actor.SendHandOff(_observer.Raw, 4);
                 _phase = 6;
                 break;
             case 6:
@@ -195,6 +208,9 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
         }
     }
 
+    private static uint ObserverProgress() =>
+        ConformanceActor.Clients.FirstOrDefault(actor => actor.Observer)?.Observed ?? 0;
+
     private bool Ack(uint sequence, float position, uint moves)
     {
         if (_actor is null || !Network.TryGetInputAck(_actor, out NetworkInputAck ack)
@@ -208,20 +224,45 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
     {
         if (!_advertised && Owned() is ConformanceActor owned)
         {
+            _observerActor = owned;
             owned.SendAdvertiseObserver(0);
             _advertised = true;
         }
         foreach (ConformanceActor actor in ConformanceActor.Clients)
         {
             if (actor.Moves == 1 && Math.Abs(actor.Position - 100) < 0.01) _saw100 = true;
-            if (actor.Moves == 2 && Math.Abs(actor.Position - 12) < 0.01) _saw12 = true;
+            if (actor.Moves == 2 && Math.Abs(actor.Position - 12) < 0.01)
+            {
+                _saw12 = true;
+                _watched = Identity(actor).NetworkId;
+                if (_sawHidden)
+                {
+                    Require(actor.AwakeMoves == 2, "visibility re-entry did not hydrate current state before Awake");
+                    _sawReentry = true;
+                }
+            }
             if (actor.Transfers == 1 && Identity(actor).IsOwner) _sawTransfer = true;
         }
-        if (_saw100 && _saw12 && _sawTransfer && ConformanceActor.DestroyedClients >= 2)
+        if (_reported == 0 && _saw100) ReportObservation(1);
+        if (_reported == 1 && _saw12) ReportObservation(2);
+        if (_reported == 2 && _watched != 0 && !Network.TryFind(_watched, out _))
+        {
+            _sawHidden = true;
+            ReportObservation(3);
+        }
+        if (_reported == 3 && _sawReentry) ReportObservation(4);
+        if (_saw100 && _saw12 && _sawTransfer && _sawHidden && _sawReentry
+            && ConformanceActor.DestroyedClients >= 3)
         {
             Network.Stop();
             _phase = 9;
         }
+    }
+
+    private void ReportObservation(uint stage)
+    {
+        _observerActor!.SendReportObservation(stage, stage);
+        _reported = stage;
     }
 
     private void OnError(ClientId client, NetError error) =>
@@ -235,7 +276,7 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
         try { Network.Stop(); }
         catch (Exception stopError) { error ??= stopError.ToString(); }
         var result = new GameplayClientResult(error is null, Observer, _phase,
-            _saw100, _saw12, _sawTransfer, ConformanceActor.DestroyedClients, error);
+            _saw100, _saw12, _sawTransfer, _sawHidden, _sawReentry, ConformanceActor.DestroyedClients, error);
         Console.WriteLine("ACACIA_GAMEPLAY_CLIENT " +
             System.Text.Json.JsonSerializer.Serialize(result, ConformanceJsonContext.Default.GameplayClientResult));
     }

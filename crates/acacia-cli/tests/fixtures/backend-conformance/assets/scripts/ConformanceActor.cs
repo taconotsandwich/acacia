@@ -1,3 +1,4 @@
+using System.Numerics;
 using Acacia.Engine;
 using Acacia.Engine.Networking;
 
@@ -11,7 +12,9 @@ public sealed partial class ConformanceActor : AcaciaScript, IAwake, IOnDestroy
     [Replicated] public uint Moves;
     [Replicated] public uint Transfers;
     [Replicated] public bool Observer;
+    [Replicated] public uint Observed;
     public int AwakeHealth { get; private set; }
+    public uint AwakeMoves { get; private set; }
     public float PeakPrediction { get; private set; }
     internal static readonly List<ConformanceActor> Clients = [];
     internal static int DestroyedClients;
@@ -19,6 +22,7 @@ public sealed partial class ConformanceActor : AcaciaScript, IAwake, IOnDestroy
     public void Awake()
     {
         AwakeHealth = Health;
+        AwakeMoves = Moves;
         if (Network.IsClient) Clients.Add(this);
     }
 
@@ -40,6 +44,17 @@ public sealed partial class ConformanceActor : AcaciaScript, IAwake, IOnDestroy
 
     [ServerRpc]
     private void AdvertiseObserver() => Observer = true;
+
+    [ServerRpc]
+    private void ReportObservation(uint stage)
+    {
+        if (stage is < 1 or > 4) throw new ArgumentOutOfRangeException(nameof(stage));
+        Observed = Math.Max(Observed, stage);
+    }
+
+    [ServerRpc]
+    private void SetHidden(bool hidden) => Network.Interest.Track(
+        Node, Vector3.Zero, hidden ? NetworkVisibility.OwnerOnly : NetworkVisibility.Always);
 
     [ServerRpc]
     private void HandOff(RpcContext context, ulong target)

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use acacia_ecs::Entity;
 use acacia_net::{
+    interest::{NetworkInterestExt, NetworkRelevancy},
     network_methods,
     replication::NetworkScriptExt,
     rpc::{ScriptRpcContext, ScriptRpcPhase},
@@ -23,6 +24,8 @@ struct ConformanceActor {
     Transfers: u32,
     #[replicated]
     Observer: bool,
+    #[replicated]
+    Observed: u32,
 }
 
 #[network_methods]
@@ -45,6 +48,26 @@ impl ConformanceActor {
     #[server_rpc(name = "AdvertiseObserver")]
     fn advertise_observer(&mut self, _cx: &mut ScriptCtx<'_>) {
         self.Observer = true;
+    }
+
+    #[server_rpc(name = "ReportObservation")]
+    fn report_observation(&mut self, _cx: &mut ScriptCtx<'_>, stage: u32) {
+        assert!((1..=4).contains(&stage), "observation stage");
+        self.Observed = self.Observed.max(stage);
+    }
+
+    #[server_rpc(name = "SetHidden")]
+    fn set_hidden(&mut self, cx: &mut ScriptCtx<'_>, hidden: bool) {
+        let entity = cx.entity();
+        let rule = if hidden {
+            NetworkRelevancy::OwnerOnly
+        } else {
+            NetworkRelevancy::AlwaysRelevant
+        };
+        cx.network_interest()
+            .expect("authoritative interest controls")
+            .set_entity_interest(entity, Default::default(), rule)
+            .expect("actor visibility");
     }
 
     #[server_rpc(name = "HandOff")]

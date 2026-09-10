@@ -11,7 +11,7 @@ crate-type = ["rlib"]
 
 [features]
 default = ["gameplay"]
-gameplay = []
+gameplay = ["acacia-net/interest"]
 
 [dependencies]
 acacia-ecs = { path = "../../../../../acacia-ecs" }

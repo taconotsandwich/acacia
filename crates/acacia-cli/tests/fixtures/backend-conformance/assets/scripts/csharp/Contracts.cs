@@ -94,7 +94,7 @@ public sealed record RuntimeClientResult(
     string? Error);
 
 public sealed record GameplayClientResult(bool Succeeded, bool Observer, int Phase,
-    bool Saw100, bool Saw12, bool SawTransfer, int Destroyed, string? Error);
+    bool Saw100, bool Saw12, bool SawTransfer, bool SawHidden, bool SawReentry, int Destroyed, string? Error);
 
 [JsonSerializable(typeof(GameplayClientResult))]
 [JsonSerializable(typeof(GameplayClientOptions))]
