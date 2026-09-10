@@ -197,7 +197,7 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
 }
 
 #[test]
-fn cli_only_artifacts_use_build_feature_set() {
+fn cli_only_artifacts_support_building_and_running_project_tests() {
     assert_eq!(
         bundle_cargo_args(false, &[], &[BundleArtifact::Cli]),
         vec![
@@ -206,7 +206,7 @@ fn cli_only_artifacts_use_build_feature_set() {
             "acacia-cli",
             "--no-default-features",
             "--features",
-            "acacia-cli/build"
+            "acacia-cli/build,acacia-cli/test"
         ]
     );
 }
