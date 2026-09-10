@@ -109,3 +109,14 @@ impl From<acacia_project::native_plugins::play_image::PlayImageBuildError> for B
         }
     }
 }
+
+impl From<acacia_project::native_plugins::NativePluginError> for BuildError {
+    fn from(error: acacia_project::native_plugins::NativePluginError) -> Self {
+        match error {
+            acacia_project::native_plugins::NativePluginError::Process(error) => {
+                Self::Process(error)
+            }
+            other => Self::Other(other.to_string()),
+        }
+    }
+}

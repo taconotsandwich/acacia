@@ -226,8 +226,13 @@ fn child_beside_editor() -> Result<PathBuf, PlayError> {
 fn project_has_rust_scripts(project_root: &Path) -> Result<bool, PlayError> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
         .map_err(|error| PlayError::backend(error.to_string()))?;
-    let plugins = acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest)
-        .map_err(|error| PlayError::backend(error.to_string()))?;
+    let plugins = acacia_project::native_plugins::resolve_native_plugins(
+        project_root,
+        &manifest,
+        None,
+        &|| false,
+    )
+    .map_err(|error| PlayError::backend(error.to_string()))?;
     Ok(plugins.iter().any(|plugin| plugin.carries_rust_scripts))
 }
 

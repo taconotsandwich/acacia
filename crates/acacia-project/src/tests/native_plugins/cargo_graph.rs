@@ -1,6 +1,10 @@
 use crate::manifest::ProjectManifest;
 use crate::native_plugins::{resolve_native_plugins_for_target, NativePluginError};
 
+#[cfg(unix)]
+#[path = "cargo_graph/cancellation.rs"]
+mod cancellation;
+
 fn workspace(dependencies: &str) -> tempfile::TempDir {
     let directory = tempfile::tempdir().unwrap();
     for package in ["plugin", "scripts"] {
@@ -31,10 +35,15 @@ fn classify(
     let manifest = ProjectManifest::from_toml(
         "[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
     ).unwrap();
-    Ok(
-        resolve_native_plugins_for_target(directory.path(), &manifest, target, server)?[0]
-            .carries_rust_scripts,
-    )
+    Ok(resolve_native_plugins_for_target(
+        directory.path(),
+        &manifest,
+        target,
+        server,
+        None,
+        &|| false,
+    )?[0]
+        .carries_rust_scripts)
 }
 
 #[test]

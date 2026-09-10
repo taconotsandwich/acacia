@@ -218,11 +218,12 @@ pub(super) fn resolve_native_plugins(
     if manifest.native_plugins.is_empty() {
         return Ok(Vec::new());
     }
-    acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest).map_err(|err| {
-        PlayError::backend(format!(
-            "failed to resolve native plugins for play mode: {err}"
-        ))
-    })
+    acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest, None, &|| false)
+        .map_err(|err| {
+            PlayError::backend(format!(
+                "failed to resolve native plugins for play mode: {err}"
+            ))
+        })
 }
 
 pub(super) fn configure_play_persistence(

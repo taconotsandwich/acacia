@@ -22,9 +22,13 @@ impl RustDeclarationProducer {
     pub fn for_project(project_root: &Path) -> Result<Option<Self>, ManagedEditorLoadError> {
         let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
             .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
-        let plugins =
-            acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest)
-                .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
+        let plugins = acacia_project::native_plugins::resolve_native_plugins(
+            project_root,
+            &manifest,
+            None,
+            &|| false,
+        )
+        .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
         if !plugins.iter().any(|plugin| plugin.carries_rust_scripts)
             || !image_root(project_root).join("current.json").exists()
         {

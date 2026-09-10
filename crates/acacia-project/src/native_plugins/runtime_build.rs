@@ -23,7 +23,7 @@ pub fn build_runtime_plugins(
         return Ok(Vec::new());
     }
     let project_dir = resolve_project_dir(project_dir)?;
-    let plugins = resolve_native_plugins(&project_dir, manifest)?;
+    let plugins = resolve_native_plugins(&project_dir, manifest, None, should_cancel)?;
     let scripts = plugins
         .iter()
         .filter(|plugin| plugin.carries_rust_scripts)

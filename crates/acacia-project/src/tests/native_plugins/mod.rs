@@ -52,7 +52,7 @@ fn resolves_plugins_in_manifest_key_order() {
         "zeta = { path = \"plugins/zeta\", importers = true }\nalpha = { path = \"plugins/alpha\", importers = true }",
     );
 
-    let resolved = resolve_native_plugins(project.path(), &manifest).unwrap();
+    let resolved = resolve_native_plugins(project.path(), &manifest, None, &|| false).unwrap();
 
     assert_eq!(resolved[0].key, "alpha");
     assert_eq!(resolved[0].package_name, "alpha-plugin");
@@ -164,7 +164,7 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
     let relative_project = project.path().strip_prefix(&current_dir).unwrap();
 
-    let resolved = resolve_native_plugins(relative_project, &manifest).unwrap();
+    let resolved = resolve_native_plugins(relative_project, &manifest, None, &|| false).unwrap();
     assert_eq!(resolved[0].package_name, "sample-package");
     assert_eq!(resolved[0].library_name, "custom_importer");
     assert!(resolved[0].crate_dir.is_absolute());

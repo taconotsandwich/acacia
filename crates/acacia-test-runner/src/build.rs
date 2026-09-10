@@ -83,7 +83,8 @@ pub fn project_image(
             "test build canceled",
         ));
     }
-    let plugins = resolve_native_plugins(project, &manifest).map_err(setup)?;
+    let plugins = resolve_native_plugins(project, &manifest, Some(deadline), &should_cancel)
+        .map_err(|error| build_failure(error.into()))?;
     let plugins = plugins
         .into_iter()
         .filter(|plugin| plugin.carries_rust_scripts)

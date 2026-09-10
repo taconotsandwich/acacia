@@ -45,7 +45,7 @@ impl ProjectPlayImage {
         let mut image: Self = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
         let manifest = crate::manifest::ProjectManifest::load(&project_root)
             .map_err(|error| error.to_string())?;
-        let expected = super::resolve_native_plugins(&project_root, &manifest)
+        let expected = super::resolve_native_plugins(&project_root, &manifest, None, &|| false)
             .map_err(|error| error.to_string())?
             .into_iter()
             .filter(|plugin| plugin.carries_rust_scripts)

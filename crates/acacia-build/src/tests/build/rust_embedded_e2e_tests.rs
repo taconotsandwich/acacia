@@ -162,9 +162,13 @@ fn assert_rust_embedded_product(project_dir: &Path, profile: BuildProfile, host:
         !runtime_manifest.embedded_native_plugins.is_empty(),
         "the {profile:?} build embedded no native plugin, so this test proved nothing"
     );
-    let plugins =
-        acacia_project::native_plugins::resolve_native_plugins(project_dir, &ctx.manifest)
-            .expect("resolve the project's declared native plugins");
+    let plugins = acacia_project::native_plugins::resolve_native_plugins(
+        project_dir,
+        &ctx.manifest,
+        None,
+        &|| false,
+    )
+    .expect("resolve the project's declared native plugins");
     assert_eq!(
         runtime_manifest.embedded_native_plugins.len(),
         plugins.len(),

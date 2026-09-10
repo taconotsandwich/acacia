@@ -79,6 +79,8 @@ pub struct HostPluginArtifact {
 
 #[derive(Debug, thiserror::Error)]
 pub enum NativePluginError {
+    #[error(transparent)]
+    Process(#[from] acacia_process_supervisor::ProcessRunError),
     #[error("native plugin '{plugin}': failed to resolve script dependencies: {message}")]
     ScriptDependencies { plugin: String, message: String },
     #[error(
@@ -115,9 +117,6 @@ pub enum NativePluginError {
 
     #[error("native plugin '{plugin}': {path} is missing [package].name")]
     MissingPackageName { plugin: String, path: PathBuf },
-
-    #[error("failed to run rustc to determine the host target: {source}")]
-    RustcUnavailable { source: std::io::Error },
 
     #[error("rustc failed while determining the host target: {message}")]
     RustcFailed { message: String },
@@ -190,11 +189,25 @@ pub enum NativePluginError {
 pub fn resolve_native_plugins(
     project_dir: &Path,
     manifest: &ProjectManifest,
+    deadline: Option<std::time::Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
+    acacia_process_supervisor::check_cancellation(
+        "resolve native scripts",
+        deadline,
+        should_cancel,
+    )?;
     if manifest.native_plugins.is_empty() {
         return Ok(Vec::new());
     }
-    resolve_native_plugins_for_target(project_dir, manifest, &rustc_host_target()?, false)
+    resolve_native_plugins_for_target(
+        project_dir,
+        manifest,
+        &rustc_host_target(deadline, should_cancel)?,
+        false,
+        deadline,
+        should_cancel,
+    )
 }
 
 pub fn resolve_native_plugins_for_target(
@@ -202,11 +215,19 @@ pub fn resolve_native_plugins_for_target(
     manifest: &ProjectManifest,
     target: &str,
     server: bool,
+    deadline: Option<std::time::Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
+    acacia_process_supervisor::check_cancellation(
+        "resolve native script graph",
+        deadline,
+        should_cancel,
+    )?;
     let project_dir = resolve_project_dir(project_dir)?;
     let mut plugins = resolve_native_plugins_at(&project_dir, manifest, true)?;
     for plugin in &mut plugins {
-        let (scripts, workspace_root) = cargo_graph::resolve(plugin, target, server)?;
+        let (scripts, workspace_root) =
+            cargo_graph::resolve(plugin, target, server, deadline, should_cancel)?;
         plugin.carries_rust_scripts = scripts;
         plugin.workspace_root = workspace_root;
     }
@@ -292,7 +313,7 @@ pub fn prepare_host_importer_artifacts(
         return Ok(Vec::new());
     }
 
-    let host_target = rustc_host_target()?;
+    let host_target = rustc_host_target(None, &|| false)?;
     validate_host_target(&host_target)?;
     let mut artifacts = Vec::with_capacity(importer_plugins.len());
     for plugin in importer_plugins {
@@ -489,12 +510,17 @@ fn open_build_lock(plugin: &str, path: &Path) -> Result<File, NativePluginError>
         })
 }
 
-fn rustc_host_target() -> Result<String, NativePluginError> {
+fn rustc_host_target(
+    deadline: Option<std::time::Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<String, NativePluginError> {
     let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"));
-    let output = Command::new(rustc)
-        .arg("-vV")
-        .output()
-        .map_err(|source| NativePluginError::RustcUnavailable { source })?;
+    let output = acacia_process_supervisor::run_captured(
+        Command::new(rustc).arg("-vV"),
+        "resolve Rust host target",
+        deadline,
+        should_cancel,
+    )?;
     if !output.status.success() {
         return Err(NativePluginError::RustcFailed {
             message: String::from_utf8_lossy(&output.stderr).trim().to_string(),

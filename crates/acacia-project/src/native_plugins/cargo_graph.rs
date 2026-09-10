@@ -8,15 +8,20 @@ pub(super) fn resolve(
     plugin: &ResolvedNativePlugin,
     target: &str,
     server: bool,
+    deadline: Option<std::time::Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<(bool, PathBuf), NativePluginError> {
     let error = |message: String| NativePluginError::ScriptDependencies {
         plugin: plugin.key.clone(),
         message,
     };
     let run = |command: &mut Command| {
-        let output = command
-            .output()
-            .map_err(|failure| error(failure.to_string()))?;
+        let output = acacia_process_supervisor::run_captured(
+            command,
+            &format!("resolve native script graph {}", plugin.key),
+            deadline,
+            should_cancel,
+        )?;
         if !output.status.success() {
             return Err(error(
                 String::from_utf8_lossy(&output.stderr).trim().to_owned(),

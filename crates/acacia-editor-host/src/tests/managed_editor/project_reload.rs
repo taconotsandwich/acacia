@@ -30,7 +30,8 @@ fn fixture() -> tempfile::TempDir {
 fn rebuild(project: &Path) -> Result<(), String> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project).unwrap();
     let plugins =
-        acacia_project::native_plugins::resolve_native_plugins(project, &manifest).unwrap();
+        acacia_project::native_plugins::resolve_native_plugins(project, &manifest, None, &|| false)
+            .unwrap();
     let build =
         PlayImageBuild::generate(project, &plugins, None, false, false, false, None, &|| {
             false

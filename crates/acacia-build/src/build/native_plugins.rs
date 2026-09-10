@@ -72,8 +72,14 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         &ctx.manifest,
         &target_triple,
         ctx.is_server(),
+        ctx.process_deadline,
+        &|| {
+            ctx.process_cancellation
+                .as_ref()
+                .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
+        },
     )
-    .map_err(|error| CliError::Other(error.to_string()))?;
+    .map_err(CliError::from)?;
     let plugins = plugins
         .into_iter()
         .map(|plugin| {
