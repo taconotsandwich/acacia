@@ -89,6 +89,11 @@ fn process_client_message(
 ) -> bool {
     match message {
         EcsIrMessage::Rpc(call) => process_rpc(world, resources, peer, call),
+        EcsIrMessage::ClockSample(sample) => {
+            if let Err(error) = super::clock::receive(world, resources, peer, sample) {
+                terminal_disconnect(world, resources, peer, error);
+            }
+        }
         EcsIrMessage::SchemaOffer(offer) => {
             let generation = offer.generation();
             let acceptance = resources
@@ -179,7 +184,8 @@ fn process_client_message(
                 terminal_disconnect(world, resources, peer, error);
             }
         }
-        EcsIrMessage::SchemaAccept(_)
+        EcsIrMessage::ClockProbe(_)
+        | EcsIrMessage::SchemaAccept(_)
         | EcsIrMessage::Ack(_)
         | EcsIrMessage::InitialStateReady(_) => terminal_disconnect(
             world,
@@ -199,6 +205,11 @@ fn process_server_message(
 ) {
     match message {
         EcsIrMessage::Rpc(call) => process_rpc(world, resources, peer, call),
+        EcsIrMessage::ClockProbe(nonce) => {
+            if let Err(error) = super::clock::respond(world, resources, peer, nonce) {
+                terminal_disconnect(world, resources, peer, error);
+            }
+        }
         EcsIrMessage::SchemaAccept(acceptance) => {
             let result = resources
                 .runtime
@@ -238,7 +249,8 @@ fn process_server_message(
                 terminal_disconnect(world, resources, peer, error);
             }
         }
-        EcsIrMessage::SchemaOffer(_)
+        EcsIrMessage::ClockSample(_)
+        | EcsIrMessage::SchemaOffer(_)
         | EcsIrMessage::Snapshot(_)
         | EcsIrMessage::InitialStateComplete(_) => terminal_disconnect(
             world,

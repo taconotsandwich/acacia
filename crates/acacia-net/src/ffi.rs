@@ -50,6 +50,10 @@ use crate::QuicLocalDevelopmentIdentity;
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod authority;
+mod clock;
+pub use clock::{acacia_net_time, FfiNetworkTime};
+mod retain;
+pub use retain::retain_managed_exports;
 mod common;
 mod ecs_ir;
 mod events;

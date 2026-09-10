@@ -1211,6 +1211,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_net_session_stats();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_session_status();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_time();
         fn acacia_node_asset_instantiate();
         fn acacia_node_asset_load_ref();
         fn acacia_node_asset_root_dimension();
@@ -3099,6 +3101,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_net_session_stats as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_session_status as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_time as *const () as usize);
     black_box(acacia_node_asset_instantiate as *const () as usize);
     black_box(acacia_node_asset_load_ref as *const () as usize);
     black_box(acacia_node_asset_root_dimension as *const () as usize);

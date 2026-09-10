@@ -68,6 +68,7 @@ typedef struct acacia_ffi_session_status acacia_ffi_session_status;
 typedef struct acacia_ffi_net_stats acacia_ffi_net_stats;
 typedef struct acacia_ffi_replication_bridge_lease acacia_ffi_replication_bridge_lease;
 typedef struct acacia_ffi_replication_bridge_disconnect_lease acacia_ffi_replication_bridge_disconnect_lease;
+typedef struct acacia_ffi_network_time acacia_ffi_network_time;
 typedef struct acacia_particle_emitter acacia_particle_emitter;
 typedef struct acacia_physics_query_ffi acacia_physics_query_ffi;
 typedef struct acacia_raycast_hit_ffi acacia_raycast_hit_ffi;
@@ -522,6 +523,15 @@ struct acacia_ffi_net_stats {
 struct acacia_ffi_replication_bridge_disconnect_lease {
     uint64_t request_id;
     uint64_t peer;
+};
+
+struct acacia_ffi_network_time {
+    uint64_t server_tick;
+    double server_elapsed;
+    double fixed_delta_time;
+    double round_trip_time;
+    double sample_age;
+    uint64_t valid;
 };
 
 struct acacia_particle_emitter {
@@ -1783,6 +1793,7 @@ uint32_t acacia_net_ecs_ir_outbound_next_len(int32_t* out_len);
 uint32_t acacia_net_ecs_ir_outbound_lease(acacia_ffi_replication_bridge_lease* out_lease, uint8_t* payload_ptr, int32_t payload_capacity);
 uint32_t acacia_net_ecs_ir_outbound_complete(uint64_t lease_id, uint8_t accepted);
 uint32_t acacia_net_script_rpc_send(acacia_entity entity, uint64_t script_type, uint64_t attachment, uint64_t method, uint32_t input_tick, uint8_t target, uint64_t recipient, const uint8_t* payload, int32_t length);
+uint32_t acacia_net_time(uint64_t peer, acacia_ffi_network_time* out_time);
 acacia_entity acacia_node_create_with_dimension(uint8_t dimension);
 acacia_status_code acacia_node_get_dimension(acacia_entity entity, uint8_t* out_dimension);
 uint8_t acacia_node_is_node(acacia_entity entity);

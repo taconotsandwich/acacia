@@ -41,6 +41,10 @@ pub mod entity;
 pub mod identity;
 #[cfg(feature = "script-replication")]
 mod lookup;
+#[cfg(feature = "script-replication")]
+pub mod network_clock;
+#[cfg(feature = "script-replication")]
+pub use network_clock::{network_time, NetworkClock, NetworkTime};
 pub mod plugin;
 pub mod registry;
 #[cfg(feature = "script-replication")]

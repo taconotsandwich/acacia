@@ -7,6 +7,8 @@ use crate::replication::entity::NetworkEntityId;
 use crate::replication::schema::{ScriptSchemaAccept, ScriptSchemaOffer};
 use crate::replication::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
 
+mod clock;
+pub use clock::EcsIrClockSample;
 mod node;
 pub use node::{EcsIrNode, EcsIrNodeSource};
 
@@ -22,6 +24,8 @@ const KIND_ACK: u8 = 4;
 const KIND_INITIAL_COMPLETE: u8 = 5;
 const KIND_INITIAL_READY: u8 = 6;
 const KIND_RPC: u8 = 7;
+const KIND_CLOCK_PROBE: u8 = 8;
+const KIND_CLOCK_SAMPLE: u8 = 9;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum EcsIrMessage {
@@ -32,6 +36,8 @@ pub enum EcsIrMessage {
     InitialStateComplete(Option<NonZeroU64>),
     InitialStateReady(Option<NonZeroU64>),
     Rpc(crate::rpc::ScriptRpcCall),
+    ClockProbe(NonZeroU64),
+    ClockSample(EcsIrClockSample),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -197,6 +203,8 @@ impl EcsIrSnapshotBatch {
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum EcsIrWireError {
+    #[error("ECS IR clock nonce and step must be nonzero")]
+    InvalidClock,
     #[error("ECS IR node source must identify a complete asset instance in the same batch")]
     InvalidNodeSource,
     #[error("ECS IR node pose is invalid or disagrees with its dimension")]
@@ -261,6 +269,8 @@ pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWir
         EcsIrMessage::InitialStateComplete(_) => KIND_INITIAL_COMPLETE,
         EcsIrMessage::InitialStateReady(_) => KIND_INITIAL_READY,
         EcsIrMessage::Rpc(_) => KIND_RPC,
+        EcsIrMessage::ClockProbe(_) => KIND_CLOCK_PROBE,
+        EcsIrMessage::ClockSample(_) => KIND_CLOCK_SAMPLE,
     });
     output.extend_from_slice(&0_u16.to_le_bytes());
 
@@ -270,6 +280,8 @@ pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWir
         EcsIrMessage::Snapshot(batch) => encode_snapshot(&mut output, batch)?,
         EcsIrMessage::Ack(ack) => output.extend_from_slice(&ack.sequence.get().to_le_bytes()),
         EcsIrMessage::Rpc(call) => checked_extend(&mut output, &call.encode())?,
+        EcsIrMessage::ClockProbe(nonce) => output.extend_from_slice(&nonce.get().to_le_bytes()),
+        EcsIrMessage::ClockSample(sample) => sample.encode(&mut output),
         EcsIrMessage::InitialStateComplete(sequence)
         | EcsIrMessage::InitialStateReady(sequence) => {
             output.extend_from_slice(&sequence.map_or(0, NonZeroU64::get).to_le_bytes())
@@ -294,6 +306,13 @@ pub fn decode_ecs_ir_message(bytes: &[u8]) -> Result<EcsIrMessage, EcsIrWireErro
     }
     let body = &bytes[HEADER_BYTES..];
     match header[5] {
+        KIND_CLOCK_SAMPLE => EcsIrClockSample::decode(body).map(EcsIrMessage::ClockSample),
+        KIND_CLOCK_PROBE => {
+            let mut cursor = Cursor::new(body);
+            let nonce = NonZeroU64::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidClock)?;
+            cursor.finish()?;
+            Ok(EcsIrMessage::ClockProbe(nonce))
+        }
         KIND_RPC => crate::rpc::ScriptRpcCall::decode(body)
             .map(EcsIrMessage::Rpc)
             .map_err(|error| EcsIrWireError::InvalidRpc(error.to_string())),

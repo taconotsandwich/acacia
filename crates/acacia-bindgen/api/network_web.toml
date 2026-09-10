@@ -284,3 +284,26 @@ params = [
     { name = "length", type = "i32" },
 ]
 doc = "Queue a generated script method through the shared world session."
+
+[[types]]
+name = "FfiNetworkTime"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "server_tick", type = "u64" },
+    { name = "server_elapsed", type = "f64" },
+    { name = "fixed_delta_time", type = "f64" },
+    { name = "round_trip_time", type = "f64" },
+    { name = "sample_age", type = "f64" },
+    { name = "valid", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_net_time"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "peer", type = "u64" },
+    { name = "out_time", type = "*mut FfiNetworkTime", web_single_value = true },
+]

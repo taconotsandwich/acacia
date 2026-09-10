@@ -378,6 +378,7 @@ mod wiring {
             resources.register::<acacia_net::replication::NetworkEntityMappings>();
             resources.register::<acacia_net::replication::EcsIrReplicationStatus>();
             resources.register::<acacia_net::replication::NetworkScriptCommands>();
+            resources.register::<acacia_net::replication::NetworkClock>();
             resources.register::<acacia_net::replication::script::NativeScriptReplication>();
             resources.register::<acacia_net::rpc::ScriptRpcInbox>();
             resources.register::<acacia_net::rpc::ScriptRpcContext>();

@@ -59,32 +59,5 @@ fn retain_http_exports() {
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
 fn retain_net_exports() {
-    retain!(acacia_net::ffi::acacia_net_message_type_id_from_path);
-    retain!(acacia_net::ffi::acacia_net_stop);
-    retain!(acacia_net::ffi::acacia_net_authenticated_abi_v1);
-    retain!(acacia_net::ffi::acacia_net_managed_validator_revoke_v1);
-    retain!(acacia_net::ffi::acacia_net_authenticated_identity_v1);
-    retain!(acacia_net::ffi::acacia_net_quic_listen_authenticated_v1);
-    retain!(acacia_net::ffi::acacia_net_quic_host_authenticated_v1);
-    retain!(acacia_net::ffi::acacia_net_quic_connect_webpki_authenticated_v1);
-    retain!(acacia_net::ffi::acacia_net_quic_connect_custom_roots_authenticated_v1);
-    retain!(acacia_net::ffi::acacia_net_quic_connect_pinned_certificate_authenticated_v1);
-    retain!(acacia_net::ffi::acacia_net_quic_generate_local_development_identity);
-    retain!(acacia_net::ffi::acacia_net_standalone_create_quic_server_authenticated_v1);
-    retain!(acacia_net::ffi::acacia_net_disconnect);
-    retain!(acacia_net::ffi::acacia_net_connections);
-    retain!(acacia_net::ffi::acacia_net_register_send);
-    retain!(acacia_net::ffi::acacia_net_register_recv);
-    retain!(acacia_net::ffi::acacia_net_send_bytes);
-    retain!(acacia_net::ffi::acacia_net_broadcast_bytes);
-    retain!(acacia_net::ffi::acacia_net_inbox_drain);
-    retain!(acacia_net::ffi::acacia_net_inbox_len);
-    retain!(acacia_net::ffi::acacia_net_inbox_next_payload_len);
-    retain!(acacia_net::ffi::acacia_net_drain_events);
-    retain!(acacia_net::ffi::acacia_net_rpc_send);
-    retain!(acacia_net::ffi::acacia_net_script_rpc_send);
-    retain!(acacia_net::ffi::acacia_net_standalone_create);
-    retain!(acacia_net::ffi::acacia_net_standalone_tick);
-    retain!(acacia_net::ffi::acacia_net_standalone_destroy);
-    retain!(acacia_net::ffi::acacia_net_local_client_id);
+    acacia_net::ffi::retain_managed_exports();
 }

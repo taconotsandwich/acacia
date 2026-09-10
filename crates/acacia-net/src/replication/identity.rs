@@ -16,6 +16,7 @@ pub struct NetworkIdentity {
 }
 
 pub trait NetworkScriptExt {
+    fn network_time(&self, peer: ConnectionId) -> Option<super::NetworkTime>;
     fn network_identity(&self, entity: Entity) -> Option<NetworkIdentity>;
     fn network_entity(&self, id: NetworkEntityId) -> Option<Entity>;
     fn network_peer_ready(&self, peer: ConnectionId) -> bool;
@@ -28,6 +29,17 @@ pub trait NetworkScriptExt {
 
 #[cfg(feature = "native-script-replication")]
 impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
+    fn network_time(&self, peer: ConnectionId) -> Option<super::NetworkTime> {
+        super::network_clock::read_network_time(
+            self.resource::<ReplicationBridgeSession>().as_deref()?,
+            self.resource::<super::EcsIrReplicationStatus>().as_deref(),
+            self.resource::<super::NetworkClock>().as_deref(),
+            self.resource::<acacia_scripting_core::time::TimeResource>()
+                .as_deref(),
+            peer,
+        )
+    }
+
     fn network_entity(&self, id: NetworkEntityId) -> Option<Entity> {
         super::lookup::resolve_id(
             self.resource::<NetworkEntityRegistry>().as_deref(),

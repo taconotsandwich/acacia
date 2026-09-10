@@ -19,13 +19,20 @@ struct Probe {
     create: extern "C" fn() -> u64,
     set: extern "C" fn(u64, i32) -> i32,
     verify: extern "C" fn(u64, i32, i32) -> i32,
+    clock: extern "C" fn(u64, f64) -> i32,
 }
 
 impl Probe {
     fn load(runtime: &CoreClrRuntime, assembly: &Path) -> Self {
+        acacia_net::ffi::retain_managed_exports();
         let name = "ScriptTestAssembly.NetworkActorProbe, ScriptTestAssembly";
         unsafe {
             Self {
+                clock: std::mem::transmute(
+                    runtime
+                        .get_function_pointer(assembly, name, "VerifyClock")
+                        .unwrap(),
+                ),
                 create: std::mem::transmute(
                     runtime
                         .get_function_pointer(assembly, name, "Create")
@@ -183,6 +190,16 @@ fn source_process(directory: &Path) {
     let bridge = ReplicationBridgeSession::new();
     bridge.transition(ReplicationBridgeRole::Server, 1).unwrap();
     bridge.connect_peer(PEER).unwrap();
+    source.insert_resource(bridge.clone());
+    source.insert_resource(acacia_scripting_core::time::TimeResource {
+        fixed_frame_count: 300,
+        fixed_elapsed: 5.0,
+        ..Default::default()
+    });
+    {
+        let _scope = enter_world_ptr(&mut source).unwrap();
+        assert_eq!((probe.clock)(300, 5.0), 0);
+    }
     let mut server = EcsIrServerReplication::new();
     for (name, health) in [("initial", 120), ("update", 70)] {
         {

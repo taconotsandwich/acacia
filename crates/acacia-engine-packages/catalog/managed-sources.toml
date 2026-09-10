@@ -477,6 +477,7 @@ files = [
   "NativeMethodsServer.cs",
   "Networking/AcaciaNet.SessionAndIdentity.cs",
   "Networking/NetworkIdentity.cs",
+  "Networking/NetworkTime.cs",
   "Networking/NetworkInterest.cs",
   "Networking/AcaciaNet.cs",
   "Networking/AcaciaNetPostcard.cs",

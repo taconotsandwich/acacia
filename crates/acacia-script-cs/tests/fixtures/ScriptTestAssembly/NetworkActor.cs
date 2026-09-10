@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Acacia.Engine;
+using Acacia.Engine.Networking;
 
 namespace ScriptTestAssembly;
 
@@ -24,6 +25,24 @@ public partial class NetworkActor : AcaciaScript, IAwake, IUpdate
 
 public static class NetworkActorProbe
 {
+    [UnmanagedCallersOnly]
+    public static int VerifyClock(ulong tick, double elapsed)
+    {
+        try
+        {
+            ScriptThread.MarkCurrent();
+            if (!Network.TryGetTime(ClientId.None, out NetworkTime time)) return 1;
+            return time.ServerTick == tick && time.ServerElapsed == elapsed
+                && time.FixedDeltaTime > 0 && time.RoundTripTime == 0
+                && time.SampleAge == 0 && time.EstimatedServerElapsed == elapsed ? 0 : 2;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            return -1;
+        }
+    }
+
     [UnmanagedCallersOnly]
     public static ulong Create()
     {

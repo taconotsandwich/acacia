@@ -12,6 +12,7 @@ public sealed class NetworkAbiTests
         "acacia_net_script_rpc_send",
         "acacia_net_entity_identity",
         "acacia_net_peer_ready",
+        "acacia_net_time",
         "acacia_net_entity_find",
         "acacia_net_entity_set_owner",
         "acacia_net_interest_view",
@@ -48,6 +49,19 @@ public sealed class NetworkAbiTests
             Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_entity_identity", out _));
             Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_entity_set_owner", out _));
         }
+        finally { NativeLibrary.Free(handle); }
+    }
+
+    [Fact]
+    public void NetworkTimeAbi_PreservesClockPrecision()
+    {
+        Assert.Equal(48, Marshal.SizeOf<FfiNetworkTime>());
+        Assert.Equal((IntPtr)40, Marshal.OffsetOf<FfiNetworkTime>(nameof(FfiNetworkTime.Valid)));
+        var time = new NetworkTime(ulong.MaxValue, 2.0, 1.0 / 60.0, 0.1, 0.02);
+        Assert.Equal(ulong.MaxValue, time.ServerTick);
+        Assert.Equal(2.07, time.EstimatedServerElapsed, precision: 9);
+        IntPtr handle = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, NetworkLibraryFileName()));
+        try { Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_time", out _)); }
         finally { NativeLibrary.Free(handle); }
     }
 

@@ -39,6 +39,8 @@ const MANAGED: ScriptTypeId = ScriptTypeId(0xa100_0000_0000_0001);
 
 #[path = "native_replication/assets.rs"]
 mod assets;
+#[path = "native_replication/clock.rs"]
+mod clock;
 #[path = "native_replication/commands.rs"]
 mod commands;
 #[path = "native_replication/contracts.rs"]

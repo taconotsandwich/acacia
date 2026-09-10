@@ -37,6 +37,7 @@ impl Plugin for EcsIrReplicationPlugin {
         ensure_resource(app, ScriptMutationJournal::default);
         ensure_resource(app, EcsIrRuntimeState::default);
         ensure_resource(app, EcsIrReplicationStatus::default);
+        ensure_resource(app, crate::replication::NetworkClock::default);
 
         PendingScriptFields::register(&mut app.world);
         ScriptReferenceTable::register(&mut app.world);
@@ -101,6 +102,7 @@ pub(super) fn ecs_ir_apply(world: &mut World) {
         return;
     }
     reconcile_peers(world, &mut resources);
+    super::clock::synchronize(world, &resources);
     process_inbound(world, &mut resources);
     offer_schema_to_servers(&mut resources);
     refresh_status(&mut resources);
@@ -115,6 +117,7 @@ pub(super) fn ecs_ir_emit(world: &mut World) {
     emit_server_snapshots(world, &mut resources);
     super::emit::flush_pending_replies(world, &mut resources);
     super::readiness::advance_readiness(world, &mut resources);
+    super::clock::poll(world, &resources);
     refresh_status(&mut resources);
     resources.restore(world);
     crate::rpc::entity_send::flush_script_rpcs(world);
