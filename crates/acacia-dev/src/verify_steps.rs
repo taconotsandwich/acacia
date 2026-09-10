@@ -81,6 +81,7 @@ include!("verify_steps/baseline.rs");
 include!("verify_steps/acceptance.rs");
 include!("verify_steps/breadth.rs");
 include!("verify_steps/coreclr.rs");
+include!("verify_steps/coroutines.rs");
 include!("verify_steps/editor.rs");
 #[path = "verify_steps/feature_coverage.rs"]
 mod feature_coverage;
