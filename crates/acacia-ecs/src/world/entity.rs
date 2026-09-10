@@ -414,6 +414,29 @@ impl World {
         result
     }
 
+    /// Defer hooks and discard this operation's queued notifications on failure.
+    /// The operation remains responsible for rolling back its component mutations.
+    pub fn try_defer_component_hooks<T, E>(
+        &mut self,
+        operation: impl FnOnce(&mut World) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let checkpoint = self
+            .deferred_component_hooks
+            .as_ref()
+            .map_or(0, VecDeque::len);
+        self.defer_component_hooks(|world| {
+            let result = operation(world);
+            if result.is_err() {
+                world
+                    .deferred_component_hooks
+                    .as_mut()
+                    .expect("hook deferral remains active")
+                    .truncate(checkpoint);
+            }
+            result
+        })
+    }
+
     // ------------------------------------------------------------------
     // Despawn observers
     // ------------------------------------------------------------------
