@@ -23,6 +23,15 @@ pub struct MotionMatchAsyncQueries {
 impl acacia_core::Resource for MotionMatchAsyncQueries {}
 
 impl MotionMatchAsyncQueries {
+    /// Drop only this controller's outstanding work. A late completion has no
+    /// receiver and cannot be published into the restored simulation history.
+    pub fn cancel_entity(&self, entity: Entity) {
+        self.slots
+            .lock()
+            .expect("motion match async query lock poisoned")
+            .retain(|key, _| key.entity != entity);
+    }
+
     pub fn poll_completed(&self, key: MotionMatchQueryKey) -> Option<MotionMatchResult> {
         let mut slots = self
             .slots

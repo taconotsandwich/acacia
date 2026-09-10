@@ -4,7 +4,7 @@ use acacia_derive::Component;
 /// bone used to retain the character's position when recovering (often pelvis,
 /// not skeleton bone zero). Recovery retains the controller's facing and scale;
 /// game code selects the get-up animation and facing, not the physics backend.
-#[derive(Debug, Clone, PartialEq, Component)]
+#[derive(Debug, Clone, PartialEq, Component, serde::Serialize, serde::Deserialize)]
 pub struct RagdollControl {
     root_bone: u16,
     weight: f32,
@@ -26,6 +26,19 @@ pub enum RagdollPhase {
 }
 
 impl RagdollControl {
+    pub(crate) fn valid_state(&self) -> bool {
+        [self.weight, self.start_weight, self.target_weight]
+            .iter()
+            .all(|weight| weight.is_finite() && (0.0..=1.0).contains(weight))
+            && (self.target_weight == 0.0 || self.target_weight == 1.0)
+            && self.elapsed.is_finite()
+            && self.duration.is_finite()
+            && self.elapsed >= 0.0
+            && self.duration >= self.elapsed
+            && (!self.recovery_pending || (self.simulating && self.target_weight == 0.0))
+            && (!self.owns_root_motion || self.simulating)
+    }
+
     pub fn new(root_bone: u16) -> Self {
         Self {
             root_bone,

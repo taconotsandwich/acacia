@@ -385,3 +385,56 @@ fn losing_the_physics_backend_releases_root_motion_without_advancing_control() {
     assert!(!control.owns_root_motion());
     assert_eq!(control.weight(), weight);
 }
+
+#[test]
+fn rollback_restores_ragdoll_blend_and_animated_pose_cache() {
+    use acacia_animation3d::systems::AnimationSnapshot;
+    let mut app = app(true);
+    let (controller, body) = scene(&mut app, BodyType3D::Kinematic, 1.0);
+    app.world
+        .get_component_mut::<RagdollMapping>(controller)
+        .unwrap()
+        .bones[0]
+        .body_from_bone
+        .rotation = Quat::IDENTITY;
+    app.world.insert(controller, RagdollControl::new(1));
+    tick(&mut app);
+    tick(&mut app);
+    app.world
+        .get_component_mut::<RagdollControl>(controller)
+        .unwrap()
+        .enter(0.4)
+        .unwrap();
+    tick(&mut app);
+    let saved = AnimationSnapshot::capture(&app.world, controller).unwrap();
+    let saved = AnimationSnapshot::from_bytes(&saved.to_bytes()).unwrap();
+    let body_at_capture = app
+        .world
+        .resource::<PhysicsWorld3D>()
+        .body_pose(body)
+        .unwrap();
+    tick(&mut app);
+    let expected = AnimationSnapshot::capture(&app.world, controller)
+        .unwrap()
+        .to_bytes()
+        .unwrap();
+    tick(&mut app);
+    // This fixture has stationary dynamic bodies, zero gravity and no contacts;
+    // the external physics state is identical at both simulation boundaries.
+    assert_eq!(
+        app.world
+            .resource::<PhysicsWorld3D>()
+            .body_pose(body)
+            .unwrap(),
+        body_at_capture
+    );
+    saved.restore(&mut app.world).unwrap();
+    tick(&mut app);
+    assert_eq!(
+        AnimationSnapshot::capture(&app.world, controller)
+            .unwrap()
+            .to_bytes()
+            .unwrap(),
+        expected
+    );
+}

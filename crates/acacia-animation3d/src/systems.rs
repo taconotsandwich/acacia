@@ -62,6 +62,9 @@ include!("systems/frame_demand.rs");
 include!("systems/simulation.rs");
 include!("systems/controller_outputs.rs");
 include!("systems/presentation.rs");
+#[path = "systems/rollback.rs"]
+mod rollback;
+pub use rollback::AnimationSnapshot;
 #[cfg(feature = "physics")]
 include!("systems/physics_coupling.rs");
 #[cfg(feature = "physics")]

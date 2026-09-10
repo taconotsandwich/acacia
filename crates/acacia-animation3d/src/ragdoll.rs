@@ -12,7 +12,7 @@ pub use control::{RagdollControl, RagdollPhase};
 
 /// A body's rigid attachment frame, expressed in its skeleton bone's space.
 /// Physics has no scale channel; animated scale is retained during blend-back.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 pub struct RagdollBone {
     pub bone_index: u16,
     pub body: Entity,
@@ -24,7 +24,7 @@ pub struct RagdollBone {
 /// Runtime links to independently authored rigid bodies. Joint/collider
 /// configuration remains owned by physics, not duplicated in animation.
 /// Coupling runs on an enabled, fixed-update Animator3D controller.
-#[derive(Debug, Clone, Default, Component)]
+#[derive(Debug, Clone, Default, Component, serde::Serialize)]
 pub struct RagdollMapping {
     pub bones: Vec<RagdollBone>,
 }

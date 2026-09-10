@@ -1,5 +1,7 @@
 use super::*;
 
+mod rollback;
+
 #[cfg(feature = "runtime-render")]
 mod render;
 use crate::clip::{BoneTrack, LoopMode, RootMotionTrack};

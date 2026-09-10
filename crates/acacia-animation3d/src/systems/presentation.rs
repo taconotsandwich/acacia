@@ -1,5 +1,5 @@
 /// Presentation-only history. No graph cursor, event or gameplay state lives here.
-#[derive(Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 struct AnimationPoseHistory {
     initialized: bool,
     previous: Vec<BoneTransform>,
