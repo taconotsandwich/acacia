@@ -252,6 +252,10 @@ acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = [
     "hot-reload",
     "input-maps",
+    "platform-accessibility",
+    "linux-x11",
+    "linux-wayland",
+    "linux-decorations",
     "parallel",
     "scripting",
 ] }
