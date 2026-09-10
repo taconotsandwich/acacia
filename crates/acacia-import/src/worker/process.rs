@@ -4,6 +4,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use crate::ImportPreparationControl;
 use acacia_asset::{
     ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
     Sha256Digest,
@@ -45,6 +46,7 @@ impl WorkerLaunchIdentity {
 }
 
 pub(super) struct WorkerProcess {
+    control: ImportPreparationControl,
     process: SharedProcess,
     stdin: SharedStdin,
     commands: Option<mpsc::Sender<DriverCommand>>,
@@ -61,6 +63,7 @@ impl WorkerProcess {
         timeout: Duration,
         expected: Option<&WorkerLaunchIdentity>,
         retirement: ProcessRetirement,
+        control: &ImportPreparationControl,
     ) -> Result<(Self, ImporterCatalog, WorkerLaunchIdentity), WorkerStartupError> {
         let result = Self::start_inner(
             executable,
@@ -68,6 +71,7 @@ impl WorkerProcess {
             timeout,
             expected,
             retirement.clone(),
+            control,
         );
         if result.is_err() {
             retirement.complete_if_owned();
@@ -81,10 +85,10 @@ impl WorkerProcess {
         timeout: Duration,
         expected: Option<&WorkerLaunchIdentity>,
         retirement: ProcessRetirement,
+        control: &ImportPreparationControl,
     ) -> Result<(Self, ImporterCatalog, WorkerLaunchIdentity), WorkerStartupError> {
-        let deadline = Instant::now()
-            .checked_add(timeout)
-            .expect("validated worker startup timeout must fit an instant");
+        control.check()?;
+        let deadline = control.deadline_for(timeout);
         let requested_executable = executable.to_path_buf();
         let executable =
             validate_worker_executable(requested_executable.clone()).map_err(|error| {
@@ -154,7 +158,24 @@ impl WorkerProcess {
                 });
             }
         };
-        let startup_result = startup_rx.recv_timeout(remaining_until(deadline));
+        let startup_result = loop {
+            if let Err(error) = control.check() {
+                terminate_shared_process(&process);
+                handoff_reaper(&process, reaper, Some(driver), retirement.clone());
+                return Err(WorkerStartupError::Process(
+                    retirement.finish_failure(error, Instant::now() + CLEANUP_TIMEOUT),
+                ));
+            }
+            match startup_rx.recv_timeout(remaining_until(deadline).min(CANCELLATION_POLL_INTERVAL))
+            {
+                Err(mpsc::RecvTimeoutError::Timeout)
+                    if Instant::now() < deadline || control.check().is_err() =>
+                {
+                    continue
+                }
+                result => break result,
+            }
+        };
         if Instant::now() >= deadline {
             terminate_shared_process(&process);
             handoff_reaper(&process, reaper, Some(driver), retirement);
@@ -186,6 +207,7 @@ impl WorkerProcess {
         };
         Ok((
             Self {
+                control: control.clone(),
                 process,
                 stdin,
                 commands: Some(commands_tx),
@@ -211,9 +233,8 @@ impl WorkerProcess {
         timeout: Duration,
         progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, InvocationError> {
-        let deadline = Instant::now()
-            .checked_add(timeout)
-            .expect("validated worker request timeout must fit an instant");
+        self.control.check().map_err(InvocationError::Process)?;
+        let deadline = self.control.deadline_for(timeout);
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         self.commands()
             .send(DriverCommand::Invoke {
@@ -226,6 +247,7 @@ impl WorkerProcess {
         let mut request_id = None;
         let mut cancellation_sent = false;
         loop {
+            self.control.check().map_err(InvocationError::Process)?;
             if Instant::now() >= deadline {
                 return Err(InvocationError::Transport(WorkerTransportError::TimedOut {
                     timeout,
@@ -243,11 +265,7 @@ impl WorkerProcess {
                 }
             }
             let remaining = remaining_until(deadline);
-            let wait = if cancellation_sent {
-                remaining
-            } else {
-                remaining.min(CANCELLATION_POLL_INTERVAL)
-            };
+            let wait = remaining.min(CANCELLATION_POLL_INTERVAL);
             match reply_rx.recv_timeout(wait) {
                 Ok(InvocationEvent::Started(started_request_id)) => {
                     if request_id.replace(started_request_id).is_some() {
@@ -259,6 +277,7 @@ impl WorkerProcess {
                 Ok(InvocationEvent::Progress(update)) => progress.report(update),
                 Ok(InvocationEvent::Finished(result)) => return result,
                 Err(mpsc::RecvTimeoutError::Timeout) => {
+                    self.control.check().map_err(InvocationError::Process)?;
                     if Instant::now() >= deadline {
                         return Err(InvocationError::Transport(WorkerTransportError::TimedOut {
                             timeout,
@@ -291,6 +310,15 @@ impl WorkerProcess {
     pub(super) fn terminate(mut self) {
         terminate_shared_process(&self.process);
         self.handoff_cleanup();
+    }
+
+    pub(super) fn terminate_with_failure(
+        self,
+        failure: acacia_process_supervisor::ProcessRunError,
+    ) -> acacia_process_supervisor::ProcessRunError {
+        let retirement = self.retirement.as_ref().expect("active retirement").clone();
+        self.terminate();
+        retirement.finish_failure(failure, Instant::now() + CLEANUP_TIMEOUT)
     }
 
     fn commands(&self) -> &mpsc::Sender<DriverCommand> {

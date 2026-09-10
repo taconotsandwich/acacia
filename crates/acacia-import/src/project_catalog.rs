@@ -87,8 +87,8 @@ fn project_importer_registry_result(
     result: Result<ImporterRegistry, ProjectImporterCatalogError>,
 ) -> Result<ImporterRegistry, ImportFailure> {
     result.map_err(|error| {
-        if let ProjectImporterCatalogError::NativePlugin(NativePluginError::Process(process)) =
-            error
+        if let ProjectImporterCatalogError::NativePlugin(NativePluginError::Process(process))
+        | ProjectImporterCatalogError::StartWorker(WorkerStartupError::Process(process)) = error
         {
             return project_failure(
                 project_dir,
@@ -118,7 +118,8 @@ fn build_project_importer_registry(
     let initialization = project_worker_initialization(project_dir, role, target, control)?;
     let executable = resolve_worker_executable()
         .map_err(|error| ProjectImporterCatalogError::ResolveWorker(error.to_string()))?;
-    ImporterRegistry::start_worker(&executable, &initialization).map_err(Into::into)
+    ImporterRegistry::start_worker(&executable, &initialization, control.clone())
+        .map_err(Into::into)
 }
 
 #[cfg(feature = "import-worker-fixtures")]
@@ -136,7 +137,12 @@ fn build_project_importer_registry_with_worker(
     )?;
     let executable = validate_worker_executable(executable.to_path_buf())
         .map_err(|error| ProjectImporterCatalogError::ResolveWorker(error.to_string()))?;
-    ImporterRegistry::start_worker(&executable, &initialization).map_err(Into::into)
+    ImporterRegistry::start_worker(
+        &executable,
+        &initialization,
+        ImportPreparationControl::default(),
+    )
+    .map_err(Into::into)
 }
 
 fn project_worker_initialization(

@@ -2,6 +2,7 @@ use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::ImportPreparationControl;
 use acacia_asset::{
     ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
 };
@@ -14,6 +15,7 @@ use super::process_error::{InvocationError, WorkerStartupError};
 use super::process_retirement::ProcessRetirement;
 
 pub(crate) struct WorkerSupervisor {
+    control: ImportPreparationControl,
     launch: WorkerLaunchIdentity,
     initialization: WorkerInitialization,
     catalog: ImporterCatalog,
@@ -26,6 +28,7 @@ impl WorkerSupervisor {
         executable: &Path,
         initialization: &WorkerInitialization,
         config: WorkerPoolConfig,
+        control: ImportPreparationControl,
     ) -> Result<(Self, ImporterCatalog), WorkerStartupError> {
         let pool = Arc::new(PoolShared::new(1));
         let (process, catalog, launch) = WorkerProcess::start(
@@ -34,6 +37,7 @@ impl WorkerSupervisor {
             config.startup_timeout(),
             None,
             pool.retirement(),
+            &control,
         )?;
         pool.state
             .lock()
@@ -42,6 +46,7 @@ impl WorkerSupervisor {
             .push(process);
         Ok((
             Self {
+                control,
                 launch,
                 initialization: initialization.clone(),
                 catalog: catalog.clone(),
@@ -77,6 +82,10 @@ impl WorkerSupervisor {
             self.config.request_timeout(),
             progress,
         ) {
+            Err(InvocationError::Process(error)) => {
+                let error = process.terminate_with_failure(error);
+                Err(failure::unavailable(target, importer_id, &request, &error).with_process(error))
+            }
             Ok(response) => {
                 self.checkin(process);
                 Ok(response)
@@ -103,6 +112,7 @@ impl WorkerSupervisor {
     fn checkout(&self) -> Result<WorkerProcess, CheckoutError> {
         let started = Instant::now();
         loop {
+            self.control.check().map_err(CheckoutError::Process)?;
             let mut state = self
                 .pool
                 .state
@@ -133,9 +143,12 @@ impl WorkerSupervisor {
             let (next, timeout) = self
                 .pool
                 .available
-                .wait_timeout(state, remaining)
+                .wait_timeout(state, remaining.min(Duration::from_millis(10)))
                 .map_err(|error| CheckoutError::State(error.to_string()))?;
-            if timeout.timed_out() && next.idle.is_empty() {
+            if timeout.timed_out()
+                && next.idle.is_empty()
+                && started.elapsed() >= self.config.acquire_timeout()
+            {
                 return Err(CheckoutError::TimedOut {
                     timeout: self.config.acquire_timeout(),
                 });
@@ -150,6 +163,7 @@ impl WorkerSupervisor {
             self.config.startup_timeout(),
             Some(&self.launch),
             self.pool.retirement(),
+            &self.control,
         );
         let (process, catalog, _) = match started {
             Ok(started) => started,
@@ -234,6 +248,8 @@ struct PoolState {
 
 #[derive(Debug, thiserror::Error)]
 enum CheckoutError {
+    #[error(transparent)]
+    Process(acacia_process_supervisor::ProcessRunError),
     #[error("worker pool did not provide a process within {timeout:?}")]
     TimedOut { timeout: Duration },
     #[error("failed to start a replacement import worker: {0}")]
@@ -250,10 +266,17 @@ fn checkout_failure(
     request: &ImporterRequest,
     error: CheckoutError,
 ) -> ImportFailure {
+    if let CheckoutError::Process(process)
+    | CheckoutError::Startup(WorkerStartupError::Process(process)) = error
+    {
+        return failure::unavailable(target, importer_id, request, &process).with_process(process);
+    }
     let timed_out = match &error {
         CheckoutError::TimedOut { .. } => true,
         CheckoutError::Startup(startup) => startup.timed_out(),
-        CheckoutError::CatalogMismatch | CheckoutError::State(_) => false,
+        CheckoutError::CatalogMismatch | CheckoutError::State(_) | CheckoutError::Process(_) => {
+            false
+        }
     };
     if timed_out {
         failure::timed_out(target, importer_id, request, error)

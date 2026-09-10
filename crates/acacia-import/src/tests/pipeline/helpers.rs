@@ -32,8 +32,9 @@ fn fixture_worker_registry_with_config(
         &executable,
         &initialization,
         config,
+        crate::ImportPreparationControl::default(),
     )
-        .expect("fixture worker must start")
+    .expect("fixture worker must start")
 }
 
 fn pipeline_with_packages(

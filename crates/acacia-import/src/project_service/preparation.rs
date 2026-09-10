@@ -7,6 +7,14 @@ pub struct ImportPreparationControl {
 }
 
 impl ImportPreparationControl {
+    pub(crate) fn deadline_for(&self, timeout: std::time::Duration) -> std::time::Instant {
+        let operation = std::time::Instant::now()
+            .checked_add(timeout)
+            .expect("validated import timeout fits an instant");
+        self.deadline
+            .map_or(operation, |build| build.min(operation))
+    }
+
     pub(crate) fn check(&self) -> Result<(), acacia_process_supervisor::ProcessRunError> {
         acacia_process_supervisor::check_cancellation(
             "prepare project importers",

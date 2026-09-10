@@ -73,6 +73,18 @@ impl ProcessRetirement {
             std::thread::sleep(remaining.min(Duration::from_millis(5)));
         }
     }
+
+    pub(super) fn finish_failure(
+        &self,
+        mut failure: acacia_process_supervisor::ProcessRunError,
+        deadline: Instant,
+    ) -> acacia_process_supervisor::ProcessRunError {
+        if let Err(error) = self.wait_until(deadline) {
+            failure.cleanup_complete = false;
+            failure.stderr.extend_from_slice(error.as_bytes());
+        }
+        failure
+    }
 }
 
 struct ProcessRetirementState {

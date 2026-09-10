@@ -76,16 +76,21 @@ impl ImporterRegistryFactory {
                 executable,
                 initialization,
                 config,
-            } => ImporterRegistry::start_worker_with_config(executable, initialization, *config)
-                .map_err(|error| {
-                    project_failure(
-                        project_root,
-                        target,
-                        ImportFailurePhase::Preparation,
-                        ImportFailureKind::ImporterUnavailable,
-                        error,
-                    )
-                }),
+            } => ImporterRegistry::start_worker_with_config(
+                executable,
+                initialization,
+                *config,
+                ImportPreparationControl::default(),
+            )
+            .map_err(|error| {
+                project_failure(
+                    project_root,
+                    target,
+                    ImportFailurePhase::Preparation,
+                    ImportFailureKind::ImporterUnavailable,
+                    error,
+                )
+            }),
         }
     }
 }
