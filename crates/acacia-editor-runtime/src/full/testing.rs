@@ -264,3 +264,7 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/full/testing.rs"]
+mod tests;
