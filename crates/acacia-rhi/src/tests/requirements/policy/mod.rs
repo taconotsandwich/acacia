@@ -236,7 +236,7 @@ fn is_satisfied_by_agrees_with_validate_against() {
 }
 
 #[test]
-fn normalization_raises_limit_to_preference() {
+fn normalization_uses_four_groups_on_more_capable_adapters() {
     let mut supported = capabilities();
     supported.limits.max_bind_groups = 8;
     let requirements = GraphicsRequirements {
@@ -248,23 +248,35 @@ fn normalization_raises_limit_to_preference() {
     };
     let normalized =
         requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
-    assert_eq!(normalized.limits.max_bind_groups, 7);
+    assert_eq!(normalized.limits.max_bind_groups, 4);
 }
 
 #[test]
 fn normalization_clamps_preference_not_hard_requirement() {
     let mut supported = capabilities();
-    supported.limits.max_bind_groups = 5;
+    supported.limits.max_bind_groups = 2;
     let requirements = GraphicsRequirements {
         limits: GraphicsLimitRequirements {
-            max_bind_groups: 4,
+            max_bind_groups: 0,
             ..GraphicsLimitRequirements::default()
         },
         ..GraphicsRequirements::default()
     };
     let normalized =
         requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
-    assert_eq!(normalized.limits.max_bind_groups, 5);
+    assert_eq!(normalized.limits.max_bind_groups, 2);
+}
+
+#[test]
+fn normalization_preserves_an_explicit_larger_group_requirement() {
+    let mut supported = capabilities();
+    supported.limits.max_bind_groups = 8;
+    let mut requirements = GraphicsRequirements::default();
+    requirements.limits.max_bind_groups = 6;
+    let normalized =
+        requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
+    assert_eq!(normalized.limits.max_bind_groups, 6);
+    normalized.validate_against(&supported).unwrap();
 }
 
 #[test]
