@@ -2,99 +2,17 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>Acacia audio output acceptance</title>
+<p>Output is muted. Each session stops after 90 seconds.</p>
 <h1>Acacia audio output acceptance</h1>
 <button id="enable">Enable audio</button>
 <button id="suspend">Suspend context</button>
 <button id="resume">Resume context</button>
 <button id="stall">Block main thread for 500 ms</button>
-<button id="overrun">Overrun one audio callback</button>
+<button id="overrun">Delay the audio producer once</button>
 <button id="end">End play session</button>
 <button id="restart">Restart play session</button>
 <pre id="status">Loading</pre>
 <pre id="stall-result"></pre>
-<script type="module">
-
-/** @type {AudioContext[]} */
-const contexts = [];
-/** @type {AudioWorkletNode[]} */
-const worklets = [];
-/** @type {Map<BaseAudioContext, {analyser: AnalyserNode, samples: Float32Array}>} */
-const meters = new Map();
-/** @param {AudioNode} node */
-function meterOutput(node) {
-  let meter = meters.get(node.context);
-  if (!meter) {
-    const analyser = node.context.createAnalyser();
-    analyser.fftSize = 2048;
-    meter = { analyser, samples: new Float32Array(analyser.fftSize) };
-    meters.set(node.context, meter);
-  }
-  node.connect(meter.analyser);
-}
-function devicePeak() {
-  let peak = 0;
-  for (const meter of meters.values()) {
-    meter.analyser.getFloatTimeDomainData(meter.samples);
-    for (const sample of meter.samples) peak = Math.max(peak, Math.abs(sample));
-  }
-  return peak;
-}
-const NativeAudioContext = globalThis.AudioContext;
-const NativeAudioWorkletNode = globalThis.AudioWorkletNode;
-globalThis.AudioContext = class extends NativeAudioContext {
-  constructor(options) { super(options); contexts.push(this); }
-  createBufferSource() {
-    const source = super.createBufferSource();
-    meterOutput(source);
-    return source;
-  }
-};
-globalThis.AudioWorkletNode = class extends NativeAudioWorkletNode {
-  constructor(context, name, options) {
-    super(context, name, options);
-    worklets.push(this);
-    meterOutput(this);
-  }
-};
-
-const { default: init, boot, tick, status, end_session, overrun_callback } = await import('./pkg/acacia_audio_web_output.js');
-await init();
-boot();
-const read = () => ({
-  ...JSON.parse(status()), isolated: crossOriginIsolated,
-  contexts: contexts.map(context => ({ state: context.state, time: context.currentTime })),
-  worklets: worklets.length,
-  devicePeak: devicePeak(),
-});
-const render = () => { document.querySelector('#status').textContent = JSON.stringify(read()); };
-setInterval(() => { tick(); render(); }, 16);
-let stallResult = null;
-document.querySelector('#enable').addEventListener('click', render);
-document.querySelector('#overrun').addEventListener('click', overrun_callback);
-document.querySelector('#suspend').addEventListener('click', async () => {
-  await Promise.all(contexts.map(context => context.suspend()));
-});
-document.querySelector('#resume').addEventListener('click', async () => {
-  await Promise.all(contexts.map(context => context.resume()));
-});
-document.querySelector('#stall').addEventListener('click', () => {
-  const before = read();
-  const start = performance.now();
-  while (performance.now() - start < 500) { /* Deliberately stall only the main thread. */ }
-  stallResult = { before, after: read() };
-  document.querySelector('#stall-result').textContent = JSON.stringify(stallResult);
-});
-document.querySelector('#end').addEventListener('click', () => {
-  end_session();
-  render();
-});
-document.querySelector('#restart').addEventListener('click', () => {
-  boot();
-  render();
-});
-Object.defineProperty(globalThis, 'audioAcceptance', {
-  value: { read, getStall: () => stallResult },
-});
-render();
-</script>
-</html>
+<button id="measure">Measure baseline, CPU load and stall</button>
+<pre id="measurement"></pre>
+<script type="module" src="./fixture.js"></script>

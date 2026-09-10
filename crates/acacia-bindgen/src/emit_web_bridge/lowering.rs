@@ -21,6 +21,8 @@ struct PointerSpec {
     mutable: bool,
     pointer_depth: usize,
     length_param: Option<usize>,
+    length_multiplier: Option<usize>,
+    byte_slices: Vec<(usize, usize)>,
     fixed_bytes: Option<usize>,
     c_string_array: bool,
     string_out: bool,
@@ -126,10 +128,42 @@ fn pointer_spec(
         .is_none()
         .then(|| fixed_bytes_for_pointer(param, base))
         .flatten();
-    let unsupported = pointer_depth > 1
-        && !c_string_array
-        && !string_out
-        && param.web_buffer_release.is_none();
+    let length_multiplier = param.web_length_multiplier.as_ref().map(|name| {
+        func.params
+            .iter()
+            .position(|candidate| candidate.name == *name)
+            .expect("validated web length multiplier")
+    });
+    let unsupported =
+        pointer_depth > 1 && !c_string_array && !string_out && param.web_buffer_release.is_none();
+    let byte_slices = model
+        .types
+        .iter()
+        .find(|def| def.name == base)
+        .map(|def| {
+            if def.web_byte_slices.is_empty() {
+                return Vec::new();
+            }
+            let fields = web_field_offsets(model, base).expect("web byte-slice struct layout");
+            def.web_byte_slices
+                .iter()
+                .map(|slice| {
+                    let pointer = fields
+                        .iter()
+                        .find(|(field, _)| field.name == slice.pointer)
+                        .expect("validated byte-slice pointer")
+                        .1;
+                    let length = fields
+                        .iter()
+                        .find(|(field, _)| field.name == slice.length)
+                        .expect("validated byte-slice length")
+                        .1;
+                    (pointer, length)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let unsupported = unsupported || (mutable && !byte_slices.is_empty());
     Some(PointerSpec {
         inner: base.to_string(),
         element_size,
@@ -137,6 +171,8 @@ fn pointer_spec(
         mutable,
         pointer_depth,
         length_param,
+        length_multiplier,
+        byte_slices,
         fixed_bytes,
         c_string_array,
         string_out,

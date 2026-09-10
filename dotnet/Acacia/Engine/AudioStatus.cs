@@ -13,7 +13,8 @@ public static partial class Audio
             FfiAudioDiagnostics value;
             AudioInterop.Check(NativeMethods.acacia_audio_get_diagnostics((IntPtr)(&value)), "Audio diagnostics read failed");
             return new AudioDiagnostics(value.VoicesRejected, value.ScheduledRejected,
-                value.CommandsDropped, value.CallbackOverruns, value.StreamStarvations,
+                value.CommandsDropped, value.CallbackDeadlineMisses,
+                value.OutputStarvations, value.OutputUnderrunFrames, value.StreamStarvations,
                 value.StreamUnderrunFrames, value.ReclaimOverflow);
         }
     }

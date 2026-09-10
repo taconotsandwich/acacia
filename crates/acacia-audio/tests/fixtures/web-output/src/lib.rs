@@ -25,6 +25,8 @@ pub fn boot() -> Result<(), JsValue> {
         if slot.is_some() {
             return Err(JsValue::from_str("audio fixture already booted"));
         }
+        deadline::DELAYS.store(0, std::sync::atomic::Ordering::Relaxed);
+        deadline::DROPS.store(0, std::sync::atomic::Ordering::Relaxed);
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
         let data: Arc<[f32]> = (0..44_100)
@@ -58,15 +60,19 @@ pub fn tick() {
 #[wasm_bindgen]
 pub fn status() -> String {
     APP.with_borrow(|slot| {
-        let Some(app) = slot else { return "{\"alive\":false}".to_string(); };
+        let Some(app) = slot else {
+            return format!("{{\"alive\":false,\"producerDrops\":{}}}",
+                deadline::DROPS.load(std::sync::atomic::Ordering::Relaxed));
+        };
         let state = app.world.resource::<AudioState>();
         let clock = &app.world.resource::<AudioClock>().0;
         let diagnostics = state.diagnostics();
         let meter = app.world.resource::<AudioMixer>().bus_meter(BusId(0)).expect("master meter");
         format!(
-            "{{\"alive\":true,\"resumed\":{},\"samples\":{},\"rate\":{},\"peak\":{},\"overruns\":{},\"starvations\":{}}}",
+            "{{\"alive\":true,\"resumed\":{},\"samples\":{},\"rate\":{},\"peak\":{},\"callbackDeadlineMisses\":{},\"outputStarvations\":{},\"outputUnderrunFrames\":{},\"starvations\":{},\"producerDelays\":{}}}",
             state.web_autoplay_resumed(), clock.current_samples(), clock.sample_rate(),
-            meter.peak_level(), diagnostics.callback_overruns, diagnostics.stream_starvations,
+            meter.peak_level(), diagnostics.callback_deadline_misses, diagnostics.output_starvations, diagnostics.output_underrun_frames, diagnostics.stream_starvations,
+            deadline::DELAYS.load(std::sync::atomic::Ordering::Relaxed),
         )
     })
 }
@@ -79,7 +85,7 @@ pub fn end_session() {
 }
 
 #[wasm_bindgen]
-pub fn overrun_callback() -> Result<(), JsValue> {
+pub fn delay_producer() -> Result<(), JsValue> {
     APP.with_borrow(|slot| {
         let app = slot
             .as_ref()

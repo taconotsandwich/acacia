@@ -379,7 +379,9 @@ struct acacia_audio_diagnostics {
     uint64_t voices_rejected;
     uint64_t scheduled_rejected;
     uint64_t commands_dropped;
-    uint64_t callback_overruns;
+    uint64_t callback_deadline_misses;
+    uint64_t output_starvations;
+    uint64_t output_underrun_frames;
     uint64_t stream_starvations;
     uint64_t stream_underrun_frames;
     uint64_t reclaim_overflow;
@@ -469,6 +471,8 @@ struct acacia_audio_play_options {
     float occlusion;
     float obstruction;
     uint64_t start_sample;
+    const uint8_t* spatializer_name;
+    uint32_t spatializer_length;
 };
 
 struct acacia_ffi_session_status {
@@ -1208,6 +1212,7 @@ acacia_status_code acacia_audio_voice_set_volume(uint32_t voice_id, float volume
 acacia_status_code acacia_audio_voice_set_pitch(uint32_t voice_id, float pitch);
 float acacia_audio_voice_get_volume(uint32_t voice_id);
 float acacia_audio_voice_get_pitch(uint32_t voice_id);
+double acacia_audio_voice_get_position(uint32_t voice_id);
 uint8_t acacia_audio_voice_is_finished(uint32_t voice_id);
 acacia_status_code acacia_audio_mixer_set_bus_volume(uint32_t bus_id, float volume, uint32_t fade_ms, uint8_t shape);
 float acacia_audio_mixer_get_bus_volume(uint32_t bus_id);

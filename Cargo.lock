@@ -278,7 +278,9 @@ dependencies = [
  "glam 0.33.5",
  "hound",
  "insta",
+ "js-sys",
  "lewton",
+ "libc",
  "ogg",
  "proptest",
  "ropus",
@@ -293,6 +295,7 @@ dependencies = [
  "toml",
  "uuid",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 

@@ -1,4 +1,4 @@
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use crossbeam_channel::{Receiver, Sender};
@@ -16,6 +16,9 @@ pub(crate) struct StreamDriver {
     sender: Sender<StreamRequest>,
     count: Arc<AtomicUsize>,
     capacity: usize,
+    stopped: Arc<AtomicBool>,
+    #[cfg(not(target_arch = "wasm32"))]
+    thread: std::sync::Mutex<Option<std::thread::JoinHandle<()>>>,
     #[cfg(target_arch = "wasm32")]
     web: std::sync::Mutex<WebDriver>,
 }
@@ -36,16 +39,22 @@ impl StreamDriver {
         let capacity = capacity.clamp(1, 256);
         let (sender, receiver) = crossbeam_channel::bounded(capacity);
         let set = StreamSet::new(capacity, diagnostics);
+        let stopped = Arc::new(AtomicBool::new(false));
         #[cfg(not(target_arch = "wasm32"))]
-        std::thread::Builder::new()
+        let closing = Arc::clone(&stopped);
+        #[cfg(not(target_arch = "wasm32"))]
+        let thread = std::thread::Builder::new()
             .name("acacia-audio-stream".into())
             .spawn(move || {
-                run(set, receiver, reclaim_rx, capacity);
+                run(set, receiver, reclaim_rx, capacity, closing);
             })?;
         Ok(Self {
             sender,
             count: Arc::new(AtomicUsize::new(0)),
             capacity,
+            stopped,
+            #[cfg(not(target_arch = "wasm32"))]
+            thread: std::sync::Mutex::new(Some(thread)),
             #[cfg(target_arch = "wasm32")]
             web: std::sync::Mutex::new(WebDriver {
                 receiver,
@@ -69,6 +78,9 @@ impl StreamDriver {
         loop_region: Option<std::ops::Range<u64>>,
         total_frames: u64,
     ) -> Result<(StreamingVoiceConsumer, Option<StreamingVoiceConsumer>), AudioError> {
+        if self.stopped.load(Ordering::Acquire) {
+            return Err(AudioError::CommandQueueFull);
+        }
         if !codec_enabled(codec) {
             return Err(AudioError::UnsupportedFormat(format!(
                 "{codec:?} decoder is disabled"
@@ -111,6 +123,9 @@ impl StreamDriver {
 
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn pump(&self) {
+        if self.stopped.load(Ordering::Acquire) {
+            return;
+        }
         let mut web = self
             .web
             .lock()
@@ -120,6 +135,32 @@ impl StreamDriver {
         }
         drain_reclaims(&web.reclaim_rx);
         web.set.pump(self.capacity * DECODE_FRAMES);
+    }
+
+    pub(crate) fn shutdown(&self) {
+        self.stopped.store(true, Ordering::Release);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(thread) = self
+            .thread
+            .lock()
+            .expect("audio stream worker shutdown")
+            .take()
+        {
+            let _ = thread.join();
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let mut web = self.web.lock().expect("web stream pump shutdown");
+            while web.receiver.try_recv().is_ok() {}
+            web.set.clear();
+            drain_reclaims(&web.reclaim_rx);
+        }
+    }
+}
+
+impl Drop for StreamDriver {
+    fn drop(&mut self) {
+        self.shutdown();
     }
 }
 
@@ -133,42 +174,41 @@ fn run(
     receiver: Receiver<StreamRequest>,
     reclaim_rx: ReclaimReceiver,
     capacity: usize,
+    stopped: Arc<AtomicBool>,
 ) {
     use crossbeam_channel::{RecvTimeoutError, TryRecvError};
     use std::time::Duration;
-    let mut closing = false;
     let mut refilled = false;
-    loop {
-        if !closing {
-            // Keep filling while decoders make progress. A fixed wait after
-            // every 1024-frame refill cannot sustain many high-pitch streams.
-            let request = if refilled {
-                receiver.try_recv().map_err(|error| match error {
-                    TryRecvError::Empty => RecvTimeoutError::Timeout,
-                    TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
-                })
-            } else {
-                receiver.recv_timeout(Duration::from_millis(2))
-            };
-            match request {
-                Ok(request) => set.open(request),
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => {
-                    closing = true;
-                    set.finish_all();
-                }
+    while !stopped.load(Ordering::Acquire) {
+        // Keep filling while decoders make progress. A fixed wait after
+        // every 1024-frame refill cannot sustain many high-pitch streams.
+        let request = if refilled {
+            receiver.try_recv().map_err(|error| match error {
+                TryRecvError::Empty => RecvTimeoutError::Timeout,
+                TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
+            })
+        } else {
+            receiver.recv_timeout(Duration::from_millis(2))
+        };
+        match request {
+            Ok(request) => set.open(request),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => {
+                break;
             }
-            while let Ok(request) = receiver.try_recv() {
-                set.open(request);
+        }
+        while let Ok(request) = receiver.try_recv() {
+            if stopped.load(Ordering::Acquire) {
+                break;
             }
+            set.open(request);
         }
         drain_reclaims(&reclaim_rx);
         refilled = set.pump(capacity * DECODE_FRAMES) > 0;
-        if closing {
-            if set.is_empty() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(2));
-        }
     }
+    // Crossbeam retains buffered requests while the sender is alive, even
+    // after its receiver disconnects. Release their permits before joining.
+    while receiver.try_recv().is_ok() {}
+    set.clear();
+    drain_reclaims(&reclaim_rx);
 }

@@ -24,6 +24,7 @@ fn footstep_event() -> AudioEventDefinition {
         })
         .collect();
     AudioEventDefinition {
+        spatializer: None,
         name: "Footstep".to_string(),
         bus: "SFX/Footsteps".to_string(),
         priority: 128,

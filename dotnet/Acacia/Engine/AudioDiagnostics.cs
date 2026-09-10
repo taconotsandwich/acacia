@@ -4,7 +4,9 @@ public readonly record struct AudioDiagnostics(
     ulong VoicesRejected,
     ulong ScheduledRejected,
     ulong CommandsDropped,
-    ulong CallbackOverruns,
+    ulong CallbackDeadlineMisses,
+    ulong OutputStarvations,
+    ulong OutputUnderrunFrames,
     ulong StreamStarvations,
     ulong StreamUnderrunFrames,
     ulong ReclaimOverflow);

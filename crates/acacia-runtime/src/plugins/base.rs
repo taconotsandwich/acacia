@@ -8,6 +8,7 @@ mod core;
 mod domain;
 #[path = "base/media.rs"]
 mod media;
+pub(crate) use media::start_audio_output;
 #[path = "base/render_support.rs"]
 mod render_support;
 

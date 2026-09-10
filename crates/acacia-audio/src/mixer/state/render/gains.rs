@@ -9,7 +9,16 @@ pub(super) fn apply_voice_gains(
     spatial_state: &mut SpatialVoiceState,
 ) {
     if let Some(spatial) = &voice.spatial {
-        spatial_state.configure(spatial, listener, shape.sample_rate);
+        spatial_state.configure(
+            spatial,
+            listener,
+            shape.sample_rate,
+            voice.spatializer.as_mut(),
+        );
+        let renderer = voice
+            .spatializer
+            .as_mut()
+            .unwrap_or(&mut spatial_state.renderer);
         let toward_listener = listener.position - spatial.position;
         let attenuation = spatial.attenuation_model.evaluate(
             toward_listener.length(),
@@ -31,7 +40,7 @@ pub(super) fn apply_voice_gains(
                         channel,
                     )
                 });
-                let stereo = spatial_state.renderer.process(input);
+                let stereo = renderer.process(input);
                 scratch.processed[start] = stereo[0] * gain * pan_left;
                 scratch.processed[start + 1] = stereo[1] * gain * pan_right;
             } else {

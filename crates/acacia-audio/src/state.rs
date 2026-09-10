@@ -37,6 +37,7 @@ pub struct AudioSourceKey {
 }
 
 pub struct AudioState {
+    spatializers: spatializers::Spatializers,
     monitors: HashMap<VoiceId, crate::VoiceMonitor>,
     command_tx: AudioCommandSender,
     pub voice_pool: VoicePool,
@@ -112,6 +113,18 @@ impl AudioRuntimeControl {
 
     pub(crate) fn render_resources(&self) -> Option<crate::mixer::control::RenderResources> {
         self.render.lock().expect("audio render resources").clone()
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn shutdown_streams(&self) {
+        if let Some(driver) = self
+            .streams
+            .lock()
+            .expect("audio stream driver shutdown")
+            .take()
+        {
+            driver.shutdown();
+        }
     }
 
     pub(crate) fn set_render_resources(&self, engine: &crate::mixer::MixerEngine) {
@@ -206,6 +219,7 @@ impl AudioState {
         Self {
             command_tx,
             monitors: HashMap::new(),
+            spatializers: Default::default(),
             voice_pool,
             tracked_audio_sources: HashMap::new(),
             diagnostics,
@@ -356,3 +370,5 @@ pub use play::{Placement, PlayOptions};
 mod tests;
 
 pub(crate) mod command_sink;
+
+mod spatializers;

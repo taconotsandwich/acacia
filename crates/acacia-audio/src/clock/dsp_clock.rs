@@ -1,10 +1,13 @@
 use acacia_ecs::Resource;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{
+    atomic::{AtomicBool, AtomicU64, Ordering},
+    Arc,
+};
 
 pub struct DspClock {
     samples: AtomicU64,
     sample_rate: u32,
-    paused: AtomicBool,
+    paused: Arc<AtomicBool>,
 }
 
 impl std::fmt::Debug for DspClock {
@@ -22,12 +25,24 @@ impl DspClock {
         Self {
             samples: AtomicU64::new(0),
             sample_rate,
-            paused: AtomicBool::new(false),
+            paused: Arc::new(AtomicBool::new(false)),
         }
     }
 
     pub fn current_samples(&self) -> u64 {
         self.samples.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn render_clock(&self) -> Self {
+        Self {
+            samples: AtomicU64::new(self.current_samples()),
+            sample_rate: self.sample_rate,
+            paused: Arc::clone(&self.paused),
+        }
+    }
+
+    pub(crate) fn advance_rendered(&self, frames: u64) {
+        self.samples.fetch_add(frames, Ordering::Release);
     }
 
     /// The clock's sample rate (Hz).

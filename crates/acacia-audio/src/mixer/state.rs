@@ -20,6 +20,7 @@ use crate::{BusId, VoiceId};
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub spatializer: Option<Box<dyn crate::spatial::hrtf::HrtfSpatializer>>,
     pub monitor: Option<crate::VoiceMonitor>,
     pub(crate) marker_writer: Option<crate::voice::monitor::MarkerWriter>,
     pub id: VoiceId,
@@ -76,6 +77,7 @@ pub struct MixerEngine {
     reclaimer: Reclaimer,
     local_reclaim_rx: Option<ReclaimReceiver>,
     default_speed_of_sound: f32,
+    delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
 }
 
 #[derive(Debug, Default)]
@@ -181,6 +183,7 @@ impl MixerEngine {
             reclaimer: Reclaimer::new(reclaim_tx, physical_voices, diagnostics),
             local_reclaim_rx,
             default_speed_of_sound: config.speed_of_sound,
+            delivery: None,
         };
         state.prepare_render(limits, config.sample_rate);
         state
@@ -238,6 +241,13 @@ impl MixerEngine {
         Arc::clone(&self.clock)
     }
 
+    pub(crate) fn defer_publications(
+        &mut self,
+        queue: crate::voice::monitor::delivery::DeliveryQueue,
+    ) {
+        self.delivery = Some(queue);
+    }
+
     pub fn advance_clock(&self, frames: u64) {
         self.clock.advance(frames);
     }
@@ -249,10 +259,13 @@ impl MixerEngine {
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
     pub(crate) fn reclaim_command(
         &mut self,
-        command: crate::AudioCommand,
+        mut command: crate::AudioCommand,
     ) -> Result<(), crate::AudioCommand> {
         if !self.can_accept_command() {
             return Err(command);
+        }
+        if let Some(queue) = &self.delivery {
+            command.route_delivery(queue.clone());
         }
         command.report_retired(crate::PlaybackState::Stopped, self.clock.current_samples());
         self.reclaimer.defer(Reclaim::Command(command));
@@ -273,6 +286,9 @@ impl MixerEngine {
                 .report(crate::PlaybackState::Stopped, sample);
             reclaimer.defer(Reclaim::Voice(scheduled.voice));
         });
+        if let Some(delivery) = &self.delivery {
+            delivery.retire(sample);
+        }
         self.master_volume = 1.0;
         self.speed_of_sound = self.default_speed_of_sound;
         self.listener = ListenerState::default();

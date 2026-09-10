@@ -25,26 +25,32 @@ struct DevicePlayback {
 }
 
 impl DevicePlayback {
-    fn new(tag: &str) -> Self {
+    fn new(tag: &str, mismatch: bool) -> Self {
         let path = write_temp_video(tag);
         let markup = format!(
             "<Panel><Video id=\"clip\" src=\"{}\" autoplay=\"true\" loop=\"true\"/></Panel>",
             path.to_string_lossy()
         );
         let (mut app, entity) = audio_world(&markup);
-        app.world.resource_mut::<AudioConfig>().sample_rate = REQUESTED_OUTPUT_RATE;
+        app.world.resource_mut::<AudioConfig>().master.volume_db = -80.0;
+        if mismatch {
+            app.world.resource_mut::<AudioConfig>().sample_rate = REQUESTED_OUTPUT_RATE;
+        }
         app.add_plugin(AudioPlugin);
         wait_for_voice(&mut app);
 
         let output_rate = app.world.resource::<AudioClock>().0.sample_rate();
-        assert_eq!(
-            output_rate, REQUESTED_OUTPUT_RATE,
-            "the device did not open at the requested mismatch rate"
-        );
-        assert_ne!(
-            output_rate, VIDEO_AUDIO_RATE,
-            "the mismatch test requires distinct voice and device rates"
-        );
+        if mismatch {
+            assert_eq!(
+                output_rate, REQUESTED_OUTPUT_RATE,
+                "the device did not open at the requested mismatch rate"
+            );
+            assert_ne!(
+                output_rate, VIDEO_AUDIO_RATE,
+                "the mismatch test requires distinct voice and device rates"
+            );
+        }
+        println!("{tag}: actual output rate {output_rate} Hz");
 
         let mut playback = Self { app, entity, path };
         wait_for_cursor_advance(&mut playback.app);
@@ -80,6 +86,10 @@ struct CursorObservation {
     underrun_frames: u64,
     absolute_audio_seconds: f64,
     drift_seconds: f64,
+    raw_gap_seconds: f64,
+    observation_span_seconds: f64,
+    video_position: f64,
+    duration: f64,
 }
 
 fn cursor_observation(world: &World) -> Option<CursorObservation> {
@@ -106,12 +116,28 @@ fn cursor_observation(world: &World) -> Option<CursorObservation> {
         underrun_frames: session.audio_underrun_frames(),
         absolute_audio_seconds,
         drift_seconds,
+        raw_gap_seconds: drift_seconds,
+        observation_span_seconds: 0.0,
+        video_position,
+        duration,
     })
 }
 
 fn observe_after_tick(app: &mut acacia_app::App) -> Option<CursorObservation> {
+    let before = cursor_observation(&app.world);
+    let started = Instant::now();
     acacia_ui::ui_extension_system(&mut app.world);
-    cursor_observation(&app.world)
+    let mut after = cursor_observation(&app.world)?;
+    after.observation_span_seconds = started.elapsed().as_secs_f64();
+    if let Some(before) = before.filter(|before| before.generation == after.generation) {
+        // The device can consume more PCM while the update or observer is
+        // descheduled. Compare video against the entire sampled interval,
+        // retaining the unadjusted gap and wall span as separate measurements.
+        let advance = (after.absolute_audio_seconds - before.absolute_audio_seconds).max(0.0);
+        let lag = (after.absolute_audio_seconds - after.video_position).rem_euclid(after.duration);
+        after.drift_seconds = (lag - advance).max(0.0).min(after.duration - lag);
+    }
+    Some(after)
 }
 
 fn wait_for_cursor_advance(app: &mut acacia_app::App) -> CursorObservation {
@@ -161,14 +187,23 @@ fn observe_drift_for(
     case: &str,
 ) -> (f64, CursorObservation, CursorObservation, usize) {
     let first = wait_for_cursor_advance(app);
+    let diagnostics_before = app
+        .world
+        .resource::<acacia_audio::AudioState>()
+        .diagnostics();
     let deadline = Instant::now() + duration;
     let mut last = first;
     let mut maximum = 0.0_f64;
+    let mut maximum_raw_gap = 0.0_f64;
+    let mut maximum_observation_span = 0.0_f64;
     let mut observations = 0_usize;
 
     while Instant::now() < deadline {
         if let Some(observation) = observe_after_tick(app) {
             maximum = maximum.max(observation.drift_seconds);
+            maximum_raw_gap = maximum_raw_gap.max(observation.raw_gap_seconds);
+            maximum_observation_span =
+                maximum_observation_span.max(observation.observation_span_seconds);
             last = observation;
             observations += 1;
         }
@@ -187,6 +222,23 @@ fn observe_drift_for(
         MAX_DRIFT_SECONDS * 1_000.0,
         last.underrun_frames.saturating_sub(first.underrun_frames)
     );
+    println!(
+        "{case}: maximum raw post-update gap {:.3} ms; maximum observation span {:.3} ms",
+        maximum_raw_gap * 1_000.0,
+        maximum_observation_span * 1_000.0
+    );
+    let diagnostics_after = app
+        .world
+        .resource::<acacia_audio::AudioState>()
+        .diagnostics();
+    let missed = diagnostics_after
+        .callback_deadline_misses
+        .saturating_sub(diagnostics_before.callback_deadline_misses);
+    println!("{case}: {missed} output deadline misses; diagnostics {diagnostics_after:?}");
+    assert_eq!(
+        diagnostics_after.output_underrun_frames, diagnostics_before.output_underrun_frames,
+        "output ran out of prepared PCM"
+    );
     assert!(
         maximum <= MAX_DRIFT_SECONDS,
         "{case} maximum observed drift was {:.3} ms over {:.3} s, above the {:.3} ms threshold",
@@ -198,6 +250,10 @@ fn observe_drift_for(
         !audio_has_error(),
         "the audio device reported a stream error"
     );
+    assert_eq!(
+        missed, 0,
+        "{case} ran out of prepared PCM or overran an output callback"
+    );
 
     (maximum, first, last, observations)
 }
@@ -205,7 +261,7 @@ fn observe_drift_for(
 #[test]
 #[ignore = "requires the audio-output-device capability"]
 fn output_sample_rate_mismatch_tracks_mixer_voice_cursor() {
-    let mut playback = DevicePlayback::new("device-rate-mismatch");
+    let mut playback = DevicePlayback::new("device-rate-mismatch", true);
     let (_, first, last, _) = observe_drift_for(
         &mut playback.app,
         RATE_MISMATCH_DURATION,
@@ -229,7 +285,7 @@ fn output_sample_rate_mismatch_tracks_mixer_voice_cursor() {
 #[test]
 #[ignore = "requires the audio-output-device capability"]
 fn pause_resume_holds_and_continues_mixer_voice_cursor() {
-    let mut playback = DevicePlayback::new("device-pause-resume");
+    let mut playback = DevicePlayback::new("device-pause-resume", false);
     settings(&mut playback.app, playback.entity).pause();
     acacia_ui::ui_extension_system(&mut playback.app.world);
     let held = wait_for_stable_cursor(&mut playback.app);
@@ -330,7 +386,7 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
 fn repeated_seek_lands_video_on_mixer_voice_cursor() {
     const SEEK_COUNT: usize = 24;
 
-    let mut playback = DevicePlayback::new("device-repeated-seek");
+    let mut playback = DevicePlayback::new("device-repeated-seek", false);
     let mut maximum_drift = 0.0_f64;
     let mut maximum_landing_advance = 0.0_f64;
     let mut observations = 0_usize;
@@ -398,7 +454,7 @@ fn repeated_seek_lands_video_on_mixer_voice_cursor() {
 #[test]
 #[ignore = "requires the audio-output-device capability"]
 fn multi_minute_looping_tracks_mixer_voice_cursor_without_accumulating_drift() {
-    let mut playback = DevicePlayback::new("device-multi-minute-loop");
+    let mut playback = DevicePlayback::new("device-multi-minute-loop", false);
     let (_, first, last, observations) = observe_drift_for(
         &mut playback.app,
         MULTI_MINUTE_WALL_DURATION,

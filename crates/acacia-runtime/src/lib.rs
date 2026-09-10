@@ -424,6 +424,7 @@ pub fn run_server() -> Result<i32, String> {
 fn add_platform_plugins(app: &mut App) {
     let config = RuntimeConfig::default_3d();
     plugins::add_platform_plugins_for_config(app, &config);
+    plugins::base::start_audio_output(app, &config);
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]

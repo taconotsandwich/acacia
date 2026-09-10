@@ -1,64 +1,127 @@
-use super::{AudioOutputStream, AUDIO_ERROR_FLAG};
+use super::{
+    AudioConfig, AudioDiagnostics, AudioOutputStream, AudioRuntimeControl, OutputResources,
+    AUDIO_ERROR_FLAG,
+};
 use cpal::traits::StreamTrait;
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
 use wasm_bindgen::{closure::Closure, JsCast};
 
-struct WebAudioOutputLifetime {
-    _output: Rc<AudioOutputStream>,
-    _activation_listeners: Vec<Closure<dyn FnMut(web_sys::Event)>>,
-    _clock_observer: Closure<dyn FnMut()>,
+thread_local! {
+    static OUTPUTS: RefCell<HashMap<u64, WebOutput>> = RefCell::new(HashMap::new());
+}
+static NEXT_OUTPUT: AtomicU64 = AtomicU64::new(1);
+
+pub(crate) struct OutputLifetime {
+    id: u64,
+    closed: Arc<AtomicBool>,
 }
 
-pub(super) fn install_process_lifetime(output: AudioOutputStream) {
-    let output = Rc::new(output);
-    let mut activation_listeners = Vec::new();
-    let observed_output = Rc::clone(&output);
-    let mut previous = output._stream.now();
-    let clock_observer = Closure::<dyn FnMut()>::new(move || {
-        if super::observe_web_output_clock(
-            &mut previous,
-            observed_output._stream.now(),
-            &observed_output.web_autoplay_resumed,
-        ) {
-            web_sys::console::info_1(
-                &"web audio output active: AudioContext clock advancing".into(),
-            );
-        }
-    });
+struct WebOutput {
+    output: Rc<AudioOutputStream>,
+    window: web_sys::Window,
+    listeners: Vec<(&'static str, Closure<dyn FnMut(web_sys::Event)>)>,
+    observer: Option<Closure<dyn FnMut()>>,
+    interval: Option<i32>,
+}
 
-    if let Some(window) = web_sys::window() {
-        for event_name in ["pointerdown", "keydown"] {
-            let output_for_event = Rc::clone(&output);
+impl OutputLifetime {
+    pub(crate) fn open(
+        config: &AudioConfig,
+        diagnostics: AudioDiagnostics,
+        control: AudioRuntimeControl,
+    ) -> Result<(Self, OutputResources), String> {
+        let window = web_sys::window()
+            .ok_or_else(|| "audio output must be opened on the browser main thread".to_string())?;
+        let (output, resources) = AudioOutputStream::open(config, diagnostics, control)?;
+        let output = Rc::new(output);
+        let id = NEXT_OUTPUT.fetch_add(1, Ordering::Relaxed);
+        let closed = Arc::new(AtomicBool::new(false));
+        let mut owned = WebOutput {
+            output: Rc::clone(&output),
+            window,
+            listeners: Vec::new(),
+            observer: None,
+            interval: None,
+        };
+        for event in ["pointerdown", "keydown"] {
+            let output = Rc::clone(&output);
             let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
-                // CPAL returns after requesting resume, before the browser resolves it.
-                // Only the AudioContext clock observer publishes activation.
-                if let Err(err) = output_for_event._stream.play() {
+                // Resume is asynchronous; the clock observer confirms activation.
+                if let Err(error) = output._stream.play() {
                     web_sys::console::error_1(
-                        &format!("failed to activate web audio output: {err}").into(),
+                        &format!("failed to activate web audio output: {error}").into(),
                     );
                     AUDIO_ERROR_FLAG.store(true, Ordering::Release);
                 }
             });
-            if window
-                .add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
-                .is_ok()
-            {
-                activation_listeners.push(listener);
-            }
+            owned
+                .window
+                .add_event_listener_with_callback(event, listener.as_ref().unchecked_ref())
+                .map_err(|error| format!("failed to register audio activation: {error:?}"))?;
+            owned.listeners.push((event, listener));
         }
-        if let Err(err) = window.set_interval_with_callback_and_timeout_and_arguments_0(
-            clock_observer.as_ref().unchecked_ref(),
-            100,
-        ) {
-            web_sys::console::error_2(&"failed to observe web audio activation".into(), &err);
-            AUDIO_ERROR_FLAG.store(true, Ordering::Release);
+        let closing = Arc::clone(&closed);
+        let mut previous = output._stream.now();
+        let observer = Closure::<dyn FnMut()>::new(move || {
+            if closing.load(Ordering::Acquire) {
+                release(id);
+                return;
+            }
+            if super::observe_web_output_clock(
+                &mut previous,
+                output._stream.now(),
+                &output.web_autoplay_resumed,
+            ) {
+                web_sys::console::info_1(
+                    &"web audio output active: AudioContext clock advancing".into(),
+                );
+            }
+        });
+        owned.interval = Some(
+            owned
+                .window
+                .set_interval_with_callback_and_timeout_and_arguments_0(
+                    observer.as_ref().unchecked_ref(),
+                    100,
+                )
+                .map_err(|error| format!("failed to observe web audio activation: {error:?}"))?,
+        );
+        owned.observer = Some(observer);
+        OUTPUTS.with(|outputs| outputs.borrow_mut().insert(id, owned));
+        Ok((Self { id, closed }, resources))
+    }
+}
+
+fn release(id: u64) {
+    let output = OUTPUTS.with(|outputs| outputs.borrow_mut().remove(&id));
+    drop(output);
+}
+
+impl Drop for OutputLifetime {
+    fn drop(&mut self) {
+        self.closed.store(true, Ordering::Release);
+        if web_sys::window().is_some() {
+            release(self.id);
         }
     }
+}
 
-    let _ = Box::leak(Box::new(WebAudioOutputLifetime {
-        _output: output,
-        _activation_listeners: activation_listeners,
-        _clock_observer: clock_observer,
-    }));
+impl Drop for WebOutput {
+    fn drop(&mut self) {
+        if let Some(interval) = self.interval.take() {
+            self.window.clear_interval_with_handle(interval);
+        }
+        for (event, listener) in &self.listeners {
+            let _ = self
+                .window
+                .remove_event_listener_with_callback(event, listener.as_ref().unchecked_ref());
+        }
+        self.output
+            .web_autoplay_resumed
+            .store(false, Ordering::Release);
+    }
 }

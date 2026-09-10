@@ -41,6 +41,14 @@ pub struct TypeDef {
     pub csharp_name: String,
     #[serde(default)]
     pub skip_csharp: bool,
+    #[serde(default)]
+    pub web_byte_slices: Vec<WebByteSlice>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WebByteSlice {
+    pub pointer: String,
+    pub length: String,
 }
 
 pub(crate) fn default_repr() -> String {
@@ -116,6 +124,9 @@ pub struct ParamDesc {
     pub ty: String,
     #[serde(default)]
     pub web_single_value: bool,
+    /// Scalar parameter multiplying the inferred element count for strided buffers.
+    #[serde(default)]
+    pub web_length_multiplier: Option<String>,
     /// Rust function that releases an owned byte-buffer output after copying.
     #[serde(default)]
     pub web_buffer_release: Option<String>,

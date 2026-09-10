@@ -130,6 +130,29 @@ pub(super) fn render_stream(
             + rendered as f64 * f64::from(source_rate) / f64::from(shape.sample_rate),
     );
     let consumed = (next_source.floor() as usize).min(scratch.decoded.len() / channels);
+    let step = f64::from(source_rate) / f64::from(shape.sample_rate);
+    let body_output = until_release.map_or(rendered, |remaining| {
+        (((remaining as f64 - voice.resample_phase) / step)
+            .ceil()
+            .max(0.0) as usize)
+            .min(rendered)
+    });
+    stream.stage_playback(
+        shape.dsp_sample,
+        body_output,
+        voice.resample_phase,
+        step,
+        consumed.min(until_release.unwrap_or(usize::MAX)),
+    );
+    if let (Some(remaining), Some(release)) = (until_release, &voice.release_source) {
+        release.stage_playback(
+            shape.dsp_sample.saturating_add(body_output as u64),
+            rendered - body_output,
+            (voice.resample_phase + body_output as f64 * step - remaining as f64).max(0.0),
+            step,
+            consumed.saturating_sub(remaining),
+        );
+    }
     voice
         .resample_history
         .advance(&scratch.decoded, consumed, channels);

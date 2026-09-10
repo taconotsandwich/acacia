@@ -9,7 +9,9 @@ fields = [
     { name = "voices_rejected", type = "u64" },
     { name = "scheduled_rejected", type = "u64" },
     { name = "commands_dropped", type = "u64" },
-    { name = "callback_overruns", type = "u64" },
+    { name = "callback_deadline_misses", type = "u64" },
+    { name = "output_starvations", type = "u64" },
+    { name = "output_underrun_frames", type = "u64" },
     { name = "stream_starvations", type = "u64" },
     { name = "stream_underrun_frames", type = "u64" },
     { name = "reclaim_overflow", type = "u64" },
@@ -160,6 +162,12 @@ name = "acacia_audio_voice_get_pitch"
 returns = "f32"
 params = [{ name = "voice_id", type = "u32" }]
 doc = "Get voice pitch multiplier."
+
+[[functions]]
+name = "acacia_audio_voice_get_position"
+returns = "f64"
+params = [{ name = "voice_id", type = "u32" }]
+doc = "Get the source position in seconds of PCM consumed by output; NaN if the voice is unavailable."
 
 [[functions]]
 name = "acacia_audio_voice_is_finished"

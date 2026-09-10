@@ -134,6 +134,7 @@ public readonly record struct AudioAttenuation
 /// <summary>Per-play overrides for one audio playback request.</summary>
 public readonly record struct AudioPlayOptions
 {
+    public AudioSpatializer? Spatializer { get; init; }
     /// <summary>Bus route override.</summary>
     public AudioBusId? Bus { get; init; }
     /// <summary>Linear volume override.</summary>
@@ -188,6 +189,7 @@ internal enum FfiAudioPlayOptionFlags : uint
     Cone = 1u << 9,
     Occlusion = 1u << 10,
     StartSample = 1u << 11,
+    Spatializer = 1u << 12,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -215,6 +217,8 @@ internal struct FfiAudioPlayOptions
     public float Occlusion;
     public float Obstruction;
     public ulong StartSample;
+    public IntPtr SpatializerName;
+    public uint SpatializerLength;
 
 
     public static FfiAudioPlayOptions From(in AudioPlayOptions options)
@@ -223,6 +227,11 @@ internal struct FfiAudioPlayOptions
 
         var ffi = new FfiAudioPlayOptions();
         var flags = FfiAudioPlayOptionFlags.None;
+        if (options.Spatializer is { } spatializer)
+        {
+            flags |= FfiAudioPlayOptionFlags.Spatializer;
+            ffi.SpatializerLength = (uint)System.Text.Encoding.UTF8.GetByteCount(spatializer.Name);
+        }
 
         if (options.Bus is { } bus)
         {

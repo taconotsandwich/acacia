@@ -119,6 +119,9 @@ pub use voice::{
 #[path = "tests/lib/mod.rs"]
 mod tests;
 
+#[cfg(feature = "hrtf")]
+pub use spatial::hrtf::{HrtfDataset, HrtfMeasurement, MeasuredHrtf};
+pub use spatial::hrtf::{HrtfSpatializer, PanningSpatializer};
 pub use spatial::{cone::DirectionalCone, hrtf::Spatializer, occlusion::OcclusionParams};
 pub use voice::monitor::{PlaybackState, VoiceMarker, VoiceMonitor, VoiceStatus};
 

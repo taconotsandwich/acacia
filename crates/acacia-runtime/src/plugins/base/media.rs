@@ -7,7 +7,7 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
 
     #[cfg(all(feature = "acacia-audio", not(feature = "server")))]
     if config.has_package("acacia-audio") {
-        app.add_plugin(acacia_audio::AudioPlugin);
+        app.add_plugin(acacia_audio::AudioPlugin::without_output());
     }
     // `VfxPlugin` needs only the `AssetServer` (for effect resolution, set up
     // by `AssetLoaderPlugin`) and registers the `ParticleSystem3D` component
@@ -22,5 +22,15 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
     #[cfg(all(feature = "acacia-video", not(feature = "server")))]
     if config.has_package("acacia-video") {
         app.add_plugin(acacia_video::VideoPlugin);
+    }
+}
+
+pub(crate) fn start_audio_output(app: &mut App, config: &RuntimeConfig) {
+    let _ = (&mut *app, config);
+    #[cfg(all(feature = "acacia-audio", not(feature = "server")))]
+    if config.has_package("acacia-audio") {
+        // Output configuration is immutable once the device opens. Register
+        // providers first, then open with the loaded project settings.
+        app.add_plugin(acacia_audio::AudioPlugin);
     }
 }

@@ -14,7 +14,47 @@ use acacia_project::manifest::{BuildHostKind, BuildReleaseSection, PanicStrategy
 
 use crate::platform::{BuildProfile, ResolvedBuildTarget, TargetPlatform};
 
-use super::{workspace_root, CliError};
+use super::{workspace_root, BuildContext, CliError};
+
+pub(super) fn runtime_build_config(ctx: &BuildContext) -> BuildReleaseSection {
+    let mut config = if ctx.profile == BuildProfile::Release {
+        ctx.manifest.build.release.clone()
+    } else {
+        BuildReleaseSection::default()
+    };
+    if ctx.uses_audio_worklet() {
+        config.build_std = true;
+        config.toolchain = Some(
+            ctx.manifest
+                .build
+                .release
+                .toolchain
+                .clone()
+                .unwrap_or_else(|| "nightly".to_string()),
+        );
+    }
+    config
+}
+
+pub(super) fn apply_runtime_build_config(ctx: &BuildContext, command: &mut Command) {
+    let config = runtime_build_config(ctx);
+    if ctx.profile == BuildProfile::Release {
+        for (key, value) in release_profile_cargo_env(&config, ctx.host_kind()) {
+            command.env(key, value);
+        }
+    }
+    if ctx.profile == BuildProfile::Release || ctx.uses_audio_worklet() {
+        for (key, value) in release_build_std_env(&config, ctx.host_kind()) {
+            command.env(key, value);
+        }
+        apply_release_rustflags(
+            &config,
+            &ctx.resolved_target,
+            ctx.uses_audio_worklet(),
+            command,
+        );
+    }
+}
 
 /// Cargo profile environment overrides for a release build, derived from the
 /// project's `[build.release]` knobs. Applied to every release cargo
@@ -293,7 +333,7 @@ fn web_worklet_build_config_error(probe_error: Option<&std::io::Error>) -> CliEr
         .map(|error| format!(" The `rustc -Z help` probe failed to run: {error}."))
         .unwrap_or_default();
     CliError::Other(format!(
-        "`audio_web_worklet = true` requires both `build_std = true` and `toolchain = \"nightly\"` in `[build.release]`; configure both settings for the Web AudioWorklet build.{probe_detail}"
+        "`audio_web_worklet = true` requires a nightly Rust toolchain with rust-src. Web audio selects `build_std = true` automatically and defaults to `toolchain = \"nightly\"`; a `[build.release]` toolchain override must also support unstable flags. Install the toolchain and its sources with `rustup toolchain install nightly --component rust-src`.{probe_detail}"
     ))
 }
 

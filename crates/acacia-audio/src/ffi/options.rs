@@ -12,6 +12,7 @@ const PLAY_OPT_ATTENUATION: u32 = 1 << 8;
 const PLAY_OPT_CONE: u32 = 1 << 9;
 const PLAY_OPT_OCCLUSION: u32 = 1 << 10;
 const PLAY_OPT_START_SAMPLE: u32 = 1 << 11;
+const PLAY_OPT_SPATIALIZER: u32 = 1 << 12;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -38,6 +39,8 @@ pub struct FfiAudioPlayOptions {
     pub occlusion: f32,
     pub obstruction: f32,
     pub start_sample: u64,
+    pub spatializer_name: *const u8,
+    pub spatializer_length: u32,
 }
 
 pub(crate) unsafe fn resolve_play_options(
@@ -135,6 +138,22 @@ pub(crate) unsafe fn resolve_play_options(
     if ffi.flags & PLAY_OPT_START_SAMPLE != 0 {
         resolved.start_at = Some(ffi.start_sample);
     }
+    if ffi.flags & PLAY_OPT_SPATIALIZER != 0 {
+        let invalid = || crate::AudioError::InvalidParameter {
+            name: "spatializer",
+            reason: "must be a non-empty UTF-8 name of at most 256 bytes",
+        };
+        if ffi.spatializer_name.is_null() || !(1..=256).contains(&ffi.spatializer_length) {
+            return Err(invalid());
+        }
+        let bytes =
+            std::slice::from_raw_parts(ffi.spatializer_name, ffi.spatializer_length as usize);
+        let name = std::str::from_utf8(bytes).map_err(|_| invalid())?;
+        if name.trim().is_empty() {
+            return Err(invalid());
+        }
+        resolved.spatializer = Some(name.to_owned());
+    }
     Ok(resolved)
 }
 
@@ -189,5 +208,30 @@ mod tests {
         options.fade_in_shape = 0;
         options.fade_in_seconds = f32::NAN;
         assert!(unsafe { resolve_play_options(&options, None, false) }.is_err());
+    }
+}
+
+#[cfg(test)]
+mod spatializer_tests {
+    use super::*;
+
+    #[test]
+    fn spatializer_name_is_copied_before_the_callers_buffer_expires() {
+        let mut bytes = b"user-renderer".to_vec();
+        let mut ffi = FfiAudioPlayOptions {
+            flags: PLAY_OPT_SPATIALIZER,
+            spatializer_name: bytes.as_ptr(),
+            spatializer_length: bytes.len() as u32,
+            ..Default::default()
+        };
+        let options = unsafe { resolve_play_options(&ffi, None, false) }.unwrap();
+        bytes.fill(0xff);
+        assert_eq!(options.spatializer.as_deref(), Some("user-renderer"));
+        assert!(unsafe { resolve_play_options(&ffi, None, false) }.is_err());
+        ffi.spatializer_length = 257;
+        assert!(unsafe { resolve_play_options(&ffi, None, false) }.is_err());
+        ffi.spatializer_length = 4;
+        ffi.spatializer_name = std::ptr::null();
+        assert!(unsafe { resolve_play_options(&ffi, None, false) }.is_err());
     }
 }

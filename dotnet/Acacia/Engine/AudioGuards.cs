@@ -100,6 +100,9 @@ internal static class AudioGuards
 
     internal static void RequirePlayOptions(in AudioPlayOptions options, string name)
     {
+        if (options.Spatializer is { } spatializer &&
+            (string.IsNullOrWhiteSpace(spatializer.Name) || System.Text.Encoding.UTF8.GetByteCount(spatializer.Name) > 256))
+            throw new ArgumentException("Spatializer must name a registered renderer using at most 256 UTF-8 bytes.", name);
         if (options.StartAtDspSample.HasValue && options.Quantize.HasValue)
             throw new ArgumentException("Choose either a DSP start sample or quantization.", name);
         if (options.Quantize is { } quantization)

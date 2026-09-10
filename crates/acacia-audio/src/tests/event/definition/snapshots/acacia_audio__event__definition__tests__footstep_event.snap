@@ -3,6 +3,7 @@ source: crates/acacia-audio/src/tests/event/definition/mod.rs
 expression: round_tripped
 ---
 AudioEventDefinition {
+    spatializer: None,
     name: "Footstep",
     bus: "SFX/Footsteps",
     priority: 128,

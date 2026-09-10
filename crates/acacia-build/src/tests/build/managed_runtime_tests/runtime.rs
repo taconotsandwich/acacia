@@ -406,32 +406,6 @@ fn audio_hrtf_is_an_explicit_opt_in_for_all_profiles() {
 }
 
 #[test]
-fn audio_web_worklet_knob_adds_the_feature_for_web_only() {
-    let enabled = BuildFeaturesSection {
-        audio_web_worklet: true,
-        ..BuildFeaturesSection::default()
-    };
-    assert_eq!(
-        audio_web_worklet_cargo_feature(&enabled, TargetPlatform::Web),
-        Some("audio-web-worklet")
-    );
-
-    let disabled = BuildFeaturesSection::default();
-    assert_eq!(
-        audio_web_worklet_cargo_feature(&disabled, TargetPlatform::Web),
-        None
-    );
-
-    for target in [
-        TargetPlatform::Linux,
-        TargetPlatform::Windows,
-        TargetPlatform::MacOS,
-    ] {
-        assert_eq!(audio_web_worklet_cargo_feature(&enabled, target), None);
-    }
-}
-
-#[test]
 fn the_two_audio_decoder_knobs_are_independent() {
     // A synthesis-only game may still want WAV for a one-shot, or Vorbis for
     // music and nothing else. Neither knob may drag the other.

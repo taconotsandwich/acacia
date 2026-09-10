@@ -71,6 +71,9 @@ pub fn streaming_voice_with_latency(
         ended_generation: AtomicU64::new(0),
         consumer_ended_generation: AtomicU64::new(0),
         consumed_frames: AtomicU64::new(0),
+        playback: playback::PlaybackCursor::default(),
+        deferred_playback: AtomicBool::new(false),
+        pending_playback: AtomicUsize::new(0),
         underrun_frames: AtomicU64::new(0),
         consumer_claimed: AtomicBool::new(false),
         consumer_active: AtomicBool::new(false),
@@ -84,7 +87,10 @@ pub fn streaming_voice_with_latency(
             generation: INITIAL_GENERATION,
             finished: false,
         },
-        StreamingVoiceConsumer { ring },
+        StreamingVoiceConsumer {
+            ring,
+            delivery: None,
+        },
     ))
 }
 
@@ -101,6 +107,9 @@ struct StreamingVoiceRing {
     ended_generation: AtomicU64,
     consumer_ended_generation: AtomicU64,
     consumed_frames: AtomicU64,
+    playback: playback::PlaybackCursor,
+    deferred_playback: AtomicBool,
+    pending_playback: AtomicUsize,
     underrun_frames: AtomicU64,
     consumer_claimed: AtomicBool,
     consumer_active: AtomicBool,
@@ -131,7 +140,16 @@ impl StreamingVoiceRing {
         if control_before & CONTROL_FLAGS != 0 {
             return None;
         }
-        let consumed_frames = self.consumed_frames.load(Ordering::Acquire);
+        let consumed_frames = if self.deferred_playback.load(Ordering::Acquire) {
+            let cursor = self.playback.read()?;
+            if cursor.generation == control_before & GENERATION_MASK {
+                cursor.consumed_frames
+            } else {
+                0
+            }
+        } else {
+            self.consumed_frames.load(Ordering::Acquire)
+        };
         let control_after = self.control.load(Ordering::Acquire);
         if control_before != control_after || control_after & CONTROL_FLAGS != 0 {
             return None;
@@ -324,6 +342,7 @@ impl fmt::Debug for StreamingVoiceProducer {
 #[derive(Clone)]
 pub struct StreamingVoiceConsumer {
     ring: Arc<StreamingVoiceRing>,
+    delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
 }
 
 impl StreamingVoiceConsumer {
@@ -363,6 +382,7 @@ impl StreamingVoiceConsumer {
     /// Returns whether the claimed source is still active.
     pub fn is_active(&self) -> bool {
         self.ring.consumer_active.load(Ordering::Acquire)
+            || self.ring.pending_playback.load(Ordering::Acquire) != 0
     }
 
     /// Returns the generation whose final queued frame the consumer drained.
@@ -371,6 +391,14 @@ impl StreamingVoiceConsumer {
     /// not publish a generation here.
     pub fn ended_generation(&self) -> Option<u64> {
         let generation = self.ring.consumer_ended_generation.load(Ordering::Acquire);
+        if self.ring.deferred_playback.load(Ordering::Acquire) {
+            let cursor = self.cursor()?;
+            if cursor.generation != generation
+                || cursor.consumed_frames < self.ring.consumed_frames.load(Ordering::Acquire)
+            {
+                return None;
+            }
+        }
         (generation != 0).then_some(generation)
     }
 
@@ -390,12 +418,13 @@ impl StreamingVoiceConsumer {
 
     pub(crate) fn try_claim(self) -> Result<StreamingVoiceSource, Self> {
         let ring = self.ring;
+        let delivery = self.delivery;
         if ring
             .consumer_active
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
         {
-            return Err(Self { ring });
+            return Err(Self { ring, delivery });
         }
         if ring
             .consumer_claimed
@@ -403,7 +432,7 @@ impl StreamingVoiceConsumer {
             .is_err()
         {
             ring.consumer_active.store(false, Ordering::Release);
-            return Err(Self { ring });
+            return Err(Self { ring, delivery });
         }
 
         let control = ring.control.load(Ordering::Acquire);
@@ -419,6 +448,7 @@ impl StreamingVoiceConsumer {
         };
         Ok(StreamingVoiceSource {
             ring,
+            delivery,
             read_position,
             generation,
             owns_activity: true,
@@ -442,6 +472,7 @@ impl fmt::Debug for StreamingVoiceConsumer {
 
 pub struct StreamingVoiceSource {
     ring: Arc<StreamingVoiceRing>,
+    delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
     read_position: usize,
     generation: u64,
     owns_activity: bool,
@@ -456,6 +487,7 @@ impl StreamingVoiceSource {
     }
 }
 
+pub(crate) mod playback;
 mod read;
 
 impl fmt::Debug for StreamingVoiceSource {

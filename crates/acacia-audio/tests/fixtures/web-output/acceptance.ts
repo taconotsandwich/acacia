@@ -44,8 +44,9 @@ function number(value: unknown): number {
 
 function contextState(state: Record<string, unknown>): string {
   assert(Array.isArray(state.contexts));
-  assert.equal(state.contexts.length, 1);
-  const context = record(state.contexts[0]);
+  assert(state.contexts.length > 0);
+  for (const previous of state.contexts.slice(0, -1)) assert.equal(record(previous).state, 'closed');
+  const context = record(state.contexts.at(-1));
   assert(typeof context.state === "string");
   return context.state;
 }
@@ -68,6 +69,7 @@ try {
   assert(number(playing.peak) > 0.01);
   assert(number(playing.devicePeak) > 0.01);
   assert.equal(playing.worklets, host === "audioworklet" ? 1 : 0);
+  assert.equal(playing.renderWorkers, host === "audioworklet" ? 1 : 0);
   const consoleLog = await command(["console"]);
   assert(JSON.stringify(consoleLog).includes(`audio output host ${host}`));
 
@@ -85,29 +87,61 @@ try {
   const after = record(stalled.after);
   const advance = number(after.samples) - number(before.samples);
   assert.equal(contextState(after), "running");
-  if (host === "audioworklet") assert(advance >= number(after.rate) * 0.4);
+  if (host === "audioworklet") {
+    assert(advance >= number(after.rate) * 0.4);
+    assert(number(after.devicePeak) > 0.01, 'worklet output must survive a main-thread stall');
+    assert.equal(after.outputUnderrunFrames, before.outputUnderrunFrames, 'main-thread stall must not starve the worklet');
+  }
   else assert.equal(advance, 0);
 
-  const overruns = number((await evaluate("globalThis.audioAcceptance.read()")).overruns);
+  const beforeDelay = await evaluate("globalThis.audioAcceptance.read()");
   await batch("click #overrun", "wait 250");
-  const overrunDelta = number((await evaluate("globalThis.audioAcceptance.read()")).overruns) - overruns;
-  assert(overrunDelta > 0);
+  const afterDelay = await evaluate("globalThis.audioAcceptance.read()");
+  assert.equal(number(afterDelay.producerDelays) - number(beforeDelay.producerDelays), 1);
+  const missingFrames = number(afterDelay.outputUnderrunFrames) - number(beforeDelay.outputUnderrunFrames);
+  if (host === "audioworklet") assert(missingFrames > 0);
 
   await batch("click #end", "wait 250");
   const ended = await evaluate("globalThis.audioAcceptance.read()");
   assert.equal(ended.alive, false);
+  assert.equal(ended.producerDrops, 1, 'producer must release its DSP objects after shutdown');
+  assert.equal(contextState(ended), "closed");
+  assert.equal(ended.worklets, 0);
+  assert.equal(ended.renderWorkers, 0);
   assert(number(ended.devicePeak) < 0.000001);
-  await batch("click #restart", "wait 350");
+  await batch("click #restart", "click #enable", "wait 350");
   const restarted = await evaluate("globalThis.audioAcceptance.read()");
   assert.equal(restarted.alive, true);
+  assert(Array.isArray(restarted.contexts));
+  assert.equal(restarted.contexts.length, 2);
   assert.equal(contextState(restarted), "running");
   assert.equal(restarted.worklets, playing.worklets);
+  assert.equal(restarted.renderWorkers, playing.renderWorkers);
   assert(number(restarted.devicePeak) > 0.01);
+  await batch("click #measure", "wait --fn document.querySelector('#measurement').textContent.includes('complete')");
+  const measurement = await evaluate("JSON.parse(document.querySelector('#measurement').textContent)");
+  assert.equal(measurement.state, "complete");
+  assert(Array.isArray(measurement.measurements));
+  for (const entry of measurement.measurements) {
+    const phase = record(entry);
+    const start = record(phase.before);
+    const finish = record(phase.after);
+    assert.equal(start.visibility, finish.visibility, `${phase.name}: visibility changed`);
+    if (host !== 'audioworklet') continue;
+    assert.equal(finish.callbackDeadlineMisses, start.callbackDeadlineMisses, `${phase.name}: callback deadline`);
+    assert.equal(finish.outputUnderrunFrames, start.outputUnderrunFrames, `${phase.name}: missing PCM`);
+    assert.equal(record(finish.signal).silentFrames, record(start.signal).silentFrames, `${phase.name}: silent output`);
+    assert.equal(record(finish.signal).discontinuities, record(start.signal).discontinuities, `${phase.name}: discontinuous output`);
+  }
   await batch("click #end", "wait 250");
-  assert(number((await evaluate("globalThis.audioAcceptance.read()")).devicePeak) < 0.000001);
+  const endedAgain = await evaluate("globalThis.audioAcceptance.read()");
+  assert.equal(contextState(endedAgain), "closed");
+  assert.equal(endedAgain.worklets, 0);
+  assert.equal(endedAgain.renderWorkers, 0);
+  assert(number(endedAgain.devicePeak) < 0.000001);
   const errors = record(record(await command(["errors"])).data).errors;
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ host, initial, playing, suspended, ended, restarted, stallSamples: advance, overrunDelta }));
+  console.log(JSON.stringify({ host, initial, playing, suspended, ended, restarted, measurement, stallSamples: advance, missingFrames }));
 } finally {
   await command(["close"]);
 }

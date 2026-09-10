@@ -41,8 +41,9 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
     diagnostics.reject_voice();
     diagnostics.reject_scheduled();
     diagnostics.drop_command();
-    diagnostics.record_callback_overrun();
+    diagnostics.record_callback_deadline_miss();
     let underrun = u64::from(u32::MAX) + 37;
+    diagnostics.record_output_underrun(underrun + 5);
     diagnostics.record_stream_underrun(underrun);
     diagnostics.record_reclaim_overflow();
     let mut out = std::mem::MaybeUninit::<FfiAudioDiagnostics>::uninit();
@@ -54,7 +55,9 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
     assert_eq!(out.voices_rejected, 1);
     assert_eq!(out.scheduled_rejected, 1);
     assert_eq!(out.commands_dropped, 1);
-    assert_eq!(out.callback_overruns, 1);
+    assert_eq!(out.callback_deadline_misses, 1);
+    assert_eq!(out.output_starvations, 1);
+    assert_eq!(out.output_underrun_frames, underrun + 5);
     assert_eq!(out.stream_starvations, 1);
     assert_eq!(out.stream_underrun_frames, underrun);
     assert_eq!(out.reclaim_overflow, 1);
@@ -69,7 +72,7 @@ fn unavailable_status_and_invalid_storage_report_failure_without_writing() {
         unsafe { acacia_audio_get_diagnostics(std::ptr::null_mut()) },
         StatusCode::InvalidArgument
     );
-    let mut storage = [17u64; 7];
+    let mut storage = [17u64; 9];
     assert_eq!(
         std::mem::size_of::<FfiAudioDiagnostics>(),
         std::mem::size_of_val(&storage)
@@ -78,7 +81,7 @@ fn unavailable_status_and_invalid_storage_report_failure_without_writing() {
         unsafe { acacia_audio_get_diagnostics(storage.as_mut_ptr().cast()) },
         StatusCode::InternalError
     );
-    assert_eq!(storage, [17; 7]);
+    assert_eq!(storage, [17; 9]);
     let mut world = World::new();
     set_world_ptr(&mut world);
     assert_eq!(acacia_audio_get_web_autoplay_resumed(), FFI_ERROR_BOOL);

@@ -35,6 +35,7 @@ pub enum Placement {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayOptions {
+    pub spatializer: Option<String>,
     pub bus: BusId,
     pub volume: f32,
     pub pitch: f32,
@@ -56,6 +57,7 @@ impl Default for PlayOptions {
     fn default() -> Self {
         Self {
             bus: BusId(0),
+            spatializer: None,
             volume: 1.0,
             pitch: 1.0,
             pan: 0.0,
@@ -159,6 +161,9 @@ impl AudioState {
             bus: options.bus,
             playback_position: start_frame,
         };
+        let spatializer = self
+            .spatializers
+            .prepare(options.spatializer.as_deref(), output_sample_rate)?;
         let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
             self.diagnostics.reject_voice();
             return Err(AudioError::NoVoiceSlot);
@@ -178,6 +183,7 @@ impl AudioState {
             offset,
         );
         let start = VoiceStart {
+            spatializer,
             monitor: Some(monitor.clone()),
             bus: options.bus,
             priority: options.priority,

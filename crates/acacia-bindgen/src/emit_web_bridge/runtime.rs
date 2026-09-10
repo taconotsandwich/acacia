@@ -71,7 +71,7 @@ class AcaciaWebBridge {
 
   preparePointer(name, param, arg, args, prepared, dotHeap, dotMalloc) {
     if (param.unsupported) {
-      throw new Error(`Acacia web bridge does not support browser call ${name} for pointer-to-pointer parameter`);
+      throw new Error(`Acacia web bridge does not support browser call ${name} for this pointer layout`);
     }
     const dotPtr = Number(arg);
     if (param.cStringArray) {
@@ -98,6 +98,32 @@ class AcaciaWebBridge {
     const rustPtr = this.rustMalloc(byteLength, param.align);
     if (!param.mutable || param.fixedBytes !== undefined || param.lengthParam !== null) {
       this.rustHeap().set(dotHeap.subarray(dotPtr, dotPtr + byteLength), rustPtr);
+    }
+    if (param.byteSlices) {
+      const item = { kind: "many", rustArg: rustPtr, allocations: [{ ptr: rustPtr, size: byteLength, align: param.align }] };
+      try {
+        const view = new DataView(dotHeap.buffer, dotHeap.byteOffset, dotHeap.byteLength);
+        for (let offset = 0; offset < byteLength; offset += param.size) {
+          for (const slice of param.byteSlices) {
+            const pointer = view.getUint32(dotPtr + offset + slice.pointerOffset, true);
+            const length = view.getUint32(dotPtr + offset + slice.lengthOffset, true);
+            let copied = 0;
+            if (length > 0) {
+              if (pointer === 0 || pointer > dotHeap.length || length > dotHeap.length - pointer) {
+                throw new Error(`Invalid borrowed byte slice in ${name}`);
+              }
+              copied = this.rustMalloc(length, 1);
+              item.allocations.push({ ptr: copied, size: length, align: 1 });
+              this.rustHeap().set(dotHeap.subarray(pointer, pointer + length), copied);
+            }
+            writeU32(this.rustMemoryView(), rustPtr + offset + slice.pointerOffset, copied);
+          }
+        }
+        return item;
+      } catch (error) {
+        this.releasePrepared(item);
+        throw error;
+      }
     }
     return {
       kind: "ptr",
@@ -497,7 +523,12 @@ function pointerByteLength(param, args) {
     return param.fixedBytes;
   }
   if (param.lengthParam !== null) {
-    return Number(args[param.lengthParam]) * param.size;
+    const multiplier = param.lengthMultiplier === undefined ? 1 : Number(args[param.lengthMultiplier]);
+    const bytes = Number(args[param.lengthParam]) * multiplier * param.size;
+    if (!Number.isSafeInteger(multiplier) || multiplier < 0 || !Number.isSafeInteger(bytes) || bytes < 0) {
+      throw new Error("Invalid web bridge buffer length");
+    }
+    return bytes;
   }
   return param.size;
 }

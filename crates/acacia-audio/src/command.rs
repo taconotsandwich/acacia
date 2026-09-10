@@ -35,8 +35,9 @@ impl Default for SpatialParams {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug)]
 pub struct VoiceStart {
+    pub spatializer: Option<Box<dyn crate::spatial::hrtf::HrtfSpatializer>>,
     pub monitor: Option<crate::VoiceMonitor>,
     pub bus: BusId,
     pub priority: u8,
@@ -55,6 +56,7 @@ impl Default for VoiceStart {
     fn default() -> Self {
         Self {
             monitor: None,
+            spatializer: None,
             bus: BusId(0),
             priority: 128,
             start_at: None,
@@ -71,6 +73,22 @@ impl Default for VoiceStart {
 }
 
 impl AudioCommand {
+    pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
+        if let Self::PlayStream {
+            stream, release, ..
+        } = self
+        {
+            stream.route_delivery(queue.clone());
+            if let Some(release) = release {
+                release.route_delivery(queue.clone());
+            }
+        }
+        if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self {
+            if let Some(monitor) = &mut start.monitor {
+                monitor.route_delivery(queue);
+            }
+        }
+    }
     pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
         if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self {
             if let Some(monitor) = &start.monitor {

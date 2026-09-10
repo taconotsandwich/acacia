@@ -120,7 +120,13 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                         clip_data: (0..32).map(|i| i as f32 / 32.0).collect::<Vec<_>>().into(),
                         clip_sample_rate: source_rate,
                         clip_channels: 1,
-                        start: options.clone(),
+                        start: VoiceStart {
+                            pitch,
+                            start_frame: start,
+                            looping: true,
+                            loop_region: Some(region.clone()),
+                            ..Default::default()
+                        },
                     })
                     .unwrap();
                 stream.apply_command(command).unwrap();

@@ -221,6 +221,13 @@ impl BuildContext {
         self.role == ImportRole::Server
     }
 
+    pub(super) fn uses_audio_worklet(&self) -> bool {
+        self.target == TargetPlatform::Web
+            && !self.is_server()
+            && self.manifest.build.features.audio_web_worklet
+            && self.engine_packages.contains("acacia-audio")
+    }
+
     pub fn rust_target(&self) -> &str {
         &self.resolved_target.triple
     }

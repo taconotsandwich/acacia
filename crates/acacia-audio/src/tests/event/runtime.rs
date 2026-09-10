@@ -73,6 +73,7 @@ impl Harness {
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
     AudioEventDefinition {
+        spatializer: None,
         name: "test".into(),
         bus: "Master".into(),
         priority: 128,
@@ -449,6 +450,40 @@ fn attached_event_follows_a_transform_without_an_audio_source_component() {
     h.events.update_spatial(&listener, 0.01, |_| None);
     h.tick();
     h.render(1);
+    h.tick();
+    assert_eq!(h.events.state(id), EventState::Stopped);
+}
+
+#[test]
+#[cfg(feature = "dimension-3d")]
+fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip() {
+    use crate::spatial::hrtf::PanningSpatializer;
+    let mut h = Harness::new(32);
+    h.clip("tone", 4);
+    h.audio
+        .register_spatializer("unusable-default", |_| Err(AudioError::InvalidClipMetadata))
+        .unwrap();
+    h.audio
+        .set_default_spatializer(Some("unusable-default"))
+        .unwrap();
+    h.audio
+        .register_spatializer("event-pan", |_| Ok(Box::new(PanningSpatializer::default())))
+        .unwrap();
+    let mut event = definition(Instrument::Single {
+        clip: "tone".into(),
+    });
+    event.spatializer = Some("event-pan".into());
+    let event = AudioEventDefinition::from_value(acacia_binary::to_value(&event).unwrap()).unwrap();
+    let id = h.events.create(Arc::new(event)).unwrap();
+    h.events
+        .set_placement(id, Placement::At3D(glam::Vec3::NEG_X))
+        .unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    let output = h.render(4);
+    assert!(output
+        .chunks_exact(2)
+        .all(|frame| frame[0].abs() < 1e-6 && frame[1] > 0.49));
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
 }

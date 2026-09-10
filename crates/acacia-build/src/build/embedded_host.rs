@@ -21,8 +21,8 @@ use super::{
     cargo_jobs::append_explicit_jobs,
     node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities},
     release_profile::{
-        apply_release_rustflags, cargo_uses_host_default_layout, host_profile_tables_toml,
-        release_build_std_env, release_profile_cargo_env, release_profile_tables_toml,
+        apply_runtime_build_config, cargo_uses_host_default_layout, host_profile_tables_toml,
+        release_profile_tables_toml,
     },
     runtime::{
         build_features_cargo_features, content_compression_cargo_feature,
@@ -107,6 +107,9 @@ pub(super) fn compile_embedded_host_runtime(
         &ctx.manifest.build.features,
         ctx.profile,
     ));
+    if ctx.uses_audio_worklet() {
+        features.push("audio-web-worklet".to_string());
+    }
     if let Some(feature) = node_reference_cargo_feature(
         ctx.manifest.build.features.node_references,
         node_capabilities,
@@ -189,20 +192,8 @@ pub(super) fn compile_embedded_host_runtime(
     // executable, so it must honor the same build-std knobs as the ordinary
     // runtime. Recompiling std requires an explicit target, which selects the
     // triple-qualified artifact layout above.
+    apply_runtime_build_config(ctx, &mut command);
     if ctx.profile == BuildProfile::Release {
-        for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release, ctx.host_kind())
-        {
-            command.env(key, value);
-        }
-        for (key, value) in release_build_std_env(&ctx.manifest.build.release, ctx.host_kind()) {
-            command.env(key, value);
-        }
-        apply_release_rustflags(
-            &ctx.manifest.build.release,
-            &ctx.resolved_target,
-            ctx.manifest.build.features.audio_web_worklet,
-            &mut command,
-        );
         super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
     }
 

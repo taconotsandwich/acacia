@@ -71,6 +71,18 @@ pub enum LoadError {
     },
     #[error("undefined type reference: {0}")]
     UndefinedType(String),
+    #[error("invalid web length multiplier {multiplier} for {function}.{parameter}")]
+    InvalidWebLengthMultiplier {
+        function: String,
+        parameter: String,
+        multiplier: String,
+    },
+    #[error("invalid web byte slice {pointer}/{length} in {ty}")]
+    InvalidWebByteSlice {
+        ty: String,
+        pointer: String,
+        length: String,
+    },
 }
 
 /// The merged result of every API descriptor, from every registered source.
@@ -179,11 +191,46 @@ impl ApiModel {
                 if !known_types.contains(ty) {
                     return Err(LoadError::UndefinedType(param.ty.clone()));
                 }
+                if let Some(multiplier) = &param.web_length_multiplier {
+                    let valid = (param.ty.starts_with("*const ") || param.ty.starts_with("*mut "))
+                        && !param.web_single_value
+                        && func.params.iter().any(|candidate| {
+                            candidate.name == *multiplier
+                                && matches!(
+                                    candidate.ty.as_str(),
+                                    "i32" | "u32" | "usize" | "u16" | "u8"
+                                )
+                        });
+                    if !valid {
+                        return Err(LoadError::InvalidWebLengthMultiplier {
+                            function: func.name.clone(),
+                            parameter: param.name.clone(),
+                            multiplier: multiplier.clone(),
+                        });
+                    }
+                }
             }
         }
 
         // Validate type references in struct fields.
         for ty in &self.types {
+            for slice in &ty.web_byte_slices {
+                if ty.kind != TypeKind::Struct
+                    || !ty
+                        .fields
+                        .iter()
+                        .any(|field| field.name == slice.pointer && field.ty == "*const u8")
+                    || !ty.fields.iter().any(|field| {
+                        field.name == slice.length && matches!(field.ty.as_str(), "u32" | "usize")
+                    })
+                {
+                    return Err(LoadError::InvalidWebByteSlice {
+                        ty: ty.name.clone(),
+                        pointer: slice.pointer.clone(),
+                        length: slice.length.clone(),
+                    });
+                }
+            }
             for field in &ty.fields {
                 let fty = strip_pointer(&field.ty);
                 if !known_types.contains(fty) {

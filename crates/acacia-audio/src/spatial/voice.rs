@@ -35,7 +35,13 @@ impl SpatialVoiceState {
             self.voice = Some(voice);
         }
     }
-    pub fn configure(&mut self, spatial: &SpatialParams, listener: &ListenerState, rate: u32) {
+    pub fn configure(
+        &mut self,
+        spatial: &SpatialParams,
+        listener: &ListenerState,
+        rate: u32,
+        renderer: Option<&mut Box<dyn HrtfSpatializer>>,
+    ) {
         let direction = (spatial.position - listener.position).normalize_or_zero();
         let forward = listener.forward.try_normalize().unwrap_or(Vec3::Z);
         let right = forward
@@ -45,7 +51,9 @@ impl SpatialVoiceState {
         let up = right.cross(forward).normalize_or_zero();
         let azimuth = direction.dot(right).atan2(direction.dot(forward));
         let elevation = direction.dot(up).clamp(-1.0, 1.0).asin();
-        self.renderer.set_direction(azimuth, elevation);
+        renderer
+            .unwrap_or(&mut self.renderer)
+            .set_direction(azimuth, elevation);
         self.filter.configure(spatial.occlusion, rate);
     }
 }

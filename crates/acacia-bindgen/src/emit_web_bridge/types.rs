@@ -58,16 +58,55 @@ fn fixed_type_size(model: &ApiModel, ty: &str) -> Option<usize> {
     match field_size(ty, &model.types) {
         FieldSize::Fixed(size) if size > 0 => Some(size),
         FieldSize::Fixed(_) if ty == "void" => Some(0),
-        FieldSize::PlatformDependent => Some(4),
+        FieldSize::PlatformDependent if is_pointer(ty) || ty == "usize" => Some(4),
+        FieldSize::PlatformDependent => {
+            let fields = web_field_offsets(model, ty)?;
+            let (last, offset) = fields.last()?;
+            let end = offset.checked_add(fixed_type_size(model, &last.ty)?)?;
+            Some(end.next_multiple_of(fixed_type_align(model, ty)))
+        }
         _ => None,
     }
 }
 
 fn fixed_type_align(model: &ApiModel, ty: &str) -> usize {
-    if ty == "usize" {
+    if ty == "usize" || is_pointer(ty) {
         return 4;
     }
+    if let Some((inner, _)) = parse_fixed_array(ty) {
+        return fixed_type_align(model, inner);
+    }
+    if let Some(def) = model
+        .types
+        .iter()
+        .find(|def| def.name == ty && def.kind == TypeKind::Struct)
+    {
+        return def
+            .fields
+            .iter()
+            .map(|field| fixed_type_align(model, &field.ty))
+            .max()
+            .unwrap_or(1);
+    }
     field_alignment(ty, &model.types).max(1)
+}
+
+fn web_field_offsets<'a>(
+    model: &'a ApiModel,
+    ty: &str,
+) -> Option<Vec<(&'a crate::schema::FieldDesc, usize)>> {
+    let def = model
+        .types
+        .iter()
+        .find(|def| def.name == ty && def.kind == TypeKind::Struct)?;
+    let mut offset = 0usize;
+    let mut fields = Vec::with_capacity(def.fields.len());
+    for field in &def.fields {
+        offset = offset.next_multiple_of(fixed_type_align(model, &field.ty));
+        fields.push((field, offset));
+        offset = offset.checked_add(fixed_type_size(model, &field.ty)?)?;
+    }
+    Some(fields)
 }
 
 fn c_type(model: &ApiModel, ty: &str) -> String {
