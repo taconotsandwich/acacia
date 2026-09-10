@@ -20,28 +20,12 @@ use super::{
     ui_bridge, world_node, OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR,
 };
 
-impl PlayModeBackend for RuntimePlayBackend {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
-        self.ensure_drivable()?;
-        let width = width.max(1);
-        let height = height.max(1);
-        let changed = self.viewport_width != width || self.viewport_height != height;
-        self.viewport_width = width;
-        self.viewport_height = height;
-        self.viewport_resized_pending |= changed;
-        if let Some(session) = self.session.as_mut() {
-            #[cfg(feature = "editor-package-acacia-rendering")]
-            viewport::apply_to_world(&mut session.app.world, width, height, changed);
-            #[cfg(not(feature = "editor-package-acacia-rendering"))]
-            let _ = session;
-        }
-        Ok(())
-    }
-
-    fn enter(
+impl RuntimePlayBackend {
+    pub(super) fn enter_with(
         &mut self,
         node_file: &NodeFile,
         project_root: &Path,
+        install: impl FnOnce(&mut acacia_app::App) -> Result<(), PlayError>,
     ) -> Result<PlayStepResult, PlayError> {
         self.ensure_drivable()?;
         if self.session.is_some() {
@@ -204,6 +188,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                     ))
                 },
             )?;
+            install(&mut app)?;
 
             #[cfg(feature = "editor-package-acacia-rendering")]
             {
@@ -285,6 +270,33 @@ impl PlayModeBackend for RuntimePlayBackend {
             logs.extend(logs::drain_session_logs(session));
         }
         Ok(PlayStepResult { frame: 0, logs })
+    }
+}
+
+impl PlayModeBackend for RuntimePlayBackend {
+    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
+        self.ensure_drivable()?;
+        let width = width.max(1);
+        let height = height.max(1);
+        let changed = self.viewport_width != width || self.viewport_height != height;
+        self.viewport_width = width;
+        self.viewport_height = height;
+        self.viewport_resized_pending |= changed;
+        if let Some(session) = self.session.as_mut() {
+            #[cfg(feature = "editor-package-acacia-rendering")]
+            viewport::apply_to_world(&mut session.app.world, width, height, changed);
+            #[cfg(not(feature = "editor-package-acacia-rendering"))]
+            let _ = session;
+        }
+        Ok(())
+    }
+
+    fn enter(
+        &mut self,
+        node_file: &NodeFile,
+        project_root: &Path,
+    ) -> Result<PlayStepResult, PlayError> {
+        self.enter_with(node_file, project_root, |_| Ok(()))
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {

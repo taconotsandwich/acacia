@@ -24,6 +24,7 @@ mod backend_contract;
 mod backend_equivalence;
 mod cleanup;
 mod configuration;
+mod enter_hooks;
 mod enter_hydration;
 mod logs;
 mod native_plugins;
