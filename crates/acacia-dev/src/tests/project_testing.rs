@@ -48,6 +48,32 @@ fn project_testing_fast_steps_select_unit_evidence_without_authored_builds() {
 }
 
 #[test]
+fn project_testing_cli_process_checks_require_the_real_binary_suite() {
+    let step = fast_steps()
+        .into_iter()
+        .find(|step| step.id.as_str() == "fast.test-framework-cli-process")
+        .unwrap();
+    let EvidencePolicy::LibtestTarget(target) = &step.evidence_policy else {
+        panic!("CLI process execution must produce parsed test evidence");
+    };
+    assert_eq!(
+        target.required_suites,
+        vec![LibtestSuite::new(
+            "acacia-cli",
+            CargoTestTarget::IntegrationTest("project_test_process"),
+        )
+        .unix_only()]
+    );
+    assert_eq!(target.selection, LibtestSelection::new(None, false, false));
+    assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
+    assert!(step
+        .args
+        .windows(2)
+        .any(|pair| pair == ["--features", "test"]));
+    assert!(step.configuration_error().is_none());
+}
+
+#[test]
 fn project_testing_managed_evidence_rejects_unmodeled_build_properties() {
     let step = fast_steps()
         .into_iter()

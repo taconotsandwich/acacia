@@ -83,6 +83,29 @@ fn project_test_fast_steps() -> Vec<Step> {
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(1_200)),
+        libtest_step(
+            "fast.test-framework-cli-process",
+            "project test CLI process cancellation and typed failure responses",
+            vec![
+                "test",
+                "--locked",
+                "-p",
+                "acacia-cli",
+                "--no-default-features",
+                "--features",
+                "test",
+                "--test",
+                "project_test_process",
+            ],
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-cli",
+                CargoTestTarget::IntegrationTest("project_test_process"),
+            )
+            .unix_only()],
+        )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(1_200)),
         project_runtime_test_step(
             "fast.test-framework-sessions",
             "project test App session lifecycle and input delivery",
