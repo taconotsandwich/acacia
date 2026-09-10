@@ -10,6 +10,7 @@ use acacia_test::{
 use super::{ControlledClock, RuntimePlayBackend};
 
 mod adapter;
+mod editor;
 mod fixture;
 mod managed;
 mod rendering;
@@ -20,6 +21,7 @@ pub(super) use acacia_test_host::evidence::{capture_logs, prepare_frame};
 
 pub(super) struct TestSession {
     case: acacia_test_host::TestSession,
+    _editor_host: Option<editor::EditorTestHost>,
 }
 
 impl RuntimePlayBackend {
@@ -111,11 +113,23 @@ impl RuntimePlayBackend {
         user_root: PathBuf,
         update_baselines: bool,
     ) -> Result<TestSessionResponse, TestFailure> {
-        let mut world = fixture::load(root, &options.fixture).map_err(setup)?;
+        let editor_host = if options.host == TestHost::Editor {
+            Some(editor::EditorTestHost::open(root, &options.fixture)?)
+        } else {
+            None
+        };
+        let mut world = if editor_host.is_some() {
+            fixture::empty()
+        } else {
+            fixture::load(root, &options.fixture).map_err(setup)?
+        };
         let aliases = fixture::aliases(&world);
         let native_descriptor = native::discover()?.into_iter().find(|test| test.id == id);
         if native_descriptor.is_some() {
             native::begin(id, aliases.clone(), options.clone())?;
+            if let Some(host) = &editor_host {
+                native::install_editor_host(host.native_callback())?;
+            }
             fixture::append_driver(&mut world).map_err(setup)?;
         }
         self.user_paths = Some(AcaciaPaths::from_root(&user_root));
@@ -166,17 +180,21 @@ impl RuntimePlayBackend {
                 .ok_or_else(|| setup(format!("unknown project test: {id}")))?,
         };
         descriptor.options = options;
+        let callback = editor_host
+            .as_ref()
+            .map(editor::EditorTestHost::managed_callback);
         let managed = descriptor.language == TestLanguage::Csharp;
         let mut session = TestSession {
             case: acacia_test_host::TestSession::new(descriptor, evidence, aliases),
+            _editor_host: editor_host,
         };
         let start = if managed {
-            pollster::block_on(session.case.start_managed(self, None))
+            pollster::block_on(session.case.start_managed(self, callback))
         } else {
             Ok(())
         };
         // A rejected initial command can leave managed hooks awaiting a frame.
-        // Keep the case alive for the shared cleanup path.
+        // Keep the case and authoring scope alive for the shared cleanup path.
         self.test_session = Some(session);
         start?;
         let state = self.test_session.as_mut().unwrap().case.progress();
@@ -206,11 +224,17 @@ fn setup(error: impl std::fmt::Display) -> TestFailure {
 fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
     let setup = |message: String| TestFailure::new(FailureKind::Setup, message);
     options.validate().map_err(setup)?;
-    if options.host != TestHost::App || options.presentation == TestPresentation::Windowed {
+    if !matches!(options.host, TestHost::App | TestHost::Editor)
+        || options.presentation == TestPresentation::Windowed
+        || (options.host == TestHost::Editor && options.presentation == TestPresentation::Offscreen)
+    {
         return Err(TestFailure::new(
             FailureKind::Capability,
-            "this worker supports App Headless or Offscreen presentation",
+            "this worker supports App Headless/Offscreen or Editor Headless presentation",
         ));
+    }
+    if options.host == TestHost::Editor {
+        editor::validate_fixture(root, &options.fixture)?;
     }
     let manifest = acacia_project::manifest::ProjectManifest::load(root)
         .map_err(|error| setup(error.to_string()))?;

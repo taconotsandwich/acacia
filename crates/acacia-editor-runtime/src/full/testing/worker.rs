@@ -2,7 +2,7 @@ use acacia_test::{
     FailureKind, ProjectTestWorker, TestFailure, TestSessionRequest, TestSessionResponse,
 };
 
-use super::RuntimePlayBackend;
+use super::{RuntimePlayBackend, TestSession};
 
 impl ProjectTestWorker for RuntimePlayBackend {
     fn test_session(
@@ -14,10 +14,15 @@ impl ProjectTestWorker for RuntimePlayBackend {
     }
 
     fn shutdown_test_worker(&mut self) -> Result<(), TestFailure> {
-        let case = self.test_session.take().map(|session| session.case);
+        let (case, editor_host) = match self.test_session.take() {
+            Some(TestSession { case, _editor_host }) => (Some(case), _editor_host),
+            None => (None, None),
+        };
         let result = pollster::block_on(acacia_test_host::shutdown(self, case));
         self.test_offscreen = false;
         self.test_host = None;
+        // Managed async cleanup continues using this authoring session.
+        drop(editor_host);
         result
     }
 }
