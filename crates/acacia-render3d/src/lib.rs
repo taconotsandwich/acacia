@@ -86,4 +86,4 @@ pub use static_instances::{
     StaticInstanceDraw, StaticInstanceOwner, upload_static_instance_batches_system,
 };
 pub use systems::frustum_cull_system;
-pub use visibility::{VisibilityBitset3D, bounding_sphere};
+pub use visibility::{VisibilityBitset3D, bounding_sphere, render_bounding_sphere};

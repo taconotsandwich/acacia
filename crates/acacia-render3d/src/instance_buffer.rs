@@ -6,7 +6,7 @@ use glam::Mat4;
 
 use crate::components::{MeshFilter3D, MeshRenderer3D};
 use crate::lod::{LodCrossfade, LodIndex};
-use crate::visibility::{VisibilityBitset3D, bounding_sphere};
+use crate::visibility::VisibilityBitset3D;
 
 const DEFAULT_CAPACITY: u32 = 4096;
 
@@ -213,6 +213,7 @@ pub fn extract_instance_buffer_system(
             Option<&MeshRenderer3D>,
             Option<&LodIndex>,
             Option<&LodCrossfade>,
+            Option<&crate::SkinnedMeshRenderer3D>,
         ),
         Active,
     >,
@@ -221,7 +222,7 @@ pub fn extract_instance_buffer_system(
 ) {
     buffer.clear();
 
-    for (entity, transform, mesh_filter, renderer, lod, crossfade) in renderables.iter() {
+    for (entity, transform, mesh_filter, renderer, lod, crossfade, skinned) in renderables.iter() {
         if !visibility.test(entity.index()) {
             continue;
         }
@@ -230,7 +231,7 @@ pub fn extract_instance_buffer_system(
             continue;
         };
 
-        let (center, radius) = bounding_sphere(&mesh.bounds, transform);
+        let (center, radius) = crate::render_bounding_sphere(&mesh.bounds, transform, skinned);
         let model_matrix = Mat4::from_scale_rotation_translation(
             transform.scale,
             transform.rotation,

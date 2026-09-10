@@ -330,7 +330,8 @@ pub fn collect_draw_lists(
             let Some(mesh) = mesh_filter.mesh.get() else {
                 continue;
             };
-            let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, transform);
+            let (bounds_center, bounds_radius) =
+                render_bounding_sphere(&mesh.bounds, transform, Some(skinned_renderer));
             let Some(gpu_mesh) = mesh_gpu_store
                 .get_or_upload(&mesh_filter.mesh, &gpu, &mut buffers)
                 .cloned()

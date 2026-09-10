@@ -82,6 +82,23 @@ pub fn bounding_sphere(bounds: &BoundingBox, transform: &GlobalTransform3D) -> (
     (center, radius)
 }
 
+/// Shared bounds for CPU visibility, camera draws, LOD selection and instance
+/// extraction. Non-finite deformation is explicitly uncullable, never replaced
+/// by the undeformed bounds of a different pose.
+pub fn render_bounding_sphere(
+    bounds: &BoundingBox,
+    transform: &GlobalTransform3D,
+    skinned: Option<&crate::SkinnedMeshRenderer3D>,
+) -> (Vec3, f32) {
+    match skinned {
+        None => bounding_sphere(bounds, transform),
+        Some(skinned) => skinned
+            .local_bounds(bounds)
+            .map(|bounds| bounding_sphere(&bounds, transform))
+            .unwrap_or((transform.position, f32::INFINITY)),
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/visibility/mod.rs"]
 mod tests;

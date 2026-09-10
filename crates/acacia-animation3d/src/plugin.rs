@@ -70,6 +70,8 @@ impl Plugin for AnimationPlugin3D {
             ("AnimationTransformTargets", "AnimationTransformPropagate"),
             ("AnimationSkinningToRender", "AnimationMorphTargetsToRender"),
             ("AnimationMorphTargetsToRender", "CollectDrawLists"),
+            ("AnimationMorphTargetsToRender", "FrustumCull"),
+            ("AnimationMorphTargetsToRender", "PrepareCameraUniforms"),
             ("AnimationSkinningToRender", "FrustumCull"),
             ("AnimationSkinningToRender", "PrepareCameraUniforms"),
             ("AnimationTransformPropagate", "SocketAttachmentSources"),

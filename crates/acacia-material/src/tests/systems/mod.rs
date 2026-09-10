@@ -9,6 +9,8 @@ use acacia_render3d::visibility::VisibilityBitset3D;
 use fixtures::loaded_mesh_handle;
 use glam::{Quat, Vec2, Vec3};
 
+mod skinned_bounds;
+
 fn make_camera() -> Camera3D {
     Camera3D {
         projection: Projection::Perspective {

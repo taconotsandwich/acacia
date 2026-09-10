@@ -7,7 +7,7 @@ use acacia_mesh::Mesh;
 use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::camera3d::{Camera3D, Projection};
 use crate::components::MeshFilter3D;
-use crate::visibility::{VisibilityBitset3D, bounding_sphere};
+use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
 use acacia_core::{AssetId, Entity};
 use acacia_render::frame_target::FrameTarget;
 
@@ -214,7 +214,17 @@ pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter3D, Active>)
 pub fn lod_select_system(
     cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera3D>>,
-    entities: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter3D, Option<&LodIndex>), Active>,
+    entities: Query<
+        '_,
+        (
+            Entity,
+            &GlobalTransform3D,
+            &MeshFilter3D,
+            Option<&LodIndex>,
+            Option<&crate::SkinnedMeshRenderer3D>,
+        ),
+        Active,
+    >,
     visibility: Res<VisibilityBitset3D>,
     config: Res<LodConfig>,
     frame_target: Option<Res<'_, FrameTarget>>,
@@ -240,7 +250,7 @@ pub fn lod_select_system(
     let cam_pos = cam_transform.position;
     let viewport_height = camera_viewport_height(camera, &frame_target);
 
-    for (entity, transform, mesh_filter, current) in entities.iter() {
+    for (entity, transform, mesh_filter, current, skinned) in entities.iter() {
         if !visibility.test(entity.index()) {
             continue;
         }
@@ -255,11 +265,11 @@ pub fn lod_select_system(
         let Some(mesh) = mesh_filter.mesh.get() else {
             continue;
         };
-        let radius = bounding_sphere(&mesh.bounds, transform).1;
+        let (center, radius) = render_bounding_sphere(&mesh.bounds, transform, skinned);
 
         let lod_count = mesh_filter.lod_meshes.len().min(u8::MAX as usize) as u8;
 
-        let distance = (transform.position - cam_pos).length();
+        let distance = (center - cam_pos).length();
         let screen_size = lod_screen_size(radius, distance, fov_y, viewport_height);
 
         let previous = current.map(|c| c.0).unwrap_or(0);

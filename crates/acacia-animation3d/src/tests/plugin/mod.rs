@@ -10,6 +10,8 @@ use crate::graph::parameter::ParameterLayout;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::BoneTransform;
 
+mod deformation_bounds;
+
 fn make_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);

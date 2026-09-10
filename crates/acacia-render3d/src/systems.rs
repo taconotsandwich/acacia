@@ -8,7 +8,7 @@ use acacia_loader::{AssetServer, HandleState};
 use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::camera3d::Camera3D;
 use crate::components::MeshFilter3D;
-use crate::visibility::{VisibilityBitset3D, bounding_sphere};
+use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
 
 /// Resolves authored mesh asset IDs to the live `AssetServer` handles.
 ///
@@ -63,6 +63,7 @@ pub fn frustum_cull_system(
             &GlobalTransform3D,
             &MeshFilter3D,
             Option<&RenderLayers>,
+            Option<&crate::SkinnedMeshRenderer3D>,
         ),
         Active,
     >,
@@ -79,7 +80,7 @@ pub fn frustum_cull_system(
 
     let frustum = camera.frustum(cam_transform);
 
-    for (entity, transform, mesh_filter, layers) in renderables.iter() {
+    for (entity, transform, mesh_filter, layers, skinned) in renderables.iter() {
         let entity_layers = layers.copied().unwrap_or_default();
         if !entity_layers.intersects(camera.culling_mask) {
             continue;
@@ -87,7 +88,7 @@ pub fn frustum_cull_system(
         let Some(mesh) = mesh_filter.mesh.get() else {
             continue;
         };
-        let (center, radius) = bounding_sphere(&mesh.bounds, transform);
+        let (center, radius) = render_bounding_sphere(&mesh.bounds, transform, skinned);
         visibility.set(entity.index(), frustum.contains_sphere(center, radius));
     }
 }
