@@ -33,6 +33,34 @@ fn listing_tests_reports_the_build_deadline_and_reaps_the_compiler() {
 }
 
 #[test]
+fn closing_editor_build_control_reaps_the_owned_compiler_group() {
+    let mut fixture = Fixture::start("build", "30");
+    fixture.wait_for_compiler();
+    drop(fixture.child.stdin.take());
+    fixture.assert_build_canceled();
+}
+
+#[test]
+fn losing_editor_build_lifetime_owner_reaps_the_owned_compiler_group() {
+    let (reader, writer) = std::io::pipe().unwrap();
+    // Only this process retains the pipe writer, just as the Editor does.
+    let mut owner = LifetimeOwner(
+        Command::new("/bin/sleep")
+            .arg("120")
+            .stdin(Stdio::null())
+            .stdout(Stdio::from(writer))
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let mut fixture = Fixture::start_with_stdin("build", "30", Stdio::from(reader));
+    fixture.wait_for_compiler();
+    owner.0.kill().unwrap();
+    owner.0.wait().unwrap();
+    fixture.assert_build_canceled();
+}
+
+#[test]
 fn editor_build_command_preserves_typed_capability_failures() {
     let directory = tempfile::tempdir().unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_acacia"))
@@ -59,6 +87,18 @@ struct Fixture {
 
 impl Fixture {
     fn start(action: &str, timeout: &str) -> Self {
+        Self::start_with_stdin(
+            action,
+            timeout,
+            if action == "build" {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            },
+        )
+    }
+
+    fn start_with_stdin(action: &str, timeout: &str, stdin: Stdio) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let project = directory.path().join("project");
         let scripts = project.join("scripts");
@@ -92,13 +132,19 @@ game = { path = "scripts", importers = false }
         let compiler_marker = directory.path().join("compiler-pids.json");
         let stdout = directory.path().join("stdout");
         let stderr = directory.path().join("stderr");
-        let child = Command::new(env!("CARGO_BIN_EXE_acacia"))
-            .args(["test", action, "--project"])
-            .arg(&project)
-            .args(["--format", "json", "--build-timeout-secs", timeout])
+        let mut command = Command::new(env!("CARGO_BIN_EXE_acacia"));
+        command.args(["test", action, "--project"]).arg(&project);
+        if action == "build" {
+            command
+                .args(["--cancel-on-stdin-close", "--build-timeout-ms"])
+                .arg((timeout.parse::<u64>().unwrap() * 1000).to_string());
+        } else {
+            command.args(["--format", "json", "--build-timeout-secs", timeout]);
+        }
+        let child = command
             .env("CARGO", compiler)
             .env("ACACIA_CLI_COMPILER_MARKER", &compiler_marker)
-            .stdin(Stdio::null())
+            .stdin(stdin)
             .stdout(fs::File::create(&stdout).unwrap())
             .stderr(fs::File::create(&stderr).unwrap())
             .spawn()
@@ -152,6 +198,30 @@ game = { path = "scripts", importers = false }
         let document: serde_json::Value = serde_json::from_slice(&fs::read(&self.stdout).unwrap())
             .unwrap_or_else(|error| panic!("invalid JSON: {error}; {}", self.output()));
         assert_eq!(document["error"]["kind"], expected, "{}", self.output());
+        self.assert_compiler_reaped();
+    }
+
+    fn assert_build_canceled(&mut self) {
+        let status = self.wait();
+        assert!(!status.success(), "{}", self.output());
+        let response: Result<acacia_test_runner::TestImage, acacia_test::TestFailure> =
+            serde_json::from_slice(&fs::read(&self.stdout).unwrap()).unwrap_or_else(|error| {
+                panic!("invalid build acknowledgment: {error}; {}", self.output())
+            });
+        let failure = response.unwrap_err();
+        assert_eq!(
+            failure.kind,
+            acacia_test::FailureKind::Canceled,
+            "{failure:?}"
+        );
+        assert!(
+            failure.message.contains("cleanup-complete=true"),
+            "{failure:?}"
+        );
+        self.assert_compiler_reaped();
+    }
+
+    fn assert_compiler_reaped(&self) {
         let pids = self.compiler_pids().unwrap();
         let deadline = Instant::now() + Duration::from_secs(5);
         while pids.into_iter().any(alive) && Instant::now() < deadline {
@@ -160,6 +230,12 @@ game = { path = "scripts", importers = false }
         assert!(
             pids.into_iter().all(|pid| !alive(pid)),
             "compiler descendants survived: {pids:?}"
+        );
+        let group = unsafe { libc::kill(-pids[0], 0) };
+        assert!(
+            group == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH),
+            "owned compiler process group {} survived",
+            pids[0]
         );
         fs::remove_file(&self.compiler_marker).unwrap();
     }
@@ -170,6 +246,17 @@ game = { path = "scripts", importers = false }
             fs::read_to_string(&self.stdout).unwrap(),
             fs::read_to_string(&self.stderr).unwrap()
         )
+    }
+}
+
+struct LifetimeOwner(Child);
+
+impl Drop for LifetimeOwner {
+    fn drop(&mut self) {
+        if self.0.try_wait().ok().flatten().is_none() {
+            let _ = self.0.kill();
+        }
+        let _ = self.0.wait();
     }
 }
 

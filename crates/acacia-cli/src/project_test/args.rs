@@ -26,6 +26,8 @@ impl TestAction {
 
 #[derive(Debug, Args)]
 pub struct BuildArgs {
+    #[arg(long, hide = true)]
+    pub cancel_on_stdin_close: bool,
     #[arg(long, default_value_t = 1_800_000, value_parser = clap::value_parser!(u64).range(1..))]
     pub build_timeout_ms: u64,
     #[arg(long, default_value = ".")]
