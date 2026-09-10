@@ -113,7 +113,11 @@ impl InterestTracker {
         {
             return Err(InterestError::EntityLimit);
         }
-        self.track_entity(entity, position);
+        if self.grid.contains(entity) {
+            self.update_position(entity, position);
+        } else {
+            self.track_entity(entity, position);
+        }
         self.rules.set_entity_override(entity, rule);
         Ok(())
     }

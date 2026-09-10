@@ -276,6 +276,40 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
             .collect::<Vec<_>>(),
         [entity]
     );
+    // Updating an existing actor must move its grid entry and change visibility
+    // while retaining the explicit subscription created through the Rust host.
+    for (visibility, visible) in [(2, false), (1, true), (0, true)] {
+        assert_eq!(
+            acacia_net_interest_track(ffi_entity(entity), 500.0, 0.0, 0.0, visibility),
+            0
+        );
+        net_interest_update(&mut world);
+        let tracker = world.resource::<InterestTracker>();
+        assert_eq!(tracker.grid().len(), 1);
+        assert_eq!(tracker.client_set(PEER).any(|item| item == entity), visible);
+    }
+    assert_eq!(
+        acacia_net_interest_subscribe(PEER.0, ffi_entity(entity), 0),
+        0
+    );
+    assert_eq!(acacia_net_interest_view(PEER.0, 1, 0.0, 0.0, 0.0, 25.0), 0);
+    net_interest_update(&mut world);
+    assert_eq!(
+        world.resource::<InterestTracker>().client_set(PEER).count(),
+        0
+    );
+    assert_eq!(
+        acacia_net_interest_view(PEER.0, 1, 500.0, 0.0, 0.0, 25.0),
+        0
+    );
+    net_interest_update(&mut world);
+    assert_eq!(
+        world
+            .resource::<InterestTracker>()
+            .client_set(PEER)
+            .collect::<Vec<_>>(),
+        [entity]
+    );
     assert_eq!(
         acacia_net_interest_track(ffi_entity(entity), f32::INFINITY, 0.0, 0.0, 0),
         acacia_scripting_core::StatusCode::InvalidArgument as u32
