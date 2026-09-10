@@ -37,10 +37,14 @@ impl SkeletonLod {
                     count: source.bone_count,
                 });
             }
-            let mut current = bone as i16;
-            while current >= 0 && !retained[current as usize] {
-                retained[current as usize] = true;
-                current = source.parent_indices[current as usize];
+            let mut current = bone as usize;
+            while !retained[current] {
+                retained[current] = true;
+                let parent = source.parent_indices[current];
+                if parent < 0 {
+                    break;
+                }
+                current = parent as usize;
             }
         }
         let bones: Vec<_> = retained

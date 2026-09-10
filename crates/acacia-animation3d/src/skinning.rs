@@ -142,10 +142,14 @@ pub fn compute_model_space_bone(
 ) -> Mat4 {
     // Collect the chain from bone to root.
     let mut chain = Vec::new();
-    let mut current = bone_index as i16;
-    while current >= 0 {
-        chain.push(current as usize);
-        current = skeleton.parent_indices[current as usize];
+    let mut current = bone_index as usize;
+    loop {
+        chain.push(current);
+        let parent = skeleton.parent_indices[current];
+        if parent < 0 {
+            break;
+        }
+        current = parent as usize;
     }
 
     // Multiply root-to-bone (reverse order).

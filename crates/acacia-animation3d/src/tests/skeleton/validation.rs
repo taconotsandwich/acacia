@@ -72,3 +72,35 @@ fn invalid_negative_parent_is_not_a_root() {
             .is_ok()
     );
 }
+
+#[test]
+fn unsigned_leaf_indices_survive_loading_lod_and_socket_traversal() {
+    // Parent references are signed for the -1 root sentinel. A leaf's own u16
+    // index need not fit i16 when its parent is still representable.
+    let count = i16::MAX as usize + 2;
+    let leaf = (count - 1) as u16;
+    let mut skeleton = Skeleton::new(
+        vec!["bone".into(); count],
+        vec![0; count],
+        vec![BoneTransform::IDENTITY; count],
+        vec![Mat4::IDENTITY; count],
+    );
+    skeleton.parent_indices[0] = -1;
+    skeleton.rest_pose[0].translation = Vec3::X * 3.0;
+    skeleton.rest_pose[leaf as usize].translation = Vec3::Y;
+    skeleton.validate().unwrap();
+    let mut server = AssetServer::new();
+    server.register_loader(SkeletonLoader);
+    let handle = crate::test_assets::load(&mut server, AssetId::new(), &skeleton);
+    let loaded = handle.get().unwrap();
+    let lod = SkeletonLod::compile(&loaded, [leaf]).unwrap();
+    assert_eq!(lod.bones(), [0, leaf]);
+    let expected = Mat4::from_translation(Vec3::new(3.0, 1.0, 0.0));
+    assert_eq!(
+        crate::skinning::compute_model_space_bone(&loaded, &loaded.rest_pose, leaf),
+        expected
+    );
+    let mut palette = Vec::new();
+    lod.skinning_matrices_into(&lod.skeleton().rest_pose, &mut Vec::new(), &mut palette);
+    assert_eq!(palette[leaf as usize], expected);
+}
