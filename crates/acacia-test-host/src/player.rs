@@ -124,10 +124,7 @@ impl ProjectTestWorker for PlayerWorker {
     }
 
     fn shutdown_test_worker(&mut self) -> Result<(), TestFailure> {
-        let result = pollster::block_on(crate::runtime_host::shutdown(
-            &mut self.host,
-            self.session.take(),
-        ));
+        let result = pollster::block_on(crate::shutdown(&mut self.host, self.session.take()));
         self.user = None;
         result
     }

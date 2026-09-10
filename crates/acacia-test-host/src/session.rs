@@ -329,3 +329,47 @@ mod tests;
 #[cfg(all(test, feature = "native"))]
 #[path = "tests/session_faults.rs"]
 mod fault_tests;
+
+pub async fn shutdown(
+    host: &mut dyn Host,
+    session: Option<crate::TestSession>,
+) -> Result<(), TestFailure> {
+    use acacia_test::FailureKind;
+    let mut failures = if let Some(session) = session {
+        session
+            .finish(host, true)
+            .await
+            .failures
+            .into_iter()
+            .filter(|failure| failure.kind != FailureKind::Canceled)
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    if let Err(error) = host.shutdown() {
+        failures.push(TestFailure::new(FailureKind::Teardown, error));
+    }
+    #[cfg(feature = "native")]
+    {
+        failures.extend(acacia_test::native::drain_gameplay_faults());
+        if let Err(failure) = acacia_test::native::clear() {
+            failures.push(failure);
+        }
+        acacia_test::native::clear_gameplay_fault_observer();
+    }
+    if failures.is_empty() {
+        return Ok(());
+    }
+    // The shutdown wire has one failure slot. Preserve each original kind and
+    // diagnostic in its message while classifying the failed cleanup as teardown.
+    let message = failures
+        .iter()
+        .map(|failure| format!("{:?}: {}", failure.kind, failure.message))
+        .collect::<Vec<_>>()
+        .join("; ");
+    let mut failure = failures[0].clone();
+    failure.actual = Some(serde_json::json!({ "failures": failures }));
+    failure.kind = FailureKind::Teardown;
+    failure.message = message;
+    Err(failure)
+}

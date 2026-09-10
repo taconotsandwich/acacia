@@ -249,7 +249,7 @@ impl WebWorker {
     }
 
     async fn shutdown(&mut self) -> Result<(), TestFailure> {
-        let result = runtime_host::shutdown(&mut self.host, self.session.take()).await;
+        let result = crate::shutdown(&mut self.host, self.session.take()).await;
         self.surface = None;
         result
     }
