@@ -26,9 +26,16 @@ mod network_methods;
 /// Generate entity RPC registration, receivers, and senders for native scripts.
 #[proc_macro_attribute]
 pub fn network_methods(args: TokenStream, input: TokenStream) -> TokenStream {
-    let args = parse_macro_input!(args as syn::Meta);
+    if !args.is_empty() {
+        return syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "put network_contract on #[script]; #[network_methods] takes no arguments",
+        )
+        .to_compile_error()
+        .into();
+    }
     let input = parse_macro_input!(input as syn::ItemImpl);
-    network_methods::expand(args, input)
+    network_methods::expand(input)
         .unwrap_or_else(|error| error.to_compile_error())
         .into()
 }

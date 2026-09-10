@@ -102,8 +102,19 @@ namespace Acacia.SourceGenerator
             // Collect attributes that we care about.
             bool isServerOnly = false;
             bool isClientOnly = false;
+            string? networkContract = null;
             foreach (AttributeData attr in symbol.GetAttributes())
             {
+                if (IsEngineAttribute(attr, "NetworkContractAttribute"))
+                {
+                    if (attr.ConstructorArguments.Length == 1 &&
+                        attr.ConstructorArguments[0].Value is string contract &&
+                        !string.IsNullOrWhiteSpace(contract))
+                        networkContract = contract;
+                    else
+                        declarationViolations.Add(new RpcDeclarationViolation(
+                            "NetworkContract must be a nonempty common wire name.", decl.Identifier.GetLocation()));
+                }
                 if (IsEngineAttribute(attr, "ServerOnlyAttribute")) isServerOnly = true;
                 if (IsEngineAttribute(attr, "ClientOnlyAttribute")) isClientOnly = true;
             }
@@ -224,22 +235,7 @@ namespace Acacia.SourceGenerator
                     string rpcPath = ns.Length > 0
                         ? ns + "::" + symbol.Name + "::" + method.Name
                         : symbol.Name + "::" + method.Name;
-                    foreach (AttributeData attr in symbol.GetAttributes())
-                    {
-                        if (IsEngineAttribute(attr, "NetworkContractAttribute") &&
-                            attr.ConstructorArguments.Length == 1 &&
-                            attr.ConstructorArguments[0].Value is string contract)
-                        {
-                            if (string.IsNullOrWhiteSpace(contract))
-                            {
-                                declarationViolations.Add(new RpcDeclarationViolation(
-                                    "NetworkContract must be a nonempty common wire name.", decl.Identifier.GetLocation()));
-                                allOk = false;
-                            }
-                            rpcPath = contract + "::" + method.Name;
-                        }
-                    }
-                    if (!allOk) continue;
+                    if (networkContract != null) rpcPath = networkContract + "::" + method.Name;
                     ulong dispatchId = XxHash3.HashUtf8(rpcPath);
 
                     rpcMethods.Add(new RpcMethodInfo(
@@ -273,7 +269,12 @@ namespace Acacia.SourceGenerator
                     decl.Identifier.GetLocation()));
             }
 
-            if (rpcMethods.Count == 0
+            if (networkContract != null && (!inheritsAcaciaScript || symbol.IsAbstract ||
+                symbol.IsGenericType || symbol.ContainingType != null || symbol.IsFileLocal))
+                declarationViolations.Add(new RpcDeclarationViolation(
+                    "NetworkContract requires a concrete non-generic top-level AcaciaScript accessible from this assembly.", decl.Identifier.GetLocation()));
+
+            if (networkContract == null && rpcMethods.Count == 0
                 && sideMethods.Count == 0
                 && !isServerOnly && !isClientOnly
                 && sideViolations.Count == 0
@@ -306,6 +307,7 @@ namespace Acacia.SourceGenerator
                 sideViolations,
                 rpcParamViolations)
             {
+                NetworkTypeId = networkContract == null ? null : XxHash64.Hash(Encoding.UTF8.GetBytes(networkContract)),
                 Namespace = symbol.ContainingNamespace.IsGlobalNamespace ? string.Empty : symbol.ContainingNamespace.ToDisplayString(),
                 ClassName = symbol.Name,
                 RpcDeclarationViolations = declarationViolations,

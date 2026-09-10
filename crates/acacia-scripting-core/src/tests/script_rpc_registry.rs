@@ -81,3 +81,55 @@ fn identical_rpc_registration_does_not_restart_the_contract() {
     types.commit_registration_set();
     assert_eq!(types.active_revision(), revision);
 }
+
+#[test]
+fn network_contract_commits_atomically_and_only_changes_active_revision() {
+    let mut types = ScriptTypeMap::new();
+    register_type(&mut types);
+    types
+        .register_network_contract(ScriptTypeId(1), u64::MAX)
+        .unwrap();
+    let revision = types.active_revision();
+    let dispatch = types.dispatch_revision();
+    types.begin_registration_set();
+    register_type(&mut types);
+    types
+        .register_network_contract(ScriptTypeId(1), u64::MAX - 1)
+        .unwrap();
+    assert_eq!(
+        types.get(ScriptTypeId(1)).unwrap().network_type_id,
+        u64::MAX
+    );
+    types.abort_registration_set();
+    assert_eq!(types.active_revision(), revision);
+    types.begin_registration_set();
+    register_type(&mut types);
+    types
+        .register_network_contract(ScriptTypeId(1), u64::MAX)
+        .unwrap();
+    types.commit_registration_set();
+    assert_eq!(types.active_revision(), revision);
+    types
+        .register_network_contract(ScriptTypeId(1), u64::MAX - 1)
+        .unwrap();
+    assert_ne!(types.active_revision(), revision);
+    assert_eq!(types.dispatch_revision(), dispatch);
+}
+
+#[test]
+fn network_contract_rejects_missing_zero_and_duplicate_ids_without_mutation() {
+    let mut types = ScriptTypeMap::new();
+    register_type(&mut types);
+    types.register(ScriptTypeId(2), "Game.Other".into(), 2, CallbackMask::NONE);
+    types
+        .register_network_contract(ScriptTypeId(1), u64::MAX)
+        .unwrap();
+    let revision = types.active_revision();
+    for (script, contract) in [(1, 0), (2, u64::MAX), (3, u64::MAX - 1)] {
+        assert!(types
+            .register_network_contract(ScriptTypeId(script), contract)
+            .is_err());
+    }
+    assert_eq!(types.active_revision(), revision);
+    assert_eq!(types.get(ScriptTypeId(2)).unwrap().network_type_id, 2);
+}

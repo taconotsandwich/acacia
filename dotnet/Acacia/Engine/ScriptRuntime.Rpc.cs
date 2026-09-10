@@ -5,9 +5,17 @@ namespace Acacia.Engine;
 
 public static partial class ScriptRuntime
 {
-    private sealed class RpcRegistration(ScriptRpcMethod[] methods)
+    private sealed class RpcRegistration
     {
-        internal ScriptRpcMethod[] Methods { get; } = methods;
+        internal ScriptRpcMethod[] Methods { get; set; } = [];
+        internal ulong NetworkType { get; set; }
+    }
+
+    public static void RegisterNetworkContract<T>(ulong networkType) where T : AcaciaScript
+    {
+        if (networkType == 0) throw new ArgumentOutOfRangeException(nameof(networkType));
+        lock (s_rpcMethods)
+            s_rpcMethods.GetValue(typeof(T), static _ => new RpcRegistration()).NetworkType = networkType;
     }
 
     private static readonly ConditionalWeakTable<Type, RpcRegistration> s_rpcMethods = new();
@@ -26,17 +34,23 @@ public static partial class ScriptRuntime
         }
         lock (s_rpcMethods)
         {
-            s_rpcMethods.Remove(typeof(T));
-            s_rpcMethods.Add(typeof(T), new RpcRegistration(methods.ToArray()));
+            s_rpcMethods.GetValue(typeof(T), static _ => new RpcRegistration()).Methods = methods.ToArray();
         }
     }
 
-    private static void RegisterNativeRpcMethods(ulong scriptType)
+    private static void RegisterNativeNetworkMetadata(ulong scriptType)
     {
         foreach ((Type managedType, ulong typeId) in s_typeIdsByManagedType)
         {
             if (typeId != scriptType || !s_rpcMethods.TryGetValue(managedType, out RpcRegistration? registration))
                 continue;
+            if (registration.NetworkType != 0)
+            {
+                StatusCode status = NativeMethods.acacia_script_register_network_contract(
+                    new ScriptTypeId { Id = scriptType }, registration.NetworkType);
+                if (status != StatusCode.Ok)
+                    throw new InvalidOperationException(NativeErrors.Describe("Failed to register network contract", status));
+            }
             foreach (ScriptRpcMethod method in registration.Methods)
             {
                 StatusCode status = NativeMethods.acacia_script_register_rpc(

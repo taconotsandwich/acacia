@@ -269,6 +269,7 @@ namespace Acacia.SourceGenerator
             public string Namespace { get; set; } = string.Empty;
             public string ClassName { get; set; } = string.Empty;
             public List<RpcDeclarationViolation> RpcDeclarationViolations { get; set; } = new List<RpcDeclarationViolation>();
+            public ulong? NetworkTypeId { get; set; }
             public ulong ScriptTypeId { get; }
             public bool InheritsAcaciaScript { get; }
             public NetworkSide? SideRestriction { get; }

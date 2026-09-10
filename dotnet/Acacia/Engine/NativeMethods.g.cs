@@ -18080,6 +18080,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Assign the shared wire contract to a script in the transactional registration set.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_network_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_register_network_contract_native(ScriptTypeId script_type, ulong network_type);
+
+    internal static StatusCode acacia_script_register_network_contract(ScriptTypeId script_type, ulong network_type)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_register_network_contract_native(script_type, network_type);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_register_network_contract_native(script_type, network_type);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_network_contract", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_sprite")]

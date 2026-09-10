@@ -6,6 +6,27 @@ use acacia_scripting_core::{
 };
 
 #[no_mangle]
+pub extern "C" fn acacia_script_register_network_contract(
+    script_type: FfiScriptTypeId,
+    network_type: u64,
+) -> StatusCode {
+    match write_resource_optional::<ScriptTypeMap, _>(|types| {
+        types.register_network_contract(
+            acacia_scripting_core::ScriptTypeId(script_type.0),
+            network_type,
+        )
+    }) {
+        Some(Some(Ok(()))) => StatusCode::Ok,
+        Some(Some(Err(error))) => {
+            set_last_error(error);
+            StatusCode::InvalidArgument
+        }
+        Some(None) => StatusCode::ScriptNotFound,
+        None => StatusCode::InternalError,
+    }
+}
+
+#[no_mangle]
 pub extern "C" fn acacia_script_register_rpc(
     script_type: FfiScriptTypeId,
     method: u64,
@@ -103,6 +124,41 @@ mod tests {
         assert_eq!(
             acacia_script_register_rpc(FfiScriptTypeId(1), 2, 3, 0, 1),
             StatusCode::InternalError
+        );
+    }
+    #[test]
+    fn network_contract_registration_preserves_full_width_ids_and_rejects_duplicates() {
+        let mut world = World::new();
+        let mut types = ScriptTypeMap::new();
+        for id in [1, 2] {
+            types.register(
+                ScriptTypeId(id),
+                format!("Game.Actor{id}"),
+                3,
+                CallbackMask::NONE,
+            );
+        }
+        world.insert_resource(types);
+        let _guard = enter_world_ptr(&mut world).unwrap();
+        assert_eq!(
+            acacia_script_register_network_contract(FfiScriptTypeId(1), u64::MAX),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_script_register_network_contract(FfiScriptTypeId(2), u64::MAX),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_script_register_network_contract(FfiScriptTypeId(2), 0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            world
+                .resource::<ScriptTypeMap>()
+                .get(ScriptTypeId(1))
+                .unwrap()
+                .network_type_id,
+            u64::MAX
         );
     }
 }

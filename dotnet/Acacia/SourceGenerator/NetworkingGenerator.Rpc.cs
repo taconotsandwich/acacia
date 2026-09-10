@@ -24,6 +24,8 @@ namespace Acacia.SourceGenerator
         {
             sb.AppendLine("        internal static void RegisterRpcMethods()");
             sb.AppendLine("        {");
+            foreach (NetworkScriptInfo script in scripts.Where(s => s.NetworkTypeId.HasValue && s.InheritsAcaciaScript))
+                sb.AppendLine($"            global::Acacia.Engine.ScriptRuntime.RegisterNetworkContract<{script.CodeQualifiedName}>(0x{script.NetworkTypeId!.Value:X16}UL);");
             foreach (NetworkScriptInfo script in scripts.Where(s => s.RpcMethods.Count != 0))
             {
                 sb.AppendLine($"            global::Acacia.Engine.ScriptRuntime.RegisterRpcMethods<{script.CodeQualifiedName}>(");

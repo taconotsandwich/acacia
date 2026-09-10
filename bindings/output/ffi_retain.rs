@@ -1516,6 +1516,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_get_enabled();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
+        fn acacia_script_register_network_contract();
         fn acacia_script_register_rpc();
         fn acacia_script_register_type();
         fn acacia_script_registration_begin();
@@ -3401,6 +3402,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_get_enabled as *const () as usize);
     black_box(acacia_script_overlay_begin as *const () as usize);
     black_box(acacia_script_overlay_end as *const () as usize);
+    black_box(acacia_script_register_network_contract as *const () as usize);
     black_box(acacia_script_register_rpc as *const () as usize);
     black_box(acacia_script_register_type as *const () as usize);
     black_box(acacia_script_registration_begin as *const () as usize);

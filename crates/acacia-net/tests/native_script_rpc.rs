@@ -30,7 +30,7 @@ const GOLDEN: &[u8] = &[
     255, 255, 255, 255, 255, 255, 255, 255, 255, 1, 2, 8, 9, 2, 1, 254, 255, 255, 255, 15,
 ];
 
-#[script]
+#[script(network_contract = "Game.Player")]
 #[derive(Clone, Default)]
 struct Player {
     #[field]
@@ -43,7 +43,7 @@ struct Player {
     notice: u32,
 }
 
-#[network_methods(contract = "Game.Player")]
+#[network_methods]
 impl Player {
     #[server_rpc(name = "Apply")]
     fn apply(

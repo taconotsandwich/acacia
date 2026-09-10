@@ -38,4 +38,34 @@ public partial class SourceGeneratorTests
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(output.GetDiagnostics(), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
     }
+
+    [Theory]
+    [InlineData("public class Actor<T> : AcaciaScript")]
+    [InlineData("public abstract class Actor : AcaciaScript")]
+    [InlineData("file class Actor : AcaciaScript")]
+    [InlineData("public class Actor")]
+    public void NetworkingGeneratorRejectsUnregisterableContractTypes(string declaration)
+    {
+        var result = RunNetworkingGenerator(
+            $"using Acacia.Engine; namespace Game {{ [NetworkContract(\"Game.Player\")] {declaration} {{ }} }}",
+            out _, out _);
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Id == "ACACIA107");
+    }
+
+    [Fact]
+    public void NetworkingGeneratorRegistersContractWithoutRpcOrPartialDeclaration()
+    {
+        var result = RunNetworkingGenerator("""
+            using Acacia.Engine;
+            namespace Client;
+            [NetworkContract("Game.Player")]
+            internal class PlayerView : AcaciaScript {}
+            """, out Compilation output, out var diagnostics);
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        string generated = string.Join("\n", result.GeneratedSources.Select(source => source.SourceText.ToString()));
+        ulong expected = global::Acacia.SourceGenerator.XxHash64.Hash(System.Text.Encoding.UTF8.GetBytes("Game.Player"));
+        Assert.Contains($"RegisterNetworkContract<global::Client.PlayerView>(0x{expected:X16}UL)", generated);
+    }
 }

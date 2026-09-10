@@ -113,6 +113,7 @@ fn record_ev<T: Default + Clone + Send + Sync + 'static>(
         on_application_quit: None,
         on_application_focus_gained: None,
         on_application_focus_lost: None,
+        network_type_id: acacia_scripting_core::ScriptTypeId::from_name(name).0,
         rpc_methods: &[],
         invoke_rpc: None,
         component_reads: access(cr),

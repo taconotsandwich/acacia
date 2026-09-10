@@ -19,6 +19,10 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let item = &input.item;
 
     let name = derived_name(ident);
+    let network_name = input
+        .network_contract
+        .as_ref()
+        .map_or_else(|| name.clone(), |contract| quote!(#contract));
 
     // The `#[field]` members, split into the three parallel lists the generated
     // deserialize impl zips: the target idents, the authored keys (the field
@@ -76,6 +80,9 @@ pub fn script(input: &ScriptInput) -> TokenStream {
         }
 
         impl ::acacia_script_rs::__private::EnableableComponent for #ident {}
+        impl ::acacia_script_rs::rpc::ScriptNetworkContract for #ident {
+            const NETWORK_CONTRACT: &'static str = #network_name;
+        }
 
         #deserialize_impl
 
@@ -116,6 +123,8 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                 __acacia_record.behavior = (&::acacia_script_rs::__private::Probe::<#ident>(
                     ::core::marker::PhantomData)).behavior_slot();
                 __acacia_record.execution_order = #execution_order;
+                __acacia_record.network_type_id =
+                    ::acacia_script_rs::ScriptTypeId::from_name(#network_name).0;
                 let (__acacia_rpc_methods, __acacia_rpc_thunk) =
                     (&::acacia_script_rs::__private::Probe::<#ident>(::core::marker::PhantomData)).rpc_slot();
                 __acacia_record.rpc_methods = __acacia_rpc_methods;

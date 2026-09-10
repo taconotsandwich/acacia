@@ -5,6 +5,10 @@ pub use acacia_scripting_core::script_rpc::{ScriptRpcDirection, ScriptRpcMethod}
 use crate::registry::records::CallbackStatus;
 use crate::ScriptCtx;
 
+pub trait ScriptNetworkContract {
+    const NETWORK_CONTRACT: &'static str;
+}
+
 pub type RpcThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>, u64, &[u8]) -> CallbackStatus;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

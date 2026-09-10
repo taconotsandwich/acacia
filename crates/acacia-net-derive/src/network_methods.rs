@@ -2,20 +2,7 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::{spanned::Spanned, FnArg, ImplItem, ItemImpl, LitStr, Pat, ReturnType, Type};
 
-pub fn expand(args: syn::Meta, mut item: ItemImpl) -> syn::Result<TokenStream> {
-    let syn::Meta::NameValue(argument) = args else {
-        return Err(syn::Error::new_spanned(
-            args,
-            "expected contract = \"Game.Actor\"",
-        ));
-    };
-    let contract = string_value(&argument.value)?;
-    if !argument.path.is_ident("contract") || contract.value().trim().is_empty() {
-        return Err(syn::Error::new_spanned(
-            argument,
-            "a nonempty network contract is required",
-        ));
-    }
+pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
     if item.trait_.is_some()
         || !item.generics.params.is_empty()
         || item.generics.where_clause.is_some()
@@ -188,14 +175,22 @@ pub fn expand(args: syn::Meta, mut item: ItemImpl) -> syn::Result<TokenStream> {
                 "generated RPC sender conflicts with an existing method",
             ));
         }
-        let wire_path = format!("{}::{wire_name}", contract.value());
         let signature = format!("acacia.rpc:{}", wire_types.join(","));
         let direction = if server {
             quote!(Server)
         } else {
             quote!(Client)
         };
-        let method_id = quote!(::acacia_net::rpc::generated::method_id(#wire_path));
+        let method_id = quote!({
+            const LENGTH: usize =
+                <#script_type as ::acacia_script_rs::rpc::ScriptNetworkContract>::NETWORK_CONTRACT.len()
+                + 2 + #wire_name.len();
+            const PATH: [u8; LENGTH] = ::acacia_net::rpc::generated::contract_path(
+                <#script_type as ::acacia_script_rs::rpc::ScriptNetworkContract>::NETWORK_CONTRACT,
+                #wire_name,
+            );
+            ::acacia_net::rpc::generated::method_id_bytes(&PATH)
+        });
         metadata.push(quote! {
             ::acacia_script_rs::rpc::ScriptRpcMethod {
                 id: #method_id,
@@ -301,16 +296,6 @@ pub fn expand(args: syn::Meta, mut item: ItemImpl) -> syn::Result<TokenStream> {
     })
 }
 
-fn string_value(value: &syn::Expr) -> syn::Result<LitStr> {
-    match value {
-        syn::Expr::Lit(syn::ExprLit {
-            lit: syn::Lit::Str(value),
-            ..
-        }) => Ok(value.clone()),
-        _ => Err(syn::Error::new_spanned(value, "expected a string literal")),
-    }
-}
-
 fn is_type(ty: &Type, name: &str) -> bool {
     matches!(ty, Type::Path(path) if path.qself.is_none() &&
         path.path.segments.last().is_some_and(|segment| segment.ident == name))
@@ -376,7 +361,7 @@ mod tests {
         ] {
             let source = format!("impl Actor {{ #[server_rpc] {method} }}");
             let parsed = syn::parse_str::<ItemImpl>(&source).unwrap();
-            let error = expand(syn::parse_quote!(contract = "Game.Actor"), parsed).err();
+            let error = expand(parsed).err();
             assert!(error.is_some(), "accepted unsupported RPC: {source}");
         }
     }
@@ -389,7 +374,7 @@ mod tests {
                 fn call(&mut self, ctx: &mut ScriptCtx) {}
             }
         };
-        let error = expand(syn::parse_quote!(contract = "Game.Actor"), input).unwrap_err();
+        let error = expand(input).unwrap_err();
         assert!(error.to_string().contains("target must be"));
     }
 }

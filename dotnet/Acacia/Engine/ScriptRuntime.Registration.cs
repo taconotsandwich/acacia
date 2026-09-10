@@ -90,7 +90,7 @@ public static partial class ScriptRuntime
                 }
             }
         }
-        RegisterNativeRpcMethods(typeId);
+        RegisterNativeNetworkMetadata(typeId);
     }
 
     public static void RegisterScriptFactory(

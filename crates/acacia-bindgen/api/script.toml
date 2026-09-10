@@ -164,3 +164,12 @@ params = [
     { name = "require_owner", type = "u8" },
 ]
 doc = "Register an RPC in the current transactional script registration set."
+
+[[functions]]
+name = "acacia_script_register_network_contract"
+returns = "StatusCode"
+params = [
+    { name = "script_type", type = "ScriptTypeId" },
+    { name = "network_type", type = "u64" },
+]
+doc = "Assign the shared wire contract to a script in the transactional registration set."

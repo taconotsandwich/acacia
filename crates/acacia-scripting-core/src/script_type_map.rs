@@ -34,6 +34,7 @@ pub struct ScriptTypeInfo {
     /// Script types that must be present on an entity when this script is attached.
     /// Each entry is the `ScriptTypeId` of a required script type.
     pub required_components: Vec<ScriptTypeId>,
+    pub network_type_id: u64,
     pub rpc_methods: Vec<crate::script_rpc::ScriptRpcMethod>,
 }
 
@@ -106,6 +107,38 @@ impl ScriptTypeMap {
         if active_changed {
             self.advance_active_revision();
         }
+    }
+
+    pub fn register_network_contract(
+        &mut self,
+        script_type: ScriptTypeId,
+        network_type: u64,
+    ) -> Result<(), &'static str> {
+        if network_type == 0 {
+            return Err("network contract ID cannot be zero");
+        }
+        let staged = self.staged.is_some();
+        let types = self
+            .staged
+            .as_mut()
+            .map_or(&mut self.type_map, |set| &mut set.type_map);
+        if types
+            .iter()
+            .any(|(id, info)| *id != script_type && info.network_type_id == network_type)
+        {
+            return Err("network contract is already assigned to another script");
+        }
+        let info = types
+            .get_mut(&script_type)
+            .ok_or("script must be registered before its network contract")?;
+        if info.network_type_id == network_type {
+            return Ok(());
+        }
+        info.network_type_id = network_type;
+        if !staged {
+            self.advance_active_revision();
+        }
+        Ok(())
     }
 
     pub fn rpc_methods(&self) -> impl Iterator<Item = crate::script_rpc::ScriptRpcMethod> + '_ {
@@ -186,7 +219,8 @@ impl ScriptTypeMap {
         active.len() != candidate.len()
             || active.iter().any(|(script_type_id, info)| {
                 candidate.get(script_type_id).is_none_or(|candidate| {
-                    info.layout_fingerprint != candidate.layout_fingerprint
+                    info.network_type_id != candidate.network_type_id
+                        || info.layout_fingerprint != candidate.layout_fingerprint
                         || info.execution_order != candidate.execution_order
                         || info.field_blob_size != candidate.field_blob_size
                         || info.field_blob_alignment != candidate.field_blob_alignment
@@ -289,6 +323,7 @@ impl ScriptTypeMap {
                     field_blob_alignment,
                     user_field_size,
                     required_components: Vec::new(),
+                    network_type_id: script_type_id.0,
                     rpc_methods: Vec::new(),
                 },
             );
@@ -321,6 +356,7 @@ impl ScriptTypeMap {
                     field_blob_alignment: 1,
                     user_field_size: 0,
                     required_components: Vec::new(),
+                    network_type_id: script_type_id.0,
                     rpc_methods: Vec::new(),
                 },
             );

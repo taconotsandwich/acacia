@@ -1,5 +1,5 @@
 mod rpc;
-pub use rpc::acacia_script_register_rpc;
+pub use rpc::{acacia_script_register_network_contract, acacia_script_register_rpc};
 
 mod attach;
 mod fatal;

@@ -62,6 +62,7 @@ pub struct ScriptInput {
     /// earlier within a callback phase, negative allowed, ties broken by
     /// script type id.
     pub execution_order: i32,
+    pub network_contract: Option<syn::LitStr>,
     /// Members marked `#[field]`: the authored fields the attach router reads
     /// and assigns from node-file data at attach time.
     pub fields: Vec<FieldSpec>,
@@ -70,7 +71,7 @@ pub struct ScriptInput {
 impl ScriptInput {
     /// Parse the `#[script(<attr>)] <item>` application.
     pub fn parse(attr: TokenStream, item: TokenStream) -> syn::Result<Self> {
-        let (access, execution_order) = parse_args(attr)?;
+        let (access, execution_order, network_contract) = parse_args(attr)?;
         let parsed = parse_struct(
             item,
             "#[script]",
@@ -82,6 +83,7 @@ impl ScriptInput {
             item: parsed.item,
             access,
             execution_order,
+            network_contract,
             fields: parsed.fields,
         })
     }
@@ -181,16 +183,36 @@ fn require_struct_and_strip_fields(
 }
 
 /// Parse `#[script(...)]` arguments.
-fn parse_args(attr: TokenStream) -> syn::Result<(AccessLists, i32)> {
+fn parse_args(attr: TokenStream) -> syn::Result<(AccessLists, i32, Option<syn::LitStr>)> {
     let mut access = AccessLists::default();
     let mut execution_order: Option<i32> = None;
+    let mut network_contract = None;
     if attr.is_empty() {
-        return Ok((access, 0));
+        return Ok((access, 0, None));
     }
 
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(attr)?;
     for meta in metas {
         match meta {
+            Meta::NameValue(value) if value.path.is_ident("network_contract") => {
+                let syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(name),
+                    ..
+                }) = value.value
+                else {
+                    return Err(syn::Error::new_spanned(
+                        value,
+                        "network_contract requires a string",
+                    ));
+                };
+                if network_contract.is_some() || name.value().trim().is_empty() {
+                    return Err(syn::Error::new_spanned(
+                        name,
+                        "network_contract requires one nonempty wire name",
+                    ));
+                }
+                network_contract = Some(name);
+            }
             Meta::List(list) if list.path.is_ident("access") => {
                 access = parse_access(list.tokens)?;
             }
@@ -212,7 +234,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<(AccessLists, i32)> {
             }
         }
     }
-    Ok((access, execution_order.unwrap_or(0)))
+    Ok((access, execution_order.unwrap_or(0), network_contract))
 }
 
 /// Parse `execution_order(<int>)`: a possibly-negated integer literal that fits

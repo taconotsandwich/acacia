@@ -9,6 +9,28 @@ pub const fn method_id(name: &str) -> u64 {
     xxhash_rust::const_xxh3::xxh3_64(name.as_bytes())
 }
 
+pub const fn method_id_bytes(bytes: &[u8]) -> u64 {
+    xxhash_rust::const_xxh3::xxh3_64(bytes)
+}
+
+pub const fn contract_path<const N: usize>(contract: &str, method: &str) -> [u8; N] {
+    assert!(N == contract.len() + method.len() + 2);
+    let mut result = [0; N];
+    let mut index = 0;
+    while index < contract.len() {
+        result[index] = contract.as_bytes()[index];
+        index += 1;
+    }
+    result[index] = b':';
+    result[index + 1] = b':';
+    index = 0;
+    while index < method.len() {
+        result[contract.len() + 2 + index] = method.as_bytes()[index];
+        index += 1;
+    }
+    result
+}
+
 pub const fn script_type_id(name: &str) -> u64 {
     xxhash_rust::const_xxh64::xxh64(name.as_bytes(), 0)
 }
