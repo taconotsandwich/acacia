@@ -97,20 +97,30 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
     let clip_b_id = AssetId::new();
     let mut clip_a = make_translation_clip(AssetId::NIL, 0.0);
     let mut clip_b = make_translation_clip(AssetId::NIL, 0.0);
-    clip_a.morph_tracks.push(MorphTrack {
-        target_name: "Smile".to_string(),
-        weights: AnimationCurve::new(
-            vec![keyframe(0.0, 0.2_f32), keyframe(1.0, 0.2_f32)],
-            InterpolationMode::Linear,
-        ),
-    });
-    clip_b.morph_tracks.push(MorphTrack {
-        target_name: "Smile".to_string(),
-        weights: AnimationCurve::new(
-            vec![keyframe(0.0, 1.0_f32), keyframe(1.0, 1.0_f32)],
-            InterpolationMode::Linear,
-        ),
-    });
+    clip_a
+        .tracks
+        .resident_mut()
+        .unwrap()
+        .morphs
+        .push(MorphTrack {
+            target_name: "Smile".to_string(),
+            weights: AnimationCurve::new(
+                vec![keyframe(0.0, 0.2_f32), keyframe(1.0, 0.2_f32)],
+                InterpolationMode::Linear,
+            ),
+        });
+    clip_b
+        .tracks
+        .resident_mut()
+        .unwrap()
+        .morphs
+        .push(MorphTrack {
+            target_name: "Smile".to_string(),
+            weights: AnimationCurve::new(
+                vec![keyframe(0.0, 1.0_f32), keyframe(1.0, 1.0_f32)],
+                InterpolationMode::Linear,
+            ),
+        });
     let server = server_with_clips(&[(clip_a_id, clip_a), (clip_b_id, clip_b)]);
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("blend".to_string(), 0);
@@ -197,6 +207,7 @@ fn sampled_zero_morph_weight_is_retained_as_an_override() {
         }],
         Some(&server),
         &mut combined,
+        &mut crate::clip_source::ClipStreamCache::default(),
     );
 
     assert_eq!(weights.weights, vec![("borelo".to_string(), 0.0)]);
