@@ -34,6 +34,15 @@ fn authored_managed_tests_use_the_live_project_and_stay_out_of_shipping_builds()
 }
 
 fn qualify_shipping_exclusion(project: &Path) {
+    let nested_tests = tempfile::Builder::new()
+        .prefix("shipping-guard-")
+        .tempdir_in(project.join("assets/scripts/tests"))
+        .unwrap();
+    std::fs::write(
+        nested_tests.path().join("ShippingGuard.cs"),
+        "#error Nested authored test sources must not enter an ordinary build\n",
+    )
+    .unwrap();
     let control = DotnetSdkControl {
         deadline: Some(
             Instant::now()
