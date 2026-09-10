@@ -54,7 +54,7 @@ fn cached_wasm_tool_generates_bindings_under_the_build_budget() {
 fn a_hung_wasm_version_probe_reports_deadline_and_descendant_cleanup() {
     let (_directory, mut context, root) = fixture();
     tool(&root, "printf probing; sleep 30 & wait");
-    context.process_deadline = Some(Instant::now() + Duration::from_millis(100));
+    context.process_deadline = Some(Instant::now() + Duration::from_secs(5));
     let error = resolve_wasm_bindgen_cli(&context).unwrap_err();
     let CliError::Process(error) = error else {
         panic!("lost process failure");

@@ -112,9 +112,11 @@ globalThis.fetch = async () => ({ status: 200, ok: true });
 globalThis.managedExports = hasDispatch ? {
   BrowserDispatchTests: request => JSON.stringify({ response: JSON.parse(request) })
 } : {};
+const displayedErrors = [];
 globalThis.document = {
-  getElementById: () => ({ replaceWith() {} }),
-  createElement: () => ({ textContent: '' })
+  getElementById: id => id === 'acacia-error' ? null : ({ replaceWith() {} }),
+  createElement: () => ({ textContent: '', isConnected: false }),
+  body: { append(element) { displayedErrors.push(element.textContent); } }
 };
 const errors = [];
 console.error = error => errors.push(String(error));
@@ -123,6 +125,8 @@ if (tests && !hasDispatch) {
   assert.equal(globalThis.started, undefined);
   assert.equal(globalThis.__acaciaTestExchange, undefined);
   assert.match(errors.join('\n'), /managed Player test dispatcher is missing/);
+  assert.equal(displayedErrors.length, 1);
+  assert.match(displayedErrors[0], /managed Player test dispatcher is missing/);
 } else {
   assert.deepEqual(errors, []);
   assert.deepEqual(globalThis.started, ['acacia-canvas', 'data/', 'scripts/']);
