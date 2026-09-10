@@ -6,7 +6,7 @@ use std::{
 };
 
 use acacia_test::{FailureKind, TestHost, TestStatus};
-use acacia_test_runner::TestRunRequest;
+use acacia_test_runner::{TestRunRequest, TestTarget};
 
 #[path = "support/project.rs"]
 mod project_support;
@@ -17,6 +17,26 @@ mod import_worker;
 #[test]
 #[ignore = "builds a real desktop Player bundle and executes its packed startup world"]
 fn native_cases_execute_in_the_packaged_player_with_packed_assets() {
+    qualify_player(TestTarget::Native, None);
+}
+
+#[test]
+#[ignore = "requires a mobile toolchain and an explicitly selected test device"]
+fn native_cases_execute_on_mobile_player_with_packed_assets() {
+    let target: TestTarget = std::env::var("ACACIA_MOBILE_TEST_TARGET")
+        .expect("select android or ios-simulator with ACACIA_MOBILE_TEST_TARGET")
+        .parse()
+        .unwrap();
+    assert!(matches!(
+        target,
+        TestTarget::Android | TestTarget::IosSimulator
+    ));
+    let device = std::env::var("ACACIA_MOBILE_TEST_DEVICE")
+        .expect("select the owned device with ACACIA_MOBILE_TEST_DEVICE");
+    qualify_player(target, Some(device));
+}
+
+fn qualify_player(target: TestTarget, device: Option<String>) {
     let directory = project_support::QualificationDirectory::new(
         "ACACIA_PLAYER_TEST_PROJECT",
         "PlayerConformance",
@@ -36,6 +56,8 @@ fn native_cases_execute_in_the_packaged_player_with_packed_assets() {
     import_worker::stage_fresh_import_worker(project);
 
     let mut request = TestRunRequest::new(project);
+    request.target = target;
+    request.device = device;
     request.artifact_root = Some(project.join(format!("artifacts-{}", uuid::Uuid::new_v4())));
     let report = runner
         .run(&request, |_| {})
@@ -87,10 +109,17 @@ fn native_cases_execute_in_the_packaged_player_with_packed_assets() {
             .any(|failure| failure.kind == FailureKind::Capability),
         "{mismatch:#?}"
     );
-    assert!(project.join("test-constructed").exists());
-    assert!(project.join("gameplay-updated").exists());
+    if target == TestTarget::Native {
+        assert!(project.join("test-constructed").exists());
+        assert!(project.join("gameplay-updated").exists());
+    }
 
-    let target = acacia_build::TargetPlatform::detect_host();
+    let target = match target {
+        TestTarget::Native => acacia_build::TargetPlatform::detect_host(),
+        TestTarget::Android => acacia_build::TargetPlatform::Android,
+        TestTarget::IosSimulator => acacia_build::TargetPlatform::IosSimulator,
+        TestTarget::Web => unreachable!(),
+    };
     let built = project
         .join("build/tests")
         .join(target.as_str())
