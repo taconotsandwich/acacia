@@ -22,7 +22,7 @@ impl ReferenceFixture {
                 blob_alignment: 8,
                 fields: vec![FieldEntry {
                     type_tag: FIELD_TAG_REFERENCE_RID,
-                    replication: ReplicationPolicy::replicated(false),
+                    replication: ReplicationPolicy::replicated(false, false),
                     ecs_offset: 0,
                     name: "Root".to_owned(),
                 }],
@@ -129,7 +129,7 @@ impl ReferenceFixture {
             let fields = vec![ScriptFieldRecord::try_new(
                 schema.fields()[0].field_id().get(),
                 schema.fields()[0].storage(),
-                schema.fields()[0].predict(),
+                schema.fields()[0].policy(),
                 self.source_id.get().to_le_bytes().to_vec(),
             )
             .unwrap()];

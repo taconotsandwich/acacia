@@ -237,6 +237,7 @@ public sealed partial class ShippedMetadataTests
             1,
             false,
             false,
+            false,
             document.RootElement.Clone(),
             null);
     }

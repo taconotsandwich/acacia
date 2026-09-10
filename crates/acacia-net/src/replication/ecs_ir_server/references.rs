@@ -323,7 +323,7 @@ fn collect_reference_field_records(
         records.push(ScriptFieldRecord::try_new(
             field.field_id().get(),
             field.storage(),
-            field.predict(),
+            field.policy(),
             bytes,
         )?);
     }

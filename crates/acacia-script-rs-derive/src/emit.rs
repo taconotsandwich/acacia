@@ -323,7 +323,8 @@ fn field_metadata(
     let policies = fields.iter().map(|field| {
         if field.replicated {
             let predict = field.predict;
-            quote!(::acacia_script_rs::__private::ReplicationPolicy::replicated(#predict))
+            let interpolate = field.interpolate;
+            quote!(::acacia_script_rs::__private::ReplicationPolicy::replicated(#predict, #interpolate))
         } else {
             quote!(::acacia_script_rs::__private::ReplicationPolicy::NONE)
         }

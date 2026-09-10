@@ -108,6 +108,7 @@ public partial class SourceGeneratorTests
             {
                 [Replicated] public int Health;
                 [Replicated(true)] public List<int> History = new();
+                [Replicated(predict: true, interpolate: true)] public float Position;
                 public int LocalOnly;
             }
             """;
@@ -139,6 +140,10 @@ public partial class SourceGeneratorTests
         Assert.Equal("History", history.GetProperty("name").GetString());
         Assert.True(history.GetProperty("replicated").GetBoolean());
         Assert.True(history.GetProperty("predict").GetBoolean());
+        Assert.False(history.GetProperty("interpolate").GetBoolean());
+        Assert.True(fixedFields["Position"].GetProperty("predict").GetBoolean());
+        Assert.True(fixedFields["Position"].GetProperty("interpolate").GetBoolean());
+        Assert.False(fixedFields["Health"].GetProperty("interpolate").GetBoolean());
     }
 
     [Fact]
@@ -197,6 +202,8 @@ public partial class SourceGeneratorTests
                 [NonSerialized, Replicated] public int Excluded;
                 [Replicated] public object Unsupported = new();
                 [Replicated] public static int Shared;
+                [Replicated(interpolate: true)] public int Discrete;
+                [Replicated(interpolate: true)] public float[] Samples = [];
             }
             """;
 
@@ -204,11 +211,13 @@ public partial class SourceGeneratorTests
         Diagnostic[] replicationErrors = diagnostics
             .Where(diagnostic => diagnostic.Id == "ACACIA015")
             .ToArray();
-        Assert.Equal(4, replicationErrors.Length);
+        Assert.Equal(6, replicationErrors.Length);
         Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Hidden"));
         Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Excluded"));
         Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Unsupported"));
         Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Shared"));
+        Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Discrete"));
+        Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Samples"));
     }
 
     [Fact]

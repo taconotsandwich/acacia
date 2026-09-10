@@ -11,12 +11,16 @@ public sealed partial class Tier1FieldWeavePass
         string field,
         bool isReferenceType,
         bool replicated,
-        bool predict)
+        bool predict,
+        bool interpolate,
+        byte? typeTag)
     {
-        if (predict && !replicated)
+        if (interpolate && typeTag is not (0 or 3 or >= 8 and <= 11))
+            throw new WeaverException($"ECS field '{owner}.{field}' interpolation requires fixed float, vector, or quaternion storage.");
+        if ((predict || interpolate) && !replicated)
         {
             throw new WeaverException(
-                $"ECS field '{owner}.{field}' enables prediction without replication.");
+                $"ECS field '{owner}.{field}' enables prediction or interpolation without replication.");
         }
         if (isReferenceType && replicated)
         {

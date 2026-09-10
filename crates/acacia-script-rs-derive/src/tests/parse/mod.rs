@@ -12,6 +12,8 @@ fn replication_requires_a_script_and_a_known_policy() {
     .is_err());
     for marker in [
         quote!(#[replicated(unknown)]),
+        quote!(#[replicated(interpolate, interpolate)]),
+        quote!(#[replicated(predict, predict)]),
         quote!(#[replicated] #[replicated]),
     ] {
         assert!(ScriptInput::parse(

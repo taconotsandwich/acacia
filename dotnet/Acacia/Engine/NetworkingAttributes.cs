@@ -38,9 +38,13 @@ public sealed class ReplicatedAttribute : Attribute
     /// <summary>True when the field should participate in client-side prediction.</summary>
     public bool Predict { get; }
 
-    public ReplicatedAttribute(bool predict = false)
+    /// <summary>Blend fixed float, vector, and quaternion fields between authority snapshots.</summary>
+    public bool Interpolate { get; }
+
+    public ReplicatedAttribute(bool predict = false, bool interpolate = false)
     {
         Predict = predict;
+        Interpolate = interpolate;
     }
 }
 

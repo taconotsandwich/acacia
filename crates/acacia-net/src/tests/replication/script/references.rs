@@ -27,7 +27,7 @@ fn reference_catalog() -> ScriptReplicationCatalog {
                     field_id,
                     canonical_name: "Target".to_owned(),
                     storage: ScriptFieldStorage::Fixed,
-                    predict: false,
+                    policy: acacia_scripting_core::ReplicationPolicy::replicated(false, false),
                     contains_reference_ordinals: true,
                     fixed_offset: Some(0),
                     fixed_size: Some(8),
@@ -45,7 +45,7 @@ fn detached_references_require_attachment_and_resolve_into_one_atomic_storage_pl
     let ordinal_field = ScriptFieldRecord::try_new(
         1,
         ScriptFieldStorage::Fixed,
-        false,
+        acacia_scripting_core::ReplicationPolicy::replicated(false, false),
         1u64.to_le_bytes().to_vec(),
     )
     .unwrap();
@@ -74,7 +74,7 @@ fn detached_references_require_attachment_and_resolve_into_one_atomic_storage_pl
     let resolved = ScriptFieldRecord::try_new(
         1,
         ScriptFieldStorage::Fixed,
-        false,
+        acacia_scripting_core::ReplicationPolicy::replicated(false, false),
         44u64.to_le_bytes().to_vec(),
     )
     .unwrap();
@@ -97,7 +97,7 @@ fn reference_resolution_rejects_any_field_identity_or_policy_change() {
         vec![ScriptFieldRecord::try_new(
             1,
             ScriptFieldStorage::Fixed,
-            false,
+            acacia_scripting_core::ReplicationPolicy::replicated(false, false),
             1u64.to_le_bytes().to_vec(),
         )
         .unwrap()],
@@ -108,7 +108,7 @@ fn reference_resolution_rejects_any_field_identity_or_policy_change() {
     let wrong = ScriptFieldRecord::try_new(
         1,
         ScriptFieldStorage::Fixed,
-        true,
+        acacia_scripting_core::ReplicationPolicy::replicated(true, false),
         2u64.to_le_bytes().to_vec(),
     )
     .unwrap();

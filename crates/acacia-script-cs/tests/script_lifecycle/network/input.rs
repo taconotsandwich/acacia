@@ -17,6 +17,8 @@ use std::time::Duration;
 struct ActorMirror {
     #[replicated(predict)]
     Health: i32,
+    #[replicated(predict, interpolate)]
+    Position: f32,
 }
 
 #[acacia_net::network_methods]

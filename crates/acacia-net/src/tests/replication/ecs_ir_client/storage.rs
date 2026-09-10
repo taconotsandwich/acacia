@@ -293,7 +293,7 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
                 ScriptFieldRecord::try_new(
                     field.field_id().get(),
                     field.storage(),
-                    field.predict(),
+                    field.policy(),
                     bytes,
                 )
                 .unwrap()

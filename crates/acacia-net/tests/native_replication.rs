@@ -113,7 +113,7 @@ impl Fixture {
                 blob_alignment: 4,
                 fields: vec![FieldEntry {
                     type_tag: DYNAMIC_TAG_I32,
-                    replication: ReplicationPolicy::replicated(false),
+                    replication: ReplicationPolicy::replicated(false, false),
                     ecs_offset: 0,
                     name: "Health".into(),
                 }],
@@ -567,7 +567,7 @@ fn malformed_native_field_rejects_mixed_spawn_without_publishing_storage() {
                         ScriptFieldRecord::try_new(
                             field.field_id().get(),
                             field.storage(),
-                            field.predict(),
+                            field.policy(),
                             vec![255],
                         )
                         .unwrap()

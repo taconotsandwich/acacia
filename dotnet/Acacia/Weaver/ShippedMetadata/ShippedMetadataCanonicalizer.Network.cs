@@ -32,7 +32,7 @@ internal static partial class ShippedMetadataCanonicalizer
             {
                 PushUInt32(bytes, fieldId);
                 bytes.Add(0);
-                bytes.Add(ReplicationPolicyByte(field.Field.Replicated, field.Field.Predict));
+                bytes.Add(ReplicationPolicyByte(field.Field.Replicated, field.Field.Predict, field.Field.Interpolate));
                 bytes.Add(field.Field.TypeTag);
                 if (field.Field.TypeTag == ReferenceRidTag)
                 {
@@ -51,7 +51,7 @@ internal static partial class ShippedMetadataCanonicalizer
             {
                 PushUInt32(bytes, fieldId);
                 bytes.Add(1);
-                bytes.Add(ReplicationPolicyByte(field.Replicated, field.Predict));
+                bytes.Add(ReplicationPolicyByte(field.Replicated, field.Predict, field.Interpolate));
                 bytes.Add(field.Kind);
                 bytes.Add(field.ElementTag);
                 bytes.Add(field.KeyTag);
@@ -162,17 +162,26 @@ internal static partial class ShippedMetadataCanonicalizer
         string owner,
         string field,
         bool replicated,
-        bool predict)
+        bool predict,
+        bool interpolate,
+        byte? typeTag)
     {
-        if (predict && !replicated)
+        ValidateInterpolation(owner, field, interpolate, typeTag);
+        if ((predict || interpolate) && !replicated)
         {
             throw new WeaverException(
-                $"field '{owner}.{field}' enables prediction without replication.");
+                $"field '{owner}.{field}' enables prediction or interpolation without replication.");
         }
     }
 
-    private static byte ReplicationPolicyByte(bool replicated, bool predict) =>
-        checked((byte)((replicated ? 1 : 0) | (predict ? 2 : 0)));
+    private static void ValidateInterpolation(string owner, string field, bool interpolate, byte? typeTag)
+    {
+        if (interpolate && typeTag is not (0 or 3 or >= 8 and <= 11))
+            throw new WeaverException($"field '{owner}.{field}' interpolation requires fixed float, vector, or quaternion storage.");
+    }
+
+    private static byte ReplicationPolicyByte(bool replicated, bool predict, bool interpolate) =>
+        checked((byte)((replicated ? 1 : 0) | (predict ? 2 : 0) | (interpolate ? 4 : 0)));
 
     private static (ulong Id, byte[] Signature) FinishFingerprint(
         List<byte> bytes,

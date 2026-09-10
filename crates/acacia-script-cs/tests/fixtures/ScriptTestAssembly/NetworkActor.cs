@@ -8,6 +8,7 @@ namespace ScriptTestAssembly;
 public partial class NetworkActor : AcaciaScript, IAwake, IUpdate
 {
     [Replicated(predict: true)] public int Health = 5;
+    [Replicated(predict: true, interpolate: true)] public float Position;
     public string LocalLabel = "constructor-default";
 
     public int AwakeHealth { get; private set; }

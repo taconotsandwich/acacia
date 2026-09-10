@@ -209,7 +209,7 @@ pub(crate) fn validate_client(
         if catalog
             .record(snapshot.script_type_id())
             .is_some_and(|record| {
-                record.fields().iter().any(|field| field.predict())
+                record.fields().iter().any(|field| field.policy().predict)
                     && record.fields().len() != snapshot.fields().len()
             })
         {

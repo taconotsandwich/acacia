@@ -44,6 +44,7 @@ pub struct ClaimedName {
 pub struct FieldSpec {
     pub replicated: bool,
     pub predict: bool,
+    pub interpolate: bool,
     /// The field identifier - also the TOML key the value is authored under.
     pub ident: syn::Ident,
     /// The field's declared type.
@@ -384,6 +385,7 @@ fn strip_field_markers<'a>(
         let mut is_field = false;
         let mut replicated = false;
         let mut predict = false;
+        let mut interpolate = false;
         for attr in &field.attrs {
             if attr.path().is_ident("field") {
                 if !matches!(attr.meta, Meta::Path(_)) {
@@ -402,11 +404,24 @@ fn strip_field_markers<'a>(
                 is_field = true;
                 match &attr.meta {
                     Meta::Path(_) => {}
-                    Meta::List(list) if list.tokens.to_string() == "predict" => predict = true,
+                    Meta::List(_) => attr.parse_nested_meta(|meta| {
+                        let selected = if meta.path.is_ident("predict") {
+                            &mut predict
+                        } else if meta.path.is_ident("interpolate") {
+                            &mut interpolate
+                        } else {
+                            return Err(meta.error("expected predict or interpolate"));
+                        };
+                        if *selected {
+                            return Err(meta.error("repeated replication option"));
+                        }
+                        *selected = true;
+                        Ok(())
+                    })?,
                     _ => {
                         return Err(syn::Error::new_spanned(
                             attr,
-                            "expected #[replicated] or #[replicated(predict)]",
+                            "expected #[replicated] with optional predict and interpolate flags",
                         ))
                     }
                 }
@@ -432,6 +447,7 @@ fn strip_field_markers<'a>(
             marked.push(FieldSpec {
                 replicated,
                 predict,
+                interpolate,
                 ident,
                 ty: field.ty.clone(),
             });

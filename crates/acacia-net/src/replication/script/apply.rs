@@ -98,7 +98,7 @@ pub fn extract_script_snapshot(
         fields.push(ScriptFieldRecord::try_new(
             field.field_id.get(),
             field.storage,
-            field.predict,
+            field.policy,
             bytes,
         )?);
     }
@@ -251,7 +251,7 @@ impl PreparedScriptApply {
         for (ordinal_field, resolved_field) in references.fields.iter().zip(resolved_fields) {
             if ordinal_field.field_id != resolved_field.field_id
                 || ordinal_field.storage != resolved_field.storage
-                || ordinal_field.predict != resolved_field.predict
+                || ordinal_field.policy != resolved_field.policy
             {
                 return Err(ScriptReplicationError::ResolvedReferenceFieldMismatch {
                     expected_id: ordinal_field.field_id,
@@ -423,11 +423,11 @@ fn validate_field_record(
             actual: actual.storage,
         });
     }
-    if expected.predict != actual.predict {
+    if expected.policy != actual.policy {
         return Err(ScriptReplicationError::FieldPolicyMismatch {
             field_id: actual.field_id,
-            expected_predict: expected.predict,
-            actual_predict: actual.predict,
+            expected: expected.policy,
+            actual: actual.policy,
         });
     }
     match expected.storage {

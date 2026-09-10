@@ -67,7 +67,7 @@ pub struct ScriptFieldSchema {
     pub(super) field_id: NonZeroU32,
     pub(super) canonical_name: String,
     pub(super) storage: ScriptFieldStorage,
-    pub(super) predict: bool,
+    pub(super) policy: acacia_scripting_core::ReplicationPolicy,
     pub(super) contains_reference_ordinals: bool,
     pub(super) fixed_offset: Option<usize>,
     pub(super) fixed_size: Option<usize>,
@@ -87,8 +87,8 @@ impl ScriptFieldSchema {
         self.storage
     }
 
-    pub const fn predict(&self) -> bool {
-        self.predict
+    pub const fn policy(&self) -> acacia_scripting_core::ReplicationPolicy {
+        self.policy
     }
 
     pub const fn contains_reference_ordinals(&self) -> bool {
@@ -407,7 +407,7 @@ fn discover_fields(
                     field_id,
                     canonical_name: field.name.clone(),
                     storage: ScriptFieldStorage::Fixed,
-                    predict: field.replication.predict,
+                    policy: field.replication,
                     contains_reference_ordinals: field.type_tag == FIELD_TAG_REFERENCE_RID,
                     fixed_offset: Some(offset),
                     fixed_size: Some(size),
@@ -432,7 +432,7 @@ fn discover_fields(
                     field_id,
                     canonical_name: field.name.clone(),
                     storage: ScriptFieldStorage::Dynamic,
-                    predict: field.replication.predict,
+                    policy: field.replication,
                     contains_reference_ordinals: field.contains_reference_rid(),
                     fixed_offset: None,
                     fixed_size: None,

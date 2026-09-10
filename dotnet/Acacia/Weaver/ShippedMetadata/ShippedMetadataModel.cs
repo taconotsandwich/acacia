@@ -91,6 +91,7 @@ internal sealed record CanonicalFixedField(
     byte TypeTag,
     bool Replicated,
     bool Predict,
+    bool Interpolate,
     JsonElement DefaultValue,
     CanonicalReferenceContract? ReferenceContract);
 
@@ -102,6 +103,7 @@ internal sealed record CanonicalDynamicField(
     byte ValueTag,
     bool Replicated,
     bool Predict,
+    bool Interpolate,
     JsonElement DefaultValue,
     CanonicalReferenceContract? ReferenceContract,
     IReadOnlyList<CanonicalAggregateLeaf> ElementLayout,
@@ -184,6 +186,10 @@ internal sealed class ManifestFixedField
     [JsonRequired]
     public bool Predict { get; init; }
 
+    [JsonPropertyName("interpolate")]
+    [JsonRequired]
+    public bool Interpolate { get; init; }
+
     [JsonPropertyName("hasInitializer")]
     public bool HasInitializer { get; init; }
 
@@ -221,6 +227,10 @@ internal sealed class ManifestDynamicField
     [JsonPropertyName("predict")]
     [JsonRequired]
     public bool Predict { get; init; }
+
+    [JsonPropertyName("interpolate")]
+    [JsonRequired]
+    public bool Interpolate { get; init; }
 
     [JsonPropertyName("hasInitializer")]
     public bool HasInitializer { get; init; }

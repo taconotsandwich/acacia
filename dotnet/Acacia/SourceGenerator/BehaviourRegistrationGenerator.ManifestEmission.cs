@@ -176,6 +176,8 @@ namespace Acacia.SourceGenerator
                 sb.Append(field.Replicated ? "true" : "false");
                 sb.Append(",\"predict\":");
                 sb.Append(field.Predict ? "true" : "false");
+                sb.Append(",\"interpolate\":");
+                sb.Append(field.Interpolate ? "true" : "false");
                 sb.Append(",\"hasInitializer\":");
                 sb.Append(field.HasInitializer ? "true" : "false");
                 sb.Append(",\"defaultValue\":");
@@ -207,6 +209,8 @@ namespace Acacia.SourceGenerator
                 sb.Append(field.Replicated ? "true" : "false");
                 sb.Append(",\"predict\":");
                 sb.Append(field.Predict ? "true" : "false");
+                sb.Append(",\"interpolate\":");
+                sb.Append(field.Interpolate ? "true" : "false");
                 sb.Append(",\"hasInitializer\":");
                 sb.Append(field.HasInitializer ? "true" : "false");
                 sb.Append(",\"defaultValue\":");

@@ -47,7 +47,8 @@ fn read_field_metas(
     let mut names = HashSet::with_capacity(fields.len());
     for meta in fields {
         let name = meta.name;
-        if (meta.replication.predict && !meta.replication.replicated)
+        if ((meta.replication.predict || meta.replication.interpolate)
+            && !meta.replication.replicated)
             || (owner_kind == "data" && meta.replication.replicated)
         {
             return Err(RegistryError::MalformedManifest {

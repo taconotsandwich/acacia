@@ -5,16 +5,16 @@ use super::dynamic_field::{dictionary_row, is_null_value, null_value};
 use super::{
     blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary, load_field_map,
     load_named_field_map, parse_field_map, parse_named_field_map, remap_dynamic_node_refs,
-    value_table_to_blob, try_apply_value_table_to_blob, validate_dynamic_field_payload,
-    validate_dynamic_role_payload, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
-    DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata,
-    FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
+    try_apply_value_table_to_blob, validate_dynamic_field_payload, validate_dynamic_role_payload,
+    value_table_to_blob, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
+    DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource,
+    ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
     ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind,
     DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I16,
     DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
     DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
-    DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID,
-    FIELD_MAP_V1, MAX_REFERENCE_RID,
+    DYNAMIC_TAG_VECTOR4, FIELD_MAP_V1, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
 };
 
 const MALFORMED_LAYOUT_FINGERPRINT: u64 = u64::MAX;
@@ -28,7 +28,7 @@ fn network_schema_is_selected_shape_and_policy_only() {
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
-            replication: ReplicationPolicy::replicated(false),
+            replication: ReplicationPolicy::replicated(false, false),
             type_tag: DYNAMIC_TAG_I32,
             ecs_offset: 0,
             name: "Health".into(),
@@ -41,7 +41,7 @@ fn network_schema_is_selected_shape_and_policy_only() {
     assert_ne!(base.network_schema_id, 0);
 
     let mut predicted = base.clone();
-    predicted.fields[0].replication = ReplicationPolicy::replicated(true);
+    predicted.fields[0].replication = ReplicationPolicy::replicated(true, false);
     predicted.layout_fingerprint =
         crate::field_map::canonical_script_layout_fingerprint(&predicted).unwrap();
     predicted.network_schema_id =
@@ -87,7 +87,7 @@ fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
             kind: DynamicFieldKind::Array,
-            replication: ReplicationPolicy::replicated(true),
+            replication: ReplicationPolicy::replicated(true, false),
             element_tag: DYNAMIC_TAG_AGGREGATE,
             key_tag: 0,
             value_tag: 0,
@@ -552,4 +552,49 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     data.extend_from_slice(&(reference_defaults.len() as u32).to_le_bytes());
     data.extend_from_slice(reference_defaults);
     data
+}
+
+#[test]
+fn interpolation_policy_accepts_only_fixed_float_vector_and_quaternion_fields() {
+    let mut entry = FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 1,
+        layout_fingerprint: 0,
+        blob_size: 16,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            replication: ReplicationPolicy::replicated(true, true),
+            type_tag: DYNAMIC_TAG_F32,
+            ecs_offset: 0,
+            name: "Position".into(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 16],
+        dynamic_defaults: Vec::new(),
+    };
+    for tag in 0..=20 {
+        entry.fields[0].type_tag = tag;
+        let result = crate::field_map::canonical_network_schema_id(&entry);
+        assert_eq!(result.is_ok(), matches!(tag, 0 | 3 | 8..=11), "tag {tag}");
+    }
+    entry.fields[0].type_tag = DYNAMIC_TAG_F32;
+    let interpolated = crate::field_map::canonical_network_schema_id(&entry).unwrap();
+    entry.fields[0].replication.interpolate = false;
+    assert_ne!(
+        interpolated,
+        crate::field_map::canonical_network_schema_id(&entry).unwrap()
+    );
+    entry.fields.clear();
+    entry.dynamic_fields.push(DynamicFieldEntry {
+        kind: DynamicFieldKind::Array,
+        replication: ReplicationPolicy::replicated(false, true),
+        element_tag: DYNAMIC_TAG_F32,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Positions".into(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+    });
+    assert!(crate::field_map::canonical_network_schema_id(&entry).is_err());
 }
