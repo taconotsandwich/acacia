@@ -8,11 +8,13 @@ publish = false
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-paths = { path = "../acacia-paths" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 glob.workspace = true
 semver = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 thiserror.workspace = true
+tempfile.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
@@ -20,7 +22,6 @@ acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 proptest = { workspace = true }
 insta = { workspace = true }
-tempfile.workspace = true
 
 [[bench]]
 name = "resolver_cycles"

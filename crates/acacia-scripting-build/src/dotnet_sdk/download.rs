@@ -8,7 +8,7 @@ use sha2::{Digest, Sha512};
 use ureq::http::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_LENGTH};
 
 use super::manifest::ResolvedManifest;
-use super::DotnetSdkError;
+use super::{DotnetSdkControl, DotnetSdkError};
 
 const MAX_ARCHIVE_BYTES: u64 = 1024 * 1024 * 1024;
 const IO_CHUNK_BYTES: usize = 64 * 1024;
@@ -36,25 +36,39 @@ impl Drop for DownloadedArchive {
 pub(crate) fn fetch(
     manifest: &ResolvedManifest,
     directory: &Path,
+    control: &DotnetSdkControl,
 ) -> Result<DownloadedArchive, DotnetSdkError> {
+    control.check()?;
     validate_download_url(manifest)?;
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(TOTAL_TIMEOUT))
+    let total_timeout = control.deadline.map_or(TOTAL_TIMEOUT, |end| {
+        TOTAL_TIMEOUT.min(end.saturating_duration_since(std::time::Instant::now()))
+    });
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(total_timeout))
         .timeout_resolve(Some(SETUP_TIMEOUT))
         .timeout_connect(Some(SETUP_TIMEOUT))
         .timeout_send_body(Some(SETUP_TIMEOUT))
         .timeout_recv_body(Some(IDLE_TIMEOUT))
         .max_redirects(0)
         .http_status_as_error(false)
-        .build()
-        .into();
+        .build();
+    let agent = ureq::Agent::with_parts(
+        config,
+        super::download_transport::DownloadConnector(control.clone()),
+        ureq::unversioned::resolver::DefaultResolver::default(),
+    );
     let mut response = agent
         .get(&manifest.url)
         .header(ACCEPT_ENCODING, "identity")
         .call()
-        .map_err(|error| DotnetSdkError::Network {
-            url: manifest.url.clone(),
-            detail: error.to_string(),
+        .map_err(|error| {
+            control
+                .check()
+                .err()
+                .unwrap_or_else(|| DotnetSdkError::Network {
+                    url: manifest.url.clone(),
+                    detail: error.to_string(),
+                })
         })?;
     let status = response.status().as_u16();
     if status != 200 {
@@ -77,7 +91,7 @@ pub(crate) fn fetch(
     }
 
     let (archive, mut file) = create_temp_archive(directory)?;
-    let actual = stream_archive(response.body_mut().as_reader(), &mut file)?;
+    let actual = stream_archive(response.body_mut().as_reader(), &mut file, control)?;
     file.flush()
         .map_err(|source| DotnetSdkError::io("flush SDK archive", archive.path(), source))?;
     file.sync_all()
@@ -129,14 +143,22 @@ fn validate_response_headers(
     Ok(())
 }
 
-fn stream_archive(mut reader: impl Read, destination: &mut File) -> Result<String, DotnetSdkError> {
+fn stream_archive(
+    mut reader: impl Read,
+    destination: &mut File,
+    control: &DotnetSdkControl,
+) -> Result<String, DotnetSdkError> {
     let mut hasher = Sha512::new();
     let mut total = 0_u64;
     let mut chunk = [0_u8; IO_CHUNK_BYTES];
     loop {
-        let count = reader
-            .read(&mut chunk)
-            .map_err(|source| DotnetSdkError::io("read SDK download", "<network>", source))?;
+        control.check()?;
+        let count = reader.read(&mut chunk).map_err(|source| {
+            control
+                .check()
+                .err()
+                .unwrap_or_else(|| DotnetSdkError::io("read SDK download", "<network>", source))
+        })?;
         if count == 0 {
             break;
         }

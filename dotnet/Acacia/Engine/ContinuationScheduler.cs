@@ -13,6 +13,7 @@ internal static class ContinuationScheduler
 
     internal static void Add(PendingContinuation cont)
     {
+        cont.ScopeCancellationToken = ScriptContinuationScope.Token;
         if (_ticking)
             ToAdd.Add(cont);
         else
@@ -29,7 +30,8 @@ internal static class ContinuationScheduler
                 PendingContinuation? continuation = Pending.At(index);
                 if (continuation is null)
                     continue;
-                if (continuation.CancellationToken.IsCancellationRequested)
+                if (continuation.CancellationToken.IsCancellationRequested ||
+                    continuation.ScopeCancellationToken.IsCancellationRequested)
                 {
                     Pending.RemoveAt(index);
                     continue;
@@ -183,6 +185,7 @@ internal sealed class PendingContinuation
 
     /// <summary>Cancellation token for early termination.</summary>
     public CancellationToken CancellationToken { get; }
+    internal CancellationToken ScopeCancellationToken { get; set; }
 
     public PendingContinuation(Func<bool> predicate, ulong entityBits = 0,
         CancellationToken ct = default)

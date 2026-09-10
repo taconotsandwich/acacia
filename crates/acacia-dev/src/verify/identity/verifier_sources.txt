@@ -4,7 +4,6 @@ Cargo.toml
 crates/acacia-acceptance/Cargo.toml
 crates/acacia-acceptance/build.rs
 crates/acacia-acceptance/src/bounded_file.rs
-crates/acacia-acceptance/src/bounded_process.rs
 crates/acacia-acceptance/src/bounded_wasm.rs
 crates/acacia-acceptance/src/bounded_wasm/preflight.rs
 crates/acacia-acceptance/src/contract.rs
@@ -414,6 +413,7 @@ crates/acacia-dev/src/verify_steps/isolation/wasm32.rs
 crates/acacia-dev/src/verify_steps/managed_tests.rs
 crates/acacia-dev/src/verify_steps/package_tests.rs
 crates/acacia-dev/src/verify_steps/platform.rs
+crates/acacia-dev/src/verify_steps/project_tests.rs
 crates/acacia-dev/src/verify_steps/quality.rs
 crates/acacia-dev/src/verify_steps/release.rs
 crates/acacia-dev/src/verify_steps/server_features.rs
@@ -444,6 +444,14 @@ crates/acacia-engine-packages/src/manifest.rs
 crates/acacia-engine-packages/src/platform.rs
 crates/acacia-engine-packages/src/profiles.rs
 crates/acacia-engine-packages/src/resolution.rs
+crates/acacia-process-supervisor/Cargo.toml
+crates/acacia-process-supervisor/src/capture.rs
+crates/acacia-process-supervisor/src/command.rs
+crates/acacia-process-supervisor/src/lib.rs
+crates/acacia-process-supervisor/src/line_channel.rs
+crates/acacia-process-supervisor/src/line_channel/transport.rs
+crates/acacia-process-supervisor/src/unix.rs
+crates/acacia-process-supervisor/src/windows.rs
 crates/acacia-validation/Cargo.toml
 crates/acacia-validation/src/assessment.rs
 crates/acacia-validation/src/bin/validation.rs

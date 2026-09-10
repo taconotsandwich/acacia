@@ -19691,6 +19691,94 @@ internal static partial class NativeMethods
     }
 
 #endif
+    /// <summary>Get the live frame delta in seconds.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_delta_time")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_time_get_delta_time_native();
+
+    internal static float acacia_time_get_delta_time()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_delta_time_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_delta_time_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_delta_time", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the resolved live fixed delta in seconds.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_fixed_delta_time")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_time_get_fixed_delta_time_native();
+
+    internal static float acacia_time_get_fixed_delta_time()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_fixed_delta_time_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_fixed_delta_time_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_fixed_delta_time", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the current frame count.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_frame_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_time_get_frame_count_native();
+
+    internal static ulong acacia_time_get_frame_count()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_frame_count_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_frame_count_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_frame_count", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the current fixed iteration count, or zero without a fixed clock.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_fixed_tick_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_time_get_fixed_tick_count_native();
+
+    internal static ulong acacia_time_get_fixed_tick_count()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_fixed_tick_count_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_fixed_tick_count_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_fixed_tick_count", __ffiStart);
+        }
+    }
+
     /// <summary>Get elapsed time in seconds since engine start.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_elapsed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

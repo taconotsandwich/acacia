@@ -37,12 +37,12 @@ fn build_validation_is_owned_by_build_crate() {
 }
 
 #[test]
-fn default_features_expose_build_and_run_commands() {
+fn default_features_expose_project_commands() {
     let manifest = manifest();
 
     assert_eq!(
         feature_members(&manifest, "default"),
-        BTreeSet::from(["build".to_string(), "run".to_string()]),
+        BTreeSet::from(["build".to_string(), "run".to_string(), "test".to_string()]),
     );
     assert_eq!(
         feature_members(&manifest, "run"),
@@ -62,6 +62,7 @@ fn full_feature_exposes_every_optional_command_family() {
             "editor".to_string(),
             "import".to_string(),
             "run".to_string(),
+            "test".to_string(),
         ]),
     );
 }

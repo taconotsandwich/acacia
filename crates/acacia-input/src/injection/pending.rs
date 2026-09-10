@@ -1,0 +1,203 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::InputResource;
+
+use super::provider::InputQueue;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum PendingInputEvent {
+    Key {
+        name: String,
+        pressed: bool,
+    },
+    Text(String),
+    Pointer([f32; 2]),
+    MouseButton {
+        name: String,
+        pressed: bool,
+    },
+    Wheel([f32; 2]),
+    GamepadButton {
+        device: u32,
+        name: String,
+        pressed: bool,
+    },
+    GamepadAxis {
+        device: u32,
+        name: String,
+        value: f32,
+    },
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct PendingGamepad {
+    held: BTreeSet<String>,
+    axes: BTreeMap<String, f32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PendingInput {
+    keyboard_held: BTreeSet<String>,
+    mouse_held: BTreeSet<String>,
+    pointer_position: Option<[f32; 2]>,
+    scroll: [f32; 2],
+    gamepads: BTreeMap<u32, PendingGamepad>,
+    events: Vec<PendingInputEvent>,
+}
+
+impl PendingInput {
+    pub fn queue_keyboard_held(&mut self, keys: &[String]) {
+        let desired = keys.iter().cloned().collect::<BTreeSet<_>>();
+        for key in self.keyboard_held.clone().difference(&desired) {
+            self.queue_key(key, false);
+        }
+        for key in desired {
+            self.queue_key(&key, true);
+        }
+    }
+
+    pub fn queue_key(&mut self, name: &str, pressed: bool) {
+        let changed = if pressed {
+            self.keyboard_held.insert(name.to_owned())
+        } else {
+            self.keyboard_held.remove(name)
+        };
+        if changed {
+            self.events.push(PendingInputEvent::Key {
+                name: name.to_owned(),
+                pressed,
+            });
+        }
+    }
+
+    pub fn queue_keyboard_text(&mut self, text: &str) {
+        if !text.is_empty() {
+            self.events.push(PendingInputEvent::Text(text.to_owned()));
+        }
+    }
+
+    pub fn queue_pointer_held(&mut self, position: [f32; 2], buttons: &[String]) {
+        self.queue_pointer(position);
+        let desired = buttons.iter().cloned().collect::<BTreeSet<_>>();
+        for button in self.mouse_held.clone().difference(&desired) {
+            self.queue_mouse_button(button, false);
+        }
+        for button in desired {
+            self.queue_mouse_button(&button, true);
+        }
+    }
+
+    pub fn queue_pointer(&mut self, position: [f32; 2]) {
+        if self.pointer_position == Some(position) {
+            return;
+        }
+        self.pointer_position = Some(position);
+        self.events.push(PendingInputEvent::Pointer(position));
+    }
+
+    pub fn pointer_position(&self) -> Option<[f32; 2]> {
+        self.pointer_position
+    }
+
+    pub fn queue_mouse_button(&mut self, name: &str, pressed: bool) {
+        let changed = if pressed {
+            self.mouse_held.insert(name.to_owned())
+        } else {
+            self.mouse_held.remove(name)
+        };
+        if changed {
+            if self.pointer_position.is_none() {
+                self.queue_pointer([0.0, 0.0]);
+            }
+            self.events.push(PendingInputEvent::MouseButton {
+                name: name.to_owned(),
+                pressed,
+            });
+        }
+    }
+
+    pub fn scroll_after(&self, delta: [f32; 2]) -> [f32; 2] {
+        [self.scroll[0] + delta[0], self.scroll[1] + delta[1]]
+    }
+
+    pub fn queue_scroll(&mut self, delta: [f32; 2]) {
+        self.scroll = self.scroll_after(delta);
+        self.events.push(PendingInputEvent::Wheel(delta));
+    }
+
+    pub fn queue_gamepad_button(&mut self, device: u32, name: &str, pressed: bool) {
+        let gamepad = self.gamepads.entry(device).or_default();
+        let changed = if pressed {
+            gamepad.held.insert(name.to_owned())
+        } else {
+            gamepad.held.remove(name)
+        };
+        if changed {
+            self.events.push(PendingInputEvent::GamepadButton {
+                device,
+                name: name.to_owned(),
+                pressed,
+            });
+        }
+    }
+
+    pub fn queue_gamepad_axis(&mut self, device: u32, name: &str, value: f32) {
+        self.gamepads
+            .entry(device)
+            .or_default()
+            .axes
+            .insert(name.to_owned(), value);
+        self.events.push(PendingInputEvent::GamepadAxis {
+            device,
+            name: name.to_owned(),
+            value,
+        });
+    }
+
+    pub fn release_all(&mut self) {
+        self.queue_keyboard_held(&[]);
+        for button in self.mouse_held.clone() {
+            self.queue_mouse_button(&button, false);
+        }
+        for (device, gamepad) in self.gamepads.clone() {
+            for button in gamepad.held {
+                self.queue_gamepad_button(device, &button, false);
+            }
+            for (axis, value) in gamepad.axes {
+                if value != 0.0 {
+                    self.queue_gamepad_axis(device, &axis, 0.0);
+                }
+            }
+        }
+    }
+
+    pub fn pending_event_count(&self) -> usize {
+        self.events.len()
+    }
+
+    pub fn events(&self) -> &[PendingInputEvent] {
+        &self.events
+    }
+
+    pub fn gamepad_ids(&self) -> impl Iterator<Item = u32> + '_ {
+        self.gamepads.keys().copied()
+    }
+
+    pub fn apply_to(
+        &self,
+        input: &mut InputResource,
+        provider: &InputQueue,
+    ) -> Result<(), crate::InputPollError> {
+        provider.queue(self, input.raw_state.mouse.position);
+        input.poll_tick()
+    }
+
+    pub fn finish_frame(&mut self) {
+        self.events.clear();
+        self.scroll = [0.0, 0.0];
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/injection.rs"]
+mod tests;

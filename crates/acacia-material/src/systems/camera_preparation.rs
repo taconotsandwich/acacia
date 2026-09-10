@@ -15,6 +15,7 @@ fn upload_instance_buffer_for_job(world: &mut acacia_ecs::World) -> bool {
         || world.get_resource::<BindGroupStore>().is_none()
         || world.get_resource::<InstanceBuffer>().is_none()
         || world.get_resource::<InstanceGpuBuffer>().is_none()
+        || world.get_resource::<ModelBindGroupStore>().is_none()
     {
         return false;
     }
@@ -22,22 +23,22 @@ fn upload_instance_buffer_for_job(world: &mut acacia_ecs::World) -> bool {
     let mut buffers = world.remove_resource::<BufferStore>().unwrap();
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
     let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
+    let mut model_groups = world.remove_resource::<ModelBindGroupStore>().unwrap();
     let mut gpu_buffer = world.remove_resource::<InstanceGpuBuffer>().unwrap();
     let result = {
         let gpu = world.resource::<GpuDevice>();
         let cpu_buffer = world.resource::<InstanceBuffer>();
-        gpu_buffer.upload(
-            &gpu,
-            &mut buffers,
-            &mut uploads,
-            &mut bind_groups,
-            &cpu_buffer,
-        )
+        gpu_buffer
+            .upload(&gpu, &mut buffers, &mut uploads, &cpu_buffer)
+            .and_then(|_| {
+                model_groups.rebind_instances(&gpu, &buffers, &mut bind_groups, gpu_buffer.buffer)
+            })
     };
     world.insert_resource(buffers);
     world.insert_resource(uploads);
     world.insert_resource(bind_groups);
     world.insert_resource(gpu_buffer);
+    world.insert_resource(model_groups);
     result.expect("failed to queue camera instance buffer upload");
     true
 }

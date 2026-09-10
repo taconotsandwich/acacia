@@ -8,7 +8,6 @@ use acacia_render3d::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDis
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::DrawLists;
-use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::light_buffer::LightBuffer3D;
 use crate::material::MaterialPassMask;
 use crate::pbr::{DeferredLightingPipelineRes, PbrPipelineRes};

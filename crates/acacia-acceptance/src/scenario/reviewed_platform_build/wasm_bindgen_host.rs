@@ -1,3 +1,4 @@
+use acacia_process_supervisor::run_captured;
 use std::{
     fs, io,
     path::{Component, Path, PathBuf},
@@ -9,7 +10,6 @@ use serde::Deserialize;
 
 use crate::{
     bounded_file::read_bounded_nofollow_regular_file,
-    bounded_process::run_bounded,
     executable_artifact::{HostedExecutableArtifact, RequiredExecutableArtifact},
 };
 
@@ -98,11 +98,13 @@ fn validate_version(executable: &Path, label: &str) -> Result<(), String> {
                 .parent()
                 .ok_or_else(|| format!("{label} has no parent directory"))?,
         );
-    let output = run_bounded(
+    let output = run_captured(
         &mut command,
         &format!("{label} version probe"),
-        Duration::from_secs(30),
-    )?;
+        Some(std::time::Instant::now() + Duration::from_secs(30)),
+        &|| false,
+    )
+    .map_err(|error| error.to_string())?;
     let expected = format!("wasm-bindgen {LOCKED_WASM_BINDGEN_VERSION}\n");
     if !output.status.success() || output.stdout != expected.as_bytes() || !output.stderr.is_empty()
     {

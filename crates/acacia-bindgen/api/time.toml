@@ -1,4 +1,28 @@
 [[functions]]
+name = "acacia_time_get_delta_time"
+returns = "f32"
+params = []
+doc = "Get the live frame delta in seconds."
+
+[[functions]]
+name = "acacia_time_get_fixed_delta_time"
+returns = "f32"
+params = []
+doc = "Get the resolved live fixed delta in seconds."
+
+[[functions]]
+name = "acacia_time_get_frame_count"
+returns = "u64"
+params = []
+doc = "Get the current frame count."
+
+[[functions]]
+name = "acacia_time_get_fixed_tick_count"
+returns = "u64"
+params = []
+doc = "Get the current fixed iteration count, or zero without a fixed clock."
+
+[[functions]]
 name = "acacia_time_get_elapsed"
 returns = "f64"
 params = []

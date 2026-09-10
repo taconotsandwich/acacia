@@ -1,3 +1,4 @@
+use acacia_process_supervisor::run_captured;
 use std::{
     ffi::OsString,
     fs, io,
@@ -11,8 +12,7 @@ use super::{
     WEB_RUST_TARGET,
 };
 use crate::{
-    bounded_file::read_bounded_nofollow_regular_file, bounded_process::run_bounded,
-    bounded_wasm::validate_bounded_core_wasm,
+    bounded_file::read_bounded_nofollow_regular_file, bounded_wasm::validate_bounded_core_wasm,
 };
 
 const TARGET_PROBE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -42,11 +42,13 @@ pub(super) fn compile_host_rust_target(
         .current_dir(workspace.path())
         .stdin(Stdio::null());
     super::host_environment::prepare_host_tool_command(&mut command)?;
-    let output = run_bounded(
+    let output = run_captured(
         &mut command,
         &format!("Rust target `{target}` compile probe"),
-        TARGET_PROBE_TIMEOUT,
+        Some(std::time::Instant::now() + TARGET_PROBE_TIMEOUT),
+        &|| false,
     )
+    .map_err(|error| error.to_string())
     .map_err(bounded_process_error);
 
     let result = match output {

@@ -8,9 +8,18 @@ fn fixture() -> (tempfile::TempDir, ProjectImageBuild) {
         "[project]\nname = \"publication\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let build =
-        ProjectImageBuild::generate(temp.path(), &[], None, false, false, ScriptImageMode::Play)
-            .unwrap();
+    let build = ProjectImageBuild::generate(
+        temp.path(),
+        &[],
+        None,
+        false,
+        false,
+        ScriptImageMode::Play,
+        false,
+        None,
+        &|| false,
+    )
+    .unwrap();
     std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
     (temp, build)
 }
@@ -27,11 +36,11 @@ fn failed_or_invalid_metadata_preserves_the_published_image() {
         &build,
         "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
     );
-    let first = build.publish().unwrap();
+    let first = build.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
     for body in ["exit 2", "printf '%s' 'invalid json' > \"$2\""] {
         emitter(&build, body);
-        assert!(build.publish().is_err());
+        assert!(build.publish(None, &|| false).is_err());
         assert_eq!(
             std::fs::read(build.root.join("current.json")).unwrap(),
             descriptor
@@ -50,7 +59,7 @@ fn a_descriptor_cannot_select_an_executable_outside_its_project_images() {
         &build,
         "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
     );
-    let mut image = build.publish().unwrap();
+    let mut image = build.publish(None, &|| false).unwrap();
     ProjectPlayImage::load(temp.path()).unwrap();
     let outside = temp.path().join("outside");
     std::fs::write(&outside, "outside executable").unwrap();
@@ -72,10 +81,10 @@ fn server_metadata_does_not_replace_the_client_play_image() {
         &build,
         "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
     );
-    let client = build.publish().unwrap();
+    let client = build.publish(None, &|| false).unwrap();
     build.server = true;
     emitter(&build, "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"\nexit 0");
-    let server = build.publish().unwrap();
+    let server = build.publish(None, &|| false).unwrap();
     assert_ne!(client.executable, server.executable);
     assert_eq!(
         ProjectPlayImage::load(temp.path()).unwrap().executable,
@@ -89,24 +98,32 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
     let valid =
         "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"";
     emitter(&play, valid);
-    let current = play.publish().unwrap();
+    let current = play.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(play.root.join("current.json")).unwrap();
-    let inspection = ProjectImageBuild::generate(
-        temp.path(),
-        &[],
-        None,
-        false,
-        false,
-        ScriptImageMode::Inspection,
-    )
-    .unwrap();
-    std::fs::create_dir_all(inspection.binary.parent().unwrap()).unwrap();
-    emitter(&inspection, valid);
-    let inspected = inspection.publish().unwrap();
-    assert_eq!(
-        std::fs::read(inspected.manifest).unwrap(),
-        std::fs::read(current.manifest).unwrap()
-    );
+    for tests in [false, true] {
+        let inspection = ProjectImageBuild::generate(
+            temp.path(),
+            &[],
+            None,
+            false,
+            false,
+            ScriptImageMode::Inspection,
+            tests,
+            None,
+            &|| false,
+        )
+        .unwrap();
+        let command = inspection.command().unwrap();
+        assert!(!command.get_args().any(|arg| arg == IMPORT_WORKER_NAME));
+        std::fs::create_dir_all(inspection.binary.parent().unwrap()).unwrap();
+        emitter(&inspection, valid);
+        let inspected = inspection.publish(None, &|| false).unwrap();
+        assert_eq!(
+            std::fs::read(inspected.manifest).unwrap(),
+            std::fs::read(&current.manifest).unwrap()
+        );
+        assert!(!inspection.root.join("current.json").exists());
+    }
     assert_eq!(
         std::fs::read(play.root.join("current.json")).unwrap(),
         descriptor
@@ -115,13 +132,12 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
         ProjectPlayImage::load(temp.path()).unwrap().executable,
         current.executable
     );
-    assert!(!inspection.root.join("current.json").exists());
 }
 
 #[test]
 fn only_editor_play_links_the_backend_and_exports_host_symbols() {
     for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-        let (manifest, _) = render(&[], false, mode).unwrap();
+        let (manifest, _) = render(&[], false, mode, false).unwrap();
         let manifest: toml::Table = toml::from_str(&manifest).unwrap();
         let child = &manifest["dependencies"]["acacia-play-child"];
         assert_eq!(child["default-features"].as_bool(), Some(false));
@@ -143,7 +159,7 @@ fn only_editor_play_links_the_backend_and_exports_host_symbols() {
 fn inspection_inherits_general_profiles_without_runtime_package_overrides() {
     let workspace: toml::Table = toml::from_str(include_str!("../../../../../Cargo.toml")).unwrap();
     for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-        let (manifest, _) = render(&[], false, mode).unwrap();
+        let (manifest, _) = render(&[], false, mode, false).unwrap();
         let manifest: toml::Table = toml::from_str(&manifest).unwrap();
         let mut expected = workspace["profile"].clone();
         if mode == ScriptImageMode::Inspection {
@@ -181,13 +197,13 @@ esac
     );
     std::fs::write(&build.binary, source).unwrap();
     std::fs::set_permissions(&build.binary, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let first = build.publish().unwrap();
+    let first = build.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
     let scripts = std::fs::read(&first.manifest).unwrap();
     let declarations = std::fs::read(&first.editor_declarations).unwrap();
     for state_value in ["invalid", "skip", "failure", "bad-dimension"] {
         std::fs::write(&state, state_value).unwrap();
-        assert!(build.publish().is_err(), "{state_value}");
+        assert!(build.publish(None, &|| false).is_err(), "{state_value}");
         assert_eq!(
             std::fs::read(build.root.join("current.json")).unwrap(),
             descriptor
@@ -202,4 +218,311 @@ esac
             first.executable
         );
     }
+}
+
+#[test]
+fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
+    let (temp, first) = fixture();
+    let source = first.root.join("source/src/main.rs");
+    let original = std::fs::read(&source).unwrap();
+    let started = Instant::now();
+    let error = ProjectImageBuild::generate(
+        temp.path(),
+        &[],
+        None,
+        false,
+        false,
+        ScriptImageMode::Play,
+        false,
+        Some(started + Duration::from_millis(40)),
+        &|| false,
+    )
+    .err()
+    .expect("second build must wait for the held lock");
+    assert_process_error(
+        &error,
+        acacia_process_supervisor::ProcessRunErrorKind::Deadline,
+    );
+    assert!(started.elapsed() < Duration::from_secs(1));
+    assert_eq!(std::fs::read(source).unwrap(), original);
+}
+
+#[test]
+fn canceling_metadata_emission_keeps_the_previous_publication() {
+    let (temp, build) = fixture();
+    emitter(
+        &build,
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+    );
+    let first = build.publish(None, &|| false).unwrap();
+    let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
+    let started = temp.path().join("metadata-started");
+    emitter(
+        &build,
+        &format!("printf started > {started:?}\nexec sleep 30"),
+    );
+    let error = build
+        .publish(Some(Instant::now() + Duration::from_secs(15)), &|| {
+            started.is_file()
+        })
+        .unwrap_err();
+    assert!(started.is_file(), "metadata process did not start: {error}");
+    assert_process_error(
+        &error,
+        acacia_process_supervisor::ProcessRunErrorKind::Canceled,
+    );
+    assert_eq!(
+        std::fs::read(build.root.join("current.json")).unwrap(),
+        descriptor
+    );
+    assert_eq!(
+        ProjectPlayImage::load(temp.path()).unwrap().executable,
+        first.executable
+    );
+}
+
+#[test]
+fn expired_publication_budget_does_not_launch_the_image() {
+    let (temp, build) = fixture();
+    let started = temp.path().join("metadata-started");
+    emitter(&build, &format!("printf started > {started:?}"));
+    let error = build.publish(Some(Instant::now()), &|| false).unwrap_err();
+    assert_process_error(
+        &error,
+        acacia_process_supervisor::ProcessRunErrorKind::Deadline,
+    );
+    assert!(!started.exists());
+    assert!(!build.root.join("current.json").exists());
+}
+
+fn assert_process_error(
+    error: &PlayImageBuildError,
+    expected: acacia_process_supervisor::ProcessRunErrorKind,
+) {
+    let PlayImageBuildError::Process(process) = error else {
+        panic!("expected a typed process failure: {error}");
+    };
+    assert_eq!(process.kind, expected);
+    assert!(process.cleanup_complete, "{process}");
+}
+
+#[test]
+fn generated_cargo_receives_the_identity_of_its_engine_checkout() {
+    let (_project, build) = fixture();
+    let command = build.command().unwrap();
+    let encoded = command
+        .get_envs()
+        .find(|(name, _)| *name == acacia_engine_identity::ENGINE_IDENTITY_ENV)
+        .and_then(|(_, value)| value)
+        .unwrap();
+    let supplied: EngineBuildIdentity = serde_json::from_str(encoded.to_str().unwrap()).unwrap();
+    let expected = capture::from_source(&build.engine_root).unwrap();
+    assert_eq!(supplied, expected);
+    assert_eq!(supplied, build.engine_identity);
+    assert_eq!(
+        command.get_current_dir(),
+        Some(build.project_root.as_path())
+    );
+    assert_ne!(build.engine_root, build.project_root);
+}
+
+#[test]
+fn changed_engine_identity_blocks_compilation_and_publication() {
+    let (project, mut build) = fixture();
+    let export = tempfile::tempdir().unwrap();
+    let stamp = export
+        .path()
+        .join(acacia_engine_identity::ENGINE_IDENTITY_FILE);
+    let first = EngineBuildIdentity::new("0.1.0".into(), "a".repeat(40), false).unwrap();
+    capture::write(&stamp, &first).unwrap();
+    build.engine_root = export.path().to_path_buf();
+    build.engine_identity = capture::from_source(&build.engine_root).unwrap();
+    emitter(
+        &build,
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+    );
+    let image = build.publish(None, &|| false).unwrap();
+    let publication = std::fs::read(build.root.join("current.json")).unwrap();
+    let second = EngineBuildIdentity::new("0.1.0".into(), "b".repeat(40), false).unwrap();
+    capture::write(&stamp, &second).unwrap();
+    assert!(build
+        .command()
+        .unwrap_err()
+        .to_string()
+        .contains("identity changed"));
+    assert!(build
+        .publish(None, &|| false)
+        .unwrap_err()
+        .to_string()
+        .contains("identity changed"));
+    assert_eq!(
+        std::fs::read(build.root.join("current.json")).unwrap(),
+        publication
+    );
+    assert_eq!(
+        ProjectPlayImage::load(project.path()).unwrap().executable,
+        image.executable
+    );
+}
+
+#[test]
+fn test_images_publish_the_real_import_worker_with_immutable_identity() {
+    let (temp, regular) = fixture();
+    emitter(
+        &regular,
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+    );
+    let ordinary = regular.publish(None, &|| false).unwrap();
+    drop(regular);
+    let build = ProjectImageBuild::generate(
+        temp.path(),
+        &[],
+        None,
+        false,
+        false,
+        ScriptImageMode::Play,
+        true,
+        None,
+        &|| false,
+    )
+    .unwrap();
+    let manifest: toml::Table =
+        toml::from_str(&std::fs::read_to_string(build.root.join("source/Cargo.toml")).unwrap())
+            .unwrap();
+    let worker_source = manifest["bin"][0]["path"].as_str().unwrap();
+    assert_eq!(
+        Path::new(worker_source).canonicalize().unwrap(),
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../acacia-import/src/bin/acacia-import-worker.rs")
+            .canonicalize()
+            .unwrap()
+    );
+    let command = build.command().unwrap();
+    let arguments = command.get_args().collect::<Vec<_>>();
+    assert!(arguments
+        .windows(2)
+        .any(|pair| pair[0] == "--bin" && pair[1] == IMPORT_WORKER_NAME));
+
+    std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
+    emitter(
+        &build,
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+    );
+    let worker = build.binary.with_file_name(IMPORT_WORKER_NAME);
+    std::fs::write(&worker, "first worker").unwrap();
+    let first = build.publish(None, &|| false).unwrap();
+    std::fs::write(&worker, "rebuilt worker").unwrap();
+    let second = build.publish(None, &|| false).unwrap();
+    assert_ne!(first.executable.parent(), second.executable.parent());
+    assert_eq!(
+        std::fs::read_to_string(first.executable.with_file_name(IMPORT_WORKER_NAME)).unwrap(),
+        "first worker"
+    );
+    assert_eq!(
+        std::fs::read_to_string(second.executable.with_file_name(IMPORT_WORKER_NAME)).unwrap(),
+        "rebuilt worker"
+    );
+    assert_eq!(
+        ProjectPlayImage::load(temp.path()).unwrap().executable,
+        ordinary.executable
+    );
+}
+
+#[test]
+fn test_feature_selection_respects_each_plugin_and_shipping_build() {
+    let mut plugin = ResolvedNativePlugin {
+        key: "scripts".into(),
+        package_name: "authored".into(),
+        library_name: "authored".into(),
+        crate_dir: PathBuf::from("/authored/scripts"),
+        workspace_root: PathBuf::from("/authored"),
+        cargo_manifest: toml::from_str("[features]\nserver = []\nacacia-tests = []\n").unwrap(),
+        carries_rust_scripts: true,
+    };
+    for server in [false, true] {
+        for tests in [false, true] {
+            for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
+                let (manifest, _) = render(&[plugin.clone()], server, mode, tests).unwrap();
+                let manifest: toml::Table = toml::from_str(&manifest).unwrap();
+                let dependency = &manifest["dependencies"]["project_script_0"];
+                let selected = dependency
+                    .get("features")
+                    .and_then(toml::Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                assert_eq!(selected.contains(&"acacia-tests".into()), tests);
+                assert_eq!(selected.contains(&"server".into()), server);
+                assert_eq!(
+                    dependency
+                        .get("default-features")
+                        .and_then(toml::Value::as_bool),
+                    server.then_some(false)
+                );
+                assert_eq!(
+                    manifest["dependencies"].get("acacia-import").is_some(),
+                    tests && mode == ScriptImageMode::Play
+                );
+                assert_eq!(
+                    manifest["dependencies"]["acacia-play-child"]
+                        .get("features")
+                        .and_then(toml::Value::as_array)
+                        .unwrap()
+                        .contains(&"project-tests".into()),
+                    tests && mode == ScriptImageMode::Play
+                );
+                if mode == ScriptImageMode::Inspection {
+                    assert!(manifest["dependencies"]["acacia-play-child"]["features"]
+                        .as_array()
+                        .unwrap()
+                        .is_empty());
+                    assert!(manifest.get("bin").is_none());
+                }
+            }
+        }
+    }
+    plugin.cargo_manifest = toml::from_str("[features]\nserver = []\n").unwrap();
+    let (manifest, _) = render(&[plugin], false, ScriptImageMode::Play, true).unwrap();
+    let manifest: toml::Table = toml::from_str(&manifest).unwrap();
+    assert!(manifest["dependencies"]["project_script_0"]
+        .get("features")
+        .is_none());
+}
+
+#[test]
+fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
+    let plugin = ResolvedNativePlugin {
+        key: "tests".into(),
+        package_name: "authored-tests".into(),
+        library_name: "authored_tests".into(),
+        crate_dir: PathBuf::from("/authored/tests"),
+        workspace_root: PathBuf::from("/authored"),
+        cargo_manifest: toml::from_str(
+            "[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\nacacia-test = { version = \"0.1\", optional = true }\n",
+        ).unwrap(),
+        carries_rust_scripts: false,
+    };
+    for tests in [false, true] {
+        let selected = [plugin.clone()]
+            .into_iter()
+            .filter(|plugin| plugin.needs_script_host(tests))
+            .collect::<Vec<_>>();
+        let (manifest, main) = render(&selected, false, ScriptImageMode::Play, tests).unwrap();
+        let manifest: toml::Table = toml::from_str(&manifest).unwrap();
+        let dependency = manifest["dependencies"].get("project_script_0");
+        assert_eq!(dependency.is_some(), tests);
+        assert_eq!(main.contains("extern crate project_script_0;"), tests);
+        if let Some(dependency) = dependency {
+            assert_eq!(dependency["package"].as_str(), Some("authored-tests"));
+            assert_eq!(
+                dependency["features"].as_array().unwrap(),
+                &[toml::Value::String("acacia-tests".into())]
+            );
+        }
+    }
+    let mut no_tests = plugin.clone();
+    no_tests.cargo_manifest = toml::from_str("[features]\nserver = []\n").unwrap();
+    assert!(!no_tests.needs_script_host(true));
+    no_tests.carries_rust_scripts = true;
+    assert!(no_tests.needs_script_host(false));
+    assert!(no_tests.needs_script_host(true));
 }

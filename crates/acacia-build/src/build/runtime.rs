@@ -48,7 +48,8 @@ pub(super) fn step_compile_runtime(
     if ctx.target == TargetPlatform::Bare {
         return Err(CliError::BareHostPending);
     }
-    if !ctx.host_plugins.is_empty() {
+    if !ctx.host_plugins.is_empty() || ctx.test_host == Some(super::context::TestBuildHost::Player)
+    {
         let plugins = ctx.host_plugins.clone();
         return super::embedded_host::compile_embedded_host_runtime(
             ctx,
@@ -302,24 +303,7 @@ pub(super) fn snapshot_host_runtime_artifact(
     cargo_artifact_dir: &Path,
     snapshot_dir: &Path,
 ) -> Result<PathBuf, CliError> {
-    let filename = match target {
-        TargetPlatform::Windows => "acacia-runtime.exe",
-        TargetPlatform::Linux
-        | TargetPlatform::SteamOS
-        | TargetPlatform::Fedora
-        | TargetPlatform::Ubuntu
-        | TargetPlatform::MacOS => "acacia-runtime",
-        TargetPlatform::Android
-        | TargetPlatform::Ios
-        | TargetPlatform::IosSimulator
-        | TargetPlatform::Web => {
-            return Err(CliError::Other(format!(
-                "target '{}' has no host runtime executable",
-                target.package_token()
-            )))
-        }
-        TargetPlatform::Bare => return Err(CliError::BareHostPending),
-    };
+    let filename = super::runtime_stage::runtime_artifact_name(target)?;
     let source = cargo_artifact_dir.join(filename);
     if !source.is_file() {
         return Err(CliError::Other(format!(

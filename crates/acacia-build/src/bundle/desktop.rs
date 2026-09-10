@@ -28,7 +28,10 @@ pub fn bundle_macos(
     app_name: &str,
     executable: &Path,
     managed_host_mode: Option<ManagedHostMode>,
-) -> Result<(), std::io::Error> {
+    deadline: Option<std::time::Instant>,
+    canceled: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(), crate::BuildError> {
+    acacia_process_supervisor::check_cancellation("bundle macOS application", deadline, canceled)?;
     let declarations = load_project_bundle_declarations(executable)?;
     let project_dir = declarations.project_dir.as_path();
     let bundle = &declarations.manifest.bundle;
@@ -75,7 +78,18 @@ pub fn bundle_macos(
 
         let plist = build_info_plist(app_name, &bundle.macos.info_plist)?;
         std::fs::write(contents.join("Info.plist"), plist)?;
-        sign_macos_bundle(app_dir, &executable_destination, entitlements)?;
+        sign_macos_bundle(
+            app_dir,
+            &executable_destination,
+            entitlements,
+            deadline,
+            canceled,
+        )?;
+        acacia_process_supervisor::check_cancellation(
+            "publish macOS application",
+            deadline,
+            canceled,
+        )?;
 
         Ok(())
     })

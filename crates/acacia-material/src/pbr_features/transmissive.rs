@@ -83,10 +83,6 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: LightBuffer3D missing");
                     return;
                 };
-                let Some(instance_buffer) = world.get_resource::<InstanceGpuBuffer>() else {
-                    tracing::warn!("forward_transmissive: InstanceGpuBuffer missing");
-                    return;
-                };
                 let indirect_args = if res.gpu.supports_multi_draw_indirect() {
                     world
                         .get_resource::<IndirectDrawBuffer>()
@@ -100,24 +96,22 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: camera bind group lookup failed");
                     return;
                 };
-                let Ok(light_bg) = res.bind_groups.get_group(light_buffer.bind_group) else {
-                    tracing::warn!("forward_transmissive: light bind group lookup failed");
+                let Ok(lights) = res.buffers.get(light_buffer.buffer) else {
+                    tracing::warn!("forward_transmissive: light buffer lookup failed");
                     return;
                 };
-                let Ok(instance_bg) = res.bind_groups.get_group(instance_buffer.bind_group) else {
-                    tracing::warn!("forward_transmissive: instance bind group lookup failed");
+                let Ok(scene_bg) = scene_color.fragment_bind_group(
+                    res.gpu,
+                    &pipeline_res.scene_color_bg_layout,
+                    lights,
+                ) else {
+                    tracing::warn!("forward_transmissive: scene bind group creation failed");
                     return;
                 };
 
                 let pass = ctx.pass();
-                // Transmissive layout: the forward (lit) groups plus the
-                // scene-color snapshot at 5. Camera (0), lights (1), instances
-                // (4), and the snapshot (5) are constant across the list;
-                // model (2) and material (3) vary per draw.
                 pass.set_bind_group(0, camera_bg, &[]);
-                pass.set_bind_group(1, light_bg, &[]);
-                pass.set_bind_group(4, instance_bg, &[]);
-                pass.set_bind_group(5, &scene_color.fragment_bind_group, &[]);
+                pass.set_bind_group(1, &scene_bg, &[]);
 
                 // Opaque depth semantics render order-independently (no
                 // back-to-front reversal). Rebind the pipeline only across a

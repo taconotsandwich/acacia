@@ -262,6 +262,7 @@ fn every_dotnet_test_step_declares_exact_target_evidence() {
             ),
             "fast.dotnet-engine-tests"
             | "fast.dotnet-editor-tests"
+            | "fast.dotnet-testing-tests"
             | "fast.dotnet-weaver-tests" => None,
             other => panic!("unreviewed dotnet test step `{other}`"),
         };
@@ -285,6 +286,7 @@ fn every_dotnet_test_step_declares_exact_target_evidence() {
         "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
         "dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj",
         "dotnet/Acacia/Weaver/Tests/WeaverTests.csproj",
+        "dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj",
     ] {
         let source = std::fs::read_to_string(root.join(project)).unwrap();
         for exact in [

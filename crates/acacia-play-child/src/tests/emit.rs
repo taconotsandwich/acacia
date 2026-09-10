@@ -7,10 +7,8 @@ use acacia_script_rs::{render_manifest_from_registry, SCRIPT_ABI_REVISION};
 
 use crate::emit::emit_script_manifests;
 
-/// The workspace child links no project scripts, so what it publishes is the
-/// empty-registry rendering -- a complete document all the same, and the one a
-/// consumer reads back. A project's child image is this same rendering over the
-/// records its script crates linked in.
+/// The workspace child links no project scripts. A test worker also links the
+/// framework's native driver; both images publish their own complete registry.
 #[test]
 fn emit_writes_the_canonical_document_of_this_image() {
     let dir = tempfile::tempdir().expect("a scratch directory");
@@ -23,10 +21,18 @@ fn emit_writes_the_canonical_document_of_this_image() {
         serde_json::from_str(&text).expect("the document must round-trip through serde_json");
     assert_eq!(document.schema, SCRIPT_MANIFEST_JSON_SCHEMA);
     assert_eq!(document.abi_revision, SCRIPT_ABI_REVISION);
-    assert!(
-        document.scripts.is_empty() && document.data.is_empty(),
-        "the workspace child links no project scripts: {text}"
-    );
+    let expected_scripts: &[&str] = if cfg!(feature = "project-tests") {
+        &["acacia_test::NativeTestDriver"]
+    } else {
+        &[]
+    };
+    let scripts = document
+        .scripts
+        .iter()
+        .map(|script| script.name.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(scripts, expected_scripts);
+    assert!(document.data.is_empty(), "{text}");
 
     let rendered = render_manifest_from_registry()
         .expect("the registry must render again")

@@ -2,6 +2,7 @@ use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::ImportPreparationControl;
 use acacia_asset::{
     ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
 };
@@ -13,7 +14,10 @@ use super::process::{WorkerLaunchIdentity, WorkerProcess};
 use super::process_error::{InvocationError, WorkerStartupError};
 use super::process_retirement::ProcessRetirement;
 
+mod shutdown;
+
 pub(crate) struct WorkerSupervisor {
+    control: ImportPreparationControl,
     launch: WorkerLaunchIdentity,
     initialization: WorkerInitialization,
     catalog: ImporterCatalog,
@@ -26,6 +30,7 @@ impl WorkerSupervisor {
         executable: &Path,
         initialization: &WorkerInitialization,
         config: WorkerPoolConfig,
+        control: ImportPreparationControl,
     ) -> Result<(Self, ImporterCatalog), WorkerStartupError> {
         let pool = Arc::new(PoolShared::new(1));
         let (process, catalog, launch) = WorkerProcess::start(
@@ -34,6 +39,7 @@ impl WorkerSupervisor {
             config.startup_timeout(),
             None,
             pool.retirement(),
+            &control,
         )?;
         pool.state
             .lock()
@@ -42,6 +48,7 @@ impl WorkerSupervisor {
             .push(process);
         Ok((
             Self {
+                control,
                 launch,
                 initialization: initialization.clone(),
                 catalog: catalog.clone(),
@@ -77,6 +84,11 @@ impl WorkerSupervisor {
             self.config.request_timeout(),
             progress,
         ) {
+            Err(InvocationError::Process(error)) => {
+                process.terminate();
+                let error = self.finish_failure(error);
+                Err(failure::unavailable(target, importer_id, &request, &error).with_process(error))
+            }
             Ok(response) => {
                 self.checkin(process);
                 Ok(response)
@@ -103,11 +115,19 @@ impl WorkerSupervisor {
     fn checkout(&self) -> Result<WorkerProcess, CheckoutError> {
         let started = Instant::now();
         loop {
+            self.control
+                .check()
+                .map_err(|error| CheckoutError::Process(self.finish_failure(error)))?;
             let mut state = self
                 .pool
                 .state
                 .lock()
                 .map_err(|error| CheckoutError::State(error.to_string()))?;
+            if state.closed {
+                return Err(CheckoutError::State(
+                    "import worker pool has shut down".into(),
+                ));
+            }
             if let Some(process) = state.idle.pop() {
                 drop(state);
                 if process.is_running() {
@@ -133,9 +153,12 @@ impl WorkerSupervisor {
             let (next, timeout) = self
                 .pool
                 .available
-                .wait_timeout(state, remaining)
+                .wait_timeout(state, remaining.min(Duration::from_millis(10)))
                 .map_err(|error| CheckoutError::State(error.to_string()))?;
-            if timeout.timed_out() && next.idle.is_empty() {
+            if timeout.timed_out()
+                && next.idle.is_empty()
+                && started.elapsed() >= self.config.acquire_timeout()
+            {
                 return Err(CheckoutError::TimedOut {
                     timeout: self.config.acquire_timeout(),
                 });
@@ -150,9 +173,13 @@ impl WorkerSupervisor {
             self.config.startup_timeout(),
             Some(&self.launch),
             self.pool.retirement(),
+            &self.control,
         );
         let (process, catalog, _) = match started {
             Ok(started) => started,
+            Err(WorkerStartupError::Process(error)) => {
+                return Err(CheckoutError::Process(self.finish_failure(error)))
+            }
             Err(error) => return Err(CheckoutError::Startup(error)),
         };
         if catalog != self.catalog {
@@ -165,6 +192,11 @@ impl WorkerSupervisor {
     fn checkin(&self, process: WorkerProcess) {
         match self.pool.state.lock() {
             Ok(mut state) => {
+                if state.closed {
+                    drop(state);
+                    process.terminate();
+                    return;
+                }
                 state.idle.push(process);
                 self.pool.available.notify_one();
             }
@@ -178,20 +210,7 @@ impl WorkerSupervisor {
 
 impl Drop for WorkerSupervisor {
     fn drop(&mut self) {
-        let processes = {
-            let mut state = self
-                .pool
-                .state
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            std::mem::take(&mut state.idle)
-        };
-        let deadline = Instant::now()
-            .checked_add(self.config.shutdown_timeout())
-            .expect("validated worker shutdown timeout must fit an instant");
-        for process in processes {
-            process.shutdown_until(deadline);
-        }
+        let _ = self.shutdown();
     }
 }
 
@@ -206,6 +225,8 @@ impl PoolShared {
             state: Mutex::new(PoolState {
                 idle: Vec::new(),
                 workers,
+                closed: false,
+                retirements: Vec::new(),
             }),
             available: Condvar::new(),
         }
@@ -213,7 +234,7 @@ impl PoolShared {
 
     fn retirement(self: &Arc<Self>) -> ProcessRetirement {
         let pool = Arc::downgrade(self);
-        ProcessRetirement::new(move || {
+        let retirement = ProcessRetirement::new(move || {
             let Some(pool) = pool.upgrade() else {
                 return;
             };
@@ -222,18 +243,28 @@ impl PoolShared {
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             state.workers = state.workers.saturating_sub(1);
-            pool.available.notify_one();
-        })
+            pool.available.notify_all();
+        });
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .retirements
+            .push(retirement.clone());
+        retirement
     }
 }
 
 struct PoolState {
     idle: Vec<WorkerProcess>,
     workers: usize,
+    closed: bool,
+    retirements: Vec<ProcessRetirement>,
 }
 
 #[derive(Debug, thiserror::Error)]
 enum CheckoutError {
+    #[error(transparent)]
+    Process(acacia_process_supervisor::ProcessRunError),
     #[error("worker pool did not provide a process within {timeout:?}")]
     TimedOut { timeout: Duration },
     #[error("failed to start a replacement import worker: {0}")]
@@ -250,10 +281,17 @@ fn checkout_failure(
     request: &ImporterRequest,
     error: CheckoutError,
 ) -> ImportFailure {
+    if let CheckoutError::Process(process)
+    | CheckoutError::Startup(WorkerStartupError::Process(process)) = error
+    {
+        return failure::unavailable(target, importer_id, request, &process).with_process(process);
+    }
     let timed_out = match &error {
         CheckoutError::TimedOut { .. } => true,
         CheckoutError::Startup(startup) => startup.timed_out(),
-        CheckoutError::CatalogMismatch | CheckoutError::State(_) => false,
+        CheckoutError::CatalogMismatch | CheckoutError::State(_) | CheckoutError::Process(_) => {
+            false
+        }
     };
     if timed_out {
         failure::timed_out(target, importer_id, request, error)

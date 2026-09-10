@@ -63,6 +63,10 @@ pub(super) fn project_import_service_for_build(
         role,
         &target,
         registry_validation_mode(ctx),
+        acacia_import::ImportPreparationControl {
+            deadline: ctx.process_deadline,
+            canceled: ctx.process_cancellation.clone().unwrap_or_default(),
+        },
     )?)
 }
 

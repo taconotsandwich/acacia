@@ -13,7 +13,7 @@ namespace Acacia.Engine;
 /// All methods are [UnmanagedCallersOnly] for direct invocation from native code.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
-public static class ReloadBridge
+public static partial class ReloadBridge
 {
     private static byte[]? _serializedSnapshot;
     private static System.Runtime.InteropServices.GCHandle _serializedSnapshotHandle;

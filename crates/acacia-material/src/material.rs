@@ -23,15 +23,13 @@ pub use textures::{
 };
 
 /// The bind-group layout handles every forward material pipeline
-/// binds: camera (group 0), lights (group 1), model (group 2), and the
-/// per-instance buffer (group 4). Grouped so the pipeline constructors take one
+/// binds: camera (group 0), lights (group 1), and model plus instances (group 2). Grouped so the pipeline constructors take one
 /// cohesive argument instead of four positional handles.
 #[derive(Clone, Copy)]
 pub struct ForwardPipelineLayouts {
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub light_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
-    pub instance_bg_layout: BindGroupLayoutHandle,
 }
 
 /// Alpha blending/cutoff mode.

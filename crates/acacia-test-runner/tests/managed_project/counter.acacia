@@ -1,0 +1,12 @@
+[node_file]
+id = "da572012-0070-48af-b2d0-d3eeeb8ec089"
+name = "Managed Counter"
+format_version = 1
+
+[[node]]
+id = "845b7b02-0bc1-4973-b9a3-80d7e552eacd"
+name = "Counter"
+dimension = "general"
+order = 0
+
+[node.scripts.GameplayCounter]

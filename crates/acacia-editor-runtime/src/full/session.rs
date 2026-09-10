@@ -16,10 +16,10 @@ pub(super) struct PlaySession {
     pub(super) node_name: String,
     pub(super) entities: Vec<Entity>,
     #[cfg(feature = "editor-package-acacia-input")]
-    pub(super) pending_input: input::PendingPlayInput,
+    pub(super) pending_input: input::PendingInput,
     /// Frames advanced since `enter`, monotonic.
     pub(super) frame: u64,
-    /// `Some` when C# scripts are running; tracks the last drained console id.
+    /// `Some` when C# scripts are running; tracks the next unread console id.
     pub(super) scripting: Option<ScriptingState>,
     /// Held only for its `Drop`: the staged native-payload directory stays
     /// published in process state for exactly as long as this session runs.
@@ -28,10 +28,10 @@ pub(super) struct PlaySession {
 }
 
 /// Per-session managed-scripting state.
+#[derive(Default)]
 pub(super) struct ScriptingState {
-    /// Highest `LogStore` entry id already forwarded to the editor console, so
-    /// each `step` only emits newly produced log lines.
-    pub(super) last_log_id: u64,
+    pub(super) next_log_id: u64,
+    pub(super) log_loss_reported: bool,
 }
 
 type ManagedCleanup = fn(&mut acacia_ecs::World) -> Result<(), String>;
@@ -136,6 +136,8 @@ impl OwnedApp {
         self.managed_setup_in_progress = false;
         let mut app = self.app.take().expect("owned editor App is available");
         let result = app.shutdown().map_err(OwnedAppFinishError::Shutdown);
+        #[cfg(feature = "project-tests")]
+        super::testing::capture_logs(&mut app.world);
         self.finish_result = Some(result.clone());
         result
     }

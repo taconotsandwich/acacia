@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[cfg(test)]
 use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
@@ -39,6 +39,8 @@ mod embedded_host;
 mod engine_paths;
 #[path = "build/host_config.rs"]
 mod host_config;
+#[path = "build/import_lifetime.rs"]
+mod import_lifetime;
 #[path = "build/managed.rs"]
 mod managed;
 #[path = "build/managed_coreclr.rs"]
@@ -51,6 +53,9 @@ mod managed_msbuild;
 mod managed_packages;
 #[path = "build/managed_source_generator.rs"]
 mod managed_source_generator;
+#[path = "build/managed_testing.rs"]
+mod managed_testing;
+pub use managed_testing::compile_managed_project_tests;
 #[path = "build/managed_weaver.rs"]
 mod managed_weaver;
 #[path = "build/native_plugins.rs"]
@@ -63,6 +68,9 @@ mod node_capabilities;
 mod package_dependencies;
 #[path = "build/packages.rs"]
 mod packages;
+#[path = "build/player_testing.rs"]
+mod player_testing;
+pub use player_testing::{build_packaged_project_tests, TestPlayerBuild, TestPlayerBuildOptions};
 #[path = "build/progress.rs"]
 mod progress;
 #[path = "build/project_play.rs"]
@@ -112,6 +120,7 @@ pub use context::{BuildContext, OwnedHostSelection};
 use engine_paths::{resolve_engine_paths, workspace_root};
 use host_config::validate_host_build_config;
 mod window_config;
+use import_lifetime::finish_import_service;
 #[cfg(test)]
 use managed::managed_engine_package_defines_for_build;
 use managed::step_compile_csharp;
@@ -156,9 +165,8 @@ use web_bundle::{
     WebAssetManifestEntry,
 };
 
-fn dotnet_sdk() -> Result<acacia_scripting_build::DotnetSdk, CliError> {
-    acacia_scripting_build::ensure_pinned_dotnet_sdk()
-        .map_err(|error| CliError::Other(format!("prepare pinned .NET SDK: {error}")))
+fn dotnet_sdk(ctx: &BuildContext) -> Result<acacia_scripting_build::DotnetSdk, CliError> {
+    acacia_scripting_build::ensure_pinned_dotnet_sdk(&ctx.dotnet_control()).map_err(Into::into)
 }
 
 #[derive(Clone, Debug, Default)]
@@ -200,7 +208,7 @@ pub fn cmd_build_with_options(
         )));
     }
 
-    let mut ctx = match role {
+    let ctx = match role {
         ImportRole::Client => {
             BuildContext::new_with_host(project_dir, profile, target, options.host.as_deref())?
         }
@@ -212,6 +220,10 @@ pub fn cmd_build_with_options(
         )?,
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
+    build_context(ctx, options).map(|_| ())
+}
+
+fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, CliError> {
     validate_host_build_config(&ctx, options.managed_mode.is_some())?;
     window_config::validate_window_build_config(
         ctx.target,
@@ -223,6 +235,7 @@ pub fn cmd_build_with_options(
     if ctx.profile == BuildProfile::Release || ctx.uses_audio_worklet() {
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
         validate_release_build_config(
+            &ctx,
             &release_profile::runtime_build_config(&ctx),
             ctx.uses_audio_worklet(),
             ctx.host_kind(),
@@ -274,33 +287,38 @@ pub fn cmd_build_with_options(
     let import_service = progress.run(BuildStage::ImportAssets, || {
         reset_build_data_dir(&ctx)?;
         let import_service = project_import_service_for_build(&ctx)?;
-        step_import(&ctx, &import_service)?;
+        if let Err(error) = step_import(&ctx, &import_service) {
+            return finish_import_service(&import_service, Err(error));
+        }
         Ok(import_service)
     })?;
-    progress.run(BuildStage::MergePackageAssets, || {
-        step_merge_package_assets(&ctx, &import_service)
-    })?;
-    progress.run(BuildStage::ValidateAudioBuses, || {
-        step_validate_project_audio_buses(&ctx)
-    })?;
-    let managed = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
-    let shaders = progress.run(BuildStage::CompileShaders, || {
-        step_build_shader_library(&ctx)
-    })?;
-    progress.run(BuildStage::BuildNativePlugins, || {
-        step_build_native_plugins(&mut ctx)
-    })?;
-    progress.run(BuildStage::WriteRuntimeManifest, || {
-        step_write_runtime_manifest(&ctx)
-    })?;
-    progress.run(BuildStage::StageProjectSettings, || {
-        step_copy_project_settings(&ctx)
-    })?;
-    // Packing runs ahead of the runtime compile so the runtime's node
-    // capabilities can be derived from the bytes that ship rather than declared.
-    let node_capabilities = progress.run(BuildStage::PackNodes, || {
-        step_pack_nodes(&ctx, &import_service)
-    })?;
+    let imported = (|| {
+        progress.run(BuildStage::MergePackageAssets, || {
+            step_merge_package_assets(&ctx, &import_service)
+        })?;
+        progress.run(BuildStage::ValidateAudioBuses, || {
+            step_validate_project_audio_buses(&ctx)
+        })?;
+        let managed = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
+        let shaders = progress.run(BuildStage::CompileShaders, || {
+            step_build_shader_library(&ctx)
+        })?;
+        progress.run(BuildStage::BuildNativePlugins, || {
+            step_build_native_plugins(&mut ctx)
+        })?;
+        progress.run(BuildStage::WriteRuntimeManifest, || {
+            step_write_runtime_manifest(&ctx)
+        })?;
+        progress.run(BuildStage::StageProjectSettings, || {
+            step_copy_project_settings(&ctx)
+        })?;
+        // Derive runtime capabilities from the nodes that will ship.
+        let node_capabilities = progress.run(BuildStage::PackNodes, || {
+            step_pack_nodes(&ctx, &import_service)
+        })?;
+        Ok((managed, shaders, node_capabilities))
+    })();
+    let (managed, shaders, node_capabilities) = finish_import_service(&import_service, imported)?;
     drop(import_service);
     // Resolve decoder features from the same catalog the player will load.
     progress.run(BuildStage::PackContentGroups, || {
@@ -333,7 +351,7 @@ pub fn cmd_build_with_options(
             Ok(())
         })?;
     }
-    Ok(())
+    Ok(bundle_dir)
 }
 
 #[cfg(test)]

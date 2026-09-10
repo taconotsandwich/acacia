@@ -69,6 +69,7 @@ fn make_test_app() -> App {
         accumulator: FIXED_DT,
         delta_secs: FIXED_DT,
         in_fixed_update: false,
+        tick_count: 0,
     });
     app.add_plugin(NavigationPlugin3D);
     let nav = app.world.resource_mut::<NavigationWorld>();

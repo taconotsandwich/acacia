@@ -23,6 +23,7 @@ pub(crate) fn gpu_steps() -> Vec<Step> {
     steps.extend(gpu_suite_steps());
     steps.extend(gpu_inventory_steps());
     steps.extend(gpu_shell_steps());
+    steps.extend(project_rendering_test_steps());
     steps
 }
 

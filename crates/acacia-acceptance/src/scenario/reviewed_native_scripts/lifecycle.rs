@@ -1,3 +1,4 @@
+use acacia_process_supervisor::{display_output, BoundedPipeCapture};
 use std::{
     fs::OpenOptions,
     io::Write as _,
@@ -17,7 +18,6 @@ use super::{
 };
 use crate::{
     bounded_file::read_bounded_nofollow_regular_file,
-    bounded_process::{display_output, BoundedPipeCapture},
     scenario::native_worker_fixture::NativeWorkerFixtureIdentity,
     scenario::process_observation::{drain_worker_processes, wait_for_worker_exit},
     FixedTimestep, ScenarioFailure, ScenarioScope,

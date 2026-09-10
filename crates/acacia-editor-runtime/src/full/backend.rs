@@ -20,28 +20,28 @@ use super::{
     ui_bridge, world_node, OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR,
 };
 
-impl PlayModeBackend for RuntimePlayBackend {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
-        self.ensure_drivable()?;
-        let width = width.max(1);
-        let height = height.max(1);
-        let changed = self.viewport_width != width || self.viewport_height != height;
-        self.viewport_width = width;
-        self.viewport_height = height;
-        self.viewport_resized_pending |= changed;
-        if let Some(session) = self.session.as_mut() {
-            #[cfg(feature = "editor-package-acacia-rendering")]
-            viewport::apply_to_world(&mut session.app.world, width, height, changed);
-            #[cfg(not(feature = "editor-package-acacia-rendering"))]
-            let _ = session;
+impl RuntimePlayBackend {
+    fn build_session_app(&self, managed: bool) -> acacia_app::App {
+        #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
+        if self.test_offscreen {
+            let mut app = super::app_stack::build_render_app();
+            if managed {
+                super::app_stack::install_scripting(&mut app);
+            }
+            return app;
         }
-        Ok(())
+        if managed {
+            Self::build_scripting_app()
+        } else {
+            Self::build_app()
+        }
     }
 
-    fn enter(
+    pub(super) fn enter_with(
         &mut self,
         node_file: &NodeFile,
         project_root: &Path,
+        install: impl FnOnce(&mut acacia_app::App) -> Result<(), PlayError>,
     ) -> Result<PlayStepResult, PlayError> {
         self.ensure_drivable()?;
         if self.session.is_some() {
@@ -97,11 +97,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             )));
         }
 
-        let mut app = OwnedApp::new(if want_scripts {
-            Self::build_scripting_app()
-        } else {
-            Self::build_app()
-        });
+        let mut app = OwnedApp::new(self.build_session_app(want_scripts));
         // A world scripted only in Rust runs on the plain app (there is no C#
         // host to build a scripting app around), but its scripts read the same
         // `InputResource` the managed ones do and the editor's input channel
@@ -170,8 +166,8 @@ impl PlayModeBackend for RuntimePlayBackend {
                 }
             }
             Self::configure_play_persistence(&mut app, project_root, self.user_paths.as_ref())?;
-            if let Some(timestep_secs) = self.controlled_timestep_secs {
-                install_controlled_timestep(&mut app, timestep_secs);
+            if let Some(clock) = self.controlled_clock {
+                super::clock::install(&mut app, clock, project_root)?;
             }
 
             // Translate the editor's authoring world (components keyed by name) into
@@ -204,6 +200,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                     ))
                 },
             )?;
+            install(&mut app)?;
 
             #[cfg(feature = "editor-package-acacia-rendering")]
             {
@@ -274,7 +271,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             node_name: load.node_name,
             entities: load.all_entities,
             #[cfg(feature = "editor-package-acacia-input")]
-            pending_input: input::PendingPlayInput::default(),
+            pending_input: input::PendingInput::default(),
             frame: 0,
             scripting,
             _native_payload: native_payload,
@@ -286,10 +283,37 @@ impl PlayModeBackend for RuntimePlayBackend {
         }
         Ok(PlayStepResult { frame: 0, logs })
     }
+}
+
+impl PlayModeBackend for RuntimePlayBackend {
+    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
+        self.ensure_drivable()?;
+        let width = width.max(1);
+        let height = height.max(1);
+        let changed = self.viewport_width != width || self.viewport_height != height;
+        self.viewport_width = width;
+        self.viewport_height = height;
+        self.viewport_resized_pending |= changed;
+        if let Some(session) = self.session.as_mut() {
+            #[cfg(feature = "editor-package-acacia-rendering")]
+            viewport::apply_to_world(&mut session.app.world, width, height, changed);
+            #[cfg(not(feature = "editor-package-acacia-rendering"))]
+            let _ = session;
+        }
+        Ok(())
+    }
+
+    fn enter(
+        &mut self,
+        node_file: &NodeFile,
+        project_root: &Path,
+    ) -> Result<PlayStepResult, PlayError> {
+        self.enter_with(node_file, project_root, |_| Ok(()))
+    }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         self.ensure_drivable()?;
-        let controlled_timestep_secs = self.controlled_timestep_secs;
+        let controlled_clock = self.controlled_clock;
         for _ in 0..frames {
             #[cfg(feature = "editor-package-acacia-rendering")]
             let (viewport_width, viewport_height) = self.viewport_size();
@@ -303,17 +327,22 @@ impl PlayModeBackend for RuntimePlayBackend {
                 viewport_height,
                 resized,
             );
-            input::apply_pending_input(session);
+            if let Some(clock) = controlled_clock {
+                super::clock::advance(&mut session.app, clock);
+            }
+            input::apply_pending_input(session)?;
             // Stamp the frame number so captured logs carry it, then tick.
             if session.scripting.is_some() {
                 set_current_frame(session.frame + 1);
             }
-            if let Some(timestep_secs) = controlled_timestep_secs {
-                advance_controlled_clock(&mut session.app, timestep_secs);
-            }
             let frame_no = session.frame + 1;
+            #[cfg(feature = "project-tests")]
+            super::testing::prepare_frame(&mut session.app.world, frame_no);
             // Guard the tick: a panicking script must not abort the editor.
-            if let Err(panic) = session.app.update_guarded() {
+            let outcome = session.app.update_guarded();
+            #[cfg(feature = "project-tests")]
+            super::testing::capture_logs(&mut session.app.world);
+            if let Err(panic) = outcome {
                 let panic_error = format!("script panic on frame {frame_no}: {}", panic.message);
                 let mut failed_session = self
                     .session
@@ -473,43 +502,9 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 }
 
-fn install_controlled_timestep(app: &mut acacia_app::App, timestep_secs: f32) {
-    if let Some(fixed) = app.world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
-        fixed.fixed_delta_secs = timestep_secs;
-        fixed.delta_secs = 0.0;
-        fixed.accumulator = 0.0;
-    } else {
-        app.world
-            .insert_resource(acacia_ecs::FixedTimestep::with_fixed_delta(timestep_secs));
-    }
-    #[cfg(feature = "editor-package-acacia-physics3d")]
-    if let Some(config) = app
-        .world
-        .get_resource_mut::<acacia_physics3d::PhysicsConfig3D>()
-    {
-        config.fixed_timestep = timestep_secs;
-    }
-    #[cfg(feature = "editor-package-acacia-physics2d")]
-    if let Some(config) = app
-        .world
-        .get_resource_mut::<acacia_physics2d::PhysicsConfig2D>()
-    {
-        config.fixed_timestep = timestep_secs;
-    }
-}
-
-fn advance_controlled_clock(app: &mut acacia_app::App, timestep_secs: f32) {
-    if let Some(time) = app.world.get_resource_mut::<acacia_app::Time>() {
-        time.advance_seconds_before_schedule(timestep_secs);
-    }
-    app.world
-        .resource_mut::<acacia_ecs::FixedTimestep>()
-        .delta_secs = timestep_secs;
-}
-
 /// True when `dir` contains a CoreCLR `*.runtimeconfig.json`, i.e. a built
 /// managed script assembly is present to load.
-fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
+pub(super) fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
     std::fs::read_dir(dir)
         .map(|entries| {
             entries.flatten().any(|entry| {

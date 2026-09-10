@@ -39,11 +39,12 @@ fn managed_editor_dotnet() -> Result<
     if let Some(dotnet) = MANAGED_EDITOR_DOTNET.get() {
         return Ok(dotnet);
     }
-    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk().map_err(|error| {
-        acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
-            "prepare pinned .NET SDK for managed editor: {error}"
-        ))
-    })?;
+    let dotnet =
+        acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default()).map_err(|error| {
+            acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
+                "prepare pinned .NET SDK for managed editor: {error}"
+            ))
+        })?;
     let _ = MANAGED_EDITOR_DOTNET.set(dotnet);
     Ok(MANAGED_EDITOR_DOTNET
         .get()

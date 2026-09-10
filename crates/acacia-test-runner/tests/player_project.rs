@@ -1,0 +1,201 @@
+#![cfg(feature = "build")]
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use acacia_test::{FailureKind, TestHost, TestStatus};
+use acacia_test_runner::{TestRunRequest, TestTarget};
+
+#[path = "support/project.rs"]
+mod project_support;
+
+#[path = "support/import_worker.rs"]
+mod import_worker;
+
+#[test]
+#[ignore = "builds a real desktop Player bundle and executes its packed startup world"]
+fn native_cases_execute_in_the_packaged_player_with_packed_assets() {
+    qualify_player(TestTarget::Native, None);
+}
+
+#[test]
+#[ignore = "requires a mobile toolchain and an explicitly selected test device"]
+fn native_cases_execute_on_mobile_player_with_packed_assets() {
+    let target: TestTarget = std::env::var("ACACIA_MOBILE_TEST_TARGET")
+        .expect("select android or ios-simulator with ACACIA_MOBILE_TEST_TARGET")
+        .parse()
+        .unwrap();
+    assert!(matches!(
+        target,
+        TestTarget::Android | TestTarget::IosSimulator
+    ));
+    let device = std::env::var("ACACIA_MOBILE_TEST_DEVICE")
+        .expect("select the owned device with ACACIA_MOBILE_TEST_DEVICE");
+    qualify_player(target, Some(device));
+}
+
+fn qualify_player(target: TestTarget, device: Option<String>) {
+    let directory = project_support::QualificationDirectory::new(
+        "ACACIA_PLAYER_TEST_PROJECT",
+        "PlayerConformance",
+    );
+    let project = &directory.project;
+    write_project(project, target);
+    let runner = project_support::runner();
+    let cases = runner
+        .discover(project, Default::default())
+        .expect("discover native Player cases");
+    assert_eq!(cases.len(), 3);
+    assert!(cases
+        .iter()
+        .all(|case| case.options.host == TestHost::Player));
+    assert!(!project.join("test-constructed").exists());
+    assert!(!project.join("gameplay-updated").exists());
+    import_worker::stage_fresh_import_worker(project);
+
+    let mut request = TestRunRequest::new(project);
+    request.target = target;
+    request.device = device;
+    request.artifact_root = Some(project.join(format!("artifacts-{}", uuid::Uuid::new_v4())));
+    let report = runner
+        .run(&request, |_| {})
+        .expect("run actual packaged Player");
+    assert_eq!(report.results.len(), 3, "{report:#?}");
+    let pass = report
+        .results
+        .iter()
+        .find(|result| result.descriptor.name == "PackedWorld")
+        .unwrap();
+    assert!(pass.passed(), "{pass:#?}");
+    assert!(pass.frames > 0 && pass.fixed_ticks >= 2);
+    assert!(pass
+        .observations
+        .iter()
+        .any(|item| item.name == "packed-name" && item.value == "packed startup"));
+    assert!(pass
+        .observations
+        .iter()
+        .any(|item| item.name == "teardown-live" && item.value == true));
+    let fault = report
+        .results
+        .iter()
+        .find(|result| result.descriptor.name == "GameplayFault")
+        .unwrap();
+    assert_eq!(fault.status, TestStatus::Failed, "{fault:#?}");
+    let failure = fault
+        .failures
+        .iter()
+        .find(|failure| failure.kind == FailureKind::Script)
+        .expect("packaged gameplay panic must fail the case");
+    let actual = failure.actual.as_ref().expect("dispatch context");
+    assert_eq!(actual["script"], "player_conformance::Gameplay");
+    assert_eq!(actual["callback"], "Update");
+    assert!(actual["frame"].as_u64().is_some_and(|frame| frame > 0));
+    assert!(actual["entity"]["index"].as_u64().is_some());
+    assert!(fault
+        .observations
+        .iter()
+        .any(|item| item.name == "teardown-live" && item.value == true));
+    let mismatch = report
+        .results
+        .iter()
+        .find(|result| result.descriptor.name == "WrongFixture")
+        .unwrap();
+    assert_eq!(mismatch.status, TestStatus::Failed, "{mismatch:#?}");
+    assert!(
+        mismatch
+            .failures
+            .iter()
+            .any(|failure| failure.kind == FailureKind::Capability),
+        "{mismatch:#?}"
+    );
+    if target == TestTarget::Native {
+        assert!(project.join("test-constructed").exists());
+        assert!(project.join("gameplay-updated").exists());
+    }
+
+    let target = match target {
+        TestTarget::Native => acacia_build::TargetPlatform::detect_host(),
+        TestTarget::Android => acacia_build::TargetPlatform::Android,
+        TestTarget::IosSimulator => acacia_build::TargetPlatform::IosSimulator,
+        TestTarget::Web => unreachable!(),
+    };
+    let built = project
+        .join("build/tests")
+        .join(target.as_str())
+        .join("debug");
+    assert!(built.join("data/runtime.bin").is_file());
+    assert!(built.join("data/catalog.bin").is_file());
+}
+
+fn write_project(project: &Path, target: TestTarget) {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap();
+    fs::create_dir_all(project.join("scripts/src")).unwrap();
+    fs::create_dir_all(project.join("assets/worlds")).unwrap();
+    for marker in ["test-constructed", "gameplay-updated"] {
+        let path = project.join(marker);
+        if path.exists() {
+            fs::remove_file(path).unwrap();
+        }
+    }
+    let mut packages = vec!["acacia-script-rs"];
+    match target {
+        TestTarget::Native => {}
+        TestTarget::Android => packages.push("acacia-platform-android"),
+        TestTarget::IosSimulator => packages.push("acacia-platform-ios-sim"),
+        TestTarget::Web => unreachable!("native Player cases do not target Web"),
+    }
+    fs::write(
+        project.join("acacia.toml"),
+        format!(
+            r#"[project]
+name = "PlayerConformance"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = {}
+[native_plugins]
+game = {{ path = "scripts", importers = false }}
+[build]
+startup_world = "assets/worlds/startup.acacia"
+"#,
+            serde_json::to_string(&packages).unwrap()
+        ),
+    )
+    .unwrap();
+    let mut manifest = String::from("[package]\nname = \"player-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n");
+    for name in ["acacia-script-rs", "acacia-ecs", "acacia-test"] {
+        let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();
+        let options = if name == "acacia-test" {
+            ", optional = true, features = [\"native\"]"
+        } else {
+            ""
+        };
+        manifest.push_str(&format!("{name} = {{ path = {path}{options} }}\n"));
+    }
+    fs::write(project.join("scripts/Cargo.toml"), manifest).unwrap();
+    fs::write(
+        project.join("scripts/src/lib.rs"),
+        include_str!("player_project/scripts.rs.in"),
+    )
+    .unwrap();
+    fs::write(
+        project.join("assets/worlds/startup.acacia"),
+        r#"[node_file]
+id = "20000000-0000-0000-0000-000000000001"
+name = "Packed startup"
+format_version = 1
+[[node]]
+id = "20000000-0000-0000-0000-000000000002"
+name = "packed startup"
+dimension = "general"
+[node.scripts."player_conformance::Gameplay"]
+"#,
+    )
+    .unwrap();
+}

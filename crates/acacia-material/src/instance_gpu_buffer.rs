@@ -2,14 +2,14 @@
 //!
 //! The CPU-side [`acacia_render3d::InstanceBuffer`] resource is populated each
 //! frame by `extract_instance_buffer_system`. This module owns the matching
-//! GPU buffer + bind group used by the PBR/Lit/Stylized/Unlit pipelines.
+//! GPU buffer used by the PBR/Lit/Stylized/Unlit pipelines.
 //!
 //! The buffer is allocated once during pipeline init with a default capacity,
 //! and grown (recreated + rebinding) when the CPU buffer outgrows it. The
 //! per-frame upload happens in `prepare_instance_buffer`, which runs after
 //! `extract_instance_buffer_system` in `PreRender`.
 //!
-//! The shader binds this buffer at `@group(4) @binding(0)` as
+//! The shader binds this buffer at `@group(2) @binding(1)` as
 //! `var<storage, read> instances: array<InstanceData>;` in
 //! `shaders/common/vertex.wgsl`. The buffer is always present; if the CPU
 //! buffer is empty, the storage buffer simply contains a single zeroed
@@ -18,8 +18,8 @@
 use acacia_ecs::system::param::{Res, ResMut};
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferDescriptor,
-    BufferHandle, BufferStore, FrameUploadBatch, GpuDevice, GpuError, SamplerCache, TextureStore,
+    BindGroupStore, BufferDescriptor, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice,
+    GpuError,
 };
 use acacia_render3d::{InstanceBuffer, InstanceData};
 
@@ -40,11 +40,9 @@ fn buffer_size_for(capacity: u32) -> u64 {
     (capacity.max(1) as u64) * INSTANCE_DATA_SIZE
 }
 
-/// ECS resource owning the GPU instance storage buffer and its bind group.
+/// ECS resource owning the GPU instance storage buffer.
 pub struct InstanceGpuBuffer {
     pub buffer: BufferHandle,
-    pub bind_group: BindGroupHandle,
-    pub bind_group_layout: BindGroupLayoutHandle,
     /// Number of `InstanceData` records the GPU buffer can hold.
     pub capacity: u32,
     /// Number of `InstanceData` records uploaded last frame.
@@ -55,21 +53,11 @@ pub struct InstanceGpuBuffer {
 impl Resource for InstanceGpuBuffer {}
 
 impl InstanceGpuBuffer {
-    pub fn new(
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        bind_groups: &mut BindGroupStore,
-    ) -> Self {
-        Self::with_capacity(gpu, buffers, bind_groups, DEFAULT_INSTANCE_CAPACITY)
+    pub fn new(gpu: &GpuDevice, buffers: &mut BufferStore) -> Self {
+        Self::with_capacity(gpu, buffers, DEFAULT_INSTANCE_CAPACITY)
     }
 
-    pub fn with_capacity(
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        bind_groups: &mut BindGroupStore,
-        capacity: u32,
-    ) -> Self {
-        let bind_group_layout = Self::create_bind_group_layout(gpu, bind_groups);
+    pub fn with_capacity(gpu: &GpuDevice, buffers: &mut BufferStore, capacity: u32) -> Self {
         let buffer = buffers.create(
             gpu,
             &BufferDescriptor {
@@ -79,118 +67,23 @@ impl InstanceGpuBuffer {
                     | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
-        let bind_group =
-            Self::create_bind_group(gpu, bind_groups, buffers, bind_group_layout, buffer);
 
         Self {
             buffer,
-            bind_group,
-            bind_group_layout,
             capacity,
             len: 0,
             upload_snapshot: UploadSnapshot::default(),
         }
     }
 
-    /// Build the shared bind-group layout for `@group(4) @binding(0)`. This is
-    /// referenced by every PBR/Lit/Stylized/Unlit pipeline so the WGSL
-    /// `instances` declaration stays uniform across shader variants.
-    pub fn create_bind_group_layout(
-        gpu: &GpuDevice,
-        bind_groups: &mut BindGroupStore,
-    ) -> BindGroupLayoutHandle {
-        bind_groups.create_layout(
-            gpu,
-            &acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("instance_buffer"),
-                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                    ty: acacia_gpu::api::BindingType::Buffer {
-                        ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            },
-        )
-    }
-
-    /// Build the GPU-driven group-4 layout for the homogeneous instanced draw
-    /// path. Binding 0 is the instance storage buffer (as in the default
-    /// layout); binding 1 is the compacted `visible_indices` buffer the GPU
-    /// culling pass writes. Both are read-only storage visible to the vertex
-    /// stage, matching the `GPU_DRIVEN_INSTANCING` variant of
-    /// `shaders/common/vertex.wgsl`. The single-binding [`create_bind_group_layout`]
-    /// is left untouched so the default pipeline's layout is unchanged.
-    pub fn create_gpu_driven_bind_group_layout(
-        gpu: &GpuDevice,
-        bind_groups: &mut BindGroupStore,
-    ) -> BindGroupLayoutHandle {
-        bind_groups.create_layout(
-            gpu,
-            &acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("instance_buffer_gpu_driven"),
-                entries: &[
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ],
-            },
-        )
-    }
-
-    fn create_bind_group(
-        gpu: &GpuDevice,
-        bind_groups: &mut BindGroupStore,
-        buffers: &mut BufferStore,
-        layout: BindGroupLayoutHandle,
-        buffer: BufferHandle,
-    ) -> BindGroupHandle {
-        let textures = TextureStore::new();
-        let samplers = SamplerCache::new();
-        bind_groups
-            .create_group(
-                gpu,
-                layout,
-                &[BindGroupEntry::Buffer {
-                    binding: 0,
-                    handle: buffer,
-                }],
-                buffers,
-                &textures,
-                &samplers,
-            )
-            .expect("failed to create instance buffer bind group")
-    }
-
     /// Upload the CPU-side `InstanceBuffer` contents to the GPU buffer. Grows
-    /// the GPU buffer (and rebinds the bind group) when the CPU buffer
-    /// outgrows the current capacity.
+    /// the GPU buffer when the CPU buffer outgrows the current capacity.
+    /// The caller must refresh cached model groups after this upload.
     pub fn upload(
         &mut self,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         uploads: &mut FrameUploadBatch,
-        bind_groups: &mut BindGroupStore,
         cpu_buffer: &InstanceBuffer,
     ) -> Result<bool, GpuError> {
         let needed = cpu_buffer.len() as u32;
@@ -198,13 +91,13 @@ impl InstanceGpuBuffer {
 
         if needed > self.capacity {
             // Grow geometrically: double until we fit. Recreate the GPU buffer
-            // and rebuild the bind group pointing at it.
+            // before the caller refreshes model groups pointing at it.
             let mut new_capacity = self.capacity.max(1);
             while new_capacity < needed {
                 new_capacity = new_capacity.saturating_mul(2);
             }
-            let _ = buffers.destroy(self.buffer);
-            let _ = bind_groups.destroy_group(self.bind_group);
+            // Earlier camera command buffers may still reference this allocation.
+            buffers.release_handle(self.buffer)?;
             self.buffer = buffers.create(
                 gpu,
                 &BufferDescriptor {
@@ -213,13 +106,6 @@ impl InstanceGpuBuffer {
                     usage: acacia_gpu::api::BufferUsages::STORAGE
                         | acacia_gpu::api::BufferUsages::COPY_DST,
                 },
-            );
-            self.bind_group = Self::create_bind_group(
-                gpu,
-                bind_groups,
-                buffers,
-                self.bind_group_layout,
-                self.buffer,
             );
             self.capacity = new_capacity;
             self.upload_snapshot = UploadSnapshot::default();
@@ -260,6 +146,7 @@ pub fn prepare_instance_buffer(
     mut bind_groups: Option<ResMut<BindGroupStore>>,
     cpu_buffer: Option<Res<InstanceBuffer>>,
     mut gpu_buffer: Option<ResMut<InstanceGpuBuffer>>,
+    mut model_groups: Option<ResMut<crate::ModelBindGroupStore>>,
 ) {
     let (
         Some(gpu),
@@ -268,6 +155,7 @@ pub fn prepare_instance_buffer(
         Some(bind_groups),
         Some(cpu_buffer),
         Some(gpu_buffer),
+        Some(model_groups),
     ) = (
         gpu.as_deref(),
         buffers.as_deref_mut(),
@@ -275,14 +163,18 @@ pub fn prepare_instance_buffer(
         bind_groups.as_deref_mut(),
         cpu_buffer.as_deref(),
         gpu_buffer.as_deref_mut(),
+        model_groups.as_deref_mut(),
     )
     else {
         return;
     };
 
     gpu_buffer
-        .upload(gpu, buffers, uploads, bind_groups, cpu_buffer)
+        .upload(gpu, buffers, uploads, cpu_buffer)
         .expect("failed to queue instance buffer upload");
+    model_groups
+        .rebind_instances(gpu, buffers, bind_groups, gpu_buffer.buffer)
+        .expect("failed to rebind draw instances");
 }
 
 #[cfg(test)]

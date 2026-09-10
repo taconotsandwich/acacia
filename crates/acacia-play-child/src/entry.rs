@@ -5,6 +5,7 @@
 //! links no backend still answers `--emit-script-manifests` through exactly the
 //! same parsing and the same emission.
 
+#[cfg(any(test, feature = "play-backend"))]
 use std::ffi::OsString;
 use std::process::ExitCode;
 
@@ -20,15 +21,24 @@ use crate::{emit, Command};
 /// script crates, which is what puts the project's records in the very image
 /// whose registry `--emit-script-manifests` renders.
 pub fn main() -> ExitCode {
-    finish(execute(std::env::args_os().skip(1), || {
-        #[cfg(feature = "play-backend")]
-        {
-            serve_stdio(&mut acacia_editor_runtime::RuntimePlayBackend::new())
+    let command = Command::parse(std::env::args_os().skip(1)).map_err(|error| error.to_string());
+    finish(command.and_then(|command| {
+        #[cfg(feature = "project-tests")]
+        if command == Command::ProjectTests {
+            return acacia_test_host::worker::serve_stdio(
+                &mut acacia_editor_runtime::RuntimePlayBackend::new(),
+            );
         }
-        #[cfg(not(feature = "play-backend"))]
-        {
-            Err("this inspection image has no Play backend".to_owned())
-        }
+        execute_command(command, || {
+            #[cfg(feature = "play-backend")]
+            {
+                serve_stdio(&mut acacia_editor_runtime::RuntimePlayBackend::new())
+            }
+            #[cfg(not(feature = "play-backend"))]
+            {
+                Err("this inspection image has no Play backend".to_owned())
+            }
+        })
     }))
 }
 
@@ -56,13 +66,27 @@ fn finish(result: Result<(), String>) -> ExitCode {
 
 /// The command line, run to completion. The error is the single line the child
 /// prints to stderr before exiting non-zero.
+#[cfg(any(test, feature = "play-backend"))]
 pub(crate) fn execute<I>(args: I, serve: impl FnOnce() -> Result<(), String>) -> Result<(), String>
 where
     I: IntoIterator,
     I::Item: Into<OsString>,
 {
-    match Command::parse(args).map_err(|error| error.to_string())? {
+    execute_command(
+        Command::parse(args).map_err(|error| error.to_string())?,
+        serve,
+    )
+}
+
+fn execute_command(
+    command: Command,
+    serve: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    match command {
         Command::Serve => serve(),
+        Command::ProjectTests => {
+            Err("project tests require the project-tests worker entry point".into())
+        }
         Command::EmitEditorDeclarations(path) => {
             emit::emit_editor_declarations(&path).map_err(|error| error.to_string())
         }

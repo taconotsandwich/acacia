@@ -1,0 +1,166 @@
+use acacia_editor::session::EditorSession;
+use acacia_editor_play::PlayModeBackend;
+use acacia_editor_protocol::routes::api;
+use acacia_script_rs::ScriptCtx;
+use acacia_test::{
+    acacia_test,
+    native::{ScriptTest, TestContext, TestStep},
+    ProjectTestWorker, TestFailure, TestHost, TestOptions, TestPresentation, TestSessionRequest,
+    TestSessionResponse,
+};
+use serde_json::json;
+
+use crate::full::RuntimePlayBackend;
+
+#[acacia_test]
+#[derive(Default)]
+struct AuthoringFrames {
+    node: String,
+}
+
+impl ScriptTest for AuthoringFrames {
+    fn resume(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        match test.frame() {
+            1 => {
+                test.editor_route(
+                    api::WORLD_WORLD_NODES_CREATE_NODE,
+                    json!({"options":{"name":"CaptureNode","dimension":"3d"}}),
+                )?;
+                let nodes = test.editor_route(api::WORLD_WORLD_NODES_GET_ROOT_NODES, json!({}))?;
+                self.node = nodes
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|node| node["name"] == "CaptureNode")
+                    .unwrap()["node"]
+                    .as_str()
+                    .unwrap()
+                    .into();
+                test.editor_route(api::WORLD_SELECTION_SET, json!({"node":self.node}))?;
+            }
+            2 => {
+                test.editor_route(
+                    api::WORLD_WORLD_NODES_SET_TRANSFORM3_D,
+                    json!({"node":self.node,"transform":{
+                        "position":[3.0,0.0,0.0],"rotation":[0.0,0.0,0.0,1.0],"scale":[1.0,1.0,1.0]
+                    }}),
+                )?;
+            }
+            _ => {
+                test.editor_route(api::UNDO_EDITOR_UNDO_UNDO, json!({}))?;
+            }
+        }
+        test.capture_frame(format!("authoring-{}", test.frame()), None)?;
+        Ok(if test.frame() < 3 {
+            TestStep::WaitFrames(1)
+        } else {
+            TestStep::Complete
+        })
+    }
+
+    fn after_each(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        test.capture_frame("authoring-cleanup", None)
+    }
+}
+
+#[test]
+fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
+    for _ in 0..2 {
+        let project = tempfile::tempdir().unwrap();
+        std::fs::write(
+            project.path().join("acacia.toml"),
+            "[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
+        )
+        .unwrap();
+        EditorSession::create_project(project.path().join("fixture"), None).unwrap();
+        let original = EditorSession::open_project(project.path().join("fixture"))
+            .unwrap()
+            .0
+            .to_node_file()
+            .unwrap();
+        let descriptor = acacia_test::native::discover()
+            .unwrap()
+            .into_iter()
+            .find(|case| case.name == "AuthoringFrames")
+            .unwrap();
+        let mut backend = RuntimePlayBackend::new();
+        backend.viewport_width = 128;
+        backend.viewport_height = 128;
+        let response = backend
+            .test_session(TestSessionRequest::Start {
+                project_root: project.path().into(),
+                id: descriptor.id,
+                options: TestOptions {
+                    host: TestHost::Editor,
+                    fixture: "fixture".into(),
+                    presentation: TestPresentation::Offscreen,
+                    ..Default::default()
+                },
+                artifact_root: project.path().join("results"),
+                user_root: project.path().join("user"),
+                update_baselines: false,
+            })
+            .unwrap();
+        assert!(
+            matches!(response, TestSessionResponse::Progress { .. }),
+            "{response:?}"
+        );
+        let viewport = backend.test_editor_viewport.as_ref().unwrap().clone();
+        for _ in 0..3 {
+            backend.test_session(TestSessionRequest::Advance).unwrap();
+        }
+        let TestSessionResponse::Finished { result } = backend
+            .test_session(TestSessionRequest::Finish { cancel: false })
+            .unwrap()
+        else {
+            panic!("missing result")
+        };
+        assert!(result.passed(), "{result:?}");
+        assert_eq!(result.frames, 3);
+        assert!(!backend.is_active());
+        assert!(
+            viewport.upgrade().is_none(),
+            "the scoped viewport must be released after cleanup"
+        );
+        let pixels = |name| {
+            image::open(
+                project
+                    .path()
+                    .join(format!("results/images/{name}.actual.png")),
+            )
+            .unwrap()
+            .into_rgba8()
+        };
+        let initial = pixels("authoring-1");
+        let moved = pixels("authoring-2");
+        let restored = pixels("authoring-3");
+        assert_eq!(initial.dimensions(), (128, 128));
+        assert_ne!(
+            initial, moved,
+            "capture must see the real selected authoring node move"
+        );
+        assert_eq!(initial, restored, "undo must restore the authoring image");
+        assert_eq!(
+            restored,
+            pixels("authoring-cleanup"),
+            "cleanup keeps the real viewport alive"
+        );
+        let unchanged = EditorSession::open_project(project.path().join("fixture"))
+            .unwrap()
+            .0
+            .to_node_file()
+            .unwrap();
+        assert_eq!(
+            toml::to_string(&original).unwrap(),
+            toml::to_string(&unchanged).unwrap()
+        );
+    }
+}

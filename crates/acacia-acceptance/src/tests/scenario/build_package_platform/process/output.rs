@@ -1,6 +1,7 @@
 pub(in crate::scenario::tests::build_package_platform) use crate::scenario::process_observation::{
     drain_worker_processes, path_entry_exists, read_bounded_regular_file, wait_for_worker_exit,
 };
+use acacia_process_supervisor::BoundedPipeCapture;
 
 #[cfg(test)]
 mod tests {
@@ -12,7 +13,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::{bounded_process::BoundedPipeCapture, ScenarioProcessRegistry};
+    use crate::ScenarioProcessRegistry;
 
     const HELPER_MODE: &str = "ACACIA_C11_PLATFORM_OUTPUT_HELPER_MODE";
     const HELPER_FILTER: &str = "scenario::tests::build_package_platform::process::output::tests::platform_worker_descendant_helper";

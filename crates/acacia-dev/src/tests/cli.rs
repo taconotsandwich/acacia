@@ -10,6 +10,7 @@ fn parses_verify_tiers() {
         ("tilemap", VerifyTier::Tilemap),
         ("physics", VerifyTier::Physics),
         ("packed-player", VerifyTier::PackedPlayer),
+        ("test-framework", VerifyTier::TestFramework),
         ("acceptance", VerifyTier::Acceptance),
         ("coreclr", VerifyTier::CoreClr),
         ("gpu", VerifyTier::Gpu),

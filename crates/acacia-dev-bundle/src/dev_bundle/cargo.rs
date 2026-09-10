@@ -39,10 +39,12 @@ pub(super) fn bundle_cargo_args(
         );
     }
     if artifacts.contains(&BundleArtifact::Cli) {
-        features.push(format!(
-            "acacia-cli/{}",
-            cli_features_for_artifacts(artifacts).cargo_feature_set()
-        ));
+        features.extend(
+            cli_features_for_artifacts(artifacts)
+                .cargo_features()
+                .iter()
+                .map(|feature| format!("acacia-cli/{feature}")),
+        );
     }
     if !features.is_empty() {
         args.push("--features".to_string());
@@ -105,14 +107,14 @@ fn requires_import_worker(artifacts: &[BundleArtifact]) -> bool {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum CliBundleFeatures {
     Desktop,
-    BuildOnly,
+    Headless,
 }
 
 impl CliBundleFeatures {
-    fn cargo_feature_set(self) -> &'static str {
+    fn cargo_features(self) -> &'static [&'static str] {
         match self {
-            Self::Desktop => "full",
-            Self::BuildOnly => "build",
+            Self::Desktop => &["full"],
+            Self::Headless => &["build", "test"],
         }
     }
 }
@@ -124,7 +126,7 @@ fn cli_features_for_artifacts(artifacts: &[BundleArtifact]) -> CliBundleFeatures
     {
         CliBundleFeatures::Desktop
     } else {
-        CliBundleFeatures::BuildOnly
+        CliBundleFeatures::Headless
     }
 }
 

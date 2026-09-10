@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(unix)]
+mod control;
+
 fn create_bare_fixture(dir: &Path) -> PathBuf {
     let work_dir = dir.join("work-repo");
     std::fs::create_dir_all(&work_dir).unwrap();

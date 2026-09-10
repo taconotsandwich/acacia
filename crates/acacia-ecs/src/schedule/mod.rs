@@ -51,6 +51,9 @@ pub struct FixedTimestep {
     /// Set to `true` by the scheduler while FixedUpdate systems are running.
     /// Systems can read this to know they are inside a fixed-rate iteration.
     pub in_fixed_update: bool,
+    /// Number of fixed iterations entered since this clock was created.
+    /// The scheduler increments this before running each iteration's systems.
+    pub tick_count: u64,
 }
 
 impl FixedTimestep {
@@ -61,6 +64,7 @@ impl FixedTimestep {
             accumulator: 0.0,
             delta_secs: 0.0,
             in_fixed_update: false,
+            tick_count: 0,
         }
     }
 

@@ -40,6 +40,7 @@ fn invalid_explicit_worker_path_is_a_hard_startup_failure() {
         Duration::from_secs(1),
         None,
         ProcessRetirement::new(|| {}),
+        &crate::ImportPreparationControl::default(),
     ) {
         Ok(_) => panic!("missing explicit worker must reject startup"),
         Err(failure) => failure,

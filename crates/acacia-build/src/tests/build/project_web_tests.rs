@@ -51,7 +51,7 @@ fn web_bundle_browser_policy_adopts_viewport() {
         ..PlayerConfig::default()
     };
 
-    write_web_bundle_files(dir.path(), "web-game", &config, false).unwrap();
+    write_web_bundle_files(dir.path(), "web-game", &config, false, false).unwrap();
 
     let html = std::fs::read_to_string(dir.path().join("index.html")).unwrap();
     let main = std::fs::read_to_string(dir.path().join("main.js")).unwrap();
@@ -283,7 +283,7 @@ fn web_bridge_and_boot_config_are_split_from_web_managed_orchestrator() {
 
 #[test]
 fn web_browser_exports_use_uniform_reverse_dispatch() {
-    let generated = emit_web_browser_exports_cs();
+    let generated = emit_web_browser_exports_cs(false);
     assert!(generated.contains(&format!(
         "public static int BrowserManagedVersion() => {};",
         acacia_bindgen::WEB_MANAGED_ABI_V1
@@ -438,7 +438,7 @@ fn web_browser_exports_match_the_independent_inventory_and_signatures() {
     .unwrap();
     let generated_js = acacia_bindgen::emit_web_bridge::emit_web_bridge_js(&model);
     let js_names = js_resolved_managed_export_names(&generated_js);
-    let csharp_signatures = csharp_jsexport_signatures(&emit_web_browser_exports_cs());
+    let csharp_signatures = csharp_jsexport_signatures(&emit_web_browser_exports_cs(false));
     let expected = expected_browser_export_signatures();
     let expected_names = expected.keys().cloned().collect();
 
@@ -462,7 +462,7 @@ fn web_bundle_project_policy_writes_fixed_canvas_size() {
         ..PlayerConfig::default()
     };
 
-    write_web_bundle_files(dir.path(), "web-game", &config, false).unwrap();
+    write_web_bundle_files(dir.path(), "web-game", &config, false, false).unwrap();
 
     let html = std::fs::read_to_string(dir.path().join("index.html")).unwrap();
     assert!(html.contains("width: 800px;"));
@@ -481,7 +481,7 @@ fn web_bundle_manual_policy_leaves_css_size_unset() {
         ..PlayerConfig::default()
     };
 
-    write_web_bundle_files(dir.path(), "web-game", &config, false).unwrap();
+    write_web_bundle_files(dir.path(), "web-game", &config, false, false).unwrap();
 
     let html = std::fs::read_to_string(dir.path().join("index.html")).unwrap();
     assert!(!html.contains("width: 100%;\n      height: 100%;\n      outline: none;"));

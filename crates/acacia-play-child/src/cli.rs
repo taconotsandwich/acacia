@@ -12,6 +12,7 @@ use std::path::PathBuf;
 pub const EMIT_SCRIPT_MANIFESTS: &str = "--emit-script-manifests";
 /// Export the editor extensions linked into this image.
 pub const EMIT_EDITOR_DECLARATIONS: &str = "--emit-editor-declarations";
+pub const PROJECT_TESTS: &str = "--project-tests";
 
 /// What a command line asked the child to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +20,7 @@ pub enum Command {
     /// Serve play mode over stdin and stdout. The no-argument default, and the
     /// only thing the editor's IPC backend ever asks for.
     Serve,
+    ProjectTests,
     /// Write this image's script manifests to the given path, then exit.
     EmitScriptManifests(PathBuf),
     /// Write this image's editor declarations, then exit.
@@ -52,6 +54,12 @@ impl Command {
         let Some(first) = args.next() else {
             return Ok(Self::Serve);
         };
+        if first == PROJECT_TESTS {
+            return match args.next() {
+                None => Ok(Self::ProjectTests),
+                Some(extra) => Err(ArgError::Unexpected(extra)),
+            };
+        }
         if first != EMIT_SCRIPT_MANIFESTS && first != EMIT_EDITOR_DECLARATIONS {
             return Err(ArgError::Unexpected(first));
         }
@@ -78,7 +86,7 @@ impl fmt::Display for ArgError {
             Self::Unexpected(argument) => write!(
                 f,
                 "unexpected argument {argument:?}: the child takes either no arguments, \
-                 to serve play mode, or {EMIT_SCRIPT_MANIFESTS} <path> or {EMIT_EDITOR_DECLARATIONS} <path>"
+                 to serve play mode, or {EMIT_SCRIPT_MANIFESTS} <path> or {EMIT_EDITOR_DECLARATIONS} <path> or {PROJECT_TESTS}"
             ),
         }
     }

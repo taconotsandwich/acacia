@@ -96,3 +96,43 @@ fn exported_identity_survives_without_git_and_is_not_taken_from_a_parent_repo() 
     fs::write(export.join(ENGINE_IDENTITY_FILE), "{}").unwrap();
     assert!(capture::from_source(&export).is_err());
 }
+
+#[test]
+fn command_input_is_stable_only_until_the_next_source_invocation() {
+    fn invocation(root: &Path) -> (EngineBuildIdentity, Command) {
+        let identity = capture::from_source(root).unwrap();
+        let mut command = Command::new("cargo");
+        capture::configure(&mut command, &identity).unwrap();
+        (identity, command)
+    }
+    fn supplied(command: &Command) -> EngineBuildIdentity {
+        let encoded = command
+            .get_envs()
+            .find(|(key, _)| *key == crate::ENGINE_IDENTITY_ENV)
+            .and_then(|(_, value)| value)
+            .unwrap();
+        serde_json::from_str(encoded.to_str().unwrap()).unwrap()
+    }
+    let repository = repository();
+    let root = repository.path();
+    let (clean, original) = invocation(root);
+    assert_eq!(supplied(&original), clean);
+    assert_eq!(supplied(&invocation(root).1), clean);
+
+    fs::write(root.join("script.rs"), "pub fn authored() {}\n").unwrap();
+    let (dirty, changed) = invocation(root);
+    assert_eq!(supplied(&changed), dirty);
+    assert_ne!(dirty, clean);
+    assert_eq!(dirty.commit(), clean.commit());
+    assert!(dirty.is_dirty());
+    assert_eq!(supplied(&original), clean);
+    assert!(capture::require_unchanged(root, &clean).is_err());
+
+    git(root, &["add", "script.rs"]);
+    git(root, &["commit", "-m", "authored input"]);
+    let (committed, rebuilt) = invocation(root);
+    assert_eq!(supplied(&rebuilt), committed);
+    assert_ne!(committed.commit(), clean.commit());
+    assert!(!committed.is_dirty());
+    assert!(capture::require_unchanged(root, &dirty).is_err());
+}

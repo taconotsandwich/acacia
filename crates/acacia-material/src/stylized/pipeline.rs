@@ -18,7 +18,6 @@ pub struct StylizedPipelineRes {
     /// Crossfade-enabled variant of [`Self::blend_pipeline`].
     pub blend_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
     pub material_bg_layout: BindGroupLayoutHandle,
-    pub instance_bg_layout: BindGroupLayoutHandle,
 }
 
 impl Resource for StylizedPipelineRes {}
@@ -52,20 +51,14 @@ impl StylizedPipelineRes {
         let light_layout = bind_groups.get_layout(layouts.light_bg_layout).unwrap();
         let model_layout = bind_groups.get_layout(layouts.model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
-        let instance_layout = bind_groups.get_layout(layouts.instance_bg_layout).unwrap();
 
-        let pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("stylized_pipeline"),
-                bind_group_layouts: &[
-                    Some(camera_layout),
-                    Some(light_layout),
-                    Some(model_layout),
-                    Some(material_layout),
-                    Some(instance_layout),
-                ],
-                immediate_size: 0,
-            })?;
+        let pipeline_layout = crate::binding_layouts::GeometryLayouts {
+            camera: camera_layout,
+            scene: light_layout,
+            model: model_layout,
+            material: material_layout,
+        }
+        .create(gpu, "stylized_pipeline")?;
 
         let vertex_layout = SurfaceVertex::layout();
 
@@ -144,7 +137,6 @@ impl StylizedPipelineRes {
                 false,
             )?,
             material_bg_layout,
-            instance_bg_layout: layouts.instance_bg_layout,
         })
     }
 

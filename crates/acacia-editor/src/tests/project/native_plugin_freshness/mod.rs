@@ -158,7 +158,13 @@ fn workspace_manifest_changes_invalidate_the_plugin_artifact() {
         "[workspace]\nmembers = [\"plugins/sample\"]\nresolver = \"2\"\n",
         epoch(10),
     );
-    resolve_native_plugins(&project, &ProjectManifest::load(&project).unwrap()).unwrap();
+    resolve_native_plugins(
+        &project,
+        &ProjectManifest::load(&project).unwrap(),
+        None,
+        &|| false,
+    )
+    .unwrap();
     std::fs::File::options()
         .write(true)
         .open(project.join("Cargo.lock"))

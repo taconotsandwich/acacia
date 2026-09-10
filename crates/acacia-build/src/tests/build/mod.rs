@@ -23,6 +23,8 @@ use acacia_project::{
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+#[cfg(unix)]
+mod command_control;
 mod engine_paths_tests;
 mod host_config_tests;
 

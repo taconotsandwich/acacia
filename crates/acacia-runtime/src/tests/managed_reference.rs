@@ -176,7 +176,7 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
             .join("../acacia-script-cs/tests/fixtures/ScriptTestAssembly");
         let assembly_list = fixture_dir.join("obj/acacia-runtime-test-metadata-assemblies.txt");
         let _ = std::fs::remove_file(&assembly_list);
-        let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk()
+        let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
             .expect("prepare pinned .NET SDK for managed reference fixture");
         let build = dotnet
             .command_in(&fixture_dir)

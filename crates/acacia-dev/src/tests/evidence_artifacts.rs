@@ -177,7 +177,7 @@ fn every_dotnet_step_binds_one_unique_trx_artifact_to_its_policy() {
             step.id.as_str()
         );
     }
-    assert_eq!(count, 4, "managed dotnet step inventory changed");
+    assert_eq!(count, 5, "managed dotnet step inventory changed");
 }
 
 #[test]

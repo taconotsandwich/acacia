@@ -13,6 +13,7 @@ use crate::platform::{GraphicsBackend, TargetPlatform};
 use super::{BuildContext, CliError};
 
 pub(super) fn plugin_target_directory(
+    ctx: &BuildContext,
     crate_dir: &Path,
     package_name: &str,
     cargo_manifest: &toml::Value,
@@ -20,7 +21,7 @@ pub(super) fn plugin_target_directory(
     server: bool,
 ) -> Result<PathBuf, CliError> {
     let mut command = plugin_metadata_command(crate_dir, cargo_manifest, target_triple, server);
-    plugin_target_directory_from_command(crate_dir, package_name, &mut command)
+    plugin_target_directory_from_command(ctx, crate_dir, package_name, &mut command)
 }
 
 fn plugin_metadata_command(
@@ -41,12 +42,14 @@ fn plugin_metadata_command(
 }
 
 fn plugin_target_directory_from_command(
+    ctx: &BuildContext,
     crate_dir: &Path,
     package_name: &str,
     command: &mut Command,
 ) -> Result<PathBuf, CliError> {
     let manifest_path = crate_dir.join("Cargo.toml");
     let metadata = run_cargo_metadata(
+        ctx,
         command,
         &format!("native plugin '{package_name}' dependency graph"),
     )
@@ -60,9 +63,9 @@ pub(super) fn validate_generated_host_graph(
     host_manifest_path: &Path,
 ) -> Result<(), CliError> {
     let mut command = cargo_metadata_command(host_manifest_path, ctx.rust_target());
-    let metadata = run_cargo_metadata(&mut command, "generated release host graph")?;
+    let metadata = run_cargo_metadata(ctx, &mut command, "generated release host graph")?;
     package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
-    let mut graph = release_graph_from_cargo_tree(host_manifest_path, ctx.rust_target())?;
+    let mut graph = release_graph_from_cargo_tree(ctx, host_manifest_path, ctx.rust_target())?;
     graph.resolved_packages = resolved_packages(&metadata)?;
     validate_release_graph(&graph, ctx.target, ctx.host_kind())?;
     Ok(())
@@ -87,6 +90,7 @@ fn cargo_command() -> Command {
 }
 
 fn release_graph_from_cargo_tree(
+    ctx: &BuildContext,
     manifest_path: &Path,
     target_triple: &str,
 ) -> Result<ReleaseGraph, CliError> {
@@ -105,11 +109,7 @@ fn release_graph_from_cargo_tree(
         .arg("--locked")
         .arg("--format")
         .arg("{p}\t{f}");
-    let output = command.output().map_err(|error| {
-        CliError::Other(format!(
-            "failed to resolve {description} with cargo tree: {error}"
-        ))
-    })?;
+    let output = ctx.run_command(&mut command, "resolve dependency graph with cargo tree")?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(CliError::Other(format!(
@@ -120,12 +120,12 @@ fn release_graph_from_cargo_tree(
     parse_release_graph(&String::from_utf8_lossy(&output.stdout))
 }
 
-fn run_cargo_metadata(command: &mut Command, description: &str) -> Result<Metadata, CliError> {
-    let output = command.output().map_err(|error| {
-        CliError::Other(format!(
-            "failed to resolve {description} with cargo metadata: {error}"
-        ))
-    })?;
+fn run_cargo_metadata(
+    ctx: &BuildContext,
+    command: &mut Command,
+    description: &str,
+) -> Result<Metadata, CliError> {
+    let output = ctx.run_command(command, description)?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(CliError::Other(format!(

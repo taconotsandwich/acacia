@@ -57,6 +57,7 @@
     <Compile Include="FfiTypes.g.cs" />
     <Compile Include="FilePathAttribute.cs" />
     <Compile Include="GameplayAssemblyLoader.cs" />
+    <Compile Include="GameplayAssemblyLoader.Testing.cs" />
     <Compile Include="GameplayRegistrationOwner.cs" />
     <Compile Include="GraphViewAsset.cs" />
     <Compile Include="GroupAttribute.cs" />
@@ -127,6 +128,7 @@
     <Compile Include="ReferenceAttachment.cs" />
     <Compile Include="ReferenceAttribute.cs" />
     <Compile Include="ReloadBridge.cs" />
+    <Compile Include="ReloadBridge.Testing.cs" />
     <Compile Include="RequireComponentAttribute.cs" />
     <Compile Include="RuntimeReferenceGuards.cs" />
     <Compile Include="ScriptBlobNativeMethods.cs" />
@@ -176,6 +178,7 @@
     <Compile Include="ScriptRuntime.Registration.cs" />
     <Compile Include="ScriptRuntime.cs" />
     <Compile Include="ScriptThread.cs" />
+    <Compile Include="ScriptContinuationScope.cs" />
     <Compile Include="Serialization/AcaciaReferencePayloadWriter.CanonicalEncoding.cs" />
     <Compile Include="Serialization/AcaciaReferencePayloadWriter.cs" />
     <Compile Include="Serialization/BinaryValueReader.cs" />

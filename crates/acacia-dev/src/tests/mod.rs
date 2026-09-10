@@ -38,6 +38,7 @@ include!("tier_capabilities.rs");
 include!("tiers.rs");
 include!("tiers_membership.rs");
 include!("packed_player_tier.rs");
+include!("project_testing.rs");
 include!("coverage.rs");
 include!("formal.rs");
 include!("formal_materializer.rs");

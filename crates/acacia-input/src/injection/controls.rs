@@ -1,0 +1,166 @@
+use super::PendingInput;
+use crate::InputResource;
+
+pub const KEYS: &[&str] = &[
+    "Space",
+    "Enter",
+    "Escape",
+    "Tab",
+    "Backspace",
+    "LeftShift",
+    "RightShift",
+    "LeftCtrl",
+    "RightCtrl",
+    "LeftAlt",
+    "RightAlt",
+    "LeftSuper",
+    "RightSuper",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z",
+    "Alpha0",
+    "Alpha1",
+    "Alpha2",
+    "Alpha3",
+    "Alpha4",
+    "Alpha5",
+    "Alpha6",
+    "Alpha7",
+    "Alpha8",
+    "Alpha9",
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "F7",
+    "F8",
+    "F9",
+    "F10",
+    "F11",
+    "F12",
+    "Delete",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+    "Insert",
+    "CapsLock",
+    "Comma",
+    "Period",
+    "Slash",
+    "Semicolon",
+    "Quote",
+    "LeftBracket",
+    "RightBracket",
+    "Backslash",
+    "Minus",
+    "Equals",
+    "BackQuote",
+];
+
+// Numeric command values follow the existing managed GamepadButton/GamepadAxis enums.
+pub const GAMEPAD_BUTTONS: &[&str] = &[
+    "South",
+    "East",
+    "North",
+    "West",
+    "LeftBumper",
+    "RightBumper",
+    "Select",
+    "Start",
+    "LeftStickPress",
+    "RightStickPress",
+    "DpadUp",
+    "DpadDown",
+    "DpadLeft",
+    "DpadRight",
+    "Guide",
+];
+pub const GAMEPAD_AXES: &[&str] = &[
+    "LeftStickX",
+    "LeftStickY",
+    "RightStickX",
+    "RightStickY",
+    "LeftTrigger",
+    "RightTrigger",
+    "DpadX",
+    "DpadY",
+];
+
+pub fn validate_key(key: &str) -> Result<(), String> {
+    if KEYS.contains(&key) {
+        Ok(())
+    } else {
+        Err(format!("unknown keyboard control '{key}'"))
+    }
+}
+
+pub fn validate_finite(values: [f32; 2], label: &str) -> Result<(), String> {
+    if values.iter().all(|value| value.is_finite()) {
+        Ok(())
+    } else {
+        Err(format!("{label} must contain finite coordinates"))
+    }
+}
+
+pub fn validate_pointer(
+    pending: &PendingInput,
+    input: Option<&InputResource>,
+    position: [f32; 2],
+) -> Result<(), String> {
+    validate_finite(position, "pointer position")?;
+    if let Some(previous) = pending.pointer_position() {
+        validate_finite(
+            [position[0] - previous[0], position[1] - previous[1]],
+            "pointer movement",
+        )?;
+    }
+    if let Some(input) = input {
+        let previous = input.raw_state.mouse.position;
+        validate_finite(
+            [position[0] - previous[0], position[1] - previous[1]],
+            "pointer delta",
+        )?;
+    }
+    Ok(())
+}
+
+pub fn validate_mouse_button(button: &str) -> Result<(), String> {
+    match button {
+        "LeftButton" | "RightButton" | "MiddleButton" | "Button4" | "Button5" => Ok(()),
+        other => Err(format!("unknown mouse button '{other}'; expected LeftButton, RightButton, MiddleButton, Button4, or Button5")),
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/input_controls.rs"]
+mod tests;

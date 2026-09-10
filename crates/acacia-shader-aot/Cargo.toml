@@ -11,6 +11,7 @@ publish = false
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-shader = { path = "../acacia-shader", features = ["authoring", "compute"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
 acacia-rhi = { path = "../acacia-rhi" }
@@ -48,6 +49,11 @@ sha2.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
+acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-mesh = { path = "../acacia-mesh" }
+bytemuck.workspace = true
+pollster.workspace = true
 acacia-app = { path = "../acacia-app" }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }

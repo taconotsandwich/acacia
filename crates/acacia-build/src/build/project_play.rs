@@ -18,6 +18,7 @@ pub(super) struct ProjectScriptManifest {
 }
 
 pub(super) fn inspect_project_scripts(
+    ctx: &super::BuildContext,
     project_root: &Path,
     plugins: &[ResolvedNativePlugin],
     target: TargetPlatform,
@@ -25,6 +26,11 @@ pub(super) fn inspect_project_scripts(
     release: bool,
     server: bool,
 ) -> Result<ProjectScriptManifest, CliError> {
+    let should_cancel = || {
+        ctx.process_cancellation
+            .as_ref()
+            .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
+    };
     let build = ProjectImageBuild::generate(
         project_root,
         plugins,
@@ -32,18 +38,25 @@ pub(super) fn inspect_project_scripts(
         release,
         server,
         ScriptImageMode::Inspection,
+        ctx.test_host.is_some(),
+        ctx.process_deadline,
+        &should_cancel,
     )
-    .map_err(CliError::Other)?;
-    let mut command = build.command();
+    .map_err(CliError::from)?;
+    let mut command = build.command()?;
     append_explicit_jobs(&mut command);
     configure_runtime_build_env(target, target_triple, &mut command)?;
-    let status = command.status()?;
-    if !status.success() {
+    let output = ctx.run_command(&mut command, "build project script inspection")?;
+    if !output.status.success() {
         return Err(CliError::Other(format!(
-            "project script inspection failed to build ({status})"
+            "project script inspection failed to build ({}): {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
         )));
     }
-    let image = build.publish().map_err(CliError::Other)?;
+    let image = build
+        .publish(ctx.process_deadline, &should_cancel)
+        .map_err(CliError::from)?;
     let bytes = std::fs::read(&image.manifest)?;
     let document: ScriptManifestJson = serde_json::from_slice(&bytes)
         .map_err(|error| CliError::Other(format!("invalid project script manifest: {error}")))?;

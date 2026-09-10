@@ -1,0 +1,10 @@
+[node_file]
+id = "16fb2692-2427-4f9e-8942-e29d4f39be52"
+name = "Editor fixture"
+format_version = 1
+
+[[node]]
+id = "6f37551c-9305-4b46-991d-93f9d654b5be"
+name = "Authoring root"
+dimension = "general"
+order = 0

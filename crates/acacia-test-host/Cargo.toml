@@ -1,0 +1,48 @@
+[package]
+name = "acacia-test-host"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = ["native"]
+native = ["acacia-test/native"]
+application = ["dep:acacia-runtime"]
+web = ["managed", "acacia-runtime/web", "acacia-runtime/acacia-window", "window", "rendering", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]
+managed = ["application", "acacia-runtime/scripting"]
+player = ["application", "native", "acacia-runtime/scripting-rs", "dep:acacia-scripting-core", "dep:tempfile", "dep:pollster"]
+input = ["dep:acacia-input", "acacia-window?/input-injection"]
+rendering = ["dep:acacia-gpu", "dep:acacia-render"]
+window = ["dep:acacia-window"]
+ui = ["input", "window", "dep:acacia-ui"]
+
+[dependencies]
+pollster = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["project-tests"], optional = true }
+image.workspace = true
+acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-window = { path = "../acacia-window", optional = true }
+acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
+acacia-app = { path = "../acacia-app", default-features = false, features = ["std", "console"] }
+acacia-console = { path = "../acacia-console" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-input = { path = "../acacia-input", default-features = false, optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"] }
+acacia-test = { path = "../acacia-test", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+web-time = "1.1.0"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true, optional = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
+
+[dev-dependencies]
+pollster.workspace = true
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
+tempfile.workspace = true

@@ -68,7 +68,7 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
     if manifest.native_plugins.is_empty() {
         return NativePluginBuildState::NoPlugins;
     }
-    let Ok(plugins) = resolve_native_plugins(project_dir, &manifest) else {
+    let Ok(plugins) = resolve_native_plugins(project_dir, &manifest, None, &|| false) else {
         return NativePluginBuildState::NoPlugins;
     };
     if plugins.is_empty() {

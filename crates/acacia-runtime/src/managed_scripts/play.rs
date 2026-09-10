@@ -16,6 +16,8 @@ mod shutdown;
 pub use reload::{reload_managed_play, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport};
 pub use shutdown::teardown_managed_play;
 
+#[cfg(feature = "project-tests")]
+pub(super) use session::validate_managed_play_owner;
 pub(crate) use session::{
     activate_managed_play_generation, begin_managed_play_session,
     cancel_managed_play_session_start, register_packaged_managed_play_shutdown,
@@ -111,6 +113,8 @@ pub fn setup_managed_play(
     app.world.insert_resource(ManagedCoreClrRuntimeResource {
         host,
         engine_dll: engine_bridge_dll.clone(),
+        #[cfg(feature = "project-tests")]
+        entry_assembly: None,
         play_lease: Some(play_lease),
         unload_gameplay_assembly: true,
     });

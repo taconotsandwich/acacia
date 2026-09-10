@@ -45,7 +45,7 @@ pub(super) fn build_web_csharp_project(
         .map_or(output_dir, |dir| dir.path());
     reset_metadata_assembly_list(metadata_assembly_list)?;
 
-    ensure_source_generator_dll()?;
+    ensure_source_generator_dll(ctx)?;
     let (bridge_c, bridge_js, host_js, browser_exports_cs) = write_web_bridge_artifacts(ctx)?;
     let configuration = match ctx.profile {
         BuildProfile::Dev => "Debug",
@@ -57,55 +57,65 @@ pub(super) fn build_web_csharp_project(
         Some(&browser_exports_cs),
         Some(&browser_engine_dll),
     )?;
+    let package_defines = managed_engine_package_defines(ctx);
+    let test_props;
+    let directory_build_props = if ctx.test_host.is_some() {
+        test_props = super::managed_testing::prepare_test_build_props(
+            ctx,
+            &browser_engine_dll,
+            &package_defines,
+        )?;
+        test_props.as_path()
+    } else {
+        directory_build_props
+    };
     let directory_build_props_arg = msbuild_absolute_path(directory_build_props)?;
     let metadata_assembly_list_arg = msbuild_absolute_path(metadata_assembly_list)?;
     let host_js_arg = msbuild_absolute_path(&host_js)?;
     let bridge_c_arg = msbuild_absolute_path(&bridge_c)?;
-    let package_defines = managed_engine_package_defines(ctx);
 
-    clean_browser_wasm_publish_cache(&ctx.project_dir, csproj, configuration)?;
+    clean_browser_wasm_publish_cache(ctx, csproj, configuration)?;
 
-    let dotnet = super::dotnet_sdk()?;
-    dotnet.ensure_wasm_tools().map_err(|error| {
-        CliError::Other(format!("prepare pinned .NET wasm-tools workload: {error}"))
-    })?;
-    let publish_output = dotnet
-        .command_in(&ctx.project_dir)
-        .arg("publish")
-        .arg(csproj)
-        .arg("-c")
-        .arg(configuration)
-        .arg("-r")
-        .arg(super::managed::managed_dotnet_rid(ctx.target)?)
-        .arg("-o")
-        .arg(publish_dir)
-        .arg("--nologo")
-        .arg("-p:WasmAppHost=false")
-        .arg("-p:OutputType=Exe")
-        .arg("-p:StartupObject=Acacia.Engine.GeneratedRuntimeBootstrap")
-        .arg("-p:InvariantGlobalization=true")
-        .arg("-p:UsingMicrosoftNETSdkWebAssembly=true")
-        .arg("-p:WasmBuildNative=true")
-        .arg(format!("-p:WasmMainJSPath={}", host_js_arg.display()))
-        .arg("-p:AcaciaBrowser=true")
-        .arg(msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
-            &package_defines,
-        ))
-        .arg(msbuild_property_arg(
-            "AcaciaMetadataAssemblyList",
-            &metadata_assembly_list_arg.to_string_lossy(),
-        ))
-        .arg(msbuild_property_arg(
-            "DirectoryBuildPropsPath",
-            &directory_build_props_arg.to_string_lossy(),
-        ))
-        .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c_arg.display()))
-        .output();
+    let dotnet = super::dotnet_sdk(ctx)?;
+    dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
+    let publish_output = ctx.run_command(
+        dotnet
+            .command_in(&ctx.project_dir)
+            .arg("publish")
+            .arg(csproj)
+            .arg("-c")
+            .arg(configuration)
+            .arg("-r")
+            .arg(super::managed::managed_dotnet_rid(ctx.target)?)
+            .arg("-o")
+            .arg(publish_dir)
+            .arg("--nologo")
+            .arg("-p:WasmAppHost=false")
+            .arg("-p:OutputType=Exe")
+            .arg("-p:StartupObject=Acacia.Engine.GeneratedRuntimeBootstrap")
+            .arg("-p:InvariantGlobalization=true")
+            .arg("-p:UsingMicrosoftNETSdkWebAssembly=true")
+            .arg("-p:WasmBuildNative=true")
+            .arg(format!("-p:WasmMainJSPath={}", host_js_arg.display()))
+            .arg("-p:AcaciaBrowser=true")
+            .arg(msbuild_property_arg(
+                "AcaciaEnginePackageDefines",
+                &package_defines,
+            ))
+            .arg(msbuild_property_arg(
+                "AcaciaMetadataAssemblyList",
+                &metadata_assembly_list_arg.to_string_lossy(),
+            ))
+            .arg(msbuild_property_arg(
+                "DirectoryBuildPropsPath",
+                &directory_build_props_arg.to_string_lossy(),
+            ))
+            .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c_arg.display())),
+        "publish browser-wasm scripts",
+    );
 
     let _ = injected_targets.cleanup();
-    let output = publish_output
-        .map_err(|e| CliError::Other(format!("failed to run dotnet publish: {e}")))?;
+    let output = publish_output?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -149,29 +159,26 @@ pub(super) fn build_browser_engine_dll(
     }
     std::fs::create_dir_all(&output_dir)?;
 
-    let dotnet = super::dotnet_sdk()?;
-    let output = dotnet
-        .command_in(&workspace)
-        .arg("build")
-        .arg(&csproj)
-        .arg("-c")
-        .arg(configuration)
-        .arg("-o")
-        .arg(&output_dir)
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .arg("-p:AcaciaBrowser=true")
-        .arg(msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
-            &managed_engine_package_defines(ctx),
-        ))
-        .output()
-        .map_err(|err| {
-            CliError::Other(format!(
-                "failed to invoke browser Acacia.Engine build: {err}"
-            ))
-        })?;
+    let dotnet = super::dotnet_sdk(ctx)?;
+    let output = ctx.run_command(
+        dotnet
+            .command_in(&workspace)
+            .arg("build")
+            .arg(&csproj)
+            .arg("-c")
+            .arg(configuration)
+            .arg("-o")
+            .arg(&output_dir)
+            .arg("--nologo")
+            .arg("-v")
+            .arg("quiet")
+            .arg("-p:AcaciaBrowser=true")
+            .arg(msbuild_property_arg(
+                "AcaciaEnginePackageDefines",
+                &managed_engine_package_defines(ctx),
+            )),
+        "build browser Acacia.Engine",
+    )?;
 
     if !output.status.success() {
         return Err(build_failure("browser Acacia.Engine", &output));

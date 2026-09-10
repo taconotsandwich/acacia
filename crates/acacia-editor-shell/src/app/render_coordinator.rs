@@ -6,6 +6,7 @@ use acacia_console::CommandResult;
 use acacia_core::AssetId;
 use acacia_editor::session::PlayFrame;
 use acacia_editor::state::EditorTool;
+use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
 
@@ -401,20 +402,16 @@ impl RenderCoordinator {
         let mut state = self.state_mut();
         state.viewport.reload_world(world)?;
         state.timeline_scrub.begin();
-        let mut bytes = state.viewport.render();
-        if let Some(frame) = state
+        let capture = state
             .viewport
-            .wait_for_pending_readback(Duration::from_millis(25))
-        {
-            bytes = frame;
-        }
+            .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2));
         let width = state.viewport.width();
         let height = state.viewport.height();
         request_frames(
             &mut state.viewport_requests,
             super::VIEWPORT_SETTLE_FRAME_REQUESTS,
         );
-        Ok((bytes, width, height))
+        capture.map(|bytes| (bytes, width, height))
     }
 
     pub(super) fn capture_viewport(
@@ -441,15 +438,13 @@ impl RenderCoordinator {
         } else {
             renderer.clear_screen_camera_preview_target();
         }
-        let mut bytes = renderer.render();
-        if let Some(frame) = renderer.wait_for_pending_readback(Duration::from_millis(25)) {
-            bytes = frame;
-        }
+        let capture =
+            renderer.capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2));
         let captured_size = (renderer.width(), renderer.height());
         if resized_for_capture {
             renderer.resize_display(original_size.0, original_size.1, original_scale);
         }
-        Ok((bytes, captured_size.0, captured_size.1))
+        capture.map(|bytes| (bytes, captured_size.0, captured_size.1))
     }
 
     pub(super) fn game_view_size(&self) -> (u32, u32) {
@@ -490,15 +485,13 @@ impl RenderCoordinator {
             }
             return Err(error);
         }
-        let mut bytes = renderer.render_runtime();
-        if let Some(frame) = renderer.wait_for_pending_readback(Duration::from_millis(25)) {
-            bytes = frame;
-        }
+        let capture =
+            renderer.capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(2));
         let captured_size = (renderer.width(), renderer.height());
         if resized_for_capture {
             renderer.resize_display(original_size.0, original_size.1, original_scale);
         }
-        Ok((bytes, captured_size.0, captured_size.1))
+        capture.map(|bytes| (bytes, captured_size.0, captured_size.1))
     }
 }
 

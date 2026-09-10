@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 pub(super) fn dotnet_argument_contract_error(
+    project: &str,
     args: &[&str],
     filter: Option<&str>,
     artifacts_path: Option<&str>,
@@ -21,11 +22,15 @@ pub(super) fn dotnet_argument_contract_error(
     .collect::<BTreeSet<_>>();
     match filter {
         None if artifacts_path.is_none() && property_set.is_empty() => {}
+        None
+            if project == "dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj"
+                && artifacts_path == Some("target/acacia-dev/managed-testing")
+                && property_set == BTreeSet::from(["-p:AcaciaEditor=true"]) => {}
         Some(BROWSER_FILTER)
             if artifacts_path == Some("target/acacia-dev/managed-browser-network-contract")
                 && property_set == expected_browser_properties => {}
         None => return Some(
-            "unfiltered dotnet-test-target commands cannot declare artifacts or MSBuild properties"
+            "unfiltered dotnet-test-target commands require a modeled project configuration to declare artifacts or MSBuild properties"
                 .to_string(),
         ),
         Some(other) => {

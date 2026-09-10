@@ -9,6 +9,11 @@ name = "acacia"
 path = "src/main.rs"
 
 [dependencies]
+ctrlc = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+acacia-test = { path = "../acacia-test", default-features = false, optional = true }
+acacia-test-runner = { path = "../acacia-test-runner", default-features = false, optional = true }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", optional = true }
@@ -27,9 +32,13 @@ toml.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 
+[target.'cfg(unix)'.dev-dependencies]
+libc = "=0.2.189"
+
 [features]
-default = ["build", "run"]
-full = ["build", "run", "import", "editor"]
+test = ["dep:acacia-test", "dep:acacia-test-runner", "dep:serde", "dep:serde_json", "dep:ctrlc", "acacia-test-runner/build"]
+default = ["build", "run", "test"]
+full = ["build", "run", "import", "editor", "test"]
 build = ["dep:acacia-build"]
 run = ["build", "dep:acacia-run"]
 import = ["dep:acacia-import-cli"]

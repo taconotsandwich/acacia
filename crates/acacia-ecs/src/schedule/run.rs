@@ -145,7 +145,11 @@ impl Schedule {
         while world.resource::<FixedTimestep>().accumulator >= fixed_delta
             && iterations < max_iterations
         {
-            world.resource_mut::<FixedTimestep>().in_fixed_update = true;
+            {
+                let fixed = world.resource_mut::<FixedTimestep>();
+                fixed.in_fixed_update = true;
+                fixed.tick_count += 1;
+            }
             run_fixed_executor::<PROFILED>(executor, world, &mut timings);
             world.resource_mut::<FixedTimestep>().accumulator -= fixed_delta;
             iterations += 1;

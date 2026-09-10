@@ -1,0 +1,15 @@
+[project]
+name = "ManagedTestProject"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-script-cs", "acacia-input"]
+
+[build]
+startup_world = "assets/worlds/counter.acacia"
+
+[scripting]
+entry_assembly = "ManagedTestProject"

@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(unix)]
+mod control;
+
 fn wasm_with_exports(exports: &[(&str, u8)]) -> Vec<u8> {
     let mut export_section = Vec::new();
     push_var_u32(&mut export_section, exports.len() as u32);

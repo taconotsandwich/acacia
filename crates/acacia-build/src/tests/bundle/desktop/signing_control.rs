@@ -1,0 +1,113 @@
+use super::*;
+use acacia_process_supervisor::ProcessRunErrorKind;
+use std::{
+    os::unix::fs::PermissionsExt,
+    process::Command,
+    time::{Duration, Instant},
+};
+
+#[test]
+fn macos_bundle_cancellation_stops_before_reading_inputs() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = directory.path().join("not-created");
+    let error = bundle_macos(
+        &output,
+        "Canceled",
+        &directory.path().join("absent"),
+        None,
+        None,
+        &|| true,
+    )
+    .unwrap_err();
+    let crate::BuildError::Process(error) = error else {
+        panic!("bundle cancellation was lost");
+    };
+    assert_eq!(error.kind, ProcessRunErrorKind::Canceled);
+    assert!(error.cleanup_complete);
+    assert!(!output.exists());
+}
+
+#[test]
+fn stalled_signing_tools_preserve_the_previous_bundle_and_leave_no_descendants() {
+    let helper = format!(
+        "{}::signing_control_child",
+        module_path!().strip_prefix("acacia_build::").unwrap()
+    );
+    for tool in ["security", "codesign"] {
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command
+            .args(["--ignored", "--exact", &helper, "--nocapture"])
+            .env("ACACIA_SIGNING_CONTROL_TOOL", tool);
+        let output = acacia_process_supervisor::run_captured(
+            &mut command,
+            "qualify contained signing tool",
+            Some(Instant::now() + Duration::from_secs(20)),
+            &|| false,
+        )
+        .unwrap();
+        assert!(
+            output.status.success(),
+            "{tool}: {}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
+#[test]
+#[ignore = "isolated environment for the signing containment qualification"]
+fn signing_control_child() {
+    let Ok(tool) = std::env::var("ACACIA_SIGNING_CONTROL_TOOL") else {
+        return;
+    };
+    let directory = tempfile::tempdir().unwrap();
+    write_bundle_manifest(directory.path(), "");
+    let executable = fake_linked_executable(directory.path(), "aarch64-apple-darwin", "TestGame");
+    // Enough to enter the signing path; the isolated fake signer never parses it.
+    std::fs::write(&executable, [0xCF, 0xFA, 0xED, 0xFE]).unwrap();
+    let tools = directory.path().join("tools");
+    std::fs::create_dir(&tools).unwrap();
+    let binary = tools.join(&tool);
+    std::fs::write(
+        &binary,
+        "#!/bin/sh\nprintf 'tool entered'\nsleep 30 &\nwait\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut paths = vec![tools];
+    paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
+    std::env::set_var("PATH", std::env::join_paths(paths).unwrap());
+    if tool == "codesign" {
+        std::env::set_var("ACACIA_CODESIGN_IDENTITY", "-");
+    } else {
+        std::env::remove_var("ACACIA_CODESIGN_IDENTITY");
+    }
+    let output = directory.path().join("bundle");
+    let previous = output.join("TestGame.app/previous.txt");
+    std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
+    std::fs::write(&previous, "last good bundle").unwrap();
+    let error = bundle_macos(
+        &output,
+        "TestGame",
+        &executable,
+        None,
+        Some(Instant::now() + Duration::from_secs(2)),
+        &|| false,
+    )
+    .unwrap_err();
+    let crate::BuildError::Process(error) = error else {
+        panic!("signing tool failure lost its process details: {error}");
+    };
+    assert_eq!(error.kind, ProcessRunErrorKind::Deadline);
+    assert!(error.cleanup_complete, "{error}");
+    assert_eq!(error.stdout, b"tool entered");
+    assert_eq!(
+        std::fs::read_to_string(previous).unwrap(),
+        "last good bundle"
+    );
+    let entries = std::fs::read_dir(&output)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect::<Vec<_>>();
+    assert_eq!(entries, [std::ffi::OsString::from("TestGame.app")]);
+}

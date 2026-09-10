@@ -71,3 +71,15 @@ fn an_argument_after_the_path_is_rejected() {
         Err(ArgError::Unexpected(OsString::from("extra")))
     );
 }
+
+#[test]
+fn project_tests_are_a_distinct_service_without_extra_arguments() {
+    assert_eq!(
+        Command::parse([crate::PROJECT_TESTS]),
+        Ok(Command::ProjectTests)
+    );
+    assert_eq!(
+        Command::parse([crate::PROJECT_TESTS, "unexpected"]),
+        Err(ArgError::Unexpected(OsString::from("unexpected")))
+    );
+}

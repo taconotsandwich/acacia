@@ -269,6 +269,7 @@ pub(super) fn resolved_command_env(command: &Command, key: &str) -> Option<Strin
 /// Reject release build-std configurations that cannot produce the requested
 /// runtime before any cargo build is started.
 pub(super) fn validate_release_build_config(
+    context: &super::BuildContext,
     release: &BuildReleaseSection,
     audio_web_worklet: bool,
     host_kind: BuildHostKind,
@@ -279,7 +280,7 @@ pub(super) fn validate_release_build_config(
         audio_web_worklet,
         host_kind,
         host_profile_name,
-        rustc_accepts_unstable_flags,
+        |toolchain| rustc_accepts_unstable_flags(context, toolchain),
     )
 }
 
@@ -291,7 +292,7 @@ fn validate_release_build_config_with_probe<F>(
     probe: F,
 ) -> Result<(), CliError>
 where
-    F: FnOnce(Option<&str>) -> std::io::Result<bool>,
+    F: FnOnce(Option<&str>) -> Result<bool, CliError>,
 {
     if host_kind.is_no_std() && release.panic == Some(PanicStrategy::Unwind) {
         return Err(CliError::Other(format!(
@@ -320,6 +321,7 @@ where
     }
 
     match probe(release.toolchain.as_deref()) {
+        Err(error @ CliError::Process(_)) => Err(error),
         Ok(true) => Ok(()),
         Ok(false) if audio_web_worklet => Err(web_worklet_build_config_error(None)),
         Err(error) if audio_web_worklet => Err(web_worklet_build_config_error(Some(&error))),
@@ -328,7 +330,7 @@ where
     }
 }
 
-fn web_worklet_build_config_error(probe_error: Option<&std::io::Error>) -> CliError {
+fn web_worklet_build_config_error(probe_error: Option<&CliError>) -> CliError {
     let probe_detail = probe_error
         .map(|error| format!(" The `rustc -Z help` probe failed to run: {error}."))
         .unwrap_or_default();
@@ -337,18 +339,23 @@ fn web_worklet_build_config_error(probe_error: Option<&std::io::Error>) -> CliEr
     ))
 }
 
-fn rustc_accepts_unstable_flags(toolchain: Option<&str>) -> std::io::Result<bool> {
+fn rustc_accepts_unstable_flags(
+    context: &super::BuildContext,
+    toolchain: Option<&str>,
+) -> Result<bool, CliError> {
     let mut command = Command::new("rustc");
     command.arg("-Z").arg("help").current_dir(workspace_root());
     if let Some(toolchain) = toolchain {
         command.env("RUSTUP_TOOLCHAIN", toolchain);
     }
-    command.output().map(|output| output.status.success())
+    context
+        .run_command(&mut command, "inspect release Rust toolchain")
+        .map(|output| output.status.success())
 }
 
 fn build_std_toolchain_error(
     release: &BuildReleaseSection,
-    probe_error: Option<&std::io::Error>,
+    probe_error: Option<&CliError>,
 ) -> CliError {
     let selected_toolchain = release
         .toolchain

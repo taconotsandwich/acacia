@@ -405,6 +405,7 @@ dependencies = [
  "acacia-physics2d",
  "acacia-physics3d",
  "acacia-pkg",
+ "acacia-process-supervisor",
  "acacia-project",
  "acacia-render",
  "acacia-render2d",
@@ -447,8 +448,14 @@ dependencies = [
  "acacia-pkg",
  "acacia-project",
  "acacia-run",
+ "acacia-test",
+ "acacia-test-runner",
  "clap",
+ "ctrlc",
+ "libc",
  "semver",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.20",
  "toml",
@@ -772,7 +779,9 @@ dependencies = [
  "acacia-binary",
  "acacia-cloth",
  "acacia-engine-packages",
+ "acacia-input",
  "acacia-light2d",
+ "acacia-navigation-core",
  "acacia-navigation2d",
  "acacia-navigation3d",
  "acacia-node",
@@ -780,6 +789,7 @@ dependencies = [
  "acacia-physics2d-rapier",
  "acacia-physics3d",
  "acacia-physics3d-rapier",
+ "acacia-project",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
@@ -809,6 +819,7 @@ name = "acacia-editor-play"
 version = "0.1.0"
 dependencies = [
  "acacia-node",
+ "acacia-process-supervisor",
  "acacia-project",
  "serde",
  "serde_json",
@@ -841,6 +852,8 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-editor",
+ "acacia-editor-host",
+ "acacia-editor-manifest",
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-engine-packages",
@@ -876,6 +889,8 @@ dependencies = [
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-storage",
+ "acacia-test",
+ "acacia-test-host",
  "acacia-tilemap",
  "acacia-tween",
  "acacia-ui",
@@ -887,6 +902,7 @@ dependencies = [
  "acacia-world-hydrate",
  "glam 0.33.5",
  "image",
+ "pollster 1.0.1",
  "serde",
  "serde_json",
  "tempfile",
@@ -903,7 +919,6 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-app",
  "acacia-asset",
- "acacia-audio",
  "acacia-binary",
  "acacia-console",
  "acacia-core",
@@ -922,14 +937,10 @@ dependencies = [
  "acacia-graph",
  "acacia-graph-view",
  "acacia-import",
- "acacia-input",
  "acacia-light3d",
  "acacia-mesh",
- "acacia-navigation-core",
  "acacia-node",
  "acacia-paths",
- "acacia-physics2d",
- "acacia-physics3d",
  "acacia-profiler",
  "acacia-project",
  "acacia-render",
@@ -1264,6 +1275,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-asset",
  "acacia-core",
+ "acacia-process-supervisor",
  "serde",
  "serde_json",
  "thiserror 2.0.20",
@@ -1754,6 +1766,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-paths",
+ "acacia-process-supervisor",
  "criterion",
  "glob",
  "insta",
@@ -1777,6 +1790,7 @@ dependencies = [
  "acacia-project",
  "acacia-script-manifest",
  "acacia-script-rs",
+ "acacia-test-host",
  "serde_json",
  "tempfile",
 ]
@@ -1808,6 +1822,7 @@ name = "acacia-process-supervisor"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "serde",
  "tempfile",
 ]
 
@@ -1829,9 +1844,11 @@ dependencies = [
  "acacia-asset",
  "acacia-core",
  "acacia-dylib",
+ "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-paths",
+ "acacia-process-supervisor",
  "acacia-script-manifest",
  "cargo_metadata",
  "serde",
@@ -1871,6 +1888,7 @@ dependencies = [
  "glam 0.33.5",
  "half",
  "insta",
+ "pollster 1.0.1",
  "rayon",
  "serde",
  "smallvec",
@@ -1986,6 +2004,7 @@ dependencies = [
  "naga",
  "parking_lot",
  "send_wrapper",
+ "tracing",
  "unicode-ident",
  "wgpu",
 ]
@@ -2056,6 +2075,7 @@ dependencies = [
  "acacia-video",
  "acacia-window",
  "acacia-winit",
+ "android-activity",
  "crossbeam-channel",
  "ctrlc",
  "js-sys",
@@ -2153,6 +2173,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-fs",
  "acacia-paths",
+ "acacia-process-supervisor",
  "acacia-scripting-core",
  "clap",
  "flate2",
@@ -2283,13 +2304,16 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-image",
  "acacia-light2d",
  "acacia-light3d",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
+ "acacia-mesh",
  "acacia-post",
+ "acacia-process-supervisor",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
@@ -2306,8 +2330,10 @@ dependencies = [
  "acacia-ui-text",
  "acacia-vfx",
  "acacia-window",
+ "bytemuck",
  "glam 0.33.5",
  "naga",
+ "pollster 1.0.1",
  "serde",
  "serde_json",
  "sha2",
@@ -2380,6 +2406,74 @@ dependencies = [
  "glam 0.33.5",
  "image",
  "thiserror 2.0.20",
+]
+
+[[package]]
+name = "acacia-test"
+version = "0.1.0"
+dependencies = [
+ "acacia-ecs",
+ "acacia-script-rs",
+ "acacia-scripting-core",
+ "acacia-test-derive",
+ "linkme",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-test-derive"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.118",
+]
+
+[[package]]
+name = "acacia-test-host"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-console",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-input",
+ "acacia-render",
+ "acacia-runtime",
+ "acacia-script-rs",
+ "acacia-scripting-core",
+ "acacia-test",
+ "acacia-ui",
+ "acacia-ui-compiler",
+ "acacia-window",
+ "image",
+ "pollster 1.0.1",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-time",
+]
+
+[[package]]
+name = "acacia-test-runner"
+version = "0.1.0"
+dependencies = [
+ "acacia-build",
+ "acacia-process-supervisor",
+ "acacia-project",
+ "acacia-scripting-build",
+ "acacia-test",
+ "acacia-validation",
+ "image",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "uuid",
 ]
 
 [[package]]
@@ -2706,6 +2800,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-ecs",
+ "acacia-input",
 ]
 
 [[package]]

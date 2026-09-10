@@ -49,6 +49,10 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         target: CargoTestTarget::IntegrationTest("render2d_frame"),
     },
     GpuGateExpectation {
+        id: "gpu.render3d-bindings",
+        target: CargoTestTarget::IntegrationTest("render3d_bindings"),
+    },
+    GpuGateExpectation {
         id: "gpu.ui-pixels",
         target: CargoTestTarget::IntegrationTest("ui_pixels"),
     },
@@ -70,10 +74,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     },
     GpuGateExpectation {
         id: "gpu.animation-morph-target",
-        target: CargoTestTarget::Lib,
-    },
-    GpuGateExpectation {
-        id: "gpu.material-instance-upload",
         target: CargoTestTarget::Lib,
     },
     GpuGateExpectation {
@@ -151,6 +151,7 @@ fn gpu_gate_groups_have_stable_machine_identities() {
             "gpu.tilemap-frame-upload",
             "gpu.downlevel-storage-buffer-contract",
             "gpu.render2d-frame",
+            "gpu.render3d-bindings",
             "gpu.ui-pixels",
             "gpu.ui-layer-graph",
             "gpu.window-frame-capture",
@@ -167,7 +168,6 @@ fn gpu_gate_groups_have_stable_machine_identities() {
             "gpu.acacia-gpu-library",
             "gpu.animation-morph-target",
             "gpu.material-light-upload",
-            "gpu.material-instance-upload",
             "gpu.material-lod-mesh",
             "gpu.material-instance-upload-dedup",
             "gpu.material-unlit-vertex-override",
@@ -421,6 +421,7 @@ fn gpu_subtiers_match_combined_gpu_tier() {
         gpu_suite_steps(),
         gpu_inventory_steps(),
         gpu_shell_steps(),
+        project_test_steps().into_iter().filter(is_gpu_gate).collect(),
     ]
     .concat();
     let combined = gpu_steps();

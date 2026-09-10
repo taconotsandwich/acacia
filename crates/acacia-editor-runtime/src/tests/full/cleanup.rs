@@ -50,7 +50,7 @@ fn panic_in_scripted_step_runs_cleanup_and_shutdown() {
         });
         session.app.add_system(Phase::Update, boom_system);
         session.app.set_managed_cleanup_for_tests(managed_cleanup);
-        session.scripting = Some(ScriptingState { last_log_id: 0 });
+        session.scripting = Some(ScriptingState::default());
         let shutdown_calls = shutdown_calls.clone();
         session
             .app

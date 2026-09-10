@@ -60,7 +60,20 @@ fn load_project_from_data_dir(
     Some((data_dir, config))
 }
 
-pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: RuntimeConfig) {
+#[cfg(feature = "project-tests")]
+use crate::{PlayerBootInfo, TestAppMode, TestAppOptions};
+
+#[cfg(feature = "project-tests")]
+pub(crate) type PlayerBootHook<'a> =
+    Box<dyn FnOnce(&mut App, &PlayerBootInfo) -> Result<(), String> + 'a>;
+
+pub(crate) fn boot_project(
+    app: &mut App,
+    data_dir: &std::path::Path,
+    config: RuntimeConfig,
+    #[cfg(feature = "project-tests")] before_script_attach: Option<PlayerBootHook<'_>>,
+    #[cfg(feature = "project-tests")] options: Option<&TestAppOptions>,
+) {
     acacia_engine_identity::report_runtime(&config.engine_identity);
     if let Err(error) = validate_native_plugin_product(&config) {
         StartupFailure::record(app, error);
@@ -75,7 +88,12 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
     }
 
     #[cfg(feature = "acacia-persistence")]
-    if let Err(err) = configure_persistence(app, &config) {
+    if let Err(err) = configure_persistence(
+        app,
+        &config,
+        #[cfg(feature = "project-tests")]
+        options.map(|options| options.user_root.as_path()),
+    ) {
         StartupFailure::record(app, err);
         return;
     }
@@ -100,7 +118,7 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
         );
         return;
     }
-    if let Err(err) = configure_fixed_timestep(app, &config) {
+    if let Err(err) = configure_fixed_timestep(app, &config.engine_packages) {
         StartupFailure::record(app, err);
         return;
     }
@@ -167,6 +185,24 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
     }
     if let Err(err) = load_startup_node(app, data_dir, &config) {
         StartupFailure::record(app, format!("failed to load startup world: {err}"));
+        return;
+    }
+    #[cfg(feature = "project-tests")]
+    if let Some(prepare) = before_script_attach {
+        let info = PlayerBootInfo {
+            data_dir: data_dir.to_owned(),
+            startup_world: config.startup_world.clone(),
+            startup_node_bin: config.startup_node_bin.clone(),
+            engine_identity: config.engine_identity.clone(),
+            engine_packages: config.engine_packages.clone(),
+        };
+        if let Err(error) = prepare(app, &info) {
+            StartupFailure::record(app, format!("failed to prepare Player test: {error}"));
+            return;
+        }
+    }
+    #[cfg(feature = "project-tests")]
+    if options.is_some_and(|options| options.mode == TestAppMode::Discover) {
         return;
     }
     // Unity parity: an authored script the engine cannot place -- deleted,
@@ -267,7 +303,15 @@ pub(crate) fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Pa
     let Some((data_dir, config)) = load_project_from_data_dir(app, data_dir.to_path_buf()) else {
         return;
     };
-    boot_project(app, &data_dir, config);
+    boot_project(
+        app,
+        &data_dir,
+        config,
+        #[cfg(feature = "project-tests")]
+        None,
+        #[cfg(feature = "project-tests")]
+        None,
+    );
 }
 
 #[cfg(test)]

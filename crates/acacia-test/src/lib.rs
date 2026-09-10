@@ -1,0 +1,46 @@
+extern crate self as acacia_test;
+
+mod aliases;
+mod command;
+mod descriptor;
+mod observation;
+mod recording;
+mod result;
+mod session;
+mod worker;
+
+pub use descriptor::{
+    SourceLocation, TestDescriptor, TestHost, TestLanguage, TestOptions, TestPresentation,
+};
+pub use observation::Observation;
+pub use recording::{InputRecording, RecordedInput};
+pub use result::{FailureKind, TestEvent, TestFailure, TestLog, TestResult, TestStatus};
+
+#[cfg(test)]
+mod tests;
+
+pub use aliases::fixture_aliases;
+pub use command::{TestCommand, UiTestAction};
+pub use session::{TestProgress, TestSessionRequest, TestSessionResponse};
+pub use worker::{
+    EvidenceFile, EvidenceRequest, EvidenceResponse, ProjectTestWorker, WorkerRequest,
+    WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope, EVIDENCE_CHUNK_BYTES,
+    EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES,
+};
+
+#[cfg(test)]
+mod protocol_tests;
+
+#[cfg(feature = "native")]
+pub mod native;
+#[cfg(feature = "native")]
+pub use native::{ScriptTest, TestContext, TestStep};
+
+#[cfg(feature = "native")]
+pub use acacia_test_derive::{acacia_test, after_each, before_each};
+
+mod snapshot;
+pub use snapshot::{compare_snapshot, SnapshotDifference, SnapshotTolerance};
+
+mod image;
+pub use image::ImageTolerance;

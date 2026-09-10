@@ -50,6 +50,7 @@ pub(super) fn managed_engine_package_defines_for_build(
 }
 
 pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutput, CliError> {
+    let project_tests = ctx.test_host.is_some();
     let output_dir = if ctx.target == TargetPlatform::Web {
         ctx.build_dir.join("scripts-web")
     } else {
@@ -86,8 +87,8 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     // then fails to locate its marker type. Only needed when there are scripts to
     // build.
     if csproj.is_some() {
-        ensure_weaver_dll()?;
-        ensure_source_generator_dll()?;
+        ensure_weaver_dll(ctx)?;
+        ensure_source_generator_dll(ctx)?;
     }
 
     if ctx.target == TargetPlatform::Web {
@@ -108,6 +109,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
             )?;
             let weaver_dll = require_weaver_dll(&paths)?;
             emit_script_metadata(
+                ctx,
                 weaver_dll,
                 &[metadata_assembly_list],
                 &ctx.cache_dir.join("script-metadata/web-rust"),
@@ -147,7 +149,12 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         BuildProfile::Dev => "Debug",
         BuildProfile::Release => "Release",
     };
-    let player_engine_dll = build_player_engine_dll(ctx, configuration, &package_defines)?;
+    let player_engine_dll = build_managed_engine_dll(
+        ctx,
+        configuration,
+        &package_defines,
+        ctx.test_host == Some(super::context::TestBuildHost::App),
+    )?;
     let engine_paths = refresh_project_directory_build_props(
         ctx,
         Some(&csproj),
@@ -155,6 +162,15 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         Some(player_engine_dll),
     )?;
     let metadata_assembly_list = ctx.cache_dir.join("script-metadata/game-assemblies.txt");
+    let build_props = if project_tests {
+        super::managed_testing::prepare_test_build_props(
+            ctx,
+            &engine_paths.engine_dll,
+            &package_defines,
+        )?
+    } else {
+        ctx.project_dir.join("Directory.Build.props")
+    };
 
     // The managed runtime hosting mode is resolved from the TARGET, the PROFILE,
     // and the requested runtime. The request itself is CLI `--managed-mode` (if
@@ -184,11 +200,12 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         match ctx.profile {
             BuildProfile::Dev => {
                 build_coreclr_project(
+                    ctx,
                     &csproj,
                     &output_dir,
                     "Debug",
                     &metadata_assembly_list,
-                    Some(&ctx.project_dir.join("Directory.Build.props")),
+                    Some(&build_props),
                     &package_defines,
                 )?;
                 eprintln!("  CoreCLR (framework-dependent) script build complete");
@@ -197,11 +214,12 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
             // publish.
             BuildProfile::Release => {
                 publish_coreclr_self_contained(
+                    ctx,
                     &csproj,
                     &output_dir,
                     managed_dotnet_rid(ctx.target)?,
                     &metadata_assembly_list,
-                    Some(&ctx.project_dir.join("Directory.Build.props")),
+                    Some(&build_props),
                     &package_defines,
                 )?;
                 eprintln!("  CoreCLR (self-contained, ReadyToRun) script publish complete");
@@ -218,6 +236,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         reset_metadata_assembly_list(&metadata_assembly_list)?;
         let metadata_assembly_list_arg = msbuild_absolute_path(&metadata_assembly_list)?;
         let builder = acacia_scripting_build::NativeAotBuilder::new(&csproj)
+            .control(ctx.dotnet_control())
             .output_dir(&output_dir)
             .configuration("Release")
             .runtime_identifier(managed_dotnet_rid(ctx.target)?)
@@ -234,7 +253,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
             )
             .msbuild_property(
                 "DirectoryBuildPropsPath",
-                msbuild_absolute_path(&ctx.project_dir.join("Directory.Build.props"))?
+                msbuild_absolute_path(&build_props)?
                     .to_string_lossy()
                     .into_owned(),
             )
@@ -255,6 +274,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     }
 
     emit_script_metadata(
+        ctx,
         require_weaver_dll(&engine_paths)?,
         &[metadata_assembly_list],
         &ctx.cache_dir.join("script-metadata/rust"),
@@ -315,7 +335,7 @@ fn refresh_project_directory_build_props(
     let paths = match resolve_engine_paths(exact_engine_dll.clone()) {
         Some(paths) => paths,
         None => {
-            ensure_engine_dll_for_scripts()?;
+            ensure_engine_dll_for_scripts(ctx)?;
             resolve_engine_paths(exact_engine_dll).ok_or_else(|| {
                 CliError::Other(
                     "Acacia.Engine.dll not found; build dotnet/Acacia/Engine or set ACACIA_ENGINE_DIR"
@@ -342,10 +362,11 @@ fn refresh_project_directory_build_props(
     Ok(paths)
 }
 
-fn build_player_engine_dll(
+fn build_managed_engine_dll(
     ctx: &BuildContext,
     configuration: &str,
     package_defines: &str,
+    editor: bool,
 ) -> Result<PathBuf, CliError> {
     let workspace = workspace_root();
     let project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
@@ -355,30 +376,31 @@ fn build_player_engine_dll(
     }
     std::fs::create_dir_all(&output_dir)?;
 
-    let dotnet = super::dotnet_sdk()?;
-    let output = dotnet
-        .command_in(&workspace)
-        .arg("build")
-        .arg(&project)
-        .arg("-c")
-        .arg(configuration)
-        .arg("-o")
-        .arg(&output_dir)
-        .arg("--no-incremental")
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .arg("-p:AcaciaEditor=false")
-        .arg(super::managed_msbuild::msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
-            package_defines,
-        ))
-        .output()
-        .map_err(|error| {
-            CliError::Other(format!(
-                "failed to invoke player Acacia.Engine build: {error}"
-            ))
-        })?;
+    let dotnet = super::dotnet_sdk(ctx)?;
+    let output = ctx.run_command(
+        dotnet
+            .command_in(&workspace)
+            .arg("build")
+            .arg(&project)
+            .arg("-c")
+            .arg(configuration)
+            .arg("-o")
+            .arg(&output_dir)
+            .arg("--no-incremental")
+            .arg("--nologo")
+            .arg("-v")
+            .arg("quiet")
+            .arg(if editor {
+                "-p:AcaciaEditor=true"
+            } else {
+                "-p:AcaciaEditor=false"
+            })
+            .arg(super::managed_msbuild::msbuild_property_arg(
+                "AcaciaEnginePackageDefines",
+                package_defines,
+            )),
+        "player Acacia.Engine build",
+    )?;
     if !output.status.success() {
         return Err(build_failure("player Acacia.Engine", &output));
     }
@@ -401,11 +423,11 @@ fn require_weaver_dll(
     })
 }
 
-fn ensure_engine_dll_for_scripts() -> Result<(), CliError> {
+fn ensure_engine_dll_for_scripts(ctx: &BuildContext) -> Result<(), CliError> {
     let workspace = workspace_root();
     let csproj = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     if !csproj.exists() {
         return Ok(());
     }
-    build_project(&csproj, "Debug", "Acacia.Engine", "Acacia.Engine")
+    build_project(ctx, &csproj, "Debug", "Acacia.Engine", "Acacia.Engine")
 }

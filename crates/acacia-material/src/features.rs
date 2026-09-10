@@ -6,7 +6,6 @@ use acacia_render3d::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDis
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{DrawLists, GpuDrivenDraw};
-use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::light_buffer::LightBuffer3D;
 use crate::lit::LitPipelineRes;
 use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind};
@@ -24,3 +23,5 @@ pub use transparent::TransparentFeature;
 #[cfg(test)]
 #[path = "tests/features/mod.rs"]
 mod tests;
+
+mod scene_bindings;

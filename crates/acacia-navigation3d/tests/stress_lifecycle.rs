@@ -118,6 +118,7 @@ fn make_app_with_grid() -> App {
         accumulator: FIXED_DT,
         delta_secs: FIXED_DT,
         in_fixed_update: false,
+        tick_count: 0,
     });
     app.add_plugin(NavigationPlugin3D);
     let nav = app.world.resource_mut::<NavigationWorld>();
@@ -339,6 +340,7 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
         accumulator: FIXED_DT,
         delta_secs: FIXED_DT,
         in_fixed_update: false,
+        tick_count: 0,
     });
     app.add_plugin(NavigationPlugin3D);
     app.add_plugin(NavigationPlugin3D);
@@ -385,6 +387,7 @@ fn app_without_node_plugin_still_runs_navigation_plugin_with_warning() {
         accumulator: FIXED_DT,
         delta_secs: FIXED_DT,
         in_fixed_update: false,
+        tick_count: 0,
     });
     app.add_plugin(NavigationPlugin3D);
     tick(&mut app, 3);

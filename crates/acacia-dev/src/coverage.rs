@@ -244,24 +244,25 @@ fn run_dotnet_coverage(root: &Path, coverage_dir: &Path) -> Result<(), String> {
         "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
         "dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj",
         "dotnet/Acacia/Weaver/Tests/WeaverTests.csproj",
+        "dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj",
     ] {
         println!();
         println!("==> dotnet test: {project}");
-        run_status(
-            root,
-            "dotnet",
-            &[
-                "test".into(),
-                project.into(),
-                "--collect:XPlat Code Coverage".into(),
-                "--settings".into(),
-                root.join("dotnet/coverlet.runsettings")
-                    .display()
-                    .to_string(),
-                "--results-directory".into(),
-                dotnet_out.display().to_string(),
-            ],
-        )?;
+        let mut args = vec![
+            "test".into(),
+            project.into(),
+            "--collect:XPlat Code Coverage".into(),
+            "--settings".into(),
+            root.join("dotnet/coverlet.runsettings")
+                .display()
+                .to_string(),
+            "--results-directory".into(),
+            dotnet_out.display().to_string(),
+        ];
+        if project == "dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj" {
+            args.push("-p:AcaciaEditor=true".into());
+        }
+        run_status(root, "dotnet", &args)?;
     }
     println!("Cobertura reports under: {}", dotnet_out.display());
     Ok(())

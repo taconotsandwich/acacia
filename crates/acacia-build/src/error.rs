@@ -3,6 +3,11 @@ use crate::platform::PlatformError;
 #[derive(Debug, thiserror::Error)]
 pub enum BuildError {
     #[error(transparent)]
+    Process(#[from] acacia_process_supervisor::ProcessRunError),
+
+    #[error(transparent)]
+    DotnetSdk(acacia_scripting_build::DotnetSdkError),
+    #[error(transparent)]
     Manifest(#[from] acacia_project::manifest::ManifestError),
 
     #[error(transparent)]
@@ -12,7 +17,7 @@ pub enum BuildError {
     Node(#[from] acacia_node::NodeError),
 
     #[error(transparent)]
-    Import(#[from] acacia_import::ImportFailure),
+    Import(acacia_import::ImportFailure),
 
     #[error(transparent)]
     AssetRegistry(#[from] acacia_asset::AssetRegistryError),
@@ -24,7 +29,7 @@ pub enum BuildError {
     ContentImage(#[from] acacia_loader::ContentImageError),
 
     #[error(transparent)]
-    NativeAot(#[from] acacia_scripting_build::NativeAotError),
+    NativeAot(acacia_scripting_build::NativeAotError),
 
     #[error(transparent)]
     Io(#[from] std::io::Error),
@@ -72,6 +77,64 @@ pub enum BuildError {
     Other(String),
 }
 
+impl From<acacia_scripting_build::DotnetSdkError> for BuildError {
+    fn from(error: acacia_scripting_build::DotnetSdkError) -> Self {
+        match error {
+            acacia_scripting_build::DotnetSdkError::Process(error) => Self::Process(error),
+            other => Self::DotnetSdk(other),
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/error/mod.rs"]
 mod tests;
+
+impl From<acacia_scripting_build::NativeAotError> for BuildError {
+    fn from(error: acacia_scripting_build::NativeAotError) -> Self {
+        match error {
+            acacia_scripting_build::NativeAotError::Process(error) => Self::Process(error),
+            acacia_scripting_build::NativeAotError::DotnetSdk(error) => error.into(),
+            other => Self::NativeAot(other),
+        }
+    }
+}
+
+impl From<acacia_project::native_plugins::play_image::PlayImageBuildError> for BuildError {
+    fn from(error: acacia_project::native_plugins::play_image::PlayImageBuildError) -> Self {
+        use acacia_project::native_plugins::play_image::PlayImageBuildError;
+        match error {
+            PlayImageBuildError::Process(error) => Self::Process(error),
+            PlayImageBuildError::Other(message) => Self::Other(message),
+        }
+    }
+}
+
+impl From<acacia_project::native_plugins::NativePluginError> for BuildError {
+    fn from(error: acacia_project::native_plugins::NativePluginError) -> Self {
+        match error {
+            acacia_project::native_plugins::NativePluginError::Process(error) => {
+                Self::Process(error)
+            }
+            other => Self::Other(other.to_string()),
+        }
+    }
+}
+
+impl From<acacia_import::ImportFailure> for BuildError {
+    fn from(error: acacia_import::ImportFailure) -> Self {
+        match error.into_process() {
+            Ok(error) => Self::Process(error),
+            Err(error) => Self::Import(error),
+        }
+    }
+}
+
+impl From<acacia_shader_aot::ShaderLibraryBuildError> for BuildError {
+    fn from(error: acacia_shader_aot::ShaderLibraryBuildError) -> Self {
+        match error {
+            acacia_shader_aot::ShaderLibraryBuildError::Process(error) => Self::Process(error),
+            error => Self::Other(error.to_string()),
+        }
+    }
+}

@@ -25,6 +25,8 @@
 ))]
 mod audio;
 mod behaviors;
+#[cfg(all(feature = "project-tests", not(feature = "native-plugin-embedded")))]
+mod boot_hook;
 mod data;
 #[cfg(feature = "acacia-physics3d")]
 mod events;
@@ -32,6 +34,7 @@ mod exit;
 mod faults;
 mod fixtures;
 mod registry;
+mod shutdown;
 mod ui;
 #[cfg(feature = "acacia-ui")]
 mod ui_plugin;

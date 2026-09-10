@@ -1,0 +1,21 @@
+[package]
+name = "acacia-test"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = []
+native = ["dep:acacia-test-derive", "dep:acacia-script-rs", "dep:linkme", "dep:acacia-ecs"]
+
+[dependencies]
+acacia-test-derive = { path = "../acacia-test-derive", optional = true }
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+acacia-script-rs = { path = "../acacia-script-rs", optional = true }
+linkme = { workspace = true, optional = true }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, optional = true }
+
+[dev-dependencies]
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }

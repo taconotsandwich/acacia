@@ -25,67 +25,88 @@ impl Checkout {
         url: &str,
         commit: &str,
     ) -> Result<PathBuf, PkgError> {
+        let _lock = cache.control.lock(&self.lock_path(name))?;
         let checkout_dir = self.packages_dir.join(name);
-
-        // Check if already at the right commit
-        if checkout_dir.exists() {
-            if self.verify_commit(&checkout_dir, commit) {
-                return Ok(checkout_dir);
-            }
-            // Wrong commit -- remove and re-checkout
-            self.remove(name)?;
+        if self.verify_commit(&checkout_dir, commit) {
+            return Ok(checkout_dir);
         }
+        let staging = tempfile::tempdir_in(&self.packages_dir)?;
+        let prepared = self.prepare(cache, name, url, commit, staging.path());
+        let prepared = match prepared {
+            Ok(prepared) => prepared,
+            Err(error) => return finish_staging(Err(error), staging),
+        };
+        if let Err(error) = cache.control.check() {
+            return finish_staging(Err(error), staging);
+        }
+        let previous = staging.path().join("previous");
+        if checkout_dir.exists() {
+            if let Err(error) = std::fs::rename(&checkout_dir, &previous) {
+                return finish_staging(Err(error.into()), staging);
+            }
+        }
+        if let Err(error) = std::fs::rename(prepared, &checkout_dir) {
+            if previous.exists() {
+                if let Err(rollback) = std::fs::rename(&previous, &checkout_dir) {
+                    let recovery = staging.keep();
+                    return Err(PkgError::Io(std::io::Error::other(format!(
+                        "publish package: {error}; restore previous checkout: {rollback}; previous package retained at {}",
+                        recovery.join("previous").display(),
+                    ))));
+                }
+            }
+            return finish_staging(Err(error.into()), staging);
+        }
+        finish_staging(Ok(checkout_dir), staging)
+    }
 
-        std::fs::create_dir_all(&checkout_dir)?;
+    fn lock_path(&self, name: &str) -> PathBuf {
+        self.packages_dir
+            .join(".locks")
+            .join(format!("{name}.lock"))
+    }
 
-        // Ensure bare clone exists
+    fn prepare(
+        &self,
+        cache: &GitCache,
+        name: &str,
+        url: &str,
+        commit: &str,
+        staging: &Path,
+    ) -> Result<PathBuf, PkgError> {
         let bare_dir = cache.ensure_cloned(name, url)?;
-
-        // Use git archive to extract files (avoids .git directory in checkout)
-        let output = git_in_bare(&bare_dir)
-            .args(["archive", commit])
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .output()?;
-
+        let archive = staging.join("package.tar");
+        let output = cache.control.run(
+            git_in_bare(&bare_dir)
+                .args(["archive", "--format=tar", "-o"])
+                .arg(&archive)
+                .arg(commit),
+            "archive package checkout",
+        )?;
         if !output.status.success() {
-            std::fs::remove_dir_all(&checkout_dir)?;
             return Err(PkgError::CommitNotFound {
                 name: name.to_string(),
                 commit: commit.to_string(),
             });
         }
-
-        // Extract the tar archive
-        let tar_status = Command::new("tar")
-            .args(["xf", "-"])
-            .stdin(std::process::Stdio::piped())
-            .current_dir(&checkout_dir)
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .and_then(|mut child| {
-                use std::io::Write;
-                if let Some(ref mut stdin) = child.stdin {
-                    stdin.write_all(&output.stdout)?;
-                }
-                child.wait()
-            })?;
-
-        if !tar_status.success() {
-            std::fs::remove_dir_all(&checkout_dir)?;
+        let content = staging.join("content");
+        std::fs::create_dir(&content)?;
+        let output = cache.control.run(
+            Command::new("tar")
+                .arg("xf")
+                .arg(&archive)
+                .current_dir(&content),
+            "extract package checkout",
+        )?;
+        if !output.status.success() {
             return Err(PkgError::Io(std::io::Error::other(format!(
-                "tar extraction failed for {name}"
+                "tar extraction failed for {name}: {}",
+                String::from_utf8_lossy(&output.stderr),
             ))));
         }
-
-        // Write the commit SHA so we can verify later
-        std::fs::write(checkout_dir.join(".acacia-commit"), commit)?;
-
-        // Mark files read-only
-        self.mark_readonly(&checkout_dir)?;
-
-        Ok(checkout_dir)
+        std::fs::write(content.join(".acacia-commit"), commit)?;
+        self.mark_readonly(&content)?;
+        Ok(content)
     }
 
     /// Verify that the checkout matches the expected commit SHA.
@@ -105,6 +126,7 @@ impl Checkout {
 
     /// Remove a package checkout.
     pub fn remove(&self, name: &str) -> Result<(), PkgError> {
+        let _lock = crate::control::PackageControl::default().lock(&self.lock_path(name))?;
         let checkout_dir = self.packages_dir.join(name);
         if checkout_dir.exists() {
             // Need to make files writable before we can delete them
@@ -125,6 +147,27 @@ impl Checkout {
 
     pub fn checkout_dir(&self, name: &str) -> PathBuf {
         self.packages_dir.join(name)
+    }
+}
+
+fn finish_staging<T>(
+    result: Result<T, PkgError>,
+    staging: tempfile::TempDir,
+) -> Result<T, PkgError> {
+    let cleanup = make_writable_recursive(staging.path()).and_then(|()| staging.close());
+    match (result, cleanup) {
+        (result, Ok(())) => result,
+        (Err(PkgError::Process(mut error)), Err(cleanup)) => {
+            error.cleanup_complete = false;
+            error
+                .stderr
+                .extend_from_slice(format!("\npackage staging cleanup: {cleanup}").as_bytes());
+            Err(PkgError::Process(error))
+        }
+        (Err(error), Err(cleanup)) => Err(PkgError::Io(std::io::Error::other(format!(
+            "{error}; package staging cleanup: {cleanup}",
+        )))),
+        (Ok(_), Err(cleanup)) => Err(cleanup.into()),
     }
 }
 

@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
-use acacia_asset::hash_file;
+use acacia_asset::{hash_file, Sha256Digest};
+use acacia_engine_identity::{capture, EngineBuildIdentity};
 use serde::{Deserialize, Serialize};
 
 use super::ResolvedNativePlugin;
@@ -18,6 +20,22 @@ impl ScriptImageMode {
             Self::Play => "acacia-project-play",
             Self::Inspection => "acacia-project-inspect",
         }
+    }
+}
+
+const IMPORT_WORKER_NAME: &str = "acacia-import-worker";
+
+#[derive(Debug, thiserror::Error)]
+pub enum PlayImageBuildError {
+    #[error(transparent)]
+    Process(#[from] acacia_process_supervisor::ProcessRunError),
+    #[error("{0}")]
+    Other(String),
+}
+
+impl From<String> for PlayImageBuildError {
+    fn from(message: String) -> Self {
+        Self::Other(message)
     }
 }
 
@@ -41,7 +59,7 @@ impl ProjectPlayImage {
         let mut image: Self = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
         let manifest = crate::manifest::ProjectManifest::load(&project_root)
             .map_err(|error| error.to_string())?;
-        let expected = super::resolve_native_plugins(&project_root, &manifest)
+        let expected = super::resolve_native_plugins(&project_root, &manifest, None, &|| false)
             .map_err(|error| error.to_string())?
             .into_iter()
             .filter(|plugin| plugin.carries_rust_scripts)
@@ -84,12 +102,15 @@ impl ProjectPlayImage {
 pub struct ProjectImageBuild {
     _lock: std::fs::File,
     mode: ScriptImageMode,
+    engine_root: PathBuf,
+    engine_identity: EngineBuildIdentity,
     root: PathBuf,
     project_root: PathBuf,
     binary: PathBuf,
     target: Option<String>,
     release: bool,
     server: bool,
+    tests: bool,
     script_crates: Vec<PathBuf>,
 }
 
@@ -101,31 +122,44 @@ impl ProjectImageBuild {
         release: bool,
         server: bool,
         mode: ScriptImageMode,
-    ) -> Result<Self, String> {
+        tests: bool,
+        deadline: Option<Instant>,
+        should_cancel: &(dyn Fn() -> bool + Send + Sync),
+    ) -> Result<Self, PlayImageBuildError> {
         let project_root = project_root
             .canonicalize()
             .map_err(|error| error.to_string())?;
-        let root = match mode {
+        let mut root = match mode {
             ScriptImageMode::Play => image_root(&project_root),
             ScriptImageMode::Inspection => {
                 acacia_paths::project_cache_dir(&project_root).join("script-inspection")
             }
         };
+        if tests {
+            root.push("tests");
+        }
         let source = root.join("source/src");
         std::fs::create_dir_all(&source).map_err(|error| error.to_string())?;
         let lock = super::open_build_lock("project-play", &root.join("build.lock"))
             .map_err(|error| error.to_string())?;
-        lock.lock().map_err(|error| error.to_string())?;
-        let (manifest, main) = render(plugins, server, mode)?;
+        acacia_process_supervisor::lock_file(
+            &lock,
+            "lock project Play build",
+            deadline,
+            should_cancel,
+        )?;
+        let engine_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .ok_or_else(|| "engine workspace directory is missing".to_owned())?
+            .to_path_buf();
+        let engine_identity = capture::from_source(&engine_root)?;
+        let (manifest, main) = render(plugins, server, mode, tests)?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
         let cargo_lock = root.join("source/Cargo.lock");
         if !cargo_lock.exists() {
-            let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
-                .parent()
-                .and_then(Path::parent)
-                .ok_or("engine workspace directory is missing")?;
-            std::fs::copy(workspace.join("Cargo.lock"), &cargo_lock)
+            std::fs::copy(engine_root.join("Cargo.lock"), &cargo_lock)
                 .map_err(|error| error.to_string())?;
         }
         let mut binary = root.join("target");
@@ -137,12 +171,15 @@ impl ProjectImageBuild {
         Ok(Self {
             _lock: lock,
             mode,
+            engine_root,
+            engine_identity,
             root,
             project_root,
             binary,
             target: target.map(str::to_owned),
             release,
             server,
+            tests,
             script_crates: plugins
                 .iter()
                 .map(|plugin| plugin.crate_dir.clone())
@@ -150,8 +187,10 @@ impl ProjectImageBuild {
         })
     }
 
-    pub fn command(&self) -> Command {
+    pub fn command(&self) -> Result<Command, PlayImageBuildError> {
+        capture::require_unchanged(&self.engine_root, &self.engine_identity)?;
         let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+        capture::configure(&mut command, &self.engine_identity)?;
         command
             .args(["build", "--manifest-path"])
             .arg(self.root.join("source/Cargo.toml"))
@@ -168,33 +207,67 @@ impl ProjectImageBuild {
         if self.release {
             command.arg("--release");
         }
+        if self.tests && self.mode == ScriptImageMode::Play {
+            command.arg("--bin").arg(IMPORT_WORKER_NAME);
+        }
         if self.server {
             command.env("ACACIA_SERVER", "1");
         }
-        command
+        Ok(command)
     }
 
     /// Publish only after both compilation and metadata emission succeed.
-    pub fn publish(&self) -> Result<ProjectPlayImage, String> {
+    pub fn publish(
+        &self,
+        deadline: Option<Instant>,
+        should_cancel: &(dyn Fn() -> bool + Send + Sync),
+    ) -> Result<ProjectPlayImage, PlayImageBuildError> {
+        acacia_process_supervisor::check_cancellation(
+            "publish project Play image",
+            deadline,
+            should_cancel,
+        )?;
+        capture::require_unchanged(&self.engine_root, &self.engine_identity)?;
         let digest = hash_file(&self.binary).map_err(|error| error.to_string())?;
-        let directory = self.root.join("images").join(digest.to_string());
+        let worker = (self.tests && self.mode == ScriptImageMode::Play).then(|| {
+            self.binary.with_file_name(format!(
+                "{IMPORT_WORKER_NAME}{}",
+                std::env::consts::EXE_SUFFIX
+            ))
+        });
+        let worker_digest = worker
+            .as_deref()
+            .map(hash_file)
+            .transpose()
+            .map_err(|error| format!("read project test import worker: {error}"))?;
+        let image_key = match &worker_digest {
+            Some(worker_digest) => format!("{digest}-{worker_digest}"),
+            None => digest.to_string(),
+        };
+        let directory = self.root.join("images").join(image_key);
         std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
         let executable = directory.join(format!(
             "{}{}",
             self.mode.name(),
             std::env::consts::EXE_SUFFIX
         ));
-        if !executable.is_file() {
-            let pending = directory.join("executable.pending");
-            std::fs::copy(&self.binary, &pending).map_err(|error| error.to_string())?;
-            std::fs::rename(&pending, &executable).map_err(|error| error.to_string())?;
-        }
-        if hash_file(&executable).map_err(|error| error.to_string())? != digest {
-            return Err("published project Play executable does not match its build".to_owned());
+        publish_executable(&self.binary, &executable, &digest)?;
+        if let (Some(worker), Some(worker_digest)) = (worker, worker_digest) {
+            let destination = directory.join(format!(
+                "{IMPORT_WORKER_NAME}{}",
+                std::env::consts::EXE_SUFFIX
+            ));
+            publish_executable(&worker, &destination, &worker_digest)?;
         }
         let manifest = directory.join("scripts.json");
         let pending_manifest = directory.join("scripts.pending");
-        Self::emit_metadata(&executable, "--emit-script-manifests", &pending_manifest)?;
+        Self::emit_metadata(
+            &executable,
+            "--emit-script-manifests",
+            &pending_manifest,
+            deadline,
+            should_cancel,
+        )?;
         let bytes = std::fs::read(&pending_manifest)
             .map_err(|error| format!("read project Play metadata: {error}"))?;
         serde_json::from_slice::<acacia_script_manifest::ScriptManifestJson>(&bytes)
@@ -205,6 +278,8 @@ impl ProjectImageBuild {
             &executable,
             "--emit-editor-declarations",
             &pending_declarations,
+            deadline,
+            should_cancel,
         )?;
         let json = std::fs::read_to_string(&pending_declarations)
             .map_err(|error| format!("read project editor declarations: {error}"))?;
@@ -218,9 +293,16 @@ impl ProjectImageBuild {
                 && std::fs::read(pending).map_err(|error| error.to_string())?
                     != std::fs::read(published).map_err(|error| error.to_string())?
             {
-                return Err("project Play metadata changed without a new executable".to_owned());
+                return Err("project Play metadata changed without a new executable"
+                    .to_owned()
+                    .into());
             }
         }
+        acacia_process_supervisor::check_cancellation(
+            "publish project Play metadata",
+            deadline,
+            should_cancel,
+        )?;
         std::fs::rename(pending_manifest, &manifest).map_err(|error| error.to_string())?;
         std::fs::rename(pending_declarations, &editor_declarations)
             .map_err(|error| error.to_string())?;
@@ -242,26 +324,33 @@ impl ProjectImageBuild {
         Ok(image)
     }
 
-    fn emit_metadata(executable: &Path, option: &str, destination: &Path) -> Result<(), String> {
+    fn emit_metadata(
+        executable: &Path,
+        option: &str,
+        destination: &Path,
+        deadline: Option<Instant>,
+        should_cancel: &(dyn Fn() -> bool + Send + Sync),
+    ) -> Result<(), PlayImageBuildError> {
         match std::fs::remove_file(destination) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(error.to_string().into()),
         }
         let mut command = Command::new(executable);
         command.arg(option).arg(destination);
-        let started = std::time::Instant::now();
-        let output = super::runtime_build::run_cancellable_cargo_build(
+        let limit = Instant::now() + Duration::from_secs(60);
+        let output = acacia_process_supervisor::run_captured(
+            &mut command,
             "project Play metadata",
-            command,
-            &|| started.elapsed() >= std::time::Duration::from_secs(60),
-        )
-        .map_err(|error| format!("project Play metadata failed (60-second limit): {error}"))?;
+            Some(deadline.map_or(limit, |end| end.min(limit))),
+            should_cancel,
+        )?;
         if !output.status.success() {
             return Err(format!(
                 "project Play metadata failed: {}",
                 String::from_utf8_lossy(&output.stderr)
-            ));
+            )
+            .into());
         }
         Ok(())
     }
@@ -269,6 +358,25 @@ impl ProjectImageBuild {
 
 pub fn image_root(project_root: &Path) -> PathBuf {
     acacia_paths::project_cache_dir(project_root).join("play")
+}
+
+fn publish_executable(
+    source: &Path,
+    destination: &Path,
+    digest: &Sha256Digest,
+) -> Result<(), String> {
+    if !destination.is_file() {
+        let pending = destination.with_extension("pending");
+        std::fs::copy(source, &pending).map_err(|error| error.to_string())?;
+        std::fs::rename(&pending, destination).map_err(|error| error.to_string())?;
+    }
+    if &hash_file(destination).map_err(|error| error.to_string())? != digest {
+        return Err(format!(
+            "published executable {} does not match its build",
+            destination.display()
+        ));
+    }
+    Ok(())
 }
 
 fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -282,6 +390,7 @@ fn render(
     plugins: &[ResolvedNativePlugin],
     server: bool,
     mode: ScriptImageMode,
+    tests: bool,
 ) -> Result<(String, String), String> {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -354,6 +463,43 @@ fn render(
         ])),
     );
     let mut main = String::new();
+    if tests && mode == ScriptImageMode::Play {
+        dependencies
+            .get_mut("acacia-play-child")
+            .and_then(toml::Value::as_table_mut)
+            .expect("play child dependency is a table")
+            .insert(
+                "features".into(),
+                toml::Value::Array(vec!["project-tests".into()]),
+            );
+        dependencies.insert(
+            "acacia-import".into(),
+            toml::Value::Table(toml::Table::from_iter([
+                (
+                    "path".into(),
+                    crates.join("acacia-import").display().to_string().into(),
+                ),
+                (
+                    "features".into(),
+                    toml::Value::Array(vec!["import-worker".into()]),
+                ),
+            ])),
+        );
+        manifest.insert(
+            "bin".into(),
+            toml::Value::Array(vec![toml::Value::Table(toml::Table::from_iter([
+                ("name".into(), IMPORT_WORKER_NAME.into()),
+                (
+                    "path".into(),
+                    crates
+                        .join("acacia-import/src/bin/acacia-import-worker.rs")
+                        .display()
+                        .to_string()
+                        .into(),
+                ),
+            ]))]),
+        );
+    }
     for (index, plugin) in plugins.iter().enumerate() {
         let linkable = plugin
             .cargo_manifest
@@ -386,6 +532,15 @@ fn render(
         {
             dependency.insert("default-features".into(), false.into());
             dependency.insert("features".into(), toml::Value::Array(vec!["server".into()]));
+        }
+        if tests && plugin.declares_test_feature() {
+            let features = dependency
+                .entry("features")
+                .or_insert_with(|| toml::Value::Array(Vec::new()));
+            features
+                .as_array_mut()
+                .expect("dependency features are an array")
+                .push("acacia-tests".into());
         }
         dependencies.insert(alias.clone(), toml::Value::Table(dependency));
         main.push_str(&format!("extern crate {alias};\n"));

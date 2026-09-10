@@ -80,6 +80,9 @@ pub mod attach;
 pub mod behavior;
 pub mod callbacks;
 pub mod ctx;
+#[cfg(feature = "std")]
+#[doc(hidden)]
+pub mod diagnostics;
 pub mod identity;
 pub mod lifecycle;
 pub mod mask;

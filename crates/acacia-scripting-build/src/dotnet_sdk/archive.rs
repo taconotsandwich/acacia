@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use flate2::read::GzDecoder;
 
 use super::manifest::ArchiveFormat;
-use super::DotnetSdkError;
+use super::{DotnetSdkControl, DotnetSdkError};
 
 const MAX_EXPANDED_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const IO_CHUNK_BYTES: usize = 64 * 1024;
@@ -17,14 +17,20 @@ pub(crate) fn extract(
     archive_path: &Path,
     format: ArchiveFormat,
     destination: &Path,
+    control: &DotnetSdkControl,
 ) -> Result<(), DotnetSdkError> {
+    control.check()?;
     match format {
-        ArchiveFormat::TarGz => extract_tar_gz(archive_path, destination),
-        ArchiveFormat::Zip => extract_zip(archive_path, destination),
+        ArchiveFormat::TarGz => extract_tar_gz(archive_path, destination, control),
+        ArchiveFormat::Zip => extract_zip(archive_path, destination, control),
     }
 }
 
-fn extract_tar_gz(archive_path: &Path, destination: &Path) -> Result<(), DotnetSdkError> {
+fn extract_tar_gz(
+    archive_path: &Path,
+    destination: &Path,
+    control: &DotnetSdkControl,
+) -> Result<(), DotnetSdkError> {
     let file = File::open(archive_path)
         .map_err(|source| DotnetSdkError::io("open SDK archive", archive_path, source))?;
     let mut archive = tar::Archive::new(GzDecoder::new(file));
@@ -33,6 +39,7 @@ fn extract_tar_gz(archive_path: &Path, destination: &Path) -> Result<(), DotnetS
         .map_err(|error| DotnetSdkError::Archive(error.to_string()))?;
     let mut expanded = 0_u64;
     for entry in entries {
+        control.check()?;
         let mut entry = entry.map_err(|error| DotnetSdkError::Archive(error.to_string()))?;
         let relative = entry
             .path()
@@ -59,19 +66,24 @@ fn extract_tar_gz(archive_path: &Path, destination: &Path) -> Result<(), DotnetS
             )));
         }
         let mode = entry.header().mode().ok();
-        expanded = write_file(&mut entry, &output, expanded)?;
+        expanded = write_file(&mut entry, &output, expanded, control)?;
         set_unix_mode(&output, mode)?;
     }
     Ok(())
 }
 
-fn extract_zip(archive_path: &Path, destination: &Path) -> Result<(), DotnetSdkError> {
+fn extract_zip(
+    archive_path: &Path,
+    destination: &Path,
+    control: &DotnetSdkControl,
+) -> Result<(), DotnetSdkError> {
     let file = File::open(archive_path)
         .map_err(|source| DotnetSdkError::io("open SDK archive", archive_path, source))?;
     let mut archive =
         zip::ZipArchive::new(file).map_err(|error| DotnetSdkError::Archive(error.to_string()))?;
     let mut expanded = 0_u64;
     for index in 0..archive.len() {
+        control.check()?;
         let mut entry = archive
             .by_index(index)
             .map_err(|error| DotnetSdkError::Archive(error.to_string()))?;
@@ -99,7 +111,7 @@ fn extract_zip(archive_path: &Path, destination: &Path) -> Result<(), DotnetSdkE
                 relative.display()
             )));
         }
-        expanded = write_file(&mut entry, &output, expanded)?;
+        expanded = write_file(&mut entry, &output, expanded, control)?;
         set_unix_mode(&output, mode)?;
     }
     Ok(())
@@ -130,6 +142,7 @@ fn write_file(
     source: &mut impl Read,
     output: &Path,
     mut expanded: u64,
+    control: &DotnetSdkControl,
 ) -> Result<u64, DotnetSdkError> {
     let parent = output.parent().ok_or_else(|| {
         DotnetSdkError::Archive(format!(
@@ -145,6 +158,7 @@ fn write_file(
         .map_err(|source| DotnetSdkError::io("create SDK file", output, source))?;
     let mut chunk = [0_u8; IO_CHUNK_BYTES];
     loop {
+        control.check()?;
         let count = source.read(&mut chunk).map_err(|source| {
             DotnetSdkError::Archive(format!(
                 "could not read archive entry {}: {source}",

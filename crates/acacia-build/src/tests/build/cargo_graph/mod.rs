@@ -1,6 +1,18 @@
 use super::*;
 
 mod artifacts;
+#[cfg(unix)]
+mod cancellation;
+
+fn build_context(project: &Path) -> BuildContext {
+    std::fs::write(project.join("acacia.toml"), "[project]\nname = \"graph-control\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n").unwrap();
+    BuildContext::new(
+        project,
+        crate::platform::BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+    )
+    .unwrap()
+}
 
 type NodeSpec<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
 

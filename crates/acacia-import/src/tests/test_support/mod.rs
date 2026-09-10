@@ -69,8 +69,12 @@ pub(crate) fn fixture_importer_registry(
         Vec::new(),
     )
     .expect("fixture worker initialization");
-    crate::registry::ImporterRegistry::start_worker(&executable, &initialization)
-        .expect("start fixture importer registry")
+    crate::registry::ImporterRegistry::start_worker(
+        &executable,
+        &initialization,
+        crate::ImportPreparationControl::default(),
+    )
+    .expect("start fixture importer registry")
 }
 
 pub(crate) fn execute_request(

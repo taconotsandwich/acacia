@@ -8,11 +8,13 @@ mod apple;
 mod bare;
 mod desktop;
 mod ios;
+mod mobile;
 
 pub use android::{bundle_android, resolve_android_sdk};
 pub use bare::bundle_bare;
 pub use desktop::{bundle_linux, bundle_macos, bundle_windows};
 pub use ios::bundle_ios;
+pub use mobile::assemble_mobile_application;
 
 fn executable_parent_payload(executable: &Path) -> PathBuf {
     executable
@@ -21,11 +23,11 @@ fn executable_parent_payload(executable: &Path) -> PathBuf {
         .unwrap_or_default()
 }
 
-fn replace_bundle_dir(
+fn replace_bundle_dir<E: From<std::io::Error>>(
     output_dir: &Path,
     bundle_name: &str,
-    populate: impl FnOnce(&Path) -> Result<(), std::io::Error>,
-) -> Result<(), std::io::Error> {
+    populate: impl FnOnce(&Path) -> Result<(), E>,
+) -> Result<(), E> {
     static NEXT_STAGING_ID: AtomicU64 = AtomicU64::new(0);
 
     std::fs::create_dir_all(output_dir)?;
@@ -45,7 +47,7 @@ fn replace_bundle_dir(
     if had_previous {
         if let Err(error) = std::fs::rename(&destination, &backup) {
             let _ = std::fs::remove_dir_all(&staging);
-            return Err(error);
+            return Err(error.into());
         }
     }
     if let Err(error) = std::fs::rename(&staging, &destination) {
@@ -56,11 +58,11 @@ fn replace_bundle_dir(
                     format!(
                         "failed to install bundle ({error}) and restore the previous bundle: {restore_error}"
                     ),
-                ));
+                ).into());
             }
         }
         let _ = std::fs::remove_dir_all(&staging);
-        return Err(error);
+        return Err(error.into());
     }
     if had_previous {
         std::fs::remove_dir_all(backup)?;
@@ -79,6 +81,14 @@ fn find_named_or_ext(dir: &Path, name: &str, ext: &str) -> Option<PathBuf> {
                 .into_iter()
                 .find(|path| path.extension().and_then(|value| value.to_str()) == Some(ext))
         })
+}
+
+pub(crate) fn identifier_suffix(value: &str, project_tests: bool) -> String {
+    let mut identifier = sanitize_identifier(value);
+    if project_tests {
+        identifier.push_str(".acaciatests");
+    }
+    identifier
 }
 
 pub fn sanitize_identifier(value: &str) -> String {

@@ -31,6 +31,19 @@ fn load_manifest(project_root: &Path, context: &str) -> Result<ProjectManifest, 
     Ok(manifest)
 }
 
+pub(super) fn configure_fixed_timestep(
+    app: &mut App,
+    project_root: &Path,
+) -> Result<(), PlayError> {
+    let manifest = load_manifest(project_root, "the play-mode clock")?;
+    let packages = manifest.resolve_engine_packages().map_err(|error| {
+        PlayError::backend(format!(
+            "failed to resolve play-mode clock packages: {error}"
+        ))
+    })?;
+    acacia_runtime::configure_fixed_timestep(app, packages.enabled()).map_err(PlayError::backend)
+}
+
 /// Mirror the project's `[bundle]` declarations into the editor-play native
 /// payload directory before the play world boots.
 ///
@@ -102,9 +115,13 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         // once per process and already carries the exit teardown that drops it
         // ahead of the driver's own atexit handlers. A manifest demanding the
         // software rasterizer keeps the selection installed above instead,
-        // because the master is opened from `ACACIA_GPU_TEST_ADAPTER`.
+        // because the master is opened from `ACACIA_GPU_TEST_ADAPTER`. Keep a
+        // device already owned by the offscreen app: replacing its stores here
+        // invalidates the material pipelines and buffers created with that device.
         #[cfg(test)]
-        if manifest.graphics.software_adapter != GraphicsSoftwareAdapterPolicy::Require {
+        if _app.world.get_resource::<acacia_gpu::GpuDevice>().is_none()
+            && manifest.graphics.software_adapter != GraphicsSoftwareAdapterPolicy::Require
+        {
             if let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() {
                 GpuPlugin::insert_device(_app, gpu);
             }
@@ -205,11 +222,12 @@ pub(super) fn resolve_native_plugins(
     if manifest.native_plugins.is_empty() {
         return Ok(Vec::new());
     }
-    acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest).map_err(|err| {
-        PlayError::backend(format!(
-            "failed to resolve native plugins for play mode: {err}"
-        ))
-    })
+    acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest, None, &|| false)
+        .map_err(|err| {
+            PlayError::backend(format!(
+                "failed to resolve native plugins for play mode: {err}"
+            ))
+        })
 }
 
 pub(super) fn configure_play_persistence(

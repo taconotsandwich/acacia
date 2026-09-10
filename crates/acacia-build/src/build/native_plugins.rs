@@ -41,11 +41,15 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     }
 
     let release = ctx.profile == BuildProfile::Release;
-    let embedded = release || ctx.host_kind().is_no_std() || rust_scripting_product;
+    let embedded = release
+        || ctx.host_kind().is_no_std()
+        || rust_scripting_product
+        || ctx.test_host == Some(super::context::TestBuildHost::Player);
     let profile_subdir = if release { "release" } else { "debug" };
     let target_triple = ctx.rust_target().to_string();
 
     if release
+        && ctx.test_host != Some(super::context::TestBuildHost::Player)
         && !ctx.host_kind().is_no_std()
         && !super::runtime::runtime_uses_host_target(ctx.target, ctx.is_server())
     {
@@ -69,12 +73,18 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         &ctx.manifest,
         &target_triple,
         ctx.is_server(),
+        ctx.process_deadline,
+        &|| {
+            ctx.process_cancellation
+                .as_ref()
+                .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
+        },
     )
-    .map_err(|error| CliError::Other(error.to_string()))?;
+    .map_err(CliError::from)?;
     let plugins = plugins
         .into_iter()
         .map(|plugin| {
-            let scripts = plugin.carries_rust_scripts;
+            let scripts = plugin.needs_script_host(ctx.test_host.is_some());
             (plugin, scripts)
         })
         .collect::<Vec<_>>();
@@ -83,7 +93,15 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     }
     let script_host_count = plugins
         .iter()
-        .filter(|(_, carries_rust_scripts)| *carries_rust_scripts)
+        .filter(|(plugin, selected)| {
+            // Test-only dependencies need no shipping scripting package. If
+            // enabled, that package can be satisfied by the explicit test graph.
+            if rust_scripting_product {
+                *selected
+            } else {
+                plugin.carries_rust_scripts
+            }
+        })
         .count();
     validate_rust_script_product(
         rust_scripting_product,
@@ -100,6 +118,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     if !script_plugins.is_empty() {
         let (host, host_triple) = inspection_host(ctx, &target_triple)?;
         let inspected = inspect_project_scripts(
+            ctx,
             &ctx.project_dir,
             &script_plugins,
             host,
@@ -134,6 +153,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 package_name: package_name.to_string(),
                 crate_dir: plugin_crate_dir,
                 server_feature: super::embedded_host::plugin_declares_server_feature(parsed),
+                tests_feature: plugin.declares_test_feature(),
             };
             embedded_names.push(key.clone());
             eprintln!("  selected native plugin '{key}' for the embedded host cargo graph");
@@ -153,6 +173,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         }
 
         let target_directory = super::cargo_graph::plugin_target_directory(
+            ctx,
             crate_dir,
             package_name,
             parsed,
@@ -237,7 +258,13 @@ fn inspection_host(
     ctx: &BuildContext,
     target_triple: &str,
 ) -> Result<(TargetPlatform, String), CliError> {
-    if !ctx.host_kind().is_no_std() {
+    if !ctx.host_kind().is_no_std()
+        && !(ctx.test_host == Some(super::context::TestBuildHost::Player)
+            && matches!(
+                ctx.target,
+                TargetPlatform::Android | TargetPlatform::Ios | TargetPlatform::IosSimulator
+            ))
+    {
         return Ok((ctx.target, target_triple.to_string()));
     }
     let host =
@@ -361,6 +388,9 @@ pub(super) fn dylib_filename_for_target(
 /// the checkout they land in against [`workspace_root`], so it stays correct
 /// when cargo rewords its diagnostics.
 pub(super) fn explain_engine_checkout(plugin_crate_dir: &Path, error: CliError) -> CliError {
+    if matches!(error, CliError::Process(_)) {
+        return error;
+    }
     match engine_checkout_mismatch_note(plugin_crate_dir) {
         Some(note) => CliError::Other(format!("{error}\n\n{note}")),
         None => error,

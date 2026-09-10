@@ -5,7 +5,7 @@ use crate::{
 
 use super::{GraphicsLimitRequirements, GraphicsRequirements};
 
-const PREFERRED_MAX_BIND_GROUPS: u32 = 7;
+const PREFERRED_MAX_BIND_GROUPS: u32 = 4;
 const PREFERRED_BINDING_ARRAY_ELEMENTS_PER_SHADER_STAGE: u32 = 64;
 const UNKNOWN_GRAPHICS_FEATURE: &str = "unknown graphics feature";
 

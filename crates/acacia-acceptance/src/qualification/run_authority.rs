@@ -1,3 +1,4 @@
+use acacia_process_supervisor::{display_output, run_captured};
 use std::{
     collections::BTreeMap,
     fs,
@@ -14,7 +15,6 @@ use acacia_validation::{
 
 use super::{acceptance_catalog_digest, require_fixture_inventory, INVENTORY_DOCUMENT};
 use crate::{
-    bounded_process::{display_output, run_bounded},
     fixture_inventory_digest, AutomatedEvidenceEnvelope, AutomatedEvidenceReport,
     AutomatedRunAuthority, AutomatedRunSubject, ExecutionTarget, FeatureCorpusSnapshot,
     FixtureIdentity, ReviewedFeatureCorpus,
@@ -260,11 +260,13 @@ fn read_git_head(repository_root: &Path) -> Result<GitCommit, String> {
         .arg("-C")
         .arg(repository_root)
         .args(["rev-parse", "--verify", "HEAD^{commit}"]);
-    let output = run_bounded(
+    let output = run_captured(
         &mut command,
         "derive trusted Git HEAD revision",
-        GIT_COMMAND_TIMEOUT,
-    )?;
+        Some(std::time::Instant::now() + GIT_COMMAND_TIMEOUT),
+        &|| false,
+    )
+    .map_err(|error| error.to_string())?;
     if !output.status.success() {
         return Err(command_failure(
             "derive trusted Git HEAD revision",
@@ -291,11 +293,13 @@ fn read_git_status(repository_root: &Path) -> Result<Vec<u8>, String> {
         "--porcelain=v1",
         "--untracked-files=all",
     ]);
-    let output = run_bounded(
+    let output = run_captured(
         &mut command,
         "derive trusted Git worktree status",
-        GIT_COMMAND_TIMEOUT,
-    )?;
+        Some(std::time::Instant::now() + GIT_COMMAND_TIMEOUT),
+        &|| false,
+    )
+    .map_err(|error| error.to_string())?;
     if !output.status.success() {
         return Err(command_failure(
             "derive trusted Git worktree status",

@@ -25,6 +25,10 @@ const PACKAGE_ID: &str = "acacia-test-import-supervisor-probe";
 const ENGINE_IDENTITY: &str = "acacia-test-engine";
 const PROGRESS_IMPORTER_ID: &str = "test-progress-reporting";
 
+#[cfg(unix)]
+#[path = "supervisor/control.rs"]
+mod control;
+
 #[derive(Debug, PartialEq, Eq)]
 enum CoordinatorEvent {
     Progress(ImportProgressUpdate),
@@ -70,6 +74,7 @@ fn out_of_process_progress_reaches_the_coordinator_in_order_before_completion() 
         &fixture_worker_path(),
         &initialization,
         pool_config(1, Duration::from_secs(5), Duration::from_secs(5)),
+        crate::ImportPreparationControl::default(),
     )
     .unwrap();
     let request = progress_request(project.path());
@@ -281,11 +286,15 @@ fn startup_timeout_kills_the_silent_process_tree() {
     )
     .unwrap();
 
-    let failure =
-        match ImporterRegistry::start_worker_with_config(&executable, &initialization, config) {
-            Ok(_) => panic!("silent worker must exceed its startup deadline"),
-            Err(failure) => failure,
-        };
+    let failure = match ImporterRegistry::start_worker_with_config(
+        &executable,
+        &initialization,
+        config,
+        crate::ImportPreparationControl::default(),
+    ) {
+        Ok(_) => panic!("silent worker must exceed its startup deadline"),
+        Err(failure) => failure,
+    };
 
     assert!(matches!(failure, WorkerStartupError::TimedOut { .. }));
     wait_for_file(&pids_path);
@@ -313,8 +322,13 @@ fn probe_registry(config: WorkerPoolConfig) -> ImporterRegistry {
         Vec::new(),
     )
     .expect("supervisor fixture initialization");
-    ImporterRegistry::start_worker_with_config(&fixture_worker_path(), &initialization, config)
-        .expect("start supervisor fixture worker")
+    ImporterRegistry::start_worker_with_config(
+        &fixture_worker_path(),
+        &initialization,
+        config,
+        crate::ImportPreparationControl::default(),
+    )
+    .expect("start supervisor fixture worker")
 }
 
 fn pool_config(

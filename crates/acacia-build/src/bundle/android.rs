@@ -2,12 +2,13 @@ use std::path::{Path, PathBuf};
 
 use acacia_fs::{copy_dir_if_exists, walk_files, WalkOptions};
 
-use super::{find_named_or_ext, sanitize_identifier};
+use super::{find_named_or_ext, identifier_suffix};
 
 pub fn bundle_android(
     output_dir: &Path,
     app_name: &str,
     linked_dir: &Path,
+    project_tests: bool,
 ) -> Result<(), std::io::Error> {
     let project_dir = output_dir.join(format!("{app_name}-android"));
     let app_dir = project_dir.join("app");
@@ -86,14 +87,19 @@ android {{
     }}
 }}
 "#,
-            id = sanitize_identifier(app_name),
+            id = identifier_suffix(app_name, project_tests),
         ),
     )?;
+    let transport_permission = if project_tests {
+        "    <uses-permission android:name=\"android.permission.INTERNET\" />\n"
+    } else {
+        ""
+    };
     std::fs::write(
         main_dir.join("AndroidManifest.xml"),
         format!(
             r#"<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application
+{transport_permission}    <application
         android:allowBackup="false"
         android:hasCode="false"
         android:label="{app_name}">

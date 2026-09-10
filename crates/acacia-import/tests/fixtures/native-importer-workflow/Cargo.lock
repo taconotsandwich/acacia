@@ -60,9 +60,18 @@ version = "0.1.0"
 dependencies = [
  "acacia-asset",
  "acacia-core",
+ "acacia-process-supervisor",
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "acacia-process-supervisor"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
 ]
 
 [[package]]

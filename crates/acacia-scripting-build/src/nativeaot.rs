@@ -3,10 +3,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::manifest::CSharpManifest;
-use crate::{ensure_pinned_dotnet_sdk, DotnetSdk, DotnetSdkError};
+use crate::{ensure_pinned_dotnet_sdk, DotnetSdk, DotnetSdkControl, DotnetSdkError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum NativeAotError {
+    #[error(transparent)]
+    Process(#[from] acacia_process_supervisor::ProcessRunError),
     #[error("dotnet publish failed: {0}")]
     PublishFailed(String),
     #[error("source generator build failed: {0}")]
@@ -29,6 +31,7 @@ pub struct NativeAotBuilder {
     runtime_identifier: String,
     path_prepends: Vec<PathBuf>,
     msbuild_properties: Vec<(String, String)>,
+    control: DotnetSdkControl,
 }
 
 impl NativeAotBuilder {
@@ -40,7 +43,13 @@ impl NativeAotBuilder {
             runtime_identifier: detect_rid(),
             path_prepends: Vec::new(),
             msbuild_properties: Vec::new(),
+            control: DotnetSdkControl::default(),
         }
+    }
+
+    pub fn control(mut self, control: DotnetSdkControl) -> Self {
+        self.control = control;
+        self
     }
 
     pub fn output_dir(mut self, dir: impl Into<PathBuf>) -> Self {
@@ -75,6 +84,7 @@ impl NativeAotBuilder {
     ///
     /// Returns the cached output path immediately when nothing has changed.
     pub fn build_incremental(&self) -> Result<PathBuf, NativeAotError> {
+        self.control.check()?;
         let manifest = CSharpManifest::new(&self.project_path);
         if !manifest.is_stale().unwrap_or(true) {
             return Ok(self.output_dir.clone());
@@ -86,6 +96,7 @@ impl NativeAotBuilder {
 
     /// Run `dotnet publish` with NativeAOT and return the path to the output shared library.
     pub fn build(&self) -> Result<PathBuf, NativeAotError> {
+        self.control.check()?;
         if !self.project_path.exists() {
             return Err(NativeAotError::ProjectNotFound(
                 self.project_path.display().to_string(),
@@ -108,8 +119,8 @@ impl NativeAotBuilder {
             std::env::current_dir()?.join(&self.output_dir)
         };
 
-        let dotnet = ensure_pinned_dotnet_sdk()?;
-        ensure_source_generator_dll(&project_path, &dotnet)?;
+        let dotnet = ensure_pinned_dotnet_sdk(&self.control)?;
+        ensure_source_generator_dll(&project_path, &dotnet, &self.control)?;
 
         let mut command = dotnet.command_in(project_directory);
         command
@@ -144,8 +155,18 @@ impl NativeAotBuilder {
                 ));
             }
         }
-        configure_nativeaot_env(&mut command, &self.runtime_identifier, &self.path_prepends);
-        let output = command.output()?;
+        configure_nativeaot_env(
+            &mut command,
+            &self.runtime_identifier,
+            &self.path_prepends,
+            &self.control,
+        )?;
+        let output = acacia_process_supervisor::run_captured(
+            &mut command,
+            "publish NativeAOT scripts",
+            self.control.deadline,
+            &|| self.control.canceled(),
+        )?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -273,6 +294,7 @@ fn find_native_library(output_dir: &Path, project_path: &Path, rid: &str) -> Opt
 fn ensure_source_generator_dll(
     project_path: &Path,
     dotnet: &DotnetSdk,
+    control: &DotnetSdkControl,
 ) -> Result<(), NativeAotError> {
     let Some(generator_project) = find_source_generator_project(project_path) else {
         return Ok(());
@@ -284,16 +306,16 @@ fn ensure_source_generator_dll(
         ))
     })?;
 
-    let output = dotnet
-        .command_in(generator_directory)
-        .arg("build")
-        .arg(&generator_project)
-        .arg("-c")
-        .arg("Release")
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .output()?;
+    let output = acacia_process_supervisor::run_captured(
+        dotnet
+            .command_in(generator_directory)
+            .arg("build")
+            .arg(&generator_project)
+            .args(["-c", "Release", "--nologo", "-v", "quiet"]),
+        "build NativeAOT source generator",
+        control.deadline,
+        &|| control.canceled(),
+    )?;
 
     if output.status.success() {
         return Ok(());
@@ -335,12 +357,17 @@ fn find_source_generator_project(project_path: &Path) -> Option<PathBuf> {
     }
 }
 
-fn configure_nativeaot_env(command: &mut Command, rid: &str, path_prepends: &[PathBuf]) {
+fn configure_nativeaot_env(
+    command: &mut Command,
+    rid: &str,
+    path_prepends: &[PathBuf],
+    control: &DotnetSdkControl,
+) -> Result<(), NativeAotError> {
     if !path_prepends.is_empty() {
         prepend_env_path(command, "PATH", path_prepends);
     }
 
-    configure_host_lib_paths(command, rid);
+    configure_host_lib_paths(command, rid, control)
 }
 
 /// Point ILC at the host openssl/brotli libraries.
@@ -349,20 +376,31 @@ fn configure_nativeaot_env(command: &mut Command, rid: &str, path_prepends: &[Pa
 /// target links through the NDK clang's own sysroot, so feeding it host library
 /// paths is at best noise.
 #[cfg(target_os = "macos")]
-fn configure_host_lib_paths(command: &mut Command, rid: &str) {
+fn configure_host_lib_paths(
+    command: &mut Command,
+    rid: &str,
+    control: &DotnetSdkControl,
+) -> Result<(), NativeAotError> {
     if rid.starts_with("linux-bionic") {
-        return;
+        return Ok(());
     }
 
-    let dirs = macos_native_lib_dirs();
+    let dirs = macos_native_lib_dirs(control)?;
     if !dirs.is_empty() {
         prepend_env_path(command, "LIBRARY_PATH", &dirs);
     }
+    Ok(())
 }
 
 /// Hosts other than macOS have no extra `LIBRARY_PATH` hints to offer ILC.
 #[cfg(not(target_os = "macos"))]
-fn configure_host_lib_paths(_command: &mut Command, _rid: &str) {}
+fn configure_host_lib_paths(
+    _command: &mut Command,
+    _rid: &str,
+    _control: &DotnetSdkControl,
+) -> Result<(), NativeAotError> {
+    Ok(())
+}
 
 /// Prepend `dirs` to a `PATH`-style environment variable for `command`,
 /// preserving an explicit command value before consulting the inherited value.
@@ -387,11 +425,11 @@ fn command_env_or_inherited(command: &Command, key: &str) -> Option<OsString> {
 }
 
 #[cfg(target_os = "macos")]
-fn macos_native_lib_dirs() -> Vec<PathBuf> {
+fn macos_native_lib_dirs(control: &DotnetSdkControl) -> Result<Vec<PathBuf>, NativeAotError> {
     let mut dirs = Vec::new();
 
     for package in ["openssl", "libbrotlienc"] {
-        if let Some(path) = pkg_config_lib_dir(package) {
+        if let Some(path) = pkg_config_lib_dir(package, control)? {
             push_unique_path(&mut dirs, path);
         }
     }
@@ -407,23 +445,31 @@ fn macos_native_lib_dirs() -> Vec<PathBuf> {
         push_unique_path(&mut dirs, PathBuf::from(path));
     }
 
-    dirs
+    Ok(dirs)
 }
 
 #[cfg(target_os = "macos")]
-fn pkg_config_lib_dir(package: &str) -> Option<PathBuf> {
-    let output = Command::new("pkg-config")
-        .arg("--variable=libdir")
-        .arg(package)
-        .output()
-        .ok()?;
+fn pkg_config_lib_dir(
+    package: &str,
+    control: &DotnetSdkControl,
+) -> Result<Option<PathBuf>, NativeAotError> {
+    let Some(executable) = acacia_fs::find_executable("pkg-config") else {
+        return Ok(None);
+    };
+    let output = acacia_process_supervisor::run_captured(
+        Command::new(executable)
+            .arg("--variable=libdir")
+            .arg(package),
+        "resolve NativeAOT host library",
+        control.deadline,
+        &|| control.canceled(),
+    )?;
     if !output.status.success() {
-        return None;
+        return Ok(None);
     }
-
     let text = String::from_utf8_lossy(&output.stdout);
     let path = PathBuf::from(text.trim());
-    path.exists().then_some(path)
+    Ok(path.exists().then_some(path))
 }
 
 #[cfg(target_os = "macos")]

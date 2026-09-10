@@ -1,0 +1,179 @@
+use acacia_test::{SourceLocation, TestLanguage, TestOptions, TestResult, TestStatus};
+
+use super::*;
+use acacia_test::{FailureKind, TestDescriptor, TestEvent};
+
+fn descriptor(id: &str, tags: &[&str]) -> TestDescriptor {
+    TestDescriptor {
+        id: id.to_owned(),
+        name: "player movement".to_owned(),
+        language: TestLanguage::Rust,
+        source: SourceLocation {
+            file: "tests/movement.rs".to_owned(),
+            line: 12,
+        },
+        options: TestOptions {
+            tags: tags.iter().map(|tag| (*tag).to_owned()).collect(),
+            ..TestOptions::default()
+        },
+        covers: Vec::new(),
+        parameters: Vec::new(),
+    }
+}
+
+fn report(status: TestStatus) -> TestRunReport {
+    TestRunReport {
+        run_id: "fixture-run".to_owned(),
+        discovered: 3,
+        artifact_root: "artifacts/fixture-run".into(),
+        contract_coverage: None,
+        results: vec![TestResult {
+            descriptor: descriptor("movement::walk", &["input"]),
+            status,
+            frames: 5,
+            fixed_ticks: 3,
+            elapsed_ms: 40,
+            failures: if status == TestStatus::Failed {
+                vec![TestFailure::assertion("expected x < 3, actual x = 4")]
+            } else {
+                Vec::new()
+            },
+            observations: Vec::new(),
+            artifacts: Vec::new(),
+            logs: Vec::new(),
+        }],
+    }
+}
+
+#[test]
+fn machine_discovery_outputs_round_trip_without_human_text() {
+    let tests = vec![
+        descriptor("movement::walk", &["smoke"]),
+        descriptor("camera::pan", &[]),
+    ];
+    let mut json = Vec::new();
+    output::list(&mut json, OutputFormat::Json, &tests).unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Vec<TestDescriptor>>(&json).unwrap(),
+        tests
+    );
+    let mut jsonl = Vec::new();
+    output::list(&mut jsonl, OutputFormat::Jsonl, &tests).unwrap();
+    let decoded = String::from_utf8(jsonl)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<TestDescriptor>(line).unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(decoded, tests);
+}
+
+#[test]
+fn jsonl_preserves_shared_event_order_and_terminal_failure() {
+    let events = [
+        TestEvent::RunStarted {
+            run_id: "fixture-run".to_owned(),
+        },
+        TestEvent::Started {
+            id: "movement::walk".to_owned(),
+        },
+        TestEvent::RunFailed {
+            run_id: "fixture-run".to_owned(),
+            failure: TestFailure::new(FailureKind::Infrastructure, "worker exited"),
+        },
+    ];
+    let mut bytes = Vec::new();
+    for event in &events {
+        output::event(&mut bytes, OutputFormat::Jsonl, event).unwrap();
+    }
+    let decoded = String::from_utf8(bytes)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<TestEvent>(line).unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(decoded, events);
+}
+
+#[test]
+fn failed_run_writes_both_reports_before_returning_a_failing_exit_outcome() {
+    let directory = tempfile::tempdir().unwrap();
+    let json_path = directory.path().join("ci/reports/results.json");
+    let junit_path = directory.path().join("ci/reports/results.xml");
+    let report = report(TestStatus::Failed);
+    let mut output = Vec::new();
+    let result = finish_report(
+        &mut output,
+        OutputFormat::Json,
+        &report,
+        Some(&json_path),
+        Some(&junit_path),
+    );
+    assert!(result.is_err());
+    let saved: TestRunReport = serde_json::from_slice(&std::fs::read(json_path).unwrap()).unwrap();
+    let printed: TestRunReport = serde_json::from_slice(&output).unwrap();
+    assert_eq!(saved.results, report.results);
+    assert_eq!(printed.results, report.results);
+    let xml = std::fs::read_to_string(junit_path).unwrap();
+    assert!(xml.contains("<testsuite"));
+    assert!(xml.contains("<failure"));
+}
+
+#[test]
+fn only_a_nonempty_successful_run_returns_success() {
+    assert!(require_success(&report(TestStatus::Passed)).is_ok());
+    assert!(require_success(&report(TestStatus::Failed)).is_err());
+    assert!(require_success(&report(TestStatus::Canceled)).is_err());
+    let mut empty = report(TestStatus::Passed);
+    empty.results.clear();
+    assert!(require_success(&empty).is_err());
+}
+
+#[test]
+fn human_failures_include_source_and_clock_counts() {
+    let report = report(TestStatus::Failed);
+    let mut bytes = Vec::new();
+    output::event(
+        &mut bytes,
+        OutputFormat::Human,
+        &TestEvent::Finished {
+            result: report.results[0].clone(),
+        },
+    )
+    .unwrap();
+    output::report(&mut bytes, OutputFormat::Human, &report).unwrap();
+    let output = String::from_utf8(bytes).unwrap();
+    assert!(output.contains("FAIL movement::walk (5 frames, 3 fixed ticks, 40 ms)"));
+    assert!(output.contains("expected x < 3, actual x = 4"));
+    assert!(output.contains("tests/project_test/output.rs:"));
+    assert!(output.contains("1 selected from 3 discovered"));
+}
+
+#[test]
+fn canceled_status_cannot_hide_a_cleanup_failure_in_human_output() {
+    let mut result = report(TestStatus::Canceled).results.remove(0);
+    result
+        .failures
+        .push(TestFailure::new(FailureKind::Teardown, "cleanup failed"));
+    let mut bytes = Vec::new();
+    output::event(
+        &mut bytes,
+        OutputFormat::Human,
+        &TestEvent::Finished { result },
+    )
+    .unwrap();
+    let text = String::from_utf8(bytes).unwrap();
+    assert!(text.starts_with("FAIL movement::walk"));
+    assert!(text.contains("cleanup failed"));
+}
+
+#[test]
+fn pre_run_failures_produce_a_structured_error_and_failing_outcome() {
+    let failure = TestFailure::new(FailureKind::Setup, "fixture is unavailable");
+    for format in [OutputFormat::Json, OutputFormat::Jsonl] {
+        let mut bytes = Vec::new();
+        let error = report_failure(&mut bytes, format, failure.clone());
+        assert!(error.to_string().contains("fixture is unavailable"));
+        let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        let decoded: TestFailure = serde_json::from_value(value["error"].clone()).unwrap();
+        assert_eq!(decoded, failure);
+    }
+}

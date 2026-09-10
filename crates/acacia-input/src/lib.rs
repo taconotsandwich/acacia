@@ -1,3 +1,4 @@
+pub mod injection;
 // The action-map layer. Everything here reads or produces *actions*; none of
 // it is on the path from a provider event to `raw_state`, which is why a game
 // that reads raw controls can switch the whole group off.

@@ -27,6 +27,19 @@ pub extern "C" fn acacia_time_get_frame_count() -> u64 {
     with_world(|world| world.resource::<TimeResource>().frame_count).unwrap_or(0)
 }
 
+/// Get the current fixed iteration count. Zero means no fixed clock is installed
+/// or no fixed iteration has begun.
+#[no_mangle]
+pub extern "C" fn acacia_time_get_fixed_tick_count() -> u64 {
+    with_world(|world| {
+        world
+            .get_resource::<acacia_ecs::FixedTimestep>()
+            .map(|fixed| fixed.tick_count)
+            .unwrap_or(0)
+    })
+    .unwrap_or(0)
+}
+
 /// Get the current time scale.
 #[no_mangle]
 pub extern "C" fn acacia_time_get_scale() -> f32 {

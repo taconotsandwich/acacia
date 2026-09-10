@@ -27,6 +27,19 @@ pub struct ResolvedNativePlugin {
 }
 
 impl ResolvedNativePlugin {
+    pub fn declares_test_feature(&self) -> bool {
+        self.cargo_manifest
+            .get("features")
+            .and_then(toml::Value::as_table)
+            .is_some_and(|features| features.contains_key("acacia-tests"))
+    }
+
+    /// Explicit test builds also link crates whose script API is optional.
+    /// This does not change the resolved ordinary gameplay graph.
+    pub fn needs_script_host(&self, project_tests: bool) -> bool {
+        self.carries_rust_scripts || (project_tests && self.declares_test_feature())
+    }
+
     pub fn declares_cdylib(&self) -> bool {
         self.cargo_manifest
             .get("lib")
@@ -79,6 +92,8 @@ pub struct HostPluginArtifact {
 
 #[derive(Debug, thiserror::Error)]
 pub enum NativePluginError {
+    #[error(transparent)]
+    Process(#[from] acacia_process_supervisor::ProcessRunError),
     #[error("native plugin '{plugin}': failed to resolve script dependencies: {message}")]
     ScriptDependencies { plugin: String, message: String },
     #[error(
@@ -115,9 +130,6 @@ pub enum NativePluginError {
 
     #[error("native plugin '{plugin}': {path} is missing [package].name")]
     MissingPackageName { plugin: String, path: PathBuf },
-
-    #[error("failed to run rustc to determine the host target: {source}")]
-    RustcUnavailable { source: std::io::Error },
 
     #[error("rustc failed while determining the host target: {message}")]
     RustcFailed { message: String },
@@ -190,11 +202,25 @@ pub enum NativePluginError {
 pub fn resolve_native_plugins(
     project_dir: &Path,
     manifest: &ProjectManifest,
+    deadline: Option<std::time::Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
+    acacia_process_supervisor::check_cancellation(
+        "resolve native scripts",
+        deadline,
+        should_cancel,
+    )?;
     if manifest.native_plugins.is_empty() {
         return Ok(Vec::new());
     }
-    resolve_native_plugins_for_target(project_dir, manifest, &rustc_host_target()?, false)
+    resolve_native_plugins_for_target(
+        project_dir,
+        manifest,
+        &rustc_host_target(deadline, should_cancel)?,
+        false,
+        deadline,
+        should_cancel,
+    )
 }
 
 pub fn resolve_native_plugins_for_target(
@@ -202,11 +228,19 @@ pub fn resolve_native_plugins_for_target(
     manifest: &ProjectManifest,
     target: &str,
     server: bool,
+    deadline: Option<std::time::Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
+    acacia_process_supervisor::check_cancellation(
+        "resolve native script graph",
+        deadline,
+        should_cancel,
+    )?;
     let project_dir = resolve_project_dir(project_dir)?;
     let mut plugins = resolve_native_plugins_at(&project_dir, manifest, true)?;
     for plugin in &mut plugins {
-        let (scripts, workspace_root) = cargo_graph::resolve(plugin, target, server)?;
+        let (scripts, workspace_root) =
+            cargo_graph::resolve(plugin, target, server, deadline, should_cancel)?;
         plugin.carries_rust_scripts = scripts;
         plugin.workspace_root = workspace_root;
     }
@@ -285,17 +319,29 @@ pub fn prepare_host_importer_artifacts(
     project_dir: &Path,
     manifest: &ProjectManifest,
     role: HostPluginRole,
+    deadline: Option<std::time::Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<HostPluginArtifact>, NativePluginError> {
+    acacia_process_supervisor::check_cancellation(
+        "prepare native importers",
+        deadline,
+        should_cancel,
+    )?;
     let project_dir = resolve_project_dir(project_dir)?;
     let importer_plugins = resolve_native_plugins_at(&project_dir, manifest, false)?;
     if importer_plugins.is_empty() {
         return Ok(Vec::new());
     }
 
-    let host_target = rustc_host_target()?;
+    let host_target = rustc_host_target(deadline, should_cancel)?;
     validate_host_target(&host_target)?;
     let mut artifacts = Vec::with_capacity(importer_plugins.len());
     for plugin in importer_plugins {
+        acacia_process_supervisor::check_cancellation(
+            "prepare native importer",
+            deadline,
+            should_cancel,
+        )?;
         if !plugin.declares_cdylib() {
             return Err(NativePluginError::MissingImporterCdylib {
                 plugin: plugin.key,
@@ -314,13 +360,12 @@ pub fn prepare_host_importer_artifacts(
         })?;
         let build_lock_path = plugin_cache_dir.join("build.lock");
         let build_lock = open_build_lock(&plugin.key, &build_lock_path)?;
-        build_lock
-            .lock()
-            .map_err(|source| NativePluginError::LockBuild {
-                plugin: plugin.key.clone(),
-                path: build_lock_path,
-                source,
-            })?;
+        acacia_process_supervisor::lock_file(
+            &build_lock,
+            "lock native importer build",
+            deadline,
+            should_cancel,
+        )?;
 
         let target_dir = plugin_cache_dir.join("target");
         let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
@@ -339,12 +384,12 @@ pub fn prepare_host_importer_artifacts(
             &plugin.cargo_manifest,
             role == HostPluginRole::Server,
         );
-        let output = command
-            .output()
-            .map_err(|source| NativePluginError::CargoUnavailable {
-                plugin: plugin.key.clone(),
-                source,
-            })?;
+        let output = acacia_process_supervisor::run_captured(
+            &mut command,
+            "build native importer",
+            deadline,
+            should_cancel,
+        )?;
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
             let stdout = String::from_utf8_lossy(&output.stdout);
@@ -369,6 +414,11 @@ pub fn prepare_host_importer_artifacts(
                 path: artifact_path,
             });
         }
+        acacia_process_supervisor::check_cancellation(
+            "publish native importer",
+            deadline,
+            should_cancel,
+        )?;
         let (snapshot_path, library_sha256) = snapshot_host_artifact(
             &plugin.key,
             &artifact_path,
@@ -489,12 +539,17 @@ fn open_build_lock(plugin: &str, path: &Path) -> Result<File, NativePluginError>
         })
 }
 
-fn rustc_host_target() -> Result<String, NativePluginError> {
+fn rustc_host_target(
+    deadline: Option<std::time::Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<String, NativePluginError> {
     let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"));
-    let output = Command::new(rustc)
-        .arg("-vV")
-        .output()
-        .map_err(|source| NativePluginError::RustcUnavailable { source })?;
+    let output = acacia_process_supervisor::run_captured(
+        Command::new(rustc).arg("-vV"),
+        "resolve Rust host target",
+        deadline,
+        should_cancel,
+    )?;
     if !output.status.success() {
         return Err(NativePluginError::RustcFailed {
             message: String::from_utf8_lossy(&output.stderr).trim().to_string(),

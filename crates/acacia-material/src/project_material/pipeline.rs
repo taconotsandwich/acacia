@@ -88,18 +88,18 @@ pub(super) fn create_surface_pipeline(
     bind_groups: &BindGroupStore,
     pipelines: &mut PipelineCache,
     shader_module: ShaderModuleHandle,
-    fixed_layouts: [BindGroupLayoutHandle; 4],
+    fixed_layouts: [BindGroupLayoutHandle; 3],
     material_layout: BindGroupLayoutHandle,
     target: RenderTargetSettings,
     pass: &MaterialPass,
 ) -> Result<RenderPipelineHandle, acacia_gpu::GpuError> {
-    let layouts = [
-        fixed_layouts[0],
-        fixed_layouts[1],
-        fixed_layouts[2],
-        material_layout,
-        fixed_layouts[3],
-    ];
+    let layouts = crate::binding_layouts::GeometryLayouts {
+        camera: fixed_layouts[0],
+        scene: fixed_layouts[1],
+        model: fixed_layouts[2],
+        material: material_layout,
+    }
+    .ordered();
     let vertex_layout = SurfaceVertex::layout();
     let color_targets = [Some(ColorTargetState {
         format: target.hdr_format,

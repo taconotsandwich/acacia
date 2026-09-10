@@ -22,6 +22,8 @@ compile_error!(
 #[cfg(feature = "scripting")]
 include!("../../../bindings/output/ffi_retain.rs");
 
+#[cfg(target_os = "android")]
+pub mod android;
 mod asset_data;
 mod config;
 #[cfg(feature = "scripting")]
@@ -76,6 +78,10 @@ mod persistence;
 mod plugins;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_boot;
+#[cfg(feature = "project-tests")]
+mod test_boot;
+#[cfg(feature = "project-tests")]
+pub use test_boot::{PlayerBootInfo, TestAppMode, TestAppOptions};
 mod project_time;
 #[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
 mod server_loop;
@@ -108,6 +114,14 @@ mod web_settings;
     not(feature = "server")
 ))]
 mod web;
+#[cfg(all(
+    target_arch = "wasm32",
+    feature = "project-tests",
+    feature = "acacia-rendering",
+    feature = "internal-window",
+    not(feature = "server")
+))]
+pub use web::testing::{build_web_test_app, WebTestApp};
 mod world_boot;
 
 pub(crate) use config::RuntimeConfig;
@@ -119,6 +133,9 @@ pub(crate) use error::RuntimeError;
 #[cfg(feature = "scripting")]
 pub use ffi_exports::retain_managed_pinvoke_exports;
 pub use logging::init_logging;
+#[cfg(all(feature = "scripting", feature = "project-tests"))]
+pub use managed_scripts::{dispatch_managed_test, managed_test_host_loaded};
+pub use project_time::{apply_controlled_clock, configure_fixed_timestep};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, thiserror::Error)]
 #[error("{}", .errors.join("; "))]
@@ -154,16 +171,15 @@ impl StartupFailure {
 
 impl Resource for StartupFailure {}
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, thiserror::Error)]
-enum AppPreparationError {
+pub enum AppPreparationError {
     #[error("startup failed: {0}")]
     Startup(#[source] StartupFailure),
     #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
         #[source]
         startup: StartupFailure,
-        shutdown: ShutdownFailure,
+        shutdown: acacia_app::ShutdownFailure,
     },
 }
 
@@ -304,9 +320,40 @@ fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), PendingScr
 }
 
 pub fn build_app() -> App {
+    assemble_app(
+        #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
+        None,
+        #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
+        None,
+    )
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
+pub fn build_test_app(
+    options: TestAppOptions,
+    before_script_attach: impl FnOnce(&mut App, &PlayerBootInfo) -> Result<(), String>,
+) -> Result<App, AppPreparationError> {
+    prepare_app_for_execution(assemble_app(
+        Some(Box::new(before_script_attach)),
+        Some(&options),
+    ))
+}
+
+fn assemble_app(
+    #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
+    before_script_attach: Option<project_boot::PlayerBootHook<'_>>,
+    #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))] options: Option<
+        &TestAppOptions,
+    >,
+) -> App {
     #[cfg(feature = "scripting")]
     retain_managed_pinvoke_exports();
     let mut app = App::new();
+    #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
+    if options.is_some_and(|options| !options.user_root.is_absolute()) {
+        StartupFailure::record(&mut app, "Player test user directory must be absolute");
+        return app;
+    }
     #[cfg(not(feature = "server"))]
     app.add_plugins(DefaultPlugins);
     #[cfg(feature = "server")]
@@ -323,7 +370,15 @@ pub fn build_app() -> App {
             // the Android emulator's SwiftShader device -- enforce. Mirrors
             // the 2D-only branch of `build_web_app`.
             plugins::add_platform_plugins_for_config(&mut app, &config);
-            project_boot::boot_project(&mut app, &data_dir, config);
+            project_boot::boot_project(
+                &mut app,
+                &data_dir,
+                config,
+                #[cfg(feature = "project-tests")]
+                before_script_attach,
+                #[cfg(feature = "project-tests")]
+                options,
+            );
         }
     }
     #[cfg(target_arch = "wasm32")]
@@ -499,7 +554,7 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
     // Extract APK-bundled assets to internal storage and point
     // `ACACIA_DATA_DIR` at them before `build_app()` boots the project, since
     // boot reads asset data and managed scripts from that directory.
-    acacia_winit::prepare_android_assets(&android_app);
+    android::prepare_assets(&android_app);
     let app = match prepare_app_for_execution(build_app()) {
         Ok(app) => app,
         Err(error) => {

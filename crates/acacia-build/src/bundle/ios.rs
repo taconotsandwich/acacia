@@ -11,7 +11,7 @@ use acacia_project::manifest::BundleSection;
 use crate::platform::TargetPlatform;
 
 use super::apple::{append_declared_info_plist, xml_escaped};
-use super::{find_named_or_ext, sanitize_identifier};
+use super::{find_named_or_ext, identifier_suffix};
 
 #[path = "ios/xcode.rs"]
 mod xcode;
@@ -34,6 +34,7 @@ pub fn bundle_ios(
     source_project_dir: &Path,
     bundle: &BundleSection,
     target: TargetPlatform,
+    project_tests: bool,
 ) -> Result<(), std::io::Error> {
     // Device and simulator share every file; they differ only in which SDK
     // Xcode links against. `aarch64-apple-ios-sim` -> iphonesimulator,
@@ -80,8 +81,12 @@ pub fn bundle_ios(
     // Libraries/ and statically link them via OTHER_LDFLAGS. CoreCLR (dev)
     // builds carry no archive, so this is a no-op and the app links only the
     // Rust runtime.
+    // Runtime registrations live in linker sections, without ordinary symbol
+    // references from main. Load every archive member before section stripping
+    // so authored scripts and tests reach the final app's registration tables.
     let mut ldflags = vec![
-        "-lacacia_runtime".to_string(),
+        "-force_load".to_string(),
+        "$(PROJECT_DIR)/Libraries/libacacia_runtime.a".to_string(),
         "-lobjc".to_string(),
         "-liconv".to_string(),
     ];
@@ -117,11 +122,14 @@ pub fn bundle_ios(
     )?;
     let bundle_resources =
         ios_bundle_resource_references(&bundle_resources_dir, &staged_resources, app_name)?;
-    let bundle_id_suffix = sanitize_identifier(app_name);
+    let bundle_id_suffix = identifier_suffix(app_name, project_tests);
 
     std::fs::write(
         sources_dir.join("main.m"),
-        r#"#import <UIKit/UIKit.h>
+        if project_tests {
+            TEST_MAIN
+        } else {
+            r#"#import <UIKit/UIKit.h>
 
 extern int acacia_runtime_run_native(void);
 
@@ -130,7 +138,8 @@ int main(int argc, char * argv[]) {
         return acacia_runtime_run_native();
     }
 }
-"#,
+"#
+        },
     )?;
     std::fs::write(
         app_dir.join("Info.plist"),
@@ -155,6 +164,27 @@ int main(int argc, char * argv[]) {
 
     Ok(())
 }
+
+const TEST_MAIN: &str = r#"#import <UIKit/UIKit.h>
+extern int acacia_runtime_run_native(void);
+
+@interface AcaciaTestAppDelegate : UIResponder <UIApplicationDelegate>
+@end
+@implementation AcaciaTestAppDelegate
+- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        acacia_runtime_run_native();
+    });
+    return YES;
+}
+@end
+
+int main(int argc, char * argv[]) {
+    @autoreleasepool {
+        return UIApplicationMain(argc, argv, nil, NSStringFromClass([AcaciaTestAppDelegate class]));
+    }
+}
+"#;
 
 fn build_info_plist(
     app_name: &str,

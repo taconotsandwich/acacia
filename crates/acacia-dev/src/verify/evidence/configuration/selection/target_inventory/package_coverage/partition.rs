@@ -24,6 +24,10 @@ const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-physics3d",
     "acacia-physics3d-rapier",
     "acacia-script-rs",
+    "acacia-test",
+    "acacia-test-derive",
+    "acacia-test-host",
+    "acacia-test-runner",
     "acacia-video",
     "acacia-winit",
 ];

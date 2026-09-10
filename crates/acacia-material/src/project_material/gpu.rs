@@ -106,7 +106,7 @@ impl AuthoredMaterialGpuStore {
         shader_cache: &mut ShaderVariantCache,
         shader_modules: &mut ShaderModuleStore,
         pipelines: &mut PipelineCache,
-        fixed_layouts: [BindGroupLayoutHandle; 4],
+        fixed_layouts: [BindGroupLayoutHandle; 3],
         target: RenderTargetSettings,
         white_texture: acacia_gpu::TextureHandle,
     ) -> Result<(), String> {
@@ -254,7 +254,7 @@ impl AuthoredMaterialGpuStore {
         shader_cache: &mut ShaderVariantCache,
         shader_modules: &mut ShaderModuleStore,
         pipelines: &mut PipelineCache,
-        fixed_layouts: [BindGroupLayoutHandle; 4],
+        fixed_layouts: [BindGroupLayoutHandle; 3],
         target: RenderTargetSettings,
     ) -> Result<ShaderGpuEntry, String> {
         if let Some(entry) = self.shaders.get(&shader_id).cloned() {
@@ -469,7 +469,6 @@ pub fn prepare_authored_material_gpu(world: &mut World) {
             pipeline.camera_bg_layout,
             pipeline.light_bg_layout,
             pipeline.model_bg_layout,
-            pipeline.instance_bg_layout,
         ]
     };
     let white_texture = world.resource::<DefaultMaterialBindGroups>().white_texture;

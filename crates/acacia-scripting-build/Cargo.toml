@@ -9,6 +9,7 @@ name = "acacia-build"
 path = "src/bin/acacia_build.rs"
 
 [dependencies]
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }

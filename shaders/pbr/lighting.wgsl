@@ -29,8 +29,7 @@ struct CameraUniforms {
 @group(1) @binding(0)
 var<uniform> camera: CameraUniforms;
 
-// Light buffer - group 2 (re-declared here to use group 2 instead of
-// the shared light/types.wgsl group 1)
+// Lights share group 1 with the camera, at binding 1.
 struct GpuLight3D {
     position_range:  vec4<f32>,
     direction_type:  vec4<f32>,
@@ -46,22 +45,22 @@ struct LightBuffer3D {
     lights: array<GpuLight3D, 256>,
 };
 
-@group(2) @binding(0)
+@group(1) @binding(1)
 var<storage, read> light_buffer: LightBuffer3D;
 
-// Optional: SSAO ambient occlusion - group 4
+// Optional: SSAO ambient occlusion - G-buffer inputs
 #ifdef HAS_SSAO
-@group(4) @binding(0) var ao_texture: texture_2d<f32>;
-@group(4) @binding(1) var ao_sampler: sampler;
+@group(0) @binding(5) var ao_texture: texture_2d<f32>;
+@group(0) @binding(6) var ao_sampler: sampler;
 #endif
 
-// Optional: Volumetric lighting - group 5
+// Optional: Volumetric lighting - G-buffer inputs
 #ifdef HAS_VOLUMETRICS
-@group(5) @binding(0) var volumetric_texture: texture_2d<f32>;
-@group(5) @binding(1) var volumetric_sampler: sampler;
+@group(0) @binding(7) var volumetric_texture: texture_2d<f32>;
+@group(0) @binding(8) var volumetric_sampler: sampler;
 #endif
 
-// Optional: Image-based lighting (IBL) - group 6
+// Optional: Image-based lighting (IBL) - group 3
 //
 // `ibl_prefilter` is a mip-mapped specular cube; each mip is the
 // GGX-prefiltered convolution at a specific roughness. The shader picks
@@ -82,15 +81,15 @@ struct IblParams {
     _pad1: f32,
 };
 
-@group(6) @binding(0) var ibl_prefilter: texture_cube<f32>;
-@group(6) @binding(1) var ibl_prefilter_sampler: sampler;
-@group(6) @binding(2) var ibl_brdf_lut: texture_2d<f32>;
-@group(6) @binding(3) var ibl_brdf_lut_sampler: sampler;
-@group(6) @binding(4) var<uniform> ibl_params: IblParams;
+@group(3) @binding(0) var ibl_prefilter: texture_cube<f32>;
+@group(3) @binding(1) var ibl_prefilter_sampler: sampler;
+@group(3) @binding(2) var ibl_brdf_lut: texture_2d<f32>;
+@group(3) @binding(3) var ibl_brdf_lut_sampler: sampler;
+@group(3) @binding(4) var<uniform> ibl_params: IblParams;
 // Cosine-convolved diffuse irradiance cube (stored as E/PI; sample in the
 // surface normal direction). Built by `shaders/ibl/irradiance.wgsl`.
-@group(6) @binding(5) var ibl_irradiance: texture_cube<f32>;
-@group(6) @binding(6) var ibl_irradiance_sampler: sampler;
+@group(3) @binding(5) var ibl_irradiance: texture_cube<f32>;
+@group(3) @binding(6) var ibl_irradiance_sampler: sampler;
 #endif
 
 #import "lighting_shadows.wgsl"

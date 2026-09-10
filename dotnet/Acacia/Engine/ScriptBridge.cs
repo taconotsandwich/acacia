@@ -27,6 +27,11 @@ public static partial class ScriptBridge
         EntityFrameCache.End();
     }
 
+    // Test/runtime integrations need the resolved clock even when no managed
+    // Update or FixedUpdate script exists to populate callback-local Time fields.
+    public static (float FrameDelta, float FixedDelta) ReadRuntimeClock() =>
+        (NativeMethods.acacia_time_get_delta_time(), NativeMethods.acacia_time_get_fixed_delta_time());
+
     /// <summary>
     /// Runs a callback dispatch with exception containment.
     ///
@@ -272,7 +277,7 @@ public static partial class ScriptBridge
         public void Invoke() => _body(_state);
     }
 
-    internal static bool IsDispatchFatal(Exception error) =>
+    public static bool IsDispatchFatal(Exception error) =>
         error is EngineAccessException or IScriptDispatchFatal ||
         error is ScriptPacketException { Fatal: true };
 

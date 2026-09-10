@@ -77,7 +77,7 @@ pub(crate) fn cancel_managed_play_session_start(world: &mut acacia_ecs::World, o
     acacia_scripting_core::dispatch::cancel_managed_play_start(previously_blocked);
 }
 
-pub(super) fn validate_managed_play_owner(
+pub(in crate::managed_scripts) fn validate_managed_play_owner(
     world: &acacia_ecs::World,
     operation: &str,
 ) -> Result<u64, String> {

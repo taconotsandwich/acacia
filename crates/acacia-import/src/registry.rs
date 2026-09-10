@@ -35,19 +35,31 @@ pub struct ImporterRegistry {
 }
 
 impl ImporterRegistry {
+    pub(crate) fn shutdown(&self) -> Result<(), acacia_process_supervisor::ProcessRunError> {
+        self.worker.shutdown()
+    }
+
     pub(crate) fn start_worker(
         executable: &Path,
         initialization: &WorkerInitialization,
+        control: crate::ImportPreparationControl,
     ) -> Result<Self, WorkerStartupError> {
-        Self::start_worker_with_config(executable, initialization, WorkerPoolConfig::default())
+        Self::start_worker_with_config(
+            executable,
+            initialization,
+            WorkerPoolConfig::default(),
+            control,
+        )
     }
 
     pub(crate) fn start_worker_with_config(
         executable: &Path,
         initialization: &WorkerInitialization,
         config: WorkerPoolConfig,
+        control: crate::ImportPreparationControl,
     ) -> Result<Self, WorkerStartupError> {
-        let (worker, catalog) = WorkerSupervisor::start(executable, initialization, config)?;
+        let (worker, catalog) =
+            WorkerSupervisor::start(executable, initialization, config, control)?;
         Ok(Self {
             target: initialization.target().clone(),
             catalog,

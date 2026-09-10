@@ -29,6 +29,7 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
 pub(crate) fn all_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
     steps.extend(acceptance_steps());
+    steps.extend(project_test_steps());
     steps.extend(gpu_steps());
     steps.extend(dogfood_steps());
     steps.extend(net_impairment_steps());
@@ -398,6 +399,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
     ];
     steps.extend(coroutine_steps());
     steps.extend(window_steps());
+    steps.extend(project_test_fast_steps());
     steps
 }
 

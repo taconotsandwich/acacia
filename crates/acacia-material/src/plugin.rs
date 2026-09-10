@@ -172,7 +172,7 @@ impl Plugin for UnlitPlugin {
         // GPU upload of the InstanceBuffer happens here. The CPU buffer is
         // populated by `extract_instance_buffer_system` (registered by
         // RenderPlugin3D) earlier in PreRender; this system mirrors it to
-        // the GPU `InstanceGpuBuffer` so render passes can bind it at group 4.
+        // the GPU `InstanceGpuBuffer` so render passes can bind it at group 2.
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "PrepareInstanceBuffer",

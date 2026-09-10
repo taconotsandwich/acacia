@@ -443,6 +443,11 @@ pub fn generate_directory_build_props(
   <PropertyGroup Condition="'$(AcaciaEnginePackageDefines)' != ''">
     <DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>
   </PropertyGroup>
+  <!-- Props load before SDK Compile globs. The test-build wrapper opts in
+       before importing this file, leaving normal builds free of test sources. -->
+  <PropertyGroup Condition="'$(AcaciaTestAssembly)' != 'true'">
+    <DefaultItemExcludes>$(DefaultItemExcludes);$(MSBuildThisFileDirectory)assets/scripts/tests/**/*.cs</DefaultItemExcludes>
+  </PropertyGroup>
   <!-- Redirect IL build outputs into .acacia/cache so the project tree stays
        clean for normal C# tooling (IDE, `dotnet build`, metadata reload).
        The `$(MSBuildProjectName)` subfolder keeps the entry and every library

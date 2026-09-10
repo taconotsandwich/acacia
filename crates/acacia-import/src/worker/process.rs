@@ -4,6 +4,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use crate::ImportPreparationControl;
 use acacia_asset::{
     ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
     Sha256Digest,
@@ -20,6 +21,7 @@ use super::process_retirement::ProcessRetirement;
 
 const PROCESS_POLL_INTERVAL: Duration = Duration::from_millis(10);
 const CANCELLATION_POLL_INTERVAL: Duration = Duration::from_millis(10);
+const CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[path = "process/protocol.rs"]
 mod protocol;
@@ -44,6 +46,7 @@ impl WorkerLaunchIdentity {
 }
 
 pub(super) struct WorkerProcess {
+    control: ImportPreparationControl,
     process: SharedProcess,
     stdin: SharedStdin,
     commands: Option<mpsc::Sender<DriverCommand>>,
@@ -60,6 +63,7 @@ impl WorkerProcess {
         timeout: Duration,
         expected: Option<&WorkerLaunchIdentity>,
         retirement: ProcessRetirement,
+        control: &ImportPreparationControl,
     ) -> Result<(Self, ImporterCatalog, WorkerLaunchIdentity), WorkerStartupError> {
         let result = Self::start_inner(
             executable,
@@ -67,6 +71,7 @@ impl WorkerProcess {
             timeout,
             expected,
             retirement.clone(),
+            control,
         );
         if result.is_err() {
             retirement.complete_if_owned();
@@ -80,10 +85,10 @@ impl WorkerProcess {
         timeout: Duration,
         expected: Option<&WorkerLaunchIdentity>,
         retirement: ProcessRetirement,
+        control: &ImportPreparationControl,
     ) -> Result<(Self, ImporterCatalog, WorkerLaunchIdentity), WorkerStartupError> {
-        let deadline = Instant::now()
-            .checked_add(timeout)
-            .expect("validated worker startup timeout must fit an instant");
+        control.check()?;
+        let deadline = control.deadline_for(timeout);
         let requested_executable = executable.to_path_buf();
         let executable =
             validate_worker_executable(requested_executable.clone()).map_err(|error| {
@@ -116,7 +121,7 @@ impl WorkerProcess {
         let stdin = Arc::new(Mutex::new(stdin));
         let reaper = start_reaper(Arc::clone(&process)).map_err(|source| {
             terminate_shared_process(&process);
-            reap_shared_process(&process);
+            let _ = reap_shared_process_until(&process, Instant::now() + CLEANUP_TIMEOUT);
             WorkerStartupError::ReaperThread {
                 path: executable.clone(),
                 source,
@@ -153,7 +158,29 @@ impl WorkerProcess {
                 });
             }
         };
-        let startup_result = startup_rx.recv_timeout(remaining_until(deadline));
+        let startup_result = loop {
+            if let Err(error) = control.check() {
+                // Cleanup joins the driver. Release its channels first so a
+                // handshake completing concurrently cannot wait for commands
+                // owned by this same startup call.
+                drop(commands_tx);
+                drop(startup_rx);
+                terminate_shared_process(&process);
+                handoff_reaper(&process, reaper, Some(driver), retirement.clone());
+                return Err(WorkerStartupError::Process(
+                    retirement.finish_failure(error, Instant::now() + CLEANUP_TIMEOUT),
+                ));
+            }
+            match startup_rx.recv_timeout(remaining_until(deadline).min(CANCELLATION_POLL_INTERVAL))
+            {
+                Err(mpsc::RecvTimeoutError::Timeout)
+                    if Instant::now() < deadline || control.check().is_err() =>
+                {
+                    continue
+                }
+                result => break result,
+            }
+        };
         if Instant::now() >= deadline {
             terminate_shared_process(&process);
             handoff_reaper(&process, reaper, Some(driver), retirement);
@@ -185,6 +212,7 @@ impl WorkerProcess {
         };
         Ok((
             Self {
+                control: control.clone(),
                 process,
                 stdin,
                 commands: Some(commands_tx),
@@ -210,9 +238,8 @@ impl WorkerProcess {
         timeout: Duration,
         progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, InvocationError> {
-        let deadline = Instant::now()
-            .checked_add(timeout)
-            .expect("validated worker request timeout must fit an instant");
+        self.control.check().map_err(InvocationError::Process)?;
+        let deadline = self.control.deadline_for(timeout);
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         self.commands()
             .send(DriverCommand::Invoke {
@@ -225,6 +252,7 @@ impl WorkerProcess {
         let mut request_id = None;
         let mut cancellation_sent = false;
         loop {
+            self.control.check().map_err(InvocationError::Process)?;
             if Instant::now() >= deadline {
                 return Err(InvocationError::Transport(WorkerTransportError::TimedOut {
                     timeout,
@@ -242,11 +270,7 @@ impl WorkerProcess {
                 }
             }
             let remaining = remaining_until(deadline);
-            let wait = if cancellation_sent {
-                remaining
-            } else {
-                remaining.min(CANCELLATION_POLL_INTERVAL)
-            };
+            let wait = remaining.min(CANCELLATION_POLL_INTERVAL);
             match reply_rx.recv_timeout(wait) {
                 Ok(InvocationEvent::Started(started_request_id)) => {
                     if request_id.replace(started_request_id).is_some() {
@@ -258,6 +282,7 @@ impl WorkerProcess {
                 Ok(InvocationEvent::Progress(update)) => progress.report(update),
                 Ok(InvocationEvent::Finished(result)) => return result,
                 Err(mpsc::RecvTimeoutError::Timeout) => {
+                    self.control.check().map_err(InvocationError::Process)?;
                     if Instant::now() >= deadline {
                         return Err(InvocationError::Transport(WorkerTransportError::TimedOut {
                             timeout,
@@ -378,6 +403,7 @@ fn spawn_contained(
         child,
         containment,
         termination_requested: false,
+        termination_error: None,
     }));
     Ok((process, stdin, stdout, process_id))
 }
@@ -386,6 +412,7 @@ struct ProcessState {
     child: Child,
     containment: ProcessContainment,
     termination_requested: bool,
+    termination_error: Option<String>,
 }
 
 fn terminate_shared_process(process: &SharedProcess) {
@@ -396,14 +423,16 @@ fn terminate_shared_process(process: &SharedProcess) {
         return;
     }
     process.termination_requested = true;
-    process.containment.terminate();
+    if let Err(error) = process.containment.terminate() {
+        process.termination_error = Some(format!("terminate import worker descendants: {error}"));
+    }
     if !child_has_exited(&mut process.child).unwrap_or(false) {
         let _ = process.child.kill();
     }
 }
 
 fn terminate_child(child: &mut Child, containment: &ProcessContainment) {
-    containment.terminate();
+    let _ = containment.terminate();
     let _ = child.kill();
     let _ = child.wait();
 }
@@ -436,12 +465,7 @@ fn start_reaper(process: SharedProcess) -> std::io::Result<mpsc::Sender<ReapComm
             let Ok(command) = receiver.recv() else {
                 return;
             };
-            reap_shared_process(&process);
-            drop(process);
-            if let Some(driver) = command.driver {
-                let _ = driver.join();
-            }
-            command.retirement.complete();
+            finish_reaping(&process, command, Instant::now() + CLEANUP_TIMEOUT);
         })?;
     Ok(sender)
 }
@@ -456,27 +480,62 @@ fn handoff_reaper(
     if let Err(error) = reaper.send(ReapCommand { driver, retirement }) {
         let command = error.0;
         terminate_shared_process(process);
-        reap_shared_process(process);
-        if let Some(driver) = command.driver {
-            let _ = driver.join();
-        }
-        command.retirement.complete();
+        finish_reaping(process, command, Instant::now() + CLEANUP_TIMEOUT);
     }
 }
 
-fn reap_shared_process(process: &SharedProcess) {
-    loop {
-        let result = process
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .child
-            .wait();
-        match result {
-            Ok(_) => return,
-            Err(error) if wait_error_means_reaped(&error) => return,
-            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
-            Err(_) => std::thread::sleep(PROCESS_POLL_INTERVAL),
+fn finish_reaping(process: &SharedProcess, command: ReapCommand, deadline: Instant) {
+    let mut outcome = reap_shared_process_until(process, deadline);
+    if let Some(driver) = command.driver {
+        while !driver.is_finished() && Instant::now() < deadline {
+            std::thread::sleep(PROCESS_POLL_INTERVAL);
         }
+        if driver.is_finished() {
+            if driver.join().is_err() {
+                outcome = Err("import worker protocol driver panicked during cleanup".into());
+            }
+        } else {
+            outcome =
+                Err("import worker protocol driver retained a pipe after cleanup deadline".into());
+        }
+    }
+    command.retirement.complete(outcome);
+}
+
+fn reap_shared_process_until(process: &SharedProcess, deadline: Instant) -> Result<(), String> {
+    let mut reaped = false;
+    loop {
+        let mut state = process
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if !reaped {
+            match child_has_exited(&mut state.child) {
+                Ok(true) => match state.child.wait() {
+                    Ok(_) => reaped = true,
+                    Err(error) if wait_error_means_reaped(&error) => reaped = true,
+                    Err(error) => return Err(format!("reap import worker: {error}")),
+                },
+                Err(error) if wait_error_means_reaped(&error) => reaped = true,
+                Err(error) => return Err(format!("inspect import worker exit: {error}")),
+                Ok(false) => {}
+            }
+        }
+        if reaped
+            && state
+                .containment
+                .is_empty()
+                .map_err(|error| format!("inspect import worker descendants: {error}"))?
+        {
+            return match &state.termination_error {
+                Some(error) => Err(error.clone()),
+                None => Ok(()),
+            };
+        }
+        drop(state);
+        if Instant::now() >= deadline {
+            return Err("import worker or its descendants survived the cleanup deadline".into());
+        }
+        std::thread::sleep(PROCESS_POLL_INTERVAL);
     }
 }
 
@@ -496,3 +555,7 @@ fn random_session_token() -> SessionToken {
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "../tests/worker/process/mod.rs"]
 mod tests;
+
+#[cfg(all(test, unix))]
+#[path = "../tests/worker/process/cleanup.rs"]
+mod cleanup_tests;

@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use super::archive;
 use super::download;
 use super::manifest::ResolvedManifest;
-use super::{run_bounded, sync_directory, DotnetSdk, DotnetSdkError};
+use super::{sync_directory, DotnetSdk, DotnetSdkControl, DotnetSdkError};
 
 const COMPLETION_MARKER: &str = ".acacia-dotnet-sdk-complete";
 static NEXT_TEMP_INSTALL: AtomicU64 = AtomicU64::new(1);
@@ -14,7 +14,9 @@ static NEXT_TEMP_INSTALL: AtomicU64 = AtomicU64::new(1);
 pub(crate) fn ensure(
     cache_root: &Path,
     manifest: ResolvedManifest,
+    control: &DotnetSdkControl,
 ) -> Result<DotnetSdk, DotnetSdkError> {
+    control.check()?;
     std::fs::create_dir_all(cache_root)
         .map_err(|source| DotnetSdkError::io("create .NET SDK cache", cache_root, source))?;
     let cache_root = canonicalize("canonicalize .NET SDK cache", cache_root)?;
@@ -34,26 +36,33 @@ pub(crate) fn ensure(
         .truncate(false)
         .open(&lock_path)
         .map_err(|source| DotnetSdkError::io("open .NET SDK install lock", &lock_path, source))?;
-    lock_file
-        .lock()
-        .map_err(|source| DotnetSdkError::io("lock .NET SDK install", &lock_path, source))?;
+    control.lock(&lock_file, &lock_path)?;
 
     let root = identity_dir.join("root");
     let marker = completion_marker(&manifest);
     if valid_install(&root, &manifest, marker.as_bytes()) {
-        if let Ok(sdk) = resolved_sdk(&root, &cli_home, &manifest) {
-            return Ok(sdk);
+        match resolved_sdk(&root, &cli_home, &manifest, control) {
+            Ok(sdk) => return Ok(sdk),
+            Err(DotnetSdkError::InvalidInstall(_)) => {}
+            Err(error) => return Err(error),
         }
     }
 
+    control.check()?;
     remove_existing(&root)?;
-    let downloaded = download::fetch(&manifest, &identity_dir)?;
+    let downloaded = download::fetch(&manifest, &identity_dir, control)?;
     let mut temporary = TemporaryInstall::create(&identity_dir)?;
-    archive::extract(downloaded.path(), manifest.format, temporary.path())?;
-    resolved_sdk(temporary.path(), &cli_home, &manifest)?;
+    archive::extract(
+        downloaded.path(),
+        manifest.format,
+        temporary.path(),
+        control,
+    )?;
+    resolved_sdk(temporary.path(), &cli_home, &manifest, control)?;
+    control.check()?;
     write_completion_marker(temporary.path(), marker.as_bytes())?;
     temporary.publish(&root)?;
-    resolved_sdk(&root, &cli_home, &manifest)
+    resolved_sdk(&root, &cli_home, &manifest, control)
 }
 
 fn valid_install(root: &Path, manifest: &ResolvedManifest, marker: &[u8]) -> bool {
@@ -140,6 +149,7 @@ fn resolved_sdk(
     root: &Path,
     cli_home: &Path,
     manifest: &ResolvedManifest,
+    control: &DotnetSdkControl,
 ) -> Result<DotnetSdk, DotnetSdkError> {
     validate_install(root, manifest)?;
     let canonical_root = canonicalize("canonicalize .NET SDK root", root)?;
@@ -164,31 +174,29 @@ fn resolved_sdk(
         manifest.host.as_str().to_owned(),
         canonical_cli_home,
     );
-    verify_reported_version(&sdk)?;
+    verify_reported_version(&sdk, control)?;
     Ok(sdk)
 }
 
-fn verify_reported_version(sdk: &DotnetSdk) -> Result<(), DotnetSdkError> {
-    let output = run_bounded(sdk.command_in(sdk.root()).arg("--version")).map_err(|source| {
-        DotnetSdkError::InvalidInstall(format!(
-            "could not run private dotnet --version at {}: {source}",
-            sdk.executable().display()
-        ))
-    })?;
+fn verify_reported_version(
+    sdk: &DotnetSdk,
+    control: &DotnetSdkControl,
+) -> Result<(), DotnetSdkError> {
+    let output = acacia_process_supervisor::run_captured(
+        sdk.command_in(sdk.root()).arg("--version"),
+        "verify private .NET SDK version",
+        control.deadline,
+        &|| control.canceled(),
+    )?;
     let reported = String::from_utf8_lossy(&output.stdout);
-    if !output.status.success() || output.truncated || reported.trim() != sdk.version() {
+    if !output.status.success() || reported.trim() != sdk.version() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(DotnetSdkError::InvalidInstall(format!(
-            "private dotnet --version must report {}, status {}, stdout {:?}, stderr {:?}{}",
+            "private dotnet --version must report {}, status {}, stdout {:?}, stderr {:?}",
             sdk.version(),
             output.status,
             reported.trim(),
             stderr.trim(),
-            if output.truncated {
-                " (output truncated)"
-            } else {
-                ""
-            }
         )));
     }
     Ok(())
@@ -342,6 +350,7 @@ pub(super) fn resolve_for_test(
     root: &Path,
     cli_home: &Path,
     manifest: &ResolvedManifest,
+    control: &DotnetSdkControl,
 ) -> Result<DotnetSdk, DotnetSdkError> {
-    resolved_sdk(root, cli_home, manifest)
+    resolved_sdk(root, cli_home, manifest, control)
 }

@@ -18,9 +18,7 @@ struct LitMaterialUniforms {
     offset:       vec2<f32>,
 };
 
-@group(3) @binding(0) var<uniform> material: LitMaterialUniforms;
-@group(3) @binding(1) var albedo_texture: texture_2d<f32>;
-@group(3) @binding(2) var albedo_sampler: sampler;
+
 
 #ifdef FORWARD_PLUS
 struct ForwardPlusParams {
@@ -45,11 +43,11 @@ struct ForwardPlusCluster {
     _pad1: u32,
 };
 
-@group(5) @binding(0)
+@group(1) @binding(1)
 var<storage, read> forward_plus_params: ForwardPlusParams;
-@group(5) @binding(1)
+@group(1) @binding(2)
 var<storage, read> forward_plus_clusters: array<ForwardPlusCluster>;
-@group(5) @binding(2)
+@group(1) @binding(3)
 var<storage, read> forward_plus_light_indices: array<u32>;
 
 fn forward_plus_cluster_index(in: VertexOutput) -> u32 {
@@ -79,16 +77,10 @@ fn forward_plus_cluster_index(in: VertexOutput) -> u32 {
 #endif
 
 #ifdef BINDLESS
-// Bindless GPU-driven lit path (slice 5). The albedo array + sampler + per-slot
-// params live on a DEDICATED group (6) so groups 0-5 keep the exact bindings the
-// non-bindless lit pipeline uses (group 5 is reserved for FORWARD_PLUS there).
-// Each GPU-driven instance indexes this array by its own `material_index`, so a
-// single draw of N instances samples N distinct albedos with no per-draw rebind.
-// Non-uniform indexing is required because the index varies per fragment across
-// the draw. This path is NON-Forward+ only (BINDLESS and FORWARD_PLUS are never
-// combined this slice), so the fragment below loops the full light buffer.
-@group(6) @binding(0) var bindless_textures: binding_array<texture_2d<f32>>;
-@group(6) @binding(1) var bindless_sampler: sampler;
+// Bindless materials use group 3 in place of the per-draw material bindings.
+// Each instance selects its texture and parameters through material_index.
+@group(3) @binding(0) var bindless_textures: binding_array<texture_2d<f32>>;
+@group(3) @binding(1) var bindless_sampler: sampler;
 
 // Per-material parameters, one entry per bindless slot (same index as the
 // texture: `material_index`). Replaces the per-batch group-3 `material` uniform
@@ -105,7 +97,11 @@ struct MaterialParams {
     shininess:    f32,
     _pad:         f32,
 };
-@group(6) @binding(2) var<storage, read> material_params: array<MaterialParams>;
+@group(3) @binding(2) var<storage, read> material_params: array<MaterialParams>;
+#else
+@group(3) @binding(0) var<uniform> material: LitMaterialUniforms;
+@group(3) @binding(1) var albedo_texture: texture_2d<f32>;
+@group(3) @binding(2) var albedo_sampler: sampler;
 #endif
 
 // The Blinn-Phong helpers take `shininess` as an explicit parameter rather than

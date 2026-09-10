@@ -15,6 +15,9 @@
 //! come first because it creates the registry and the downstream plugins only
 //! register their descriptors when the registry already exists.
 
+mod settings;
+pub use settings::{project_settings_metadata, ProjectSettingsMetadata};
+
 #[cfg(feature = "editor-package-acacia-animation2d")]
 use acacia_animation2d::AnimationPlugin2D;
 #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -167,6 +170,17 @@ pub fn build_builtin_manifest_for_packages(
         .components
         .retain(|component| packages.contains(component_package_id(&component.name)));
     Ok(manifest)
+}
+
+pub fn build_project_component_manifest(
+    project_root: &std::path::Path,
+) -> Result<DescriptorManifest, String> {
+    let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
+        .map_err(|error| error.to_string())?;
+    let packages = manifest
+        .resolve_engine_packages()
+        .map_err(|error| error.to_string())?;
+    build_builtin_manifest_for_packages(&packages).map_err(|error| error.to_string())
 }
 
 pub fn component_package_id(component_name: &str) -> &'static str {

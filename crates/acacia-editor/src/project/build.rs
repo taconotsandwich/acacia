@@ -40,7 +40,7 @@ pub(in crate::project) use process::run_cancellable_command;
 pub use process::BuildCancelHandle;
 
 fn dotnet_sdk() -> Result<acacia_scripting_build::DotnetSdk, EditorProjectError> {
-    acacia_scripting_build::ensure_pinned_dotnet_sdk()
+    acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .map_err(|error| EditorProjectError::DotnetUnavailable(error.to_string()))
 }
 

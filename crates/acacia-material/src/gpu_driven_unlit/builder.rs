@@ -175,6 +175,7 @@ pub(crate) fn build_batch_resources(
     buffers: &mut BufferStore,
     textures: &TextureStore,
     fallback_view: &acacia_gpu::api::TextureView,
+    bindless_layout: &acacia_gpu::api::BindGroupLayout,
 ) -> Option<BatchResources> {
     // Partition into eligible / ineligible, preserving caller order.
     let mut eligible: Vec<(usize, &UnlitBatchInput)> = Vec::new();
@@ -204,7 +205,7 @@ pub(crate) fn build_batch_resources(
     let mut batch_geom: Vec<BatchGeom> = Vec::new();
     let mut instances = InstanceBuffer::with_capacity(eligible.len() as u32);
     // Bindless registry: one slot per distinct material.
-    let mut bindless = BindlessTextures::new(gpu).ok()?;
+    let mut bindless = BindlessTextures::new(gpu, bindless_layout).ok()?;
 
     for (_idx, input) in &eligible {
         let (batch, new_batch) = batch_keys.index((input.mesh_key, input.material_key));
@@ -359,8 +360,16 @@ pub fn build_unlit_batches(
     buffers: &mut BufferStore,
     textures: &TextureStore,
     fallback_view: &acacia_gpu::api::TextureView,
+    bindless_layout: &acacia_gpu::api::BindGroupLayout,
 ) -> Option<UnlitBatches> {
-    let res = build_batch_resources(inputs, gpu, buffers, textures, fallback_view)?;
+    let res = build_batch_resources(
+        inputs,
+        gpu,
+        buffers,
+        textures,
+        fallback_view,
+        bindless_layout,
+    )?;
     Some(UnlitBatches {
         gpu_driven_draw: GpuDrivenDraw {
             enabled: true,

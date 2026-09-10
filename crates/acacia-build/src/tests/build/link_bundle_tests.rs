@@ -461,7 +461,9 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux).unwrap();
+    let mut ctx =
+        BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux).unwrap();
+    ctx.manifest.build.release.strip = acacia_project::manifest::StripMode::None;
     let linked_dir = ctx.build_dir.join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
@@ -490,8 +492,10 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new_server(project_dir, BuildProfile::Release, TargetPlatform::Linux)
-        .unwrap();
+    let mut ctx =
+        BuildContext::new_server(project_dir, BuildProfile::Release, TargetPlatform::Linux)
+            .unwrap();
+    ctx.manifest.build.release.strip = acacia_project::manifest::StripMode::None;
     let linked_dir = ctx.build_dir.join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("my-gameServer"), "fake-executable").unwrap();

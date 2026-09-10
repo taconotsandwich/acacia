@@ -7,6 +7,8 @@ mod fetch;
 #[cfg(feature = "scripting")]
 #[path = "web/managed.rs"]
 mod managed;
+#[cfg(feature = "project-tests")]
+pub(crate) mod testing;
 
 #[cfg(feature = "acacia-persistence")]
 use crate::persistence::configure_persistence;
@@ -103,6 +105,7 @@ async fn build_web_app(
     script_metadata: Option<(Vec<u8>, Vec<u8>)>,
     startup_node: Option<(String, Vec<u8>)>,
     canvas: &web_sys::HtmlCanvasElement,
+    #[cfg(feature = "project-tests")] test_boot: Option<testing::WebTestBoot<'_>>,
 ) -> Result<(App, acacia_gpu::surface::Surface), RuntimeError> {
     #[cfg(feature = "scripting")]
     retain_managed_pinvoke_exports();
@@ -148,7 +151,15 @@ async fn build_web_app(
         acacia_engine_identity::report_runtime(&config.engine_identity);
         apply_project_name(app, &config);
         #[cfg(feature = "acacia-persistence")]
-        configure_persistence(app, &config).map_err(RuntimeError::Web)?;
+        configure_persistence(
+            app,
+            &config,
+            #[cfg(feature = "project-tests")]
+            test_boot
+                .as_ref()
+                .map(|boot| boot.options.user_root.as_path()),
+        )
+        .map_err(RuntimeError::Web)?;
         mount_asset_data_web(app, catalog, provider);
         let settings_report =
             acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
@@ -158,7 +169,7 @@ async fn build_web_app(
                 settings_report.summary()
             )));
         }
-        configure_fixed_timestep(app, &config).map_err(RuntimeError::Web)?;
+        configure_fixed_timestep(app, &config.engine_packages).map_err(RuntimeError::Web)?;
         plugins::base::start_audio_output(app, &config);
 
         #[cfg(feature = "scripting")]
@@ -184,6 +195,21 @@ async fn build_web_app(
             tracing::info!("loaded startup node {path}");
         } else {
             tracing::info!("no startup node configured; starting with an empty world");
+        }
+
+        #[cfg(feature = "project-tests")]
+        if let Some(boot) = test_boot {
+            let info = crate::PlayerBootInfo {
+                data_dir: boot.data_dir,
+                startup_world: config.startup_world.clone(),
+                startup_node_bin: config.startup_node_bin.clone(),
+                engine_identity: config.engine_identity.clone(),
+                engine_packages: config.engine_packages.clone(),
+            };
+            (boot.prepare)(app, &info).map_err(RuntimeError::Web)?;
+            if boot.options.mode == crate::TestAppMode::Discover {
+                return Ok(());
+            }
         }
 
         #[cfg(feature = "scripting")]
@@ -286,6 +312,8 @@ pub async fn acacia_runtime_run_web(
             script_metadata,
             startup_node,
             &canvas,
+            #[cfg(feature = "project-tests")]
+            None,
         )
         .await?;
         acacia_winit::run_web(app, canvas, primary_surface)?;

@@ -21,12 +21,15 @@
 
 use std::cell::RefCell;
 use std::ffi::OsString;
+#[cfg(test)]
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
-use std::time::Duration;
+use std::process::{Command, ExitStatus};
+use std::sync::{atomic::AtomicBool, Arc};
+use std::time::{Duration, Instant};
 
 use acacia_node::{NodeData, NodeFile};
+use acacia_process_supervisor::LineChannel;
 
 use crate::ipc::{Request, Response};
 use crate::{
@@ -87,31 +90,11 @@ impl IpcPlayBackend {
     /// the call that found that out, not by whoever remembered to configure the
     /// proxy afterwards.
     pub fn spawn_with_timeout(child: &Path, timeout: Duration) -> Result<Self, PlayError> {
-        let mut process = Command::new(child)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()
-            .map_err(|error| {
-                PlayError::backend(format!(
-                    "the play child at {} could not be started: {error}",
-                    child.display()
-                ))
-            })?;
-        let (Some(answers), Some(requests)) = (process.stdout.take(), process.stdin.take()) else {
-            let _ = process.kill();
-            let _ = process.wait();
-            return Err(PlayError::backend(format!(
-                "the play child at {} was started without both pipes",
-                child.display()
-            )));
-        };
-        Ok(Self::over_transport(
-            answers,
-            requests,
-            Some(process),
-            timeout,
-        ))
+        let mut command = Command::new(child);
+        let channel = LineChannel::spawn(&mut command, timeout).map_err(PlayError::backend)?;
+        Ok(Self {
+            channel: RefCell::new(Channel::new(channel)),
+        })
     }
 
     /// Spawn the child named by [`CHILD_PATH_VAR`].
@@ -123,24 +106,18 @@ impl IpcPlayBackend {
     /// Speak the protocol over an already-open transport.
     ///
     /// `answers` carries the child's frames in, `requests` carries this host's
-    /// frames out, and `child` is the process behind them when there is one: it
-    /// is what a failed call consults for an exit status and what dropping the
-    /// backend reaps. A test passes a socket pair and no process, which is how
-    /// the forwarding rules are pinned without an engine. `timeout` bounds the
-    /// wait for each answer.
+    /// frames out. Tests pass a socket pair to pin forwarding rules without
+    /// starting an engine. `timeout` bounds the wait for each answer.
+    #[cfg(test)]
     pub(crate) fn over_transport(
         answers: impl Read + Send + 'static,
         requests: impl Write + Send + 'static,
-        child: Option<Child>,
         timeout: Duration,
     ) -> Self {
         Self {
-            channel: RefCell::new(Channel::new(
-                Box::new(answers),
-                Box::new(requests),
-                child,
-                timeout,
-            )),
+            channel: RefCell::new(Channel::new(LineChannel::over_transport(
+                answers, requests, timeout,
+            ))),
         }
     }
 
@@ -159,8 +136,20 @@ impl IpcPlayBackend {
     /// Dropping the backend does exactly this and discards the status; a caller
     /// that wants to see the child's fate -- a test asserting nothing was left
     /// running, above all -- shuts it down by hand instead.
-    pub fn shutdown(mut self) -> Option<ExitStatus> {
+    pub fn shutdown(mut self) -> Result<Option<ExitStatus>, PlayError> {
         self.channel.get_mut().close()
+    }
+
+    pub fn set_cancellation(&mut self, canceled: Arc<AtomicBool>) {
+        self.channel.get_mut().set_cancellation(canceled);
+    }
+
+    pub fn set_deadline(&mut self, deadline: Instant) {
+        self.channel.get_mut().set_deadline(deadline);
+    }
+
+    pub fn abort(&mut self) -> Result<(), PlayError> {
+        self.channel.get_mut().abort()
     }
 
     /// Forward one request and return the answer that echoed its id.
@@ -202,7 +191,9 @@ impl IpcPlayBackend {
 
 impl Drop for IpcPlayBackend {
     fn drop(&mut self) {
-        self.channel.get_mut().close();
+        if let Err(error) = self.channel.get_mut().close() {
+            tracing::warn!("play child cleanup failed: {error}");
+        }
     }
 }
 

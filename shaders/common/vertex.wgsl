@@ -48,17 +48,16 @@ fn transform_tangent(
 // GPU-driven instancing: the model matrix comes from the per-instance record
 // selected through the compacted `visible_indices` list produced by the GPU
 // culling pass, not a group-2 `model` uniform. The group-2 `model` binding is
-// omitted entirely on this path so the GPU-driven pipeline's group-2 slot is
-// empty. `visible_indices[i]` maps the draw's instance index `i` to the
+// omitted on this path; group 2 holds instances and visible indices. `visible_indices[i]` maps the draw's instance index `i` to the
 // surviving instance's slot in `instances`.
-@group(4) @binding(1)
+@group(2) @binding(2)
 var<storage, read> visible_indices: array<u32>;
 #else
 @group(2) @binding(0)
 var<uniform> model: mat4x4<f32>;
 #endif
 
-@group(4) @binding(0)
+@group(2) @binding(1)
 var<storage, read> instances: array<InstanceData>;
 
 @vertex

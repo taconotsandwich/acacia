@@ -274,7 +274,7 @@ fn gpu_pixel_readback_proves_clear() {
         .unwrap();
 
     let texture = textures.texture(output).unwrap();
-    let data = acacia_gpu::read_texture_rgba8(&gpu, texture, width, height);
+    let data = pollster::block_on(acacia_gpu::read_texture_rgba8(&gpu, texture, width, height));
     // Color::BLACK = (r=0, g=0, b=0, a=1.0) -> RGBA8 = (0, 0, 0, 255)
     for (i, chunk) in data.chunks(4).enumerate() {
         assert_eq!(

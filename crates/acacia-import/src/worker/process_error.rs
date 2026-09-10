@@ -6,6 +6,8 @@ use acacia_import_protocol::{FrameError, HelloError, ImportFailure, WorkerCatalo
 
 #[derive(Debug, thiserror::Error)]
 pub enum WorkerStartupError {
+    #[error(transparent)]
+    Process(#[from] acacia_process_supervisor::ProcessRunError),
     #[error("invalid import worker executable `{path}`: {message}")]
     InvalidExecutable { path: PathBuf, message: String },
     #[error("failed to hash import worker `{path}` before launch: {source}")]
@@ -75,10 +77,12 @@ pub enum WorkerStartupError {
 impl WorkerStartupError {
     pub(super) fn timed_out(&self) -> bool {
         matches!(self, Self::TimedOut { .. })
+            || matches!(self, Self::Process(error) if error.kind == acacia_process_supervisor::ProcessRunErrorKind::Deadline)
     }
 }
 
 pub(super) enum InvocationError {
+    Process(acacia_process_supervisor::ProcessRunError),
     Remote(ImportFailure),
     Transport(WorkerTransportError),
 }

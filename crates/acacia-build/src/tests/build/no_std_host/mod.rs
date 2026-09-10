@@ -8,6 +8,7 @@ fn plugin() -> EmbeddedNativePlugin {
         package_name: "game-scripts".to_string(),
         crate_dir: PathBuf::from("/project/game-scripts"),
         server_feature: false,
+        tests_feature: false,
     }
 }
 

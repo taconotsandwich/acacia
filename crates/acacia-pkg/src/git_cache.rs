@@ -3,6 +3,7 @@ use std::process::Command;
 
 use acacia_paths::AcaciaPaths;
 
+use crate::control::PackageControl;
 use crate::error::PkgError;
 
 /// Build a `git` command pre-authorized to operate inside the bare clones this
@@ -20,16 +21,25 @@ pub(crate) fn git_in_bare(dir: &Path) -> Command {
 /// Directory names: `{package-name}-{hash(url)[0..8]}`.
 pub struct GitCache {
     cache_dir: PathBuf,
+    pub(crate) control: PackageControl,
 }
 
 impl GitCache {
     pub fn new() -> Result<Self, PkgError> {
         let cache_dir = AcaciaPaths::discover()?.package_git_cache_dir();
-        Ok(Self { cache_dir })
+        Self::with_dir(cache_dir)
     }
 
     pub fn with_dir(cache_dir: PathBuf) -> Result<Self, PkgError> {
-        Ok(Self { cache_dir })
+        Ok(Self {
+            cache_dir,
+            control: PackageControl::default(),
+        })
+    }
+
+    pub fn with_control(mut self, control: PackageControl) -> Self {
+        self.control = control;
+        self
     }
 
     fn repo_dir(&self, name: &str, url: &str) -> PathBuf {
@@ -40,30 +50,34 @@ impl GitCache {
     /// Ensure a bare clone exists for the given package URL. Fetches if already present.
     pub fn ensure_cloned(&self, name: &str, url: &str) -> Result<PathBuf, PkgError> {
         let dir = self.repo_dir(name, url);
+        let _lock = self.control.lock(&dir.with_extension("lock"))?;
         if dir.exists() {
-            let status = git_in_bare(&dir)
-                .args(["fetch", "--tags", "--prune"])
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()?;
-            if !status.success() {
+            let output = self.control.run(
+                git_in_bare(&dir).args(["fetch", "--tags", "--prune"]),
+                "fetch package cache",
+            )?;
+            if !output.status.success() {
                 eprintln!(
                     "warning: git fetch failed for {name} at {}, continuing with cached data",
                     dir.display()
                 );
             }
         } else {
-            std::fs::create_dir_all(&self.cache_dir)?;
-            let status = Command::new("git")
-                .args(["clone", "--bare", url, dir.to_str().unwrap_or("")])
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()?;
-            if !status.success() {
+            let staging = tempfile::tempdir_in(&self.cache_dir)?;
+            let cloned = staging.path().join("repository");
+            let output = self.control.run(
+                Command::new("git")
+                    .args(["clone", "--bare", "--", url])
+                    .arg(&cloned),
+                "clone package cache",
+            )?;
+            if !output.status.success() {
                 return Err(PkgError::PackageNotFound(format!(
                     "git clone failed for {url}"
                 )));
             }
+            self.control.check()?;
+            std::fs::rename(cloned, &dir)?;
         }
         Ok(dir)
     }
@@ -71,7 +85,10 @@ impl GitCache {
     /// List remote tags matching `v{semver}` pattern.
     pub fn list_tags(&self, name: &str, url: &str) -> Result<Vec<String>, PkgError> {
         let dir = self.ensure_cloned(name, url)?;
-        let output = git_in_bare(&dir).args(["tag", "--list", "v*"]).output()?;
+        let output = self.control.run(
+            git_in_bare(&dir).args(["tag", "--list", "v*"]),
+            "list package tags",
+        )?;
         if !output.status.success() {
             return Err(PkgError::PackageNotFound(format!(
                 "git tag listing failed for {name}"
@@ -89,7 +106,10 @@ impl GitCache {
     /// Resolve a ref (tag, branch, or rev) to a full commit SHA.
     pub fn resolve_ref(&self, name: &str, url: &str, refspec: &str) -> Result<String, PkgError> {
         let dir = self.ensure_cloned(name, url)?;
-        let output = git_in_bare(&dir).args(["rev-parse", refspec]).output()?;
+        let output = self.control.run(
+            git_in_bare(&dir).args(["rev-parse", refspec]),
+            "resolve package revision",
+        )?;
         if !output.status.success() {
             return Err(PkgError::CommitNotFound {
                 name: name.to_string(),
@@ -109,9 +129,10 @@ impl GitCache {
         file_path: &str,
     ) -> Result<String, PkgError> {
         let dir = self.ensure_cloned(name, url)?;
-        let output = git_in_bare(&dir)
-            .args(["show", &format!("{commit}:{file_path}")])
-            .output()?;
+        let output = self.control.run(
+            git_in_bare(&dir).args(["show", &format!("{commit}:{file_path}")]),
+            "read package manifest",
+        )?;
         if !output.status.success() {
             return Err(PkgError::CommitNotFound {
                 name: name.to_string(),

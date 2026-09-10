@@ -15,6 +15,11 @@ use super::DotnetSdkError;
 
 const ZERO_SHA512: &str = "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
 
+#[cfg(unix)]
+mod cancellation;
+#[cfg(unix)]
+mod download_control;
+
 #[test]
 fn embedded_manifest_covers_every_supported_host_with_official_urls() {
     for (os, arch, expected) in [
@@ -104,6 +109,7 @@ fn tar_gz_extraction_materializes_only_confined_regular_files() {
         &archive_path,
         super::manifest::ArchiveFormat::TarGz,
         &output,
+        &Default::default(),
     )
     .unwrap();
 
@@ -131,7 +137,13 @@ fn zip_extraction_materializes_only_confined_regular_files() {
     writer.write_all(b"sdk").unwrap();
     writer.finish().unwrap();
 
-    super::archive::extract(&archive_path, super::manifest::ArchiveFormat::Zip, &output).unwrap();
+    super::archive::extract(
+        &archive_path,
+        super::manifest::ArchiveFormat::Zip,
+        &output,
+        &Default::default(),
+    )
+    .unwrap();
 
     assert_eq!(std::fs::read(output.join("dotnet.exe")).unwrap(), b"dotnet");
     assert_eq!(
@@ -155,7 +167,7 @@ fn complete_cached_install_is_reused_without_network() {
     let resolved = fixture_resolved();
     let _ = seed_complete_install(temporary.path(), &resolved, "10.0.400");
 
-    let sdk = install::ensure(temporary.path(), resolved).unwrap();
+    let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
 
     assert_eq!(sdk.version(), "10.0.400");
     assert_eq!(sdk.host(), "linux-x64");
@@ -177,7 +189,7 @@ fn cache_identity_does_not_follow_owned_component_symlinks() {
     symlink(&target, version.join("linux-x64")).unwrap();
 
     assert!(matches!(
-        install::ensure(temporary.path(), fixture_resolved()),
+        install::ensure(temporary.path(), fixture_resolved(), &Default::default()),
         Err(DotnetSdkError::InvalidInstall(_))
     ));
     assert_eq!(std::fs::read_dir(target).unwrap().count(), 0);
@@ -189,7 +201,7 @@ fn command_uses_only_the_absolute_private_sdk_identity() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
     let _ = seed_complete_install(temporary.path(), &resolved, "10.0.400");
-    let sdk = install::ensure(temporary.path(), resolved).unwrap();
+    let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
 
     let command = sdk.command_in(temporary.path());
     assert_eq!(command.get_program(), sdk.executable());
@@ -226,7 +238,7 @@ fn hostfxr_path_and_marker_are_exact_and_idempotent() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
     let _ = seed_complete_install(temporary.path(), &resolved, "10.0.400");
-    let sdk = install::ensure(temporary.path(), resolved).unwrap();
+    let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
     let output = temporary.path().join("player");
     std::fs::create_dir(&output).unwrap();
     let runtime_config = output.join("GameAssembly.runtimeconfig.json");
@@ -261,7 +273,7 @@ fn reported_sdk_version_must_match_the_exact_pin() {
     let (root, cli_home) = seed_complete_install(temporary.path(), &resolved, "10.0.301");
 
     assert!(matches!(
-        install::resolve_for_test(&root, &cli_home, &resolved),
+        install::resolve_for_test(&root, &cli_home, &resolved, &Default::default()),
         Err(DotnetSdkError::InvalidInstall(_))
     ));
 }
@@ -272,9 +284,9 @@ fn wasm_tools_install_is_private_exact_and_idempotent() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
     let _ = seed_complete_install(temporary.path(), &resolved, "10.0.400");
-    let sdk = install::ensure(temporary.path(), resolved).unwrap();
+    let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
 
-    sdk.ensure_wasm_tools().unwrap();
+    sdk.ensure_wasm_tools(&Default::default()).unwrap();
     let invocations = sdk.root().join("workload-invocations");
     assert_eq!(
         std::fs::read_to_string(&invocations).unwrap(),
@@ -285,7 +297,7 @@ fn wasm_tools_install_is_private_exact_and_idempotent() {
         "schema=1\nsdk_version=10.0.400\nworkload=wasm-tools\n"
     );
 
-    sdk.ensure_wasm_tools().unwrap();
+    sdk.ensure_wasm_tools(&Default::default()).unwrap();
     assert_eq!(
         std::fs::read_to_string(invocations).unwrap(),
         "workload\ninstall\nwasm-tools\n--skip-manifest-update\n"
@@ -298,11 +310,11 @@ fn failed_wasm_tools_install_does_not_publish_completion() {
     let temporary = tempfile::tempdir().unwrap();
     let resolved = fixture_resolved();
     let _ = seed_complete_install(temporary.path(), &resolved, "10.0.400");
-    let sdk = install::ensure(temporary.path(), resolved).unwrap();
+    let sdk = install::ensure(temporary.path(), resolved, &Default::default()).unwrap();
     std::fs::write(sdk.root().join("fail-workload"), b"").unwrap();
 
     assert!(matches!(
-        sdk.ensure_wasm_tools(),
+        sdk.ensure_wasm_tools(&Default::default()),
         Err(DotnetSdkError::WorkloadFailed { .. })
     ));
     assert!(!sdk.root().join(super::workload::WASM_TOOLS_MARKER).exists());

@@ -20,6 +20,9 @@ fn has_configured_platform_package(packages: &ResolvedEnginePackages) -> bool {
 }
 
 pub struct BuildContext {
+    pub(super) test_host: Option<TestBuildHost>,
+    pub process_deadline: Option<std::time::Instant>,
+    pub process_cancellation: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub engine_identity: acacia_engine_identity::EngineBuildIdentity,
     pub project_dir: PathBuf,
     pub manifest: ProjectManifest,
@@ -64,6 +67,12 @@ pub struct BuildContext {
     /// release builds — it is validated at build entry against the target and
     /// profile before it reaches the C# compile step.
     pub managed_mode_override: Option<ManagedRuntimeRequest>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum TestBuildHost {
+    App,
+    Player,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -186,6 +195,9 @@ impl BuildContext {
         let asset_dir = project_dir.join("assets");
 
         Ok(Self {
+            test_host: None,
+            process_deadline: None,
+            process_cancellation: None,
             engine_identity: acacia_engine_identity::capture::from_source(&super::workspace_root())
                 .map_err(CliError::Other)?,
             project_dir: project_dir.to_path_buf(),
@@ -209,12 +221,43 @@ impl BuildContext {
         })
     }
 
+    pub fn dotnet_control(&self) -> acacia_scripting_build::DotnetSdkControl {
+        acacia_scripting_build::DotnetSdkControl {
+            deadline: self.process_deadline,
+            cancellation: self.process_cancellation.clone(),
+        }
+    }
+
     pub fn product_name(&self) -> String {
         if self.is_server() {
             format!("{}Server", self.manifest.project.name)
         } else {
             self.manifest.project.name.clone()
         }
+    }
+
+    pub(super) fn run_command(
+        &self,
+        command: &mut std::process::Command,
+        description: &str,
+    ) -> Result<std::process::Output, CliError> {
+        // Compiler servers must remain owned by this invocation so canceling a
+        // build cannot leave a daemon outside its bounded process lifetime.
+        command
+            .env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")
+            .env("MSBUILDDISABLENODEREUSE", "1")
+            .env("UseSharedCompilation", "false");
+        acacia_process_supervisor::run_captured(
+            command,
+            description,
+            self.process_deadline,
+            &|| {
+                self.process_cancellation
+                    .as_ref()
+                    .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
+            },
+        )
+        .map_err(Into::into)
     }
 
     pub fn is_server(&self) -> bool {

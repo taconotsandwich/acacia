@@ -2,55 +2,105 @@ use acacia_editor_play::{PlayError, PlayInputState};
 
 use super::session::PlaySession;
 
+#[cfg(all(feature = "project-tests", feature = "editor-package-acacia-input"))]
+pub(super) fn queue_test_input(
+    session: &mut PlaySession,
+    command: &acacia_test::TestCommand,
+) -> Result<(), PlayError> {
+    acacia_test_host::input::queue(&session.app.world, &mut session.pending_input, command)
+        .map_err(PlayError::backend)
+}
+
+#[cfg(all(
+    feature = "project-tests",
+    not(feature = "editor-package-acacia-input")
+))]
+pub(super) fn queue_test_input(
+    _session: &mut PlaySession,
+    _command: &acacia_test::TestCommand,
+) -> Result<(), PlayError> {
+    Err(PlayError::backend("this test host has no input package"))
+}
+
 #[cfg(feature = "editor-package-acacia-input")]
 use acacia_input::{ControlId, InputResource};
 
 #[cfg(feature = "editor-package-acacia-input")]
-mod pending;
+pub(super) use acacia_input::injection::PendingInput;
 #[cfg(feature = "editor-package-acacia-input")]
-pub(super) use pending::PendingPlayInput;
+use acacia_input::injection::{controls, InputQueue};
 
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn install_input_resource(app: &mut acacia_app::App) {
-    app.world.insert_resource(InputResource::new());
-    app.register_settings::<acacia_input::InputSettings>();
-}
-
-#[cfg(feature = "editor-package-acacia-input")]
-pub(super) fn apply_pending_input(session: &mut PlaySession) {
-    #[cfg(feature = "editor-package-acacia-window")]
-    report_pointer_to_window(session);
-    if let Some(input) = session.app.world.get_resource_mut::<InputResource>() {
-        session.pending_input.apply_to(input);
+    if app.world.get_resource::<InputQueue>().is_some() {
+        return;
+    }
+    let queue = if let Some(input) = app.world.get_resource_mut::<InputResource>() {
+        InputQueue::install(input)
+    } else {
+        let mut input = InputResource::new();
+        let queue = InputQueue::install(&mut input);
+        app.world.insert_resource(input);
+        queue
+    };
+    app.world.insert_resource(queue);
+    if app
+        .world
+        .get_resource::<acacia_input::InputSettings>()
+        .is_none()
+    {
+        app.register_settings::<acacia_input::InputSettings>();
     }
 }
 
-/// Report the agent's pointer the way a window backend reports a real one.
-/// UI routing reads the window's pointer facts, so a play session that only
-/// wrote the gameplay input state would point at nothing.
+#[cfg(feature = "editor-package-acacia-input")]
+pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayError> {
+    let queue = session
+        .app
+        .world
+        .get_resource::<InputQueue>()
+        .map(|queue| queue.clone());
+    let delta = session
+        .app
+        .world
+        .get_resource::<acacia_app::Time>()
+        .map(|time| time.delta_secs());
+    if let Some(input) = session.app.world.get_resource_mut::<InputResource>() {
+        let queue =
+            queue.ok_or_else(|| PlayError::backend("play input provider is not installed"))?;
+        if let Some(delta) = delta.filter(|delta| delta.is_finite() && *delta > 0.0) {
+            input.tick_rate = f64::from(delta);
+        }
+        session
+            .pending_input
+            .apply_to(input, &queue)
+            .map_err(|error| PlayError::backend(format!("play input frame failed: {error}")))?;
+    }
+    #[cfg(feature = "editor-package-acacia-window")]
+    report_input_to_window(session);
+    session.pending_input.finish_frame();
+    Ok(())
+}
+
+/// Feed queued events through the same window facts used by UI routing.
 #[cfg(all(
     feature = "editor-package-acacia-input",
     feature = "editor-package-acacia-window"
 ))]
-fn report_pointer_to_window(session: &mut PlaySession) {
-    let report = session.pending_input.pointer_report();
-    let Some(frames) = session
+fn report_input_to_window(session: &mut PlaySession) {
+    if let Some(frames) = session
         .app
         .world
         .get_resource_mut::<acacia_window::WindowInputFrames>()
-    else {
-        return;
-    };
-    // A play frame starts here, so this frame's presses and releases are the
-    // ones the pointer reports, never the previous frame's.
-    frames.begin_frame();
-    if let Some((position, buttons)) = report {
-        frames.drive_pointer(acacia_window::PRIMARY_WINDOW_ID, position, &buttons);
+    {
+        acacia_window::injection::report_frame(frames, session.pending_input.events());
     }
 }
 
 #[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn apply_pending_input(_session: &mut PlaySession) {}
+pub(super) fn apply_pending_input(_session: &mut PlaySession) -> Result<(), PlayError> {
+    Ok(())
+}
 
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayError> {
@@ -105,6 +155,9 @@ pub(super) fn queue_keyboard_held(
     session: &mut PlaySession,
     keys: &[String],
 ) -> Result<(), PlayError> {
+    for key in keys {
+        controls::validate_key(key).map_err(PlayError::backend)?;
+    }
     ensure_input_resource(
         session,
         "this play session has no input state (only scripted sessions accept input)",
@@ -150,6 +203,12 @@ pub(super) fn queue_pointer_held(
     y: f32,
     buttons: &[String],
 ) -> Result<(), PlayError> {
+    controls::validate_pointer(
+        &session.pending_input,
+        session.app.world.get_resource::<InputResource>().as_deref(),
+        [x, y],
+    )
+    .map_err(PlayError::backend)?;
     for button in buttons {
         canonical_mouse_button_name(button)?;
     }
@@ -198,12 +257,7 @@ fn sorted_control_names<'a>(
 
 #[cfg(feature = "editor-package-acacia-input")]
 fn canonical_mouse_button_name(button: &str) -> Result<(), PlayError> {
-    match button {
-        "LeftButton" | "RightButton" | "MiddleButton" | "Button4" | "Button5" => Ok(()),
-        other => Err(PlayError::backend(format!(
-            "unknown mouse button '{other}'; expected LeftButton, RightButton, MiddleButton, Button4, or Button5"
-        ))),
-    }
+    controls::validate_mouse_button(button).map_err(PlayError::backend)
 }
 
 #[cfg(all(test, feature = "editor-package-acacia-input"))]

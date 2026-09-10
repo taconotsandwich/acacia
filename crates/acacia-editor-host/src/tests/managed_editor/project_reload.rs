@@ -30,9 +30,20 @@ fn fixture() -> tempfile::TempDir {
 fn rebuild(project: &Path) -> Result<(), String> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project).unwrap();
     let plugins =
-        acacia_project::native_plugins::resolve_native_plugins(project, &manifest).unwrap();
-    let build =
-        ProjectImageBuild::generate(project, &plugins, None, false, false, ScriptImageMode::Play)?;
+        acacia_project::native_plugins::resolve_native_plugins(project, &manifest, None, &|| false)
+            .unwrap();
+    let build = ProjectImageBuild::generate(
+        project,
+        &plugins,
+        None,
+        false,
+        false,
+        ScriptImageMode::Play,
+        false,
+        None,
+        &|| false,
+    )
+    .map_err(|error| error.to_string())?;
     // Exercise the metadata half of the generated project image; no world or
     // render backend is needed to export declarations from a rebuilt plugin.
     let source = image_root(project).join("source");
@@ -53,17 +64,24 @@ fn main() {
     match Command::parse(std::env::args_os().skip(1)).unwrap() {
         Command::EmitScriptManifests(path) => emit_script_manifests(&path).unwrap(),
         Command::EmitEditorDeclarations(path) => emit_editor_declarations(&path).unwrap(),
-        Command::Serve => panic!("the declaration fixture has no play backend"),
+        Command::Serve | Command::ProjectTests => panic!("the declaration fixture has no play backend"),
     }
 }
 "#,
     )
     .unwrap();
-    let output = build.command().output().unwrap();
+    let output = build
+        .command()
+        .map_err(|error| error.to_string())?
+        .output()
+        .unwrap();
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).into_owned());
     }
-    build.publish().map(|_| ())
+    build
+        .publish(None, &|| false)
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 fn load(project: &Path) -> ManagedEditorDeclarations {

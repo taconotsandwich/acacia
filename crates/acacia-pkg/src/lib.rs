@@ -1,5 +1,6 @@
 pub mod asset_merge;
 pub mod checkout;
+pub mod control;
 pub mod csharp;
 pub mod dependency;
 pub mod error;

@@ -110,7 +110,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         ];
 
     let (library, built) =
-        build_player_shader_library(&[], &sources, &[], &[ShaderBackend::Wgpu]).unwrap();
+        build_player_shader_library(&[], &sources, &[], &[ShaderBackend::Wgpu], None, &|| false)
+            .unwrap();
     let root = built
         .iter()
         .find(|shader| shader.library_key == "project://root")
@@ -165,7 +166,8 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
         ),
     }];
     let (library, built) =
-        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu]).unwrap();
+        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu], None, &|| false)
+            .unwrap();
     let asset = built[0]
         .asset
         .as_ref()
@@ -197,13 +199,18 @@ fn project_shader_paths_and_library_keys_must_be_unique() {
             source: SOURCE.to_string(),
         },
     ];
-    assert!(
-        build_player_shader_library(&[], &duplicate_key, &[], &[ShaderBackend::Wgpu])
-            .err()
-            .expect("duplicate library key must fail")
-            .to_string()
-            .contains("library key")
-    );
+    assert!(build_player_shader_library(
+        &[],
+        &duplicate_key,
+        &[],
+        &[ShaderBackend::Wgpu],
+        None,
+        &|| false
+    )
+    .err()
+    .expect("duplicate library key must fail")
+    .to_string()
+    .contains("library key"));
 
     let duplicate_path = [
         ProjectShaderSource {
@@ -217,13 +224,18 @@ fn project_shader_paths_and_library_keys_must_be_unique() {
             source: SOURCE.to_string(),
         },
     ];
-    assert!(
-        build_player_shader_library(&[], &duplicate_path, &[], &[ShaderBackend::Wgpu])
-            .err()
-            .expect("duplicate virtual path must fail")
-            .to_string()
-            .contains("shader path")
-    );
+    assert!(build_player_shader_library(
+        &[],
+        &duplicate_path,
+        &[],
+        &[ShaderBackend::Wgpu],
+        None,
+        &|| false
+    )
+    .err()
+    .expect("duplicate virtual path must fail")
+    .to_string()
+    .contains("shader path"));
 }
 
 #[test]
@@ -241,9 +253,10 @@ fn main() {
 "#
         .to_string(),
     }];
-    let error = build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu])
-        .err()
-        .expect("sampler-backed ComputeShader must fail");
+    let error =
+        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu], None, &|| false)
+            .err()
+            .expect("sampler-backed ComputeShader must fail");
 
     assert!(error.to_string().contains("unsupported binding 0"));
 }
@@ -257,7 +270,8 @@ fn project_root_joins_the_shared_engine_metal_library() {
         source: SOURCE.to_string(),
     }];
     let (library, built) =
-        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Metal]).unwrap();
+        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Metal], None, &|| false)
+            .unwrap();
     let asset = built[0].asset.as_ref().unwrap();
     let project_package = library.package(asset.key()).unwrap();
     assert!(project_package.artifact(BackendId::WGPU).is_none());

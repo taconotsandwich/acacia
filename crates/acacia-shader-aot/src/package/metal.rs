@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::Arc;
+use std::time::Instant;
 
 use acacia_rhi::{ShaderAbi, ShaderAbiEntry};
 use acacia_rhi_metal::{
@@ -12,6 +13,7 @@ use acacia_rhi_metal::{
 use crate::emit::backends::{assign_msl_resource_slots, emit_msl};
 
 use super::metadata::PreparedVariant;
+use super::ShaderLibraryBuildError;
 
 pub(super) struct MetalVariantArtifact {
     pub payload: Arc<[u8]>,
@@ -20,11 +22,13 @@ pub(super) struct MetalVariantArtifact {
 
 pub(super) fn compile_metal_variants(
     variants: &[PreparedVariant],
-) -> Result<Vec<MetalVariantArtifact>, String> {
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<Vec<MetalVariantArtifact>, ShaderLibraryBuildError> {
     if variants.iter().any(|variant| !variant.overrides.is_empty()) {
         return Err(
             "direct Metal packages require every pipeline override to be expanded into a build-time shader variant"
-                .to_string(),
+                .to_string().into(),
         );
     }
 
@@ -38,7 +42,13 @@ pub(super) fn compile_metal_variants(
         let (source, abi) = emit_variant(variant)?;
         std::fs::write(&source_path, source)
             .map_err(|error| format!("failed to stage Metal source: {error}"))?;
-        compile_air(&source_path, &air_path)?;
+        compile_air(
+            &mut Command::new("xcrun"),
+            &source_path,
+            &air_path,
+            deadline,
+            should_cancel,
+        )?;
         air_paths.push(air_path);
         encoded_abis.push(
             encode_metal_backend_abi(&abi)
@@ -47,12 +57,20 @@ pub(super) fn compile_metal_variants(
     }
 
     let library_path = temporary.path().join("acacia.metallib");
-    link_metallib(&air_paths, &library_path)?;
+    link_metallib(
+        &mut Command::new("xcrun"),
+        &air_paths,
+        &library_path,
+        deadline,
+        should_cancel,
+    )?;
     let payload: Arc<[u8]> = std::fs::read(&library_path)
         .map_err(|error| format!("failed to read linked Metal library: {error}"))?
         .into();
     if payload.is_empty() {
-        return Err("Metal compiler produced an empty metallib".to_string());
+        return Err("Metal compiler produced an empty metallib"
+            .to_string()
+            .into());
     }
     Ok(encoded_abis
         .into_iter()
@@ -219,8 +237,14 @@ fn prefix_name(name: &mut Option<String>, prefix: &str) {
     }
 }
 
-fn compile_air(source: &Path, output: &Path) -> Result<(), String> {
-    let result = Command::new("xcrun")
+fn compile_air(
+    command: &mut Command,
+    source: &Path,
+    output: &Path,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(), ShaderLibraryBuildError> {
+    command
         .arg("--sdk")
         .arg("macosx")
         .arg("metal")
@@ -229,24 +253,35 @@ fn compile_air(source: &Path, output: &Path) -> Result<(), String> {
         .arg("-mmacosx-version-min=12.0")
         .arg(source)
         .arg("-o")
-        .arg(output)
-        .output()
-        .map_err(|error| format!("failed to launch the Metal compiler: {error}"))?;
-    require_success("Metal compiler", result)
+        .arg(output);
+    let result = acacia_process_supervisor::run_captured(
+        command,
+        "compile Metal shader",
+        deadline,
+        should_cancel,
+    )?;
+    require_success("Metal compiler", result).map_err(Into::into)
 }
 
-fn link_metallib(inputs: &[PathBuf], output: &Path) -> Result<(), String> {
-    let mut command = Command::new("xcrun");
+fn link_metallib(
+    command: &mut Command,
+    inputs: &[PathBuf],
+    output: &Path,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(), ShaderLibraryBuildError> {
     command.arg("--sdk").arg("macosx").arg("metallib");
     for input in inputs {
         command.arg(input);
     }
-    let result = command
-        .arg("-o")
-        .arg(output)
-        .output()
-        .map_err(|error| format!("failed to launch metallib: {error}"))?;
-    require_success("metallib", result)
+    command.arg("-o").arg(output);
+    let result = acacia_process_supervisor::run_captured(
+        command,
+        "link Metal shader library",
+        deadline,
+        should_cancel,
+    )?;
+    require_success("metallib", result).map_err(Into::into)
 }
 
 fn require_success(tool: &str, output: Output) -> Result<(), String> {
@@ -262,3 +297,7 @@ fn require_success(tool: &str, output: Output) -> Result<(), String> {
         stderr.trim()
     ))
 }
+
+#[cfg(all(test, unix))]
+#[path = "../tests/package/metal_control.rs"]
+mod control_tests;

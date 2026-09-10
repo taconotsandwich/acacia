@@ -13,6 +13,7 @@ extern crate std;
 pub mod app;
 #[cfg(feature = "console")]
 pub mod console_plugin;
+pub mod controlled_clock;
 pub mod frame_demand;
 pub mod layer_settings;
 pub mod player_config;
@@ -21,6 +22,7 @@ pub mod plugin;
 #[allow(clippy::std_instead_of_core)]
 pub mod profiler_plugin;
 pub mod settings;
+pub use controlled_clock::ControlledClock;
 pub mod time;
 
 pub use acacia_ecs::FrameExecution;

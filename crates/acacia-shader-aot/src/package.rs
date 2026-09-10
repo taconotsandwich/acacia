@@ -5,6 +5,7 @@ mod metal;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
+use std::time::Instant;
 
 use acacia_gpu::ShaderArtifactPackage;
 use acacia_rhi::{
@@ -46,25 +47,39 @@ impl fmt::Display for ShaderBackend {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ShaderLibraryBuildError {
-    reason: String,
+pub enum ShaderLibraryBuildError {
+    Process(acacia_process_supervisor::ProcessRunError),
+    Other(String),
 }
 
 impl ShaderLibraryBuildError {
     fn new(reason: impl Into<String>) -> Self {
-        Self {
-            reason: reason.into(),
-        }
+        Self::Other(reason.into())
     }
 }
 
 impl fmt::Display for ShaderLibraryBuildError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "shader library build failed: {}", self.reason)
+        match self {
+            Self::Process(error) => write!(formatter, "shader library build failed: {error}"),
+            Self::Other(reason) => write!(formatter, "shader library build failed: {reason}"),
+        }
     }
 }
 
 impl std::error::Error for ShaderLibraryBuildError {}
+
+impl From<String> for ShaderLibraryBuildError {
+    fn from(reason: String) -> Self {
+        Self::Other(reason)
+    }
+}
+
+impl From<acacia_process_supervisor::ProcessRunError> for ShaderLibraryBuildError {
+    fn from(error: acacia_process_supervisor::ProcessRunError) -> Self {
+        Self::Process(error)
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct BuiltProjectShader {
@@ -83,7 +98,7 @@ pub fn build_shader_library(
     backends: &[ShaderBackend],
 ) -> Result<ShaderLibrary, ShaderLibraryBuildError> {
     let variants = prepare_variants(registries).map_err(ShaderLibraryBuildError::new)?;
-    build_prepared_shader_library(variants, backends)
+    build_prepared_shader_library(variants, backends, None, &|| false)
 }
 
 pub fn build_player_shader_library(
@@ -91,7 +106,10 @@ pub fn build_player_shader_library(
     project: &[ProjectShaderSource],
     content_variants: &[ComposedVariant],
     backends: &[ShaderBackend],
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<(ShaderLibrary, Vec<BuiltProjectShader>), ShaderLibraryBuildError> {
+    acacia_process_supervisor::check_cancellation("build player shaders", deadline, should_cancel)?;
     let mut library_keys = BTreeSet::new();
     let mut imports = BTreeMap::new();
     for shader in project {
@@ -174,7 +192,7 @@ pub fn build_player_shader_library(
             )));
         }
     }
-    let library = build_prepared_shader_library(variants, backends)?;
+    let library = build_prepared_shader_library(variants, backends, deadline, should_cancel)?;
     built_project.sort_by(|left, right| left.library_key.cmp(&right.library_key));
     Ok((library, built_project))
 }
@@ -182,7 +200,10 @@ pub fn build_player_shader_library(
 fn build_prepared_shader_library(
     variants: Vec<PreparedVariant>,
     backends: &[ShaderBackend],
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<ShaderLibrary, ShaderLibraryBuildError> {
+    acacia_process_supervisor::check_cancellation("build shader library", deadline, should_cancel)?;
     let requested: BTreeSet<_> = backends.iter().copied().collect();
     if requested.is_empty() {
         return Err(ShaderLibraryBuildError::new(
@@ -196,13 +217,18 @@ fn build_prepared_shader_library(
     }
 
     let metal = if requested.contains(&ShaderBackend::Metal) {
-        Some(compile_metal_variants(&variants).map_err(ShaderLibraryBuildError::new)?)
+        Some(compile_metal_variants(&variants, deadline, should_cancel)?)
     } else {
         None
     };
 
     let mut packages = Vec::with_capacity(variants.len());
     for (index, variant) in variants.iter().enumerate() {
+        acacia_process_supervisor::check_cancellation(
+            "emit shader package",
+            deadline,
+            should_cancel,
+        )?;
         let mut artifacts = Vec::with_capacity(requested.len());
         if requested.contains(&ShaderBackend::Wgpu) {
             artifacts.push(wgpu_artifact(variant)?);

@@ -106,7 +106,12 @@ fn controlled_timestep_changes_the_observed_physics_trajectory() {
     let run = |timestep_secs| {
         let world = falling_body_world(10.0);
         let mut backend = RuntimePlayBackend::new();
-        backend.set_controlled_timestep(timestep_secs).unwrap();
+        backend
+            .set_controlled_clock(ControlledClock {
+                frame_delta_secs: timestep_secs,
+                fixed_delta_secs: Some(timestep_secs),
+            })
+            .unwrap();
         backend.enter(&world, Path::new(".")).unwrap();
         backend.step(60).unwrap();
         body_y(&backend.snapshot().unwrap())
@@ -130,13 +135,16 @@ fn controlled_timestep_changes_the_observed_physics_trajectory() {
 fn controlled_timestep_rejects_non_physical_values_exactly() {
     let mut backend = RuntimePlayBackend::new();
     let PlayError::Backend(message) = backend
-        .set_controlled_timestep(0.0)
+        .set_controlled_clock(ControlledClock {
+            frame_delta_secs: 0.0,
+            fixed_delta_secs: Some(0.0),
+        })
         .expect_err("a zero runtime timestep must be rejected")
     else {
         panic!("zero timestep must produce a backend validation error");
     };
     assert_eq!(
         message,
-        "controlled runtime timestep must be finite and between 0.00001 and 0.1 seconds, found 0"
+        "controlled runtime frame delta must be finite and between 0.00001 and 0.1 seconds, found 0"
     );
 }

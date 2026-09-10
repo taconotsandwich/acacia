@@ -1699,7 +1699,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_tilemap_tile_to_world();
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_world_to_tile();
+        fn acacia_time_get_delta_time();
         fn acacia_time_get_elapsed();
+        fn acacia_time_get_fixed_delta_time();
+        fn acacia_time_get_fixed_tick_count();
+        fn acacia_time_get_frame_count();
         fn acacia_time_get_scale();
         fn acacia_time_set_scale();
         #[cfg(feature = "acacia-rendering3d")]
@@ -3589,7 +3593,11 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tilemap_tile_to_world as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_world_to_tile as *const () as usize);
+    black_box(acacia_time_get_delta_time as *const () as usize);
     black_box(acacia_time_get_elapsed as *const () as usize);
+    black_box(acacia_time_get_fixed_delta_time as *const () as usize);
+    black_box(acacia_time_get_fixed_tick_count as *const () as usize);
+    black_box(acacia_time_get_frame_count as *const () as usize);
     black_box(acacia_time_get_scale as *const () as usize);
     black_box(acacia_time_set_scale as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

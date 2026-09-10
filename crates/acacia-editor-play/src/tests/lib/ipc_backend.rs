@@ -49,7 +49,7 @@ impl Peer {
 fn connect(answer: Answer) -> (IpcPlayBackend, Peer) {
     let (host, peer) = UnixStream::pair().expect("a socket pair must be available");
     let answers = host.try_clone().expect("the host end must clone");
-    let backend = IpcPlayBackend::over_transport(answers, host, None, REQUEST_TIMEOUT);
+    let backend = IpcPlayBackend::over_transport(answers, host, REQUEST_TIMEOUT);
     let handle = std::thread::spawn(move || serve_peer(peer, answer));
     (backend, Peer { handle })
 }
@@ -459,7 +459,7 @@ fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
         .expect_err("a call to a dead child must fail rather than block");
     let message = error.to_string();
     assert!(
-        message.contains("the play child exited with status 3"),
+        message.contains("the process exited with status 3"),
         "the failure must carry the child's exit status, got {message}"
     );
     assert_eq!(
@@ -473,7 +473,10 @@ fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
     assert!(!backend.is_active());
 
     assert!(
-        backend.shutdown().is_some(),
+        backend
+            .shutdown()
+            .expect("child cleanup must succeed")
+            .is_some(),
         "the child must have been reaped"
     );
     std::fs::remove_dir_all(child.parent().expect("the script has a directory")).ok();
@@ -500,12 +503,15 @@ fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
         "the failure must report the decode error, got {message}"
     );
     assert!(
-        message.contains("the play child exited with status 7"),
+        message.contains("the process exited with status 7"),
         "the failure must also carry the child's exit status, got {message}"
     );
 
     assert!(
-        backend.shutdown().is_some(),
+        backend
+            .shutdown()
+            .expect("child cleanup must succeed")
+            .is_some(),
         "the child must have been reaped"
     );
     std::fs::remove_dir_all(child.parent().expect("the script has a directory")).ok();
@@ -553,6 +559,7 @@ fn a_child_that_never_answers_is_killed_by_the_deadline() {
 
     let status = backend
         .shutdown()
+        .expect("child cleanup must succeed")
         .expect("the hung child must already have been reaped");
     assert!(
         status.code().is_none(),
@@ -605,6 +612,7 @@ fn the_compiled_play_child_moves_threads_answers_over_the_wire_and_is_reaped() {
         );
         backend
             .shutdown()
+            .expect("child cleanup must succeed")
             .expect("dropping the backend must reap the child")
     })
     .join()
@@ -614,3 +622,6 @@ fn the_compiled_play_child_moves_threads_answers_over_the_wire_and_is_reaped() {
         "the child must leave its loop cleanly on a shutdown request, got {status}"
     );
 }
+
+#[path = "ipc_backend/containment.rs"]
+mod containment;
