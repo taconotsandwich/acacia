@@ -14,6 +14,19 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Whether this voice is currently audible or virtualized for possible future audibility.</summary>
     public bool IsPlaying => State is AudioPlaybackState.Playing or AudioPlaybackState.Virtualized;
 
+    /// <summary>Source position in seconds of PCM consumed by the output, excluding device latency.</summary>
+    public double Position
+    {
+        get
+        {
+            ThrowIfInvalid();
+            double position = NativeMethods.acacia_audio_voice_get_position(Id.NativeValue);
+            if (!double.IsFinite(position))
+                throw new InvalidOperationException(NativeErrors.Describe("Audio voice position is unavailable"));
+            return position;
+        }
+    }
+
     /// <summary>Current playback state.</summary>
     public AudioPlaybackState State
     {

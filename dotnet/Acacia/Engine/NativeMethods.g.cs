@@ -2820,6 +2820,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Get the source position in seconds of PCM consumed by output; NaN if the voice is unavailable.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_position")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial double acacia_audio_voice_get_position_native(uint voice_id);
+
+    internal static double acacia_audio_voice_get_position(uint voice_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_get_position_native(voice_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_get_position_native(voice_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_position", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Check if a voice has finished playback.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_is_finished")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -128,6 +128,7 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => voice.Pitch);
         Assert.Throws<InvalidOperationException>(() => voice.Pitch = 1.5f);
         Assert.Throws<InvalidOperationException>(() => voice.Pan);
+        Assert.Throws<InvalidOperationException>(() => voice.Position);
         Assert.Throws<InvalidOperationException>(() => voice.Pan = 0.25f);
     }
 

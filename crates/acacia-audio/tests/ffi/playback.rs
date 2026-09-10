@@ -29,6 +29,15 @@ fn play_returns_voice_id_and_command_uses_clip_data() {
     let mut voice_id: u32 = 0;
     let status = unsafe { acacia_audio_play(handle, std::ptr::null(), &mut voice_id) };
     assert_eq!(status, StatusCode::Ok);
+    assert_eq!(
+        acacia_audio::ffi::acacia_audio_voice_get_state(voice_id),
+        1,
+        "a queued managed voice stays controllable before rendering"
+    );
+    assert_eq!(
+        acacia_audio::ffi::acacia_audio_voice_get_position(voice_id),
+        0.0
+    );
     let command = rx.try_recv().unwrap();
     match command {
         AudioCommand::PlayVoice {

@@ -79,6 +79,21 @@ pub extern "C" fn acacia_audio_voice_get_pitch(voice_id: u32) -> f32 {
 }
 
 #[no_mangle]
+pub extern "C" fn acacia_audio_voice_get_position(voice_id: u32) -> f64 {
+    let position = with_world(|world| {
+        world
+            .resource::<AudioState>()
+            .voice_monitor(VoiceId(voice_id))
+            .map(|monitor| monitor.position_seconds())
+    })
+    .flatten();
+    position.unwrap_or_else(|| {
+        set_last_error("audio voice playback position is unavailable");
+        f64::NAN
+    })
+}
+
+#[no_mangle]
 pub extern "C" fn acacia_audio_voice_get_pan(voice_id: u32) -> f32 {
     read_voice_value(voice_id, AudioState::voice_pan, "audio voice not found")
 }

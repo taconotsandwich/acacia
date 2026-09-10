@@ -174,6 +174,7 @@ fn voice_get_volume_not_found_returns_nan() {
     let (mut world, _rx) = voice_world();
     set_world_ptr(&mut world as *mut World);
     assert!(acacia_audio_voice_get_volume(999).is_nan());
+    assert!(acacia_audio::ffi::acacia_audio_voice_get_position(999).is_nan());
     clear_world_ptr();
 }
 

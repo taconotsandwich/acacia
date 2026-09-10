@@ -162,6 +162,12 @@ params = [{ name = "voice_id", type = "u32" }]
 doc = "Get voice pitch multiplier."
 
 [[functions]]
+name = "acacia_audio_voice_get_position"
+returns = "f64"
+params = [{ name = "voice_id", type = "u32" }]
+doc = "Get the source position in seconds of PCM consumed by output; NaN if the voice is unavailable."
+
+[[functions]]
 name = "acacia_audio_voice_is_finished"
 returns = "u8"
 params = [{ name = "voice_id", type = "u32" }]

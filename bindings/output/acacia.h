@@ -1210,6 +1210,7 @@ acacia_status_code acacia_audio_voice_set_volume(uint32_t voice_id, float volume
 acacia_status_code acacia_audio_voice_set_pitch(uint32_t voice_id, float pitch);
 float acacia_audio_voice_get_volume(uint32_t voice_id);
 float acacia_audio_voice_get_pitch(uint32_t voice_id);
+double acacia_audio_voice_get_position(uint32_t voice_id);
 uint8_t acacia_audio_voice_is_finished(uint32_t voice_id);
 acacia_status_code acacia_audio_mixer_set_bus_volume(uint32_t bus_id, float volume, uint32_t fade_ms, uint8_t shape);
 float acacia_audio_mixer_get_bus_volume(uint32_t bus_id);
