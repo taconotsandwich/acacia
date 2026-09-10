@@ -101,13 +101,14 @@ fn mixed_script_hosts_observe_one_tick_per_fixed_iteration() {
     let mut app = app_with_script_clock();
     app.world
         .insert_resource(FixedTimestep::with_fixed_delta(0.125));
+    app.world.resource_mut::<FixedTimestep>().tick_count = 40;
     app.world.insert_resource(Observed::default());
     for (host, set) in [
         (0, NATIVE_SCRIPTS_FIXED_UPDATE_SET),
         (1, NATIVE_SCRIPTS_DECLARED_FIXED_SET),
     ] {
         app.add_exclusive_system_to_set(Phase::FixedUpdate, set, move |world| {
-            let tick = world.resource::<TimeResource>().fixed_frame_count;
+            let tick = world.resource::<TimeResource>().fixed_tick_count;
             world.resource_mut::<Observed>().0.push((host, tick));
         });
     }
@@ -119,19 +120,22 @@ fn mixed_script_hosts_observe_one_tick_per_fixed_iteration() {
     app.update();
     let time = app.world.resource::<TimeResource>();
     assert_eq!(time.frame_count, 1);
-    assert_eq!(time.fixed_frame_count, 3);
+    assert_eq!(time.fixed_tick_count, 43);
     assert_eq!(time.fixed_elapsed, 0.375);
     drop(time);
     let mut observed = app.world.resource::<Observed>().0.clone();
     observed.sort_unstable();
-    assert_eq!(observed, [(0, 1), (0, 2), (0, 3), (1, 1), (1, 2), (1, 3)]);
+    assert_eq!(
+        observed,
+        [(0, 41), (0, 42), (0, 43), (1, 41), (1, 42), (1, 43)]
+    );
 
     app.world.resource_mut::<FixedTimestep>().delta_secs = 0.03125;
     app.world
         .resource_mut::<Time>()
         .advance_before_schedule(Duration::from_micros(31250));
     app.update();
-    assert_eq!(app.world.resource::<TimeResource>().fixed_frame_count, 3);
+    assert_eq!(app.world.resource::<TimeResource>().fixed_tick_count, 43);
     assert_eq!(app.world.resource::<TimeResource>().frame_count, 2);
 }
 
@@ -144,6 +148,6 @@ fn fixed_elapsed_tracks_timestep_changes_and_minimal_hosts() {
     app.world.resource_mut::<TimeResource>().fixed_delta_time = 0.25;
     app.update();
     let time = app.world.resource::<TimeResource>();
-    assert_eq!(time.fixed_frame_count, 2);
+    assert_eq!(time.fixed_tick_count, 2);
     assert_eq!(time.fixed_elapsed, 0.375);
 }

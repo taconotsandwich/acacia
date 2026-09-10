@@ -1210,6 +1210,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_net_interest_view();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_peer_ready();
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_script_rpc_send();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_session_stats();
@@ -1705,7 +1706,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_time_get_elapsed();
         fn acacia_time_get_fixed_delta_time();
         fn acacia_time_get_fixed_elapsed();
-        fn acacia_time_get_fixed_frame_count();
         fn acacia_time_get_fixed_tick_count();
         fn acacia_time_get_frame_count();
         fn acacia_time_get_scale();
@@ -3104,6 +3104,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_net_interest_view as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_peer_ready as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_script_rpc_send as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_session_stats as *const () as usize);
@@ -3599,7 +3600,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_time_get_elapsed as *const () as usize);
     black_box(acacia_time_get_fixed_delta_time as *const () as usize);
     black_box(acacia_time_get_fixed_elapsed as *const () as usize);
-    black_box(acacia_time_get_fixed_frame_count as *const () as usize);
     black_box(acacia_time_get_fixed_tick_count as *const () as usize);
     black_box(acacia_time_get_frame_count as *const () as usize);
     black_box(acacia_time_get_scale as *const () as usize);

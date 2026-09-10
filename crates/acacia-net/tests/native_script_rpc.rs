@@ -163,7 +163,7 @@ impl Fixture {
         app.add_plugin(EcsIrReplicationPlugin);
         app.world
             .insert_resource(acacia_scripting_core::time::TimeResource {
-                fixed_frame_count: 300,
+                fixed_tick_count: 300,
                 fixed_elapsed: 5.0,
                 ..Default::default()
             });

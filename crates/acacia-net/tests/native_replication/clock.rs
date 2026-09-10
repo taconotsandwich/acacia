@@ -11,7 +11,7 @@ fn rust_scripts_read_the_authority_clock_through_registered_resources() {
     let bridge = bridge();
     fixture.world.insert_resource(bridge.clone());
     fixture.world.insert_resource(TimeResource {
-        fixed_frame_count: u64::MAX,
+        fixed_tick_count: u64::MAX,
         fixed_elapsed: 300.0,
         ..Default::default()
     });

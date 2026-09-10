@@ -49,7 +49,7 @@ impl EcsIrSnapshotTime {
         let elapsed = std::time::Duration::try_from_secs_f64(time.fixed_elapsed)
             .map_err(|_| EcsIrWireError::InvalidClock)?;
         Ok(Self {
-            tick: time.fixed_frame_count,
+            tick: time.fixed_tick_count,
             elapsed_nanos: u64::try_from(elapsed.as_nanos())
                 .map_err(|_| EcsIrWireError::InvalidClock)?,
         })

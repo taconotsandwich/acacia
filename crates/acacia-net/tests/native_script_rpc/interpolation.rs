@@ -92,7 +92,7 @@ fn advance(server: &mut Fixture, client: &mut Fixture, entity: Entity) {
         .app
         .world
         .resource_mut::<TimeResource>()
-        .fixed_frame_count = 500;
+        .fixed_tick_count = 500;
     write(
         server,
         entity,

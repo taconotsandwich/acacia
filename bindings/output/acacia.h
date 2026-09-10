@@ -2029,7 +2029,6 @@ uint64_t acacia_time_get_fixed_tick_count(void);
 double acacia_time_get_elapsed(void);
 float acacia_time_get_scale(void);
 acacia_status_code acacia_time_set_scale(float scale);
-uint64_t acacia_time_get_fixed_frame_count(void);
 double acacia_time_get_fixed_elapsed(void);
 acacia_status_code acacia_trail_renderer3d_set_time(acacia_entity entity, float time);
 acacia_status_code acacia_trail_renderer3d_set_min_vertex_distance(acacia_entity entity, float distance);

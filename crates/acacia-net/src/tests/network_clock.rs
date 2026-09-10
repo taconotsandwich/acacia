@@ -98,7 +98,7 @@ fn authority_clock_uses_fixed_simulation_time_and_rejects_invalid_steps() {
     bridge.transition(ReplicationBridgeRole::Server, 1).unwrap();
     world.insert_resource(bridge.clone());
     let mut time = TimeResource {
-        fixed_frame_count: 12,
+        fixed_tick_count: 12,
         fixed_elapsed: 0.25,
         fixed_delta_time: 0.02,
         ..Default::default()

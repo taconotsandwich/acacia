@@ -133,7 +133,7 @@ pub(crate) fn authority_sample(time: &TimeResource, nonce: NonZeroU64) -> Option
     let step = Duration::try_from_secs_f64(f64::from(time.fixed_delta_time)).ok()?;
     Some(EcsIrClockSample {
         nonce,
-        tick: time.fixed_frame_count,
+        tick: time.fixed_tick_count,
         elapsed_nanos: u64::try_from(elapsed.as_nanos()).ok()?,
         step_nanos: NonZeroU64::new(u64::try_from(step.as_nanos()).ok()?)?,
     })

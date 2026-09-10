@@ -223,7 +223,7 @@ fn source_process(directory: &Path) {
     bridge.connect_peer(PEER).unwrap();
     source.insert_resource(bridge.clone());
     source.insert_resource(acacia_scripting_core::time::TimeResource {
-        fixed_frame_count: 300,
+        fixed_tick_count: 300,
         fixed_elapsed: 5.0,
         ..Default::default()
     });

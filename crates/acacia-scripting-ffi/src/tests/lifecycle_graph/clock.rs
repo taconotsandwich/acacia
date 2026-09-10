@@ -1,6 +1,6 @@
 use super::*;
 use acacia_scripting_core::ffi::time::{
-    acacia_time_get_fixed_elapsed, acacia_time_get_fixed_frame_count,
+    acacia_time_get_fixed_elapsed, acacia_time_get_fixed_tick_count,
 };
 use acacia_scripting_core::schedule_sets::NATIVE_SCRIPTS_FIXED_UPDATE_SET;
 use acacia_scripting_core::time::{install_script_time, TimeResource};
@@ -29,7 +29,7 @@ pub(super) fn capture(script: u64, phase: ScriptDispatchPhase) {
         .push(Sample {
             script,
             phase,
-            tick: acacia_time_get_fixed_frame_count(),
+            tick: acacia_time_get_fixed_tick_count(),
             elapsed: acacia_time_get_fixed_elapsed(),
         });
 }
@@ -60,7 +60,7 @@ fn declared_managed_and_native_callbacks_share_fixed_ticks_after_graph_rebuild()
                 .push(Sample {
                     script: 4,
                     phase: ScriptDispatchPhase::FixedUpdate,
-                    tick: time.fixed_frame_count,
+                    tick: time.fixed_tick_count,
                     elapsed: time.fixed_elapsed,
                 });
         },
@@ -91,7 +91,7 @@ fn declared_managed_and_native_callbacks_share_fixed_ticks_after_graph_rebuild()
         assert_eq!(values, [(2, 0.25), (3, 0.375)], "script {script}");
     }
     assert_eq!(
-        acacia_time_get_fixed_frame_count(),
+        acacia_time_get_fixed_tick_count(),
         0,
         "callback clock must not escape its world"
     );

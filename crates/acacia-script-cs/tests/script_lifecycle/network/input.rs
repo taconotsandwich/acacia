@@ -203,7 +203,7 @@ fn verify_compiled_client_prediction(
     server
         .world
         .insert_resource(acacia_scripting_core::time::TimeResource {
-            fixed_frame_count: 400,
+            fixed_tick_count: 400,
             fixed_elapsed: 5.0,
             ..Default::default()
         });

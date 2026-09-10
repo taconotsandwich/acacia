@@ -7,12 +7,12 @@ fn runtime_samples_authority_after_readiness_and_drops_disconnected_clock() {
     let mut server = empty_metadata_app(ReplicationBridgeRole::Server);
     let mut client = empty_metadata_app(ReplicationBridgeRole::Client);
     server.world.insert_resource(TimeResource {
-        fixed_frame_count: 300,
+        fixed_tick_count: 300,
         fixed_elapsed: 5.0,
         ..Default::default()
     });
     client.world.insert_resource(TimeResource {
-        fixed_frame_count: 2,
+        fixed_tick_count: 2,
         fixed_elapsed: 0.03,
         ..Default::default()
     });

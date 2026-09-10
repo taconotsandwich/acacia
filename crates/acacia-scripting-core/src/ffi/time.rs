@@ -35,11 +35,6 @@ pub extern "C" fn acacia_time_get_frame_count() -> u64 {
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_time_get_fixed_frame_count() -> u64 {
-    read_time(|time| time.fixed_frame_count)
-}
-
-#[no_mangle]
 pub extern "C" fn acacia_time_get_fixed_elapsed() -> f64 {
     read_time(|time| time.fixed_elapsed)
 }
@@ -48,13 +43,12 @@ pub extern "C" fn acacia_time_get_fixed_elapsed() -> f64 {
 /// or no fixed iteration has begun.
 #[no_mangle]
 pub extern "C" fn acacia_time_get_fixed_tick_count() -> u64 {
-    with_world(|world| {
-        world
-            .get_resource::<acacia_ecs::FixedTimestep>()
-            .map(|fixed| fixed.tick_count)
-            .unwrap_or(0)
-    })
-    .unwrap_or(0)
+    if let Some(time) = crate::time::script_time_snapshot() {
+        return time.fixed_tick_count;
+    }
+    access::read_resource_optional::<acacia_ecs::FixedTimestep, _>(|fixed| fixed.tick_count)
+        .flatten()
+        .unwrap_or_else(|| read_time(|time| time.fixed_tick_count))
 }
 
 /// Get the current time scale.

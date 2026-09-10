@@ -16,7 +16,7 @@ pub struct TimeResource {
     pub delta_time: f32,
     pub fixed_delta_time: f32,
     pub frame_count: u64,
-    pub fixed_frame_count: u64,
+    pub fixed_tick_count: u64,
     pub fixed_elapsed: f64,
     pub scale: f32,
 }
@@ -28,7 +28,7 @@ impl Default for TimeResource {
             delta_time: 0.0,
             fixed_delta_time: acacia_ecs::DEFAULT_FIXED_DELTA_SECS,
             frame_count: 0,
-            fixed_frame_count: 0,
+            fixed_tick_count: 0,
             fixed_elapsed: 0.0,
             scale: 1.0,
         }
@@ -110,9 +110,11 @@ mod driver {
     }
 
     fn advance_fixed_time(world: &mut World) {
-        let delta = world
+        let fixed = world
             .get_resource::<FixedTimestep>()
-            .map(|fixed| fixed.fixed_delta_secs)
+            .map(|fixed| (fixed.fixed_delta_secs, fixed.tick_count));
+        let delta = fixed
+            .map(|(delta, _)| delta)
             .unwrap_or_else(|| world.resource::<TimeResource>().fixed_delta_time);
         assert!(
             delta.is_finite() && delta > 0.0,
@@ -120,10 +122,11 @@ mod driver {
         );
         let time = world.resource_mut::<TimeResource>();
         time.fixed_delta_time = delta;
-        time.fixed_frame_count = time
-            .fixed_frame_count
-            .checked_add(1)
-            .expect("fixed simulation tick exhausted");
+        time.fixed_tick_count = fixed.map(|(_, tick)| tick).unwrap_or_else(|| {
+            time.fixed_tick_count
+                .checked_add(1)
+                .expect("fixed simulation tick exhausted")
+        });
         time.fixed_elapsed += f64::from(delta);
     }
 

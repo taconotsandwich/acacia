@@ -57,7 +57,7 @@ mod tests {
         bridge.transition(ReplicationBridgeRole::Server, 1).unwrap();
         world.insert_resource(bridge.clone());
         world.insert_resource(TimeResource {
-            fixed_frame_count: u64::MAX,
+            fixed_tick_count: u64::MAX,
             fixed_elapsed: 12.5,
             ..Default::default()
         });
