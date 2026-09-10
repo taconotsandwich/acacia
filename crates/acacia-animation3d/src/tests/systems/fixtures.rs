@@ -139,7 +139,7 @@ fn keyframe<T: Serialize>(time: f32, value: T) -> Keyframe<T> {
 fn make_translation_clip(skeleton_id: AssetId, x_at_one_second: f32) -> AnimationClip3D {
     let mut clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
             vec![

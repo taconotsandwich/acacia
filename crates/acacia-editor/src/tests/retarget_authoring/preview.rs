@@ -45,7 +45,7 @@ fn fixture() -> (RetargetMapDocument, Skeleton, Skeleton, AnimationClip3D) {
         root_motion: None,
     };
     let mut clip = AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0);
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
             vec![

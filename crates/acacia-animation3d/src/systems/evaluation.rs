@@ -482,6 +482,7 @@ fn evaluate_single_entity_with_runtime(
         &eval_result.sampled_clips,
         options.asset_server,
         &mut scratch.combined_morph_weights,
+        &mut scratch.clip_sampling.streams,
     );
 
     if let Some(root_motion) = targets.root_motion {

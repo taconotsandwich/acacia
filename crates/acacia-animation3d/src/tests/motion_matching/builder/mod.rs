@@ -28,7 +28,7 @@ fn test_skeleton() -> Skeleton {
 fn moving_clip(skeleton_id: AssetId) -> AnimationClip3D {
     let mut clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],

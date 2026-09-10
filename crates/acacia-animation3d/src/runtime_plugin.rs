@@ -88,6 +88,7 @@ impl Plugin for AnimationRuntimePlugin {
         {
             let server = app.world.resource_mut::<AssetServer>();
             server.register_loader(AnimationClipLoader3D);
+            server.register_loader(crate::clip::streaming::ClipSegmentLoader);
             server.register_loader(AnimationGraphLoader);
             server.register_loader(SkeletonLoader);
             server.register_loader(SkinLoader);

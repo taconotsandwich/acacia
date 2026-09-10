@@ -73,7 +73,7 @@ fn scene(mode: AnimationUpdateMode) -> (App, Entity) {
     );
     let mut clip = AnimationClip3D::new(skeleton.id(), 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: translations.clone(),
         rotations: rotations.clone(),
@@ -83,22 +83,26 @@ fn scene(mode: AnimationUpdateMode) -> (App, Entity) {
         translations,
         rotations,
     });
-    clip.morph_tracks.push(crate::MorphTrack {
-        target_name: "shape".into(),
-        weights: AnimationCurve::new(
-            vec![
-                Keyframe {
-                    time: 0.0,
-                    value: 0.0,
-                },
-                Keyframe {
-                    time: 1.0,
-                    value: 1.0,
-                },
-            ],
-            InterpolationMode::Linear,
-        ),
-    });
+    clip.tracks
+        .resident_mut()
+        .unwrap()
+        .morphs
+        .push(crate::MorphTrack {
+            target_name: "shape".into(),
+            weights: AnimationCurve::new(
+                vec![
+                    Keyframe {
+                        time: 0.0,
+                        value: 0.0,
+                    },
+                    Keyframe {
+                        time: 1.0,
+                        value: 1.0,
+                    },
+                ],
+                InterpolationMode::Linear,
+            ),
+        });
     clip.tags.push(AnimationTag {
         name: "active".into(),
         start_time: 0.15,

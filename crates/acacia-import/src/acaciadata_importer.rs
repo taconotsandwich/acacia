@@ -22,7 +22,7 @@ pub(crate) use source::AcaciaDataSource;
 #[cfg(not(feature = "acacia-graph"))]
 use source::AcaciaDataSource;
 
-const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source-lighting-bounded-clip-compression";
+const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source-lighting-streamable-clips";
 
 pub struct AcaciaDataImporter {
     typed: TypedDataImporters,

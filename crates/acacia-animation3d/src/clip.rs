@@ -3,7 +3,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::curve::AnimationCurve;
-use crate::morph::MorphTrack;
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton};
 use crate::sync::SyncMarker;
@@ -14,9 +13,13 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::{Quat, Vec3};
 
 mod compression;
+pub mod streaming;
+mod tracks;
 pub use compression::{
     ClipCompressionError, ClipCompressionSettings, RootMotionErrorBounds, TransformErrorBounds,
 };
+pub use streaming::{ClipStreamError, ClipTrackStorage};
+pub use tracks::ClipTracks;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LoopMode {
@@ -216,11 +219,12 @@ fn repeat_transform_positive(transform: RootMotionTransform, count: u64) -> Root
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnimationClip3D {
+    magic: u32,
+    version: u16,
     pub skeleton_id: AssetId,
     pub duration: f32,
     pub sample_rate: f32,
-    pub tracks: Vec<BoneTrack>,
-    pub morph_tracks: Vec<MorphTrack>,
+    pub tracks: ClipTrackStorage,
     pub tags: Vec<AnimationTag>,
     pub sync_markers: Vec<SyncMarker>,
     pub root_motion: Option<RootMotionTrack>,
@@ -240,6 +244,8 @@ impl AssetLoader for AnimationClipLoader3D {
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationClip3D, AssetError> {
         let clip: AnimationClip3D = crate::asset_codec::decode(bytes)
+            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        clip.validate_tracks()
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
         if clip.skeleton_id != acacia_core::AssetId::NIL {
             ctx.add_dependency(clip.skeleton_id);
@@ -283,11 +289,12 @@ impl AnimationClip3D {
     /// `LoopMode::Once`.
     pub fn new(skeleton_id: AssetId, duration: f32, sample_rate: f32) -> Self {
         Self {
+            magic: 0x414e_434c,
+            version: 1,
             skeleton_id,
             duration,
             sample_rate,
-            tracks: Vec::new(),
-            morph_tracks: Vec::new(),
+            tracks: ClipTrackStorage::default(),
             tags: Vec::new(),
             sync_markers: Vec::new(),
             root_motion: None,
@@ -334,32 +341,29 @@ impl AnimationClip3D {
     /// and written to `output.transforms[bone_index]`. Bones without a
     /// corresponding track are left unchanged, allowing callers to pre-fill the
     /// buffer with a rest pose or a previous layer's output.
-    pub fn sample(&self, time: f32, skeleton: &Skeleton, output: &mut PoseBuffer) {
+    pub fn sample(
+        &self,
+        time: f32,
+        skeleton: &Skeleton,
+        output: &mut PoseBuffer,
+    ) -> Result<(), ClipStreamError> {
         let t = self.wrap_time(time);
+        self.tracks.resident()?.sample(t, skeleton, output);
+        Ok(())
+    }
 
-        for track in &self.tracks {
-            let idx = track.bone_index as usize;
-            if idx >= output.transforms.len() {
-                continue;
-            }
-
-            let transform = &mut output.transforms[idx];
-            let rest = skeleton.rest_pose.get(idx).copied().unwrap_or(*transform);
-            transform.translation = if track.translations.is_empty() {
-                rest.translation
-            } else {
-                track.translations.sample(t)
-            };
-            transform.rotation = if track.rotations.is_empty() {
-                rest.rotation
-            } else {
-                track.rotations.sample(t)
-            };
-            transform.scale = if track.scales.is_empty() {
-                rest.scale
-            } else {
-                track.scales.sample(t)
-            };
+    pub(crate) fn validate_tracks(&self) -> Result<(), ClipStreamError> {
+        if self.magic != 0x414e_434c || self.version != 1 {
+            return Err(ClipStreamError::Invalid(
+                "unsupported animation clip header".into(),
+            ));
+        }
+        if !self.duration.is_finite() || self.duration < 0.0 {
+            return Err(ClipStreamError::Invalid("invalid clip duration".into()));
+        }
+        match &self.tracks {
+            ClipTrackStorage::Resident(tracks) => tracks.validate(),
+            ClipTrackStorage::Segmented(index) => index.validate(self.duration),
         }
     }
 }

@@ -36,6 +36,10 @@ pub fn decode_model_import_settings(
         animation_compression: crate::compression_settings::decode(
             values.get("animation_compression"),
         )?,
+        #[cfg(feature = "animation")]
+        animation_streaming: crate::compression_settings::decode_streaming(
+            values.get("animation_streaming"),
+        )?,
         scale: read_float(values, "scale")?,
         flip_uv_v: read_boolean(values, "flip_uv_v")?,
         material_pipeline: decode_material_pipeline(read_string(values, "material_pipeline")?)?,
@@ -210,6 +214,13 @@ fn validate_model_settings(
         return Err(invalid_setting(
             "$.lightmap_uv_padding",
             "padding must be less than half the lightmap UV resolution",
+        ));
+    }
+    #[cfg(feature = "animation")]
+    if !settings.import_animations && settings.animation_streaming.enabled {
+        return Err(invalid_setting(
+            "$.animation_streaming",
+            "disabled animation cannot stream clips",
         ));
     }
     #[cfg(feature = "animation")]

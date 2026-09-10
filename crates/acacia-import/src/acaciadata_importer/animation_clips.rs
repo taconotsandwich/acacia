@@ -184,6 +184,8 @@ struct AnimationClip3DDocument {
     root_motion: Option<AnimationClip3DRootMotionDocument>,
     #[serde(default)]
     compression: acacia_animation3d::ClipCompressionSettings,
+    #[serde(default)]
+    streaming: acacia_animation3d::clip::streaming::ClipStreamingSettings,
 }
 
 #[cfg(feature = "acacia-animation3d")]
@@ -431,18 +433,25 @@ fn import_animation_clip_3d(
     clip.loop_mode = file.loop_mode;
     for (index, track) in file.tracks.into_iter().enumerate() {
         let prefix = format!("tracks[{index}]");
-        clip.tracks.push(BoneTrack {
-            bone_index: track.bone_index,
-            translations: animation_curve_vec3_from_document(
-                track.translations,
-                &format!("{prefix}.translations"),
-            )?,
-            rotations: animation_curve_quat_from_document(
-                track.rotations,
-                &format!("{prefix}.rotations"),
-            )?,
-            scales: animation_curve_vec3_from_document(track.scales, &format!("{prefix}.scales"))?,
-        });
+        clip.tracks
+            .resident_mut()
+            .expect("new authored clip is resident")
+            .bones
+            .push(BoneTrack {
+                bone_index: track.bone_index,
+                translations: animation_curve_vec3_from_document(
+                    track.translations,
+                    &format!("{prefix}.translations"),
+                )?,
+                rotations: animation_curve_quat_from_document(
+                    track.rotations,
+                    &format!("{prefix}.rotations"),
+                )?,
+                scales: animation_curve_vec3_from_document(
+                    track.scales,
+                    &format!("{prefix}.scales"),
+                )?,
+            });
     }
     for (index, track) in file.morph_tracks.into_iter().enumerate() {
         let prefix = format!("morph_tracks[{index}]");
@@ -452,13 +461,17 @@ fn import_animation_clip_3d(
                 "must not be empty",
             ));
         }
-        clip.morph_tracks.push(MorphTrack {
-            target_name: track.target_name,
-            weights: animation_curve_f32_from_document(
-                track.weights,
-                &format!("{prefix}.weights"),
-            )?,
-        });
+        clip.tracks
+            .resident_mut()
+            .expect("new authored clip is resident")
+            .morphs
+            .push(MorphTrack {
+                target_name: track.target_name,
+                weights: animation_curve_f32_from_document(
+                    track.weights,
+                    &format!("{prefix}.weights"),
+                )?,
+            });
     }
     if let Some(root_motion) = file.root_motion {
         clip.root_motion = Some(RootMotionTrack {
@@ -475,6 +488,17 @@ fn import_animation_clip_3d(
     let clip = clip
         .compressed(&file.compression)
         .map_err(|error| field_error("compression", error.to_string()))?;
+    file.streaming
+        .validate()
+        .map_err(|error| field_error("streaming", error.to_string()))?;
+    let (clip, segments) = if file.streaming.enabled {
+        let baked = clip
+            .segmented(ctx.asset_id(), "", file.streaming.segment_seconds)
+            .map_err(|error| field_error("streaming", error.to_string()))?;
+        (baked.clip, baked.segments)
+    } else {
+        (clip, Vec::new())
+    };
     let bytes = acacia_animation3d::asset_codec::encode(&clip).map_err(|err| {
         AssetRegistryError::Import(format!("failed to encode AnimationClip3D: {err}"))
     })?;
@@ -483,10 +507,24 @@ fn import_animation_clip_3d(
         .iter()
         .map(acacia_asset::ImportAssetDependency::asset_id)
         .collect();
-    write_single_output(
+    let mut result = write_single_output(
         ctx,
         <acacia_animation3d::AnimationClip3D as acacia_core::Asset>::TYPE_NAME,
         &bytes,
         dependencies,
-    )
+    )?;
+    for segment in segments {
+        let output_path = ctx.output_path(segment.id);
+        std::fs::write(&output_path, &segment.bytes)?;
+        result.outputs.push(acacia_asset::ImportOutput {
+            asset_id: segment.id,
+            subasset: Some(segment.fragment),
+            type_name:
+                <acacia_animation3d::clip::streaming::ClipSegment as acacia_core::Asset>::TYPE_NAME
+                    .into(),
+            output_path,
+            dependencies: Vec::new(),
+        });
+    }
+    Ok(result)
 }

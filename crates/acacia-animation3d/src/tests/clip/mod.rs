@@ -94,7 +94,7 @@ fn test_sample_writes_animated_bones_only() {
 
     // Create a clip with a single track for bone 0.
     let mut clip = make_clip(1.0, LoopMode::Once);
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(5.0, 0.0, 0.0))],
@@ -110,7 +110,7 @@ fn test_sample_writes_animated_bones_only() {
         ),
     });
 
-    clip.sample(0.5, &skel, &mut output);
+    clip.sample(0.5, &skel, &mut output).unwrap();
 
     // Bone 0 should be animated (translation interpolated to (2.5, 0, 0)).
     assert!((output.transforms[0].translation.x - 2.5).abs() < 1e-5);
@@ -142,7 +142,7 @@ fn sample_partial_trs_track_preserves_rest_pose_components() {
     };
 
     let mut clip = make_clip(1.0, LoopMode::Once);
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
             vec![
@@ -155,7 +155,7 @@ fn sample_partial_trs_track_preserves_rest_pose_components() {
         scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
     });
 
-    clip.sample(0.5, &skel, &mut output);
+    clip.sample(0.5, &skel, &mut output).unwrap();
 
     assert_eq!(output.transforms[0].translation, Vec3::new(3.0, 2.0, 3.0));
     assert_eq!(output.transforms[0].rotation, rest_rotation);
@@ -165,7 +165,7 @@ fn sample_partial_trs_track_preserves_rest_pose_components() {
 #[test]
 fn test_animation_clip_loader_round_trip() {
     let mut clip = make_clip(1.0, LoopMode::Once);
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(2.0, 0.0, 0.0))],
@@ -189,8 +189,8 @@ fn test_animation_clip_loader_round_trip() {
     assert_eq!(loaded.skeleton_id, clip.skeleton_id);
     assert_eq!(loaded.duration, clip.duration);
     assert_eq!(loaded.sample_rate, clip.sample_rate);
-    assert_eq!(loaded.tracks.len(), 1);
-    assert_eq!(loaded.tracks[0].bone_index, 0);
+    assert_eq!(loaded.tracks.resident().unwrap().bones.len(), 1);
+    assert_eq!(loaded.tracks.resident().unwrap().bones[0].bone_index, 0);
 }
 
 // -----------------------------------------------------------------------

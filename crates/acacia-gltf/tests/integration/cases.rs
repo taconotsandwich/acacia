@@ -58,10 +58,14 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path).unwrap(),
     )
     .unwrap();
-    assert_eq!(clip.tracks.len(), 1);
-    assert_eq!(clip.tracks[0].bone_index, 0);
-    assert!(clip.tracks[0].rotations.is_empty());
-    assert!(clip.tracks[0].scales.is_empty());
+    assert_eq!(clip.tracks.resident().unwrap().bones.len(), 1);
+    assert_eq!(clip.tracks.resident().unwrap().bones[0].bone_index, 0);
+    assert!(
+        clip.tracks.resident().unwrap().bones[0]
+            .rotations
+            .is_empty()
+    );
+    assert!(clip.tracks.resident().unwrap().bones[0].scales.is_empty());
 
     let file = node_file(by_subasset(&imported.result, "node.acacia"));
     assert!(
@@ -518,10 +522,10 @@ mod mesh_feature {
                 .unwrap(),
         )
         .unwrap();
-        assert!(clip.tracks.is_empty());
-        assert_eq!(clip.morph_tracks.len(), 1);
+        assert!(clip.tracks.resident().unwrap().bones.is_empty());
+        assert_eq!(clip.tracks.resident().unwrap().morphs.len(), 1);
         assert_eq!(
-            parse_scoped_morph_target_name(&clip.morph_tracks[0].target_name),
+            parse_scoped_morph_target_name(&clip.tracks.resident().unwrap().morphs[0].target_name),
             Some((0, "Smile"))
         );
         assert!(
@@ -548,7 +552,7 @@ mod mesh_feature {
                 .unwrap(),
         )
         .unwrap();
-        assert_eq!(clip.morph_tracks.len(), 2);
+        assert_eq!(clip.tracks.resident().unwrap().morphs.len(), 2);
         let mut scopes: Vec<u16> = clip
             .morph_tracks
             .iter()

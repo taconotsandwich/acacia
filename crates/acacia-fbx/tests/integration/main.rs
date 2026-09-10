@@ -392,8 +392,8 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
     let clip: AnimationClip3D =
         acacia_animation3d::asset_codec::decode(&fs::read(&clip_output.output_path).unwrap())
             .unwrap();
-    assert_eq!(clip.tracks.len(), 1);
-    assert_eq!(clip.tracks[0].bone_index, 0);
+    assert_eq!(clip.tracks.resident().unwrap().bones.len(), 1);
+    assert_eq!(clip.tracks.resident().unwrap().bones[0].bone_index, 0);
 
     let file = node_file(by_subasset(&result, "node.acacia"));
     assert!(

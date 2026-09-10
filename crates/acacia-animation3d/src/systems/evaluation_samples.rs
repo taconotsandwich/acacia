@@ -129,6 +129,7 @@ fn apply_sampled_clip_morph_tracks(
     sampled_clips: &[SampledClipRange],
     asset_server: Option<&AssetServer>,
     combined: &mut HashMap<String, f32>,
+    streams: &mut crate::clip_source::ClipStreamCache,
 ) {
     combined.clear();
     let Some(morph_weights) = morph_weights else {
@@ -144,11 +145,11 @@ fn apply_sampled_clip_morph_tracks(
         let Some(clip) = resolve_animation_clip_asset(server, range.clip_id) else {
             continue;
         };
-        if clip.morph_tracks.is_empty() {
+        let Ok(tracks) = clip.resolve_tracks(Some(server), range.cursor, streams) else {
             continue;
-        }
+        };
         let time = clip.wrap_time(range.cursor);
-        for track in &clip.morph_tracks {
+        for track in &tracks.tracks().morphs {
             let weight = track.weights.sample(time) * range.weight;
             if weight.is_finite() {
                 *combined.entry(track.target_name.clone()).or_default() += weight;

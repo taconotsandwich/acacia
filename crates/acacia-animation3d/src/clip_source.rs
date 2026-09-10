@@ -12,7 +12,9 @@ use crate::root_motion::RootMotionDelta;
 use crate::skeleton::Skeleton;
 
 mod context;
+mod streaming;
 pub use context::{ClipSampleDiagnostic, ClipSamplingContext};
+pub use streaming::ClipStreamCache;
 
 /// A clip reference and its explicit source-to-target conversion, if required.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -50,11 +52,11 @@ impl ClipSource {
         std::iter::once(self.clip_id).chain(self.retarget_map)
     }
 
-    pub fn resolve(
+    pub fn resolve<'a>(
         self,
-        server: &AssetServer,
+        server: &'a AssetServer,
         target_id: AssetId,
-    ) -> Result<LoadedClipSource, ClipSampleError> {
+    ) -> Result<LoadedClipSource<'a>, ClipSampleError> {
         self.validate()?;
         let clip = resolve_asset::<AnimationClip3D>(server, self.clip_id)?;
         let retarget = if let Some(id) = self.retarget_map {
@@ -65,23 +67,39 @@ impl ClipSource {
         } else {
             None
         };
-        LoadedClipSource::from_assets(clip, target_id, retarget)
+        // Asset loaders validate payloads once; runtime resolution only checks
+        // the source/target binding, not every curve and segment each sample.
+        validate_clip_identity(
+            &clip,
+            target_id,
+            retarget.as_ref().map(|(map, _)| map.as_ref()),
+        )?;
+        Ok(LoadedClipSource {
+            clip,
+            retarget,
+            server: Some(server),
+        })
     }
 }
 
 /// Loaded assets used by both graph sampling and motion-database generation.
-pub struct LoadedClipSource {
+pub struct LoadedClipSource<'a> {
     pub clip: Arc<AnimationClip3D>,
+    server: Option<&'a AssetServer>,
     retarget: Option<(Arc<RetargetMap>, Arc<Skeleton>)>,
 }
 
 #[derive(Default)]
 pub struct ClipSamplingScratch {
+    /// Keep segment revisions fixed within an evaluation. Standalone samplers
+    /// call begin_frame/finish_frame here; ClipSamplingContext owns that lifecycle
+    /// automatically for graph evaluation.
+    pub streams: ClipStreamCache,
     source_pose: Vec<crate::skeleton::BoneTransform>,
     retarget: RetargetScratch,
 }
 
-impl LoadedClipSource {
+impl LoadedClipSource<'_> {
     /// Bind already loaded assets, including editor drafts, through the same
     /// skeleton-identity checks as an asset-server-resolved clip source.
     pub fn from_assets(
@@ -89,12 +107,17 @@ impl LoadedClipSource {
         target_id: AssetId,
         retarget: Option<(Arc<RetargetMap>, Arc<Skeleton>)>,
     ) -> Result<Self, ClipSampleError> {
+        clip.validate_tracks()?;
         validate_clip_identity(
             &clip,
             target_id,
             retarget.as_ref().map(|(map, _)| map.as_ref()),
         )?;
-        Ok(Self { clip, retarget })
+        Ok(Self {
+            clip,
+            retarget,
+            server: None,
+        })
     }
 
     pub fn sample(
@@ -104,19 +127,23 @@ impl LoadedClipSource {
         output: &mut PoseBuffer,
         scratch: &mut ClipSamplingScratch,
     ) -> Result<(), ClipSampleError> {
+        let tracks = self
+            .clip
+            .resolve_tracks(self.server, time, &mut scratch.streams)?;
+        let time = self.clip.wrap_time(time);
         if let Some((map, source)) = &self.retarget {
             let binding = map.bind(source, target)?;
             scratch.source_pose.clone_from(&source.rest_pose);
             let mut source_pose = PoseBuffer {
                 transforms: std::mem::take(&mut scratch.source_pose),
             };
-            self.clip.sample(time, source, &mut source_pose);
+            tracks.tracks().sample(time, source, &mut source_pose);
             let result = binding.apply(&source_pose, output, &mut scratch.retarget);
             scratch.source_pose = source_pose.transforms;
             result?;
         } else {
             output.transforms.clone_from(&target.rest_pose);
-            self.clip.sample(time, target, output);
+            tracks.tracks().sample(time, target, output);
         }
         Ok(())
     }
@@ -209,4 +236,6 @@ pub enum ClipSampleError {
     TargetMismatch { target: AssetId, map: AssetId },
     #[error(transparent)]
     Retarget(#[from] RetargetError),
+    #[error(transparent)]
+    Stream(#[from] crate::clip::ClipStreamError),
 }

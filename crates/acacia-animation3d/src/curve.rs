@@ -150,6 +150,25 @@ impl<T: Serialize> AnimationCurve<T> {
 }
 
 impl<T: CurveValue> AnimationCurve<T> {
+    /// Preserve interpolation neighbors and exact quantized codes at a segment
+    /// boundary. This is import-time slicing, not a second sampling path.
+    #[cfg(any(feature = "authoring", test))]
+    pub(crate) fn window(&self, start: f32, end: f32) -> Result<Self, String> {
+        self.keys.validate()?;
+        if !start.is_finite() || !end.is_finite() || start < 0.0 || end < start {
+            return Err("invalid curve window".into());
+        }
+        if self.len() <= 1 {
+            return Ok(self.clone());
+        }
+        let first = self.find_segment(start).0.saturating_sub(1);
+        let last = (self.find_segment(end).0 + 3).min(self.len());
+        Ok(Self {
+            keys: self.keys.window(first..last),
+            interpolation: self.interpolation,
+        })
+    }
+
     /// Decode one key without materializing the curve. An out-of-range request
     /// returns None for both storage forms.
     pub fn key(&self, index: usize) -> Option<Keyframe<T>> {

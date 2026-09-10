@@ -42,6 +42,21 @@ impl<T: Serialize> CurveKeys<T> {
 }
 
 impl<T: CurveValue> CurveKeys<T> {
+    #[cfg(any(feature = "authoring", test))]
+    pub(super) fn window(&self, range: std::ops::Range<usize>) -> Self {
+        match self {
+            Self::Lossless(keys) => Self::Lossless(keys[range].to_vec()),
+            Self::Quantized(keys) => {
+                let stride = keys.stride();
+                Self::Quantized(QuantizedKeys {
+                    times: keys.times[range.clone()].to_vec(),
+                    bounds: keys.bounds.clone(),
+                    values: keys.values[range.start * stride..range.end * stride].to_vec(),
+                })
+            }
+        }
+    }
+
     pub(super) fn value(&self, index: usize) -> T {
         match self {
             Self::Lossless(keys) => keys[index].value,

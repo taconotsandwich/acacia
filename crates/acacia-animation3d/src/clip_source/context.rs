@@ -22,7 +22,8 @@ impl Default for ClipSamplingContext {
 }
 
 impl ClipSamplingContext {
-    pub fn new(target_skeleton: AssetId, scratch: ClipSamplingScratch) -> Self {
+    pub fn new(target_skeleton: AssetId, mut scratch: ClipSamplingScratch) -> Self {
+        scratch.streams.begin_frame();
         Self {
             target_skeleton,
             scratch: RefCell::new(scratch),
@@ -51,6 +52,7 @@ impl ClipSamplingContext {
         match result {
             Ok(delta) => Some(delta),
             Err(error) => {
+                output.transforms.clone_from(&skeleton.rest_pose);
                 self.diagnostics.borrow_mut().push(ClipSampleDiagnostic {
                     clip: source,
                     error,
@@ -65,6 +67,8 @@ impl ClipSamplingContext {
     }
 
     pub fn into_scratch(self) -> ClipSamplingScratch {
-        self.scratch.into_inner()
+        let mut scratch = self.scratch.into_inner();
+        scratch.streams.finish_frame();
+        scratch
     }
 }

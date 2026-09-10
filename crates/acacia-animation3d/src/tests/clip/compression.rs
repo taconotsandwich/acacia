@@ -24,13 +24,13 @@ fn source_clip() -> AnimationClip3D {
             .collect(),
         InterpolationMode::Linear,
     );
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: translations.clone(),
         rotations: rotations.clone(),
         scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
     });
-    clip.morph_tracks.push(MorphTrack {
+    clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
         target_name: "smile".into(),
         weights: AnimationCurve::new(
             (0..128)
@@ -51,17 +51,37 @@ fn ordinary_clip_loader_and_retarget_sampling_context_consume_compressed_keys() 
     let source = source_clip();
     let settings = ClipCompressionSettings::default();
     let packed = source.compressed(&settings).unwrap();
-    assert!(packed.tracks[0].translations.is_compressed());
-    assert!(packed.tracks[0].rotations.is_compressed());
-    assert!(packed.morph_tracks[0].weights.is_compressed());
-    assert!(packed.tracks[0].scales.is_empty());
-    assert!(!source.tracks[0].translations.is_compressed());
+    assert!(
+        packed.tracks.resident().unwrap().bones[0]
+            .translations
+            .is_compressed()
+    );
+    assert!(
+        packed.tracks.resident().unwrap().bones[0]
+            .rotations
+            .is_compressed()
+    );
+    assert!(
+        packed.tracks.resident().unwrap().morphs[0]
+            .weights
+            .is_compressed()
+    );
+    assert!(packed.tracks.resident().unwrap().bones[0].scales.is_empty());
+    assert!(
+        !source.tracks.resident().unwrap().bones[0]
+            .translations
+            .is_compressed()
+    );
     let raw_bytes = crate::asset_codec::encode(&source).unwrap();
     let bytes = crate::asset_codec::encode(&packed).unwrap();
     assert!(bytes.len() < raw_bytes.len());
     let mut context = LoadContext::new(AssetId::new());
     let loaded = AnimationClipLoader3D.load(&bytes, &mut context).unwrap();
-    assert!(loaded.tracks[0].translations.is_compressed());
+    assert!(
+        loaded.tracks.resident().unwrap().bones[0]
+            .translations
+            .is_compressed()
+    );
     let mut skeleton = make_skeleton(1);
     skeleton.rest_pose[0].scale = Vec3::splat(2.0);
     let resolved =
@@ -74,7 +94,7 @@ fn ordinary_clip_loader_and_retarget_sampling_context_consume_compressed_keys() 
         let mut actual = PoseBuffer {
             transforms: skeleton.rest_pose.clone(),
         };
-        source.sample(time, &skeleton, &mut expected);
+        source.sample(time, &skeleton, &mut expected).unwrap();
         resolved
             .sample(&skeleton, time, &mut actual, &mut scratch)
             .unwrap();
@@ -91,8 +111,12 @@ fn ordinary_clip_loader_and_retarget_sampling_context_consume_compressed_keys() 
                 <= 0.001
         );
         assert_eq!(actual.transforms[0].scale, Vec3::splat(2.0));
-        let expected_morph = source.morph_tracks[0].weights.sample(time);
-        let actual_morph = resolved.clip.morph_tracks[0].weights.sample(time);
+        let expected_morph = source.tracks.resident().unwrap().morphs[0]
+            .weights
+            .sample(time);
+        let actual_morph = resolved.clip.tracks.resident().unwrap().morphs[0]
+            .weights
+            .sample(time);
         assert!(expected_morph.error(actual_morph) <= 0.0001);
         let expected_motion = source.root_motion_delta(0.0, time);
         let actual_motion = resolved.root_motion_delta(0.0, time).unwrap();
@@ -117,9 +141,21 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
     let decoded: ClipCompressionSettings = acacia_binary::value::from_value(authored).unwrap();
     assert_eq!(decoded, settings);
     let packed = source.compressed(&settings).unwrap();
-    assert!(!packed.tracks[0].translations.is_compressed());
-    assert!(packed.tracks[0].rotations.is_compressed());
-    assert!(!packed.morph_tracks[0].weights.is_compressed());
+    assert!(
+        !packed.tracks.resident().unwrap().bones[0]
+            .translations
+            .is_compressed()
+    );
+    assert!(
+        packed.tracks.resident().unwrap().bones[0]
+            .rotations
+            .is_compressed()
+    );
+    assert!(
+        !packed.tracks.resident().unwrap().morphs[0]
+            .weights
+            .is_compressed()
+    );
     settings.bone_tracks.insert(40, Default::default());
     assert!(
         source
@@ -147,7 +183,7 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
             .contains("default_morph")
     );
     let mut malformed = source.clone();
-    malformed.tracks[0].translations =
+    malformed.tracks.resident_mut().unwrap().bones[0].translations =
         AnimationCurve::new(vec![kf(0.0, Vec3::NAN)], InterpolationMode::Linear);
     assert!(
         malformed
@@ -159,5 +195,9 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
     let lossless = source
         .compressed(&ClipCompressionSettings::lossless())
         .unwrap();
-    assert!(!lossless.tracks[0].translations.is_compressed());
+    assert!(
+        !lossless.tracks.resident().unwrap().bones[0]
+            .translations
+            .is_compressed()
+    );
 }

@@ -39,7 +39,7 @@ fn fixture() -> Fixture {
     let clip_id = AssetId::new();
     let mut clip = AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
-    clip.tracks.push(BoneTrack {
+    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: AnimationCurve::new(
             vec![
@@ -189,7 +189,11 @@ fn clips_blend_spaces_and_montages_retarget_before_blending() {
         .get()
         .unwrap();
     assert_eq!(
-        source.tracks[0].translations.key(1).unwrap().value,
+        source.tracks.resident().unwrap().bones[0]
+            .translations
+            .key(1)
+            .unwrap()
+            .value,
         Vec3::X * 4.0
     );
 }

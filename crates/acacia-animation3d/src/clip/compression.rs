@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{AnimationClip3D, BoneTrack, RootMotionTrack};
+use super::{AnimationClip3D, BoneTrack, ClipTrackStorage, ClipTracks, RootMotionTrack};
 use crate::curve::{AnimationCurve, CurveCompressionError, CurveValue};
 use crate::morph::MorphTrack;
 
@@ -142,6 +142,8 @@ impl ClipCompressionSettings {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ClipCompressionError {
+    #[error(transparent)]
+    Stream(#[from] super::ClipStreamError),
     #[error("invalid clip compression setting {0}: error limit must be finite and nonnegative")]
     InvalidLimit(String),
     #[error("clip compression setting refers to absent track {0}")]
@@ -182,24 +184,22 @@ impl AnimationClip3D {
         settings: &ClipCompressionSettings,
     ) -> Result<Self, ClipCompressionError> {
         settings.validate()?;
+        self.validate_tracks()?;
+        let source = self.tracks.resident()?;
         for bone in settings.bone_tracks.keys() {
-            if !self.tracks.iter().any(|track| track.bone_index == *bone) {
+            if !source.bones.iter().any(|track| track.bone_index == *bone) {
                 return Err(ClipCompressionError::UnknownTrack(format!("bone {bone}")));
             }
         }
         for name in settings.morph_tracks.keys() {
-            if !self
-                .morph_tracks
-                .iter()
-                .any(|track| &track.target_name == name)
-            {
+            if !source.morphs.iter().any(|track| &track.target_name == name) {
                 return Err(ClipCompressionError::UnknownTrack(format!(
                     "morph {name:?}"
                 )));
             }
         }
-        let tracks = self
-            .tracks
+        let tracks = source
+            .bones
             .iter()
             .map(|track| {
                 let bone = track.bone_index;
@@ -224,8 +224,8 @@ impl AnimationClip3D {
                 })
             })
             .collect::<Result<Vec<_>, ClipCompressionError>>()?;
-        let morph_tracks = self
-            .morph_tracks
+        let morph_tracks = source
+            .morphs
             .iter()
             .map(|track| {
                 Ok(MorphTrack {
@@ -245,7 +245,7 @@ impl AnimationClip3D {
         let root_motion = self
             .root_motion
             .as_ref()
-            .map(|root| {
+            .map(|root| -> Result<_, ClipCompressionError> {
                 Ok(RootMotionTrack {
                     translations: curve(
                         &root.translations,
@@ -261,11 +261,15 @@ impl AnimationClip3D {
             })
             .transpose()?;
         Ok(Self {
+            magic: self.magic,
+            version: self.version,
             skeleton_id: self.skeleton_id,
             duration: self.duration,
             sample_rate: self.sample_rate,
-            tracks,
-            morph_tracks,
+            tracks: ClipTrackStorage::Resident(ClipTracks {
+                bones: tracks,
+                morphs: morph_tracks,
+            }),
             root_motion,
             tags: self.tags.clone(),
             sync_markers: self.sync_markers.clone(),

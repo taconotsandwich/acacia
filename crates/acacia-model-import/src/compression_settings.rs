@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use acacia_animation3d::clip::streaming::ClipStreamingSettings;
 use acacia_animation3d::{ClipCompressionSettings, TransformErrorBounds};
 use acacia_asset::{
     AssetRegistryError, ImporterSettingField, ImporterSettingType as Kind,
@@ -72,6 +73,51 @@ pub(crate) fn decode(value: Option<&Value>) -> Result<ClipCompressionSettings, A
     settings
         .validate()
         .map_err(|error| AssetRegistryError::Import(format!("$.animation_compression: {error}")))?;
+    Ok(settings)
+}
+
+pub(crate) fn streaming_schema() -> ImporterSettingField {
+    let defaults = ClipStreamingSettings::default();
+    let value = encode(defaults);
+    ImporterSettingField::new(
+        optional(
+            Kind::Object {
+                fields: BTreeMap::from([
+                    (
+                        "enabled".into(),
+                        optional(Kind::Boolean, Value::Boolean(defaults.enabled)),
+                    ),
+                    (
+                        "segment_seconds".into(),
+                        optional(
+                            Kind::Float {
+                                minimum: Some(f64::from(f32::MIN_POSITIVE)),
+                                maximum: Some(f64::from(f32::MAX)),
+                            },
+                            Value::Float(f64::from(defaults.segment_seconds)),
+                        ),
+                    ),
+                ]),
+            },
+            value.clone(),
+        ),
+        value,
+    )
+    .expect("streaming defaults form a valid schema")
+}
+
+pub(crate) fn decode_streaming(
+    value: Option<&Value>,
+) -> Result<ClipStreamingSettings, AssetRegistryError> {
+    let settings: ClipStreamingSettings = match value {
+        Some(value) => acacia_binary::value::from_value(value.clone()).map_err(|error| {
+            AssetRegistryError::Import(format!("$.animation_streaming: {error}"))
+        })?,
+        None => Default::default(),
+    };
+    settings
+        .validate()
+        .map_err(|error| AssetRegistryError::Import(format!("$.animation_streaming: {error}")))?;
     Ok(settings)
 }
 

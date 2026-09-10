@@ -176,7 +176,7 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
 fn sampled_zero_morph_weight_is_retained_as_an_override() {
     let clip_id = AssetId::new();
     let mut clip = make_translation_clip(AssetId::NIL, 0.0);
-    clip.morph_tracks.push(MorphTrack {
+    clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
         target_name: "borelo".to_string(),
         weights: AnimationCurve::new(
             vec![keyframe(0.0, 0.0_f32), keyframe(1.0, 0.0_f32)],
@@ -306,24 +306,29 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     let montage_id = AssetId::new();
     let source = make_translation_clip(AssetId::NIL, 0.0);
     let mut montage_clip = make_root_motion_clip(AssetId::NIL, 4.0);
-    montage_clip.tracks.push(BoneTrack {
-        bone_index: 0,
-        translations: AnimationCurve::new(
-            vec![
-                keyframe(0.0, Vec3::ZERO),
-                keyframe(1.0, Vec3::new(4.0, 0.0, 0.0)),
-            ],
-            InterpolationMode::Linear,
-        ),
-        rotations: AnimationCurve::new(
-            vec![keyframe(0.0, Quat::IDENTITY), keyframe(1.0, Quat::IDENTITY)],
-            InterpolationMode::Linear,
-        ),
-        scales: AnimationCurve::new(
-            vec![keyframe(0.0, Vec3::ONE), keyframe(1.0, Vec3::ONE)],
-            InterpolationMode::Linear,
-        ),
-    });
+    montage_clip
+        .tracks
+        .resident_mut()
+        .unwrap()
+        .bones
+        .push(BoneTrack {
+            bone_index: 0,
+            translations: AnimationCurve::new(
+                vec![
+                    keyframe(0.0, Vec3::ZERO),
+                    keyframe(1.0, Vec3::new(4.0, 0.0, 0.0)),
+                ],
+                InterpolationMode::Linear,
+            ),
+            rotations: AnimationCurve::new(
+                vec![keyframe(0.0, Quat::IDENTITY), keyframe(1.0, Quat::IDENTITY)],
+                InterpolationMode::Linear,
+            ),
+            scales: AnimationCurve::new(
+                vec![keyframe(0.0, Vec3::ONE), keyframe(1.0, Vec3::ONE)],
+                InterpolationMode::Linear,
+            ),
+        });
     montage_clip.tags.push(AnimationTag {
         name: "attack".to_string(),
         start_time: 0.25,

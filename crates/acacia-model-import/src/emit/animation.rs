@@ -9,12 +9,14 @@ use acacia_core::AssetId;
 
 pub(super) fn build_clip(animation: &ModelAnimation, skeleton_id: AssetId) -> AnimationClip3D {
     let mut clip = AnimationClip3D::new(skeleton_id, animation.duration, animation.sample_rate);
-    clip.tracks = animation.bone_tracks.iter().map(build_bone_track).collect();
-    clip.morph_tracks = animation
-        .morph_tracks
-        .iter()
-        .map(build_morph_track)
-        .collect();
+    clip.tracks = acacia_animation3d::ClipTrackStorage::Resident(acacia_animation3d::ClipTracks {
+        bones: animation.bone_tracks.iter().map(build_bone_track).collect(),
+        morphs: animation
+            .morph_tracks
+            .iter()
+            .map(build_morph_track)
+            .collect(),
+    });
     clip.loop_mode = if animation.looping {
         LoopMode::Loop
     } else {
@@ -59,14 +61,13 @@ pub(super) fn compress_clip(
     settings: &ClipCompressionSettings,
 ) -> Result<AnimationClip3D, ClipCompressionError> {
     let mut selected = settings.clone();
+    let tracks = clip.tracks.resident()?;
     selected
         .bone_tracks
-        .retain(|bone, _| clip.tracks.iter().any(|track| track.bone_index == *bone));
-    selected.morph_tracks.retain(|name, _| {
-        clip.morph_tracks
-            .iter()
-            .any(|track| track.target_name == *name)
-    });
+        .retain(|bone, _| tracks.bones.iter().any(|track| track.bone_index == *bone));
+    selected
+        .morph_tracks
+        .retain(|name, _| tracks.morphs.iter().any(|track| track.target_name == *name));
     clip.compressed(&selected)
 }
 

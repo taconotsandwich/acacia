@@ -75,6 +75,11 @@ pub fn emit_model(
     #[cfg(feature = "animation")]
     animation::validate_compression_targets(&doc.animations, &settings.animation_compression)
         .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", ctx.source_path())))?;
+    #[cfg(feature = "animation")]
+    settings
+        .animation_streaming
+        .validate()
+        .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", ctx.source_path())))?;
     let mut packed_doc = doc.clone();
     let packed_textures = crate::packing::pack_pbr_textures(&mut packed_doc)?;
     let doc = &packed_doc;
@@ -255,6 +260,35 @@ pub fn emit_model(
                     animation.name
                 ))
             })?;
+            let clip = if settings.animation_streaming.enabled {
+                let baked = clip
+                    .segmented(
+                        ctx.asset_id(),
+                        &format!("animation/{index}"),
+                        settings.animation_streaming.segment_seconds,
+                    )
+                    .map_err(|error| {
+                        AssetRegistryError::Import(format!(
+                            "animation {index} '{}': {error}",
+                            animation.name
+                        ))
+                    })?;
+                for segment in baked.segments {
+                    // Segment references are lazy. Outputs are independently packed;
+                    // hard dependencies here would make the loader fetch every segment.
+                    outputs.push(write_output(
+                        ctx,
+                        segment.id,
+                        Some(segment.fragment),
+                        <acacia_animation3d::clip::streaming::ClipSegment as Asset>::TYPE_NAME,
+                        &segment.bytes,
+                        Vec::new(),
+                    )?);
+                }
+                baked.clip
+            } else {
+                clip
+            };
             let bytes = acacia_animation3d::asset_codec::encode(&clip)
                 .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
             let clip_id = ctx.subasset_id(&fragment)?;
