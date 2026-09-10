@@ -396,6 +396,7 @@ scripting-rs = [
     "acacia-core",
     "dep:acacia-script-rs",
     "acacia-script-rs/plugin",
+    "acacia-script-rs/assets",
     "dep:acacia-scripting-core",
     "acacia-scripting-core/assets",
     "acacia-node/scripting",
