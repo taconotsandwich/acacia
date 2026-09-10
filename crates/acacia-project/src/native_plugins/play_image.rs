@@ -313,7 +313,22 @@ fn render(
     let workspace_manifest: toml::Table =
         toml::from_str(&workspace_manifest).map_err(|error| error.to_string())?;
     if let Some(profiles) = workspace_manifest.get("profile") {
-        manifest.insert("profile".into(), profiles.clone());
+        let mut profiles = profiles.clone();
+        if mode == ScriptImageMode::Inspection {
+            for (_, profile) in profiles
+                .as_table_mut()
+                .into_iter()
+                .flat_map(|table| table.iter_mut())
+            {
+                if let Some(packages) = profile
+                    .get_mut("package")
+                    .and_then(toml::Value::as_table_mut)
+                {
+                    packages.retain(|name, _| name == "*");
+                }
+            }
+        }
+        manifest.insert("profile".into(), profiles);
     }
     let mut dependencies = toml::Table::new();
     dependencies.insert(

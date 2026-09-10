@@ -140,6 +140,25 @@ fn only_editor_play_links_the_backend_and_exports_host_symbols() {
 }
 
 #[test]
+fn inspection_inherits_general_profiles_without_runtime_package_overrides() {
+    let workspace: toml::Table = toml::from_str(include_str!("../../../../../Cargo.toml")).unwrap();
+    for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
+        let (manifest, _) = render(&[], false, mode).unwrap();
+        let manifest: toml::Table = toml::from_str(&manifest).unwrap();
+        let mut expected = workspace["profile"].clone();
+        if mode == ScriptImageMode::Inspection {
+            let dev = expected["dev"].as_table_mut().unwrap();
+            let wildcard = dev["package"]["*"].clone();
+            dev.insert(
+                "package".into(),
+                toml::Value::Table(toml::Table::from_iter([("*".into(), wildcard)])),
+            );
+        }
+        assert_eq!(manifest["profile"], expected);
+    }
+}
+
+#[test]
 fn failed_reexport_of_the_same_executable_preserves_both_current_documents() {
     let (temp, build) = fixture();
     let state = temp.path().join("export-state");
