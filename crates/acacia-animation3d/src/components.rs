@@ -428,16 +428,7 @@ pub struct SocketAttachment {
 // RagdollMapping
 // ---------------------------------------------------------------------------
 
-/// Maps skeleton bones to physics joint entities for ragdoll simulation.
-///
-/// Each entry in `bone_to_joint` maps a bone index to the rigid body entity
-/// that represents it in the physics world.
-#[derive(Debug, Clone, Component)]
-pub struct RagdollMapping {
-    pub bone_to_joint: Vec<(u16, Entity)>,
-    pub stiffness: f32,
-    pub damping: f32,
-}
+pub use crate::ragdoll::RagdollMapping;
 
 // ---------------------------------------------------------------------------
 // Tests

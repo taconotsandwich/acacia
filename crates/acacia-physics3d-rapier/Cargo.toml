@@ -17,6 +17,8 @@ rapier3d.workspace = true
 hashbrown.workspace = true
 
 [dev-dependencies]
+acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime", "physics"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 # The rigidbody FFI cases that need a live body live in
 # `tests/integration/ffi_rigidbody.rs` because this crate already depends on

@@ -62,6 +62,8 @@ include!("systems/frame_demand.rs");
 include!("systems/simulation.rs");
 include!("systems/controller_outputs.rs");
 include!("systems/presentation.rs");
+#[cfg(feature = "physics")]
+include!("systems/physics_coupling.rs");
 #[cfg(feature = "runtime-render")]
 include!("systems/render_sync.rs");
 include!("systems/root_motion.rs");

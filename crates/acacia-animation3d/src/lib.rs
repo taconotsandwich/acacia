@@ -31,6 +31,8 @@ pub mod plugin;
 #[cfg(feature = "runtime")]
 pub mod pose;
 #[cfg(feature = "runtime")]
+pub mod ragdoll;
+#[cfg(feature = "runtime")]
 pub mod retarget;
 #[cfg(feature = "runtime")]
 pub mod root_motion;

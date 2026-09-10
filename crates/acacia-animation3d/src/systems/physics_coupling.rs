@@ -1,0 +1,231 @@
+use crate::ragdoll::{RagdollBodyTarget, RagdollMapping, blend_physics_pose_into};
+use acacia_ecs::Active;
+use acacia_physics3d::{BodyType3D, Rigidbody3D};
+use glam::Quat;
+use std::collections::BTreeMap;
+
+#[derive(Default)]
+struct PhysicsPoseScratch {
+    animated: Vec<BoneTransform>,
+    targets: Vec<RagdollBodyTarget>,
+    model: Vec<Mat4>,
+    blended: Vec<BoneTransform>,
+    ready: bool,
+}
+
+#[derive(Default)]
+pub struct AnimationPhysicsCache {
+    entries: HashMap<Entity, PhysicsPoseScratch>,
+    body_types: HashMap<Entity, BodyType3D>,
+    body_targets: BTreeMap<Entity, Option<(Vec3, Quat)>>,
+    drive_reports: HashSet<(Entity, String)>,
+    blend_reports: HashSet<(Entity, String)>,
+}
+
+impl acacia_core::Resource for AnimationPhysicsCache {}
+
+/// Runs after PhysicsSync3D has created/updated bodies, before PhysicsStep3D.
+/// Using next-kinematic targets preserves solver velocity/contact semantics.
+pub fn animation_drive_physics(
+    controllers: Query<
+        (
+            Entity,
+            &SkeletonRef,
+            &PoseOutput,
+            &RagdollMapping,
+            &GlobalTransform3D,
+            &Animator3D,
+        ),
+        Active,
+    >,
+    bodies: Query<(Entity, &Rigidbody3D), Active>,
+    mut physics: Option<ResMut<PhysicsWorld3D>>,
+    mut cache: ResMut<AnimationPhysicsCache>,
+) {
+    let Some(physics) = physics.as_deref_mut() else {
+        cache.entries.clear();
+        cache.body_types.clear();
+        cache.body_targets.clear();
+        cache.drive_reports.clear();
+        cache.blend_reports.clear();
+        return;
+    };
+    cache.body_types.clear();
+    cache
+        .body_types
+        .extend(bodies.iter().map(|(entity, body)| (entity, body.body_type)));
+    cache.body_targets.clear();
+    let mut seen = HashSet::new();
+    let mut reports = HashSet::new();
+    for (entity, skeleton_ref, pose, mapping, global, animator) in controllers.iter() {
+        if !animator.enabled {
+            continue;
+        }
+        if animator.update_mode != AnimationUpdateMode::Fixed {
+            reports.insert((
+                entity,
+                "ragdoll coupling requires Fixed animation update mode".into(),
+            ));
+            continue;
+        }
+        let Some(skeleton) = skeleton_ref.skeleton.get() else {
+            continue;
+        };
+        if let Some(binding) = mapping
+            .bones
+            .iter()
+            .find(|binding| !cache.body_types.contains_key(&binding.body))
+        {
+            reports.insert((
+                entity,
+                format!(
+                    "ragdoll bone {} references {:?} without an active Rigidbody3D",
+                    binding.bone_index, binding.body
+                ),
+            ));
+            continue;
+        }
+        seen.insert(entity);
+        let AnimationPhysicsCache {
+            entries,
+            body_targets,
+            ..
+        } = &mut *cache;
+        let scratch = entries.entry(entity).or_default();
+        scratch.ready = false;
+        if let Err(error) = mapping.body_targets_into(
+            &skeleton,
+            &pose.local_transforms,
+            global_transform_to_mat4(*global),
+            &mut scratch.model,
+            &mut scratch.targets,
+        ) {
+            reports.insert((entity, error.to_string()));
+            continue;
+        }
+        scratch.animated.clone_from(&pose.local_transforms);
+        scratch.ready = true;
+        // Publish after validation, never partially drive an invalid mapping.
+        for target in &scratch.targets {
+            let body = target.binding.body;
+            let pose = (
+                target.world_from_body.translation,
+                target.world_from_body.rotation,
+            );
+            match body_targets.entry(body) {
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    entry.insert(Some(pose));
+                }
+                std::collections::btree_map::Entry::Occupied(mut entry) => {
+                    entry.insert(None);
+                    reports.insert((
+                        body,
+                        "rigid body belongs to multiple ragdoll controllers".into(),
+                    ));
+                }
+            }
+        }
+    }
+    cache.entries.retain(|entity, _| seen.contains(entity));
+    for (&body, target) in &cache.body_targets {
+        if cache.body_types.get(&body) == Some(&BodyType3D::Kinematic)
+            && let Some((position, rotation)) = target
+        {
+            physics.move_position(body, *position);
+            physics.move_rotation(body, *rotation);
+        }
+    }
+    for (entity, message) in &reports {
+        if !cache.drive_reports.contains(&(*entity, message.clone())) {
+            tracing::error!(?entity, "animation physics: {message}");
+        }
+    }
+    cache.drive_reports = reports;
+}
+
+/// Physics owns mapped dynamic bones after this point. Graph procedural nodes
+/// run once before physics; skinning, sockets and interpolation see this result.
+pub fn animation_blend_physics(
+    mut controllers: Query<
+        (
+            Entity,
+            &SkeletonRef,
+            &mut PoseOutput,
+            &mut SkinningData,
+            &GlobalTransform3D,
+            &mut Animator3D,
+        ),
+        Active,
+    >,
+    physics: Option<Res<PhysicsWorld3D>>,
+    mut cache: ResMut<AnimationPhysicsCache>,
+    mut evaluation: ResMut<AnimationEvaluationCache>,
+) {
+    let Some(physics) = physics.as_deref() else {
+        return;
+    };
+    let mut reports = HashSet::new();
+    for (entity, skeleton_ref, pose, skinning, global, animator) in controllers.iter_mut() {
+        let Some(skeleton) = skeleton_ref.skeleton.get() else {
+            continue;
+        };
+        let AnimationPhysicsCache {
+            entries,
+            body_types,
+            body_targets,
+            blend_reports,
+            ..
+        } = &mut *cache;
+        let Some(scratch) = entries.get_mut(&entity).filter(|scratch| scratch.ready) else {
+            continue;
+        };
+        let result = blend_physics_pose_into(
+            &skeleton,
+            &scratch.animated,
+            global_transform_to_mat4(*global),
+            &scratch.targets,
+            |body| {
+                (body_types.get(&body) == Some(&BodyType3D::Dynamic)
+                    && body_targets.get(&body).is_some_and(Option::is_some))
+                .then(|| physics.body_pose(body))
+                .flatten()
+            },
+            &mut scratch.blended,
+            &mut scratch.model,
+        );
+        if let Err(error) = result {
+            let message = error.to_string();
+            if !blend_reports.contains(&(entity, message.clone())) {
+                tracing::error!(?entity, "animation physics: {message}");
+            }
+            reports.insert((entity, message));
+            continue;
+        }
+        if pose.local_transforms != scratch.blended {
+            pose.local_transforms.clone_from(&scratch.blended);
+            compute_skinning_matrices_into(
+                &skeleton,
+                &pose.local_transforms,
+                &mut scratch.model,
+                &mut skinning.matrices,
+            );
+        }
+        if let Some(scratch) = evaluation.entries.get_mut(&entity) {
+            // Animation already advanced the history once this fixed tick.
+            // Replace only its current endpoint, not its previous endpoint.
+            scratch
+                .pose_history
+                .current
+                .clone_from(&pose.local_transforms);
+        }
+        let runtime = &mut animator.graph_instance.runtime;
+        if let (Some(previous), Some(bones)) =
+            (&mut runtime.previous_output_pose, &runtime.pose_bones)
+        {
+            for (transform, &bone) in previous.transforms.iter_mut().zip(bones) {
+                *transform = pose.local_transforms[bone as usize];
+            }
+        }
+    }
+    cache.blend_reports = reports;
+}

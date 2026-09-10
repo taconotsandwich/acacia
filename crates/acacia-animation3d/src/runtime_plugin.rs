@@ -121,6 +121,8 @@ impl Plugin for AnimationRuntimePlugin {
 
         install_simulation::<false>(app, Phase::LateUpdate);
         install_simulation::<true>(app, Phase::FixedUpdate);
+        #[cfg(feature = "physics")]
+        install_physics_coupling(app);
         app.schedule.upsert_system(
             Phase::LateUpdate,
             animation_key(4),
@@ -149,6 +151,37 @@ fn add_default_resource<R: acacia_core::Resource + Default>(app: &mut App) {
 
 fn animation_key(value: u64) -> ScheduleNodeKey {
     ScheduleNodeKey::new(0x4143_414e_494d_3344, value)
+}
+
+#[cfg(feature = "physics")]
+fn install_physics_coupling(app: &mut App) {
+    add_default_resource::<crate::systems::AnimationPhysicsCache>(app);
+    app.schedule.upsert_system(
+        Phase::FixedUpdate,
+        animation_key(5),
+        "AnimationPhysicsDrive",
+        ExecutionPlacement::AnyWorker,
+        crate::systems::animation_drive_physics,
+    );
+    app.schedule.upsert_system(
+        Phase::FixedUpdate,
+        animation_key(6),
+        "AnimationPhysicsBlend",
+        ExecutionPlacement::AnyWorker,
+        crate::systems::animation_blend_physics,
+    );
+    for (before, after) in [
+        ("AnimationTransformPropagate", "AnimationPhysicsDrive"),
+        ("PhysicsSync3D", "AnimationPhysicsDrive"),
+        ("AnimationPhysicsDrive", "PhysicsStep3D"),
+        ("PhysicsWriteback3D", "AnimationPhysicsBlend"),
+        ("AnimationPhysicsDrive", "AnimationPhysicsBlend"),
+        ("AnimationPhysicsBlend", "ScriptCollisionEvents3D"),
+        ("AnimationPhysicsBlend", "PhysicsPublishEvents3D"),
+    ] {
+        app.schedule
+            .configure_set_order(Phase::FixedUpdate, before, after);
+    }
 }
 
 fn install_simulation<const FIXED: bool>(app: &mut App, phase: Phase) {
