@@ -1,7 +1,7 @@
 #![cfg(feature = "build")]
 
-use acacia_test::TestHost;
-use acacia_test_runner::{TestRuntime, TestTarget};
+use acacia_test::{TestHost, TestLanguage, TestPresentation};
+use acacia_test_runner::{TestRunRequest, TestRuntime, TestTarget};
 
 #[path = "support/import_worker.rs"]
 mod import_worker;
@@ -39,5 +39,127 @@ fn managed_cases_execute_in_the_browser_player_with_packed_assets() {
         TestHost::Player,
         TestRuntime::Default,
         TestTarget::Web,
+    );
+}
+
+#[test]
+#[ignore = "publishes a rendering3d browser Player and verifies live GPU frame evidence"]
+fn managed_camera_frames_are_captured_in_the_browser_player() {
+    let temporary = project_support::QualificationDirectory::new(
+        "ACACIA_MANAGED_WEB_TEST_PROJECT",
+        "ManagedTestProject",
+    );
+    let project = &temporary.project;
+    managed_project::create_project(project);
+    let manifest_path = project.join("acacia.toml");
+    let manifest = std::fs::read_to_string(&manifest_path).unwrap();
+    std::fs::write(
+        &manifest_path,
+        manifest.replace(
+            "enabled = [\"acacia-script-cs\", \"acacia-input\"]",
+            "enabled = [\"acacia-script-cs\", \"acacia-input\", \"acacia-rendering3d\", \"acacia-window\", \"acacia-platform-web\"]",
+        ),
+    )
+    .unwrap();
+    // Replace shared inputs in place so another flavor can reset the same project.
+    for (relative, source) in [
+        (
+            "assets/scripts/tests/ManagedCases.cs",
+            include_str!("managed_web_project/ManagedCaptureCase.cs"),
+        ),
+        (
+            "assets/worlds/counter.acacia",
+            include_str!("managed_web_project/camera.acacia"),
+        ),
+        (
+            "settings/player/player.acaciadata",
+            include_str!("managed_web_project/player.acaciadata"),
+        ),
+    ] {
+        let path = project.join(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, source).unwrap();
+    }
+    eprintln!("Managed browser GPU qualification: {}", project.display());
+    let runner = project_support::runner();
+    let cases = runner
+        .discover(project, Default::default())
+        .expect("discover the authored camera case");
+    assert_eq!(cases.len(), 1, "{cases:#?}");
+    let case = &cases[0];
+    assert_eq!(case.name, "CapturesLiveCameraChanges");
+    assert_eq!(case.language, TestLanguage::Csharp);
+    assert_eq!(case.options.host, TestHost::Player);
+    assert_eq!(case.options.presentation, TestPresentation::Offscreen);
+    assert!(!project.join("fixture-ran.txt").exists());
+    assert!(!project.join("gameplay-ran.txt").exists());
+    import_worker::stage_fresh_import_worker(project);
+
+    let mut request = TestRunRequest::new(project);
+    request.ids.push(case.id.clone());
+    request.host = Some(TestHost::Player);
+    request.target = TestTarget::Web;
+    let report = runner
+        .run(&request, |_| {})
+        .expect("capture browser frames");
+    assert_eq!(report.results.len(), 1, "{report:#?}");
+    let result = &report.results[0];
+    assert!(result.passed(), "{result:#?}");
+    let observed_frame = |name: &str| {
+        result
+            .observations
+            .iter()
+            .find(|entry| entry.name == name)
+            .and_then(|entry| entry.value.as_u64())
+            .unwrap_or_else(|| panic!("missing {name}: {result:#?}"))
+    };
+    assert!(observed_frame("red_frame") > 0);
+    assert!(observed_frame("green_frame") > observed_frame("red_frame"));
+    assert!(observed_frame("gameplay_updates") > 0);
+    assert!(result
+        .observations
+        .iter()
+        .any(|entry| { entry.name == "capture_teardown_completed" && entry.value == true }));
+
+    let mut captures = Vec::new();
+    for (name, channel) in [("red.actual.png", 0), ("green.actual.png", 1)] {
+        let path = result
+            .artifacts
+            .iter()
+            .find(|path| {
+                std::path::Path::new(path)
+                    .file_name()
+                    .is_some_and(|file| file == name)
+            })
+            .unwrap_or_else(|| panic!("missing retained {name}: {result:#?}"));
+        let bytes = std::fs::read(path).unwrap();
+        let pixels = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+            .expect("retained capture must be a real PNG")
+            .into_rgba8();
+        // The unaligned width also exercises the browser readback's padded rows.
+        assert_eq!(pixels.dimensions(), (321, 241), "{name}");
+        // The production HDR tonemapper determines exact display-space bytes.
+        // Every pixel must still prove the authored opaque red or green clear.
+        let mismatches = pixels
+            .pixels()
+            .filter(|pixel| {
+                pixel[3] != 255
+                    || pixel[channel] < 96
+                    || (0..3).any(|other| {
+                        other != channel && u16::from(pixel[channel]) < u16::from(pixel[other]) + 64
+                    })
+            })
+            .count();
+        assert_eq!(
+            mismatches,
+            0,
+            "{name}: expected dominant channel {channel}; first pixel {:?}",
+            pixels.get_pixel(0, 0)
+        );
+        captures.push(bytes);
+    }
+    assert_ne!(
+        captures[0], captures[1],
+        "camera mutation reused a stale capture"
     );
 }

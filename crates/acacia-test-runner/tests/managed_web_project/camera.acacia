@@ -1,0 +1,24 @@
+[node_file]
+id = "a82c6e31-79e0-4d1e-b116-3b1ad7c51a39"
+name = "Browser Capture"
+format_version = 1
+
+[[node]]
+id = "ba9bdd65-e91e-43c8-9d0c-7d6fa03b8389"
+name = "Camera"
+dimension = "3d"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, -6.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.Camera3D]
+ClearMode = "SolidColor"
+ClearColorR = 0.0
+ClearColorG = 0.0
+ClearColorB = 1.0
+ClearColorA = 1.0
+
+[node.scripts.GameplayCounter]

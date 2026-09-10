@@ -21,6 +21,7 @@ acacia-validation = { path = "../acacia-validation" }
 
 [dev-dependencies]
 acacia-scripting-build = { path = "../acacia-scripting-build" }
+image.workspace = true
 
 [[test]]
 name = "managed_project"

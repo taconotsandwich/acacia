@@ -2458,6 +2458,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-test",
  "acacia-validation",
+ "image",
  "serde",
  "serde_json",
  "tempfile",
