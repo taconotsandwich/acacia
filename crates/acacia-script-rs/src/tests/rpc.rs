@@ -113,11 +113,28 @@ fn rpc_dispatch_uses_the_live_instance_and_releases_its_borrow_before_flush() {
 #[test]
 fn rpc_failure_discards_deferred_commands_and_next_call_can_run() {
     let (mut world, registry, entity) = fixture();
+    #[cfg(feature = "std")]
+    let faults = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    #[cfg(feature = "std")]
+    let _observer = {
+        let faults = std::sync::Arc::clone(&faults);
+        crate::diagnostics::install_fault_observer(
+            &mut world,
+            std::sync::Arc::new(move |fault| {
+                assert_eq!(fault.script_name, NAME);
+                assert_eq!(fault.callback, "RPC");
+                assert_eq!(fault.entity, entity);
+                faults.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }),
+        )
+    };
     for arguments in [&[2][..], &[3][..], &[][..]] {
         assert!(!invoke(&mut world, &registry, entity, arguments));
         assert!(world.is_alive(entity));
         assert!(!acacia_scripting_core::script_commands::is_deferred());
     }
+    #[cfg(feature = "std")]
+    assert_eq!(faults.load(std::sync::atomic::Ordering::SeqCst), 3);
     assert!(invoke(&mut world, &registry, entity, &[0]));
     assert_eq!(
         script::<RpcActor>(&world, entity, cid_of(&registry, NAME)).calls,

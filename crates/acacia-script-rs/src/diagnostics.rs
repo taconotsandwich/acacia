@@ -57,12 +57,7 @@ pub fn install_fault_observer(
     }
 }
 
-pub(crate) fn notify(
-    world: WorldAccess<'_>,
-    script_name: &str,
-    callback: &str,
-    entity: Entity,
-) {
+pub(crate) fn notify(world: WorldAccess<'_>, script_name: &str, callback: &str, entity: Entity) {
     let observer = {
         let Some(observers) = world.world().get_resource::<FaultObservers>() else {
             return;

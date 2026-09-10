@@ -220,4 +220,10 @@ fn log_script_fault(world: WorldAccess<'_>, script_name: &str, operation: &str, 
 }
 
 #[cfg(not(feature = "std"))]
-fn log_script_fault(_world: WorldAccess<'_>, _script_name: &str, _operation: &str, _entity: Entity) {}
+fn log_script_fault(
+    _world: WorldAccess<'_>,
+    _script_name: &str,
+    _operation: &str,
+    _entity: Entity,
+) {
+}
