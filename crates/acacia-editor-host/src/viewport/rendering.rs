@@ -35,8 +35,9 @@ impl ViewportRenderer {
         self.render_capture_with_surface(RenderSurface::Runtime)
     }
 
-    /// Capture pixels from a new frame of the requested surface. A pending older
-    /// readback is drained first; neither failure nor timeout returns cached pixels.
+    /// Capture a new frame after its observed 2D runtime asset dependencies resolve.
+    /// Asset loading, rendering, and readback share one timeout. Neither failure nor
+    /// timeout returns cached pixels.
     pub fn capture_frame(
         &mut self,
         surface: ViewportSurfaceKind,
@@ -66,13 +67,23 @@ impl ViewportRenderer {
             ViewportSurfaceKind::EditorWorld => RenderSurface::Editor,
             ViewportSurfaceKind::RuntimeGameView => RenderSurface::Runtime,
         };
-        remaining()?;
-        match self.update_surface(surface) {
-            SurfaceUpdate::Rendered => {}
-            SurfaceUpdate::Unavailable => return Err("viewport frame could not render".into()),
-            SurfaceUpdate::FrozenAfterDeviceLoss => {
-                return Err("viewport GPU device was lost during capture".into());
+        loop {
+            remaining()?;
+            let ready_before_render = self.capture_assets_ready()?;
+            match self.update_surface(surface) {
+                SurfaceUpdate::Rendered => {}
+                SurfaceUpdate::Unavailable => return Err("viewport frame could not render".into()),
+                SurfaceUpdate::FrozenAfterDeviceLoss => {
+                    return Err("viewport GPU device was lost during capture".into());
+                }
             }
+            let ready_after_render = self.capture_assets_ready()?;
+            if ready_before_render && ready_after_render {
+                break;
+            }
+            // A load can finish after frame preparation. Render again with the
+            // resolved handles before submitting this capture's only readback.
+            std::thread::yield_now();
         }
         remaining()?;
         // No older readback remains, so this submission belongs to the frame
@@ -81,6 +92,25 @@ impl ViewportRenderer {
         self.wait_for_pending_readback(remaining()?).ok_or_else(|| {
             "current viewport readback failed or exceeded the capture timeout".into()
         })
+    }
+
+    fn capture_assets_ready(&self) -> Result<bool, String> {
+        let assets = self.viewport_asset_status();
+        if assets.failed != 0 || assets.missing != 0 {
+            return Err(format!(
+                "viewport capture has unresolved 2D runtime asset dependencies: \
+                 sprites={}, animation_clips={}, tilesets={}, tile_data={}, \
+                 loading={}, failed={}, missing={}",
+                assets.sprites,
+                assets.anim_clips,
+                assets.tilesets,
+                assets.tile_data,
+                assets.loading,
+                assets.failed,
+                assets.missing,
+            ));
+        }
+        Ok(assets.loading == 0)
     }
 
     pub fn presentation_frame(

@@ -90,3 +90,50 @@ fn failed_or_unavailable_renderers_cannot_report_cached_pixels_as_a_capture() {
         assert_eq!(renderer.completed_readbacks, 0);
     }
 }
+
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[test]
+fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
+    let mut renderer = ViewportRenderer::new(32, 32);
+    assert!(renderer.gpu_ready(), "capture requires a GPU adapter");
+    let mut node = node_2d(Uuid::new_v4(), [0.0, 0.0]);
+    let sprite_id = AssetId::new();
+    let mut fields = acacia_binary::Table::new();
+    fields.insert(
+        "Sprite".into(),
+        acacia_binary::Value::String(sprite_id.to_string()),
+    );
+    node.components
+        .insert("SpriteRenderer".into(), acacia_binary::Value::Table(fields));
+    let world = test_world(vec![node]);
+    renderer.reload_world(&world).unwrap();
+    let stats = renderer.debug_stats();
+    assert_eq!(stats.asset_preload_sprites, 1);
+    assert_eq!(stats.asset_failed, 1);
+    let error = renderer
+        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2))
+        .unwrap_err();
+    assert!(
+        error.contains("unresolved 2D runtime asset dependencies"),
+        "{error}"
+    );
+    assert!(error.contains("sprites=1"), "{error}");
+    assert!(error.contains("failed=1"), "{error}");
+    assert_eq!(renderer.completed_readbacks, 0);
+    assert!(!renderer.has_pending_readback());
+
+    // A viewport without a loader must report the same authored dependency as
+    // missing instead of treating the absence of load-state entries as ready.
+    renderer
+        .app
+        .world
+        .remove_resource::<acacia_loader::AssetServer>();
+    renderer.reload_world(&world).unwrap();
+    let error = renderer
+        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2))
+        .unwrap_err();
+    assert!(error.contains("sprites=1"), "{error}");
+    assert!(error.contains("missing=1"), "{error}");
+    assert_eq!(renderer.completed_readbacks, 0);
+    assert!(!renderer.has_pending_readback());
+}

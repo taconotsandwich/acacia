@@ -73,6 +73,8 @@ pub(super) fn viewport_asset_status(world: &World) -> ViewportAssetStatus {
             ..Default::default()
         };
         let Some(server) = world.get_resource::<AssetServer>() else {
+            status.missing =
+                status.sprites + status.anim_clips + status.tilesets + status.tile_data;
             return status;
         };
 
