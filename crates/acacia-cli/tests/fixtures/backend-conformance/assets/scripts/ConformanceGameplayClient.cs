@@ -24,16 +24,15 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
     private ClientId _firstClient;
     private ClientId _observer;
     private bool _advertised;
-    private bool _transferObserved;
     private ConformanceActor? _observerActor;
     private uint _reported;
     private ulong _watched;
     private bool _sawHidden;
     private bool _sawReentry;
     private ulong _retired;
+    private ulong _transferred;
     private ulong _nonce;
     private int _phase;
-    private double _holdUntil;
     private bool _saw100;
     private bool _saw12;
     private bool _sawTransfer;
@@ -195,13 +194,7 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
                 break;
             case 6:
                 if (_actor!.Transfers != 1 || Identity(_actor).IsOwner) return;
-                if (!_transferObserved)
-                {
-                    _transferObserved = true;
-                    _holdUntil = _elapsed.Elapsed.TotalSeconds + 0.5;
-                    return;
-                }
-                if (_elapsed.Elapsed.TotalSeconds < _holdUntil) return;
+                if (ObserverProgress() < 5) return;
                 Network.Stop();
                 _phase = 7;
                 break;
@@ -250,7 +243,11 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
                     _sawReentry = true;
                 }
             }
-            if (actor.Transfers == 1 && Identity(actor).IsOwner) _sawTransfer = true;
+            if (actor.Transfers == 1 && Identity(actor).IsOwner)
+            {
+                _sawTransfer = true;
+                _transferred = Identity(actor).NetworkId;
+            }
         }
         if (_reported == 0 && _saw100) ReportObservation(1);
         if (_reported == 1 && _saw12) ReportObservation(2);
@@ -260,9 +257,11 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
             ReportObservation(3);
         }
         if (_reported == 3 && _sawReentry) ReportObservation(4);
+        if (_reported == 4 && _sawTransfer) ReportObservation(5);
         if (_saw100 && _saw12 && _sawTransfer && _sawHidden && _sawReentry
-            && ConformanceActor.DestroyedClients >= 3)
+            && _transferred != 0 && !Network.TryFind(_transferred, out _))
         {
+            Require(ConformanceActor.DestroyedClients >= 3, "missing actor destruction callbacks");
             Network.Stop();
             _phase = 9;
         }

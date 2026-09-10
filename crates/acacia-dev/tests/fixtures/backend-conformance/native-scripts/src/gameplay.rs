@@ -52,7 +52,7 @@ impl ConformanceActor {
 
     #[server_rpc(name = "ReportObservation")]
     fn report_observation(&mut self, _cx: &mut ScriptCtx<'_>, stage: u32) {
-        assert!((1..=4).contains(&stage), "observation stage");
+        assert!((1..=5).contains(&stage), "observation stage");
         self.Observed = self.Observed.max(stage);
     }
 

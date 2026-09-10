@@ -48,7 +48,7 @@ public sealed partial class ConformanceActor : AcaciaScript, IAwake, IOnDestroy
     [ServerRpc]
     private void ReportObservation(uint stage)
     {
-        if (stage is < 1 or > 4) throw new ArgumentOutOfRangeException(nameof(stage));
+        if (stage is < 1 or > 5) throw new ArgumentOutOfRangeException(nameof(stage));
         Observed = Math.Max(Observed, stage);
     }
 
