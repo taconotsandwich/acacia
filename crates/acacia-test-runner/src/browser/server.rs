@@ -142,10 +142,15 @@ fn serve(
             {
                 response(&mut stream, 200, "text/javascript", BRIDGE.as_bytes())
             }
-            Ok(request) if request.method == "GET" => match asset(&root, &request.path) {
-                Ok((mime, bytes)) => response(&mut stream, 200, mime, &bytes),
-                Err(_) => response(&mut stream, 404, "text/plain", b"asset not found"),
-            },
+            Ok(request) if matches!(request.method.as_str(), "GET" | "HEAD") => {
+                let head = request.method == "HEAD";
+                match asset(&root, &request.path) {
+                    Ok((mime, bytes)) => asset_response(&mut stream, 200, mime, &bytes, head),
+                    Err(_) => {
+                        asset_response(&mut stream, 404, "text/plain", b"asset not found", head)
+                    }
+                }
+            }
             _ => response(
                 &mut stream,
                 400,
@@ -243,8 +248,22 @@ fn next_frame(
 }
 
 fn response(stream: &mut TcpStream, status: u16, mime: &str, bytes: &[u8]) -> Result<(), String> {
+    asset_response(stream, status, mime, bytes, false)
+}
+
+fn asset_response(
+    stream: &mut TcpStream,
+    status: u16,
+    mime: &str,
+    bytes: &[u8],
+    head: bool,
+) -> Result<(), String> {
     write!(stream, "HTTP/1.1 {status} response\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n\r\n", bytes.len()).map_err(error)?;
-    stream.write_all(bytes).map_err(error)
+    if head {
+        Ok(())
+    } else {
+        stream.write_all(bytes).map_err(error)
+    }
 }
 
 fn asset(root: &Path, request: &str) -> Result<(&'static str, Vec<u8>), String> {
@@ -370,6 +389,27 @@ mod tests {
         let started = std::time::Instant::now();
         server.close().unwrap();
         assert!(started.elapsed() < Duration::from_millis(500));
+    }
+
+    #[test]
+    fn managed_runtime_probe_returns_get_headers_without_a_body() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("index.html"), "<canvas></canvas>").unwrap();
+        std::fs::create_dir(root.path().join("scripts")).unwrap();
+        std::fs::write(
+            root.path().join("scripts/dotnet.boot.js"),
+            "export default {};",
+        )
+        .unwrap();
+        let (mut server, _control, url) = BrowserServer::start(root.path()).unwrap();
+        let address = url.trim_start_matches("http://").trim_end_matches('/');
+        for path in ["/scripts/dotnet.boot.js?v=123", "/scripts/missing.js"] {
+            let get = String::from_utf8(http(address, "GET", path, &[])).unwrap();
+            let head = String::from_utf8(http(address, "HEAD", path, &[])).unwrap();
+            let (headers, _) = get.split_once("\r\n\r\n").unwrap();
+            assert_eq!(head, format!("{headers}\r\n\r\n"));
+        }
+        server.close().unwrap();
     }
 
     #[test]
