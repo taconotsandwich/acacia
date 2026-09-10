@@ -20,6 +20,7 @@ use super::process_retirement::ProcessRetirement;
 
 const PROCESS_POLL_INTERVAL: Duration = Duration::from_millis(10);
 const CANCELLATION_POLL_INTERVAL: Duration = Duration::from_millis(10);
+const CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[path = "process/protocol.rs"]
 mod protocol;
@@ -116,7 +117,7 @@ impl WorkerProcess {
         let stdin = Arc::new(Mutex::new(stdin));
         let reaper = start_reaper(Arc::clone(&process)).map_err(|source| {
             terminate_shared_process(&process);
-            reap_shared_process(&process);
+            let _ = reap_shared_process_until(&process, Instant::now() + CLEANUP_TIMEOUT);
             WorkerStartupError::ReaperThread {
                 path: executable.clone(),
                 source,
@@ -378,6 +379,7 @@ fn spawn_contained(
         child,
         containment,
         termination_requested: false,
+        termination_error: None,
     }));
     Ok((process, stdin, stdout, process_id))
 }
@@ -386,6 +388,7 @@ struct ProcessState {
     child: Child,
     containment: ProcessContainment,
     termination_requested: bool,
+    termination_error: Option<String>,
 }
 
 fn terminate_shared_process(process: &SharedProcess) {
@@ -396,14 +399,16 @@ fn terminate_shared_process(process: &SharedProcess) {
         return;
     }
     process.termination_requested = true;
-    process.containment.terminate();
+    if let Err(error) = process.containment.terminate() {
+        process.termination_error = Some(format!("terminate import worker descendants: {error}"));
+    }
     if !child_has_exited(&mut process.child).unwrap_or(false) {
         let _ = process.child.kill();
     }
 }
 
 fn terminate_child(child: &mut Child, containment: &ProcessContainment) {
-    containment.terminate();
+    let _ = containment.terminate();
     let _ = child.kill();
     let _ = child.wait();
 }
@@ -436,12 +441,7 @@ fn start_reaper(process: SharedProcess) -> std::io::Result<mpsc::Sender<ReapComm
             let Ok(command) = receiver.recv() else {
                 return;
             };
-            reap_shared_process(&process);
-            drop(process);
-            if let Some(driver) = command.driver {
-                let _ = driver.join();
-            }
-            command.retirement.complete();
+            finish_reaping(&process, command, Instant::now() + CLEANUP_TIMEOUT);
         })?;
     Ok(sender)
 }
@@ -456,27 +456,62 @@ fn handoff_reaper(
     if let Err(error) = reaper.send(ReapCommand { driver, retirement }) {
         let command = error.0;
         terminate_shared_process(process);
-        reap_shared_process(process);
-        if let Some(driver) = command.driver {
-            let _ = driver.join();
-        }
-        command.retirement.complete();
+        finish_reaping(process, command, Instant::now() + CLEANUP_TIMEOUT);
     }
 }
 
-fn reap_shared_process(process: &SharedProcess) {
-    loop {
-        let result = process
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .child
-            .wait();
-        match result {
-            Ok(_) => return,
-            Err(error) if wait_error_means_reaped(&error) => return,
-            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
-            Err(_) => std::thread::sleep(PROCESS_POLL_INTERVAL),
+fn finish_reaping(process: &SharedProcess, command: ReapCommand, deadline: Instant) {
+    let mut outcome = reap_shared_process_until(process, deadline);
+    if let Some(driver) = command.driver {
+        while !driver.is_finished() && Instant::now() < deadline {
+            std::thread::sleep(PROCESS_POLL_INTERVAL);
         }
+        if driver.is_finished() {
+            if driver.join().is_err() {
+                outcome = Err("import worker protocol driver panicked during cleanup".into());
+            }
+        } else {
+            outcome =
+                Err("import worker protocol driver retained a pipe after cleanup deadline".into());
+        }
+    }
+    command.retirement.complete(outcome);
+}
+
+fn reap_shared_process_until(process: &SharedProcess, deadline: Instant) -> Result<(), String> {
+    let mut reaped = false;
+    loop {
+        let mut state = process
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if !reaped {
+            match child_has_exited(&mut state.child) {
+                Ok(true) => match state.child.wait() {
+                    Ok(_) => reaped = true,
+                    Err(error) if wait_error_means_reaped(&error) => reaped = true,
+                    Err(error) => return Err(format!("reap import worker: {error}")),
+                },
+                Err(error) if wait_error_means_reaped(&error) => reaped = true,
+                Err(error) => return Err(format!("inspect import worker exit: {error}")),
+                Ok(false) => {}
+            }
+        }
+        if reaped
+            && state
+                .containment
+                .is_empty()
+                .map_err(|error| format!("inspect import worker descendants: {error}"))?
+        {
+            return match &state.termination_error {
+                Some(error) => Err(error.clone()),
+                None => Ok(()),
+            };
+        }
+        drop(state);
+        if Instant::now() >= deadline {
+            return Err("import worker or its descendants survived the cleanup deadline".into());
+        }
+        std::thread::sleep(PROCESS_POLL_INTERVAL);
     }
 }
 
@@ -496,3 +531,7 @@ fn random_session_token() -> SessionToken {
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "../tests/worker/process/mod.rs"]
 mod tests;
+
+#[cfg(all(test, unix))]
+#[path = "../tests/worker/process/cleanup.rs"]
+mod cleanup_tests;
