@@ -245,6 +245,15 @@ pub struct BuildFeaturesSection {
     /// a game that reads raw controls -- `interner.intern(path)` and
     /// `raw_state.keyboard.is_down(id)` -- keeps working unchanged.
     pub input_maps: bool,
+    /// Keep the platform screen-reader bridge compiled in. Default `true`.
+    pub platform_accessibility: bool,
+    /// Compile Linux X11 window support. Default `true`.
+    pub linux_x11: bool,
+    /// Compile Linux Wayland window support. Default `true`.
+    pub linux_wayland: bool,
+    /// Compile Wayland client-side decorations, including title text. Default `true`.
+    /// Only applies when Wayland is enabled.
+    pub linux_decorations: bool,
     /// Keep the lock-free asset handle payload slot. Default `true`. `false`
     /// selects the `parking_lot` `RwLock` slot the no-`std` build already
     /// uses and drops `arc-swap` from a release build; a payload read costs
@@ -296,6 +305,10 @@ impl Default for BuildFeaturesSection {
             submit_validation: true,
             parallel: true,
             input_maps: true,
+            platform_accessibility: true,
+            linux_x11: true,
+            linux_wayland: true,
+            linux_decorations: true,
             lockfree_handles: true,
             concurrent_assets: true,
             audio_vorbis: true,

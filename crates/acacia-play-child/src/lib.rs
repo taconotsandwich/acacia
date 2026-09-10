@@ -16,13 +16,12 @@
 //!
 //! The two halves are compiled separately. The manifest half - [`Command`] and
 //! [`emit`] - carries no engine at all. The service half - the `serve` loop, its
-//! dispatch, `run` and `main` - arrives with the default `play-backend` feature,
+//! dispatch and `run` - arrives with the default `play-backend` feature,
 //! which links the editor's runtime backend and builds the binary.
 
 mod cli;
 pub mod emit;
 
-#[cfg(feature = "play-backend")]
 mod entry;
 #[cfg(feature = "play-backend")]
 mod protocol;
@@ -34,5 +33,6 @@ mod tests;
 
 pub use cli::{ArgError, Command, EMIT_EDITOR_DECLARATIONS, EMIT_SCRIPT_MANIFESTS};
 pub use emit::{emit_editor_declarations, emit_script_manifests, EmitError};
+pub use entry::main;
 #[cfg(feature = "play-backend")]
-pub use entry::{main, run};
+pub use entry::run;

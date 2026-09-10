@@ -11,6 +11,7 @@ use acacia_project::manifest::{BundleSection, ProjectManifest};
 use super::{executable_parent_payload, replace_bundle_dir};
 use crate::platform::ManagedHostMode;
 
+mod linux;
 mod macos;
 #[cfg(test)]
 use macos::is_macho_magic;
@@ -126,6 +127,7 @@ pub fn bundle_linux(
     output_dir: &Path,
     app_name: &str,
     executable: &Path,
+    strip_annotations_target: Option<&str>,
 ) -> Result<(), std::io::Error> {
     let declarations = load_project_bundle_declarations(executable)?;
     let project_dir = declarations.project_dir.as_path();
@@ -136,6 +138,9 @@ pub fn bundle_linux(
         let executable_destination = bundle_dir.join(app_name);
         let script_path = bundle_dir.join("launch.sh");
         std::fs::copy(executable, &executable_destination)?;
+        if let Some(target) = strip_annotations_target {
+            linux::strip_annotations(&executable_destination, target)?;
+        }
         let mut destinations = StagedDestinations::from([
             (executable_destination, "bundle executable".to_string()),
             (

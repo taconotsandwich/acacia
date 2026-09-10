@@ -6,15 +6,21 @@ publish = false
 
 [features]
 default = ["submit-validation"]
-authoring = []
+authoring = ["dep:naga"]
 submit-validation = []
 
 [dependencies]
 acacia-rhi = { path = "../acacia-rhi" }
 ash = "=0.38.0"
-naga = { version = "=29.0.4", features = ["spv-in"] }
+naga = { version = "=29.0.4", features = ["spv-in"], optional = true }
+postcard.workspace = true
+serde.workspace = true
+sha2.workspace = true
 raw-window-handle.workspace = true
 spirv = "=0.4.0"
+
+[dev-dependencies]
+naga = { version = "=29.0.4", features = ["spv-in"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 libloading.workspace = true

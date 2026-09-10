@@ -1949,7 +1949,10 @@ dependencies = [
  "ash",
  "libloading 0.9.0",
  "naga",
+ "postcard",
  "raw-window-handle",
+ "serde",
+ "sha2",
  "spirv",
 ]
 

@@ -191,6 +191,7 @@ pub(super) fn step_compile_runtime(
             ctx.manifest.build.features.audio_web_worklet,
             &mut command,
         );
+        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
     }
 
     let status = command
@@ -417,7 +418,7 @@ pub(super) fn build_features_cargo_features(
     profile: BuildProfile,
 ) -> Vec<String> {
     let release = profile == BuildProfile::Release;
-    let mut list = Vec::new();
+    let mut list = super::window_config::window_cargo_features(features);
     if features.async_loading {
         list.push("async-loading".to_string());
     }

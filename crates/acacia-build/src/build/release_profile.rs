@@ -71,7 +71,13 @@ pub(super) fn cargo_uses_host_default_layout(
 /// feature; it is now a panic strategy, and passing the old feature makes
 /// `core` refuse to compile. It still needs `build_std` because `core` has to
 /// be rebuilt for the strategy to take effect.
-const IMMEDIATE_ABORT_RUSTFLAGS: [&str; 2] = ["-Zunstable-options", "-Cpanic=immediate-abort"];
+// Immediate-abort runtimes cannot unwind. Target defaults can otherwise retain
+// unwind tables even though every panic aborts and the standard library is rebuilt.
+const IMMEDIATE_ABORT_RUSTFLAGS: [&str; 3] = [
+    "-Zunstable-options",
+    "-Cpanic=immediate-abort",
+    "-Cforce-unwind-tables=no",
+];
 const WEB_WORKLET_RUSTFLAG: &str = "-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base";
 
 /// Cargo build-std flags and Rust toolchain override requested by
@@ -210,7 +216,7 @@ fn target_rustflags_key(target_triple: &str) -> String {
     )
 }
 
-fn resolved_command_env(command: &Command, key: &str) -> Option<String> {
+pub(super) fn resolved_command_env(command: &Command, key: &str) -> Option<String> {
     match command
         .get_envs()
         .find(|(name, _)| *name == OsStr::new(key))

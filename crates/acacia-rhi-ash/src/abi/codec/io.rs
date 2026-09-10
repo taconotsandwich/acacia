@@ -61,7 +61,7 @@ impl<'a> Reader<'a> {
         self.remaining.is_empty()
     }
 
-    fn take(&mut self, count: usize, field: &str) -> Result<&'a [u8], AshAbiError> {
+    pub(super) fn take(&mut self, count: usize, field: &str) -> Result<&'a [u8], AshAbiError> {
         if count > self.remaining.len() {
             return Err(AshAbiError::new(format!("truncated Vulkan ABI {field}")));
         }

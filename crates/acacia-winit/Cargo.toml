@@ -7,7 +7,11 @@ publish = false
 [features]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
-default = []
+default = ["accessibility", "x11", "wayland", "wayland-decorations"]
+x11 = ["winit/x11"]
+wayland = ["winit/wayland", "winit/wayland-dlopen"]
+wayland-decorations = ["wayland", "winit/wayland-csd-adwaita"]
+accessibility = ["dep:accesskit", "dep:accesskit_winit"]
 server = []
 frame-capture = ["dep:png", "dep:pollster"]
 
@@ -24,8 +28,8 @@ winit = { workspace = true, default-features = false, features = ["rwh_06"] }
 # Platform accessibility. AccessKit's winit adapter is what carries a window's
 # published tree to the screen reader of whatever platform this build runs on;
 # on a platform it has no adapter for it compiles to nothing.
-accesskit = "=0.24.1"
-accesskit_winit = { version = "=0.33.1", default-features = false, features = ["rwh_06"] }
+accesskit = { version = "=0.24.1", optional = true }
+accesskit_winit = { version = "=0.33.1", default-features = false, features = ["rwh_06"], optional = true }
 thiserror.workspace = true
 tracing.workspace = true
 
@@ -39,11 +43,10 @@ pollster = { workspace = true, optional = true }
 winit = { workspace = true, default-features = false, features = ["android-native-activity", "rwh_06"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-winit = { workspace = true, default-features = false, features = ["rwh_06", "wayland", "wayland-dlopen", "wayland-csd-adwaita", "x11"] }
 # AT-SPI is the Linux accessibility bus; async-io is the executor its adapter
 # runs its bus tasks on, and the crate refuses to build without one of the two
 # it offers.
-accesskit_winit = { version = "=0.33.1", default-features = false, features = ["rwh_06", "accesskit_unix", "async-io"] }
+accesskit_winit = { version = "=0.33.1", default-features = false, features = ["rwh_06", "accesskit_unix", "async-io"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true

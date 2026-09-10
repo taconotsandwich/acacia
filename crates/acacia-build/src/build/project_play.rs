@@ -1,6 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use acacia_project::native_plugins::{play_image::PlayImageBuild, ResolvedNativePlugin};
+use acacia_project::native_plugins::{
+    play_image::{ProjectImageBuild, ScriptImageMode},
+    ResolvedNativePlugin,
+};
 use acacia_script_manifest::ScriptManifestJson;
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
@@ -14,7 +17,7 @@ pub(super) struct ProjectScriptManifest {
     pub(super) reference_fields: ScriptReferenceFieldRegistry,
 }
 
-pub(super) fn build_project_play_image(
+pub(super) fn inspect_project_scripts(
     project_root: &Path,
     plugins: &[ResolvedNativePlugin],
     target: TargetPlatform,
@@ -22,16 +25,22 @@ pub(super) fn build_project_play_image(
     release: bool,
     server: bool,
 ) -> Result<ProjectScriptManifest, CliError> {
-    let build =
-        PlayImageBuild::generate(project_root, plugins, Some(target_triple), release, server)
-            .map_err(CliError::Other)?;
+    let build = ProjectImageBuild::generate(
+        project_root,
+        plugins,
+        Some(target_triple),
+        release,
+        server,
+        ScriptImageMode::Inspection,
+    )
+    .map_err(CliError::Other)?;
     let mut command = build.command();
     append_explicit_jobs(&mut command);
     configure_runtime_build_env(target, target_triple, &mut command)?;
     let status = command.status()?;
     if !status.success() {
         return Err(CliError::Other(format!(
-            "project Play executable failed to build ({status})"
+            "project script inspection failed to build ({status})"
         )));
     }
     let image = build.publish().map_err(CliError::Other)?;

@@ -39,6 +39,7 @@ use acacia_window::{
     WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowState,
     WindowTextEvent, Windows, PRIMARY_WINDOW_ID,
 };
+#[cfg(feature = "accessibility")]
 use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};
 use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
@@ -82,9 +83,11 @@ enum AcaciaEvent {
     #[cfg(not(target_arch = "wasm32"))]
     SurfaceReady(AcaciaWindowId),
     /// A platform accessibility client woke up, or asked something of a window.
+    #[cfg(feature = "accessibility")]
     Accessibility(AccessKitEvent),
 }
 
+#[cfg(feature = "accessibility")]
 impl From<AccessKitEvent> for AcaciaEvent {
     fn from(event: AccessKitEvent) -> Self {
         Self::Accessibility(event)
@@ -232,6 +235,7 @@ struct AcaciaApp {
     /// Each window's platform accessibility adapter. A window gets one before
     /// it is first shown, which is the only moment AccessKit accepts it, and
     /// only where the platform has an adapter to give.
+    #[cfg(feature = "accessibility")]
     accessibility: BTreeMap<AcaciaWindowId, accesskit_winit::Adapter>,
     #[cfg(not(target_arch = "wasm32"))]
     last_frame_start: Option<Instant>,
@@ -261,6 +265,7 @@ struct AcaciaApp {
     web_frame_gate: Rc<Cell<bool>>,
 }
 
+#[cfg(feature = "accessibility")]
 include!("event_loop/accessibility.rs");
 include!("event_loop/app_state.rs");
 include!("event_loop/windows.rs");

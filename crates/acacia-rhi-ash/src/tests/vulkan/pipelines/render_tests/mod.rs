@@ -67,13 +67,17 @@ fn render_descriptor() -> RenderPipelineDescriptor {
     }
 }
 
-fn location(location: u32, scalar: naga::Scalar, components: u8) -> ShaderLocationIo {
+fn location(
+    location: u32,
+    scalar: crate::vulkan::shader_interfaces::ShaderScalar,
+    components: u8,
+) -> ShaderLocationIo {
     ShaderLocationIo {
         location,
         blend_src: None,
         ty: ShaderNumericType { scalar, components },
-        interpolation: Some(naga::Interpolation::Perspective),
-        sampling: Some(naga::Sampling::Center),
+        interpolation: Some(crate::vulkan::shader_interfaces::ShaderInterpolation::Perspective),
+        sampling: Some(crate::vulkan::shader_interfaces::ShaderSampling::Center),
         per_primitive: false,
     }
 }
@@ -94,19 +98,21 @@ fn render_limits() -> ash::vk::PhysicalDeviceLimits {
 fn render_interfaces_link_locations_and_color_outputs() {
     let descriptor = render_descriptor();
     let mut vertex = render_entry(ShaderStage::Vertex, 1, "vs");
-    vertex
-        .interface
-        .outputs
-        .push(location(0, naga::Scalar::F32, 4));
+    vertex.interface.outputs.push(location(
+        0,
+        crate::vulkan::shader_interfaces::ShaderScalar::F32,
+        4,
+    ));
     let mut fragment = render_entry(ShaderStage::Fragment, 2, "fs");
-    fragment
-        .interface
-        .inputs
-        .push(location(0, naga::Scalar::F32, 4));
+    fragment.interface.inputs.push(location(
+        0,
+        crate::vulkan::shader_interfaces::ShaderScalar::F32,
+        4,
+    ));
     fragment.interface.outputs.push(ShaderLocationIo {
         interpolation: None,
         sampling: None,
-        ..location(0, naga::Scalar::F32, 4)
+        ..location(0, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4)
     });
 
     validate_render_shader_interfaces_for_test(
@@ -120,7 +126,7 @@ fn render_interfaces_link_locations_and_color_outputs() {
     )
     .unwrap();
 
-    fragment.interface.inputs[0].ty.scalar = naga::Scalar::U32;
+    fragment.interface.inputs[0].ty.scalar = crate::vulkan::shader_interfaces::ShaderScalar::U32;
     assert!(validate_render_shader_interfaces_for_test(
         &descriptor,
         &vertex,
@@ -145,7 +151,7 @@ fn fragment_color_format_must_match_the_output_class() {
     fragment.interface.outputs.push(ShaderLocationIo {
         interpolation: None,
         sampling: None,
-        ..location(0, naga::Scalar::F32, 4)
+        ..location(0, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4)
     });
 
     assert!(validate_render_shader_interfaces_for_test(
@@ -177,10 +183,7 @@ fn point_lists_require_reflected_point_size() {
         true,
     )
     .is_err());
-    vertex
-        .interface
-        .output_built_ins
-        .push(naga::BuiltIn::PointSize);
+    vertex.interface.writes_point_size = true;
     assert!(validate_render_shader_interfaces_for_test(
         &descriptor,
         &vertex,
@@ -197,16 +200,18 @@ fn point_lists_require_reflected_point_size() {
 fn native_inter_stage_component_limits_include_locations_and_built_ins() {
     let descriptor = render_descriptor();
     let mut vertex = render_entry(ShaderStage::Vertex, 1, "vs");
-    vertex
-        .interface
-        .outputs
-        .push(location(1, naga::Scalar::F32, 4));
+    vertex.interface.outputs.push(location(
+        1,
+        crate::vulkan::shader_interfaces::ShaderScalar::F32,
+        4,
+    ));
     vertex.interface.output_built_in_components = 1;
     let mut fragment = render_entry(ShaderStage::Fragment, 2, "fs");
-    fragment
-        .interface
-        .inputs
-        .push(location(1, naga::Scalar::F32, 4));
+    fragment.interface.inputs.push(location(
+        1,
+        crate::vulkan::shader_interfaces::ShaderScalar::F32,
+        4,
+    ));
     let limits = ash::vk::PhysicalDeviceLimits {
         max_vertex_input_attributes: 16,
         max_vertex_input_attribute_offset: 2_047,
@@ -260,7 +265,7 @@ fn native_fragment_output_limits_include_storage_and_vendor_workarounds() {
     fragment.interface.outputs.push(ShaderLocationIo {
         interpolation: None,
         sampling: None,
-        ..location(2, naga::Scalar::F32, 4)
+        ..location(2, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4)
     });
     fragment.bindings.push(ShaderBinding {
         key: ShaderBindingKey {

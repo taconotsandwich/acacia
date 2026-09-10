@@ -18,6 +18,7 @@ impl AcaciaApp {
             window_command_scratch: Vec::new(),
             window_event_scratch: Vec::new(),
             candidate_areas: BTreeMap::new(),
+            #[cfg(feature = "accessibility")]
             accessibility: BTreeMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             last_frame_start: None,
@@ -59,6 +60,7 @@ impl AcaciaApp {
             window_command_scratch: Vec::new(),
             window_event_scratch: Vec::new(),
             candidate_areas: BTreeMap::new(),
+            #[cfg(feature = "accessibility")]
             accessibility: BTreeMap::new(),
             canvas: Some(canvas),
             pending_primary_surface: Some(primary_surface),

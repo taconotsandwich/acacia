@@ -11,7 +11,7 @@ use crate::{decode_ash_backend_abi, AshBackendAbi};
 use super::{
     device::{lock, DeviceOwner, VulkanDevice},
     error::shader_error,
-    shader_reflection::{validate_spirv_module, NativeShaderEntry},
+    shader_reflection::NativeShaderEntry,
 };
 
 const SPIRV_MAGIC: u32 = 0x0723_0203;
@@ -24,7 +24,8 @@ pub(super) struct NativeShader {
 }
 
 pub(super) struct ShaderEnvironment {
-    validator: naga::valid::Capabilities,
+    features: GraphicsFeatures,
+    sample_rate_shading: bool,
     declarations: Vec<spirv::Capability>,
 }
 
@@ -36,14 +37,9 @@ impl ShaderEnvironment {
         multiview: &vk::PhysicalDeviceMultiviewFeatures<'_>,
         vulkan12: Option<&vk::PhysicalDeviceVulkan12Features<'_>>,
     ) -> Self {
-        use naga::valid::Capabilities as N;
         use spirv::Capability as S;
 
-        let mut validator = N::EARLY_DEPTH_TEST
-            | N::SHADER_FLOAT16_IN_FLOAT32
-            | N::TEXTURE_ATOMIC
-            | N::MEMORY_DECORATION_COHERENT
-            | N::MEMORY_DECORATION_VOLATILE;
+        let mut features = selected;
         let mut declarations = vec![
             S::Shader,
             S::Matrix,
@@ -53,36 +49,15 @@ impl ShaderEnvironment {
             S::Image1D,
         ];
         let enabled = |value| value != vk::FALSE;
-        if selected.contains(GraphicsFeatures::IMMEDIATE_DATA) {
-            validator |= N::IMMEDIATES;
-        }
-        if selected.contains(GraphicsFeatures::TEXTURE_BINDING_ARRAY) {
-            validator |= N::TEXTURE_AND_SAMPLER_BINDING_ARRAY;
-        }
-        if selected.contains(GraphicsFeatures::BUFFER_BINDING_ARRAY) {
-            validator |= N::BUFFER_BINDING_ARRAY;
-        }
-        if selected.contains(GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY) {
-            validator |= N::STORAGE_BUFFER_BINDING_ARRAY | N::STORAGE_TEXTURE_BINDING_ARRAY;
-        }
-        if selected.contains(GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM) {
-            validator |= N::STORAGE_TEXTURE_16BIT_NORM_FORMATS;
-        }
         if selected.contains(GraphicsFeatures::CUBE_ARRAY_TEXTURES) {
-            validator |= N::CUBE_ARRAY_TEXTURES;
             declarations.extend([S::SampledCubeArray, S::ImageCubeArray]);
         }
-        if selected.contains(GraphicsFeatures::DUAL_SOURCE_BLENDING) {
-            validator |= N::DUAL_SOURCE_BLENDING;
-        }
         if selected.contains(GraphicsFeatures::MULTIVIEW) && enabled(multiview.multiview) {
-            validator |= N::MULTIVIEW;
             declarations.push(S::MultiView);
         }
         if selected.contains(GraphicsFeatures::SHADER_F16)
             && vulkan12.is_some_and(|features| enabled(features.shader_float16))
         {
-            validator |= N::SHADER_FLOAT16;
             declarations.push(S::Float16);
             if enabled(storage16.storage_buffer16_bit_access) {
                 declarations.push(S::StorageBuffer16BitAccess);
@@ -92,8 +67,6 @@ impl ShaderEnvironment {
             }
         }
         if selected.contains(GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX) {
-            validator |= N::TEXTURE_AND_SAMPLER_BINDING_ARRAY_NON_UNIFORM_INDEXING
-                | N::STORAGE_BUFFER_BINDING_ARRAY_NON_UNIFORM_INDEXING;
             declarations.extend([
                 S::ShaderNonUniform,
                 S::SampledImageArrayNonUniformIndexing,
@@ -101,8 +74,6 @@ impl ShaderEnvironment {
             ]);
         }
         if selected.contains(GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX) {
-            validator |= N::BUFFER_BINDING_ARRAY_NON_UNIFORM_INDEXING
-                | N::STORAGE_TEXTURE_BINDING_ARRAY_NON_UNIFORM_INDEXING;
             declarations.extend([
                 S::ShaderNonUniform,
                 S::UniformBufferArrayNonUniformIndexing,
@@ -125,16 +96,22 @@ impl ShaderEnvironment {
             declarations.push(S::RuntimeDescriptorArray);
         }
         if enabled(core.sample_rate_shading) {
-            validator |= N::MULTISAMPLED_SHADING;
             declarations.push(S::SampleRateShading);
         }
         if enabled(core.shader_storage_image_extended_formats) {
             declarations.push(S::StorageImageExtendedFormats);
         }
+        if !enabled(multiview.multiview) {
+            features.remove(GraphicsFeatures::MULTIVIEW);
+        }
+        if !vulkan12.is_some_and(|features| enabled(features.shader_float16)) {
+            features.remove(GraphicsFeatures::SHADER_F16);
+        }
         declarations.sort_unstable();
         declarations.dedup();
         Self {
-            validator,
+            features,
+            sample_rate_shading: enabled(core.sample_rate_shading),
             declarations,
         }
     }
@@ -237,7 +214,33 @@ fn prepare_shader(
     let words = ash::util::read_spv(&mut Cursor::new(payload))
         .map_err(|error| rejected(format!("invalid SPIR-V payload: {error}")))?;
     validate_spirv_declarations(&words, environment)?;
-    let entry_points = validate_spirv_module(&abi, payload, environment.validator)?;
+    use sha2::{Digest, Sha256};
+    if <[u8; 32]>::from(Sha256::digest(payload)) != abi.reflection.payload_digest {
+        return Err(rejected(
+            "SPIR-V payload differs from its baked reflection digest",
+        ));
+    }
+    if !environment
+        .features
+        .contains(abi.reflection.required_features)
+        || (abi.reflection.requires_sample_rate_shading && !environment.sample_rate_shading)
+    {
+        return Err(rejected(
+            "SPIR-V baked reflection requires features not enabled on this device",
+        ));
+    }
+    let entry_points = abi
+        .shader
+        .entry_points
+        .into_iter()
+        .zip(abi.reflection.entries)
+        .map(|(abi, reflection)| NativeShaderEntry {
+            abi,
+            bindings: reflection.bindings,
+            sampling_pairs: reflection.sampling_pairs,
+            interface: reflection.interface,
+        })
+        .collect();
     Ok((entry_points, words))
 }
 

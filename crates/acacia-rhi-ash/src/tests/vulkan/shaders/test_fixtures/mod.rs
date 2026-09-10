@@ -12,6 +12,7 @@ use super::SPIRV_MAGIC;
 
 pub(crate) fn test_compute_shader_descriptor() -> ShaderDescriptor {
     let abi = AshBackendAbi {
+        reflection: Default::default(),
         target: target(),
         shader: ShaderAbi {
             interface_digest: [3; 32],
@@ -68,6 +69,7 @@ pub(crate) fn test_compute_shader_descriptor() -> ShaderDescriptor {
 
 pub(crate) fn test_storage_compute_shader_descriptor() -> ShaderDescriptor {
     let abi = AshBackendAbi {
+        reflection: Default::default(),
         target: target(),
         shader: ShaderAbi {
             interface_digest: [9; 32],
@@ -199,6 +201,7 @@ pub(crate) fn test_storage_compute_shader_descriptor() -> ShaderDescriptor {
 
 pub(crate) fn test_render_shader_descriptor() -> ShaderDescriptor {
     let abi = AshBackendAbi {
+        reflection: Default::default(),
         target: target(),
         shader: ShaderAbi {
             interface_digest: [6; 32],
@@ -343,6 +346,13 @@ fn descriptor(
     interface_digest: [u8; 32],
     words: &[u32],
 ) -> ShaderDescriptor {
+    let payload = words
+        .iter()
+        .copied()
+        .flat_map(u32::to_le_bytes)
+        .collect::<Vec<_>>();
+    let mut abi = abi.clone();
+    crate::bake_ash_shader_reflection(&mut abi, &payload).unwrap();
     ShaderDescriptor {
         label: None,
         package_digest,
@@ -351,13 +361,8 @@ fn descriptor(
         artifact: ShaderArtifact {
             backend: BackendId::VULKAN,
             format: ArtifactFormatId::SPIR_V,
-            payload: words
-                .iter()
-                .copied()
-                .flat_map(u32::to_le_bytes)
-                .collect::<Vec<_>>()
-                .into(),
-            backend_abi: encode_ash_backend_abi(abi).unwrap().into(),
+            payload: payload.into(),
+            backend_abi: encode_ash_backend_abi(&abi).unwrap().into(),
         },
     }
 }

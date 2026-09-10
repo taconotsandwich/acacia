@@ -203,6 +203,7 @@ pub(super) fn compile_embedded_host_runtime(
             ctx.manifest.build.features.audio_web_worklet,
             &mut command,
         );
+        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
     }
 
     let status = command
