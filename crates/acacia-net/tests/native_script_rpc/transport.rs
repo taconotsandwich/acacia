@@ -75,6 +75,15 @@ fn pair() -> (Fixture, Fixture, ConnectionId, ConnectionId) {
         .world
         .resource::<EcsIrReplicationStatus>()
         .peer_ready(upstream));
+    assert_eq!(
+        client
+            .app
+            .world
+            .resource::<ReplicationBridgeSession>()
+            .status()
+            .local_client_id,
+        Some(peer)
+    );
     (server, client, peer, upstream)
 }
 
@@ -152,6 +161,15 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
         .unwrap()
         .unwrap();
     assert_ne!(replica, next_replica);
+    assert_eq!(
+        client
+            .app
+            .world
+            .resource::<ReplicationBridgeSession>()
+            .status()
+            .local_client_id,
+        Some(next_peer)
+    );
     assert!(network_input_ack(&client.app.world, next_replica, script).is_none());
     client.send(next_replica, true, |ctx| {
         Player::send_input(ctx, 31, 0).unwrap()

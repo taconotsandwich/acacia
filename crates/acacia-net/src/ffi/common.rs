@@ -250,7 +250,8 @@ pub(super) fn map_replication_bridge_error(
         | ReplicationBridgeError::LeaseActive
         | ReplicationBridgeError::DisconnectLeaseActive => net_status::Backpressure,
         ReplicationBridgeError::PayloadTooLarge => net_status::FrameTooLarge,
-        ReplicationBridgeError::StaleGeneration
+        ReplicationBridgeError::InvalidClientIdentity
+        | ReplicationBridgeError::StaleGeneration
         | ReplicationBridgeError::DisconnectPending
         | ReplicationBridgeError::LeaseMismatch
         | ReplicationBridgeError::DisconnectLeaseMismatch

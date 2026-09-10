@@ -22,7 +22,7 @@ internal interface IEcsIrBridge
     bool IsWorldAvailable { get; }
     ulong MessageTypeId { get; }
     uint SetSession(EcsIrBridgeRole role);
-    uint PeerConnected(ulong peer);
+    uint PeerConnected(ulong peer, ulong localClient);
     uint PeerDisconnected(ulong peer);
     uint LeaseDisconnect(out FfiReplicationBridgeDisconnectLease lease);
     uint CompleteDisconnect(ulong requestId, bool accepted);
@@ -61,8 +61,8 @@ internal sealed class NativeEcsIrBridge : IEcsIrBridge
     public uint SetSession(EcsIrBridgeRole role) =>
         NativeMethods.acacia_net_ecs_ir_set_session((byte)role);
 
-    public uint PeerConnected(ulong peer) =>
-        NativeMethods.acacia_net_ecs_ir_peer_connected(peer);
+    public uint PeerConnected(ulong peer, ulong localClient) =>
+        NativeMethods.acacia_net_ecs_ir_peer_connected(peer, localClient);
 
     public uint PeerDisconnected(ulong peer) =>
         NativeMethods.acacia_net_ecs_ir_peer_disconnected(peer);

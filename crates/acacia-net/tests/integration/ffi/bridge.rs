@@ -14,7 +14,7 @@ fn ecs_ir_bridge_ffi_preserves_outbound_until_transport_accepts_it() {
     assert_ne!(ffi::acacia_net_ecs_ir_message_type_id(), 0);
     assert_eq!(ffi::acacia_net_ecs_ir_set_session(2), StatusCode::Ok as u32);
     assert_eq!(
-        ffi::acacia_net_ecs_ir_peer_connected(7),
+        ffi::acacia_net_ecs_ir_peer_connected(7, 0),
         StatusCode::Ok as u32
     );
     app.world
@@ -60,7 +60,7 @@ fn ecs_ir_bridge_ffi_routes_bounded_inbound_to_the_world() {
     assert!(set_world_ptr(&mut app.world as *mut acacia_ecs::World));
     assert_eq!(ffi::acacia_net_ecs_ir_set_session(1), StatusCode::Ok as u32);
     assert_eq!(
-        ffi::acacia_net_ecs_ir_peer_connected(9),
+        ffi::acacia_net_ecs_ir_peer_connected(9, 41),
         StatusCode::Ok as u32
     );
 
@@ -85,11 +85,11 @@ fn ecs_ir_bridge_ffi_contains_a_saturated_inbound_peer() {
     assert!(set_world_ptr(&mut app.world as *mut acacia_ecs::World));
     assert_eq!(ffi::acacia_net_ecs_ir_set_session(2), StatusCode::Ok as u32);
     assert_eq!(
-        ffi::acacia_net_ecs_ir_peer_connected(7),
+        ffi::acacia_net_ecs_ir_peer_connected(7, 0),
         StatusCode::Ok as u32
     );
     assert_eq!(
-        ffi::acacia_net_ecs_ir_peer_connected(8),
+        ffi::acacia_net_ecs_ir_peer_connected(8, 0),
         StatusCode::Ok as u32
     );
     for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
@@ -126,7 +126,7 @@ fn ecs_ir_bridge_ffi_retries_terminal_disconnect_until_transport_accepts_it() {
     assert!(set_world_ptr(&mut app.world as *mut acacia_ecs::World));
     assert_eq!(ffi::acacia_net_ecs_ir_set_session(2), StatusCode::Ok as u32);
     assert_eq!(
-        ffi::acacia_net_ecs_ir_peer_connected(11),
+        ffi::acacia_net_ecs_ir_peer_connected(11, 0),
         StatusCode::Ok as u32
     );
     app.world

@@ -217,10 +217,13 @@ public sealed partial class NetworkingIntegrationTests {
         backend.QueueConnected(1);
         session.Tick();
         Assert.Equal([1UL], bridge.ConnectedPeers);
+        Assert.Equal(session.LocalClientId.Raw, bridge.LocalClientIdentity);
+        Assert.NotEqual(0UL, bridge.LocalClientIdentity);
 
         backend.QueueDisconnected(1);
         session.Tick();
         Assert.Equal(EcsIrBridgeRole.Offline, bridge.Transitions[^1].Role);
+        Assert.Equal(0UL, bridge.LocalClientIdentity);
     }
 
     [Fact]

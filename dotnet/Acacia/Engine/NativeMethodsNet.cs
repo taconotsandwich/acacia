@@ -229,7 +229,7 @@ internal static partial class NativeMethods
 
     [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_ecs_ir_peer_connected(ulong peer);
+    internal static partial uint acacia_net_ecs_ir_peer_connected(ulong peer, ulong localClient);
 
     [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

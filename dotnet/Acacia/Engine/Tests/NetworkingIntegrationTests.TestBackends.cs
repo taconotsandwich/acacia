@@ -132,6 +132,7 @@ public sealed partial class NetworkingIntegrationTests {
         internal int OfflineTransitionAttempts { get; private set; }
         internal List<(EcsIrBridgeRole Role, ulong Generation)> Transitions { get; } = new();
         internal List<ulong> ConnectedPeers { get; } = new();
+        internal ulong LocalClientIdentity { get; private set; }
         internal List<ulong> DisconnectedPeers { get; } = new();
         internal List<(ulong Peer, byte[] Payload)> Inbound { get; } = new();
         internal List<(ulong LeaseId, bool Accepted)> Completions { get; } = new();
@@ -168,6 +169,7 @@ public sealed partial class NetworkingIntegrationTests {
             ulong generation = Transitions.Count == 0 ? 1 : checked(Transitions[^1].Generation + 1);
             Transitions.Add((role, generation));
             ConnectedPeers.Clear();
+            LocalClientIdentity = 0;
             DisconnectedPeers.Clear();
             Inbound.Clear();
             _outbound.Clear();
@@ -179,8 +181,9 @@ public sealed partial class NetworkingIntegrationTests {
             return 0;
         }
 
-        public uint PeerConnected(ulong peer)
+        public uint PeerConnected(ulong peer, ulong localClient)
         {
+            LocalClientIdentity = localClient;
             ConnectedPeers.Add(peer);
             return 0;
         }

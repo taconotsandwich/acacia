@@ -143,6 +143,15 @@ impl NativeReplicationTransport {
                 bridge.disconnect_peer(peer);
             }
         }
+        if !connected.is_empty() {
+            bridge
+                .bind_local_client(
+                    (role == ReplicationBridgeRole::Client)
+                        .then(|| net.authoritative_client_id())
+                        .flatten(),
+                )
+                .map_err(bridge_error)?;
+        }
         for peer in connected {
             match bridge.connect_peer(peer) {
                 Ok(_) | Err(ReplicationBridgeError::DisconnectPending) => {}

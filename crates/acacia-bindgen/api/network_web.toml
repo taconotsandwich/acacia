@@ -198,7 +198,7 @@ name = "acacia_net_ecs_ir_peer_connected"
 returns = "u32"
 skip_csharp = true
 package = "acacia-networking"
-params = [{ name = "peer", type = "u64" }]
+params = [{ name = "peer", type = "u64" }, { name = "local_client", type = "u64" }]
 
 [[functions]]
 name = "acacia_net_ecs_ir_peer_disconnected"

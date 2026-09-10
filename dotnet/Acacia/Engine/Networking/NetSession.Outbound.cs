@@ -307,7 +307,8 @@ public sealed partial class NetSession {
         {
             return;
         }
-        uint status = _ecsIrBridge!.PeerConnected(peer.Raw);
+        uint status = _ecsIrBridge!.PeerConnected(
+            peer.Raw, _ecsIrRole == EcsIrBridgeRole.Client ? LocalClientId.Raw : 0);
         NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_peer_connected");
     }
 
