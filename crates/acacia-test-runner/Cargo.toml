@@ -41,3 +41,7 @@ required-features = ["build"]
 [[test]]
 name = "native_project"
 required-features = ["build"]
+
+[[test]]
+name = "player_project"
+required-features = ["build"]

@@ -1,0 +1,124 @@
+use acacia_ecs::Name;
+use acacia_script_rs::{script, ScriptCtx, Update};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static UPDATES: AtomicU64 = AtomicU64::new(0);
+
+fn marker(name: &str) {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap();
+    std::fs::write(root.join(name), b"executed").unwrap();
+}
+
+#[script]
+#[derive(Clone, Default)]
+struct Gameplay;
+
+impl Update for Gameplay {
+    fn update(&mut self, cx: &mut ScriptCtx<'_>) {
+        marker("gameplay-updated");
+        UPDATES.fetch_add(1, Ordering::Relaxed);
+        if cx.get::<Name>().unwrap().0 == "panic next update" {
+            panic!("packaged gameplay panic");
+        }
+    }
+}
+
+#[cfg(feature = "acacia-tests")]
+mod tests {
+    use super::*;
+    use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
+    use acacia_test::{acacia_test, TestFailure, TestHost};
+
+    #[acacia_test(host = TestHost::Player, fixture = "assets/worlds/startup.acacia", frame_delta_secs = 0.02, fixed_delta_secs = Some(0.01))]
+    struct PackedWorld {
+        stage: u8,
+    }
+    impl Default for PackedWorld {
+        fn default() -> Self {
+            marker("test-constructed");
+            Self { stage: 0 }
+        }
+    }
+    impl ScriptTest for PackedWorld {
+        fn resume(
+            &mut self,
+            cx: &mut ScriptCtx<'_>,
+            test: &mut TestContext,
+        ) -> Result<TestStep, TestFailure> {
+            if self.stage == 0 {
+                self.stage = 1;
+                return Ok(TestStep::WaitFrames(2));
+            }
+            let node = test.fixture.node("packed startup")?;
+            let entity = cx
+                .resolve_node(node)
+                .ok_or_else(|| TestFailure::assertion("packed node absent"))?;
+            Expect::is_true(UPDATES.load(Ordering::Relaxed) > 0)?;
+            if self.stage == 1 {
+                test.observe("packed-name", cx.get_on::<Name>(entity).unwrap().0.clone())?;
+                self.stage = 2;
+                Ok(TestStep::WaitFixedTicks(2))
+            } else {
+                Ok(TestStep::Complete)
+            }
+        }
+        fn after_each(
+            &mut self,
+            cx: &mut ScriptCtx<'_>,
+            test: &mut TestContext,
+        ) -> Result<(), TestFailure> {
+            let node = test.fixture.node("packed startup")?;
+            test.observe("teardown-live", cx.resolve_node(node).is_some())
+        }
+    }
+
+    #[acacia_test(host = TestHost::Player, fixture = "assets/worlds/startup.acacia")]
+    #[derive(Default)]
+    struct GameplayFault;
+    impl ScriptTest for GameplayFault {
+        fn before_each(
+            &mut self,
+            cx: &mut ScriptCtx<'_>,
+            test: &mut TestContext,
+        ) -> Result<(), TestFailure> {
+            let entity = cx
+                .resolve_node(test.fixture.node("packed startup")?)
+                .unwrap();
+            cx.get_on_mut::<Name>(entity).unwrap().0 = "panic next update".to_owned();
+            Ok(())
+        }
+        fn resume(
+            &mut self,
+            _: &mut ScriptCtx<'_>,
+            _: &mut TestContext,
+        ) -> Result<TestStep, TestFailure> {
+            Ok(TestStep::WaitFrames(1))
+        }
+        fn after_each(
+            &mut self,
+            cx: &mut ScriptCtx<'_>,
+            test: &mut TestContext,
+        ) -> Result<(), TestFailure> {
+            test.observe(
+                "teardown-live",
+                cx.resolve_node(test.fixture.node("packed startup")?)
+                    .is_some(),
+            )
+        }
+    }
+
+    #[acacia_test(host = TestHost::Player, fixture = "assets/worlds/not-packed.acacia")]
+    #[derive(Default)]
+    struct WrongFixture;
+    impl ScriptTest for WrongFixture {
+        fn resume(
+            &mut self,
+            _: &mut ScriptCtx<'_>,
+            _: &mut TestContext,
+        ) -> Result<TestStep, TestFailure> {
+            Err(TestFailure::assertion("wrong fixture body must not run"))
+        }
+    }
+}
