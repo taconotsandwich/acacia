@@ -1,0 +1,208 @@
+use super::*;
+use acacia_ecs::{Entity, Name};
+use acacia_input::{control_path::ControlId, InputResource};
+use acacia_test::native::{Expect, ScriptTest, TestContext, TestPhase, TestStep};
+use acacia_test::{acacia_test, FailureKind, TestFailure};
+
+#[acacia_test(fixture = "world.acacia", tags = ["conformance"], requires = ["input"],
+    frame_delta_secs = 0.03125, fixed_delta_secs = Some(0.015625))]
+#[test_case("two fixed ticks", ticks = 2)]
+#[test_case("three fixed ticks", ticks = 3)]
+#[covers("node.destroy")]
+struct WorldCase {
+    stage: u8,
+    ticks: u64,
+    fixed_start: u64,
+    fixed_callbacks_start: u64,
+    target: Option<Entity>,
+}
+
+impl Default for WorldCase {
+    fn default() -> Self {
+        std::fs::write(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../constructor-ran"),
+            "yes",
+        )
+        .unwrap();
+        Self {
+            stage: 0,
+            ticks: 0,
+            fixed_start: 0,
+            fixed_callbacks_start: 0,
+            target: None,
+        }
+    }
+}
+
+impl ScriptTest for WorldCase {
+    fn before_each(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        // Every case starts in its own process and sees the authored name.
+        Expect::equal(1, UPDATES.load(Ordering::SeqCst))?;
+        let target = cx
+            .resolve_node(test.fixture.node("victim")?)
+            .ok_or_else(|| TestFailure::assertion("fixture alias did not resolve"))?;
+        Expect::equal("victim", cx.get_on::<Name>(target).unwrap().0.as_str())?;
+        cx.get_on_mut::<Name>(target).unwrap().0 = "prepared".to_owned();
+        self.target = Some(target);
+        test.observe("setup", true)
+    }
+
+    fn resume(
+        &mut self,
+        cx: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        Expect::near(0.03125, cx.delta_time() as f64, 0.000001)?;
+        Expect::near(0.015625, cx.fixed_delta_time() as f64, 0.000001)?;
+        let target = self.target.unwrap();
+        match self.stage {
+            0 => {
+                Expect::equal("prepared", cx.get_on::<Name>(target).unwrap().0.as_str())?;
+                test.input.press("Space");
+                test.input.release("Space");
+                test.input.type_text("acacia");
+                test.input.move_pointer(30.0, 40.0);
+                cx.destroy(target);
+                Expect::is_true(cx.is_alive(target))?;
+                self.stage = 1;
+                Ok(TestStep::WaitFrames(1))
+            }
+            1 => {
+                Expect::is_false(cx.is_alive(target))?;
+                Expect::equal(2, test.frame())?;
+                Expect::equal(test.frame(), UPDATES.load(Ordering::SeqCst))?;
+                let input = cx.resource::<InputResource>().ok_or_else(|| {
+                    TestFailure::assertion("production input resource unavailable")
+                })?;
+                let space = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
+                Expect::is_true(input.raw_state.keyboard.is_down(space))?;
+                Expect::is_true(input.raw_state.keyboard.is_up(space))?;
+                Expect::is_false(input.raw_state.keyboard.is_held(space))?;
+                Expect::equal("acacia", input.raw_state.keyboard.text_this_frame())?;
+                Expect::equal([30.0, 40.0], input.raw_state.mouse.position)?;
+                test.observe("input", "ordered tap and text")?;
+                self.fixed_start = test.fixed_tick();
+                self.fixed_callbacks_start = FIXED_UPDATES.load(Ordering::SeqCst);
+                self.stage = 2;
+                Ok(TestStep::WaitFixedTicks(self.ticks))
+            }
+            _ => {
+                Expect::equal(TestPhase::FixedUpdate, test.phase())?;
+                Expect::equal(self.fixed_start + self.ticks, test.fixed_tick())?;
+                Expect::equal(
+                    self.fixed_callbacks_start + self.ticks,
+                    FIXED_UPDATES.load(Ordering::SeqCst),
+                )?;
+                test.observe("waited_fixed_ticks", self.ticks)?;
+                test.attach_text("proof.txt", "real project callback completed");
+                Ok(TestStep::Complete)
+            }
+        }
+    }
+
+    fn after_each(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        Expect::equal(TestPhase::Teardown, test.phase())?;
+        test.input.release_all();
+        test.observe("teardown", true)
+    }
+}
+
+#[acacia_test(fixture = "panic.acacia", tags = ["conformance"])]
+#[derive(Default)]
+struct GameplayFault;
+
+impl ScriptTest for GameplayFault {
+    fn resume(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        _: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        Ok(TestStep::Complete)
+    }
+    fn after_each(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        test.observe("teardown", true)
+    }
+}
+
+#[acacia_test(tags = ["conformance"])]
+#[derive(Default)]
+struct BodyAndTeardownFault;
+
+impl ScriptTest for BodyAndTeardownFault {
+    fn resume(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        _: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        Err(TestFailure::assertion("primary failure"))
+    }
+    fn after_each(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        test.observe("teardown", true)?;
+        Err(TestFailure::assertion("cleanup failure"))
+    }
+}
+
+#[acacia_test(tags = ["conformance"], max_frames = 2)]
+#[derive(Default)]
+struct FrameTimeout;
+
+impl ScriptTest for FrameTimeout {
+    fn resume(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        _: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        Ok(TestStep::WaitFrames(100))
+    }
+    fn after_each(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        test.observe("teardown", true)
+    }
+}
+
+#[acacia_test(tags = ["conformance"])]
+#[derive(Default)]
+struct SetupFault;
+
+impl ScriptTest for SetupFault {
+    fn before_each(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        _: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        Err(TestFailure::new(FailureKind::Setup, "setup failure"))
+    }
+    fn resume(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        _: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        panic!("setup failure must prevent body execution");
+    }
+    fn after_each(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<(), TestFailure> {
+        test.observe("teardown", true)
+    }
+}
