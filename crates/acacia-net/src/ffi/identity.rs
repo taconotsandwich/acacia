@@ -129,7 +129,6 @@ pub extern "C" fn acacia_net_entity_set_owner(entity: FfiEntity, owner: u64) -> 
                 match error {
                     NetworkIdentityError::EntityDead => StatusCode::EntityDead as u32,
                     NetworkIdentityError::NotAuthority => net_status::Conflict,
-                    NetworkIdentityError::NotReplicated => StatusCode::ComponentNotFound as u32,
                     NetworkIdentityError::OwnerNotConnected => net_status::NotConnected,
                     NetworkIdentityError::CommandsUnavailable => net_status::WorldUnavailable,
                 }

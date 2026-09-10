@@ -44,8 +44,6 @@ impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
     ) -> Result<(), NetworkIdentityError> {
         let generation = validate_owner_change(
             self.is_alive(entity),
-            self.resource::<NetworkEntityRegistry>()
-                .is_some_and(|registry| registry.id_for(entity).is_some()),
             self.resource::<ReplicationBridgeSession>().as_deref(),
             owner,
         )?;
@@ -106,14 +104,13 @@ pub enum NetworkIdentityError {
     NotAuthority,
     #[error("entity is not alive")]
     EntityDead,
-    #[error("entity has no authoritative replication identity")]
-    NotReplicated,
     #[error("owner is not a connected client")]
     OwnerNotConnected,
     #[error("network script commands require an active host script scope")]
     CommandsUnavailable,
 }
 
+/// Set authority-side ownership, including before a new node's first replication emission.
 pub fn set_network_owner(
     world: &mut World,
     entity: Entity,
@@ -136,9 +133,6 @@ pub(crate) fn validate_world_owner_change(
 ) -> Result<u64, NetworkIdentityError> {
     validate_owner_change(
         world.is_alive(entity),
-        world
-            .get_resource::<NetworkEntityRegistry>()
-            .is_some_and(|registry| registry.id_for(entity).is_some()),
         world.get_resource::<ReplicationBridgeSession>().as_deref(),
         owner,
     )
@@ -146,7 +140,6 @@ pub(crate) fn validate_world_owner_change(
 
 fn validate_owner_change(
     alive: bool,
-    replicated: bool,
     bridge: Option<&ReplicationBridgeSession>,
     owner: Option<ConnectionId>,
 ) -> Result<u64, NetworkIdentityError> {
@@ -159,9 +152,6 @@ fn validate_owner_change(
     }
     if !alive {
         return Err(NetworkIdentityError::EntityDead);
-    }
-    if !replicated {
-        return Err(NetworkIdentityError::NotReplicated);
     }
     if owner.is_some_and(|owner| owner.0 == 0 || !bridge.peers().contains(&owner)) {
         return Err(NetworkIdentityError::OwnerNotConnected);

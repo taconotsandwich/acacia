@@ -63,8 +63,9 @@ pub fn install(world: &mut World, file: NodeFile, waiting: bool) -> (AssetId, Ha
     let dependency = waiting.then(AssetId::new);
     let mut server = AssetServer::new();
     server.register_loader(Loader { file, dependency });
-    if let Some(id) = dependency {
-        server.add_catalog(SingleCatalog(CatalogEntry {
+    let entries = std::iter::once(asset)
+        .chain(dependency)
+        .map(|id| CatalogEntry {
             asset_id: id,
             type_name: NodeAsset::TYPE_NAME.into(),
             content_group: GroupId(1),
@@ -72,9 +73,12 @@ pub fn install(world: &mut World, file: NodeFile, waiting: bool) -> (AssetId, Ha
             compressed_size: 0,
             uncompressed_size: 0,
             dependencies: vec![],
-            keys: vec!["project://dependency".into()],
+            keys: vec![format!("project://{id}")],
             labels: vec![],
-        }));
+        })
+        .collect();
+    server.add_catalog(FixtureCatalog(entries));
+    if let Some(id) = dependency {
         let dependency = server.load_from_bytes::<NodeAsset>(id, &[]);
         assert_eq!(dependency.state(), acacia_loader::HandleState::Loaded);
     }
@@ -84,10 +88,10 @@ pub fn install(world: &mut World, file: NodeFile, waiting: bool) -> (AssetId, Ha
     (asset, handle)
 }
 
-struct SingleCatalog(CatalogEntry);
-impl Catalog for SingleCatalog {
+struct FixtureCatalog(Vec<CatalogEntry>);
+impl Catalog for FixtureCatalog {
     fn resolve_id(&self, id: AssetId) -> Option<&CatalogEntry> {
-        (id == self.0.asset_id).then_some(&self.0)
+        self.0.iter().find(|entry| entry.asset_id == id)
     }
     fn resolve_key(&self, _: &str) -> Option<&CatalogEntry> {
         None
@@ -99,6 +103,6 @@ impl Catalog for SingleCatalog {
         None
     }
     fn all_entries(&self) -> &[CatalogEntry] {
-        std::slice::from_ref(&self.0)
+        &self.0
     }
 }

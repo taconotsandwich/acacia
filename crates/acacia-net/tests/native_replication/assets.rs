@@ -94,3 +94,81 @@ fn asset_spawns_preserve_authored_fields_and_hierarchy_before_native_awake() {
         assert_eq!(target.world.alive_count(), 0);
     }
 }
+
+#[test]
+fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
+    use acacia_net::authority::NetworkOwner;
+    use acacia_net::replication::{NetworkScriptCommands, NetworkScriptExt};
+    use acacia_script_rs::access::{EventAccessRegistry, ResourceAccessRegistry};
+    use acacia_script_rs::ctx::ScriptSeams;
+    use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+    let mut source = Fixture::new(false);
+    source
+        .world
+        .insert_resource(source.registry.script_reference_fields().unwrap());
+    source.world.insert_resource(bridge());
+    source
+        .world
+        .insert_resource(NetworkScriptCommands::default());
+    let mut file = node_assets::file();
+    file.nodes[0].scripts.insert(
+        source.registry.iter().next().unwrap().name().to_string(),
+        Value::Table(
+            [("health".into(), Value::Integer(90))]
+                .into_iter()
+                .collect(),
+        ),
+    );
+    let (asset_id, _handle) = node_assets::install(&mut source.world, file, false);
+    let mut resources = ResourceAccessRegistry::new();
+    resources.register::<NetworkEntityRegistry>();
+    resources.register::<ReplicationBridgeSession>();
+    resources.register::<NetworkScriptCommands>();
+    let seams = ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()))
+        .with_assets(acacia_script_rs::AssetSeam::local());
+    let caller = source.world.spawn();
+    let mut scope = DeferredWorldScope::enter(&mut source.world);
+    let root = {
+        let mut ctx = ScriptCtx::new(
+            caller,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(scope.world()),
+            &seams,
+        );
+        let asset = ctx
+            .load_asset_by_id::<acacia_script_rs::NodeAsset>(asset_id)
+            .unwrap();
+        let root = ctx
+            .spawn_node(&asset, acacia_script_rs::SpawnOptions::default())
+            .unwrap();
+        assert!(ctx.network_identity(root).is_none());
+        ctx.set_network_owner(root, Some(PEER)).unwrap();
+        root
+    };
+    assert!(scope.world().is_reserved_entity(root));
+    scope.commit();
+    assert_eq!(
+        flush_core_commands(&mut source.world),
+        acacia_scripting_core::StatusCode::Ok
+    );
+    assert_eq!(
+        source.world.get_component::<NetworkOwner>(root).unwrap().0,
+        PEER
+    );
+    source.activate();
+    let bridge = bridge();
+    emit(&mut EcsIrServerReplication::new(), &mut source, &bridge);
+    let batch = take_batch(&bridge);
+    let root_id = source
+        .world
+        .resource::<NetworkEntityRegistry>()
+        .id_for(root)
+        .unwrap();
+    assert_eq!(batch.spawns().len(), 2);
+    assert!(batch
+        .owners()
+        .iter()
+        .any(|owner| owner.entity() == root_id && owner.owner() == Some(PEER)));
+}
