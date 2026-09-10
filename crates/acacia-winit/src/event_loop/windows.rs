@@ -97,6 +97,7 @@ impl AcaciaApp {
             not(target_arch = "wasm32")
         ))]
         {
+            #[cfg(feature = "accessibility")]
             self.accessibility.insert(
                 id,
                 accesskit_winit::Adapter::with_event_loop_proxy(
@@ -209,6 +210,7 @@ impl AcaciaApp {
         self.candidate_areas.remove(&id);
         // A window that is gone takes its meaning with it, so the ids it used
         // are not held against whatever window is opened next.
+        #[cfg(feature = "accessibility")]
         self.accessibility.remove(&id);
         if let Some(accessibility) = self.app.world.get_resource_mut::<WindowAccessibility>() {
             accessibility.forget(id);

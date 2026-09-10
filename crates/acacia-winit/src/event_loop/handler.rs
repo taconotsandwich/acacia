@@ -100,9 +100,9 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
 
         // The platform adapter reads every window event before the application
         // does: focus and geometry are facts it reports on too.
-        let native = self.windows.get(&id).cloned();
-        if let (Some(adapter), Some(native)) = (self.accessibility.get_mut(&id), native) {
-            adapter.process_event(&native, &event);
+        #[cfg(feature = "accessibility")]
+        if let (Some(adapter), Some(native)) = (self.accessibility.get_mut(&id), self.windows.get(&id)) {
+            adapter.process_event(native, &event);
         }
 
         match event {
@@ -398,6 +398,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     }
                 }
             }
+            #[cfg(feature = "accessibility")]
             AcaciaEvent::Accessibility(event) => self.on_accessibility_event(event),
         }
     }

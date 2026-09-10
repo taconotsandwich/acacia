@@ -194,6 +194,7 @@ impl AcaciaApp {
 
         // The frame that just ran settled what every window means; the
         // platform hears about it before this frame is presented.
+        #[cfg(feature = "accessibility")]
         self.publish_accessibility();
 
         if let Some((texture_handle, frame)) = acquired_frame {

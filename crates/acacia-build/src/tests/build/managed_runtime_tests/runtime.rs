@@ -112,6 +112,7 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
 fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
     let features = BuildFeaturesSection::default();
     let release = vec![
+        "platform-accessibility".to_string(),
         "async-loading".to_string(),
         "submit-validation".to_string(),
         "runtime-codecs".to_string(),
@@ -138,6 +139,19 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         build_features_cargo_features(&features, BuildProfile::Dev),
         dev
     );
+}
+
+#[test]
+fn platform_accessibility_can_be_disabled_in_every_profile() {
+    let features = BuildFeaturesSection {
+        platform_accessibility: false,
+        ..BuildFeaturesSection::default()
+    };
+    for profile in [BuildProfile::Dev, BuildProfile::Release] {
+        assert!(!build_features_cargo_features(&features, profile)
+            .iter()
+            .any(|feature| feature == "platform-accessibility"));
+    }
 }
 
 #[test]

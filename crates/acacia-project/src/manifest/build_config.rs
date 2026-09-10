@@ -245,6 +245,8 @@ pub struct BuildFeaturesSection {
     /// a game that reads raw controls -- `interner.intern(path)` and
     /// `raw_state.keyboard.is_down(id)` -- keeps working unchanged.
     pub input_maps: bool,
+    /// Keep the platform screen-reader bridge compiled in. Default `true`.
+    pub platform_accessibility: bool,
     /// Keep the lock-free asset handle payload slot. Default `true`. `false`
     /// selects the `parking_lot` `RwLock` slot the no-`std` build already
     /// uses and drops `arc-swap` from a release build; a payload read costs
@@ -296,6 +298,7 @@ impl Default for BuildFeaturesSection {
             submit_validation: true,
             parallel: true,
             input_maps: true,
+            platform_accessibility: true,
             lockfree_handles: true,
             concurrent_assets: true,
             audio_vorbis: true,

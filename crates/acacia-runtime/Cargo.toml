@@ -33,6 +33,7 @@ default = [
     "env-filter",
     "parallel",
     "input-maps",
+    "platform-accessibility",
     "lockfree-handles",
     "concurrent-registry",
     "audio-vorbis",
@@ -214,6 +215,7 @@ server = [
 ]
 web = []
 acacia-core = ["acacia-script-cs?/acacia-core"]
+platform-accessibility = ["acacia-winit?/accessibility"]
 internal-window = ["dep:acacia-window", "dep:acacia-winit", "acacia-script-cs?/internal-window"]
 acacia-input = [
     "acacia-core",
@@ -536,7 +538,7 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true
 # graph.
 acacia-video = { path = "../acacia-video", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
-acacia-winit = { path = "../acacia-winit", optional = true }
+acacia-winit = { path = "../acacia-winit", default-features = false, optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # default-features = false keeps the hot-reload (notify watcher) choice with

@@ -418,6 +418,9 @@ pub(super) fn build_features_cargo_features(
 ) -> Vec<String> {
     let release = profile == BuildProfile::Release;
     let mut list = Vec::new();
+    if features.platform_accessibility {
+        list.push("platform-accessibility".to_string());
+    }
     if features.async_loading {
         list.push("async-loading".to_string());
     }
