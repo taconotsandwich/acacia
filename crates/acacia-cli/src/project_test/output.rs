@@ -164,9 +164,9 @@ fn json(
     writeln!(output)
 }
 
-pub(super) fn image(
+pub(super) fn build_result(
     output: &mut impl Write,
-    image: &acacia_test_runner::TestImage,
+    result: &Result<acacia_test_runner::TestImage, TestFailure>,
 ) -> io::Result<()> {
-    json(output, image, false)
+    json(output, result, false)
 }

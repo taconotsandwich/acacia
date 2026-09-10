@@ -32,6 +32,23 @@ fn listing_tests_reports_the_build_deadline_and_reaps_the_compiler() {
     fixture.assert_failure("timeout");
 }
 
+#[test]
+fn editor_build_command_preserves_typed_capability_failures() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_acacia"))
+        .args(["test", "build", "--project"])
+        .arg(directory.path())
+        .args(["--host", "app", "--target", "web"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let response: Result<acacia_test_runner::TestImage, acacia_test::TestFailure> =
+        serde_json::from_slice(&output.stdout).unwrap();
+    let failure = response.unwrap_err();
+    assert_eq!(failure.kind, acacia_test::FailureKind::Capability);
+    assert!(failure.message.contains("require the Player host"));
+}
+
 struct Fixture {
     child: Child,
     compiler_marker: PathBuf,

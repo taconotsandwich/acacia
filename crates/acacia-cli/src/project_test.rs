@@ -1,4 +1,5 @@
 use crate::error::CliError;
+use acacia_test::{FailureKind, TestFailure};
 use acacia_test_runner::TestRunner;
 use std::{
     io,
@@ -25,20 +26,26 @@ pub fn cmd_test(action: TestAction) -> Result<(), CliError> {
     match action {
         TestAction::Build(args) => {
             let canceled = cancellation_token()?;
-            let project = args.project.canonicalize()?;
-            let image = acacia_test_runner::project_image(
-                &project,
-                acacia_test_runner::TestBuildRequest {
-                    host: args.host,
-                    target: args.target,
-                    runtime: args.runtime,
-                    timeout,
-                },
-                &canceled,
-            )
-            .map_err(|error| CliError::Other(error.to_string()))?;
-            output::image(&mut output, &image)?;
-            Ok(())
+            let result = args
+                .project
+                .canonicalize()
+                .map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))
+                .and_then(|project| {
+                    acacia_test_runner::project_image(
+                        &project,
+                        acacia_test_runner::TestBuildRequest {
+                            host: args.host,
+                            target: args.target,
+                            runtime: args.runtime,
+                            timeout,
+                        },
+                        &canceled,
+                    )
+                });
+            output::build_result(&mut output, &result)?;
+            result
+                .map(|_| ())
+                .map_err(|error| CliError::Other(error.to_string()))
         }
         TestAction::List(args) => {
             execution::list(&runner, cancellation_token()?, args, &mut output)
