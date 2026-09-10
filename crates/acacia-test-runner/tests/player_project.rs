@@ -84,14 +84,16 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
         .find(|result| result.descriptor.name == "GameplayFault")
         .unwrap();
     assert_eq!(fault.status, TestStatus::Failed, "{fault:#?}");
-    assert!(
-        fault
-            .failures
-            .iter()
-            .any(|failure| failure.kind == FailureKind::Script
-                && failure.message.contains("packaged gameplay panic")),
-        "{fault:#?}"
-    );
+    let failure = fault
+        .failures
+        .iter()
+        .find(|failure| failure.kind == FailureKind::Script)
+        .expect("packaged gameplay panic must fail the case");
+    let actual = failure.actual.as_ref().expect("dispatch context");
+    assert_eq!(actual["script"], "player_conformance::Gameplay");
+    assert_eq!(actual["callback"], "Update");
+    assert!(actual["frame"].as_u64().is_some_and(|frame| frame > 0));
+    assert!(actual["entity"]["index"].as_u64().is_some());
     assert!(fault
         .observations
         .iter()
