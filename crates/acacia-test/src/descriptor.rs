@@ -70,7 +70,9 @@ impl TestOptions {
         ] {
             if let Some(delta) = delta {
                 if !delta.is_finite() || !(1.0e-5..=0.1).contains(&delta) {
-                    return Err(format!("{name} must be finite and between 0.00001 and 0.1 seconds"));
+                    return Err(format!(
+                        "{name} must be finite and between 0.00001 and 0.1 seconds"
+                    ));
                 }
             }
         }
@@ -100,6 +102,8 @@ impl TestDescriptor {
         if self.id.trim().is_empty() || self.name.trim().is_empty() {
             return Err("a test requires a nonempty id and name".to_owned());
         }
-        self.options.validate().map_err(|error| format!("{}: {error}", self.id))
+        self.options
+            .validate()
+            .map_err(|error| format!("{}: {error}", self.id))
     }
 }
