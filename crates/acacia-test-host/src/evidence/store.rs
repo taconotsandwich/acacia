@@ -140,7 +140,8 @@ impl EvidenceStore for MemoryEvidenceStore {
 }
 
 fn absolute(path: &Path) -> io::Result<PathBuf> {
-    if !path.is_absolute()
+    // Virtual paths have a lexical root even on targets without a filesystem.
+    if !path.has_root()
         || path
             .components()
             .any(|part| !matches!(part, Component::Normal(_) | Component::RootDir))

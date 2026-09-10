@@ -103,7 +103,7 @@ impl RemoteEvidence {
 
 fn checked(path: &str) -> Result<&Path, TestFailure> {
     let path = Path::new(path);
-    if !path.is_absolute()
+    if !path.has_root()
         || path
             .components()
             .any(|part| !matches!(part, Component::RootDir | Component::Normal(_)))
