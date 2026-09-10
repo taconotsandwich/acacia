@@ -41,7 +41,7 @@ pub fn build_packaged_project_tests(
         profile,
         options,
     } = selection;
-    if !target.supports_server_build() {
+    if matches!(target, TargetPlatform::Bare | TargetPlatform::Web) {
         return Err(CliError::Other(format!(
             "packaged Player test entry is not available for {}",
             target.as_str()
@@ -66,10 +66,37 @@ pub fn build_packaged_project_tests(
             BuildProfile::Release => "release",
         });
     context.cache_dir = context.cache_dir.join("player-tests");
+    let _lock = lock_build(&context.cache_dir, deadline, canceled)?;
     let product = context.product_name();
     check()?;
     let bundle = super::build_context(context, options)?;
     check()?;
+    if matches!(
+        target,
+        TargetPlatform::Android | TargetPlatform::Ios | TargetPlatform::IosSimulator
+    ) {
+        let platform = if target == TargetPlatform::Android {
+            "android"
+        } else {
+            "ios"
+        };
+        return Ok(TestPlayerBuild {
+            product_path: crate::bundle::assemble_mobile_application(
+                &bundle.join(format!("{product}-{platform}")),
+                &product,
+                target,
+                profile,
+                Some(deadline),
+                &|| canceled.load(std::sync::atomic::Ordering::Acquire),
+            )?,
+            bundle_dir: bundle,
+            executable: None,
+            bundle_id: Some(format!(
+                "com.acacia.{}",
+                crate::bundle::identifier_suffix(&product, true)
+            )),
+        });
+    }
     let executable = match target {
         TargetPlatform::MacOS => bundle.join(format!("{product}.app/Contents/MacOS/{product}")),
         TargetPlatform::Windows => bundle.join(&product).join(format!("{product}.exe")),
@@ -91,6 +118,29 @@ pub fn build_packaged_project_tests(
         executable: Some(executable),
         bundle_id: None,
     })
+}
+
+fn lock_build(
+    directory: &Path,
+    deadline: Instant,
+    canceled: &Arc<AtomicBool>,
+) -> Result<std::fs::File, CliError> {
+    acacia_process_supervisor::check_cancellation(
+        "lock Player test build",
+        Some(deadline),
+        &|| canceled.load(std::sync::atomic::Ordering::Acquire),
+    )?;
+    std::fs::create_dir_all(directory)?;
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(directory.join("build.lock"))?;
+    acacia_process_supervisor::lock_file(&file, "lock Player test build", Some(deadline), &|| {
+        canceled.load(std::sync::atomic::Ordering::Acquire)
+    })?;
+    Ok(file)
 }
 
 #[cfg(test)]

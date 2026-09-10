@@ -8,11 +8,13 @@ mod apple;
 mod bare;
 mod desktop;
 mod ios;
+mod mobile;
 
 pub use android::{bundle_android, resolve_android_sdk};
 pub use bare::bundle_bare;
 pub use desktop::{bundle_linux, bundle_macos, bundle_windows};
 pub use ios::bundle_ios;
+pub use mobile::assemble_mobile_application;
 
 fn executable_parent_payload(executable: &Path) -> PathBuf {
     executable
@@ -79,6 +81,14 @@ fn find_named_or_ext(dir: &Path, name: &str, ext: &str) -> Option<PathBuf> {
                 .into_iter()
                 .find(|path| path.extension().and_then(|value| value.to_str()) == Some(ext))
         })
+}
+
+pub(crate) fn identifier_suffix(value: &str, project_tests: bool) -> String {
+    let mut identifier = sanitize_identifier(value);
+    if project_tests {
+        identifier.push_str(".acaciatests");
+    }
+    identifier
 }
 
 pub fn sanitize_identifier(value: &str) -> String {

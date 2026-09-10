@@ -18,6 +18,7 @@ fn bundle_ios_without_declarations(
         std::path::Path::new(""),
         &BundleSection::default(),
         target,
+        false,
     )
 }
 
@@ -219,6 +220,7 @@ fn test_bundle_ios_merges_declared_info_plist_keys_without_clobbering_required_k
         dir.path(),
         &bundle,
         TargetPlatform::Ios,
+        false,
     )
     .unwrap();
 
@@ -335,6 +337,7 @@ fn test_bundle_ios_force_loads_declared_static_archives() {
         dir.path(),
         &bundle,
         TargetPlatform::Ios,
+        false,
     )
     .unwrap();
 
@@ -370,6 +373,7 @@ fn test_bundle_ios_skips_and_rejects_incompatible_native_libraries() {
         dir.path(),
         &skipped,
         TargetPlatform::IosSimulator,
+        false,
     )
     .unwrap();
     assert!(!out.join("TestGame-ios/Libraries/device-only.a").exists());
@@ -391,6 +395,7 @@ fn test_bundle_ios_skips_and_rejects_incompatible_native_libraries() {
         dir.path(),
         &rejected,
         TargetPlatform::Ios,
+        false,
     )
     .unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
@@ -430,6 +435,7 @@ fn test_bundle_ios_stages_declared_resources_at_the_app_root() {
         dir.path(),
         &bundle,
         TargetPlatform::Ios,
+        false,
     )
     .unwrap();
 
@@ -472,6 +478,7 @@ fn test_bundle_ios_rejects_resources_that_collide_with_generated_payloads() {
         dir.path(),
         &bundle,
         TargetPlatform::Ios,
+        false,
     )
     .unwrap_err();
 
@@ -506,7 +513,7 @@ fn test_bundle_android() {
     std::fs::write(main.join("assets/scripts/stale.bin"), "stale").unwrap();
     std::fs::write(project.join("app/build/preserved.bin"), "gradle").unwrap();
 
-    bundle_android(&out, "Test Game", &linked).unwrap();
+    bundle_android(&out, "Test Game", &linked, false).unwrap();
 
     let jni = main.join("jniLibs/arm64-v8a");
     let assets = main.join("assets");
@@ -567,7 +574,7 @@ fn test_bundle_android_missing_runtime_preserves_previous_payload() {
     std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
     std::fs::write(&previous, "last-good").unwrap();
 
-    let error = bundle_android(&out, "TestGame", &linked).unwrap_err();
+    let error = bundle_android(&out, "TestGame", &linked, false).unwrap_err();
 
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
     assert_eq!(error.to_string(), "missing Android runtime .so");
@@ -609,3 +616,6 @@ fn test_bundle_linux_missing_executable() {
     assert!(result.is_err());
     assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
 }
+
+#[path = "mobile.rs"]
+mod mobile;

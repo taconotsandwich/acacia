@@ -14,6 +14,7 @@ pub(super) fn step_bundle(
     std::fs::create_dir_all(&output_dir)?;
 
     let product_name = ctx.product_name();
+    let project_tests = ctx.test_host == Some(super::context::TestBuildHost::Player);
 
     let executable = match ctx.target {
         TargetPlatform::Windows => linked_dir.join(format!("{product_name}.exe")),
@@ -42,7 +43,7 @@ pub(super) fn step_bundle(
             eprintln!("  bundled Linux package to {}", output_dir.display());
         }
         TargetPlatform::Android => {
-            crate::bundle::bundle_android(&output_dir, &product_name, linked_dir)?;
+            crate::bundle::bundle_android(&output_dir, &product_name, linked_dir, project_tests)?;
             eprintln!(
                 "  bundled Android Gradle project to {}",
                 output_dir.display()
@@ -56,6 +57,7 @@ pub(super) fn step_bundle(
                 &ctx.project_dir,
                 &ctx.manifest.bundle,
                 ctx.target,
+                project_tests,
             )?;
             eprintln!(
                 "  bundled iOS Xcode-ready project ({}) to {}",

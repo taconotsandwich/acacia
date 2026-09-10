@@ -49,6 +49,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     let target_triple = ctx.rust_target().to_string();
 
     if release
+        && ctx.test_host != Some(super::context::TestBuildHost::Player)
         && !ctx.host_kind().is_no_std()
         && !super::runtime::runtime_uses_host_target(ctx.target, ctx.is_server())
     {
@@ -252,7 +253,13 @@ fn inspection_host(
     ctx: &BuildContext,
     target_triple: &str,
 ) -> Result<(TargetPlatform, String), CliError> {
-    if !ctx.host_kind().is_no_std() {
+    if !ctx.host_kind().is_no_std()
+        && !(ctx.test_host == Some(super::context::TestBuildHost::Player)
+            && matches!(
+                ctx.target,
+                TargetPlatform::Android | TargetPlatform::Ios | TargetPlatform::IosSimulator
+            ))
+    {
         return Ok((ctx.target, target_triple.to_string()));
     }
     let host =
