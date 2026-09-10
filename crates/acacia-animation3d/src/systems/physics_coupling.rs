@@ -20,6 +20,8 @@ pub struct AnimationPhysicsCache {
     body_targets: BTreeMap<Entity, Option<(Vec3, Quat)>>,
     drive_reports: HashSet<(Entity, String)>,
     blend_reports: HashSet<(Entity, String)>,
+    control_reports: HashSet<(Entity, String)>,
+    controlled_ready: HashSet<Entity>,
 }
 
 impl acacia_core::Resource for AnimationPhysicsCache {}
@@ -35,6 +37,7 @@ pub fn animation_drive_physics(
             &RagdollMapping,
             &GlobalTransform3D,
             &Animator3D,
+            Option<&crate::ragdoll::RagdollControl>,
         ),
         Active,
     >,
@@ -57,7 +60,10 @@ pub fn animation_drive_physics(
     cache.body_targets.clear();
     let mut seen = HashSet::new();
     let mut reports = HashSet::new();
-    for (entity, skeleton_ref, pose, mapping, global, animator) in controllers.iter() {
+    for (entity, skeleton_ref, pose, mapping, global, animator, control) in controllers.iter() {
+        if control.is_some() && !cache.controlled_ready.contains(&entity) {
+            continue;
+        }
         if !animator.enabled {
             continue;
         }
@@ -104,6 +110,11 @@ pub fn animation_drive_physics(
             continue;
         }
         scratch.animated.clone_from(&pose.local_transforms);
+        if let Some(control) = control {
+            for target in &mut scratch.targets {
+                target.binding.physics_weight *= control.weight();
+            }
+        }
         scratch.ready = true;
         // Publish after validation, never partially drive an invalid mapping.
         for target in &scratch.targets {

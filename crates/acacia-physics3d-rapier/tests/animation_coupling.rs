@@ -302,3 +302,6 @@ fn frame_clock_controller_does_not_drive_a_fixed_physics_target() {
             .abs_diff_eq(Vec3::new(3.0, 4.0, 0.0), 1e-4)
     );
 }
+
+#[path = "animation_coupling/transitions.rs"]
+mod transitions;

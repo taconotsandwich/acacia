@@ -10,8 +10,12 @@
 ///
 /// Runs after evaluation on the animator's simulation clock, never on redraw.
 pub fn root_motion_apply<const FIXED: bool>(mut query: Query<RootMotionApplyItem<'_>, Active>) {
-    for (_entity, animator, delta, transform, global) in query.iter_mut() {
+    for (_entity, animator, delta, transform, global, ragdoll) in query.iter_mut() {
         if (animator.update_mode == AnimationUpdateMode::Fixed) != FIXED {
+            continue;
+        }
+        if ragdoll.is_some_and(crate::ragdoll::RagdollControl::owns_root_motion) {
+            *delta = RootMotionDelta::default();
             continue;
         }
         match (transform, global) {

@@ -34,6 +34,7 @@ type AnimationEvaluateItem<'a> = (
     Option<&'a mut MorphWeights>,
     Option<&'a GlobalTransform3D>,
     Option<&'a mut RootMotionDelta>,
+    Option<&'a crate::ragdoll::RagdollMapping>,
 );
 
 type AnimationControllerItem<'a> = (
@@ -261,9 +262,10 @@ impl acacia_core::Resource for AnimationEvaluationCache {}
 type RootMotionApplyItem<'a> = (
     Entity,
     &'a Animator3D,
-    &'a RootMotionDelta,
+    &'a mut RootMotionDelta,
     Option<&'a mut LocalTransform3D>,
     Option<&'a mut GlobalTransform3D>,
+    Option<&'a crate::ragdoll::RagdollControl>,
 );
 
 type SocketSourceItem<'a> = (Entity, &'a SkeletonRef, &'a PoseOutput);

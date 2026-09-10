@@ -7,6 +7,9 @@ use std::collections::HashSet;
 
 use crate::skeleton::{BoneTransform, Skeleton, SkeletonError};
 
+mod control;
+pub use control::{RagdollControl, RagdollPhase};
+
 /// A body's rigid attachment frame, expressed in its skeleton bone's space.
 /// Physics has no scale channel; animated scale is retained during blend-back.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,6 +31,12 @@ pub struct RagdollMapping {
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum RagdollError {
+    #[error("ragdoll transition duration must be finite and nonnegative")]
+    Duration,
+    #[error("ragdoll recovery root {0} must reference a mapped bone with nonzero weight")]
+    Root(u16),
+    #[error("ragdoll body {0:?} is unavailable, static, or owned by another controller")]
+    Body(Entity),
     #[error("ragdoll skeleton: {0}")]
     Skeleton(#[from] SkeletonError),
     #[error("ragdoll pose contains {actual} bones, expected {expected}")]
@@ -188,7 +197,7 @@ fn valid_transform(transform: BoneTransform) -> bool {
 }
 
 #[cfg(any(feature = "physics", test))]
-fn decompose(matrix: Mat4, context: &str) -> Result<BoneTransform, RagdollError> {
+pub(crate) fn decompose(matrix: Mat4, context: &str) -> Result<BoneTransform, RagdollError> {
     if !matrix.is_finite() || matrix.determinant().abs() < 1e-8 {
         return Err(RagdollError::Transform(context.into()));
     }

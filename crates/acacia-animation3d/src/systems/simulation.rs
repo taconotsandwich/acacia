@@ -48,6 +48,7 @@ pub fn animation_evaluate<const FIXED: bool>(
         mut morph_weights,
         global,
         mut root_motion,
+        ragdoll,
     ) in query.iter_mut()
     {
         let scratch = evaluation_cache.get(entity, evaluation_frame);
@@ -126,7 +127,9 @@ pub fn animation_evaluate<const FIXED: bool>(
         }
 
         bindings.bind(&skeleton_arc, &graph, animator, scratch);
-        if !scratch.needs_evaluation(skeleton, &graph, animator) {
+        // Physics overwrites PoseOutput after evaluation. Always regenerate the
+        // graph pose for coupling, including a graph consisting only of rest.
+        if ragdoll.is_none() && !scratch.needs_evaluation(skeleton, &graph, animator) {
             scratch
                 .pose_history
                 .commit(pose_output, morph_weights.as_deref(), mode);

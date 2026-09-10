@@ -74,6 +74,8 @@ impl Plugin for AnimationRuntimePlugin {
             .register_component::<MorphTargetRef>("MorphTargetRef");
         app.world
             .register_component::<RagdollMapping>("RagdollMapping");
+        app.world
+            .register_component::<crate::ragdoll::RagdollControl>("RagdollControl");
 
         if let Some(registry) = app
             .world
@@ -156,6 +158,12 @@ fn animation_key(value: u64) -> ScheduleNodeKey {
 #[cfg(feature = "physics")]
 fn install_physics_coupling(app: &mut App) {
     add_default_resource::<crate::systems::AnimationPhysicsCache>(app);
+    app.schedule.upsert_exclusive_system(
+        Phase::FixedUpdate,
+        animation_key(7),
+        "AnimationRagdollPrepare",
+        crate::systems::animation_prepare_ragdolls,
+    );
     app.schedule.upsert_system(
         Phase::FixedUpdate,
         animation_key(5),
@@ -171,6 +179,8 @@ fn install_physics_coupling(app: &mut App) {
         crate::systems::animation_blend_physics,
     );
     for (before, after) in [
+        ("AnimationRagdollPrepare", "AnimEvaluate"),
+        ("AnimationRagdollPrepare", "PhysicsSync3D"),
         ("AnimationTransformPropagate", "AnimationPhysicsDrive"),
         ("PhysicsSync3D", "AnimationPhysicsDrive"),
         ("AnimationPhysicsDrive", "PhysicsStep3D"),

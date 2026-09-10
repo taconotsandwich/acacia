@@ -64,6 +64,11 @@ include!("systems/controller_outputs.rs");
 include!("systems/presentation.rs");
 #[cfg(feature = "physics")]
 include!("systems/physics_coupling.rs");
+#[cfg(feature = "physics")]
+#[path = "systems/ragdoll_control.rs"]
+mod ragdoll_control;
+#[cfg(feature = "physics")]
+pub use ragdoll_control::animation_prepare_ragdolls;
 #[cfg(feature = "runtime-render")]
 include!("systems/render_sync.rs");
 include!("systems/root_motion.rs");
