@@ -1,6 +1,10 @@
-use std::path::{Path, PathBuf};
+use std::{
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 use acacia_pkg::checkout::Checkout;
+use acacia_pkg::control::PackageControl;
 use acacia_pkg::error::PkgError;
 use acacia_pkg::git_cache::GitCache;
 use acacia_pkg::git_version_provider::GitVersionProvider;
@@ -13,12 +17,17 @@ use super::package_dependencies::{convert_raw_deps, parse_engine_version};
 use super::{BuildContext, CliError};
 
 pub(super) fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliError> {
+    let control = PackageControl {
+        deadline: ctx.process_deadline,
+        cancellation: ctx.process_cancellation.clone(),
+    };
+    control.check().map_err(pkg_err)?;
     if ctx.manifest.packages.is_empty() {
         eprintln!("  no packages declared, skipping");
         return Ok(());
     }
 
-    install_project_packages(&ctx.project_dir)?;
+    install_project_packages(&ctx.project_dir, &control)?;
 
     let lockfile_path = ctx.project_dir.join("packages.lock");
     if lockfile_path.exists() {
@@ -35,6 +44,7 @@ pub(super) fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliErr
 
     let overrides = LocalOverrides::load(&ctx.project_dir).map_err(pkg_err)?;
     for (name, raw_dep) in &ctx.manifest.packages {
+        control.check().map_err(pkg_err)?;
         if let Some(path) = overrides.get(name) {
             let abs_path = if path.is_absolute() {
                 path.to_path_buf()
@@ -62,9 +72,13 @@ pub(super) fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliErr
     Ok(())
 }
 
-fn install_project_packages(project_dir: &Path) -> Result<(), CliError> {
+fn install_project_packages(project_dir: &Path, control: &PackageControl) -> Result<(), CliError> {
+    control.check().map_err(pkg_err)?;
     let manifest = ProjectManifest::load(project_dir)?;
     let overrides = LocalOverrides::load(project_dir).map_err(pkg_err)?;
+    let cache = GitCache::new()
+        .map_err(pkg_err)?
+        .with_control(control.clone());
 
     let lockfile_path = project_dir.join("packages.lock");
     let lockfile = if lockfile_path.exists() {
@@ -76,21 +90,25 @@ fn install_project_packages(project_dir: &Path) -> Result<(), CliError> {
     } else {
         let deps = convert_raw_deps(&manifest.packages)?;
         let engine_version = parse_engine_version(&manifest.engine.version)?;
-        let cache = GitCache::new().map_err(pkg_err)?;
         let provider = GitVersionProvider::new(&cache);
         let resolver = Resolver::new(&provider, engine_version, &overrides);
         let graph = resolver.resolve(&deps).map_err(pkg_err)?;
         let lockfile = graph_to_lockfile(&graph);
         let toml_str = lockfile.to_toml().map_err(pkg_err)?;
-        std::fs::write(&lockfile_path, &toml_str)?;
+        let mut staged = tempfile::NamedTempFile::new_in(project_dir)?;
+        staged.write_all(toml_str.as_bytes())?;
+        control.check().map_err(pkg_err)?;
+        staged
+            .persist(&lockfile_path)
+            .map_err(|error| error.error)?;
         eprintln!("created packages.lock");
         lockfile
     };
 
-    let cache = GitCache::new().map_err(pkg_err)?;
     let checkout = Checkout::new(project_dir);
 
     for entry in &lockfile.packages {
+        control.check().map_err(pkg_err)?;
         if overrides.get(&entry.name).is_some() {
             eprintln!("  {} (local override, skipping)", entry.name);
             continue;
@@ -112,6 +130,7 @@ fn install_project_packages(project_dir: &Path) -> Result<(), CliError> {
         );
     }
 
+    control.check().map_err(pkg_err)?;
     eprintln!("installed {} packages", lockfile.packages.len());
     Ok(())
 }
@@ -145,6 +164,57 @@ fn graph_to_lockfile(graph: &acacia_pkg::resolved::ResolvedGraph) -> Lockfile {
     lockfile
 }
 
-fn pkg_err(e: PkgError) -> CliError {
-    CliError::Other(e.to_string())
+fn pkg_err(error: PkgError) -> CliError {
+    match error {
+        PkgError::Process(error) => CliError::Process(error),
+        error => CliError::Other(error.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_process_supervisor::{ProcessRunError, ProcessRunErrorKind};
+    use std::{
+        sync::{atomic::AtomicBool, Arc},
+        time::Instant,
+    };
+
+    #[test]
+    fn package_installation_uses_the_original_budget_before_project_access() {
+        let directory = tempfile::tempdir().unwrap();
+        let project = directory.path().join("not-created");
+        for canceled in [false, true] {
+            let control = PackageControl {
+                deadline: Some(Instant::now()),
+                cancellation: Some(Arc::new(AtomicBool::new(canceled))),
+            };
+            let result = install_project_packages(&project, &control).unwrap_err();
+            let CliError::Process(process) = result else {
+                panic!("lost package budget failure")
+            };
+            assert_eq!(
+                process.kind,
+                if canceled {
+                    ProcessRunErrorKind::Canceled
+                } else {
+                    ProcessRunErrorKind::Deadline
+                }
+            );
+            assert!(process.cleanup_complete);
+            assert!(!project.exists());
+        }
+    }
+
+    #[test]
+    fn package_errors_keep_process_kind_output_and_failed_cleanup() {
+        let mut process =
+            ProcessRunError::cleanup_failure("fetch package", "SSH child retained its pipe");
+        process.stdout = b"git progress".to_vec();
+        let expected = process.clone();
+        let CliError::Process(actual) = pkg_err(PkgError::Process(process)) else {
+            panic!("flattened package process error")
+        };
+        assert_eq!(actual, expected);
+    }
 }
