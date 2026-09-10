@@ -10,7 +10,7 @@ struct Character {
     skinning: SkinningData,
 }
 
-fn workload(bones: u16) -> (Skeleton, AnimationGraph, AssetServer) {
+pub(super) fn workload(bones: u16) -> (Skeleton, AnimationGraph, AssetServer) {
     let id = AssetId::new();
     let mut skeleton = Skeleton::new(
         (0..bones).map(|bone| format!("bone_{bone}")).collect(),
@@ -117,11 +117,20 @@ fn characters(
 
 fn frame(
     characters: &mut [Character],
-    skeleton: &Skeleton,
-    graph: &AnimationGraph,
+    skeleton: &Arc<Skeleton>,
+    graph: &Arc<AnimationGraph>,
     server: &AssetServer,
+    mut bindings: Option<&mut AnimationBindingCache>,
 ) {
     for (index, character) in characters.iter_mut().enumerate() {
+        if let Some(bindings) = bindings.as_deref_mut() {
+            bindings.bind(
+                skeleton,
+                graph,
+                &mut character.animator,
+                &mut character.scratch,
+            );
+        }
         evaluate_single_entity_with_runtime(
             skeleton,
             graph,
@@ -157,18 +166,33 @@ fn frame(
 #[ignore = "explicit single-threaded CPU measurement; no GPU, assets or camera required"]
 fn measure_static_skeleton_crowd_by_lod() {
     let (skeleton, graph, server) = workload(256);
-    for count in [1, 64] {
+    let skeleton = Arc::new(skeleton);
+    let graph = Arc::new(graph);
+    for (count, shared) in [(1, false), (1, true), (64, false), (64, true)] {
         for lod in 0..=2 {
             let mut cold = Vec::new();
             let mut steady = Vec::new();
             for _ in 0..7 {
+                let mut bindings = AnimationBindingCache::default();
                 let mut characters = characters(&skeleton, &graph, count, lod);
                 let start = Instant::now();
-                frame(&mut characters, &skeleton, &graph, &server);
+                frame(
+                    &mut characters,
+                    &skeleton,
+                    &graph,
+                    &server,
+                    shared.then_some(&mut bindings),
+                );
                 cold.push(start.elapsed());
                 let start = Instant::now();
                 for _ in 0..60 {
-                    frame(&mut characters, &skeleton, &graph, &server);
+                    frame(
+                        &mut characters,
+                        &skeleton,
+                        &graph,
+                        &server,
+                        shared.then_some(&mut bindings),
+                    );
                 }
                 steady.push(start.elapsed() / 60);
                 let evaluated = if lod == 0 {
@@ -189,7 +213,7 @@ fn measure_static_skeleton_crowd_by_lod() {
             steady.sort_unstable();
             let micros = |value: Duration| value.as_secs_f64() * 1_000_000.0;
             println!(
-                "characters={count} lod={lod} cold_median_us={:.1} frame_median_us={:.1} per_character_us={:.2}",
+                "characters={count} shared={shared} lod={lod} cold_median_us={:.1} frame_median_us={:.1} per_character_us={:.2}",
                 micros(cold[3]),
                 micros(steady[3]),
                 micros(steady[3]) / count as f64

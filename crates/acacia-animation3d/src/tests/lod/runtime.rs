@@ -7,6 +7,8 @@ use crate::skeleton::{BoneLodLevel, SkeletonLod};
 
 #[path = "constraints.rs"]
 mod constraints;
+#[path = "crowd.rs"]
+mod crowd;
 #[path = "outputs.rs"]
 mod outputs;
 #[path = "sampling.rs"]
@@ -194,7 +196,7 @@ fn runtime_samples_compact_pose_and_expands_only_at_output() {
         skinning.matrices,
         crate::skinning::compute_skinning_matrices(&skeleton, &pose.local_transforms)
     );
-    let layout = scratch.lod.clone().unwrap();
+    let layout = scratch.binding.clone().unwrap();
     evaluate(
         &skeleton,
         &graph,
@@ -202,7 +204,7 @@ fn runtime_samples_compact_pose_and_expands_only_at_output() {
         &mut scratch,
         Some(&server),
     );
-    assert!(Arc::ptr_eq(&layout, scratch.lod.as_ref().unwrap()));
+    assert!(Arc::ptr_eq(&layout, scratch.binding.as_ref().unwrap()));
 }
 
 #[test]

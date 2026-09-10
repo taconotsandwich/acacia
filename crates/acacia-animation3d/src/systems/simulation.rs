@@ -37,6 +37,7 @@ pub fn animation_evaluate<const FIXED: bool>(
     };
     let physics_world = physics_world.as_deref();
     let evaluation_frame = evaluation_cache.begin_frame();
+    let mut bindings = std::mem::take(&mut evaluation_cache.bindings);
 
     for (
         entity,
@@ -70,6 +71,8 @@ pub fn animation_evaluate<const FIXED: bool>(
         }
 
         let Some(skeleton_arc) = skeleton_ref.skeleton.get() else {
+            scratch.binding = None;
+            scratch.lod_binding_key = None;
             scratch.pose_history.clear();
             skinning.matrices.clear();
             if let Some(weights) = morph_weights {
@@ -122,6 +125,7 @@ pub fn animation_evaluate<const FIXED: bool>(
             continue;
         }
 
+        bindings.bind(&skeleton_arc, &graph, animator, scratch);
         if !scratch.needs_evaluation(skeleton, &graph, animator) {
             scratch
                 .pose_history
@@ -162,4 +166,6 @@ pub fn animation_evaluate<const FIXED: bool>(
             .commit(pose_output, morph_weights.as_deref(), mode);
     }
     evaluation_cache.finish_frame(evaluation_frame);
+    bindings.release_unused();
+    evaluation_cache.bindings = bindings;
 }

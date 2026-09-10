@@ -101,7 +101,7 @@ impl AnimationGraphSkeletonMismatchReports {
 impl acacia_core::Resource for AnimationGraphSkeletonMismatchReports {}
 
 struct AnimationEntityEvaluationScratch {
-    lod: Option<Arc<crate::skeleton::SkeletonLod>>,
+    binding: Option<Arc<Result<AnimationPoseBinding, crate::skeleton::BoneLodError>>>,
     lod_binding_key: Option<(usize, usize, u8)>,
     expanded_pose: Vec<BoneTransform>,
     clip_sampling: crate::clip_source::ClipSamplingScratch,
@@ -127,7 +127,7 @@ struct AnimationEntityEvaluationScratch {
 impl Default for AnimationEntityEvaluationScratch {
     fn default() -> Self {
         Self {
-            lod: None,
+            binding: None,
             lod_binding_key: None,
             expanded_pose: Vec::new(),
             clip_sampling: Default::default(),
@@ -185,7 +185,11 @@ impl AnimationEntityEvaluationScratch {
     ) {
         self.graph_identity = std::ptr::from_ref(graph).addr();
         self.skeleton_identity = std::ptr::from_ref(skeleton).addr();
-        self.graph_is_continuous = graph_requires_continuous_evaluation(graph);
+        self.graph_is_continuous = self
+            .binding
+            .as_deref()
+            .and_then(|binding| binding.as_ref().ok())
+            .is_some_and(|binding| binding.continuous);
         self.parameter_revision = animator.parameters.revision();
         self.speed_bits = animator.speed.to_bits();
         self.lod_level = animator.lod_level;
@@ -200,6 +204,8 @@ impl AnimationEntityEvaluationScratch {
         animator: &Animator3D,
         pose_changed: bool,
     ) {
+        self.binding = None;
+        self.lod_binding_key = None;
         self.graph_identity = graph.map_or(0, |graph| std::ptr::from_ref(graph).addr());
         self.skeleton_identity = std::ptr::from_ref(skeleton).addr();
         self.graph_is_continuous = false;
@@ -228,6 +234,7 @@ fn graph_requires_continuous_evaluation(graph: &AnimationGraph) -> bool {
 #[derive(Default)]
 pub struct AnimationEvaluationCache {
     entries: HashMap<Entity, AnimationEntityEvaluationScratch>,
+    bindings: AnimationBindingCache,
     frame: u64,
 }
 
@@ -419,6 +426,9 @@ fn evaluate_single_entity_with_runtime(
                 tracing::error!(?entity, "animation bone LOD failed: {message}");
             }
             write_rest_pose(skeleton, targets.pose_output, targets.skinning, scratch);
+            if let Some(weights) = targets.morph_weights {
+                weights.weights.clear();
+            }
             if let Some(delta) = targets.root_motion {
                 *delta = RootMotionDelta::default();
             }
