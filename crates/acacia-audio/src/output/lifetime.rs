@@ -189,9 +189,14 @@ mod tests {
                     "command exceeded two output buffers"
                 );
                 assert_eq!(
-                    diagnostics.snapshot().callback_overruns,
+                    diagnostics.snapshot().callback_deadline_misses,
                     0,
                     "output missed a deadline"
+                );
+                assert_eq!(
+                    diagnostics.snapshot().output_underrun_frames,
+                    0,
+                    "output ran out of PCM"
                 );
             }
         }

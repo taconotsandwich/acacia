@@ -19,7 +19,9 @@ internal struct FfiAudioDiagnostics
     public ulong VoicesRejected;
     public ulong ScheduledRejected;
     public ulong CommandsDropped;
-    public ulong CallbackOverruns;
+    public ulong CallbackDeadlineMisses;
+    public ulong OutputStarvations;
+    public ulong OutputUnderrunFrames;
     public ulong StreamStarvations;
     public ulong StreamUnderrunFrames;
     public ulong ReclaimOverflow;

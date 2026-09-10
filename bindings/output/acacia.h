@@ -379,7 +379,9 @@ struct acacia_audio_diagnostics {
     uint64_t voices_rejected;
     uint64_t scheduled_rejected;
     uint64_t commands_dropped;
-    uint64_t callback_overruns;
+    uint64_t callback_deadline_misses;
+    uint64_t output_starvations;
+    uint64_t output_underrun_frames;
     uint64_t stream_starvations;
     uint64_t stream_underrun_frames;
     uint64_t reclaim_overflow;

@@ -69,9 +69,9 @@ pub fn status() -> String {
         let diagnostics = state.diagnostics();
         let meter = app.world.resource::<AudioMixer>().bus_meter(BusId(0)).expect("master meter");
         format!(
-            "{{\"alive\":true,\"resumed\":{},\"samples\":{},\"rate\":{},\"peak\":{},\"overruns\":{},\"starvations\":{},\"producerDelays\":{}}}",
+            "{{\"alive\":true,\"resumed\":{},\"samples\":{},\"rate\":{},\"peak\":{},\"callbackDeadlineMisses\":{},\"outputStarvations\":{},\"outputUnderrunFrames\":{},\"starvations\":{},\"producerDelays\":{}}}",
             state.web_autoplay_resumed(), clock.current_samples(), clock.sample_rate(),
-            meter.peak_level(), diagnostics.callback_overruns, diagnostics.stream_starvations,
+            meter.peak_level(), diagnostics.callback_deadline_misses, diagnostics.output_starvations, diagnostics.output_underrun_frames, diagnostics.stream_starvations,
             deadline::DELAYS.load(std::sync::atomic::Ordering::Relaxed),
         )
     })

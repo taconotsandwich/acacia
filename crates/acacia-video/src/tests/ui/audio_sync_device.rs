@@ -232,9 +232,13 @@ fn observe_drift_for(
         .resource::<acacia_audio::AudioState>()
         .diagnostics();
     let missed = diagnostics_after
-        .callback_overruns
-        .saturating_sub(diagnostics_before.callback_overruns);
+        .callback_deadline_misses
+        .saturating_sub(diagnostics_before.callback_deadline_misses);
     println!("{case}: {missed} output deadline misses; diagnostics {diagnostics_after:?}");
+    assert_eq!(
+        diagnostics_after.output_underrun_frames, diagnostics_before.output_underrun_frames,
+        "output ran out of prepared PCM"
+    );
     assert!(
         maximum <= MAX_DRIFT_SECONDS,
         "{case} maximum observed drift was {:.3} ms over {:.3} s, above the {:.3} ms threshold",

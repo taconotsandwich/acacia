@@ -202,9 +202,10 @@ fn build_output_attempt(
                 > buffer_duration.as_secs_f64() * 1_000.0;
             #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
             let callback_overran = callback_start.elapsed() > buffer_duration;
-            if callback_overran || missing > 0 {
-                diagnostics.record_callback_overrun();
+            if callback_overran {
+                diagnostics.record_callback_deadline_miss();
             }
+            diagnostics.record_output_underrun(missing as u64);
         },
         |err| {
             eprintln!("audio stream error: {err}");

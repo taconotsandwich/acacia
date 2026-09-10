@@ -90,7 +90,7 @@ try {
   if (host === "audioworklet") {
     assert(advance >= number(after.rate) * 0.4);
     assert(number(after.devicePeak) > 0.01, 'worklet output must survive a main-thread stall');
-    assert.equal(after.overruns, before.overruns, 'main-thread stall must not starve the worklet');
+    assert.equal(after.outputUnderrunFrames, before.outputUnderrunFrames, 'main-thread stall must not starve the worklet');
   }
   else assert.equal(advance, 0);
 
@@ -98,8 +98,8 @@ try {
   await batch("click #overrun", "wait 250");
   const afterDelay = await evaluate("globalThis.audioAcceptance.read()");
   assert.equal(number(afterDelay.producerDelays) - number(beforeDelay.producerDelays), 1);
-  const overrunDelta = number(afterDelay.overruns) - number(beforeDelay.overruns);
-  if (host === "audioworklet") assert(overrunDelta > 0);
+  const missingFrames = number(afterDelay.outputUnderrunFrames) - number(beforeDelay.outputUnderrunFrames);
+  if (host === "audioworklet") assert(missingFrames > 0);
 
   await batch("click #end", "wait 250");
   const ended = await evaluate("globalThis.audioAcceptance.read()");
@@ -126,7 +126,7 @@ try {
   assert(number(endedAgain.devicePeak) < 0.000001);
   const errors = record(record(await command(["errors"])).data).errors;
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ host, initial, playing, suspended, ended, restarted, stallSamples: advance, overrunDelta }));
+  console.log(JSON.stringify({ host, initial, playing, suspended, ended, restarted, stallSamples: advance, missingFrames }));
 } finally {
   await command(["close"]);
 }
