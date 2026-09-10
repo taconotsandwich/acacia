@@ -1,4 +1,6 @@
 use acacia_editor_protocol::routes::api;
+use acacia_test::ProjectTestWorker;
+use acacia_test::{TestHost, TestOptions, TestSessionRequest, TestSessionResponse};
 use serde_json::json;
 
 use super::*;
@@ -142,3 +144,45 @@ fn authoring_host_installs_typed_component_metadata_for_real_inspector_mutations
         .iter()
         .any(|schema| schema["componentType"]["stableId"] == "acacia.core.Disabled"));
 }
+
+#[test]
+fn unsupported_authoring_presentation_and_gameplay_requirements_reject_before_start() {
+    use acacia_editor_play::PlayModeBackend;
+    let root = project();
+    for (presentation, requires) in [
+        (acacia_test::TestPresentation::Offscreen, Vec::new()),
+        (
+            acacia_test::TestPresentation::Headless,
+            vec!["input".into()],
+        ),
+        (acacia_test::TestPresentation::Headless, vec!["ui".into()]),
+    ] {
+        let mut backend = crate::full::RuntimePlayBackend::new();
+        let response = backend
+            .test_session(TestSessionRequest::Start {
+                project_root: root.path().into(),
+                id: "unused".into(),
+                options: TestOptions {
+                    host: TestHost::Editor,
+                    fixture: "fixture".into(),
+                    presentation,
+                    requires,
+                    ..Default::default()
+                },
+                artifact_root: root.path().join("artifacts"),
+                user_root: root.path().join("user"),
+                update_baselines: false,
+            })
+            .unwrap();
+        let TestSessionResponse::Rejected { failure } = response else {
+            panic!("expected capability rejection")
+        };
+        assert_eq!(failure.kind, FailureKind::Capability);
+        assert!(!backend.is_active());
+        assert!(backend.test_session.is_none());
+        MANAGED_HOST.with(|host| assert!(host.borrow().is_none()));
+    }
+}
+
+#[path = "editor_lifecycle.rs"]
+mod lifecycle;
