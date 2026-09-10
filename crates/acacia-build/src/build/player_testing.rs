@@ -41,7 +41,7 @@ pub fn build_packaged_project_tests(
         profile,
         options,
     } = selection;
-    if matches!(target, TargetPlatform::Bare | TargetPlatform::Web) {
+    if target == TargetPlatform::Bare {
         return Err(CliError::Other(format!(
             "packaged Player test entry is not available for {}",
             target.as_str()
@@ -71,6 +71,14 @@ pub fn build_packaged_project_tests(
     check()?;
     let bundle = super::build_context(context, options)?;
     check()?;
+    if target == TargetPlatform::Web {
+        return Ok(TestPlayerBuild {
+            product_path: bundle.clone(),
+            bundle_dir: bundle,
+            executable: None,
+            bundle_id: None,
+        });
+    }
     if matches!(
         target,
         TargetPlatform::Android | TargetPlatform::Ios | TargetPlatform::IosSimulator

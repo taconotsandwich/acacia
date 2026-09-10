@@ -48,6 +48,7 @@ pub(super) fn bundle_web(
         app_name,
         &player_config,
         ctx.manifest.build.features.audio_web_worklet,
+        ctx.test_host.is_some(),
     )?;
     // The manifest binds every other bundle file's length and digest, so it can
     // only be written after the bundle is complete.
@@ -137,6 +138,7 @@ pub(super) fn write_web_bundle_files(
     app_name: &str,
     player_config: &PlayerConfig,
     audio_web_worklet: bool,
+    project_tests: bool,
 ) -> Result<(), CliError> {
     let title = html_escape(app_name);
     let canvas_id = "acacia-canvas";
@@ -230,8 +232,21 @@ pub(super) fn write_web_bundle_files(
 "#
     );
 
+    let (runtime_entry, start_runtime, install_tests) = if project_tests {
+        (
+            "WebTestWorker",
+            "const worker = new WebTestWorker(canvasId, \"data/\", \"scripts/\");\n  globalThis.__acaciaTestExchange = request => worker.exchange(request);",
+            "const dispatch = exportsRoot.Acacia?.Engine?.BrowserManagedExports?.BrowserDispatchTests;\n  if (typeof dispatch !== \"function\") throw new Error(\"managed Player test dispatcher is missing\");\n  globalThis.__acaciaManagedDispatchTests = request => dispatch(request);",
+        )
+    } else {
+        (
+            "acacia_runtime_run_web",
+            "await acacia_runtime_run_web(canvasId, \"data/\", \"scripts/\");",
+            "",
+        )
+    };
     let main = format!(
-        r#"import init, {{ acacia_runtime_run_web }} from "{runtime_js_src}";
+        r#"import init, {{ {runtime_entry} }} from "{runtime_js_src}";
 
 const canvasId = {canvas_id_json};
 const cacheToken = {cache_token_json};
@@ -245,7 +260,7 @@ try {{
   installDefaultManagedBridge();
   const rust = await init({{ module_or_path: new URL(`./pkg/acacia_runtime_bg.wasm?v=${{cacheToken}}`, import.meta.url) }});
   await installManagedScriptsIfPresent(rust);
-  await acacia_runtime_run_web(canvasId, "data/", "scripts/");
+  {start_runtime}
 }} catch (error) {{
   console.error(error);
   showAcaciaError(error);
@@ -325,6 +340,7 @@ async function installManagedScriptsIfPresent(rust) {{
     .create();
   const exportsRoot = await dotnetApi.getAssemblyExports(managedConfig.mainAssemblyName);
   bridgeModule.installAcaciaManagedBridge(dotnetApi, exportsRoot, rust);
+  {install_tests}
 }}
 "#
     );
@@ -336,6 +352,10 @@ async function installManagedScriptsIfPresent(rust) {{
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/build/web_testing.rs"]
+mod testing;
 
 fn load_player_config(ctx: &BuildContext) -> Result<PlayerConfig, CliError> {
     let path = ctx.project_dir.join("settings/player/player.acaciadata");
