@@ -21,6 +21,22 @@ use super::{
 };
 
 impl RuntimePlayBackend {
+    fn build_session_app(&self, managed: bool) -> acacia_app::App {
+        #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
+        if self.test_offscreen {
+            let mut app = super::app_stack::build_render_app();
+            if managed {
+                super::app_stack::install_scripting(&mut app);
+            }
+            return app;
+        }
+        if managed {
+            Self::build_scripting_app()
+        } else {
+            Self::build_app()
+        }
+    }
+
     pub(super) fn enter_with(
         &mut self,
         node_file: &NodeFile,
@@ -81,11 +97,7 @@ impl RuntimePlayBackend {
             )));
         }
 
-        let mut app = OwnedApp::new(if want_scripts {
-            Self::build_scripting_app()
-        } else {
-            Self::build_app()
-        });
+        let mut app = OwnedApp::new(self.build_session_app(want_scripts));
         // A world scripted only in Rust runs on the plain app (there is no C#
         // host to build a scripting app around), but its scripts read the same
         // `InputResource` the managed ones do and the editor's input channel
@@ -324,8 +336,13 @@ impl PlayModeBackend for RuntimePlayBackend {
                 set_current_frame(session.frame + 1);
             }
             let frame_no = session.frame + 1;
+            #[cfg(feature = "project-tests")]
+            super::testing::prepare_frame(&mut session.app.world, frame_no);
             // Guard the tick: a panicking script must not abort the editor.
-            if let Err(panic) = session.app.update_guarded() {
+            let outcome = session.app.update_guarded();
+            #[cfg(feature = "project-tests")]
+            super::testing::capture_logs(&mut session.app.world);
+            if let Err(panic) = outcome {
                 let panic_error = format!("script panic on frame {frame_no}: {}", panic.message);
                 let mut failed_session = self
                     .session
@@ -487,7 +504,7 @@ impl PlayModeBackend for RuntimePlayBackend {
 
 /// True when `dir` contains a CoreCLR `*.runtimeconfig.json`, i.e. a built
 /// managed script assembly is present to load.
-fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
+pub(super) fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
     std::fs::read_dir(dir)
         .map(|entries| {
             entries.flatten().any(|entry| {

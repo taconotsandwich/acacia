@@ -2,6 +2,26 @@ use acacia_editor_play::{PlayError, PlayInputState};
 
 use super::session::PlaySession;
 
+#[cfg(all(feature = "project-tests", feature = "editor-package-acacia-input"))]
+pub(super) fn queue_test_input(
+    session: &mut PlaySession,
+    command: &acacia_test::TestCommand,
+) -> Result<(), PlayError> {
+    acacia_test_host::input::queue(&session.app.world, &mut session.pending_input, command)
+        .map_err(PlayError::backend)
+}
+
+#[cfg(all(
+    feature = "project-tests",
+    not(feature = "editor-package-acacia-input")
+))]
+pub(super) fn queue_test_input(
+    _session: &mut PlaySession,
+    _command: &acacia_test::TestCommand,
+) -> Result<(), PlayError> {
+    Err(PlayError::backend("this test host has no input package"))
+}
+
 #[cfg(feature = "editor-package-acacia-input")]
 use acacia_input::{ControlId, InputResource};
 

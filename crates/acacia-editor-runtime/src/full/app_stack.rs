@@ -159,18 +159,22 @@ pub(super) fn build_render_app() -> App {
 }
 
 pub(super) fn build_scripting_app() -> App {
-    acacia_runtime::retain_managed_pinvoke_exports();
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugin(NodePlugin);
+    install_scripting(&mut app);
+    app
+}
+
+pub(super) fn install_scripting(app: &mut App) {
+    acacia_runtime::retain_managed_pinvoke_exports();
     app.add_plugin(ScriptingPlugin);
     app.add_plugin(ConsolePlugin);
     // The scripting input FFI reads raw device state from an `InputResource`.
-    // The backend drives `raw_state` directly so injected edges survive a frame.
+    // The backend feeds queued transitions through the production input provider.
     #[cfg(feature = "editor-package-acacia-input")]
-    input::install_input_resource(&mut app);
-    acacia_runtime::install_pending_script_attach_pass(&mut app);
-    app
+    input::install_input_resource(app);
+    acacia_runtime::install_pending_script_attach_pass(app);
 }
 
 pub(super) fn setup_scripting(

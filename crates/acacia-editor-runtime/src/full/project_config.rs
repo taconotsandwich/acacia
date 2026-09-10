@@ -115,9 +115,13 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         // once per process and already carries the exit teardown that drops it
         // ahead of the driver's own atexit handlers. A manifest demanding the
         // software rasterizer keeps the selection installed above instead,
-        // because the master is opened from `ACACIA_GPU_TEST_ADAPTER`.
+        // because the master is opened from `ACACIA_GPU_TEST_ADAPTER`. Keep a
+        // device already owned by the offscreen app: replacing its stores here
+        // invalidates the material pipelines and buffers created with that device.
         #[cfg(test)]
-        if manifest.graphics.software_adapter != GraphicsSoftwareAdapterPolicy::Require {
+        if _app.world.get_resource::<acacia_gpu::GpuDevice>().is_none()
+            && manifest.graphics.software_adapter != GraphicsSoftwareAdapterPolicy::Require
+        {
             if let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() {
                 GpuPlugin::insert_device(_app, gpu);
             }

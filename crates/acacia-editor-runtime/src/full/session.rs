@@ -136,6 +136,8 @@ impl OwnedApp {
         self.managed_setup_in_progress = false;
         let mut app = self.app.take().expect("owned editor App is available");
         let result = app.shutdown().map_err(OwnedAppFinishError::Shutdown);
+        #[cfg(feature = "project-tests")]
+        super::testing::capture_logs(&mut app.world);
         self.finish_result = Some(result.clone());
         result
     }

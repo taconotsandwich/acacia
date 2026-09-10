@@ -55,6 +55,8 @@ mod render_preview;
 mod script_command;
 mod script_reload;
 mod session;
+#[cfg(feature = "project-tests")]
+mod testing;
 mod ui_bridge;
 mod viewport;
 mod world_node;
@@ -75,6 +77,10 @@ pub struct RuntimePlayBackend {
     user_paths: Option<AcaciaPaths>,
     cleanup_pending: Option<CleanupPendingSession>,
     controlled_clock: Option<ControlledClock>,
+    #[cfg(feature = "project-tests")]
+    test_offscreen: bool,
+    #[cfg(feature = "project-tests")]
+    test_host: Option<acacia_test::TestHost>,
     viewport_width: u32,
     viewport_height: u32,
     viewport_resized_pending: bool,
@@ -99,6 +105,10 @@ impl Default for RuntimePlayBackend {
             user_paths: None,
             cleanup_pending: None,
             controlled_clock: None,
+            #[cfg(feature = "project-tests")]
+            test_offscreen: false,
+            #[cfg(feature = "project-tests")]
+            test_host: None,
             viewport_width: DEFAULT_PLAY_VIEWPORT_WIDTH,
             viewport_height: DEFAULT_PLAY_VIEWPORT_HEIGHT,
             viewport_resized_pending: true,
@@ -217,7 +227,7 @@ impl RuntimePlayBackend {
         }
     }
 
-    #[cfg(feature = "editor-package-acacia-rendering")]
+    #[cfg(any(feature = "editor-package-acacia-rendering", feature = "project-tests"))]
     fn viewport_size(&self) -> (u32, u32) {
         (self.viewport_width.max(1), self.viewport_height.max(1))
     }

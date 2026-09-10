@@ -11,10 +11,10 @@ application = ["dep:acacia-runtime"]
 web = ["managed", "acacia-runtime/web", "acacia-runtime/acacia-window", "window", "rendering", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]
 managed = ["application", "acacia-runtime/scripting"]
 player = ["application", "native", "acacia-runtime/scripting-rs", "dep:acacia-scripting-core", "dep:tempfile", "dep:pollster"]
-input = ["dep:acacia-input"]
+input = ["dep:acacia-input", "acacia-window?/input-injection"]
 rendering = ["dep:acacia-gpu", "dep:acacia-render"]
-window = ["input", "dep:acacia-window"]
-ui = ["window", "dep:acacia-ui"]
+window = ["dep:acacia-window"]
+ui = ["input", "window", "dep:acacia-ui"]
 
 [dependencies]
 pollster = { workspace = true, optional = true }
@@ -24,7 +24,7 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 image.workspace = true
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
-acacia-window = { path = "../acacia-window", features = ["input-injection"], optional = true }
+acacia-window = { path = "../acacia-window", optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std", "console"] }
 acacia-console = { path = "../acacia-console" }
