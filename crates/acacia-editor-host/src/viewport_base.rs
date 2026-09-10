@@ -190,6 +190,14 @@ impl ViewportRenderer {
         self.frame.clone()
     }
 
+    pub fn capture_frame(
+        &mut self,
+        _surface: acacia_editor::viewport::ViewportSurfaceKind,
+        _timeout: Duration,
+    ) -> Result<Vec<u8>, String> {
+        Err("viewport capture requires the rendering3d editor package".into())
+    }
+
     pub fn render_runtime(&mut self) -> Vec<u8> {
         self.frame.clone()
     }

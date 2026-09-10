@@ -35,6 +35,54 @@ impl ViewportRenderer {
         self.render_capture_with_surface(RenderSurface::Runtime)
     }
 
+    /// Capture pixels from a new frame of the requested surface. A pending older
+    /// readback is drained first; neither failure nor timeout returns cached pixels.
+    pub fn capture_frame(
+        &mut self,
+        surface: ViewportSurfaceKind,
+        timeout: std::time::Duration,
+    ) -> Result<Vec<u8>, String> {
+        let deadline = std::time::Instant::now()
+            .checked_add(timeout)
+            .ok_or("viewport capture timeout is too large")?;
+        let remaining = || {
+            deadline
+                .checked_duration_since(std::time::Instant::now())
+                .filter(|remaining| !remaining.is_zero())
+                .ok_or_else(|| "viewport capture exceeded its timeout".to_owned())
+        };
+        remaining()?;
+        if self.poisoned {
+            return Err("viewport rendering stopped after an engine failure".into());
+        }
+        if self.detect_device_loss() || !self.gpu_ready() {
+            return Err("viewport capture requires an available GPU device".into());
+        }
+        if self.pending_readback.is_some() {
+            self.wait_for_pending_readback(remaining()?)
+                .ok_or("previous viewport readback failed or exceeded the capture timeout")?;
+        }
+        let surface = match surface {
+            ViewportSurfaceKind::EditorWorld => RenderSurface::Editor,
+            ViewportSurfaceKind::RuntimeGameView => RenderSurface::Runtime,
+        };
+        remaining()?;
+        match self.update_surface(surface) {
+            SurfaceUpdate::Rendered => {}
+            SurfaceUpdate::Unavailable => return Err("viewport frame could not render".into()),
+            SurfaceUpdate::FrozenAfterDeviceLoss => {
+                return Err("viewport GPU device was lost during capture".into());
+            }
+        }
+        remaining()?;
+        // No older readback remains, so this submission belongs to the frame
+        // rendered above. A failed submission leaves no pending capture.
+        self.advance_surface_readback();
+        self.wait_for_pending_readback(remaining()?).ok_or_else(|| {
+            "current viewport readback failed or exceeded the capture timeout".into()
+        })
+    }
+
     pub fn presentation_frame(
         &mut self,
         surface: Option<ViewportSurfaceKind>,
