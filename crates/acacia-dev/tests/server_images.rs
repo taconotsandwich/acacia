@@ -215,6 +215,7 @@ fn server_images() {
         .expect("serialize verified image receipt"),
     )
     .expect("write verified image receipt");
+    registry::publish_receipt(&workspace, &logs, engine, &logs.join("receipt.json"));
     println!(
         "server image evidence: {}",
         logs.join("receipt.json").display()

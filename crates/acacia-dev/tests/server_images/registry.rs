@@ -3,10 +3,16 @@ use super::*;
 struct TestRegistry<'a> {
     engine: &'a str,
     name: String,
+    references: Vec<String>,
 }
 
 impl Drop for TestRegistry<'_> {
     fn drop(&mut self) {
+        for reference in &self.references {
+            let _ = Command::new(self.engine)
+                .args(["image", "rm", reference])
+                .output();
+        }
         let _ = Command::new(self.engine)
             .args(["rm", "-f", &self.name])
             .output();
@@ -32,7 +38,7 @@ fn tested_images_publish_by_digest() {
         .expect("a running OCI engine");
     let logs = workspace.join("target/acacia-dev/image-publish/evidence");
     fs::create_dir_all(&logs).unwrap();
-    let mut environment = vec![("ACACIA_CONTAINER_ENGINE", engine.to_owned())];
+    let environment = vec![("ACACIA_CONTAINER_ENGINE", engine.to_owned())];
     run(
         &workspace,
         &logs,
@@ -42,9 +48,27 @@ fn tested_images_publish_by_digest() {
         &environment,
         Duration::from_secs(600),
     );
-    let registry = TestRegistry {
+    publish_receipt(
+        &workspace,
+        &logs,
+        engine,
+        &workspace.join("target/acacia-dev/server-base-images/receipt.json"),
+    );
+}
+
+pub(super) fn publish_receipt(workspace: &Path, logs: &Path, engine: &str, source: &Path) {
+    let engine = if output(workspace, engine, &["--version"]).contains("podman") {
+        "podman"
+    } else {
+        engine
+    };
+    let mut environment = vec![("ACACIA_CONTAINER_ENGINE", engine.to_owned())];
+    let logs = logs.join("published");
+    fs::create_dir_all(&logs).unwrap();
+    let mut registry = TestRegistry {
         engine,
         name: format!("acacia-publish-{}", std::process::id()),
+        references: Vec::new(),
     };
     output(
         &workspace,
@@ -86,7 +110,6 @@ fn tested_images_publish_by_digest() {
     if engine == "podman" {
         environment.push(("ACACIA_REGISTRY_TLS_VERIFY", "false".into()));
     }
-    let source = workspace.join("target/acacia-dev/server-base-images/receipt.json");
     let source_receipt: serde_json::Value =
         serde_json::from_slice(&fs::read(&source).unwrap()).unwrap();
     let destination = format!("localhost:{port}/acacia-server");
@@ -97,7 +120,7 @@ fn tested_images_publish_by_digest() {
         "publish",
         "containers/server/publish-images",
         &[
-            source.into_os_string(),
+            source.as_os_str().to_owned(),
             destination.clone().into(),
             published.clone().into_os_string(),
         ],
@@ -108,17 +131,38 @@ fn tested_images_publish_by_digest() {
         serde_json::from_slice(&fs::read(&published).unwrap()).unwrap();
     assert_eq!(receipt["complete"], true);
     let images = receipt["images"].as_array().unwrap();
-    assert_eq!(images.len(), 2);
+    let mut expected = source_receipt["images"].as_array().unwrap().clone();
+    if let Some(bases) = source_receipt["runtime_bases"]["images"].as_array() {
+        expected.extend(bases.iter().cloned());
+    }
+    expected.sort_by_key(|image| image["variant"].as_str().unwrap().to_owned());
+    expected.dedup_by(|left, right| {
+        left["variant"] == right["variant"] && left["image_id"] == right["image_id"]
+    });
+    assert_eq!(images.len(), expected.len());
     for image in images {
         assert_eq!(image["passed"], true);
         let reference = image["reference"].as_str().unwrap();
         assert!(reference.starts_with(&format!("{destination}@sha256:")));
-        assert!(source_receipt["images"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|source| {
-                source["variant"] == image["variant"] && source["image_id"] == image["image_id"]
-            }));
+        assert!(expected.iter().any(|source| {
+            source["variant"] == image["variant"] && source["image_id"] == image["image_id"]
+        }));
+        registry.references.push(reference.to_owned());
+        let mut arguments = vec!["pull"];
+        if engine == "podman" {
+            arguments.push("--tls-verify=false");
+        }
+        arguments.push(reference);
+        output(workspace, engine, &arguments);
+        let pulled = output(
+            workspace,
+            engine,
+            &["image", "inspect", "--format", "{{.Id}}", reference],
+        );
+        assert_eq!(
+            format!("sha256:{}", pulled.trim_start_matches("sha256:")),
+            image["image_id"].as_str().unwrap()
+        );
     }
+    println!("published image evidence: {}", published.display());
 }
