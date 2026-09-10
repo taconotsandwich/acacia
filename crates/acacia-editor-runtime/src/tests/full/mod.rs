@@ -69,7 +69,7 @@ fn two_root_world() -> NodeFile {
 /// the live render3d descriptors so the field names match exactly what the
 /// Inspector writes.
 #[cfg(feature = "editor-package-acacia-rendering3d")]
-fn render3d_authoring_world() -> NodeFile {
+pub(in crate::full) fn render3d_authoring_world() -> NodeFile {
     use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, TransformData3D};
 
     let mut app = App::new();
