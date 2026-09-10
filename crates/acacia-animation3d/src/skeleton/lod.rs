@@ -17,7 +17,7 @@ pub struct SkeletonLod {
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum BoneLodError {
     #[error("invalid skeleton for bone LOD: {0}")]
-    Skeleton(String),
+    Skeleton(#[from] super::SkeletonError),
     #[error("bone LOD requires bone {bone}, but the skeleton contains {count} bones")]
     Bone { bone: u16, count: u16 },
 }
@@ -27,28 +27,8 @@ impl SkeletonLod {
         source: &Skeleton,
         required: impl IntoIterator<Item = u16>,
     ) -> Result<Self, BoneLodError> {
+        source.validate()?;
         let count = source.bone_count as usize;
-        if count > i16::MAX as usize + 1
-            || [
-                source.bone_names.len(),
-                source.parent_indices.len(),
-                source.rest_pose.len(),
-                source.inverse_bind_matrices.len(),
-            ]
-            .iter()
-            .any(|&length| length != count)
-        {
-            return Err(BoneLodError::Skeleton(
-                "bone arrays/count disagree or exceed parent index capacity".into(),
-            ));
-        }
-        for (bone, &parent) in source.parent_indices.iter().enumerate() {
-            if parent < -1 || (parent >= 0 && parent as usize >= bone) {
-                return Err(BoneLodError::Skeleton(format!(
-                    "bone {bone} has invalid parent {parent}"
-                )));
-            }
-        }
         let mut retained = vec![false; count];
         for bone in required {
             if bone as usize >= count {

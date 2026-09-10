@@ -5,6 +5,8 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
 mod lod;
 pub use lod::{BoneLodError, SkeletonLod};
+mod validation;
+pub use validation::SkeletonError;
 
 // ---------------------------------------------------------------------------
 // BoneTransform
@@ -78,7 +80,12 @@ impl AssetLoader for SkeletonLoader {
     type Asset = Skeleton;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Skeleton, AssetError> {
-        crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))
+        let skeleton: Skeleton = crate::asset_codec::decode(bytes)
+            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        skeleton
+            .validate()
+            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        Ok(skeleton)
     }
 
     fn extensions(&self) -> &[&str] {
@@ -120,7 +127,7 @@ impl Skeleton {
     /// than its own index, ensuring a valid topological ordering.
     pub fn validate_parent_ordering(&self) -> bool {
         for (i, &parent) in self.parent_indices.iter().enumerate() {
-            if parent >= 0 && parent as usize >= i {
+            if parent < -1 || (parent >= 0 && parent as usize >= i) {
                 return false;
             }
         }
