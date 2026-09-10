@@ -159,6 +159,7 @@ async fn build_web_app(
             )));
         }
         configure_fixed_timestep(app, &config).map_err(RuntimeError::Web)?;
+        plugins::base::start_audio_output(app, &config);
 
         #[cfg(feature = "scripting")]
         {

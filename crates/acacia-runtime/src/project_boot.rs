@@ -104,14 +104,7 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
         StartupFailure::record(app, err);
         return;
     }
-    #[cfg(feature = "acacia-audio")]
-    if app
-        .world
-        .get_resource::<acacia_audio::AudioConfig>()
-        .is_some()
-    {
-        acacia_audio::refresh_audio_mixer_state(&mut app.world);
-    }
+    crate::plugins::base::start_audio_output(app, &config);
     #[cfg(feature = "scripting")]
     {
         if let Err(err) = load_managed_scripts(app, data_dir) {
