@@ -14,22 +14,42 @@ use crate::{
     },
 };
 
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct FfiScriptRpcRequest {
+    pub entity: u64,
+    pub script_type: u64,
+    pub attachment: u64,
+    pub method: u64,
+    pub recipient: u64,
+    pub input_tick: u32,
+    pub target: u32,
+}
+
 /// Queue an entity method on the world session.
 ///
 /// # Safety
-/// The payload must be readable for length bytes, or null when the length is zero.
+/// The request must be readable for one record. The payload must be readable
+/// for length bytes, or null when the length is zero.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_script_rpc_send(
-    entity: FfiEntity,
-    script_type: u64,
-    attachment: u64,
-    method: u64,
-    input_tick: u32,
-    target: u8,
-    recipient: u64,
+    request: *const FfiScriptRpcRequest,
     payload: *const u8,
     length: i32,
 ) -> u32 {
+    if request.is_null() {
+        return invalid("script RPC request is null");
+    }
+    // SAFETY: The caller supplies one readable record; no alignment is required.
+    let FfiScriptRpcRequest {
+        entity,
+        script_type,
+        attachment,
+        method,
+        recipient,
+        input_tick,
+        target,
+    } = unsafe { request.read_unaligned() };
     if length < 0
         || length as usize > MAX_SCRIPT_RPC_PAYLOAD_BYTES
         || (length > 0 && payload.is_null())
@@ -52,7 +72,7 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
         // SAFETY: The caller guarantees a readable range; null and the bound were checked above.
         unsafe { std::slice::from_raw_parts(payload, length as usize) }.to_vec()
     };
-    let entity = entity.into();
+    let entity = FfiEntity(entity).into();
     let prepared = read_world(|world| {
         let descriptor = world
             .get_resource::<ScriptRpcInbox>()

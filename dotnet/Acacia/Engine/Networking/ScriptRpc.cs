@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 namespace Acacia.Engine.Networking;
 
@@ -29,6 +30,18 @@ public readonly record struct RpcContext(
     }
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiScriptRpcRequest
+{
+    public ulong Entity;
+    public ulong ScriptType;
+    public ulong Attachment;
+    public ulong Method;
+    public ulong Recipient;
+    public uint InputTick;
+    public uint Target;
+}
+
 public static partial class Network
 {
     public static unsafe void SendScriptRpc(
@@ -43,12 +56,20 @@ public static partial class Network
         if (target is < RpcTarget.All or > RpcTarget.Observers ||
             (target != RpcTarget.Single && recipient != ClientId.None))
             throw new ArgumentException("RPC recipient is only valid for a single-peer target.");
+        FfiScriptRpcRequest request = new()
+        {
+            Entity = script.Entity.Inner.Bits,
+            ScriptType = script.ScriptTypeId,
+            Attachment = script.AttachmentIdentity,
+            Method = method,
+            Recipient = recipient.Raw,
+            InputTick = inputTick,
+            Target = target.HasValue ? (uint)target.Value : 255,
+        };
         fixed (byte* bytes = payload)
         {
             NetStatus.ThrowIfError(NativeMethods.acacia_net_script_rpc_send(
-                script.Entity.Inner, script.ScriptTypeId, script.AttachmentIdentity,
-                method, inputTick, target.HasValue ? (byte)target.Value : (byte)255,
-                recipient.Raw, (IntPtr)bytes, payload.Length), "Send script RPC");
+                (IntPtr)(&request), (IntPtr)bytes, payload.Length), "Send script RPC");
         }
     }
 }

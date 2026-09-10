@@ -202,8 +202,7 @@ internal static partial class NativeMethods
     [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_script_rpc_send(
-        Entity entity, ulong scriptType, ulong attachmentIdentity, ulong method, uint inputTick,
-        byte target, ulong recipient, IntPtr payload, int length);
+        IntPtr request, IntPtr payload, int length);
 
     // -----------------------------------------------------------------------
     // MessageTypeId

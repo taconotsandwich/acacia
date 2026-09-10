@@ -38,6 +38,15 @@ public sealed class NetworkAbiTests
     ];
 
     [Fact]
+    public void ScriptRpcRequestAbi_PreservesTheNativeRecordLayout()
+    {
+        Assert.Equal(48, Marshal.SizeOf<FfiScriptRpcRequest>());
+        Assert.Equal((IntPtr)32, Marshal.OffsetOf<FfiScriptRpcRequest>(nameof(FfiScriptRpcRequest.Recipient)));
+        Assert.Equal((IntPtr)40, Marshal.OffsetOf<FfiScriptRpcRequest>(nameof(FfiScriptRpcRequest.InputTick)));
+        Assert.Equal((IntPtr)44, Marshal.OffsetOf<FfiScriptRpcRequest>(nameof(FfiScriptRpcRequest.Target)));
+    }
+
+    [Fact]
     public void EntityIdentityAbi_PreservesUnsignedValuesAndExportsWorldOperations()
     {
         Assert.Equal(16, Marshal.SizeOf<FfiNetworkIdentity>());

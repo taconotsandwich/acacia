@@ -265,18 +265,27 @@ params = [
     { name = "accepted", type = "u8" },
 ]
 
+[[types]]
+name = "FfiScriptRpcRequest"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "entity", type = "u64" },
+    { name = "script_type", type = "u64" },
+    { name = "attachment", type = "u64" },
+    { name = "method", type = "u64" },
+    { name = "recipient", type = "u64" },
+    { name = "input_tick", type = "u32" },
+    { name = "target", type = "u32" },
+]
+
 [[functions]]
 name = "acacia_net_script_rpc_send"
 returns = "u32"
 skip_csharp = true
+package = "acacia-networking"
 params = [
-    { name = "entity", type = "Entity" },
-    { name = "script_type", type = "u64" },
-    { name = "attachment", type = "u64" },
-    { name = "method", type = "u64" },
-    { name = "input_tick", type = "u32" },
-    { name = "target", type = "u8" },
-    { name = "recipient", type = "u64" },
+    { name = "request", type = "*const FfiScriptRpcRequest", web_single_value = true },
     { name = "payload", type = "*const u8" },
     { name = "length", type = "i32" },
 ]

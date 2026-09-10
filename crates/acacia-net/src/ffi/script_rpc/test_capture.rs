@@ -54,8 +54,28 @@ pub(crate) fn take_calls() -> Vec<(DispatchMethodEntry, Vec<u8>)> {
 }
 
 pub(crate) fn send(entity: acacia_scripting_core::FfiEntity, attachment: u64) -> u32 {
-    // SAFETY: The empty payload is valid; the entrypoint validates the world scope.
-    unsafe {
-        super::acacia_net_script_rpc_send(entity, 2, attachment, 1, 0, 255, 0, std::ptr::null(), 0)
-    }
+    let request = super::FfiScriptRpcRequest {
+        entity: entity.0,
+        script_type: 2,
+        attachment,
+        method: 1,
+        target: 255,
+        ..Default::default()
+    };
+    // SAFETY: The request and empty payload are valid; the entrypoint validates the world scope.
+    unsafe { super::acacia_net_script_rpc_send(&request, std::ptr::null(), 0) }
+}
+
+#[test]
+fn rpc_request_layout_and_null_validation() {
+    use super::FfiScriptRpcRequest;
+    assert_eq!(std::mem::size_of::<FfiScriptRpcRequest>(), 48);
+    assert_eq!(std::mem::offset_of!(FfiScriptRpcRequest, recipient), 32);
+    assert_eq!(std::mem::offset_of!(FfiScriptRpcRequest, input_tick), 40);
+    assert_eq!(std::mem::offset_of!(FfiScriptRpcRequest, target), 44);
+    // SAFETY: Null requests are explicitly rejected before reading caller memory.
+    assert_eq!(
+        unsafe { super::acacia_net_script_rpc_send(std::ptr::null(), std::ptr::null(), 0) },
+        acacia_scripting_core::StatusCode::InvalidArgument as u32
+    );
 }
