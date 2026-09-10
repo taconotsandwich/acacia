@@ -1,0 +1,159 @@
+use std::{
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+};
+
+use crate::{TestBuildRequest, TestImage, TestRuntime, TestTarget};
+use acacia_project::{
+    manifest::ProjectManifest,
+    native_plugins::{play_image::PlayImageBuild, resolve_native_plugins},
+};
+use acacia_test::{FailureKind, TestFailure, TestHost};
+
+pub fn project_image(
+    project: &Path,
+    request: TestBuildRequest,
+    canceled: &Arc<AtomicBool>,
+) -> Result<TestImage, TestFailure> {
+    let deadline = request.deadline()?;
+    let should_cancel = || canceled.load(Ordering::Acquire);
+    acacia_process_supervisor::check_cancellation(
+        "build project tests",
+        Some(deadline),
+        &should_cancel,
+    )
+    .map_err(process_failure)?;
+    if request.host != TestHost::Player
+        && (request.target != TestTarget::Native || request.runtime != TestRuntime::Default)
+    {
+        return Err(TestFailure::new(
+            FailureKind::Capability,
+            "platform and managed runtime selection require the Player host",
+        ));
+    }
+    if request.host == TestHost::Player {
+        use acacia_build::{BuildOptions, BuildProfile, ManagedRuntimeRequest, TargetPlatform};
+        let target = match request.target {
+            TestTarget::Native => TargetPlatform::detect_native_host()
+                .ok_or_else(|| setup("no native Player target is available"))?,
+            TestTarget::Web => TargetPlatform::Web,
+            TestTarget::Android => TargetPlatform::Android,
+            TestTarget::IosSimulator => TargetPlatform::IosSimulator,
+        };
+        let (profile, managed_mode) = match request.runtime {
+            TestRuntime::Default => (BuildProfile::Dev, None),
+            TestRuntime::Coreclr => (BuildProfile::Release, Some(ManagedRuntimeRequest::CoreClr)),
+            TestRuntime::Nativeaot => (
+                BuildProfile::Release,
+                Some(ManagedRuntimeRequest::NativeAot),
+            ),
+        };
+        let build = acacia_build::build::build_packaged_project_tests(
+            project,
+            acacia_build::build::TestPlayerBuildOptions {
+                target,
+                profile,
+                options: BuildOptions {
+                    managed_mode,
+                    ..Default::default()
+                },
+            },
+            canceled,
+            deadline,
+        )
+        .map_err(build_failure)?;
+        return Ok(TestImage {
+            target: request.target,
+            artifact: build.product_path,
+            executable: build.executable,
+            bundle_id: build.bundle_id,
+        });
+    }
+    let manifest = ProjectManifest::load(project).map_err(setup)?;
+    // The managed helper selects only the project's managed packages and is a
+    // no-op for a project with no managed entry assembly.
+    acacia_build::build::compile_managed_project_tests(project, canceled, deadline)
+        .map_err(build_failure)?;
+    if canceled.load(Ordering::Acquire) {
+        return Err(TestFailure::new(
+            FailureKind::Canceled,
+            "test build canceled",
+        ));
+    }
+    let plugins = resolve_native_plugins(project, &manifest).map_err(setup)?;
+    let plugins = plugins
+        .into_iter()
+        .filter(|plugin| plugin.carries_rust_scripts)
+        .collect::<Vec<_>>();
+    let build = PlayImageBuild::generate(
+        project,
+        &plugins,
+        None,
+        false,
+        false,
+        true,
+        Some(deadline),
+        &should_cancel,
+    )
+    .map_err(play_image_failure)?;
+    let output = acacia_process_supervisor::run_captured(
+        &mut build.command().map_err(play_image_failure)?,
+        "project test build",
+        Some(deadline),
+        &should_cancel,
+    )
+    .map_err(process_failure)?;
+    if !output.status.success() {
+        return Err(TestFailure::new(
+            FailureKind::Setup,
+            format!(
+                "project test build failed ({}):\n{}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            ),
+        ));
+    }
+    build
+        .publish(Some(deadline), &should_cancel)
+        .map(|image| TestImage::native(image.executable))
+        .map_err(play_image_failure)
+}
+
+fn build_failure(error: acacia_build::error::BuildError) -> TestFailure {
+    match error {
+        acacia_build::error::BuildError::Process(error) => process_failure(error),
+        other => setup(other),
+    }
+}
+
+fn process_failure(error: acacia_process_supervisor::ProcessRunError) -> TestFailure {
+    use acacia_process_supervisor::ProcessRunErrorKind;
+    let kind = match error.kind {
+        ProcessRunErrorKind::Canceled if error.cleanup_complete => FailureKind::Canceled,
+        ProcessRunErrorKind::Deadline if error.cleanup_complete => FailureKind::Timeout,
+        ProcessRunErrorKind::Spawn if error.cleanup_complete => FailureKind::Setup,
+        _ => FailureKind::Infrastructure,
+    };
+    TestFailure::new(kind, error.to_string())
+}
+
+fn setup(error: impl std::fmt::Display) -> TestFailure {
+    TestFailure::new(FailureKind::Setup, error.to_string())
+}
+
+fn play_image_failure(
+    error: acacia_project::native_plugins::play_image::PlayImageBuildError,
+) -> TestFailure {
+    use acacia_project::native_plugins::play_image::PlayImageBuildError;
+    match error {
+        PlayImageBuildError::Process(error) => process_failure(error),
+        PlayImageBuildError::Other(message) => setup(message),
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/build.rs"]
+mod tests;

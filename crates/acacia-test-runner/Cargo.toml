@@ -4,7 +4,13 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = ["build"]
+build = ["dep:acacia-build", "dep:acacia-project"]
+
 [dependencies]
+acacia-build = { path = "../acacia-build", optional = true }
+acacia-project = { path = "../acacia-project", optional = true }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 uuid.workspace = true
 tempfile.workspace = true
@@ -12,3 +18,22 @@ acacia-test = { path = "../acacia-test", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 acacia-validation = { path = "../acacia-validation" }
+
+[dev-dependencies]
+acacia-scripting-build = { path = "../acacia-scripting-build" }
+
+[[test]]
+name = "managed_project"
+required-features = ["build"]
+
+[[test]]
+name = "managed_editor_project"
+required-features = ["build"]
+
+[[test]]
+name = "managed_player_project"
+required-features = ["build"]
+
+[[test]]
+name = "managed_web_project"
+required-features = ["build"]

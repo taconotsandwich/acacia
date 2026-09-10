@@ -26,6 +26,11 @@ type ProjectImageBuilder = dyn Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> 
     + Sync;
 
 impl TestRunner {
+    #[cfg(feature = "build")]
+    pub fn new() -> Self {
+        Self::with_builder(crate::project_image)
+    }
+
     pub fn with_builder(
         build: impl Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure>
             + Send
@@ -175,4 +180,11 @@ fn discovery_canceled() -> TestFailure {
 
 fn infrastructure(error: impl std::fmt::Display) -> TestFailure {
     TestFailure::new(FailureKind::Infrastructure, error.to_string())
+}
+
+#[cfg(feature = "build")]
+impl Default for TestRunner {
+    fn default() -> Self {
+        Self::new()
+    }
 }

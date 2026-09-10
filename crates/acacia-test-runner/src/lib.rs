@@ -1,3 +1,7 @@
+#[cfg(feature = "build")]
+mod build;
+#[cfg(feature = "build")]
+pub use build::project_image;
 mod browser;
 mod coverage;
 mod device;

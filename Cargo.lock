@@ -2441,7 +2441,10 @@ dependencies = [
 name = "acacia-test-runner"
 version = "0.1.0"
 dependencies = [
+ "acacia-build",
  "acacia-process-supervisor",
+ "acacia-project",
+ "acacia-scripting-build",
  "acacia-test",
  "acacia-validation",
  "serde",
