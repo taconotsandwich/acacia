@@ -178,8 +178,16 @@ pub fn build_lit_batches(
     buffers: &mut BufferStore,
     textures: &TextureStore,
     fallback_view: &acacia_gpu::api::TextureView,
+    bindless_layout: &acacia_gpu::api::BindGroupLayout,
 ) -> Option<LitBatches> {
-    let res = build_batch_resources(inputs, gpu, buffers, textures, fallback_view)?;
+    let res = build_batch_resources(
+        inputs,
+        gpu,
+        buffers,
+        textures,
+        fallback_view,
+        bindless_layout,
+    )?;
     Some(LitBatches {
         gpu_driven_draw: LitGpuDrivenDraw {
             enabled: true,
@@ -384,7 +392,9 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
     let built = white
         .and_then(|white| textures.view(white).ok().cloned())
         .and_then(|white_view| {
-            build_lit_batches(&inputs, &gpu, &mut buffers, &textures, &white_view)
+            let pipeline = world.get_resource::<crate::lit::LitPipelineRes>()?;
+            let layout = pipeline.bindless_textures_bgl.as_ref()?;
+            build_lit_batches(&inputs, &gpu, &mut buffers, &textures, &white_view, layout)
         });
     world.insert_resource(gpu);
     world.insert_resource(buffers);

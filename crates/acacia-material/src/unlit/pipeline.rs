@@ -247,10 +247,7 @@ impl UnlitPipelineRes {
                         package: &bindless_package,
                     })?;
 
-                // Group-3 layout: the bindless albedo array + its sampler. Built
-                // with the SAME descriptor `BindlessTextures::with_capacity`
-                // uses (capacity DEFAULT_BINDLESS_CAPACITY), so a registry of
-                // that capacity produces a layout-compatible bind group.
+                // Retain this layout for both the pipeline and its material registry.
                 let bindless_textures_bgl =
                     gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                         label: Some("bindless_textures"),

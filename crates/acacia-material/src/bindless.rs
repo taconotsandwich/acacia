@@ -121,12 +121,19 @@ unsafe impl Sync for BindlessTextures {}
 
 impl BindlessTextures {
     /// Create a registry with the default capacity.
-    pub fn new(gpu: &GpuDevice) -> Result<Self, acacia_gpu::GpuError> {
-        Self::with_capacity(gpu, DEFAULT_BINDLESS_CAPACITY)
+    pub fn new(
+        gpu: &GpuDevice,
+        layout: &acacia_gpu::api::BindGroupLayout,
+    ) -> Result<Self, acacia_gpu::GpuError> {
+        Self::with_capacity(gpu, layout, DEFAULT_BINDLESS_CAPACITY)
     }
 
     /// Create a registry whose array can hold up to `capacity` textures.
-    pub fn with_capacity(gpu: &GpuDevice, capacity: u32) -> Result<Self, acacia_gpu::GpuError> {
+    pub fn with_capacity(
+        gpu: &GpuDevice,
+        layout: &acacia_gpu::api::BindGroupLayout,
+        capacity: u32,
+    ) -> Result<Self, acacia_gpu::GpuError> {
         let capacity = capacity.max(1);
         // Match the per-material default sampler (`TextureSampler::default()` in
         // acacia-material) EXACTLY -- Repeat wrap on U/V + Linear mag/min/mipmap
@@ -146,15 +153,10 @@ impl BindlessTextures {
             ..Default::default()
         })?;
 
-        let layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("bindless_textures"),
-            entries: &crate::binding_layouts::bindless_entries(capacity),
-        })?;
-
         Ok(Self {
             capacity,
             sampler,
-            layout,
+            layout: layout.clone(),
             views: HashMap::new(),
             params: HashMap::new(),
             params_buffer: None,
@@ -232,36 +234,16 @@ impl BindlessTextures {
     /// (Re)build the group-3 bind group from the registered views + params and a
     /// single fallback view used for every unregistered texture slot.
     ///
-    /// `PARTIALLY_BOUND_BINDING_ARRAY` permits trailing slots to be unbound, but
-    /// shaders that index an unregistered *interior* slot are UB; binding a
-    /// known fallback for every gap keeps every index well-defined. `fallback`
-    /// is typically a 1x1 white texture's view. The params storage buffer is
-    /// built to the SAME length as the texture view list (gaps filled with the
-    /// neutral [`MaterialParams::default`]) so every valid `material_index`
-    /// resolves a params record too.
+    /// Populate the layout's full array capacity with registered views or the
+    /// fallback, typically a 1x1 white texture. The params storage buffer spans
+    /// the same slots, with neutral [`MaterialParams::default`] values for gaps.
+    /// Every slot therefore has valid texture and material data.
     pub fn rebuild_bind_group(
         &mut self,
         gpu: &GpuDevice,
         fallback: &acacia_gpu::api::TextureView,
     ) -> Result<(), acacia_gpu::GpuError> {
-        // Build a dense [0, max_registered] view list so each slot resolves to
-        // either its registered view or the fallback. Capping at the highest
-        // registered slot keeps the bound count small while satisfying every
-        // index the shader can produce for a registered material. The params
-        // buffer spans the same range (the storage array is indexed by the same
-        // `material_index`), so size it to the max of the two registered sets.
-        let highest = self.views.keys().chain(self.params.keys()).copied().max();
-        let Some(highest) = highest else {
-            // Nothing registered yet: bind a single fallback + one neutral
-            // params entry so the array and storage buffer are non-empty and
-            // the group is valid.
-            let views = [fallback];
-            let params = [MaterialParams::default()];
-            self.params_buffer = Some(Self::make_params_buffer(gpu, &params)?);
-            self.bind_group = Some(self.make_bind_group(gpu, &views)?);
-            return Ok(());
-        };
-        let len = (highest + 1) as usize;
+        let len = self.capacity as usize;
         let mut views: Vec<&acacia_gpu::api::TextureView> = Vec::with_capacity(len);
         let mut params: Vec<MaterialParams> = Vec::with_capacity(len);
         for slot in 0..len as u32 {

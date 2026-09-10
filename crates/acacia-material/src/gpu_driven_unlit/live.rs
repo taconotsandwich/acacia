@@ -286,7 +286,9 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     let built = white
         .and_then(|white| textures.view(white).ok().cloned())
         .and_then(|white_view| {
-            build_unlit_batches(&inputs, &gpu, &mut buffers, &textures, &white_view)
+            let pipeline = world.get_resource::<crate::unlit::UnlitPipelineRes>()?;
+            let layout = pipeline.bindless_textures_bgl.as_ref()?;
+            build_unlit_batches(&inputs, &gpu, &mut buffers, &textures, &white_view, layout)
         });
     world.insert_resource(gpu);
     world.insert_resource(buffers);
