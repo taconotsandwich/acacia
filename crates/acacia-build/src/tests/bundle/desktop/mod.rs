@@ -322,7 +322,7 @@ fn zero_declarations_preserve_existing_desktop_bundle_layouts() {
     );
 
     let linux_output = temp.path().join("linux-bundle");
-    bundle_linux(&linux_output, "TestGame", &executable).unwrap();
+    bundle_linux(&linux_output, "TestGame", &executable, None).unwrap();
     assert_eq!(
         relative_tree(&linux_output.join("TestGame")),
         ["TestGame", "launch.sh"]
@@ -383,7 +383,7 @@ destination = "Config/runtime.json"
 
     let linux_executable = fake_linked_executable(temp.path(), "ubuntu", "TestGame");
     let linux_output = temp.path().join("linux-bundle");
-    bundle_linux(&linux_output, "TestGame", &linux_executable).unwrap();
+    bundle_linux(&linux_output, "TestGame", &linux_executable, None).unwrap();
     let linux = linux_output.join("TestGame");
     assert!(linux.join("libAll.bin").exists());
     assert!(!linux.join("WindowsOnly.dll").exists());

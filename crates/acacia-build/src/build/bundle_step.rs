@@ -38,7 +38,14 @@ pub(super) fn step_bundle(
         | TargetPlatform::SteamOS
         | TargetPlatform::Fedora
         | TargetPlatform::Ubuntu => {
-            crate::bundle::bundle_linux(&output_dir, &product_name, &executable)?;
+            let strip_annotations = ctx.profile == crate::platform::BuildProfile::Release
+                && ctx.manifest.build.release.strip != acacia_project::manifest::StripMode::None;
+            crate::bundle::bundle_linux(
+                &output_dir,
+                &product_name,
+                &executable,
+                strip_annotations.then_some(ctx.resolved_target.triple.as_str()),
+            )?;
             eprintln!("  bundled Linux package to {}", output_dir.display());
         }
         TargetPlatform::Android => {
