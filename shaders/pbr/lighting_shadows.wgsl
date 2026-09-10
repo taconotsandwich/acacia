@@ -43,6 +43,8 @@ struct ShadowUniforms {
 // single lit pipeline layout is always satisfied; `use_spot_array` gates its use.
 @group(2) @binding(5) var shadow_spot_array: texture_depth_2d_array;
 
+// Shadow maps have one mip. Explicit-level comparisons also allow the
+// per-fragment projection and light branches without implicit derivatives.
 fn sample_projected_shadow(light_clip: vec4<f32>, uv_rect: vec4<f32>) -> f32 {
     if light_clip.w <= 0.0 {
         return 1.0;
@@ -68,7 +70,7 @@ fn sample_projected_shadow(light_clip: vec4<f32>, uv_rect: vec4<f32>) -> f32 {
     let texel = 1.0 / atlas_size;
     let radius = min(shadow_uniforms.filter_radius, 2u);
     if radius == 0u {
-        return textureSampleCompare(shadow_atlas, shadow_sampler, atlas_uv, compare_depth);
+        return textureSampleCompareLevel(shadow_atlas, shadow_sampler, atlas_uv, compare_depth);
     }
 
     var total = 0.0;
@@ -76,7 +78,7 @@ fn sample_projected_shadow(light_clip: vec4<f32>, uv_rect: vec4<f32>) -> f32 {
     let signed_radius = i32(radius);
     for (var y = -signed_radius; y <= signed_radius; y = y + 1) {
         for (var x = -signed_radius; x <= signed_radius; x = x + 1) {
-            total = total + textureSampleCompare(
+            total = total + textureSampleCompareLevel(
                 shadow_atlas,
                 shadow_sampler,
                 atlas_uv + vec2<f32>(f32(x), f32(y)) * texel,
@@ -115,7 +117,7 @@ fn sample_cascade_layer(light_clip: vec4<f32>, layer: u32) -> f32 {
     let texel = 1.0 / layer_dim;
     let radius = min(shadow_uniforms.filter_radius, 2u);
     if radius == 0u {
-        return textureSampleCompare(shadow_cascades, shadow_sampler, layer_uv, layer, compare_depth);
+        return textureSampleCompareLevel(shadow_cascades, shadow_sampler, layer_uv, layer, compare_depth);
     }
 
     var total = 0.0;
@@ -123,7 +125,7 @@ fn sample_cascade_layer(light_clip: vec4<f32>, layer: u32) -> f32 {
     let signed_radius = i32(radius);
     for (var y = -signed_radius; y <= signed_radius; y = y + 1) {
         for (var x = -signed_radius; x <= signed_radius; x = x + 1) {
-            total = total + textureSampleCompare(
+            total = total + textureSampleCompareLevel(
                 shadow_cascades,
                 shadow_sampler,
                 layer_uv + vec2<f32>(f32(x), f32(y)) * texel,
@@ -327,7 +329,7 @@ fn sample_spot_layer(light_clip: vec4<f32>, layer: u32) -> f32 {
     let texel = 1.0 / layer_dim;
     let radius = min(shadow_uniforms.filter_radius, 2u);
     if radius == 0u {
-        return textureSampleCompare(shadow_spot_array, shadow_sampler, layer_uv, layer, compare_depth);
+        return textureSampleCompareLevel(shadow_spot_array, shadow_sampler, layer_uv, layer, compare_depth);
     }
 
     var total = 0.0;
@@ -335,7 +337,7 @@ fn sample_spot_layer(light_clip: vec4<f32>, layer: u32) -> f32 {
     let signed_radius = i32(radius);
     for (var y = -signed_radius; y <= signed_radius; y = y + 1) {
         for (var x = -signed_radius; x <= signed_radius; x = x + 1) {
-            total = total + textureSampleCompare(
+            total = total + textureSampleCompareLevel(
                 shadow_spot_array,
                 shadow_sampler,
                 layer_uv + vec2<f32>(f32(x), f32(y)) * texel,

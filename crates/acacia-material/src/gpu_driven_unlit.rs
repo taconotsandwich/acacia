@@ -76,12 +76,10 @@ use std::hash::Hash;
 
 use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{
-    BindlessDraw, DefaultMaterialBindGroups, DrawCommand, DrawLists, GpuDrivenDraw,
-    MaterialBindGroupStore, MultiBatchDraw,
+    BindlessDraw, DefaultMaterialBindGroups, DrawLists, GpuDrivenDraw, MaterialBindGroupStore,
+    MultiBatchDraw,
 };
-use crate::material::{
-    AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore, TextureSampler,
-};
+use crate::material::{AlphaMode, MaterialPipelineKind, MaterialStore, TextureSampler};
 use crate::unlit::UnlitMaterial;
 
 mod builder;
