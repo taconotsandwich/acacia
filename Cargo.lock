@@ -2180,6 +2180,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-input",
  "acacia-loader",
+ "acacia-net",
  "acacia-node",
  "acacia-physics3d",
  "acacia-scripting-build",

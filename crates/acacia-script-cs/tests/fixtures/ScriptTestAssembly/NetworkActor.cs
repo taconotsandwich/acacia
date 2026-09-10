@@ -1,0 +1,71 @@
+using System.Runtime.InteropServices;
+using Acacia.Engine;
+
+namespace ScriptTestAssembly;
+
+[NetworkContract("Acacia.Test.Actor")]
+public partial class NetworkActor : AcaciaScript, IAwake, IUpdate
+{
+    [Replicated] public int Health = 5;
+    public string LocalLabel = "constructor-default";
+
+    public int AwakeHealth { get; private set; }
+    public string? AwakeLabel { get; private set; }
+    public int UpdateHealth { get; private set; }
+
+    public void Update() => UpdateHealth = Health;
+
+    public void Awake()
+    {
+        AwakeHealth = Health;
+        AwakeLabel = LocalLabel;
+    }
+}
+
+public static class NetworkActorProbe
+{
+    [UnmanagedCallersOnly]
+    public static ulong Create()
+    {
+        GeneratedRuntimeBootstrap.Initialize();
+        return MarshalHelper.Alloc(new NetworkActor());
+    }
+
+    [UnmanagedCallersOnly]
+    public static int SetState(ulong handle, int health)
+    {
+        try
+        {
+            ScriptThread.MarkCurrent();
+            var actor = (NetworkActor)MarshalHelper.GetBehaviour(handle)!;
+            actor.Health = health;
+            actor.LocalLabel = "server-private";
+            return 0;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            return -1;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    public static int Verify(ulong handle, int health, int awakeHealth)
+    {
+        try
+        {
+            ScriptThread.MarkCurrent();
+            var actor = (NetworkActor)MarshalHelper.GetBehaviour(handle)!;
+            return (actor.Health == health ? 0 : 1)
+                | (actor.AwakeHealth == awakeHealth ? 0 : 2)
+                | (actor.LocalLabel == "asset-private" ? 0 : 4)
+                | (actor.AwakeLabel == "asset-private" ? 0 : 8)
+                | (actor.UpdateHealth == health ? 0 : 16);
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            return -1;
+        }
+    }
+}

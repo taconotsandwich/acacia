@@ -35,3 +35,7 @@ include!("script_lifecycle/reload.rs");
 #[cfg(feature = "acacia-ui")]
 #[path = "script_lifecycle/ui_presentation.rs"]
 mod ui_presentation;
+
+#[cfg(feature = "acacia-networking")]
+#[path = "script_lifecycle/network.rs"]
+mod network;
