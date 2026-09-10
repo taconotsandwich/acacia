@@ -7,6 +7,7 @@ use acacia_shader_aot::{build_shader_library, ShaderBackend};
 
 mod culling;
 mod deferred;
+mod frame;
 mod geometry;
 mod scene;
 
@@ -49,6 +50,15 @@ impl Fixture {
                     "acacia-render3d",
                     acacia_render3d::shader_registry::VARIANT_SETS,
                 ),
+                (
+                    "acacia-render",
+                    acacia_render::shader_registry::VARIANT_SETS,
+                ),
+                (
+                    "acacia-post",
+                    acacia_post::shader_registry::SHARED_VARIANT_SETS,
+                ),
+                ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
             ],
             &[backend],
         )
@@ -130,6 +140,7 @@ impl Fixture {
 
 pub fn qualify(gpu: &GpuDevice) {
     let mut fixture = Fixture::new(gpu);
+    frame::camera_clear_reaches_the_frame_target(&fixture);
     geometry::growth_rebinds_draws_and_retains_encoded_resources(&mut fixture);
     scene::forward_plus_and_transmission_use_the_scene_group(&mut fixture);
     deferred::optional_lighting_groups_render(&fixture);
