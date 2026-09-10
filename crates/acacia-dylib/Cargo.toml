@@ -7,11 +7,12 @@ publish = false
 [features]
 default = ["std"]
 std = []
-loader = [
+library = [
     "std",
     "dep:libloading",
     "dep:thiserror",
 ]
+loader = ["library"]
 host-symbol = []
 hot-reload = ["loader", "dep:flume", "dep:notify"]
 native-importer = [

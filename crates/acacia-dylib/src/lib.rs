@@ -13,10 +13,10 @@ extern crate std;
 use alloc::{format, string::String};
 
 pub mod abi;
-#[cfg(feature = "loader")]
+#[cfg(feature = "library")]
 pub mod dynamic;
 mod entry_point;
-#[cfg(feature = "loader")]
+#[cfg(feature = "library")]
 pub mod error;
 #[cfg(feature = "host-symbol")]
 pub mod host_symbol;
@@ -31,10 +31,10 @@ pub mod registry;
 pub mod watcher;
 
 pub use abi::{ExportEntry, LibManifest, LibMeta, NativePluginEntry, ABI_V1};
-#[cfg(feature = "loader")]
+#[cfg(feature = "library")]
 pub use dynamic::DynamicLibrary;
 pub use entry_point::{guard_entry_point, EntryPointFault};
-#[cfg(feature = "loader")]
+#[cfg(feature = "library")]
 pub use error::{format_error_chain, DylibError};
 #[cfg(feature = "host-symbol")]
 pub use host_symbol::main_program_symbol_value;
