@@ -145,14 +145,7 @@ pub fn init_gpu_pipeline_resources(
     );
     let pbr_pipeline =
         PbrPipelineRes::new(gpu, shaders, bind_groups, forward_layouts, config.target)?;
-    let deferred_lighting_pipeline = DeferredLightingPipelineRes::new(
-        gpu,
-        shaders,
-        camera_ub.layout,
-        light_buffer.bind_group_layout,
-        bind_groups,
-        config.target,
-    )?;
+    let deferred_lighting_pipeline = DeferredLightingPipelineRes::new(gpu, shaders, config.target)?;
     let shadow_depth_pipeline = ShadowDepthPipelineRes::new(
         gpu,
         shaders,

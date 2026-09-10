@@ -114,10 +114,27 @@ impl RenderFeature for DeferredLightingFeature {
                     return;
                 };
 
-                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                let Ok(camera) = res.buffers.get(camera_ub.buffer) else {
                     return;
                 };
-                let Ok(light_bg) = res.bind_groups.get_group(light_buffer.bind_group) else {
+                let Ok(lights) = res.buffers.get(light_buffer.buffer) else {
+                    return;
+                };
+                let Ok(scene_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    label: Some("deferred_scene"),
+                    layout: &pipeline_res.scene_bg_layout,
+                    entries: &[
+                        acacia_gpu::api::BindGroupEntry {
+                            binding: 0,
+                            resource: camera.as_entire_binding(),
+                        },
+                        acacia_gpu::api::BindGroupEntry {
+                            binding: 1,
+                            resource: lights.as_entire_binding(),
+                        },
+                    ],
+                }) else {
+                    tracing::warn!("deferred_lighting: scene bind group creation failed");
                     return;
                 };
 
@@ -161,7 +178,7 @@ impl RenderFeature for DeferredLightingFeature {
                 };
 
                 // Resolve shadow atlas texture view only when this graph pass
-                // declared a shadow read. The no-shadow pipeline has no group 3.
+                // declared a shadow read. The no-shadow pipeline has no shadow bindings at group 2.
                 let shadow_atlas_view = if has_shadow_atlas {
                     let view = res
                         .resource_names
@@ -562,19 +579,16 @@ impl RenderFeature for DeferredLightingFeature {
                 let pass = ctx.pass();
                 pass.set_pipeline(pipeline);
                 pass.set_bind_group(0, &gbuffer_bg, &[]);
-                pass.set_bind_group(1, camera_bg, &[]);
-                pass.set_bind_group(2, light_bg, &[]);
+                pass.set_bind_group(1, &scene_bg, &[]);
                 if let Some(shadow_bg) = shadow_bg.as_ref() {
-                    pass.set_bind_group(3, shadow_bg, &[]);
+                    pass.set_bind_group(2, shadow_bg, &[]);
                 } else if ibl_bg.is_some() {
                     // Fill the empty slot reserved by the IBL pipeline
                     // layout so wgpu's bind-group-coverage check passes.
-                    pass.set_bind_group(3, &pipeline_res.empty_bg, &[]);
+                    pass.set_bind_group(2, &pipeline_res.empty_bg, &[]);
                 }
                 if let Some(ibl_bg) = ibl_bg.as_ref() {
-                    pass.set_bind_group(4, &pipeline_res.empty_bg, &[]);
-                    pass.set_bind_group(5, &pipeline_res.empty_bg, &[]);
-                    pass.set_bind_group(6, ibl_bg, &[]);
+                    pass.set_bind_group(3, ibl_bg, &[]);
                 }
 
                 pass.draw(0..3, 0..1);
