@@ -37,3 +37,7 @@ required-features = ["build"]
 [[test]]
 name = "managed_web_project"
 required-features = ["build"]
+
+[[test]]
+name = "native_project"
+required-features = ["build"]
