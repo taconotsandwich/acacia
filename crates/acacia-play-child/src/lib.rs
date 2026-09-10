@@ -32,7 +32,7 @@ pub mod serve;
 #[cfg(test)]
 mod tests;
 
-pub use cli::{ArgError, Command, EMIT_EDITOR_DECLARATIONS, EMIT_SCRIPT_MANIFESTS};
+pub use cli::{ArgError, Command, EMIT_EDITOR_DECLARATIONS, EMIT_SCRIPT_MANIFESTS, PROJECT_TESTS};
 pub use emit::{emit_editor_declarations, emit_script_manifests, EmitError};
 #[cfg(feature = "play-backend")]
 pub use entry::{main, run};

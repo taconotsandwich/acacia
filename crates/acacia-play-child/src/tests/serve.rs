@@ -211,7 +211,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
         Response::UiCanvasSnapshots(Ok(canvases)) => {
             assert_eq!(canvases.len(), 1);
             assert_eq!(canvases[0].node_id, minimal_node().id);
-            assert_eq!(canvases[0].document.nodes[0].tag, "root");
+            assert_eq!(canvases[0].presentation, vec![0, 255, 19, 127]);
         }
         other => panic!("expected ui snapshots, got {other:?}"),
     }

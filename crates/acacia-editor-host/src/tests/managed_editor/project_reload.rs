@@ -57,7 +57,7 @@ fn main() {
     match Command::parse(std::env::args_os().skip(1)).unwrap() {
         Command::EmitScriptManifests(path) => emit_script_manifests(&path).unwrap(),
         Command::EmitEditorDeclarations(path) => emit_editor_declarations(&path).unwrap(),
-        Command::Serve => panic!("the declaration fixture has no play backend"),
+        Command::Serve | Command::ProjectTests => panic!("the declaration fixture has no play backend"),
     }
 }
 "#,

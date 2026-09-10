@@ -20,7 +20,14 @@ use crate::{emit, serve, Command};
 /// whose registry `--emit-script-manifests` renders.
 pub fn main() -> ExitCode {
     let mut backend = acacia_editor_runtime::RuntimePlayBackend::new();
-    run(std::env::args_os().skip(1), &mut backend)
+    let command = Command::parse(std::env::args_os().skip(1)).map_err(|error| error.to_string());
+    exit_code(command.and_then(|command| {
+        #[cfg(feature = "project-tests")]
+        if command == Command::ProjectTests {
+            return acacia_test_host::worker::serve_stdio(&mut backend);
+        }
+        execute_command(command, &mut backend)
+    }))
 }
 
 /// Run a command line against `backend`, and answer with the exit code it
@@ -31,7 +38,11 @@ where
     I: IntoIterator,
     I::Item: Into<OsString>,
 {
-    match execute(args, backend) {
+    exit_code(execute(args, backend))
+}
+
+fn exit_code(result: Result<(), String>) -> ExitCode {
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("acacia-play-child: {message}");
@@ -47,8 +58,18 @@ where
     I: IntoIterator,
     I::Item: Into<OsString>,
 {
-    match Command::parse(args).map_err(|error| error.to_string())? {
+    execute_command(
+        Command::parse(args).map_err(|error| error.to_string())?,
+        backend,
+    )
+}
+
+fn execute_command(command: Command, backend: &mut dyn PlayModeBackend) -> Result<(), String> {
+    match command {
         Command::Serve => serve_stdio(backend),
+        Command::ProjectTests => {
+            Err("project tests require the project-tests worker entry point".into())
+        }
         Command::EmitEditorDeclarations(path) => {
             emit::emit_editor_declarations(&path).map_err(|error| error.to_string())
         }

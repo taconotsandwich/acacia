@@ -90,3 +90,11 @@ fn a_failed_emission_exits_non_zero() {
 
     assert_eq!(format!("{code:?}"), format!("{:?}", ExitCode::FAILURE));
 }
+
+#[test]
+fn play_only_backend_refuses_project_tests_without_starting_play() {
+    let mut backend = RecordingBackend::default();
+    let message = execute([crate::PROJECT_TESTS], &mut backend).unwrap_err();
+    assert!(message.contains("project-tests worker"), "{message}");
+    assert!(backend.calls.is_empty());
+}

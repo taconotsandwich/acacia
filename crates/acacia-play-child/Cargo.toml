@@ -30,7 +30,10 @@ play-backend = [
     "acacia-editor-runtime/native-play",
 ]
 
+project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "dep:acacia-test-host"]
+
 [dependencies]
+acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native"], optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", optional = true }
 # The document the child publishes, named where the emission is checked.
