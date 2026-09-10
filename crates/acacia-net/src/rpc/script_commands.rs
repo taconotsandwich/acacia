@@ -4,10 +4,11 @@ use acacia_scripting_core::{
     ManagedScriptStore, ScriptTypeId,
 };
 
-use super::{queue_script_rpc, RpcTarget, ScriptRpcError};
+use super::{entity_send::queue_reserved_rpc, RpcTarget, ScriptRpcError};
 use crate::replication::ReplicationBridgeSession;
 
 pub(crate) struct ScriptRpcRequest {
+    pub permit: Option<super::budget::RpcSendPermit>,
     pub entity: Entity,
     pub method: u64,
     pub input_tick: u32,
@@ -48,17 +49,22 @@ impl ScriptRpcRequest {
                     })
                 })
                 != Some(true)
+                || world
+                    .get_resource::<super::ScriptRpcInbox>()
+                    .and_then(|inbox| inbox.method(self.method))
+                    .is_none_or(|method| method.script_type != script_type.0)
             {
                 return Err(ScriptRpcError::UnknownEntity);
             }
         }
-        queue_script_rpc(
+        queue_reserved_rpc(
             world,
             self.entity,
             self.method,
             self.input_tick,
             self.target,
             &self.payload,
+            self.permit,
         )
     }
 }

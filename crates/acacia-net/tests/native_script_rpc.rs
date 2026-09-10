@@ -105,6 +105,11 @@ impl Fixture {
         resources.register::<NetworkScriptCommands>();
         resources.register::<ScriptRpcInbox>();
         resources.register::<ScriptRpcContext>();
+        resources.register::<EcsIrReplicationStatus>();
+        resources.register::<acacia_net::replication::NetworkEntityRegistry>();
+        resources.register::<NetworkEntityMappings>();
+        #[cfg(feature = "interest")]
+        resources.register::<acacia_net::interest::InterestTracker>();
         let mut registry = NativeScriptRegistry::new();
         registry.set_resource_access(resources);
         registry.register_linked(None).unwrap();
@@ -353,4 +358,65 @@ fn rpc_only_script_spawns_and_dispatches_without_dummy_replicated_fields() {
         .received,
         55
     );
+}
+
+#[test]
+fn generated_senders_reject_invalid_role_readiness_and_interest_before_commit() {
+    use acacia_net::rpc::ScriptRpcError;
+    let (mut server, mut client, entity, replica) = ready_pair();
+    server.send(entity, true, |ctx| {
+        assert_eq!(
+            Player::send_apply(ctx, 1, vec![], vec![], 0),
+            Err(ScriptRpcError::WrongDirection)
+        );
+    });
+    client
+        .app
+        .world
+        .insert_resource(EcsIrReplicationStatus::default());
+    client.send(replica, true, |ctx| {
+        assert_eq!(
+            Player::send_apply(ctx, 1, vec![], vec![], 0),
+            Err(ScriptRpcError::PeerNotReady)
+        );
+    });
+    #[cfg(feature = "interest")]
+    {
+        server
+            .app
+            .world
+            .insert_resource(acacia_net::interest::InterestTracker::new(
+                Default::default(),
+            ));
+        server.send(entity, true, |ctx| {
+            assert_eq!(
+                Player::send_notice(ctx, 1, PEER, 0),
+                Err(ScriptRpcError::EntityNotVisible)
+            );
+        });
+    }
+    assert_eq!(server.read(entity).calls, 0);
+}
+
+#[test]
+fn generated_senders_share_capacity_with_deferred_and_outbound_calls() {
+    use acacia_net::rpc::ScriptRpcError;
+    let (_, mut client, _, replica) = ready_pair();
+    for commit in [false, true] {
+        client.send(replica, commit, |ctx| {
+            for _ in 0..1024 {
+                Player::send_apply(ctx, 1, vec![], vec![], 0).unwrap();
+            }
+            assert_eq!(
+                Player::send_apply(ctx, 1, vec![], vec![], 0),
+                Err(ScriptRpcError::Capacity)
+            );
+        });
+    }
+    client.send(replica, true, |ctx| {
+        assert_eq!(
+            Player::send_apply(ctx, 1, vec![], vec![], 0),
+            Err(ScriptRpcError::Capacity)
+        );
+    });
 }

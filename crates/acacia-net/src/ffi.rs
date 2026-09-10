@@ -64,7 +64,10 @@ mod server;
 mod session;
 pub use script_rpc::acacia_net_script_rpc_send;
 #[cfg(test)]
-pub(crate) use script_rpc::{capture as capture_script_rpc, take_calls as take_script_rpc_calls};
+pub(crate) use script_rpc::{
+    capture as capture_script_rpc, take_calls as take_script_rpc_calls,
+    test_send as send_script_rpc_test,
+};
 mod standalone;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod validator;

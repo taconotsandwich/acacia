@@ -7,7 +7,7 @@ use acacia_scripting_core::{
 
 use crate::{
     core::net::ConnectionId,
-    replication::{NetworkScriptCommands, ReplicationBridgeSession},
+    replication::NetworkScriptCommands,
     rpc::{
         script_commands::ScriptRpcRequest, RpcTarget, ScriptRpcError, ScriptRpcInbox,
         MAX_SCRIPT_RPC_PAYLOAD_BYTES,
@@ -70,12 +70,9 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
         {
             return Err(ScriptRpcError::UnknownEntity);
         }
-        let generation = world
-            .get_resource::<ReplicationBridgeSession>()
-            .ok_or(ScriptRpcError::PeerNotReady)?
-            .status()
-            .generation;
+        let generation = crate::rpc::admission::preflight(world, entity, method, target)?;
         Ok(ScriptRpcRequest {
+            permit: None,
             entity,
             method,
             input_tick,
@@ -89,7 +86,7 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
     });
     let request = match prepared {
         Some(Ok(request)) => request,
-        Some(Err(error)) => return invalid(&error.to_string()),
+        Some(Err(error)) => return rpc_error(error),
         None => return unavailable(),
     };
     let result = if is_deferred() {
@@ -104,8 +101,26 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
     };
     match result {
         Some(Ok(())) => StatusCode::Ok as u32,
-        Some(Err(error)) => invalid(&error.to_string()),
+        Some(Err(error)) => rpc_error(error),
         None => unavailable(),
+    }
+}
+
+fn rpc_error(error: ScriptRpcError) -> u32 {
+    set_last_error(&error.to_string());
+    match error {
+        ScriptRpcError::Capacity => super::net_status::Backpressure,
+        ScriptRpcError::PeerNotReady => super::net_status::NotConnected,
+        ScriptRpcError::CommandsUnavailable => super::net_status::WorldUnavailable,
+        ScriptRpcError::WrongDirection
+        | ScriptRpcError::NotOwner
+        | ScriptRpcError::EntityNotVisible
+        | ScriptRpcError::SequenceExhausted
+        | ScriptRpcError::Replay => super::net_status::Conflict,
+        ScriptRpcError::UnknownEntity => StatusCode::EntityDead as u32,
+        ScriptRpcError::InvalidMethod | ScriptRpcError::UnknownMethod => {
+            StatusCode::InvalidArgument as u32
+        }
     }
 }
 
@@ -122,4 +137,4 @@ fn unavailable() -> u32 {
 #[cfg(test)]
 mod test_capture;
 #[cfg(test)]
-pub(crate) use test_capture::{capture, take_calls};
+pub(crate) use test_capture::{capture, send as test_send, take_calls};

@@ -52,3 +52,10 @@ pub(crate) unsafe extern "C" fn capture(packet: *mut u8, length: u32) -> u32 {
 pub(crate) fn take_calls() -> Vec<(DispatchMethodEntry, Vec<u8>)> {
     CALLS.with(|calls| std::mem::take(&mut *calls.borrow_mut()))
 }
+
+pub(crate) fn send(entity: acacia_scripting_core::FfiEntity, attachment: u64) -> u32 {
+    // SAFETY: The empty payload is valid; the entrypoint validates the world scope.
+    unsafe {
+        super::acacia_net_script_rpc_send(entity, 2, attachment, 1, 0, 255, 0, std::ptr::null(), 0)
+    }
+}

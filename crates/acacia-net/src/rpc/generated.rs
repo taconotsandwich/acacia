@@ -1,6 +1,7 @@
 use super::{script_commands::ScriptRpcRequest, RpcTarget, ScriptRpcError, ScriptRpcInbox};
 use crate::replication::{
-    script::NativeScriptReplication, NetworkScriptCommands, ReplicationBridgeSession,
+    script::NativeScriptReplication, EcsIrReplicationStatus, NetworkScriptCommands,
+    NetworkScriptExt, ReplicationBridgeSession,
 };
 use acacia_ecs::Component;
 use acacia_script_rs::{lifecycle::NativeScriptStates, rpc::ScriptRpcMethods, ScriptCtx};
@@ -76,12 +77,23 @@ pub fn send<T: Component + ScriptRpcMethods>(
     let bridge = ctx
         .resource::<ReplicationBridgeSession>()
         .ok_or(ScriptRpcError::PeerNotReady)?;
-    super::entity_send::validate_direction(bridge.status().role, expected.direction, target)?;
+    let status = ctx.resource::<EcsIrReplicationStatus>();
+    #[cfg(feature = "interest")]
+    let interest = ctx.resource::<crate::interest::InterestTracker>();
+    super::admission::SendState {
+        bridge: &bridge,
+        status,
+        identity: ctx.network_identity(ctx.entity()),
+        #[cfg(feature = "interest")]
+        interest,
+    }
+    .recipients(ctx.entity(), expected.direction, target)?;
     let generation = bridge.status().generation;
     drop(bridge);
     ctx.resource::<NetworkScriptCommands>()
         .ok_or(ScriptRpcError::CommandsUnavailable)?
         .send_rpc(ScriptRpcRequest {
+            permit: None,
             entity: ctx.entity(),
             method,
             input_tick,

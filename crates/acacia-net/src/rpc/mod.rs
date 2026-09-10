@@ -50,6 +50,10 @@ mod plugin;
 mod sender;
 
 #[cfg(feature = "script-replication")]
+pub(crate) mod admission;
+#[cfg(feature = "script-replication")]
+pub(crate) mod budget;
+#[cfg(feature = "script-replication")]
 pub(crate) mod dispatch;
 #[cfg(feature = "script-replication")]
 pub(crate) mod entity;
