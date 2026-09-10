@@ -15,6 +15,7 @@ typedef struct acacia_asset_ref {
 extern "C" {
 #endif
 
+typedef struct acacia_ragdoll_bone acacia_ragdoll_bone;
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
 typedef struct acacia_audio_diagnostics acacia_audio_diagnostics;
@@ -134,6 +135,12 @@ typedef struct acacia_zone3_d acacia_zone3_d;
 typedef uint8_t acacia_animation_update_mode;
 #define ACACIA_ANIMATION_UPDATE_MODE_FRAME 0
 #define ACACIA_ANIMATION_UPDATE_MODE_FIXED 1
+
+typedef uint8_t acacia_ragdoll_phase;
+#define ACACIA_RAGDOLL_PHASE_ANIMATED 0
+#define ACACIA_RAGDOLL_PHASE_ENTERING 1
+#define ACACIA_RAGDOLL_PHASE_SIMULATED 2
+#define ACACIA_RAGDOLL_PHASE_RECOVERING 3
 
 typedef uint8_t acacia_root_motion_mode;
 #define ACACIA_ROOT_MOTION_MODE_NONE 0
@@ -1203,6 +1210,14 @@ struct acacia_quat {
     float w;
 };
 
+struct acacia_ragdoll_bone {
+    acacia_entity body;
+    uint32_t bone_index;
+    acacia_vec3 offset_position;
+    acacia_quat offset_rotation;
+    float physics_weight;
+};
+
 struct acacia_root_motion_delta {
     acacia_vec3 translation;
     acacia_quat rotation;
@@ -1523,6 +1538,9 @@ acacia_status_code acacia_entity_set_active(acacia_entity entity, uint8_t active
 acacia_status_code acacia_entity_set_active_batch(const acacia_entity* entities, const uint8_t* active_values, acacia_status_code* statuses, size_t count);
 uint8_t acacia_entity_get_active_in_hierarchy(acacia_entity entity);
 acacia_status_code acacia_entity_get_active_in_hierarchy_batch(const acacia_entity* entities, uint8_t* out_values, size_t count);
+acacia_status_code acacia_animator3d_configure_ragdoll(acacia_entity entity, uint32_t root_bone, const acacia_ragdoll_bone* bones, int32_t count);
+acacia_status_code acacia_animator3d_ragdoll_transition(acacia_entity entity, uint8_t simulate, float seconds);
+acacia_status_code acacia_animator3d_ragdoll_state(acacia_entity entity, uint8_t* phase, float* weight, uint8_t* owns_root_motion);
 acacia_status_code acacia_animator3d_set_float(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, float value);
 acacia_status_code acacia_animator3d_set_bool(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t value);
 acacia_status_code acacia_animator3d_set_int(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t value);

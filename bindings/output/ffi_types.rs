@@ -11,6 +11,27 @@ impl FfiAnimationUpdateMode {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiRagdollPhase(pub u8);
+
+impl FfiRagdollPhase {
+    pub const ANIMATED: Self = Self(0);
+    pub const ENTERING: Self = Self(1);
+    pub const SIMULATED: Self = Self(2);
+    pub const RECOVERING: Self = Self(3);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiRagdollBone {
+    pub body: FfiEntity,
+    pub bone_index: u32,
+    pub offset_position: Vec3,
+    pub offset_rotation: FfiQuat,
+    pub physics_weight: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiRootMotionMode(pub u8);
 
 impl FfiRootMotionMode {
@@ -24,7 +45,7 @@ impl FfiRootMotionMode {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiRootMotionDelta {
     pub translation: Vec3,
-    pub rotation: Quat,
+    pub rotation: FfiQuat,
 }
 
 #[repr(C)]

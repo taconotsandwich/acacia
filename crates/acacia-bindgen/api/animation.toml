@@ -8,6 +8,61 @@ public = true
 variants = ["Frame", "Fixed"]
 
 [[types]]
+name = "RagdollPhase"
+namespace = "Acacia.Engine.Animation3D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Animated", "Entering", "Simulated", "Recovering"]
+
+[[types]]
+name = "RagdollBone"
+namespace = "Acacia.Engine.Animation3D"
+csharp_name = "FfiRagdollBone"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "body", type = "Entity" },
+    { name = "bone_index", type = "u32" },
+    { name = "offset_position", type = "Vec3" },
+    { name = "offset_rotation", type = "Quat" },
+    { name = "physics_weight", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_animator3d_configure_ragdoll"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "root_bone", type = "u32" },
+    { name = "bones", type = "*const RagdollBone" },
+    { name = "count", type = "i32" },
+]
+doc = "Configure rigid-body bindings and the recovery root on a fixed animator."
+
+[[functions]]
+name = "acacia_animator3d_ragdoll_transition"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "simulate", type = "u8" },
+    { name = "seconds", type = "f32" },
+]
+doc = "Request ragdoll entry (1) or recovery (0) on the next fixed tick."
+
+[[functions]]
+name = "acacia_animator3d_ragdoll_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "phase", type = "*mut u8" },
+    { name = "weight", type = "*mut f32" },
+    { name = "owns_root_motion", type = "*mut u8" },
+]
+doc = "Read the current ragdoll phase, blend weight and root-motion ownership."
+
+[[types]]
 name = "RootMotionMode"
 namespace = "Acacia.Engine.Animation3D"
 kind = "enum"

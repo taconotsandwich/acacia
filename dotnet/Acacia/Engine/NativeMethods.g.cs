@@ -149,6 +149,78 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Configure rigid-body bindings and the recovery root on a fixed animator.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_configure_ragdoll")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_configure_ragdoll_native(Entity entity, uint root_bone, IntPtr bones, int count);
+
+    internal static StatusCode acacia_animator3d_configure_ragdoll(Entity entity, uint root_bone, IntPtr bones, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_configure_ragdoll_native(entity, root_bone, bones, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_configure_ragdoll_native(entity, root_bone, bones, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_configure_ragdoll", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Request ragdoll entry (1) or recovery (0) on the next fixed tick.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_ragdoll_transition")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_ragdoll_transition_native(Entity entity, byte simulate, float seconds);
+
+    internal static StatusCode acacia_animator3d_ragdoll_transition(Entity entity, byte simulate, float seconds)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_ragdoll_transition_native(entity, simulate, seconds);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_ragdoll_transition_native(entity, simulate, seconds);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_ragdoll_transition", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Read the current ragdoll phase, blend weight and root-motion ownership.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_ragdoll_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_ragdoll_state_native(Entity entity, IntPtr phase, IntPtr weight, IntPtr owns_root_motion);
+
+    internal static StatusCode acacia_animator3d_ragdoll_state(Entity entity, IntPtr phase, IntPtr weight, IntPtr owns_root_motion)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_ragdoll_state_native(entity, phase, weight, owns_root_motion);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_ragdoll_state_native(entity, phase, weight, owns_root_motion);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_ragdoll_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Set a float animation parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

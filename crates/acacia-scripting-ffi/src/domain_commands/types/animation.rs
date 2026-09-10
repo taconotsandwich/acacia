@@ -3,6 +3,16 @@ use acacia_core::{AssetId, Entity};
 
 #[derive(Debug)]
 pub enum AnimationCommand {
+    ConfigureRagdoll {
+        entity: Entity,
+        root: u16,
+        mapping: acacia_animation3d::ragdoll::RagdollMapping,
+    },
+    TransitionRagdoll {
+        entity: Entity,
+        simulate: bool,
+        seconds: f32,
+    },
     SetAnimator3DFloat {
         entity: Entity,
         name: String,

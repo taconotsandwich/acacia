@@ -26,6 +26,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_speed();
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_configure_ragdoll();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_bool();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_float();
@@ -51,6 +53,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator3d_montage_jump();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_play_montage();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_ragdoll_state();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_ragdoll_transition();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_bool();
         #[cfg(feature = "acacia-animation3d")]
@@ -2312,6 +2318,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_speed as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_configure_ragdoll as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_bool as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_float as *const () as usize);
@@ -2337,6 +2345,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_montage_jump as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_play_montage as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_ragdoll_state as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_ragdoll_transition as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_bool as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]

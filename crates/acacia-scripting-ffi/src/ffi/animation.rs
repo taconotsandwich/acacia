@@ -57,6 +57,11 @@ pub use parameters::{
 mod graph;
 pub(crate) use graph::write_graph;
 pub use graph::{acacia_animator3d_graph, acacia_animator3d_set_graph};
+pub(crate) mod ragdoll;
+pub use ragdoll::{
+    acacia_animator3d_configure_ragdoll, acacia_animator3d_ragdoll_state,
+    acacia_animator3d_ragdoll_transition,
+};
 
 // ===========================================================================
 // Animator3D properties
@@ -215,7 +220,7 @@ pub extern "C" fn acacia_animator3d_get_root_motion_delta(
                 // No RootMotionDelta component — write zero delta.
                 out.write(FfiRootMotionDelta {
                     translation: glam::Vec3::ZERO,
-                    rotation: glam::Quat::IDENTITY,
+                    rotation: glam::Quat::IDENTITY.into(),
                 });
                 StatusCode::Ok
             }

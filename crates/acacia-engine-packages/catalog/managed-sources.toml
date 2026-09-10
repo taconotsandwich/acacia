@@ -279,6 +279,7 @@ files = [
   "Animation3D/AnimationGraph.Runtime.cs",
   "Animation3D/AnimationGraph.cs",
   "Animation3D/Animator3D.Graph.cs",
+  "Animation3D/Animator3D.Ragdoll.cs",
   "Animation3D/Animator3D.Timing.cs",
   "Animation3D/Animator3D.cs",
   "Enablement/Animator3D.g.cs",

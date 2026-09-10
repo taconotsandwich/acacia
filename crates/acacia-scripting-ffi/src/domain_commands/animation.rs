@@ -2,6 +2,27 @@ use super::AnimationCommand;
 
 pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
     match cmd {
+        AnimationCommand::ConfigureRagdoll {
+            entity,
+            root,
+            mapping,
+        } => {
+            let status = crate::ffi::animation::ragdoll::configure(world, entity, root, mapping);
+            if status != acacia_scripting_core::StatusCode::Ok {
+                tracing::error!(?entity, ?status, detail = %acacia_scripting_core::error_buffer::peek_last_error(), "deferred ragdoll configuration rejected");
+            }
+        }
+        AnimationCommand::TransitionRagdoll {
+            entity,
+            simulate,
+            seconds,
+        } => {
+            let status =
+                crate::ffi::animation::ragdoll::transition(world, entity, simulate, seconds);
+            if status != acacia_scripting_core::StatusCode::Ok {
+                tracing::error!(?entity, ?status, detail = %acacia_scripting_core::error_buffer::peek_last_error(), "deferred ragdoll transition rejected");
+            }
+        }
         AnimationCommand::SetAnimator3DFloat {
             entity,
             name,

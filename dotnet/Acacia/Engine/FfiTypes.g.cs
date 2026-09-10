@@ -10,6 +10,24 @@ public enum AnimationUpdateMode : byte
     Fixed = 1,
 }
 
+public enum RagdollPhase : byte
+{
+    Animated = 0,
+    Entering = 1,
+    Simulated = 2,
+    Recovering = 3,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiRagdollBone
+{
+    public Entity Body;
+    public uint BoneIndex;
+    public Vec3 OffsetPosition;
+    public Quat OffsetRotation;
+    public float PhysicsWeight;
+}
+
 public enum HandleState : byte
 {
     NotLoaded = 0,
