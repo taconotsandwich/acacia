@@ -120,12 +120,23 @@ mod tests {
     #[test]
     #[ignore = "requires a real default audio output device"]
     fn repeated_device_ownership_stops_callbacks_and_releases_playing_sources() {
+        check_device_cycles(512, false);
+    }
+
+    #[test]
+    #[ignore = "requires a default output device supporting 256-frame buffers"]
+    fn instrument_buffers_bound_command_lead_and_meet_output_deadlines() {
+        check_device_cycles(256, true);
+    }
+
+    fn check_device_cycles(buffer_size: u32, check_deadlines: bool) {
         use crate::state::RuntimeAudioCommand;
         use crate::{AudioCommand, VoiceId, VoiceSource, VoiceStart};
         use std::time::Duration;
 
         for cycle in 0..3 {
             let config = AudioConfig {
+                buffer_size,
                 physical_voices: 2,
                 ..Default::default()
             };
@@ -168,10 +179,21 @@ mod tests {
                 "shutdown must release the active clip"
             );
             eprintln!(
-                "device cycle {cycle}: {} Hz, {stopped} samples, command lead {latency} samples, {:?}",
+                "device cycle {cycle}: requested {buffer_size} frames, {} Hz, {stopped} samples, command lead {latency} samples, {:?}",
                 resources.clock.sample_rate(),
                 diagnostics.snapshot()
             );
+            if check_deadlines {
+                assert!(
+                    latency <= u64::from(buffer_size) * 2,
+                    "command exceeded two output buffers"
+                );
+                assert_eq!(
+                    diagnostics.snapshot().callback_overruns,
+                    0,
+                    "output missed a deadline"
+                );
+            }
         }
     }
 }
