@@ -39,6 +39,8 @@ mod embedded_host;
 mod engine_paths;
 #[path = "build/host_config.rs"]
 mod host_config;
+#[path = "build/import_lifetime.rs"]
+mod import_lifetime;
 #[path = "build/managed.rs"]
 mod managed;
 #[path = "build/managed_coreclr.rs"]
@@ -116,6 +118,7 @@ use context::{validate_engine_package_target_support, validate_platform_build_pa
 pub use context::{BuildContext, OwnedHostSelection};
 use engine_paths::{resolve_engine_paths, workspace_root};
 use host_config::validate_host_build_config;
+use import_lifetime::finish_import_service;
 #[cfg(test)]
 use managed::managed_engine_package_defines_for_build;
 use managed::step_compile_csharp;
@@ -275,33 +278,38 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
     let import_service = progress.run(BuildStage::ImportAssets, || {
         reset_build_data_dir(&ctx)?;
         let import_service = project_import_service_for_build(&ctx)?;
-        step_import(&ctx, &import_service)?;
+        if let Err(error) = step_import(&ctx, &import_service) {
+            return finish_import_service(&import_service, Err(error));
+        }
         Ok(import_service)
     })?;
-    progress.run(BuildStage::MergePackageAssets, || {
-        step_merge_package_assets(&ctx, &import_service)
-    })?;
-    progress.run(BuildStage::ValidateAudioBuses, || {
-        step_validate_project_audio_buses(&ctx)
-    })?;
-    let managed = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
-    let shaders = progress.run(BuildStage::CompileShaders, || {
-        step_build_shader_library(&ctx)
-    })?;
-    progress.run(BuildStage::BuildNativePlugins, || {
-        step_build_native_plugins(&mut ctx)
-    })?;
-    progress.run(BuildStage::WriteRuntimeManifest, || {
-        step_write_runtime_manifest(&ctx)
-    })?;
-    progress.run(BuildStage::StageProjectSettings, || {
-        step_copy_project_settings(&ctx)
-    })?;
-    // Packing runs ahead of the runtime compile so the runtime's node
-    // capabilities can be derived from the bytes that ship rather than declared.
-    let node_capabilities = progress.run(BuildStage::PackNodes, || {
-        step_pack_nodes(&ctx, &import_service)
-    })?;
+    let imported = (|| {
+        progress.run(BuildStage::MergePackageAssets, || {
+            step_merge_package_assets(&ctx, &import_service)
+        })?;
+        progress.run(BuildStage::ValidateAudioBuses, || {
+            step_validate_project_audio_buses(&ctx)
+        })?;
+        let managed = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
+        let shaders = progress.run(BuildStage::CompileShaders, || {
+            step_build_shader_library(&ctx)
+        })?;
+        progress.run(BuildStage::BuildNativePlugins, || {
+            step_build_native_plugins(&mut ctx)
+        })?;
+        progress.run(BuildStage::WriteRuntimeManifest, || {
+            step_write_runtime_manifest(&ctx)
+        })?;
+        progress.run(BuildStage::StageProjectSettings, || {
+            step_copy_project_settings(&ctx)
+        })?;
+        // Derive runtime capabilities from the nodes that will ship.
+        let node_capabilities = progress.run(BuildStage::PackNodes, || {
+            step_pack_nodes(&ctx, &import_service)
+        })?;
+        Ok((managed, shaders, node_capabilities))
+    })();
+    let (managed, shaders, node_capabilities) = finish_import_service(&import_service, imported)?;
     drop(import_service);
     let runtime_dir = progress.run(BuildStage::CompileRuntime, || {
         step_compile_runtime(
