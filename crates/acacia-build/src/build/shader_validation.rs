@@ -108,8 +108,14 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
         &inputs.sources,
         &inputs.content_variants,
         &backends,
+        ctx.process_deadline,
+        &|| {
+            ctx.process_cancellation
+                .as_ref()
+                .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
+        },
     )
-    .map_err(|error| CliError::Other(error.to_string()))?;
+    .map_err(CliError::from)?;
     let mut project_assets = ProjectShaders::default();
     for built in built_project {
         let id = inputs

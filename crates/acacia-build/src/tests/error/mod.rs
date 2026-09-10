@@ -69,3 +69,14 @@ fn importer_process_errors_preserve_the_build_deadline_and_cleanup_result() {
         assert_eq!(converted, process);
     }
 }
+#[test]
+fn shader_process_failure_preserves_the_cleanup_outcome() {
+    let expected = acacia_process_supervisor::ProcessRunError::cleanup_failure(
+        "Metal shader compiler",
+        "compiler child retained a pipe",
+    );
+    let actual = crate::error::BuildError::from(
+        acacia_shader_aot::ShaderLibraryBuildError::Process(expected.clone()),
+    );
+    assert!(matches!(actual, crate::error::BuildError::Process(error) if error == expected));
+}

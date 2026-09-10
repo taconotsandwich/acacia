@@ -11,6 +11,7 @@ publish = false
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-shader = { path = "../acacia-shader", features = ["authoring", "compute"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
 acacia-rhi = { path = "../acacia-rhi" }

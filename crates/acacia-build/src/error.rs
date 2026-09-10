@@ -129,3 +129,12 @@ impl From<acacia_import::ImportFailure> for BuildError {
         }
     }
 }
+
+impl From<acacia_shader_aot::ShaderLibraryBuildError> for BuildError {
+    fn from(error: acacia_shader_aot::ShaderLibraryBuildError) -> Self {
+        match error {
+            acacia_shader_aot::ShaderLibraryBuildError::Process(error) => Self::Process(error),
+            error => Self::Other(error.to_string()),
+        }
+    }
+}

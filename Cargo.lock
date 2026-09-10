@@ -2297,6 +2297,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-post",
+ "acacia-process-supervisor",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
