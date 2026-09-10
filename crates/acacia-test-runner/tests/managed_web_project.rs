@@ -45,6 +45,16 @@ fn managed_cases_execute_in_the_browser_player_with_packed_assets() {
 #[test]
 #[ignore = "publishes a rendering3d browser Player and verifies live GPU frame evidence"]
 fn managed_camera_frames_are_captured_in_the_browser_player() {
+    capture_camera_frames(false);
+}
+
+#[test]
+#[ignore = "publishes a rendering2d browser Player and verifies live GPU frame evidence"]
+fn managed_2d_camera_frames_are_captured_in_the_browser_player() {
+    capture_camera_frames(true);
+}
+
+fn capture_camera_frames(two_dimensional: bool) {
     let temporary = project_support::QualificationDirectory::new(
         "ACACIA_MANAGED_WEB_TEST_PROJECT",
         "ManagedTestProject",
@@ -53,11 +63,16 @@ fn managed_camera_frames_are_captured_in_the_browser_player() {
     managed_project::create_project(project);
     let manifest_path = project.join("acacia.toml");
     let manifest = std::fs::read_to_string(&manifest_path).unwrap();
+    let rendering = if two_dimensional {
+        "acacia-rendering2d"
+    } else {
+        "acacia-rendering3d"
+    };
     std::fs::write(
         &manifest_path,
         manifest.replace(
             "enabled = [\"acacia-script-cs\", \"acacia-input\"]",
-            "enabled = [\"acacia-script-cs\", \"acacia-input\", \"acacia-rendering3d\", \"acacia-window\", \"acacia-platform-web\"]",
+            &format!("enabled = [\"acacia-script-cs\", \"acacia-input\", \"{rendering}\", \"acacia-window\", \"acacia-platform-web\"]"),
         ),
     )
     .unwrap();
@@ -78,6 +93,19 @@ fn managed_camera_frames_are_captured_in_the_browser_player() {
     ] {
         let path = project.join(relative);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let source = if two_dimensional {
+            source
+                .replace("Cameras3D", "Cameras2D")
+                .replace("Camera3D", "Camera2D")
+                .replace("ClearColor", "Background")
+                .replace("dimension = \"3d\"", "dimension = \"2d\"")
+                .replace(
+                    "[node.transform_3d]\nposition = [0.0, 0.0, -6.0]\nrotation = [0.0, 0.0, 0.0, 1.0]\nscale = [1.0, 1.0, 1.0]",
+                    "[node.transform_2d]\nposition = [0.0, 0.0]\nrotation = 0.0\nscale = [1.0, 1.0]",
+                )
+        } else {
+            source.to_owned()
+        };
         std::fs::write(path, source).unwrap();
     }
     eprintln!("Managed browser GPU qualification: {}", project.display());
