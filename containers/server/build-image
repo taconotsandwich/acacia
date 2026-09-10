@@ -138,7 +138,7 @@ if (
         --features build --bin acacia || exit 1
     env -u CARGO_BUILD_TARGET cargo build -q --locked --target-dir "$build_target_dir" -p acacia-import \
         --features import-worker --bin acacia-import-worker || exit 1
-    "$build_target_dir/debug/acacia" build \
+    env -u CARGO_BUILD_TARGET "$build_target_dir/debug/acacia" build \
         --project "$project_dir" \
         --server \
         --target linux \
