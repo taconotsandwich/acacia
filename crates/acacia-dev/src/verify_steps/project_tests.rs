@@ -130,7 +130,6 @@ pub(crate) fn project_test_steps() -> Vec<Step> {
     let mut steps = project_test_fast_steps();
     steps.extend([
         import_fixture_worker_step(),
-        project_rendering_test_step(),
         project_runtime_test_step(
             "editor.project-tests-enter-hooks",
             "project fixture preparation before gameplay entry",
@@ -195,7 +194,16 @@ pub(crate) fn project_test_steps() -> Vec<Step> {
             Some("managed_cases_execute_in_the_browser_player_with_packed_assets"),
         )
         .using_exclusive_resource(StepResource::DotnetOutput),
+        project_fixture_test_step(
+            "web.project-tests-managed-capture",
+            "managed browser camera readback and retained PNG evidence",
+            "managed_web_project",
+            Some("managed_camera_frames_are_captured_in_the_browser_player"),
+        )
+        .using_exclusive_resource(StepResource::DotnetOutput)
+        .using_exclusive_resource(StepResource::Gpu),
     ]);
+    steps.extend(project_rendering_test_steps());
     steps
 }
 
@@ -269,24 +277,52 @@ fn project_fixture_test_step(
     .with_timeout(Duration::from_secs(7_200))
 }
 
-fn project_rendering_test_step() -> Step {
-    const FILTER: &str = "full::testing::tests::rendering_tests";
-    required_libtest_step(
-        "gpu.project-tests-capture",
-        "project test live renderer frame evidence",
-        vec![
-            "test",
-            "--locked",
-            "-p",
+fn project_rendering_test_steps() -> Vec<Step> {
+    vec![
+        project_gpu_test_step(
+            "gpu.project-tests-capture",
+            "project test live renderer frame evidence",
             "acacia-editor-runtime",
-            "--features",
-            "project-tests,import-worker-fixtures",
-            "--lib",
-            FILTER,
-        ],
+            Some("project-tests,import-worker-fixtures"),
+            "full::testing::tests::rendering_tests",
+        ),
+        project_gpu_test_step(
+            "gpu.project-tests-editor-capture",
+            "project test authoring mutation, undo, and scoped viewport capture",
+            "acacia-editor-runtime",
+            Some("project-tests,import-worker-fixtures"),
+            "full::testing::editor_rendering_tests",
+        )
+        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER),
+        project_gpu_test_step(
+            "gpu.project-tests-viewport-capture",
+            "viewport capture freshness and failed readback rejection",
+            "acacia-editor-host",
+            None,
+            "viewport::tests::capture",
+        ),
+    ]
+}
+
+fn project_gpu_test_step(
+    id: &'static str,
+    name: &'static str,
+    package: &'static str,
+    features: Option<&'static str>,
+    filter: &'static str,
+) -> Step {
+    let mut args = vec!["test", "--locked", "-p", package, "--lib", filter];
+    if let Some(features) = features {
+        args.extend(["--features", features]);
+    }
+    required_libtest_step(
+        id,
+        name,
+        args,
         RequiredCapabilityKind::GpuAdapter,
-        LibtestSelection::new(Some(FILTER), false, false),
-        vec![LibtestSuite::new("acacia-editor-runtime", CargoTestTarget::Lib).unix_only()],
+        LibtestSelection::new(Some(filter), false, false),
+        vec![LibtestSuite::new(package, CargoTestTarget::Lib).unix_only()],
     )
     .requiring_host(HostPlatform::UnixDesktop)
     .using_exclusive_resource(StepResource::Gpu)

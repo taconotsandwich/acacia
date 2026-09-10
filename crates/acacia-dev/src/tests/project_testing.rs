@@ -118,7 +118,7 @@ fn project_testing_authored_steps_serialize_builds_and_require_executed_cases() 
             step.args.contains(&"acacia-test-runner") && step.args.contains(&"--ignored")
         })
         .collect::<Vec<_>>();
-    assert_eq!(authored.len(), 7);
+    assert_eq!(authored.len(), 8);
     for step in &authored {
         assert!(step
             .args
@@ -204,16 +204,69 @@ fn project_testing_headless_and_gpu_checks_use_separate_positive_selections() {
         assert!(step.configuration_error().is_none());
     }
     let steps = VerifyTier::TestFramework.steps();
-    let gpu = steps
+    for (id, filter, fixture_worker) in [
+        (
+            "gpu.project-tests-capture",
+            "full::testing::tests::rendering_tests",
+            false,
+        ),
+        (
+            "gpu.project-tests-editor-capture",
+            "full::testing::editor_rendering_tests",
+            true,
+        ),
+        (
+            "gpu.project-tests-viewport-capture",
+            "viewport::tests::capture",
+            false,
+        ),
+    ] {
+        let gpu = steps.iter().find(|step| step.id.as_str() == id).unwrap();
+        assert!(gpu.args.contains(&filter));
+        assert!(!gpu.args.contains(&"--test-threads=1"));
+        assert_eq!(
+            gpu.evidence_policy.required_capability(),
+            Some(RequiredCapabilityKind::GpuAdapter)
+        );
+        assert!(gpu.scheduling_resources().contains(&StepResource::Gpu));
+        assert!(gpu_steps().iter().any(|step| step.id == gpu.id));
+        assert_eq!(
+            gpu.workspace_env
+                .iter()
+                .any(|(key, _)| *key == "ACACIA_IMPORT_FIXTURE_WORKER_PATH"),
+            fixture_worker
+        );
+        assert!(gpu.configuration_error().is_none(), "{id}");
+    }
+}
+
+#[test]
+fn project_testing_browser_capture_requires_authored_pixels_without_native_probe_claims() {
+    let steps = VerifyTier::TestFramework.steps();
+    let browser = steps
         .iter()
-        .find(|step| step.id.as_str() == "gpu.project-tests-capture")
+        .find(|step| step.id.as_str() == "web.project-tests-managed-capture")
         .unwrap();
-    assert!(gpu.args.contains(&"full::testing::tests::rendering_tests"));
-    assert!(!gpu.args.contains(&"--test-threads=1"));
+    let EvidencePolicy::LibtestTarget(target) = &browser.evidence_policy else {
+        panic!("the browser harness supplies authored PNG proof through libtest");
+    };
     assert_eq!(
-        gpu.evidence_policy.required_capability(),
-        Some(RequiredCapabilityKind::GpuAdapter)
+        target.selection,
+        LibtestSelection::new(
+            Some("managed_camera_frames_are_captured_in_the_browser_player"),
+            true,
+            true,
+        )
     );
-    assert!(gpu.scheduling_resources().contains(&StepResource::Gpu));
-    assert!(gpu.configuration_error().is_none());
+    for resource in [
+        StepResource::Gpu,
+        StepResource::DotnetOutput,
+        StepResource::ProjectPlayBuild,
+    ] {
+        assert!(browser.scheduling_resources().contains(&resource));
+    }
+    assert_eq!(browser.evidence_policy.required_capability(), None);
+    assert!(!gpu_steps().iter().any(|step| step.id == browser.id));
+    assert!(browser.no_cache);
+    assert!(browser.configuration_error().is_none());
 }

@@ -416,6 +416,7 @@ fn gpu_subtiers_match_combined_gpu_tier() {
         gpu_suite_steps(),
         gpu_inventory_steps(),
         gpu_shell_steps(),
+        project_test_steps().into_iter().filter(is_gpu_gate).collect(),
     ]
     .concat();
     let combined = gpu_steps();
