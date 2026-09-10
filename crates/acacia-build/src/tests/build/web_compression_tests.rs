@@ -28,7 +28,10 @@ impl WebCompressionProject {
         let env = std::collections::BTreeMap::from([
             ("CC_wasm32_unknown_unknown", wrapper.to_str().unwrap()),
             ("AR_wasm32_unknown_unknown", archiver.to_str().unwrap()),
-            ("CFLAGS_wasm32_unknown_unknown", "-DACACIA_COMPILER_SETTING=1"),
+            (
+                "CFLAGS_wasm32_unknown_unknown",
+                "-DACACIA_COMPILER_SETTING=1",
+            ),
             ("ACACIA_TEST_WASM_CC", compiler.to_str().unwrap()),
             ("ACACIA_TEST_COMPILER_LOG", compiler_log.to_str().unwrap()),
         ]);
@@ -46,10 +49,14 @@ impl WebCompressionProject {
             )
             .unwrap();
         }
-        Self { dir, cli, compiler_log }
+        Self {
+            dir,
+            cli,
+            compiler_log,
+        }
     }
 
-    fn build(&self, compression: &str, groups: &str) -> BinaryCatalog {
+    fn build(&self, compression: &str, groups: &str, decoders: &[&str]) -> BinaryCatalog {
         std::fs::write(
             self.dir.path().join("acacia.toml"),
             format!(
@@ -92,27 +99,102 @@ pack_compression = "{compression}"
         let build = self.dir.path().join("build/web/release");
         assert!(build.join("bundle/index.html").is_file());
         assert!(build.join("bundle/_headers").is_file());
+        let receipt: toml::Value =
+            toml::from_str(&std::fs::read_to_string(build.join("runtime-build.toml")).unwrap())
+                .unwrap();
+        let mut selected: Vec<_> = receipt["cargo_features"]
+            .as_str()
+            .unwrap()
+            .split(',')
+            .map(|feature| feature.rsplit('/').next().unwrap())
+            .filter(|feature| feature.starts_with("content-"))
+            .collect();
+        selected.sort_unstable();
+        assert_eq!(
+            selected, decoders,
+            "runtime must include exactly the shipped decoders"
+        );
         BinaryCatalog::from_bytes(&std::fs::read(build.join("data/catalog.bin")).unwrap()).unwrap()
+    }
+
+    fn load(&self, catalog: &BinaryCatalog) -> std::collections::HashMap<AssetId, Vec<u8>> {
+        use acacia_loader::{AssetProvider, LocalProvider, PackedMemoryProvider};
+        let data = self.dir.path().join("build/web/release/data");
+        let local = LocalProvider::new(&data);
+        let mut memory = PackedMemoryProvider::new();
+        for entry in catalog.all_entries() {
+            let group = catalog.group_descriptor(entry.content_group).unwrap();
+            memory.insert_group(&group.file, std::fs::read(data.join(&group.file)).unwrap());
+        }
+        catalog
+            .all_entries()
+            .iter()
+            .map(|entry| {
+                let group = catalog.group_descriptor(entry.content_group).unwrap();
+                let bytes = memory.fetch(group, entry).unwrap();
+                assert!(!bytes.is_empty());
+                assert_eq!(bytes, local.fetch(group, entry).unwrap());
+                (entry.asset_id, bytes)
+            })
+            .collect()
     }
 }
 
 #[test]
 #[ignore = "builds a Web AudioWorklet Release; requires ACACIA_TEST_CLI, ACACIA_TEST_WASM_CC, and ACACIA_TEST_WASM_AR"]
-fn web_release_uses_configured_c_tools_and_shared_memory_flags() {
+fn web_release_compression_and_configured_c_tools_round_trip() {
     let project = WebCompressionProject::new();
-    let catalog = project.build("zstd", "");
+    let catalog = project.build("zstd", "", &["content-zstd"]);
     assert_eq!(catalog.all_entries().len(), 2);
     for entry in catalog.all_entries() {
         assert_eq!(
-            catalog.group_descriptor(entry.content_group).unwrap().compression,
+            catalog
+                .group_descriptor(entry.content_group)
+                .unwrap()
+                .compression,
             Compression::Zstd,
         );
     }
     let invocations = std::fs::read_to_string(&project.compiler_log).unwrap();
-    let compile = invocations.lines()
+    let compile = invocations
+        .lines()
         .find(|line| line.contains("zstd/lib/") && line.contains(" -c "))
         .expect("Zstd C sources must compile through the configured wrapper");
-    for flag in ["--target=wasm32-unknown-unknown", "-DACACIA_COMPILER_SETTING=1", "-matomics", "-mbulk-memory"] {
+    for flag in [
+        "--target=wasm32-unknown-unknown",
+        "-DACACIA_COMPILER_SETTING=1",
+        "-matomics",
+        "-mbulk-memory",
+    ] {
         assert!(compile.contains(flag), "missing {flag}: {compile}");
+    }
+    let baseline = project.load(&catalog);
+    let first = catalog.all_entries()[0].asset_id;
+    let second = catalog.all_entries()[1].asset_id;
+    let mixed = format!(
+        r#"
+[assets.labels]
+overridden = ["{first}"]
+[assets.content_groups.overridden]
+labels = ["overridden"]
+compression = "lz4"
+"#
+    );
+    let all_overridden = mixed.replace(
+        &format!("[\"{first}\"]"),
+        &format!("[\"{first}\", \"{second}\"]"),
+    );
+    for (default, groups, decoders) in [
+        ("lz4", "", &["content-lz4"][..]),
+        ("zstd", mixed.as_str(), &["content-lz4", "content-zstd"][..]),
+        ("zstd", all_overridden.as_str(), &["content-lz4"][..]),
+        ("none", "", &[][..]),
+    ] {
+        let catalog = project.build(default, groups, decoders);
+        assert_eq!(
+            project.load(&catalog),
+            baseline,
+            "content changed for {default}: {groups}"
+        );
     }
 }

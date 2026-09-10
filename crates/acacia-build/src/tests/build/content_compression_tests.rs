@@ -48,8 +48,20 @@ fn packed_content_decoders_follow_defaults_and_group_overrides() {
         (Release, "lz4", "", true, &["content-lz4"]),
         (Release, "zstd", "", true, &["content-zstd"]),
         (Release, "none", "", true, &[]),
-        (Release, "lz4", "zstd", true, &["content-lz4", "content-zstd"]),
-        (Release, "zstd", "lz4", true, &["content-lz4", "content-zstd"]),
+        (
+            Release,
+            "lz4",
+            "zstd",
+            true,
+            &["content-lz4", "content-zstd"],
+        ),
+        (
+            Release,
+            "zstd",
+            "lz4",
+            true,
+            &["content-lz4", "content-zstd"],
+        ),
         (Release, "zstd", "lz4", false, &["content-lz4"]),
         (Release, "lz4", "zstd", false, &["content-zstd"]),
         (Release, "zstd", "none", false, &[]),
@@ -67,6 +79,16 @@ fn packed_content_decoders_follow_defaults_and_group_overrides() {
             expected,
             "{profile:?}: default={default}, group={group}, unassigned={unassigned}"
         );
+        let catalog = BinaryCatalog::from_bytes(
+            &std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap(),
+        )
+        .unwrap();
+        let provider = acacia_loader::LocalProvider::new(ctx.build_dir.join("data"));
+        for entry in catalog.all_entries() {
+            let group = catalog.group_descriptor(entry.content_group).unwrap();
+            let bytes = acacia_loader::AssetProvider::fetch(&provider, group, entry).unwrap();
+            assert_eq!(bytes, vec![42; 512]);
+        }
     }
 }
 
