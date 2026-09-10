@@ -110,7 +110,8 @@ pub fn build_runtime_plugins(
             should_cancel,
         )
         .map_err(play_image_failure)?;
-        let output = run_cancellable_cargo_build("project-play", image.command(), should_cancel)?;
+        let command = image.command().map_err(play_image_failure)?;
+        let output = run_cancellable_cargo_build("project-play", command, should_cancel)?;
         if !output.status.success() {
             return Err(NativePluginError::BuildFailed {
                 plugin: "project-play".to_owned(),

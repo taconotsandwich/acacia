@@ -59,7 +59,11 @@ fn main() {
 "#,
     )
     .unwrap();
-    let output = build.command().output().unwrap();
+    let output = build
+        .command()
+        .map_err(|error| error.to_string())?
+        .output()
+        .unwrap();
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).into_owned());
     }

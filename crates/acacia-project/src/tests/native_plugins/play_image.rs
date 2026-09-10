@@ -211,3 +211,62 @@ fn assert_process_error(
     assert_eq!(process.kind, expected);
     assert!(process.cleanup_complete, "{process}");
 }
+
+#[test]
+fn generated_cargo_receives_the_identity_of_its_engine_checkout() {
+    let (_project, build) = fixture();
+    let command = build.command().unwrap();
+    let encoded = command
+        .get_envs()
+        .find(|(name, _)| *name == acacia_engine_identity::ENGINE_IDENTITY_ENV)
+        .and_then(|(_, value)| value)
+        .unwrap();
+    let supplied: EngineBuildIdentity = serde_json::from_str(encoded.to_str().unwrap()).unwrap();
+    let expected = capture::from_source(&build.engine_root).unwrap();
+    assert_eq!(supplied, expected);
+    assert_eq!(supplied, build.engine_identity);
+    assert_eq!(
+        command.get_current_dir(),
+        Some(build.project_root.as_path())
+    );
+    assert_ne!(build.engine_root, build.project_root);
+}
+
+#[test]
+fn changed_engine_identity_blocks_compilation_and_publication() {
+    let (project, mut build) = fixture();
+    let export = tempfile::tempdir().unwrap();
+    let stamp = export
+        .path()
+        .join(acacia_engine_identity::ENGINE_IDENTITY_FILE);
+    let first = EngineBuildIdentity::new("0.1.0".into(), "a".repeat(40), false).unwrap();
+    capture::write(&stamp, &first).unwrap();
+    build.engine_root = export.path().to_path_buf();
+    build.engine_identity = capture::from_source(&build.engine_root).unwrap();
+    emitter(
+        &build,
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"",
+    );
+    let image = build.publish(None, &|| false).unwrap();
+    let publication = std::fs::read(build.root.join("current.json")).unwrap();
+    let second = EngineBuildIdentity::new("0.1.0".into(), "b".repeat(40), false).unwrap();
+    capture::write(&stamp, &second).unwrap();
+    assert!(build
+        .command()
+        .unwrap_err()
+        .to_string()
+        .contains("identity changed"));
+    assert!(build
+        .publish(None, &|| false)
+        .unwrap_err()
+        .to_string()
+        .contains("identity changed"));
+    assert_eq!(
+        std::fs::read(build.root.join("current.json")).unwrap(),
+        publication
+    );
+    assert_eq!(
+        ProjectPlayImage::load(project.path()).unwrap().executable,
+        image.executable
+    );
+}

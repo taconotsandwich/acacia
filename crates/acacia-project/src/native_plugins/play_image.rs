@@ -3,6 +3,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use acacia_asset::hash_file;
+use acacia_engine_identity::{capture, EngineBuildIdentity};
 use serde::{Deserialize, Serialize};
 
 use super::ResolvedNativePlugin;
@@ -85,6 +86,8 @@ impl ProjectPlayImage {
 /// The generated crate and output paths shared by editor and build commands.
 pub struct PlayImageBuild {
     _lock: std::fs::File,
+    engine_root: PathBuf,
+    engine_identity: EngineBuildIdentity,
     root: PathBuf,
     project_root: PathBuf,
     binary: PathBuf,
@@ -118,16 +121,18 @@ impl PlayImageBuild {
             deadline,
             should_cancel,
         )?;
+        let engine_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .ok_or_else(|| "engine workspace directory is missing".to_owned())?
+            .to_path_buf();
+        let engine_identity = capture::from_source(&engine_root)?;
         let (manifest, main) = render(plugins, server)?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
         let cargo_lock = root.join("source/Cargo.lock");
         if !cargo_lock.exists() {
-            let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
-                .parent()
-                .and_then(Path::parent)
-                .ok_or_else(|| "engine workspace directory is missing".to_owned())?;
-            std::fs::copy(workspace.join("Cargo.lock"), &cargo_lock)
+            std::fs::copy(engine_root.join("Cargo.lock"), &cargo_lock)
                 .map_err(|error| error.to_string())?;
         }
         let mut binary = root.join("target");
@@ -138,6 +143,8 @@ impl PlayImageBuild {
         binary.push(format!("{IMAGE_NAME}{}", std::env::consts::EXE_SUFFIX));
         Ok(Self {
             _lock: lock,
+            engine_root,
+            engine_identity,
             root,
             project_root,
             binary,
@@ -151,8 +158,10 @@ impl PlayImageBuild {
         })
     }
 
-    pub fn command(&self) -> Command {
+    pub fn command(&self) -> Result<Command, PlayImageBuildError> {
+        capture::require_unchanged(&self.engine_root, &self.engine_identity)?;
         let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+        capture::configure(&mut command, &self.engine_identity)?;
         command
             .args(["build", "--manifest-path"])
             .arg(self.root.join("source/Cargo.toml"))
@@ -172,7 +181,7 @@ impl PlayImageBuild {
         if self.server {
             command.env("ACACIA_SERVER", "1");
         }
-        command
+        Ok(command)
     }
 
     /// Publish only after both compilation and metadata emission succeed.
@@ -186,6 +195,7 @@ impl PlayImageBuild {
             deadline,
             should_cancel,
         )?;
+        capture::require_unchanged(&self.engine_root, &self.engine_identity)?;
         let digest = hash_file(&self.binary).map_err(|error| error.to_string())?;
         let directory = self.root.join("images").join(digest.to_string());
         std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;

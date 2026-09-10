@@ -1831,6 +1831,7 @@ dependencies = [
  "acacia-asset",
  "acacia-core",
  "acacia-dylib",
+ "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-paths",
