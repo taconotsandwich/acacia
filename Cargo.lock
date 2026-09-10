@@ -1832,6 +1832,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-paths",
+ "acacia-process-supervisor",
  "acacia-script-manifest",
  "cargo_metadata",
  "serde",

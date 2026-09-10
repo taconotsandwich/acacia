@@ -1,11 +1,8 @@
 //! Build native extensions and the project's linked Rust Play executable.
 
 use std::ffi::OsString;
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
-use std::thread::JoinHandle;
-use std::time::Duration;
+use std::process::{Command, Output};
 
 use crate::manifest::ProjectManifest;
 
@@ -13,10 +10,6 @@ use super::{
     configure_native_plugin_server_build, open_build_lock, resolve_native_plugins,
     resolve_project_dir, NativePluginError,
 };
-
-/// How long to sleep between polls of a running cargo child. Short enough that a
-/// cancelled editor job kills the compile promptly, long enough not to spin.
-const BUILD_POLL_INTERVAL: Duration = Duration::from_millis(25);
 
 /// Build native extensions and one executable linking the project's Rust scripts.
 /// Cancellation stops the active build; published images remain available until
@@ -144,55 +137,31 @@ pub(super) fn run_cancellable_cargo_build(
     mut command: Command,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Output, NativePluginError> {
-    command.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = command
-        .spawn()
-        .map_err(|source| NativePluginError::CargoUnavailable {
+    acacia_process_supervisor::run_captured(&mut command, plugin, None, should_cancel)
+        .map_err(|error| process_failure(plugin, error))
+}
+
+fn process_failure(
+    plugin: &str,
+    error: acacia_process_supervisor::ProcessRunError,
+) -> NativePluginError {
+    match error.kind {
+        acacia_process_supervisor::ProcessRunErrorKind::Canceled if error.cleanup_complete => {
+            NativePluginError::BuildCancelled {
+                plugin: plugin.to_owned(),
+            }
+        }
+        acacia_process_supervisor::ProcessRunErrorKind::Spawn => {
+            NativePluginError::CargoUnavailable {
+                plugin: plugin.to_owned(),
+                source: std::io::Error::other(error),
+            }
+        }
+        _ => NativePluginError::BuildFailed {
             plugin: plugin.to_owned(),
-            source,
-        })?;
-    let stdout = drain_pipe(child.stdout.take());
-    let stderr = drain_pipe(child.stderr.take());
-
-    let status = loop {
-        let exited = child
-            .try_wait()
-            .map_err(|source| NativePluginError::CargoUnavailable {
-                plugin: plugin.to_owned(),
-                source,
-            })?;
-        if let Some(status) = exited {
-            break status;
-        }
-        if should_cancel() {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(NativePluginError::BuildCancelled {
-                plugin: plugin.to_owned(),
-            });
-        }
-        std::thread::sleep(BUILD_POLL_INTERVAL);
-    };
-
-    Ok(Output {
-        status,
-        stdout: joined_pipe(stdout),
-        stderr: joined_pipe(stderr),
-    })
-}
-
-fn drain_pipe<R: Read + Send + 'static>(pipe: Option<R>) -> JoinHandle<Vec<u8>> {
-    std::thread::spawn(move || {
-        let mut buffer = Vec::new();
-        if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_end(&mut buffer);
-        }
-        buffer
-    })
-}
-
-fn joined_pipe(reader: JoinHandle<Vec<u8>>) -> Vec<u8> {
-    reader.join().unwrap_or_default()
+            message: error.to_string(),
+        },
+    }
 }
 
 /// Cargo writes diagnostics to stderr, but a plugin whose build script prints to
@@ -205,3 +174,7 @@ fn build_failure_message(output: &Output) -> String {
         stderr.trim().to_string()
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "../tests/native_plugins/runtime_process.rs"]
+mod tests;

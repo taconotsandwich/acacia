@@ -12,6 +12,7 @@ acacia-fs = { path = "../acacia-fs" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-core = { path = "../acacia-core" }
 acacia-paths = { path = "../acacia-paths" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-script-manifest = { path = "../acacia-script-manifest" }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
