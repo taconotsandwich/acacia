@@ -183,6 +183,21 @@ impl WorkerClient {
         }
     }
 
+    pub(crate) fn abort(&mut self) -> Result<(), String> {
+        if self.closed {
+            return Ok(());
+        }
+        self.closed = true;
+        let process = self.channel.abort();
+        let platform = self.lease.close();
+        match (process, platform) {
+            (Ok(()), result) | (result, Ok(())) => result,
+            (Err(process), Err(platform)) => {
+                Err(format!("{process}; platform cleanup: {platform}"))
+            }
+        }
+    }
+
     fn exchange(&mut self, request: WorkerRequest) -> Result<WorkerResponse, String> {
         let id = self.next_id;
         self.next_id = self
@@ -221,9 +236,6 @@ fn infrastructure(error: String) -> TestFailure {
 
 impl Drop for WorkerClient {
     fn drop(&mut self) {
-        if !self.closed {
-            let _ = self.channel.abort();
-            let _ = self.lease.close();
-        }
+        let _ = self.abort();
     }
 }

@@ -43,7 +43,10 @@ fn configured_budget_reaches_standalone_discovery() {
     .with_build_timeout(timeout)
     .unwrap();
     assert_eq!(
-        runner.discover(project.path()).unwrap_err().kind,
+        runner
+            .discover(project.path(), Default::default())
+            .unwrap_err()
+            .kind,
         FailureKind::Canceled
     );
 }

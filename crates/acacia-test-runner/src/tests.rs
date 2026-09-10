@@ -179,7 +179,7 @@ fn cancel_all_reaches_discovery_build_and_releases_registration_after_cleanup() 
     }));
     let discovery = {
         let runner = Arc::clone(&runner);
-        std::thread::spawn(move || runner.discover(project.path()))
+        std::thread::spawn(move || runner.discover(project.path(), Default::default()))
     };
     let canceled = ready.recv_timeout(Duration::from_secs(5)).unwrap();
     runner.cancel_all();

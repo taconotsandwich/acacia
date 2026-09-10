@@ -49,9 +49,13 @@ impl TestRunner {
         Ok(self)
     }
 
-    pub fn discover(&self, project: &Path) -> Result<Vec<TestDescriptor>, TestFailure> {
+    pub fn discover(
+        &self,
+        project: &Path,
+        canceled: Arc<AtomicBool>,
+    ) -> Result<Vec<TestDescriptor>, TestFailure> {
+        check_discovery_cancellation(&canceled)?;
         let project = project.canonicalize().map_err(infrastructure)?;
-        let canceled = Arc::new(AtomicBool::new(false));
         let discovery_id = uuid::Uuid::new_v4().to_string();
         self.active
             .lock()
@@ -61,6 +65,7 @@ impl TestRunner {
             active: &self.active,
             run_id: &discovery_id,
         };
+        check_discovery_cancellation(&canceled)?;
         let image = (self.build)(
             &project,
             TestBuildRequest {
@@ -98,12 +103,31 @@ fn discover_image(
     project: &Path,
     canceled: Arc<AtomicBool>,
 ) -> Result<Vec<TestDescriptor>, TestFailure> {
+    check_discovery_cancellation(&canceled)?;
     let timeout = Duration::from_secs(60);
-    let mut backend = WorkerClient::spawn(image, None, timeout, canceled, Instant::now() + timeout)
-        .map_err(infrastructure)?;
+    let mut backend = WorkerClient::spawn(
+        image,
+        None,
+        timeout,
+        Arc::clone(&canceled),
+        Instant::now() + timeout,
+    )
+    .map_err(infrastructure)?;
     let response = backend.test_session(TestSessionRequest::Discover {
         project_root: project.to_owned(),
     });
+    if canceled.load(Ordering::Acquire) {
+        backend
+            .abort()
+            .map_err(|error| TestFailure::new(FailureKind::Teardown, error))?;
+        if let Err(failure) = response {
+            if failure.kind != FailureKind::Infrastructure {
+                return Err(failure);
+            }
+        }
+        return Err(discovery_canceled());
+    }
+    backend.begin_cleanup();
     let shutdown = backend.shutdown();
     let response = match (response, shutdown) {
         (Ok(response), Ok(())) => response,
@@ -135,6 +159,18 @@ fn discover_image(
             "test worker did not return discovery results",
         )),
     }
+}
+
+fn check_discovery_cancellation(canceled: &AtomicBool) -> Result<(), TestFailure> {
+    if canceled.load(Ordering::Acquire) {
+        Err(discovery_canceled())
+    } else {
+        Ok(())
+    }
+}
+
+fn discovery_canceled() -> TestFailure {
+    TestFailure::new(FailureKind::Canceled, "project test discovery canceled")
 }
 
 fn infrastructure(error: impl std::fmt::Display) -> TestFailure {
