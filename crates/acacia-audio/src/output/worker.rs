@@ -57,14 +57,34 @@ impl RenderWorker {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(
+    target_arch = "wasm32",
+    feature = "web-worklet",
+    target_feature = "atomics"
+))]
+#[path = "worker/shared.rs"]
+mod shared;
+#[cfg(all(
+    target_arch = "wasm32",
+    feature = "web-worklet",
+    target_feature = "atomics"
+))]
+pub(super) use shared::RenderWorker;
+
+#[cfg(all(
+    target_arch = "wasm32",
+    not(all(feature = "web-worklet", target_feature = "atomics"))
+))]
 pub(super) struct RenderWorker {
     window: web_sys::Window,
     timer: i32,
     pump: Option<wasm_bindgen::closure::Closure<dyn FnMut()>>,
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(
+    target_arch = "wasm32",
+    not(all(feature = "web-worklet", target_feature = "atomics"))
+))]
 impl RenderWorker {
     pub(super) fn start(mut producer: RenderProducer) -> Result<Self, cpal::Error> {
         use wasm_bindgen::{closure::Closure, JsCast};
@@ -75,8 +95,8 @@ impl RenderWorker {
             )
         })?;
         producer.pump();
-        // Worklet/device callbacks only consume PCM; main-thread timers own
-        // rendering, resampling and publication, including the non-worklet host.
+        // The non-threaded WebAudio host and its producer share the main thread.
+        // Its device callback still only consumes prepared PCM.
         let pump = Closure::<dyn FnMut()>::new(move || producer.pump());
         let timer = window
             .set_interval_with_callback_and_timeout_and_arguments_0(
