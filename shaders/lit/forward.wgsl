@@ -18,11 +18,7 @@ struct LitMaterialUniforms {
     offset:       vec2<f32>,
 };
 
-#ifndef BINDLESS
-@group(3) @binding(0) var<uniform> material: LitMaterialUniforms;
-@group(3) @binding(1) var albedo_texture: texture_2d<f32>;
-@group(3) @binding(2) var albedo_sampler: sampler;
-#endif
+
 
 #ifdef FORWARD_PLUS
 struct ForwardPlusParams {
@@ -102,6 +98,10 @@ struct MaterialParams {
     _pad:         f32,
 };
 @group(3) @binding(2) var<storage, read> material_params: array<MaterialParams>;
+#else
+@group(3) @binding(0) var<uniform> material: LitMaterialUniforms;
+@group(3) @binding(1) var albedo_texture: texture_2d<f32>;
+@group(3) @binding(2) var albedo_sampler: sampler;
 #endif
 
 // The Blinn-Phong helpers take `shininess` as an explicit parameter rather than

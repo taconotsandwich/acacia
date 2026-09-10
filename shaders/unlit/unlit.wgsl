@@ -26,11 +26,7 @@ fn transform_uv(uv: vec2<f32>, tiling: vec2<f32>, offset: vec2<f32>, rotation: f
     return rotated + offset;
 }
 
-#ifndef BINDLESS
-@group(3) @binding(0) var<uniform> material: MaterialUniforms;
-@group(3) @binding(1) var albedo_texture: texture_2d<f32>;
-@group(3) @binding(2) var albedo_sampler: sampler;
-#endif
+
 
 #ifdef BINDLESS
 // Bindless materials use group 3 in place of the per-draw material bindings.
@@ -80,6 +76,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(color.rgb * camera.inv_exposure, color.a);
 }
 #else
+@group(3) @binding(0) var<uniform> material: MaterialUniforms;
+@group(3) @binding(1) var albedo_texture: texture_2d<f32>;
+@group(3) @binding(2) var albedo_sampler: sampler;
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var color = material.base_color;
