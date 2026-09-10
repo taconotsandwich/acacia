@@ -145,6 +145,12 @@ impl ClientProbe {
             assert_eq!(incoming.message.authenticated, 1);
             self.authenticated = true;
         }
+        if self.authenticated {
+            assert!(
+                session.connections().contains(&self.connection),
+                "QUIC client disconnected during gameplay"
+            );
+        }
         if self.authenticated && self.started.elapsed() >= self.hold {
             session
                 .stop_and_wait(Duration::from_secs(5))

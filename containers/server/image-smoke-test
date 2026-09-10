@@ -143,22 +143,21 @@ else
     finish
 fi
 
-# The managed WebSocket backend refuses unencrypted development credentials on
-# any non-loopback bind, and reaching the server from outside the container
-# requires binding all interfaces, so this runs the QUIC transport the
-# Kubernetes deployment also uses. QUIC is UDP, hence the published protocol.
+# Both authenticated transports share the server world. Publish QUIC over UDP
+# and TLS WebSocket over TCP, with HTTP admission on its separate port.
 if container_id="$(
     "$container_engine" run --detach \
         --platform linux/amd64 \
         --cidfile "$cid_file" \
         --env ACACIA_CONFORMANCE_ROLE=server \
-        --env ACACIA_CONFORMANCE_TRANSPORT=quic \
+        --env ACACIA_CONFORMANCE_TRANSPORT=dual \
         --env ACACIA_CONFORMANCE_INSTANCE_TOKEN=image-smoke-test \
         --env ACACIA_CONFORMANCE_GAME_HOST=0.0.0.0 \
         --env ACACIA_CONFORMANCE_HTTP_HOST=0.0.0.0 \
         --env "ACACIA_CONFORMANCE_NETWORK_PORT=$container_network_port" \
         --env "ACACIA_CONFORMANCE_HTTP_PORT=$container_http_port" \
         --publish "127.0.0.1::${container_network_port}/udp" \
+        --publish "127.0.0.1::${container_network_port}/tcp" \
         --publish "127.0.0.1::${container_http_port}/tcp" \
         "$image_tag"
 )"; then

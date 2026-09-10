@@ -1,3 +1,7 @@
+#[path = "server_images/browser.rs"]
+mod browser;
+#[path = "server_images/gameplay.rs"]
+mod gameplay;
 #[allow(dead_code)]
 #[path = "product_harness/process.rs"]
 mod process;
@@ -13,8 +17,10 @@ use std::{ffi::OsString, fs, path::Path, process::Command, time::Duration};
 
 use process::ProcessGuard;
 use serde_json::json;
-use support::{copy_dir_recursive, fixture_root, workspace_root};
-use toml::{Table, Value};
+use support::workspace_root;
+#[path = "server_images/staging.rs"]
+mod staging;
+use staging::stage_project;
 
 #[test]
 fn server_image_projects_stage_with_resolvable_native_dependencies() {
@@ -135,6 +141,7 @@ fn server_images() {
         let image_id = format!("sha256:{digest}");
         built.push((variant, tag, image_id));
     }
+    let gameplay = gameplay::Gameplay::prepare(&workspace, &logs);
     let mut receipts = Vec::new();
     for (variant, tag, image_id) in &built {
         let mut clients = Vec::new();
@@ -162,9 +169,12 @@ fn server_images() {
             clients.push(json!({"language": client_language, "image_id": image_id,
                 "passed": true, "log": logs.join(format!("{name}.stdout.log"))}));
         }
-        receipts.push(json!({"variant": variant, "tag": tag, "image_id": image_id,
+        let gameplay = gameplay.verify(&workspace, &logs, engine, variant, image_id);
+        receipts.push(
+            json!({"gameplay": gameplay, "variant": variant, "tag": tag, "image_id": image_id,
             "passed": true, "build_log": logs.join(format!("{variant}-build.stdout.log")),
-            "clients": clients}));
+            "clients": clients}),
+        );
         fs::write(
             logs.join("receipt.json"),
             serde_json::to_vec_pretty(&json!({
@@ -332,114 +342,4 @@ fn output(workspace: &Path, executable: &str, arguments: &[&str]) -> String {
         .expect("UTF-8 command output")
         .trim()
         .to_owned()
-}
-
-fn stage_project(workspace: &Path, project: &Path, variant: &str) {
-    for authored in ["assets", "native-scripts"] {
-        let path = project.join(authored);
-        if path.exists() {
-            fs::remove_dir_all(&path)
-                .unwrap_or_else(|error| panic!("replace {}: {error}", path.display()));
-        }
-    }
-    copy_dir_recursive(&fixture_root("backend-conformance"), project);
-    let native = variant != "coreclr";
-    let managed = variant != "rust";
-    let manifest_path = project.join("acacia.toml");
-    let mut manifest = read_toml(&manifest_path);
-    let mut packages = vec![
-        "acacia-networking",
-        "acacia-http",
-        "acacia-platform-build",
-        "acacia-platform-linux",
-    ];
-    if native {
-        packages.push("acacia-script-rs");
-    }
-    if managed {
-        packages.push("acacia-script-cs");
-    }
-    manifest["engine"]["packages"]["enabled"] = Value::Array(
-        packages
-            .into_iter()
-            .map(|value| Value::String(value.into()))
-            .collect(),
-    );
-    if native {
-        let plugin = Table::from_iter([
-            ("path".into(), Value::String("native-scripts".into())),
-            ("importers".into(), Value::Boolean(false)),
-        ]);
-        manifest.as_table_mut().expect("manifest table").insert(
-            "native_plugins".into(),
-            Value::Table(Table::from_iter([(
-                "conformance-native".into(),
-                Value::Table(plugin),
-            )])),
-        );
-        let cargo_path = project.join("native-scripts/Cargo.toml");
-        let mut cargo = read_toml(&cargo_path);
-        for dependency in [
-            "acacia-app",
-            "acacia-script-rs",
-            "acacia-net",
-            "acacia-http",
-        ] {
-            cargo["dependencies"][dependency]["path"] = Value::String(
-                workspace
-                    .join("crates")
-                    .join(dependency)
-                    .to_string_lossy()
-                    .into_owned(),
-            );
-        }
-        write_toml(&cargo_path, &cargo);
-    } else {
-        fs::remove_dir_all(project.join("native-scripts"))
-            .expect("remove unused native source from staged project");
-    }
-    if !managed {
-        manifest
-            .as_table_mut()
-            .expect("manifest table")
-            .remove("scripting");
-        fs::remove_dir_all(project.join("assets/scripts"))
-            .expect("remove unused managed source from staged project");
-    }
-    write_toml(&manifest_path, &manifest);
-    let scene_path = project.join("assets/worlds/main.acacia");
-    let mut scene = read_toml(&scene_path);
-    let scripts = scene["node"].as_array_mut().expect("nodes")[0]["scripts"]
-        .as_table_mut()
-        .expect("scripts");
-    if !managed {
-        scripts.clear();
-    }
-    if managed {
-        scripts.insert(
-            "BackendConformance.ManagedServerProbe".into(),
-            Value::Table(Table::new()),
-        );
-    }
-    if native {
-        scripts.insert(
-            "conformance_native::NativeServerProbe".into(),
-            Value::Table(Table::from_iter([
-                ("start_server".into(), Value::Boolean(!managed)),
-                ("start_client".into(), Value::Boolean(true)),
-            ])),
-        );
-    }
-    write_toml(&scene_path, &scene);
-}
-
-fn read_toml(path: &Path) -> Value {
-    let source =
-        fs::read_to_string(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-    toml::from_str(&source).unwrap_or_else(|error| panic!("parse {}: {error}", path.display()))
-}
-
-fn write_toml(path: &Path, value: &Value) {
-    fs::write(path, toml::to_string_pretty(value).expect("serialize TOML"))
-        .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
 }
