@@ -39,13 +39,9 @@ pub(crate) fn route_audio_and_master(
     if !flush_pending_audio_seek(session, Some(audio_state))? {
         return Ok(session.audio.pending_seek);
     }
-    let Some(audio_clock) = audio_clock else {
+    let Some(_) = audio_clock else {
         return Ok(None);
     };
-
-    let clock = &audio_clock.0;
-    let now = clock.current_samples();
-    let output_rate = clock.sample_rate().max(1);
     let speed = effective_audio_speed(session.speed());
 
     poll_stream(session)?;
@@ -84,18 +80,18 @@ pub(crate) fn route_audio_and_master(
                 .as_ref()
                 .is_some_and(|stream| !stream.is_primed())
             {
-                pause_for_priming(session, audio_state, now);
+                pause_for_priming(session, audio_state);
                 return Ok(Some(session.position()));
             }
 
             if session.audio.voice.is_none() {
-                start_stream_voice(session, voice_id, settings, volume, speed, audio_state, now);
+                start_stream_voice(session, voice_id, settings, volume, speed, audio_state);
             } else if session.audio.paused {
-                resume_stream_voice(session, audio_state, now);
+                resume_stream_voice(session, audio_state);
             }
         }
         PlaybackState::Playing | PlaybackState::Paused => {
-            pause_for_transport(session, audio_state, now);
+            pause_for_transport(session, audio_state);
         }
         PlaybackState::Stopped => {
             let _ = stop_audio(session, Some(audio_state));
@@ -122,7 +118,7 @@ pub(crate) fn route_audio_and_master(
         return Ok(session.audio.stream.as_ref().map(|_| session.position()));
     }
 
-    Ok(stream_master_position(session, now, output_rate))
+    Ok(stream_master_position(session))
 }
 
 fn ensure_stream(
@@ -153,14 +149,12 @@ fn start_stream_voice(
     volume: f32,
     speed: f32,
     audio_state: &AudioState,
-    now: u64,
 ) {
     use acacia_audio::{AudioCommand, BusId, Fade, VoiceId, VoiceStart};
 
     let Some(stream) = session.audio.stream.as_mut() else {
         return;
     };
-    let start_underrun_frames = stream.underrun_frames();
     let Some(consumer) = stream.take_consumer() else {
         return;
     };
@@ -190,20 +184,17 @@ fn start_stream_voice(
     }
 
     session.audio.voice = Some(voice_id);
-    session.audio.start_samples = Some(now);
-    session.audio.start_underrun_frames = start_underrun_frames;
     session.audio.start_position = session.position();
     session.audio.last_master_position = session.position();
     session.audio.speed = speed;
     session.audio.looping = session.looping();
     session.audio.paused = false;
-    session.audio.pause_started = None;
     session.audio.bus = settings.bus();
     session.audio.priority = settings.priority();
     session.audio.volume = volume;
 }
 
-fn resume_stream_voice(session: &mut PlaybackSession, audio_state: &AudioState, now: u64) {
+fn resume_stream_voice(session: &mut PlaybackSession, audio_state: &AudioState) {
     use acacia_audio::{AudioCommand, VoiceId};
 
     let Some(voice) = session.audio.voice else {
@@ -218,32 +209,16 @@ fn resume_stream_voice(session: &mut PlaybackSession, audio_state: &AudioState, 
         return;
     }
 
-    if let (Some(start), Some(paused_at)) = (
-        session.audio.start_samples.as_mut(),
-        session.audio.pause_started.take(),
-    ) {
-        *start = start.saturating_add(now.saturating_sub(paused_at));
-    } else {
-        session.audio.start_samples = Some(now);
-        session.audio.start_underrun_frames = session
-            .audio
-            .stream
-            .as_ref()
-            .map_or(0, AudioDecodeStream::underrun_frames);
-        session.audio.start_position = session.position();
-        session.audio.last_master_position = session.position();
-        session.audio.pause_started = None;
-    }
     session.audio.paused = false;
 }
 
-fn pause_for_priming(session: &mut PlaybackSession, audio_state: &AudioState, now: u64) {
+fn pause_for_priming(session: &mut PlaybackSession, audio_state: &AudioState) {
     if session.audio.voice.is_some() {
-        pause_for_transport(session, audio_state, now);
+        pause_for_transport(session, audio_state);
     }
 }
 
-fn pause_for_transport(session: &mut PlaybackSession, audio_state: &AudioState, now: u64) {
+fn pause_for_transport(session: &mut PlaybackSession, audio_state: &AudioState) {
     use acacia_audio::{AudioCommand, VoiceId};
 
     let Some(voice) = session.audio.voice.filter(|_| !session.audio.paused) else {
@@ -256,7 +231,6 @@ fn pause_for_transport(session: &mut PlaybackSession, audio_state: &AudioState, 
         .is_ok()
     {
         session.audio.paused = true;
-        session.audio.pause_started = Some(now);
     }
 }
 
@@ -266,11 +240,9 @@ pub(crate) fn reset_audio_after_seek(
 ) -> Result<(), VideoError> {
     let _ = reap_finished_voice(session);
     session.audio.natural_end = false;
-    session.audio.start_samples = None;
     let position = session.position();
     session.audio.start_position = position;
     session.audio.last_master_position = position;
-    session.audio.pause_started = None;
     session.audio.pending_seek = session.audio.stream.as_ref().map(|_| position);
 
     let _ = flush_pending_audio_seek(session, audio_state)?;
@@ -414,14 +386,11 @@ fn reap_retired(session: &mut PlaybackSession) {
 }
 
 fn reset_route_state(session: &mut PlaybackSession) {
-    session.audio.start_samples = None;
-    session.audio.start_underrun_frames = 0;
     session.audio.start_position = session.position();
     session.audio.last_master_position = session.position();
     session.audio.speed = effective_audio_speed(session.speed());
     session.audio.looping = session.looping();
     session.audio.paused = false;
-    session.audio.pause_started = None;
     session.audio.pending_seek = None;
     session.audio.natural_end = false;
     session.reset_loop_index();
@@ -444,53 +413,24 @@ fn effective_audio_speed(value: f32) -> f32 {
     }
 }
 
-fn stream_master_position(
-    session: &mut PlaybackSession,
-    now: u64,
-    output_rate: u32,
-) -> Option<f64> {
-    let start = session.audio.start_samples?;
+fn stream_master_position(session: &mut PlaybackSession) -> Option<f64> {
     let stream = session.audio.stream.as_ref()?;
-    let elapsed =
-        now.saturating_sub(start) as f64 / f64::from(output_rate) * f64::from(session.audio.speed);
-    let missing_frames = stream
-        .underrun_frames()
-        .saturating_sub(session.audio.start_underrun_frames);
-    let missing = missing_frames as f64 / f64::from(stream.sample_rate().max(1));
-    session.audio.last_master_position = corrected_master_position(
-        session.audio.start_position,
-        elapsed,
-        missing,
-        session.audio.last_master_position,
-    );
+    if let Some(cursor) = stream.cursor() {
+        let position = session.audio.start_position
+            + cursor.consumed_frames as f64 / f64::from(stream.sample_rate().max(1));
+        session.audio.last_master_position = position.max(session.audio.last_master_position);
+    }
     Some(session.audio.last_master_position)
-}
-
-fn corrected_master_position(
-    start_position: f64,
-    elapsed: f64,
-    missing: f64,
-    last_master_position: f64,
-) -> f64 {
-    let decoded_position = start_position + (elapsed - missing).max(0.0);
-    decoded_position.max(last_master_position)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{corrected_master_position, effective_audio_speed};
+    use super::effective_audio_speed;
 
     #[test]
-    fn mixer_speed_floor_and_underrun_correction_match_the_audio_timeline() {
+    fn mixer_speed_floor_matches_the_audio_timeline() {
         assert_eq!(effective_audio_speed(0.0), 0.0);
         assert_eq!(effective_audio_speed(0.005), 0.01);
         assert_eq!(effective_audio_speed(0.5), 0.5);
-
-        assert_eq!(corrected_master_position(2.0, 0.02, 0.01, 2.0), 2.01);
-        assert_eq!(
-            corrected_master_position(0.0, 0.99, 0.02, 1.005),
-            1.005,
-            "an underrun cannot regress the absolute master after a loop"
-        );
     }
 }

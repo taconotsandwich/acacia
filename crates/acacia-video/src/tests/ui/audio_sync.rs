@@ -131,7 +131,7 @@ fn apply_audio_commands(
 }
 
 #[test]
-fn simulated_audio_clock_drives_video_and_seek_flushes_the_streaming_voice() {
+fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_the_voice() {
     use acacia_audio::AudioClock;
 
     let video = write_temp_video("audio-sync");
@@ -140,8 +140,10 @@ fn simulated_audio_clock_drives_video_and_seek_flushes_the_streaming_voice() {
         video.to_string_lossy()
     );
     let (mut app, entity) = audio_world(&markup);
+    let command_rx = capture_audio_commands(&mut app);
 
     wait_for_voice(&mut app);
+    apply_audio_commands(&mut app, &command_rx);
     let (started_voice, _, _, _) = voice(&app.world).expect("voice");
     let started_generation = app
         .world
@@ -161,6 +163,14 @@ fn simulated_audio_clock_drives_video_and_seek_flushes_the_streaming_voice() {
         .resource::<AudioClock>()
         .0
         .advance(u64::from(rate) / 20);
+    acacia_ui::ui_extension_system(&mut app.world);
+    assert_eq!(position(&app.world), 0.0, "device time without audio must not advance video");
+    {
+        let renderer = app.world.resource_mut::<TestAudioRenderer>();
+        let mixer = renderer.0.get_mut().unwrap();
+        mixer.prepare_render(acacia_audio::RenderLimits::new(2400, 1), rate);
+        mixer.render(&mut [0.0; 2400], 2400, 1, rate);
+    }
     acacia_ui::ui_extension_system(&mut app.world);
     let clock = position(&app.world);
     assert!((clock - 0.05).abs() < 1e-3);
