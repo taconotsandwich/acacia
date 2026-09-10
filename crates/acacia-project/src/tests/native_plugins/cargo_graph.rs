@@ -106,3 +106,48 @@ fn broken_dependency_resolution_is_reported_instead_of_classified() {
         Err(NativePluginError::ScriptDependencies { .. })
     ));
 }
+
+#[test]
+fn optional_test_api_is_selected_without_changing_shipping_classification() {
+    let directory = workspace(
+        "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nacacia-tests = [\"dep:script-api\"]\n",
+    );
+    let manifest = ProjectManifest::from_toml(
+        "[project]\nname = \"test-only\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
+    ).unwrap();
+    let plugins = resolve_native_plugins_for_target(
+        directory.path(),
+        &manifest,
+        "x86_64-unknown-linux-gnu",
+        false,
+        None,
+        &|| false,
+    )
+    .unwrap();
+    let plugin = &plugins[0];
+    assert!(!plugin.carries_rust_scripts);
+    assert!(!plugin.needs_script_host(false));
+    assert!(plugin.declares_test_feature());
+    assert!(plugin.needs_script_host(true));
+
+    let mut command = std::process::Command::new("cargo");
+    command
+        .args([
+            "tree",
+            "--package",
+            "gameplay",
+            "--features",
+            "acacia-tests",
+        ])
+        .current_dir(directory.path());
+    let output = acacia_process_supervisor::run_captured(
+        &mut command,
+        "resolve selected authored tests",
+        Some(std::time::Instant::now() + std::time::Duration::from_secs(10)),
+        &|| false,
+    )
+    .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("acacia-script-rs"));
+    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+}

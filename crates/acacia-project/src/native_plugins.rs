@@ -27,6 +27,19 @@ pub struct ResolvedNativePlugin {
 }
 
 impl ResolvedNativePlugin {
+    pub fn declares_test_feature(&self) -> bool {
+        self.cargo_manifest
+            .get("features")
+            .and_then(toml::Value::as_table)
+            .is_some_and(|features| features.contains_key("acacia-tests"))
+    }
+
+    /// Explicit test builds also link crates whose script API is optional.
+    /// This does not change the resolved ordinary gameplay graph.
+    pub fn needs_script_host(&self, project_tests: bool) -> bool {
+        self.carries_rust_scripts || (project_tests && self.declares_test_feature())
+    }
+
     pub fn declares_cdylib(&self) -> bool {
         self.cargo_manifest
             .get("lib")

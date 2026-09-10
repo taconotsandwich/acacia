@@ -84,7 +84,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     let plugins = plugins
         .into_iter()
         .map(|plugin| {
-            let scripts = plugin.carries_rust_scripts;
+            let scripts = plugin.needs_script_host(ctx.test_host.is_some());
             (plugin, scripts)
         })
         .collect::<Vec<_>>();
@@ -93,7 +93,15 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     }
     let script_host_count = plugins
         .iter()
-        .filter(|(_, carries_rust_scripts)| *carries_rust_scripts)
+        .filter(|(plugin, selected)| {
+            // Test-only dependencies need no shipping scripting package. If
+            // enabled, that package can be satisfied by the explicit test graph.
+            if rust_scripting_product {
+                *selected
+            } else {
+                plugin.carries_rust_scripts
+            }
+        })
         .count();
     validate_rust_script_product(
         rust_scripting_product,
@@ -145,10 +153,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 package_name: package_name.to_string(),
                 crate_dir: plugin_crate_dir,
                 server_feature: super::embedded_host::plugin_declares_server_feature(parsed),
-                tests_feature: parsed
-                    .get("features")
-                    .and_then(toml::Value::as_table)
-                    .is_some_and(|features| features.contains_key("acacia-tests")),
+                tests_feature: plugin.declares_test_feature(),
             };
             embedded_names.push(key.clone());
             eprintln!("  selected native plugin '{key}' for the embedded host cargo graph");

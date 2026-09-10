@@ -87,7 +87,7 @@ pub fn project_image(
         .map_err(|error| build_failure(error.into()))?;
     let plugins = plugins
         .into_iter()
-        .filter(|plugin| plugin.carries_rust_scripts)
+        .filter(|plugin| plugin.needs_script_host(true))
         .collect::<Vec<_>>();
     let build = PlayImageBuild::generate(
         project,

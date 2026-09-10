@@ -375,3 +375,42 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
         .get("features")
         .is_none());
 }
+
+#[test]
+fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
+    let plugin = ResolvedNativePlugin {
+        key: "tests".into(),
+        package_name: "authored-tests".into(),
+        library_name: "authored_tests".into(),
+        crate_dir: PathBuf::from("/authored/tests"),
+        workspace_root: PathBuf::from("/authored"),
+        cargo_manifest: toml::from_str(
+            "[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\nacacia-test = { version = \"0.1\", optional = true }\n",
+        ).unwrap(),
+        carries_rust_scripts: false,
+    };
+    for tests in [false, true] {
+        let selected = [plugin.clone()]
+            .into_iter()
+            .filter(|plugin| plugin.needs_script_host(tests))
+            .collect::<Vec<_>>();
+        let (manifest, main) = render(&selected, false, tests).unwrap();
+        let manifest: toml::Table = toml::from_str(&manifest).unwrap();
+        let dependency = manifest["dependencies"].get("project_script_0");
+        assert_eq!(dependency.is_some(), tests);
+        assert_eq!(main.contains("extern crate project_script_0;"), tests);
+        if let Some(dependency) = dependency {
+            assert_eq!(dependency["package"].as_str(), Some("authored-tests"));
+            assert_eq!(
+                dependency["features"].as_array().unwrap(),
+                &[toml::Value::String("acacia-tests".into())]
+            );
+        }
+    }
+    let mut no_tests = plugin.clone();
+    no_tests.cargo_manifest = toml::from_str("[features]\nserver = []\n").unwrap();
+    assert!(!no_tests.needs_script_host(true));
+    no_tests.carries_rust_scripts = true;
+    assert!(no_tests.needs_script_host(false));
+    assert!(no_tests.needs_script_host(true));
+}

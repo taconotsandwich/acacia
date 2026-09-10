@@ -481,13 +481,7 @@ fn render(
             dependency.insert("default-features".into(), false.into());
             dependency.insert("features".into(), toml::Value::Array(vec!["server".into()]));
         }
-        if tests
-            && plugin
-                .cargo_manifest
-                .get("features")
-                .and_then(|features| features.get("acacia-tests"))
-                .is_some()
-        {
+        if tests && plugin.declares_test_feature() {
             let features = dependency
                 .entry("features")
                 .or_insert_with(|| toml::Value::Array(Vec::new()));
