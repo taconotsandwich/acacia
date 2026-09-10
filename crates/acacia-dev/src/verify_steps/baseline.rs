@@ -397,6 +397,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .with_timeout(Duration::from_secs(1_200)),
     ];
     steps.extend(window_steps());
+    steps.extend(project_test_fast_steps());
     steps
 }
 

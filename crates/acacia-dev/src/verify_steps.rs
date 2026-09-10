@@ -87,6 +87,7 @@ mod feature_coverage;
 use feature_coverage::feature_coverage_steps;
 include!("verify_steps/managed_tests.rs");
 include!("verify_steps/package_tests.rs");
+include!("verify_steps/project_tests.rs");
 include!("verify_steps/gpu_inventory.rs");
 include!("verify_steps/platform.rs");
 include!("verify_steps/video.rs");

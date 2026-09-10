@@ -33,6 +33,7 @@ pub(super) fn dotnet_test_configuration_error(
         ));
     }
     if let Some(error) = dotnet_argument_contract_error(
+        target.command.project,
         args,
         target.command.filter,
         target.command.artifacts_path,

@@ -187,3 +187,23 @@ fn dotnet_weaver_test_step() -> Step {
     .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
     .with_timeout(Duration::from_secs(300))
 }
+
+fn dotnet_testing_test_step() -> Step {
+    dotnet_test_step(
+        "fast.dotnet-testing-tests",
+        "C# project testing SDK, static registration, and engine awaiters",
+        "Acacia.Testing.Tests",
+        DotnetTestCommand::new(
+            "dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj",
+            None,
+            Some("target/acacia-dev/managed-testing"),
+            vec!["-p:AcaciaEditor=true"],
+            DotnetTrxArtifact::new(
+                "target/acacia-dev/dotnet-test-results/fast.dotnet-testing-tests",
+                "target/acacia-dev/dotnet-test-results/fast.dotnet-testing-tests/results.trx",
+            ),
+        ),
+    )
+    .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
+    .with_timeout(Duration::from_secs(300))
+}
