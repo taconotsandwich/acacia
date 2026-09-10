@@ -106,7 +106,7 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
     }
 }
 
-fn rpc_error(error: ScriptRpcError) -> u32 {
+pub(crate) fn rpc_error(error: ScriptRpcError) -> u32 {
     set_last_error(&error.to_string());
     match error {
         ScriptRpcError::Capacity => super::net_status::Backpressure,

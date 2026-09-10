@@ -588,9 +588,9 @@ fn one_chunk_never_crosses_the_application_byte_ceiling() {
     let bytes = vec![0; MAX_APPLICATION_PAYLOAD_BYTES / 2];
     let fingerprint = ScriptSnapshotFingerprint::from_encoded(&bytes);
     let mut pending = PendingChunk::new();
-    let first = Change::Script(key, fingerprint, bytes.clone());
+    let first = Change::Script(key, fingerprint, bytes.clone(), None);
     assert!(pending.can_push(&first));
     pending.push(first);
-    assert!(!pending.can_push(&Change::Script(key, fingerprint, bytes)));
+    assert!(!pending.can_push(&Change::Script(key, fingerprint, bytes, None)));
     assert!(pending.encoded_bytes <= MAX_APPLICATION_PAYLOAD_BYTES);
 }

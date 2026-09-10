@@ -1,0 +1,109 @@
+use super::*;
+use acacia_net::prediction::InputSeq;
+use acacia_net::replication::{network_input_ack, set_network_owner, NetworkInputAck};
+
+fn acknowledgment(fixture: &Fixture, entity: Entity) -> Option<NetworkInputAck> {
+    network_input_ack(
+        &fixture.app.world,
+        entity,
+        ScriptTypeId::from_name(SCRIPT).0,
+    )
+}
+
+#[test]
+fn unchanged_state_still_confirms_inputs_and_sequence_wrap() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    assert_eq!(acknowledgment(&client, replica), None);
+    for sequence in [u32::MAX, 0, 1] {
+        client.send(replica, true, |ctx| {
+            Player::send_input(ctx, 15, sequence).unwrap()
+        });
+        pump(&mut server, &mut client);
+        assert_eq!(server.read(entity).number, 15);
+        assert_eq!(client.read(replica).number, 15);
+        let ack = acknowledgment(&client, replica).unwrap();
+        assert_eq!(ack.sequence, InputSeq(sequence));
+        assert_eq!(ack.server_tick, 300);
+        assert!(ack.snapshot_sequence > 1);
+        client.send(replica, true, |ctx| {
+            use acacia_net::replication::NetworkScriptExt;
+            assert_eq!(ctx.network_input_ack::<Player>(), Some(ack));
+        });
+    }
+}
+
+#[test]
+fn input_receipt_waits_for_state_when_the_bridge_is_full() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    client.send(replica, true, |ctx| Player::send_input(ctx, 27, 9).unwrap());
+    client.app.update();
+    transfer(&client, &server);
+    let bridge = server
+        .app
+        .world
+        .resource::<ReplicationBridgeSession>()
+        .clone();
+    let mut fillers = 0;
+    while bridge.enqueue_outbound(PEER, vec![0]).is_ok() {
+        fillers += 1;
+    }
+    assert!(fillers > 0);
+    server.app.update();
+    assert_eq!(server.read(entity).number, 27);
+    assert_eq!(client.read(replica).number, 0);
+    assert_eq!(acknowledgment(&client, replica), None);
+    for _ in 0..fillers {
+        let mut bytes = vec![0; bridge.next_outbound_len().unwrap().unwrap()];
+        let lease = bridge.lease_outbound_into(&mut bytes).unwrap().unwrap();
+        assert_eq!(bytes, [0]);
+        bridge.complete_outbound(lease.id, true).unwrap();
+    }
+    pump(&mut server, &mut client);
+    assert_eq!(client.read(replica).number, 27);
+    assert_eq!(
+        acknowledgment(&client, replica).unwrap().sequence,
+        InputSeq(9)
+    );
+}
+
+#[test]
+fn failed_callbacks_and_owner_changes_cannot_leave_input_receipts() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    client.send(replica, true, |ctx| Player::send_fail(ctx, 4).unwrap());
+    pump(&mut server, &mut client);
+    assert!(server.app.world.is_alive(entity));
+    assert_eq!(acknowledgment(&client, replica), None);
+
+    client.send(replica, true, |ctx| Player::send_input(ctx, 32, 5).unwrap());
+    pump(&mut server, &mut client);
+    assert_eq!(
+        acknowledgment(&client, replica).unwrap().sequence,
+        InputSeq(5)
+    );
+    set_network_owner(&mut server.app.world, entity, None).unwrap();
+    pump(&mut server, &mut client);
+    assert_eq!(acknowledgment(&client, replica), None);
+    set_network_owner(&mut server.app.world, entity, Some(PEER)).unwrap();
+    pump(&mut server, &mut client);
+    assert_eq!(acknowledgment(&client, replica), None);
+    client.send(replica, true, |ctx| Player::send_input(ctx, 33, 0).unwrap());
+    pump(&mut server, &mut client);
+    assert_eq!(
+        acknowledgment(&client, replica).unwrap().sequence,
+        InputSeq(0)
+    );
+}
+
+#[test]
+fn input_acknowledgment_is_only_available_inside_a_received_owner_rpc() {
+    use acacia_net::replication::NetworkScriptExt;
+    let (mut server, mut client, entity, replica) = ready_pair();
+    for (fixture, actor) in [(&mut server, entity), (&mut client, replica)] {
+        fixture.send(actor, true, |ctx| {
+            assert_eq!(
+                ctx.acknowledge_network_input(),
+                Err(acacia_net::rpc::ScriptRpcError::CommandsUnavailable)
+            );
+        });
+    }
+}

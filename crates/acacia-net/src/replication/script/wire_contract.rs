@@ -192,6 +192,29 @@ impl ScriptReplicationCatalog {
             })
             .collect::<Result<Vec<_>, _>>()?;
         removals.sort_unstable();
+        let mut input_acks = batch
+            .input_acks()
+            .iter()
+            .map(|ack| {
+                let key = ack.key();
+                let type_id = if outbound {
+                    self.network_type_id(key.script_type_id())
+                } else {
+                    self.local_script_type_id(key.script_type_id())
+                }
+                .ok_or(ScriptReplicationError::UnknownScriptSchema {
+                    script_type_id: key.script_type_id(),
+                })?;
+                super::super::ecs_ir_wire::EcsIrInputAck::new(
+                    EcsIrScriptKey::new(key.entity(), type_id).map_err(invalid)?,
+                    ack.owner(),
+                    ack.sequence(),
+                    ack.server_tick(),
+                )
+                .map_err(invalid)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        input_acks.sort_unstable_by_key(|ack| ack.key());
         EcsIrSnapshotBatch::new(
             batch.sequence(),
             batch.spawns().to_vec(),
@@ -201,6 +224,7 @@ impl ScriptReplicationCatalog {
         )
         .and_then(|batch_mapped| batch_mapped.with_owners(batch.owners().to_vec()))
         .and_then(|batch_mapped| batch_mapped.with_nodes(batch.nodes().to_vec()))
+        .and_then(|batch_mapped| batch_mapped.with_input_acks(input_acks))
         .map_err(invalid)
     }
 

@@ -132,7 +132,12 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
     for key in order {
         let bytes = chunk_snapshot(&catalog, key);
         push_change(
-            Change::Script(key, ScriptSnapshotFingerprint::from_encoded(&bytes), bytes),
+            Change::Script(
+                key,
+                ScriptSnapshotFingerprint::from_encoded(&bytes),
+                bytes,
+                None,
+            ),
             peer,
             &mut baseline,
             &mut pending,
@@ -284,7 +289,12 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
     for key in add_order {
         let bytes = chunk_snapshot(&catalog, key);
         push_change(
-            Change::Script(key, ScriptSnapshotFingerprint::from_encoded(&bytes), bytes),
+            Change::Script(
+                key,
+                ScriptSnapshotFingerprint::from_encoded(&bytes),
+                bytes,
+                None,
+            ),
             peer,
             &mut add_baseline,
             &mut add_pending,

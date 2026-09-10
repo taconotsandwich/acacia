@@ -32,6 +32,7 @@ mod assets;
 mod cleanup;
 mod dispatch;
 mod fixtures;
+mod input;
 mod reference_fixture;
 mod references;
 mod requirements;

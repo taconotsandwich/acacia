@@ -38,6 +38,7 @@ impl Plugin for EcsIrReplicationPlugin {
         ensure_resource(app, EcsIrRuntimeState::default);
         ensure_resource(app, EcsIrReplicationStatus::default);
         ensure_resource(app, crate::replication::NetworkClock::default);
+        ensure_resource(app, crate::replication::ScriptInputProgress::default);
 
         PendingScriptFields::register(&mut app.world);
         ScriptReferenceTable::register(&mut app.world);

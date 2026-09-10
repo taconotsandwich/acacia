@@ -2184,6 +2184,7 @@ dependencies = [
  "acacia-node",
  "acacia-physics3d",
  "acacia-scripting-build",
+ "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-ui",

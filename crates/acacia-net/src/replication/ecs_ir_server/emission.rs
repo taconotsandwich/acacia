@@ -148,6 +148,7 @@ pub(super) fn emit_peer(
         let mut group = InitialSpawn {
             nodes: Vec::new(),
             scripts: Vec::new(),
+            input_acks: Vec::new(),
         };
         for entity in members {
             group.nodes.push((
@@ -164,9 +165,13 @@ pub(super) fn emit_peer(
                         snapshot_cache,
                         reference_identities,
                     )?;
-                    group
-                        .scripts
-                        .push((*key, snapshot.fingerprint, snapshot.bytes));
+                    let ack = super::super::input_progress::server_ack(world, *key, peer);
+                    group.input_acks.extend(ack);
+                    group.scripts.push((
+                        *key,
+                        snapshot.fingerprint.with_input_ack(ack),
+                        snapshot.bytes,
+                    ));
                     snapshots.remove(key);
                 }
             }
@@ -251,12 +256,14 @@ fn emit_script_range(
             snapshot_cache,
             reference_identities,
         )?;
-        if baseline.script_fingerprints.get(&key) == Some(&snapshot.fingerprint) {
+        let ack = super::super::input_progress::server_ack(world, key, peer);
+        let fingerprint = snapshot.fingerprint.with_input_ack(ack);
+        if baseline.script_fingerprints.get(&key) == Some(&fingerprint) {
             advance_scan_cursor(baseline, pending, key);
             continue;
         }
         push_change(
-            Change::Script(key, snapshot.fingerprint, snapshot.bytes),
+            Change::Script(key, fingerprint, snapshot.bytes, ack),
             peer,
             baseline,
             pending,

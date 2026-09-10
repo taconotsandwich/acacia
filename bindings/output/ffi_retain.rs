@@ -1171,6 +1171,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "internal-navigation")]
         fn acacia_nav_world_unregister_tiled();
         #[cfg(feature = "acacia-networking")]
+        fn acacia_net_acknowledge_input();
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_disconnect_complete();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_disconnect_lease();
@@ -1196,6 +1198,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_net_entity_identity();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_entity_set_owner();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_input_ack();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_interest_subscribe();
         #[cfg(feature = "acacia-networking")]
@@ -3061,6 +3065,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_world_unregister_tiled as *const () as usize);
     #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_acknowledge_input as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_disconnect_complete as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_disconnect_lease as *const () as usize);
@@ -3086,6 +3092,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_net_entity_identity as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_entity_set_owner as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_input_ack as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_interest_subscribe as *const () as usize);
     #[cfg(feature = "acacia-networking")]

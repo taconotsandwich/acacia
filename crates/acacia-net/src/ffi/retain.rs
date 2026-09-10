@@ -55,6 +55,8 @@ pub fn retain_managed_exports() {
     std::hint::black_box(super::acacia_net_register_send as *const () as usize);
     std::hint::black_box(super::acacia_net_rpc_send as *const () as usize);
     std::hint::black_box(super::acacia_net_script_rpc_send as *const () as usize);
+    std::hint::black_box(super::acacia_net_acknowledge_input as *const () as usize);
+    std::hint::black_box(super::acacia_net_input_ack as *const () as usize);
     std::hint::black_box(super::acacia_net_send_bytes as *const () as usize);
     #[cfg(any(feature = "quic", feature = "websocket"))]
     std::hint::black_box(super::acacia_net_server_start as *const () as usize);

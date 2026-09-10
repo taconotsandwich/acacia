@@ -410,6 +410,7 @@
     <Compile Include="Networking/AcaciaNet.SessionAndIdentity.cs" />
     <Compile Include="Networking/NetworkIdentity.cs" />
     <Compile Include="Networking/NetworkTime.cs" />
+    <Compile Include="Networking/NetworkInputAck.cs" />
     <Compile Include="Networking/NetworkInterest.cs" />
     <Compile Include="Networking/AcaciaNet.cs" />
     <Compile Include="Networking/AcaciaNetPostcard.cs" />

@@ -160,6 +160,7 @@ impl EcsIrServerReplication {
             .instance();
         let ready_peers = self.prepare_context(catalog, ready_peers, bridge, registry_instance)?;
         let current = collect_current_scripts(world, catalog)?;
+        super::super::input_progress::synchronize_server(world, bridge);
         let membership_revision = self.membership.reconcile(&current, &mut work)?;
         self.reference_identities.reconcile(world, &current);
         if ready_peers.is_empty() {
@@ -167,7 +168,16 @@ impl EcsIrServerReplication {
             return Ok(EcsIrServerEmission::reconciled_empty());
         }
 
-        let dirty = collect_dirty_scripts(mutations, catalog, &current)?;
+        let mut dirty = collect_dirty_scripts(mutations, catalog, &current)?;
+        if let Some(inputs) = world.get_resource::<super::super::ScriptInputProgress>() {
+            dirty.extend(
+                inputs
+                    .server
+                    .keys()
+                    .filter(|key| current.scripts.contains_key(key))
+                    .copied(),
+            );
+        }
         let native_read = world.change_read(&self.native_changes);
         #[cfg(feature = "native-script-replication")]
         let dirty = {

@@ -14,6 +14,13 @@ public partial class NetworkActor : AcaciaScript, IAwake, IUpdate
     public string? AwakeLabel { get; private set; }
     public int UpdateHealth { get; private set; }
 
+    [ServerRpc]
+    private void ApplyInput(int health)
+    {
+        Health = health;
+        Network.AcknowledgeInput();
+    }
+
     public void Update() => UpdateHealth = Health;
 
     public void Awake()
@@ -25,6 +32,25 @@ public partial class NetworkActor : AcaciaScript, IAwake, IUpdate
 
 public static class NetworkActorProbe
 {
+    [UnmanagedCallersOnly]
+    public static int RegisterNetworkActor(ulong typeId, ulong layout, ushort callbacks)
+    {
+        try
+        {
+            ScriptThread.MarkCurrent();
+            GeneratedRuntimeBootstrap.Initialize();
+            ScriptRuntime.BeginScriptRegistration();
+            ScriptRuntime.RegisterScript(typeId, layout, typeof(NetworkActor).FullName!, callbacks);
+            ScriptRuntime.CommitScriptRegistration();
+            return 0;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            return -1;
+        }
+    }
+
     [UnmanagedCallersOnly]
     public static int VerifyClock(ulong tick, double elapsed)
     {

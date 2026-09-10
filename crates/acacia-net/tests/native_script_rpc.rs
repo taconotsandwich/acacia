@@ -63,8 +63,17 @@ impl Player {
 
     #[server_rpc(name = "Fail")]
     fn fail(&mut self, ctx: &mut ScriptCtx<'_>) {
+        use acacia_net::replication::NetworkScriptExt;
+        ctx.acknowledge_network_input().unwrap();
         ctx.destroy(ctx.entity());
         panic!("native RPC callback failure");
+    }
+
+    #[server_rpc(name = "Input")]
+    fn input(&mut self, ctx: &mut ScriptCtx<'_>, number: u64) {
+        use acacia_net::replication::NetworkScriptExt;
+        self.number = number;
+        ctx.acknowledge_network_input().unwrap();
     }
 
     #[client_rpc(name = "Notice", target = "single")]
@@ -105,6 +114,8 @@ impl Fixture {
         resources.register::<NetworkScriptCommands>();
         resources.register::<ScriptRpcInbox>();
         resources.register::<ScriptRpcContext>();
+        resources.register::<acacia_net::rpc::ScriptRpcExecution>();
+        resources.register::<acacia_net::replication::ScriptInputProgress>();
         resources.register::<EcsIrReplicationStatus>();
         resources.register::<acacia_net::replication::NetworkEntityRegistry>();
         resources.register::<NetworkEntityMappings>();
@@ -125,6 +136,12 @@ impl Fixture {
         let mut app = App::new();
         app.world = world;
         app.add_plugin(EcsIrReplicationPlugin);
+        app.world
+            .insert_resource(acacia_scripting_core::time::TimeResource {
+                fixed_frame_count: 300,
+                fixed_elapsed: 5.0,
+                ..Default::default()
+            });
         let bridge = app.world.resource::<ReplicationBridgeSession>();
         bridge.transition(role, 1).unwrap();
         bridge.connect_peer(PEER).unwrap();
@@ -420,3 +437,6 @@ fn generated_senders_share_capacity_with_deferred_and_outbound_calls() {
         );
     });
 }
+
+#[path = "native_script_rpc/input.rs"]
+mod input;

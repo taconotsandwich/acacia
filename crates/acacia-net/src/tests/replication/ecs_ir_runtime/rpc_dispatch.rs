@@ -34,6 +34,11 @@ fn queued_calls(handle: u64) -> (App, acacia_core::Entity) {
     server.world.insert_resource(ScriptDispatcher {
         dispatch_packet: Some(capture),
     });
+    server
+        .world
+        .insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
+            callback_scope,
+        ));
     for payload in [&[8][..], &[9][..]] {
         queue_script_rpc(&mut client.world, client_entity, 1, u32::MAX, None, payload).unwrap();
     }
@@ -98,4 +103,48 @@ fn replacing_a_script_attachment_discards_calls_received_for_the_previous_instan
     crate::rpc::dispatch::dispatch_script_rpcs(&mut server.world);
     assert_eq!(server.world.resource::<ScriptRpcInbox>().pending_len(), 0);
     assert!(take_calls().is_empty());
+}
+
+fn callback_scope(
+    world: &mut acacia_ecs::World,
+    callback: &mut dyn FnMut(&mut acacia_ecs::World),
+) -> bool {
+    use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+    let _binding = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(world).unwrap();
+    let mut scope = DeferredWorldScope::enter(world);
+    callback(scope.world());
+    scope.commit();
+    flush_core_commands(world);
+    true
+}
+
+#[test]
+fn managed_rpc_input_commands_wait_for_the_host_callback_scope() {
+    use acacia_scripting_core::ScriptDispatchScope;
+    let (mut server, _) = queued_calls(77);
+    server.world.remove_resource::<ScriptDispatchScope>();
+    server.world.insert_resource(ScriptDispatcher {
+        dispatch_packet: Some(crate::ffi::acknowledge_and_capture),
+    });
+    crate::rpc::dispatch::dispatch_script_rpcs(&mut server.world);
+    assert_eq!(server.world.resource::<ScriptRpcInbox>().pending_len(), 2);
+    assert!(take_calls().is_empty());
+    server
+        .world
+        .insert_resource(ScriptDispatchScope::new(callback_scope));
+    crate::rpc::dispatch::dispatch_script_rpcs(&mut server.world);
+    assert_eq!(take_calls().len(), 2);
+    let progress = server
+        .world
+        .resource::<crate::replication::ScriptInputProgress>();
+    assert_eq!(progress.server.len(), 1);
+    assert_eq!(
+        progress.server.values().next().unwrap().sequence,
+        crate::prediction::InputSeq(u32::MAX)
+    );
+    assert!(server
+        .world
+        .get_resource::<crate::rpc::ScriptRpcExecution>()
+        .is_none());
+    assert!(acacia_scripting_core::ffi::access::read_world(|_| ()).is_none());
 }

@@ -2,6 +2,7 @@ use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 use crate::core::net::ConnectionId;
 
 use super::super::bridge::ReplicationBridgeSession;
+use super::super::ecs_ir_wire::EcsIrInputAck;
 use super::super::ecs_ir_wire::{
     encode_ecs_ir_message, EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch,
     MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
@@ -18,7 +19,12 @@ pub(super) enum Change {
     Owner(EcsIrEntityOwner),
     Despawn(NetworkEntityId),
     Remove(EcsIrScriptKey),
-    Script(EcsIrScriptKey, ScriptSnapshotFingerprint, Vec<u8>),
+    Script(
+        EcsIrScriptKey,
+        ScriptSnapshotFingerprint,
+        Vec<u8>,
+        Option<EcsIrInputAck>,
+    ),
 }
 
 pub(super) struct InitialSpawn {
@@ -27,6 +33,7 @@ pub(super) struct InitialSpawn {
         Option<super::super::ecs_ir_wire::EcsIrNode>,
     )>,
     pub(super) scripts: Vec<(EcsIrScriptKey, ScriptSnapshotFingerprint, Vec<u8>)>,
+    pub(super) input_acks: Vec<EcsIrInputAck>,
 }
 
 impl InitialSpawn {
@@ -40,6 +47,7 @@ impl InitialSpawn {
                 .iter()
                 .map(|(_, _, bytes)| 4 + bytes.len())
                 .sum::<usize>()
+            + self.input_acks.len() * EcsIrInputAck::ENCODED_LEN
     }
 }
 
@@ -82,11 +90,13 @@ pub(super) fn flush_chunk(
         scripts,
         mut owners,
         mut nodes,
+        mut input_acks,
         scan_cursor_after,
         encoded_bytes: _,
     } = std::mem::replace(pending, PendingChunk::new());
     spawns.sort_unstable();
     nodes.sort_unstable_by_key(|node| node.entity);
+    input_acks.sort_unstable_by_key(|ack| ack.key());
     removals.sort_unstable();
     owners.sort_unstable_by_key(|owner| owner.entity());
     let mut script_entries = script_fingerprints
@@ -107,7 +117,8 @@ pub(super) fn flush_chunk(
         .collect::<Vec<_>>();
     let batch = EcsIrSnapshotBatch::new(sequence, spawns, despawns, removals, scripts)?
         .with_owners(owners)?
-        .with_nodes(nodes)?;
+        .with_nodes(nodes)?
+        .with_input_acks(input_acks)?;
     baseline.preflight_retained(&batch, &script_keys)?;
     let message = EcsIrMessage::Snapshot(catalog.encode_network_batch(&batch)?);
     let payload = encode_ecs_ir_message(&message)?;
@@ -140,6 +151,7 @@ pub(super) struct PendingChunk {
     pub(super) scripts: Vec<Vec<u8>>,
     pub(super) owners: Vec<EcsIrEntityOwner>,
     pub(super) nodes: Vec<super::super::ecs_ir_wire::EcsIrNode>,
+    pub(super) input_acks: Vec<EcsIrInputAck>,
     pub(super) scan_cursor_after: Option<EcsIrScriptKey>,
     pub(super) encoded_bytes: usize,
 }
@@ -154,8 +166,9 @@ impl PendingChunk {
             scripts: Vec::new(),
             owners: Vec::new(),
             nodes: Vec::new(),
+            input_acks: Vec::new(),
             scan_cursor_after: None,
-            encoded_bytes: 40,
+            encoded_bytes: 44,
         }
     }
 
@@ -198,14 +211,14 @@ impl PendingChunk {
                 }
                 16
             }
-            Change::Script(_, _, bytes) => {
+            Change::Script(_, _, bytes, ack) => {
                 if scripts >= MAX_SCRIPT_SNAPSHOTS_PER_BATCH {
                     return false;
                 }
                 let Some(additional) = 4usize.checked_add(bytes.len()) else {
                     return false;
                 };
-                additional
+                additional + ack.map_or(0, |_| EcsIrInputAck::ENCODED_LEN)
             }
         };
         self.encoded_bytes
@@ -217,6 +230,7 @@ impl PendingChunk {
         match change {
             Change::Spawn(group) => {
                 self.encoded_bytes += group.encoded_len();
+                self.input_acks.extend(group.input_acks);
                 for (owner, node) in group.nodes {
                     self.spawns.push(owner.entity());
                     self.owners.push(owner);
@@ -241,7 +255,11 @@ impl PendingChunk {
                 self.removals.push(key);
                 self.encoded_bytes += 16;
             }
-            Change::Script(key, fingerprint, bytes) => {
+            Change::Script(key, fingerprint, bytes, ack) => {
+                if let Some(ack) = ack {
+                    self.input_acks.push(ack);
+                    self.encoded_bytes += EcsIrInputAck::ENCODED_LEN;
+                }
                 self.encoded_bytes += 4 + bytes.len();
                 self.script_fingerprints.push((key, fingerprint));
                 self.scripts.push(bytes);

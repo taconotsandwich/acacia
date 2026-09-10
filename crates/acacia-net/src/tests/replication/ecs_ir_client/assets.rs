@@ -3,8 +3,7 @@ use crate::replication::ecs_ir_wire::{EcsIrNode, EcsIrNodeSource};
 use acacia_binary::Value;
 use acacia_node::{NodeDimension, NodeInstanceSource};
 
-#[path = "../../node_assets.rs"]
-mod node_assets;
+use crate::test_node_assets as node_assets;
 
 fn fixture(
     waiting: bool,

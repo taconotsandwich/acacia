@@ -195,3 +195,7 @@ pub use crate::prediction::{
     emit_prediction_input_ack, LatestProcessedInput, PredictionInputAck,
     PredictionReplicationBridge, ServerPredictionAckPlugin,
 };
+
+#[cfg(all(test, feature = "script-replication"))]
+#[path = "tests/node_assets.rs"]
+mod test_node_assets;

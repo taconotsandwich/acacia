@@ -16,6 +16,11 @@ pub struct NetworkIdentity {
 }
 
 pub trait NetworkScriptExt {
+    fn acknowledge_network_input(&self) -> Result<(), crate::rpc::ScriptRpcError>;
+    #[cfg(feature = "native-script-replication")]
+    fn network_input_ack<T: acacia_ecs::Component + acacia_script_rs::rpc::ScriptRpcMethods>(
+        &self,
+    ) -> Option<super::NetworkInputAck>;
     fn network_time(&self, peer: ConnectionId) -> Option<super::NetworkTime>;
     fn network_identity(&self, entity: Entity) -> Option<NetworkIdentity>;
     fn network_entity(&self, id: NetworkEntityId) -> Option<Entity>;
@@ -29,6 +34,29 @@ pub trait NetworkScriptExt {
 
 #[cfg(feature = "native-script-replication")]
 impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
+    fn acknowledge_network_input(&self) -> Result<(), crate::rpc::ScriptRpcError> {
+        self.resource::<crate::rpc::ScriptRpcExecution>()
+            .ok_or(crate::rpc::ScriptRpcError::CommandsUnavailable)?
+            .acknowledge()
+    }
+
+    fn network_input_ack<T: acacia_ecs::Component + acacia_script_rs::rpc::ScriptRpcMethods>(
+        &self,
+    ) -> Option<super::NetworkInputAck> {
+        if !self.has::<T>() {
+            return None;
+        }
+        let script_type = T::RPC_METHODS.first()?.script_type;
+        let entity = self.entity();
+        self.resource::<super::ScriptInputProgress>()?.read(
+            self.resource::<ReplicationBridgeSession>().as_deref()?,
+            self.resource::<super::EcsIrReplicationStatus>()
+                .as_deref()?,
+            self.network_identity(entity)?,
+            script_type,
+        )
+    }
+
     fn network_time(&self, peer: ConnectionId) -> Option<super::NetworkTime> {
         super::network_clock::read_network_time(
             self.resource::<ReplicationBridgeSession>().as_deref()?,
@@ -129,6 +157,14 @@ pub fn set_network_owner(
     owner: Option<ConnectionId>,
 ) -> Result<(), NetworkIdentityError> {
     validate_world_owner_change(world, entity, owner)?;
+    let previous = world
+        .get_component::<NetworkOwner>(entity)
+        .map(|owner| owner.0);
+    if previous != owner {
+        if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
+            progress.clear_entity(entity);
+        }
+    }
     if let Some(owner) = owner {
         world.register_component::<NetworkOwner>("NetworkOwner");
         world.add_component(entity, NetworkOwner(owner));

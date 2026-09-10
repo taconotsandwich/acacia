@@ -152,9 +152,11 @@ impl EcsIrClientReplication {
                 },
             )?;
             preflight_commit_batch(world, peer, &plan)?;
+            super::input_progress::validate_client(world, peer, catalog, batch)?;
             let storage_publication = prepare_storage_publication(world, [(peer, &plan)])?;
             let ack = run_once_in_dispatch_scope(world, move |world| {
                 preflight_commit_batch(world, peer, &plan)?;
+                super::input_progress::validate_client(world, peer, catalog, batch)?;
                 let storage_token = storage_publication.begin(world)?;
                 let committed = plan.take_client_commit();
                 self.publish_commit(peer, committed);
@@ -165,6 +167,12 @@ impl EcsIrClientReplication {
                 self.last_applied.insert(peer, sequence);
                 commit_batch(world, peer, plan);
                 storage_publication.finish(world, storage_token);
+                let generation = world
+                    .get_resource::<super::ReplicationBridgeSession>()
+                    .map_or(0, |bridge| bridge.status().generation);
+                if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
+                    progress.publish(generation, peer, batch);
+                }
                 Ok(EcsIrAck::new(sequence))
             })?;
             staged.publish();
@@ -244,6 +252,9 @@ impl EcsIrClientReplication {
                 let committed = plan.take_client_commit();
                 self.publish_commit(peer, committed);
                 self.last_applied.remove(&peer);
+                if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
+                    progress.clear_peer(peer);
+                }
                 self.known_peers.remove(&peer);
                 commit_batch(world, peer, plan);
                 storage_publication.finish(world, storage_token);
@@ -317,6 +328,9 @@ impl EcsIrClientReplication {
                 }
                 let storage_token = storage_publication.begin(world)?;
                 self.last_applied.clear();
+                if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
+                    progress.clear();
+                }
                 self.known_peers.clear();
                 self.reference_mapping_count = 0;
                 self.reference_mappings.clear();

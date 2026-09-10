@@ -99,3 +99,8 @@ pub trait ServerRpcMarker: crate::core::message::NetMessage {}
 /// on the client through `Res<NetInbox<T>>`. The sender selects which
 /// connection(s) receive the payload via [`RpcTarget`].
 pub trait ClientRpcMarker: crate::core::message::NetMessage {}
+
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+mod input;
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+pub use input::ScriptRpcExecution;

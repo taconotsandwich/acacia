@@ -1,4 +1,6 @@
 use super::*;
+#[path = "network/input.rs"]
+mod input;
 use acacia_core::{AssetId, Entity};
 use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_net::core::net::ConnectionId;
@@ -20,6 +22,7 @@ struct Probe {
     set: extern "C" fn(u64, i32) -> i32,
     verify: extern "C" fn(u64, i32, i32) -> i32,
     clock: extern "C" fn(u64, f64) -> i32,
+    register: extern "C" fn(u64, u64, u16) -> i32,
 }
 
 impl Probe {
@@ -28,6 +31,11 @@ impl Probe {
         let name = "ScriptTestAssembly.NetworkActorProbe, ScriptTestAssembly";
         unsafe {
             Self {
+                register: std::mem::transmute(
+                    runtime
+                        .get_function_pointer(assembly, name, "RegisterNetworkActor")
+                        .unwrap(),
+                ),
                 clock: std::mem::transmute(
                     runtime
                         .get_function_pointer(assembly, name, "VerifyClock")
@@ -55,6 +63,7 @@ impl Probe {
 
 fn fixture(
     assembly: &Path,
+    probe: &Probe,
     asset: AssetId,
     file: &NodeFile,
 ) -> (World, Handle<NodeAsset>, ScriptReplicationCatalog) {
@@ -94,16 +103,14 @@ fn fixture(
     world.insert_resource(loader);
     let type_id = managed_script_type_id(ACTOR);
     let scope = enter_world_ptr(&mut world as *mut World).unwrap();
-    let status = unsafe {
-        acacia_script_cs::ffi::script::acacia_script_register_type(
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+    assert_eq!(
+        (probe.register)(
+            type_id.0,
             script_layout_fingerprint(&world, type_id),
-            ACTOR.as_ptr(),
-            ACTOR.len() as i32,
             CallbackMask::CB_AWAKE | CallbackMask::CB_UPDATE,
-        )
-    };
-    assert_eq!(status, acacia_script_cs::StatusCode::Ok);
+        ),
+        0
+    );
     drop(scope);
     let catalog = discover_world_script_replication_catalog(&world).unwrap();
     (world, handle, catalog)
@@ -169,7 +176,7 @@ fn source_process(directory: &Path) {
         &std::fs::read_to_string(directory.join("actor.acacia")).unwrap(),
     )
     .unwrap();
-    let (mut source, _source_asset, catalog) = fixture(&assembly, asset, &file);
+    let (mut source, _source_asset, catalog) = fixture(&assembly, &probe, asset, &file);
     let registry = source
         .remove_resource::<acacia_node::NodeComponentRegistry>()
         .unwrap();
@@ -211,9 +218,12 @@ fn source_process(directory: &Path) {
             acacia_net::replication::encode_ecs_ir_message(&EcsIrMessage::Snapshot(batch)).unwrap();
         std::fs::write(directory.join(name), bytes).unwrap();
     }
-    let _scope = enter_world_ptr(&mut source as *mut World).unwrap();
-    source.despawn_recursive(entity);
-    assert_eq!(source.alive_count(), 0);
+    {
+        let _scope = enter_world_ptr(&mut source as *mut World).unwrap();
+        source.despawn_recursive(entity);
+        assert_eq!(source.alive_count(), 0);
+    }
+    input::verify_compiled_input_rpc(&mut source, &probe);
 }
 
 fn read_batch(directory: &Path, name: &str) -> EcsIrSnapshotBatch {
@@ -273,7 +283,7 @@ dimension = "general"
     let _serial = serial();
     let probe = Probe::load(shared_host().runtime(), &assembly);
     let file = acacia_node::parse_node_file(&authored).unwrap();
-    let (mut target, _target_asset, catalog) = fixture(&assembly, asset, &file);
+    let (mut target, _target_asset, catalog) = fixture(&assembly, &probe, asset, &file);
     let initial = read_batch(directory.path(), "initial");
     assert_eq!(initial.spawns().len(), 2);
     assert_eq!(initial.scripts().len(), 1);

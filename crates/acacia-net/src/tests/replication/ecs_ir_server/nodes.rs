@@ -120,6 +120,7 @@ fn initial_spawn_cannot_be_split_at_a_chunk_boundary() {
     let owner =
         crate::replication::EcsIrEntityOwner::new(NetworkEntityId::new(1).unwrap(), None).unwrap();
     let group = InitialSpawn {
+        input_acks: Vec::new(),
         nodes: vec![(owner, None)],
         scripts: vec![(
             EcsIrScriptKey::new(owner.entity(), SCRIPT_TYPE_ID).unwrap(),

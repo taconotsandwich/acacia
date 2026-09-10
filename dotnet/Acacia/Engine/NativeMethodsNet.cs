@@ -189,6 +189,14 @@ internal static partial class NativeMethods
 
     [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_acknowledge_input();
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_input_ack(Entity entity, ulong script_type, ulong attachment, IntPtr out_ack);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_entity_find(ulong id, out Entity entity);
 
     [LibraryImport(WorldNetLibName)]

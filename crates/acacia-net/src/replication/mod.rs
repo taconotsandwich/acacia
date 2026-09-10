@@ -40,8 +40,10 @@ pub mod entity;
 #[cfg(feature = "script-replication")]
 pub mod identity;
 #[cfg(feature = "script-replication")]
-mod lookup;
+pub mod input_progress;
 #[cfg(feature = "script-replication")]
+mod lookup;
+pub use input_progress::{network_input_ack, NetworkInputAck, ScriptInputProgress};
 pub mod network_clock;
 #[cfg(feature = "script-replication")]
 pub use network_clock::{network_time, NetworkClock, NetworkTime};

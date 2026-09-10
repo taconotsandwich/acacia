@@ -9,8 +9,7 @@ use acacia_node::NodeDimension;
 use std::num::NonZeroU64;
 use std::time::Duration;
 
-#[path = "../../node_assets.rs"]
-mod node_assets;
+use crate::test_node_assets as node_assets;
 
 fn push(app: &App, peer: ConnectionId, message: EcsIrMessage) {
     app.world

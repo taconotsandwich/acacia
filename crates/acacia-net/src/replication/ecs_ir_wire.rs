@@ -7,6 +7,10 @@ use crate::replication::entity::NetworkEntityId;
 use crate::replication::schema::{ScriptSchemaAccept, ScriptSchemaOffer};
 use crate::replication::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
 
+mod snapshot;
+use snapshot::{decode_snapshot, encode_snapshot};
+mod input;
+pub use input::EcsIrInputAck;
 mod clock;
 pub use clock::EcsIrClockSample;
 mod node;
@@ -15,7 +19,7 @@ pub use node::{EcsIrNode, EcsIrNodeSource};
 pub const MAX_SCRIPT_SNAPSHOTS_PER_BATCH: usize = 16_384;
 
 const MAGIC: [u8; 4] = *b"ACIR";
-const ECS_IR_WIRE_VERSION: u8 = 5;
+const ECS_IR_WIRE_VERSION: u8 = 6;
 const HEADER_BYTES: usize = 8;
 const KIND_SCHEMA_OFFER: u8 = 1;
 const KIND_SCHEMA_ACCEPT: u8 = 2;
@@ -64,6 +68,7 @@ pub struct EcsIrSnapshotBatch {
     scripts: Vec<Vec<u8>>,
     owners: Vec<EcsIrEntityOwner>,
     nodes: Vec<EcsIrNode>,
+    input_acks: Vec<EcsIrInputAck>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -130,6 +135,7 @@ impl EcsIrSnapshotBatch {
             scripts,
             owners: Vec::new(),
             nodes: Vec::new(),
+            input_acks: Vec::new(),
         })
     }
 
@@ -150,6 +156,16 @@ impl EcsIrSnapshotBatch {
         }
         self.owners = owners;
         Ok(self)
+    }
+
+    pub fn with_input_acks(mut self, acks: Vec<EcsIrInputAck>) -> Result<Self, EcsIrWireError> {
+        input::validate(&self, &acks)?;
+        self.input_acks = acks;
+        Ok(self)
+    }
+
+    pub fn input_acks(&self) -> &[EcsIrInputAck] {
+        &self.input_acks
     }
 
     pub fn owners(&self) -> &[EcsIrEntityOwner] {
@@ -203,6 +219,8 @@ impl EcsIrSnapshotBatch {
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum EcsIrWireError {
+    #[error("ECS IR input acknowledgment requires a matching script snapshot and nonzero owner")]
+    InvalidInputAck,
     #[error("ECS IR clock nonce and step must be nonzero")]
     InvalidClock,
     #[error("ECS IR node source must identify a complete asset instance in the same batch")]
@@ -366,110 +384,6 @@ where
         )));
     }
     Ok(value)
-}
-
-fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) -> Result<(), EcsIrWireError> {
-    output.extend_from_slice(&batch.sequence.get().to_le_bytes());
-    write_count(output, batch.spawns.len())?;
-    for id in &batch.spawns {
-        output.extend_from_slice(&id.get().to_le_bytes());
-    }
-    write_count(output, batch.despawns.len())?;
-    for id in &batch.despawns {
-        output.extend_from_slice(&id.get().to_le_bytes());
-    }
-    write_count(output, batch.removed_scripts.len())?;
-    for removal in &batch.removed_scripts {
-        output.extend_from_slice(&removal.entity.get().to_le_bytes());
-        output.extend_from_slice(&removal.script_type_id.get().to_le_bytes());
-    }
-    write_count(output, batch.scripts.len())?;
-    for script in &batch.scripts {
-        write_count(output, script.len())?;
-        checked_extend(output, script)?;
-    }
-    write_count(output, batch.owners.len())?;
-    for owner in &batch.owners {
-        output.extend_from_slice(&owner.entity().get().to_le_bytes());
-        output.extend_from_slice(&owner.owner().map_or(0, |owner| owner.0).to_le_bytes());
-    }
-    write_count(output, batch.nodes.len())?;
-    for node in &batch.nodes {
-        node.encode(output);
-    }
-    Ok(())
-}
-
-fn decode_snapshot(bytes: &[u8]) -> Result<EcsIrSnapshotBatch, EcsIrWireError> {
-    let mut cursor = Cursor::new(bytes);
-    let sequence = NonZeroU64::new(cursor.read_u64()?).ok_or(EcsIrWireError::ZeroSequence)?;
-    let spawn_count = cursor.read_count(
-        MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
-        EcsIrWireError::StructuralLimit,
-    )?;
-    let spawns = cursor.read_identities(spawn_count)?;
-    let remaining_structural = MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
-        .checked_sub(spawn_count)
-        .ok_or(EcsIrWireError::StructuralLimit)?;
-    let despawn_count = cursor.read_count(remaining_structural, EcsIrWireError::StructuralLimit)?;
-    let despawns = cursor.read_identities(despawn_count)?;
-    let removal_count =
-        cursor.read_count(MAX_SCRIPT_SNAPSHOTS_PER_BATCH, EcsIrWireError::ScriptLimit)?;
-    let required_removal_bytes = removal_count
-        .checked_mul(16)
-        .ok_or(EcsIrWireError::LengthOverflow)?;
-    if cursor.remaining() < required_removal_bytes {
-        return Err(EcsIrWireError::Truncated);
-    }
-    let mut removed_scripts = Vec::with_capacity(removal_count);
-    for _ in 0..removal_count {
-        let entity =
-            NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
-        removed_scripts.push(EcsIrScriptKey::new(entity, cursor.read_u64()?)?);
-    }
-    let remaining_scripts = MAX_SCRIPT_SNAPSHOTS_PER_BATCH
-        .checked_sub(removal_count)
-        .ok_or(EcsIrWireError::ScriptLimit)?;
-    let script_count = cursor.read_count(remaining_scripts, EcsIrWireError::ScriptLimit)?;
-    let mut scripts = Vec::with_capacity(script_count);
-    for _ in 0..script_count {
-        let length =
-            cursor.read_count(MAX_APPLICATION_PAYLOAD_BYTES, EcsIrWireError::PayloadLimit)?;
-        if length == 0 {
-            return Err(EcsIrWireError::EmptyScriptSnapshot);
-        }
-        scripts.push(cursor.read_bytes(length)?.to_vec());
-    }
-    let owner_count = cursor.read_count(
-        MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
-        EcsIrWireError::StructuralLimit,
-    )?;
-    if cursor.remaining() < owner_count * 16 {
-        return Err(EcsIrWireError::Truncated);
-    }
-    let mut owners = Vec::with_capacity(owner_count);
-    for _ in 0..owner_count {
-        let entity =
-            NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
-        let raw = cursor.read_u64()?;
-        let owner = (raw != 0).then_some(crate::core::net::ConnectionId(raw));
-        owners.push(EcsIrEntityOwner::new(entity, owner)?);
-    }
-    let node_count = cursor.read_count(
-        MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
-        EcsIrWireError::StructuralLimit,
-    )?;
-    if cursor.remaining() < node_count * 19 {
-        return Err(EcsIrWireError::Truncated);
-    }
-    let mut nodes = Vec::with_capacity(node_count);
-    for _ in 0..node_count {
-        nodes.push(EcsIrNode::decode(&mut cursor)?);
-    }
-    cursor.finish()?;
-    EcsIrSnapshotBatch::new(sequence, spawns, despawns, removed_scripts, scripts)?
-        .with_owners(owners)?
-        .with_nodes(nodes)
 }
 
 fn validate_structural_ids(

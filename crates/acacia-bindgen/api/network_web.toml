@@ -307,3 +307,34 @@ params = [
     { name = "peer", type = "u64" },
     { name = "out_time", type = "*mut FfiNetworkTime", web_single_value = true },
 ]
+
+
+[[types]]
+name = "FfiNetworkInputAck"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "snapshot_sequence", type = "u64" },
+    { name = "sequence", type = "u64" },
+    { name = "server_tick", type = "u64" },
+    { name = "valid", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_net_acknowledge_input"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = []
+
+[[functions]]
+name = "acacia_net_input_ack"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "script_type", type = "u64" },
+    { name = "attachment", type = "u64" },
+    { name = "out_ack", type = "*mut FfiNetworkInputAck", web_single_value = true },
+]

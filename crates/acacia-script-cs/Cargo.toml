@@ -166,7 +166,8 @@ acacia-core = { path = "../acacia-core" }
 acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
-acacia-net = { path = "../acacia-net", default-features = false, features = ["ffi-quic"] }
+acacia-net = { path = "../acacia-net", default-features = false, features = ["ffi-quic", "native-script-replication"] }
+acacia-script-rs = { path = "../acacia-script-rs" }
 acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }

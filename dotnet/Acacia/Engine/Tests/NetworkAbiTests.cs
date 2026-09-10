@@ -13,6 +13,8 @@ public sealed class NetworkAbiTests
         "acacia_net_entity_identity",
         "acacia_net_peer_ready",
         "acacia_net_time",
+        "acacia_net_acknowledge_input",
+        "acacia_net_input_ack",
         "acacia_net_entity_find",
         "acacia_net_entity_set_owner",
         "acacia_net_interest_view",
@@ -62,6 +64,24 @@ public sealed class NetworkAbiTests
         Assert.Equal(2.07, time.EstimatedServerElapsed, precision: 9);
         IntPtr handle = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, NetworkLibraryFileName()));
         try { Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_time", out _)); }
+        finally { NativeLibrary.Free(handle); }
+    }
+
+    [Fact]
+    public void NetworkInputAckAbi_BindsFullWidthSnapshotsToInputSequences()
+    {
+        Assert.Equal(32, Marshal.SizeOf<FfiNetworkInputAck>());
+        Assert.Equal((IntPtr)24, Marshal.OffsetOf<FfiNetworkInputAck>(nameof(FfiNetworkInputAck.Valid)));
+        var ack = new NetworkInputAck(ulong.MaxValue, uint.MaxValue, 1UL << 63);
+        Assert.Equal(ulong.MaxValue, ack.SnapshotSequence);
+        Assert.Equal(uint.MaxValue, ack.Sequence);
+        Assert.Equal(1UL << 63, ack.ServerTick);
+        IntPtr handle = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, NetworkLibraryFileName()));
+        try
+        {
+            Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_acknowledge_input", out _));
+            Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_input_ack", out _));
+        }
         finally { NativeLibrary.Free(handle); }
     }
 

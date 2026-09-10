@@ -17,6 +17,24 @@ pub(super) struct ScriptSnapshotFingerprint {
 }
 
 impl ScriptSnapshotFingerprint {
+    pub(super) fn with_input_ack(
+        self,
+        ack: Option<super::super::ecs_ir_wire::EcsIrInputAck>,
+    ) -> Self {
+        let Some(ack) = ack else {
+            return self;
+        };
+        let mut hasher = xxhash_rust::xxh3::Xxh3::new();
+        hasher.update(b"acacia.script-input-state\0");
+        hasher.update(&self.digest.to_le_bytes());
+        hasher.update(&ack.owner().0.to_le_bytes());
+        hasher.update(&ack.sequence().0.to_le_bytes());
+        Self {
+            digest: hasher.digest128(),
+            encoded_len: self.encoded_len,
+        }
+    }
+
     pub(super) fn from_encoded(bytes: &[u8]) -> Self {
         let mut hasher = xxhash_rust::xxh3::Xxh3::new();
         hasher.update(SNAPSHOT_FINGERPRINT_DOMAIN);

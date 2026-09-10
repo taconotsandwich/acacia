@@ -1,4 +1,3 @@
-#[cfg(feature = "native-script-replication")]
 use super::ScriptRpcContext;
 use super::{take_script_rpc, ScriptRpcInbox, ScriptRpcInvocation};
 use acacia_ecs::{Entity, World};
@@ -70,6 +69,12 @@ fn resolve_target(world: &World, invocation: &ScriptRpcInvocation) -> Target {
             {
                 return Target::Pending;
             }
+            if world
+                .get_resource::<acacia_scripting_core::ScriptDispatchScope>()
+                .is_none()
+            {
+                return Target::Pending;
+            }
             return Target::Managed(DispatchMethodTarget {
                 gc_handle: entry.slot().gc_handle,
                 entity_bits: entry.slot().entity_bits,
@@ -132,39 +137,63 @@ pub(crate) fn dispatch_script_rpcs(world: &mut World) {
             }
             continue;
         }
-        match target {
-            Target::Managed(target) => {
-                dispatch_controls(
-                    world,
-                    &[DispatchControlBatch::Method {
-                        target,
-                        payload: managed_payload(&invocation),
-                    }],
-                );
-            }
+        let previous = world.remove_resource::<ScriptRpcContext>();
+        world.insert_resource(invocation.context);
+        #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+        let previous_execution = {
+            let execution = super::ScriptRpcExecution::new(world, &invocation);
+            let previous = world.remove_resource::<super::ScriptRpcExecution>();
+            world.insert_resource(execution);
+            previous
+        };
+        let completed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match target {
+            Target::Managed(target) => dispatch_managed_rpc(
+                world,
+                &[DispatchControlBatch::Method {
+                    target,
+                    payload: managed_payload(&invocation),
+                }],
+            ),
             #[cfg(feature = "native-script-replication")]
-            Target::Native(registry) => {
-                let previous = world.remove_resource::<ScriptRpcContext>();
-                world.insert_resource(invocation.context);
-                let completed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    acacia_script_rs::rpc::invoke_native_rpc(
-                        world,
-                        &registry,
-                        invocation.context.entity,
-                        ScriptTypeId(invocation.method.script_type),
-                        invocation.method.id,
-                        &invocation.payload,
-                    )
-                }));
-                world.remove_resource::<ScriptRpcContext>();
-                if let Some(previous) = previous {
-                    world.insert_resource(previous);
-                }
-                if let Err(error) = completed {
-                    std::panic::resume_unwind(error);
-                }
+            Target::Native(registry) => acacia_script_rs::rpc::invoke_native_rpc(
+                world,
+                &registry,
+                invocation.context.entity,
+                ScriptTypeId(invocation.method.script_type),
+                invocation.method.id,
+                &invocation.payload,
+            ),
+            Target::Missing | Target::Pending => false,
+        }));
+        world.remove_resource::<ScriptRpcContext>();
+        if let Some(previous) = previous {
+            world.insert_resource(previous);
+        }
+        #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+        {
+            world.remove_resource::<super::ScriptRpcExecution>();
+            if let Some(previous) = previous_execution {
+                world.insert_resource(previous);
             }
-            Target::Missing | Target::Pending => {}
+        }
+        if let Err(error) = completed {
+            std::panic::resume_unwind(error);
         }
     }
+}
+
+fn dispatch_managed_rpc(world: &mut World, controls: &[DispatchControlBatch]) -> bool {
+    let scope = *world.resource::<acacia_scripting_core::ScriptDispatchScope>();
+    let mut invoked = false;
+    let mut completed = false;
+    let accepted = scope.run(world, &mut |world| {
+        assert!(!invoked, "RPC callback scope invoked more than once");
+        invoked = true;
+        completed = dispatch_controls(world, controls);
+    });
+    assert_eq!(
+        accepted, invoked,
+        "RPC callback scope violated its execution contract"
+    );
+    accepted && completed
 }

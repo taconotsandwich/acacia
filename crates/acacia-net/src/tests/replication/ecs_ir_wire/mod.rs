@@ -127,7 +127,7 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
         Err(EcsIrWireError::InvalidSchema(_))
     ));
 
-    let mut snapshot = Vec::from(&b"ACIR\x05\x03\0\0"[..]);
+    let mut snapshot = Vec::from([b'A', b'C', b'I', b'R', ECS_IR_WIRE_VERSION, 3, 0, 0]);
     snapshot.extend_from_slice(&1_u64.to_le_bytes());
     snapshot.extend_from_slice(&u32::MAX.to_le_bytes());
     assert_eq!(
@@ -135,7 +135,7 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
         Err(EcsIrWireError::StructuralLimit)
     );
 
-    let mut script = Vec::from(&b"ACIR\x05\x03\0\0"[..]);
+    let mut script = Vec::from([b'A', b'C', b'I', b'R', ECS_IR_WIRE_VERSION, 3, 0, 0]);
     script.extend_from_slice(&1_u64.to_le_bytes());
     script.extend_from_slice(&0_u32.to_le_bytes());
     script.extend_from_slice(&0_u32.to_le_bytes());
@@ -192,7 +192,7 @@ fn node_metadata_requires_a_spawn_and_valid_dimension() {
     for length in bytes.len() - node.encoded_len()..bytes.len() {
         assert!(decode_ecs_ir_message(&bytes[..length]).is_err());
     }
-    let dimension_offset = bytes.len() - node.encoded_len() + 8;
+    let dimension_offset = bytes.len() - 4 - node.encoded_len() + 8;
     bytes[dimension_offset] = 255;
     assert_eq!(
         decode_ecs_ir_message(&bytes),
