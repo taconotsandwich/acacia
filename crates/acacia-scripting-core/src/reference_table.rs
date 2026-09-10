@@ -27,6 +27,7 @@ pub use network::*;
 ::std::include!("reference_table/mutation.rs");
 ::std::include!("reference_table/schema_types.rs");
 ::std::include!("reference_table/schema_api.rs");
+::std::include!("reference_table/schema_network.rs");
 ::std::include!("reference_table/schema_internal.rs");
 ::std::include!("reference_table/schema_validation.rs");
 ::std::include!("reference_table/schema_graph.rs");

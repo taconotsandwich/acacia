@@ -305,7 +305,15 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
             None,
         )
         .unwrap();
-        encode_script_snapshot(&snapshot).unwrap()
+        let batch = EcsIrSnapshotBatch::new(
+            NonZeroU64::MIN,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            vec![encode_script_snapshot(&snapshot).unwrap()],
+        )
+        .unwrap();
+        catalog.encode_network_batch(&batch).unwrap().scripts()[0].clone()
     }
 
     let mut fixture = Fixture::new();

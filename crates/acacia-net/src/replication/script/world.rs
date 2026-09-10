@@ -55,6 +55,7 @@ struct WorldScriptTypes<'a> {
     #[cfg(feature = "native-script-replication")]
     native: Option<&'a NativeScriptReplication>,
     revision: u64,
+    rpc_types: std::collections::HashSet<u64>,
 }
 
 impl ScriptReplicationTypes for WorldScriptTypes<'_> {
@@ -71,6 +72,8 @@ impl ScriptReplicationTypes for WorldScriptTypes<'_> {
         let managed = managed.chain(self.native.into_iter().flat_map(|native| {
             native.registry.iter().map(|entry| ScriptReplicationType {
                 type_id: entry.type_id(),
+                network_type_id: entry.network_type_id(),
+                has_rpc_methods: !entry.rpc_methods().is_empty(),
                 layout_fingerprint: native
                     .field_map
                     .get_by_id(entry.type_id().0)
@@ -80,7 +83,10 @@ impl ScriptReplicationTypes for WorldScriptTypes<'_> {
                 required_components: &[],
             })
         }));
-        managed
+        managed.map(|mut entry| {
+            entry.has_rpc_methods |= self.rpc_types.contains(&entry.type_id.0);
+            entry
+        })
     }
 }
 
@@ -99,6 +105,10 @@ pub fn discover_world_script_replication_catalog(
         #[cfg(feature = "native-script-replication")]
         native: native.as_deref(),
         revision,
+        rpc_types: world
+            .get_resource::<crate::rpc::ScriptRpcInbox>()
+            .map(|inbox| inbox.registered_script_types().collect())
+            .unwrap_or_default(),
     };
     #[cfg(feature = "native-script-replication")]
     if let Some(native) = native.as_deref() {

@@ -65,6 +65,8 @@ pub enum ScriptReplicationError {
         previous: NonZeroU32,
         current: NonZeroU32,
     },
+    #[error("script snapshots are not in canonical order at index {index}")]
+    NonCanonicalSnapshotOrder { index: usize },
     #[error("invalid script snapshot magic")]
     InvalidSnapshotMagic,
     #[error("unsupported script snapshot version {version}; expected v1")]

@@ -104,7 +104,21 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
     let discovered = discover_world_script_replication_catalog(world);
     match discovered {
         Ok(mut catalog) => {
-            catalog.set_rpc_schema_digest(source.rpc_schema_digest);
+            let digest = world
+                .get_resource::<crate::rpc::ScriptRpcInbox>()
+                .map_or(Ok(0), |inbox| inbox.network_schema_digest(&catalog));
+            let digest = match digest {
+                Ok(digest) => digest,
+                Err(error) => {
+                    return reject_local_catalog(
+                        world,
+                        resources,
+                        source,
+                        ScriptReplicationError::InvalidMetadata(error.to_string()),
+                    )
+                }
+            };
+            catalog.set_rpc_schema_digest(digest);
             activate_catalog(world, resources, source, catalog)
         }
         Err(error) => reject_local_catalog(world, resources, source, error),

@@ -44,6 +44,7 @@ fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
             CallbackMask::NONE,
         );
         types.register_field_blob(ScriptTypeId(2), 4, 4, 4);
+        register(app, ScriptRpcDirection::Client);
     }
     pump(&mut server, &mut client);
     let (entity, id) = target(&mut server, 7);
@@ -144,6 +145,35 @@ fn entity_rpc_explicit_target_outside_interest_is_rejected() {
 }
 
 fn register(app: &mut App, direction: ScriptRpcDirection) {
+    use acacia_scripting_core::field_map::{seal_script_layout_fingerprint, FieldBlobEntry};
+    use acacia_scripting_core::{CallbackMask, ScriptTypeId};
+    if app
+        .world
+        .resource::<FieldMapResource>()
+        .get_by_id(2)
+        .is_none()
+    {
+        let entry = seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: 2,
+            layout_fingerprint: 0,
+            network_schema_id: 0,
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: Vec::new(),
+            dynamic_fields: Vec::new(),
+            default_blob: Vec::new(),
+            dynamic_defaults: Vec::new(),
+        })
+        .unwrap();
+        app.world.resource_mut::<ScriptTypeMap>().register(
+            ScriptTypeId(2),
+            "Game.RpcOnly".into(),
+            entry.layout_fingerprint,
+            CallbackMask::NONE,
+        );
+        app.world
+            .insert_resource(FieldMapResource::from_entries(vec![entry]));
+    }
     app.world
         .resource_mut::<ScriptRpcInbox>()
         .register(ScriptRpcMethod {
@@ -178,10 +208,14 @@ fn pump(server: &mut App, client: &mut App) {
         ecs_ir_emit(&mut client.world);
         transfer(client, server);
     }
-    assert!(server
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(ConnectionId(7)));
+    assert!(
+        server
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(ConnectionId(7)),
+        "{:?}",
+        server.world.resource::<EcsIrReplicationStatus>()
+    );
     assert!(client
         .world
         .resource::<EcsIrReplicationStatus>()
@@ -293,6 +327,8 @@ fn entity_rpc_contract_mismatch_prevents_peer_readiness() {
         let mut server = empty_metadata_app(ReplicationBridgeRole::Server);
         let mut client = empty_metadata_app(ReplicationBridgeRole::Client);
         register(&mut server, ScriptRpcDirection::Server);
+        register(&mut client, ScriptRpcDirection::Server);
+        client.world.insert_resource(ScriptRpcInbox::default());
         let mut method = ScriptRpcMethod {
             id: 1,
             script_type: 2,

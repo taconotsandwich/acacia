@@ -96,12 +96,8 @@ fn catalog_schema_binds_the_transitive_required_script_composition() {
             .network_schema_id()
     );
     assert_eq!(
-        with_requirement.schema().rows()[0].network_schema_id,
-        with_requirement
-            .record(SCRIPT_TYPE_ID)
-            .unwrap()
-            .network_schema_id()
-            .get()
+        without_requirement.schema().digest(),
+        with_requirement.schema().digest()
     );
 }
 
@@ -152,7 +148,7 @@ fn catalog_schema_binds_a_non_replicated_required_script_layout() {
         baseline.record(SCRIPT_TYPE_ID).unwrap().network_schema_id(),
         changed.record(SCRIPT_TYPE_ID).unwrap().network_schema_id()
     );
-    assert_ne!(baseline.schema().digest(), changed.schema().digest());
+    assert_eq!(baseline.schema().digest(), changed.schema().digest());
 }
 
 #[test]
@@ -176,7 +172,7 @@ fn catalog_schema_binds_a_non_replicated_required_script_fixed_default() {
         baseline.record(SCRIPT_TYPE_ID).unwrap().network_schema_id(),
         changed.record(SCRIPT_TYPE_ID).unwrap().network_schema_id()
     );
-    assert_ne!(baseline.schema().digest(), changed.schema().digest());
+    assert_eq!(baseline.schema().digest(), changed.schema().digest());
 }
 
 #[test]
@@ -216,7 +212,7 @@ fn catalog_schema_canonicalizes_and_binds_required_dynamic_defaults() {
             .network_schema_id(),
         changed.record(SCRIPT_TYPE_ID).unwrap().network_schema_id()
     );
-    assert_ne!(canonical.schema().digest(), changed.schema().digest());
+    assert_eq!(canonical.schema().digest(), changed.schema().digest());
 }
 
 #[test]

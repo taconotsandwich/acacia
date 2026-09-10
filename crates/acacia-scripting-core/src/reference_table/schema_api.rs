@@ -135,55 +135,6 @@ impl ReferenceSchema {
         self.reference_layouts.is_empty() && self.bindings.is_empty()
     }
 
-    pub fn canonical_network_digest(&self) -> Result<ReferenceSchemaDigest, ReferenceTableError> {
-        self.ensure_valid()?;
-
-        let contract_signatures = self
-            .contracts
-            .iter()
-            .map(reference_contract_signature)
-            .collect::<Result<Vec<_>, _>>()?;
-        let mut canonical_contracts = contract_signatures.iter().collect::<Vec<_>>();
-        canonical_contracts.sort_unstable();
-
-        let mut bytes = Vec::new();
-        push_network_string(&mut bytes, "acacia-reference-schema-v1")?;
-
-        push_network_len(&mut bytes, self.reference_layouts.len())?;
-        for layout in self.reference_layouts.values() {
-            bytes.extend_from_slice(&layout.canonical_type_id.to_le_bytes());
-            bytes.extend_from_slice(&layout.layout_id.get().to_le_bytes());
-            push_network_bytes(&mut bytes, &layout.canonical_signature)?;
-            push_network_string(&mut bytes, &layout.full_name)?;
-            bytes.push(u8::from(layout.factory_eligible));
-        }
-
-        push_network_len(&mut bytes, canonical_contracts.len())?;
-        for contract in canonical_contracts {
-            push_network_bytes(&mut bytes, contract)?;
-        }
-
-        let mut bindings = self.bindings.iter().collect::<Vec<_>>();
-        bindings.sort_unstable_by(|(left, _), (right, _)| {
-            reference_binding_sort_key(left).cmp(&reference_binding_sort_key(right))
-        });
-        push_network_len(&mut bytes, bindings.len())?;
-        for (key, contract_id) in bindings {
-            push_reference_binding_key(&mut bytes, key)?;
-            let contract = contract_signatures.get(*contract_id).ok_or_else(|| {
-                ReferenceTableError::InvalidSchema(format!(
-                    "reference binding for {:?} type {:#018x} field {:?} names absent contract {contract_id}",
-                    key.owner_kind, key.owner_type_id, key.field_name
-                ))
-            })?;
-            push_network_bytes(&mut bytes, contract)?;
-        }
-
-        let mut hasher = xxhash_rust::xxh3::Xxh3::new();
-        hasher.update(&bytes);
-        Ok(ReferenceSchemaDigest(hasher.digest128()))
-    }
-
     pub fn reference_layout_id(&self, concrete_type_id: u64) -> Option<ReferenceLayoutId> {
         self.reference_layout(concrete_type_id)
             .map(|layout| layout.layout_id)

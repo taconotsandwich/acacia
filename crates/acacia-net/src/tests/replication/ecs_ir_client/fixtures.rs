@@ -112,7 +112,7 @@ impl Fixture {
             None,
         )
         .unwrap();
-        EcsIrSnapshotBatch::new(
+        let batch = EcsIrSnapshotBatch::new(
             NonZeroU64::new(sequence).unwrap(),
             if spawn {
                 vec![self.network_id]
@@ -123,7 +123,8 @@ impl Fixture {
             Vec::new(),
             vec![encode_script_snapshot(&snapshot).unwrap()],
         )
-        .unwrap()
+        .unwrap();
+        self.catalog.encode_network_batch(&batch).unwrap()
     }
 }
 
@@ -274,14 +275,15 @@ impl RequiredFixture {
             None,
         )
         .unwrap();
-        EcsIrSnapshotBatch::new(
+        let batch = EcsIrSnapshotBatch::new(
             NonZeroU64::new(sequence).unwrap(),
             vec![self.network_id],
             Vec::new(),
             Vec::new(),
             vec![encode_script_snapshot(&snapshot).unwrap()],
         )
-        .unwrap()
+        .unwrap();
+        self.catalog.encode_network_batch(&batch).unwrap()
     }
 
     pub(super) fn install_local_required_entity(&mut self) -> Entity {

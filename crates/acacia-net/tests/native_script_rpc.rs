@@ -73,6 +73,20 @@ impl Player {
     }
 }
 
+#[script(network_contract = "Game.RpcOnly")]
+#[derive(Clone, Default)]
+struct RpcOnly {
+    received: u32,
+}
+
+#[network_methods]
+impl RpcOnly {
+    #[server_rpc]
+    fn ping(&mut self, _ctx: &mut ScriptCtx<'_>, value: u32) {
+        self.received = value;
+    }
+}
+
 struct Fixture {
     app: App,
     registry: Arc<NativeScriptRegistry>,
@@ -292,4 +306,51 @@ fn malformed_arguments_are_rejected_before_the_native_handler_runs() {
         pump(&mut server, &mut client);
         assert_eq!(server.read(entity).calls, 0);
     }
+}
+
+#[test]
+fn rpc_only_script_spawns_and_dispatches_without_dummy_replicated_fields() {
+    let mut server = Fixture::new(ReplicationBridgeRole::Server);
+    let mut client = Fixture::new(ReplicationBridgeRole::Client);
+    let entity = server.app.world.spawn();
+    let name = concat!(env!("CARGO_CRATE_NAME"), "::RpcOnly");
+    let mut pending = PendingScriptFields::default();
+    pending.scripts.insert(
+        name.into(),
+        acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+    );
+    server.app.world.add_component(entity, pending);
+    server.app.world.add_component(entity, NetworkOwner(PEER));
+    let attached = attach_pending_native_scripts(&mut server.app.world, &server.registry);
+    assert_eq!(attached.attached, 1);
+    pump(&mut server, &mut client);
+    assert!(client
+        .app
+        .world
+        .resource::<EcsIrReplicationStatus>()
+        .peer_ready(PEER));
+    let replica = client
+        .app
+        .world
+        .resource::<NetworkEntityMappings>()
+        .pairs(PEER)[0]
+        .1;
+    client.send(replica, true, |ctx| RpcOnly::send_ping(ctx, 55, 0).unwrap());
+    pump(&mut server, &mut client);
+    let component = server
+        .registry
+        .get(ScriptTypeId::from_name(name))
+        .unwrap()
+        .component_type_id()
+        .unwrap();
+    assert_eq!(
+        read_component::<RpcOnly>(
+            WorldAccess::from_shared(&server.app.world),
+            entity,
+            component
+        )
+        .unwrap()
+        .received,
+        55
+    );
 }

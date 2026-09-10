@@ -28,9 +28,10 @@ pub(super) fn push_change(
     pending: &mut PendingChunk,
     bridge: &ReplicationBridgeSession,
     report: &mut PeerEmission,
+    catalog: &super::super::script::ScriptReplicationCatalog,
 ) -> Result<(), EcsIrServerError> {
     if !pending.can_push(&change) {
-        flush_chunk(peer, baseline, pending, bridge, report)?;
+        flush_chunk(peer, baseline, pending, bridge, report, catalog)?;
     }
     if !pending.can_push(&change) {
         return Err(EcsIrServerError::ChangeExceedsChunkLimit);
@@ -45,6 +46,7 @@ pub(super) fn flush_chunk(
     pending: &mut PendingChunk,
     bridge: &ReplicationBridgeSession,
     report: &mut PeerEmission,
+    catalog: &super::super::script::ScriptReplicationCatalog,
 ) -> Result<(), EcsIrServerError> {
     if pending.is_empty() {
         return Ok(());
@@ -83,17 +85,14 @@ pub(super) fn flush_chunk(
         .with_owners(owners)?
         .with_nodes(nodes)?;
     baseline.preflight_retained(&batch, &script_keys)?;
-    let message = EcsIrMessage::Snapshot(batch);
+    let message = EcsIrMessage::Snapshot(catalog.encode_network_batch(&batch)?);
     let payload = encode_ecs_ir_message(&message)?;
     let payload_len = payload.len();
     bridge
         .enqueue_outbound(peer, payload)
         .map_err(|source| EcsIrServerError::PeerBridge { peer, source })?;
-    let EcsIrMessage::Snapshot(batch) = &message else {
-        unreachable!("server emission constructed a snapshot message")
-    };
     baseline.apply_retained(
-        batch,
+        &batch,
         &script_fingerprints,
         scan_cursor_after,
         next_sequence,

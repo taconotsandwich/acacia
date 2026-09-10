@@ -53,16 +53,14 @@ fn automatic_prerequisite_cannot_be_removed_as_a_direct_network_script() {
     )
     .unwrap();
     assert!(matches!(
-        fixture.client.apply_snapshot(
-            &mut fixture.world,
-            fixture.peer,
-            &fixture.catalog,
-            &removal,
-        ),
-        Err(EcsIrClientApplyError::UnownedScriptRemoval {
-            entity,
-            script_type_id: REQUIRED_SCRIPT_TYPE_ID,
-        }) if entity == fixture.network_id
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &removal,),
+        Err(EcsIrClientApplyError::Script(
+            crate::replication::script::ScriptReplicationError::UnknownScriptSchema {
+                script_type_id: REQUIRED_SCRIPT_TYPE_ID,
+            }
+        ))
     ));
     assert!(fixture
         .world

@@ -8,7 +8,7 @@ use acacia_scripting_core::script_packet::{
     DeterministicFieldIds, FieldStorage as PacketFieldStorage,
 };
 
-use super::super::schema::{ScriptReplicationSchema, ScriptSchemaRow};
+use super::super::schema::ScriptReplicationSchema;
 use super::super::wire::ReplicatedTypeId;
 use super::error::{nonzero_u64, ScriptReplicationError};
 use super::registration::ScriptReplicationTypes;
@@ -148,6 +148,7 @@ impl ScriptRecordSchema {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ScriptReplicationCatalog {
+    pub(super) wire: super::wire_contract::WireContracts,
     pub(super) registration_revision: u64,
     pub(super) schema: ScriptReplicationSchema,
     pub(super) records: BTreeMap<u64, ScriptRecordSchema>,
@@ -235,7 +236,7 @@ pub fn discover_script_replication_catalog(
             });
         }
         validated_metadata.insert(entry.type_id, (canonical_layout, canonical_network_schema));
-        if canonical_network_schema != 0 {
+        if canonical_network_schema != 0 || runtime.has_rpc_methods {
             replicated_roots.push(entry.type_id);
         }
     }
@@ -282,13 +283,12 @@ pub fn discover_script_replication_catalog(
         )
     })?;
 
-    let mut rows = Vec::new();
     let mut records = BTreeMap::new();
     for entry in field_map.script_types() {
         let &(canonical_layout, canonical_network_schema) = validated_metadata
             .get(&entry.type_id)
             .expect("validated metadata contains every field-map script type");
-        if canonical_network_schema == 0 {
+        if canonical_network_schema == 0 && !runtime_types[&entry.type_id].has_rpc_methods {
             continue;
         }
 
@@ -301,17 +301,6 @@ pub fn discover_script_replication_catalog(
             .script_packet_field_ids(entry.type_id)
             .map_err(ScriptReplicationError::InvalidMetadata)?;
         let fields = discover_fields(entry, deterministic_ids)?;
-        if fields.is_empty() {
-            return Err(ScriptReplicationError::InvalidMetadata(format!(
-                "script type {:#018x} has a nonzero network schema ID but no replicated fields",
-                entry.type_id
-            )));
-        }
-        rows.push(ScriptSchemaRow::new(
-            entry.type_id,
-            canonical_layout,
-            effective_network_schema,
-        ));
         records.insert(
             entry.type_id,
             ScriptRecordSchema {
@@ -338,13 +327,29 @@ pub fn discover_script_replication_catalog(
         );
     }
 
-    rows.sort_unstable_by_key(|row| row.script_type_id);
+    let wire = super::wire_contract::WireContracts::compile(
+        field_map,
+        &runtime_types,
+        &records,
+        &replicated_requirements,
+    )?;
+    let rows = wire.rows();
     let reference_schema_digest = field_map
         .reference_schema()
-        .canonical_network_digest()
+        .replicated_network_digest(|type_id, field_name| {
+            let record = records.get(&type_id)?;
+            record
+                .fields
+                .iter()
+                .any(|field| {
+                    field.canonical_name == field_name && field.contains_reference_ordinals
+                })
+                .then_some(runtime_types[&type_id].network_type_id)
+        })
         .map_err(|error| ScriptReplicationError::InvalidMetadata(error.to_string()))?;
     let schema = ScriptReplicationSchema::try_new(rows, reference_schema_digest)?;
     Ok(ScriptReplicationCatalog {
+        wire,
         registration_revision: script_types.registration_revision(),
         schema,
         records,

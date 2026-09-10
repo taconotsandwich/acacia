@@ -14,6 +14,8 @@ impl ScriptReplicationTypes for ScriptTypeMap {
                 .expect("registered script type has committed metadata");
             ScriptReplicationType {
                 type_id: *type_id,
+                network_type_id: info.network_type_id,
+                has_rpc_methods: !info.rpc_methods.is_empty(),
                 layout_fingerprint: info.layout_fingerprint,
                 execution_order: info.execution_order,
                 required_components: &info.required_components,

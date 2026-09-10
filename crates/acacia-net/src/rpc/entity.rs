@@ -148,6 +148,31 @@ impl ScriptRpcInbox {
         self.schema_digest
     }
 
+    pub(crate) fn network_schema_digest(
+        &self,
+        catalog: &crate::replication::script::ScriptReplicationCatalog,
+    ) -> Result<u128, ScriptRpcError> {
+        if self.methods.is_empty() {
+            return Ok(0);
+        }
+        let mut digest = xxhash_rust::xxh3::Xxh3::new();
+        digest.update(b"acacia.script-rpc-schema\0");
+        for method in self.methods.values() {
+            let network_type = catalog
+                .network_type_id(method.script_type)
+                .ok_or(ScriptRpcError::InvalidMethod)?;
+            digest.update(&method.id.to_le_bytes());
+            digest.update(&network_type.to_le_bytes());
+            digest.update(&method.signature.to_le_bytes());
+            digest.update(&[method.direction as u8, u8::from(method.require_owner)]);
+        }
+        Ok(digest.digest128())
+    }
+
+    pub(crate) fn registered_script_types(&self) -> impl Iterator<Item = u64> + '_ {
+        self.methods.values().map(|method| method.script_type)
+    }
+
     pub fn method(&self, id: u64) -> Option<ScriptRpcMethod> {
         self.methods.get(&id).copied()
     }

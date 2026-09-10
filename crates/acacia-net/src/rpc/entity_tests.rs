@@ -175,3 +175,60 @@ fn disconnect_and_session_restart_discard_queued_calls_and_sequence_state() {
         )
         .unwrap();
 }
+
+#[test]
+fn rpc_admission_uses_the_shared_contract_instead_of_local_script_identity() {
+    use crate::replication::script::discover_script_replication_catalog;
+    use acacia_scripting_core::field_map::{
+        seal_script_layout_fingerprint, FieldBlobEntry, FieldMapResource,
+    };
+    use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
+    let build = |local_id| {
+        let entry = seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: local_id,
+            layout_fingerprint: 0,
+            network_schema_id: 0,
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: Vec::new(),
+            dynamic_fields: Vec::new(),
+            default_blob: Vec::new(),
+            dynamic_defaults: Vec::new(),
+        })
+        .unwrap();
+        let method = ScriptRpcMethod {
+            id: 7,
+            script_type: local_id,
+            signature: 8,
+            direction: ScriptRpcDirection::Server,
+            require_owner: true,
+        };
+        let mut types = ScriptTypeMap::new();
+        types.register(
+            ScriptTypeId(local_id),
+            format!("Local.Actor{local_id}"),
+            entry.layout_fingerprint,
+            CallbackMask::NONE,
+        );
+        types
+            .register_network_contract(ScriptTypeId(local_id), u64::MAX)
+            .unwrap();
+        types.register_rpc(method).unwrap();
+        let catalog = discover_script_replication_catalog(
+            &FieldMapResource::from_entries(vec![entry]),
+            &types,
+        )
+        .unwrap();
+        let mut inbox = ScriptRpcInbox::default();
+        inbox.register(method).unwrap();
+        (catalog, inbox)
+    };
+    let (rust, rust_rpc) = build(1);
+    let (managed, managed_rpc) = build(2);
+    assert_ne!(rust_rpc.schema_digest(), managed_rpc.schema_digest());
+    assert_eq!(rust.schema(), managed.schema());
+    assert_eq!(
+        rust_rpc.network_schema_digest(&rust).unwrap(),
+        managed_rpc.network_schema_digest(&managed).unwrap()
+    );
+}

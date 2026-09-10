@@ -5,6 +5,7 @@ fn reference_catalog() -> ScriptReplicationCatalog {
     let network_schema_id = NonZeroU64::new(33).unwrap();
     let field_id = NonZeroU32::new(1).unwrap();
     ScriptReplicationCatalog {
+        wire: Default::default(),
         registration_revision: 8,
         schema: ScriptReplicationSchema::try_new(
             vec![ScriptSchemaRow::new(

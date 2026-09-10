@@ -152,7 +152,7 @@ impl ReferenceFixture {
             .unwrap();
             snapshots.push(encode_script_snapshot(&snapshot).unwrap());
         }
-        EcsIrSnapshotBatch::new(
+        let batch = EcsIrSnapshotBatch::new(
             NonZeroU64::new(sequence).unwrap(),
             if spawn {
                 vec![self.network_id]
@@ -163,7 +163,8 @@ impl ReferenceFixture {
             Vec::new(),
             snapshots,
         )
-        .unwrap()
+        .unwrap();
+        self.catalog.encode_network_batch(&batch).unwrap()
     }
 
     pub(super) fn local_rid(&self, entity: Entity, script_type_id: u64) -> ReferenceId {

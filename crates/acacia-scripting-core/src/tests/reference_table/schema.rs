@@ -9,7 +9,10 @@ fn layout_fingerprint_tracks_shape_and_declared_contract() {
     let mut reordered = original.clone();
     reordered.reference_contracts[0].implementers.reverse();
     let reordered_schema = FieldMapResource::from_metadata(reordered).reference_schema();
-    assert_eq!(reordered_schema.reference_layout_id(TYPE_A), Some(original_id));
+    assert_eq!(
+        reordered_schema.reference_layout_id(TYPE_A),
+        Some(original_id)
+    );
     assert!(reordered_schema.reference_type_name(0xdead).is_none());
 
     let mut contract_changed = original.clone();
@@ -26,8 +29,7 @@ fn layout_fingerprint_tracks_shape_and_declared_contract() {
         .reference_bindings
         .iter_mut()
         .find(|binding| {
-            binding.owner_kind == SerializedTypeOwnerKind::Reference
-                && binding.field_name == "Next"
+            binding.owner_kind == SerializedTypeOwnerKind::Reference && binding.field_name == "Next"
         })
         .unwrap();
     binding.field_name = "OtherNext".to_owned();
@@ -169,7 +171,6 @@ fn invalid_reference_graphs_cannot_produce_a_network_digest() {
         Err(ReferenceTableError::InvalidSchema(message))
             if message.contains("script metadata repeats canonical type ID")
     ));
-
 }
 
 #[test]
@@ -250,18 +251,14 @@ fn owner_payload_role_surface_rejects_rid_dictionary_keys() {
 fn layout_signature_registry_rejects_zero_and_distinct_collisions() {
     let mut signatures = HashMap::new();
     assert!(
-        record_layout_signature(&mut signatures, ReferenceLayoutId(0), vec![1], "Zero")
-            .is_err()
+        record_layout_signature(&mut signatures, ReferenceLayoutId(0), vec![1], "Zero").is_err()
     );
     record_layout_signature(&mut signatures, ReferenceLayoutId(7), vec![1], "First").unwrap();
     record_layout_signature(&mut signatures, ReferenceLayoutId(7), vec![1], "Same").unwrap();
-    assert!(record_layout_signature(
-        &mut signatures,
-        ReferenceLayoutId(7),
-        vec![2],
-        "Collision"
-    )
-    .is_err());
+    assert!(
+        record_layout_signature(&mut signatures, ReferenceLayoutId(7), vec![2], "Collision")
+            .is_err()
+    );
 }
 
 #[test]
@@ -287,4 +284,81 @@ fn registration_uses_clone_glue_and_is_idempotent() {
     let first = ScriptReferenceTable::register(&mut world);
     let second = ScriptReferenceTable::register(&mut world);
     assert_eq!(first, second);
+}
+
+#[test]
+fn replicated_digest_maps_script_owners_and_excludes_unreachable_private_types() {
+    let original = fixture_metadata();
+    let baseline = FieldMapResource::from_metadata(original.clone())
+        .reference_schema()
+        .replicated_network_digest(|owner, field| {
+            (owner == SCRIPT && field == "Root").then_some(u64::MAX)
+        })
+        .unwrap();
+
+    let mut client = original.clone();
+    client.script_types[0].type_id = SCRIPT + 1;
+    for binding in &mut client.reference_bindings {
+        if binding.owner_kind == SerializedTypeOwnerKind::Script {
+            binding.owner_type_id = SCRIPT + 1;
+        }
+    }
+    let mut cache = client.reference_types[1].clone();
+    cache.full_name = "Client.Cache".into();
+    cache.field_blob.type_id = u64::MAX;
+    client.reference_types.push(cache);
+    let contract_id = ReferenceContractId(client.reference_contracts.len() as u16);
+    client.reference_contracts.push(ReferenceContract {
+        declared_type: "Client.Cache".into(),
+        implementers: vec![ReferenceImplementer {
+            full_name: "Client.Cache".into(),
+            type_id: u64::MAX,
+        }],
+    });
+    client.script_types[0].fields.push(FieldEntry {
+        name: "Cache".into(),
+        type_tag: FIELD_TAG_REFERENCE_RID,
+        ecs_offset: 8,
+        replication: Default::default(),
+    });
+    client.script_types[0].blob_size = 16;
+    client.script_types[0].default_blob.resize(16, 0);
+    client.reference_bindings.push(ReferenceBinding {
+        owner_kind: SerializedTypeOwnerKind::Script,
+        owner_type_id: SCRIPT + 1,
+        field_name: "Cache".into(),
+        role: ReferenceFieldRole::Fixed,
+        contract_id,
+    });
+    let client = crate::field_map::seal_field_map_metadata_layout_fingerprints(client).unwrap();
+    let client = FieldMapResource::from_metadata(client).reference_schema();
+    assert_eq!(
+        baseline,
+        client
+            .replicated_network_digest(
+                |owner, field| (owner == SCRIPT + 1 && field == "Root").then_some(u64::MAX)
+            )
+            .unwrap()
+    );
+
+    let mut changed = original.clone();
+    changed.reference_types[1].field_blob.fields[0].name = "DifferentValue".into();
+    let changed = crate::field_map::seal_field_map_metadata_layout_fingerprints(changed).unwrap();
+    assert_ne!(
+        baseline,
+        FieldMapResource::from_metadata(changed)
+            .reference_schema()
+            .replicated_network_digest(
+                |owner, field| (owner == SCRIPT && field == "Root").then_some(u64::MAX)
+            )
+            .unwrap()
+    );
+
+    assert_eq!(
+        FieldMapResource::from_metadata(original)
+            .reference_schema()
+            .replicated_network_digest(|_, _| None)
+            .unwrap(),
+        ReferenceSchema::empty().canonical_network_digest().unwrap()
+    );
 }

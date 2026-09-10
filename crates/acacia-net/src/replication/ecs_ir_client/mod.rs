@@ -88,6 +88,15 @@ impl EcsIrClientReplication {
     ) -> Result<EcsIrAck, EcsIrClientApplyError> {
         reject_managed_dispatch_reentry(world)?;
         self.validate_sequence(peer, batch.sequence())?;
+        let local_batch = catalog
+            .decode_network_batch(batch)
+            .map_err(|error| match error {
+                super::script::ScriptReplicationError::NonCanonicalSnapshotOrder { index } => {
+                    EcsIrClientApplyError::NonCanonicalScriptOrder { index }
+                }
+                error => error.into(),
+            })?;
+        let batch = &local_batch;
         self.validate_reference_accounting()?;
         self.validate_ownership_accounting()?;
         if !self.known_peers.contains(&peer) && self.known_peers.len() >= MAX_NETWORK_ENTITY_PEERS {

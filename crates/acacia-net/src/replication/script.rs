@@ -8,6 +8,7 @@ mod registration;
 mod requirements;
 mod snapshot;
 mod world;
+mod wire_contract;
 
 pub use apply::{
     extract_script_snapshot, prepare_script_snapshot, DetachedScriptReferences,

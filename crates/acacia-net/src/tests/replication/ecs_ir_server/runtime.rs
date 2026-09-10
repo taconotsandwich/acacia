@@ -513,6 +513,7 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
         bridge.enqueue_outbound(peer, vec![1]).unwrap();
     }
     let count = MAX_SCRIPT_SNAPSHOTS_PER_BATCH + 1;
+    let catalog = super::dependencies::chunk_catalog(1);
     let (mut baseline, keys) = removal_baseline(count);
     let mut pending = PendingChunk::new();
     let mut report = PeerEmission {
@@ -527,6 +528,7 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
             &mut pending,
             &bridge,
             &mut report,
+            &catalog,
         )
         .unwrap();
     }
@@ -534,7 +536,14 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
     assert_eq!(baseline.last_retained_sequence, NonZeroU64::new(1));
     assert_eq!(baseline.script_fingerprints.len(), 1);
     assert_eq!(
-        flush_chunk(peer, &mut baseline, &mut pending, &bridge, &mut report),
+        flush_chunk(
+            peer,
+            &mut baseline,
+            &mut pending,
+            &bridge,
+            &mut report,
+            &catalog
+        ),
         Err(EcsIrServerError::PeerBridge {
             peer,
             source: ReplicationBridgeError::PeerQueueCapacity,
@@ -553,6 +562,7 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
         &mut pending,
         &continuation,
         &mut report,
+        &catalog,
     )
     .unwrap();
     flush_chunk(
@@ -561,6 +571,7 @@ fn chunking_preserves_reliable_sequence_and_partial_backpressure_baseline() {
         &mut pending,
         &continuation,
         &mut report,
+        &catalog,
     )
     .unwrap();
     assert_eq!(baseline.last_retained_sequence, NonZeroU64::new(2));

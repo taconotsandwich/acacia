@@ -127,6 +127,7 @@ pub(super) fn emit_peer(
             &mut pending,
             bridge,
             report,
+            catalog,
         )?;
     }
     for key in removals {
@@ -137,6 +138,7 @@ pub(super) fn emit_peer(
             &mut pending,
             bridge,
             report,
+            catalog,
         )?;
     }
     for entity in spawns {
@@ -150,6 +152,7 @@ pub(super) fn emit_peer(
             &mut pending,
             bridge,
             report,
+            catalog,
         )?;
     }
 
@@ -170,6 +173,7 @@ pub(super) fn emit_peer(
             &mut pending,
             bridge,
             report,
+            catalog,
         )?;
     }
 
@@ -188,7 +192,7 @@ pub(super) fn emit_peer(
         bridge,
         report,
     )?;
-    flush_chunk(peer, baseline, &mut pending, bridge, report)?;
+    flush_chunk(peer, baseline, &mut pending, bridge, report, catalog)?;
     baseline.initialized = true;
     baseline.fully_emitted_membership_revision = Some(membership_revision);
     baseline.fully_emitted_interest_source = Some(interest_source);
@@ -232,6 +236,7 @@ fn emit_script_range(
             pending,
             bridge,
             report,
+            catalog,
         )?;
         pending.scan_cursor_after = Some(key);
     }
