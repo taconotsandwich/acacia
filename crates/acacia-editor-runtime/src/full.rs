@@ -78,6 +78,8 @@ pub struct RuntimePlayBackend {
     cleanup_pending: Option<CleanupPendingSession>,
     controlled_clock: Option<ControlledClock>,
     #[cfg(feature = "project-tests")]
+    test_session: Option<testing::TestSession>,
+    #[cfg(feature = "project-tests")]
     test_offscreen: bool,
     #[cfg(feature = "project-tests")]
     test_host: Option<acacia_test::TestHost>,
@@ -105,6 +107,8 @@ impl Default for RuntimePlayBackend {
             user_paths: None,
             cleanup_pending: None,
             controlled_clock: None,
+            #[cfg(feature = "project-tests")]
+            test_session: None,
             #[cfg(feature = "project-tests")]
             test_offscreen: false,
             #[cfg(feature = "project-tests")]
@@ -346,3 +350,14 @@ impl RuntimePlayBackend {
 #[cfg(test)]
 #[path = "tests/full/mod.rs"]
 mod tests;
+
+#[cfg(feature = "project-tests")]
+impl Drop for RuntimePlayBackend {
+    fn drop(&mut self) {
+        if self.test_session.is_some() {
+            if let Err(error) = acacia_test::ProjectTestWorker::shutdown_test_worker(self) {
+                tracing::error!(%error, "project test cleanup failed while dropping the worker");
+            }
+        }
+    }
+}

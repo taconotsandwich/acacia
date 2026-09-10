@@ -1,6 +1,266 @@
-use super::RuntimePlayBackend;
+use std::path::{Path, PathBuf};
+
+use acacia_editor_play::{PlayError, PlayModeBackend};
+use acacia_paths::AcaciaPaths;
+use acacia_test::{
+    native, FailureKind, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation,
+    TestSessionRequest, TestSessionResponse,
+};
+
+use super::{ControlledClock, RuntimePlayBackend};
 
 mod adapter;
+mod fixture;
+mod managed;
 mod rendering;
+mod worker;
 
+use acacia_test_host::evidence::Evidence;
 pub(super) use acacia_test_host::evidence::{capture_logs, prepare_frame};
+
+pub(super) struct TestSession {
+    case: acacia_test_host::TestSession,
+}
+
+impl RuntimePlayBackend {
+    pub(super) fn dispatch_test(
+        &mut self,
+        request: TestSessionRequest,
+    ) -> Result<TestSessionResponse, PlayError> {
+        match request {
+            TestSessionRequest::Discover { project_root } => {
+                if self.is_active() || self.test_session.is_some() {
+                    return Err(PlayError::AlreadyActive);
+                }
+                let mut tests =
+                    native::discover().map_err(|error| PlayError::backend(error.to_string()))?;
+                if managed::has_scripts(&project_root) {
+                    let operation = (|| {
+                        self.enter(&fixture::empty(), &project_root)?;
+                        tests.extend(managed::discover(self)?);
+                        Ok(())
+                    })();
+                    let cleanup = self.exit();
+                    operation.and(cleanup)?;
+                }
+                tests.sort_by(|left, right| left.id.cmp(&right.id));
+                for pair in tests.windows(2) {
+                    if pair[0].id == pair[1].id {
+                        return Err(PlayError::backend(format!(
+                            "duplicate project test identity {}",
+                            pair[0].id
+                        )));
+                    }
+                }
+                Ok(TestSessionResponse::Discovered { tests })
+            }
+            TestSessionRequest::Start {
+                project_root,
+                id,
+                options,
+                artifact_root,
+                user_root,
+                update_baselines,
+            } => {
+                if self.is_active() || self.test_session.is_some() {
+                    return Err(PlayError::AlreadyActive);
+                }
+                if let Err(failure) = preflight(&project_root, &options) {
+                    return Ok(TestSessionResponse::Rejected { failure });
+                }
+                match self.start_test(
+                    &project_root,
+                    &id,
+                    options,
+                    artifact_root,
+                    user_root,
+                    update_baselines,
+                ) {
+                    Ok(response) => Ok(response),
+                    Err(failure) => {
+                        let failure =
+                            match acacia_test::ProjectTestWorker::shutdown_test_worker(self) {
+                                Ok(()) => failure,
+                                Err(mut cleanup) => {
+                                    cleanup.message = format!(
+                                        "{}; test startup cleanup failed: {}",
+                                        failure.message, cleanup.message
+                                    );
+                                    cleanup.actual = Some(serde_json::json!({
+                                        "startup": failure,
+                                        "cleanup": cleanup.actual.take(),
+                                    }));
+                                    cleanup
+                                }
+                            };
+                        Ok(TestSessionResponse::Rejected { failure })
+                    }
+                }
+            }
+            TestSessionRequest::Advance => self.advance_test(),
+            TestSessionRequest::Finish { cancel } => self.finish_test(cancel),
+        }
+    }
+
+    fn start_test(
+        &mut self,
+        root: &Path,
+        id: &str,
+        options: TestOptions,
+        artifact_root: PathBuf,
+        user_root: PathBuf,
+        update_baselines: bool,
+    ) -> Result<TestSessionResponse, TestFailure> {
+        let mut world = fixture::load(root, &options.fixture).map_err(setup)?;
+        let aliases = fixture::aliases(&world);
+        let native_descriptor = native::discover()?.into_iter().find(|test| test.id == id);
+        if native_descriptor.is_some() {
+            native::begin(id, aliases.clone(), options.clone())?;
+            fixture::append_driver(&mut world).map_err(setup)?;
+        }
+        self.user_paths = Some(AcaciaPaths::from_root(&user_root));
+        self.set_controlled_clock(ControlledClock {
+            frame_delta_secs: options.frame_delta_secs,
+            fixed_delta_secs: options.fixed_delta_secs,
+        })
+        .map_err(setup)?;
+        let mut evidence =
+            Evidence::new(artifact_root, root, id, update_baselines).map_err(setup)?;
+        let offscreen = options.presentation == TestPresentation::Offscreen;
+        self.test_offscreen = offscreen;
+        self.test_host = Some(options.host);
+        let (width, height) = self.viewport_size();
+        self.enter_with(&world, root, |app| {
+            evidence.install(app);
+            if offscreen {
+                rendering::install(app, root, width, height)?;
+            }
+            native::install_gameplay_fault_observer(&mut app.world)
+                .map_err(|error| PlayError::backend(error.to_string()))?;
+            Ok(())
+        })
+        .map_err(setup)?;
+        let play = self
+            .session
+            .as_mut()
+            .expect("enter installed the play session");
+        capture_logs(&mut play.app.world);
+        if options
+            .requires
+            .iter()
+            .any(|requirement| requirement == "csharp")
+            && !acacia_runtime::managed_test_host_loaded(&play.app.world)
+        {
+            return Err(TestFailure::new(
+                FailureKind::Capability,
+                "required test capability is unavailable: csharp",
+            ));
+        }
+        evidence.collect();
+        let mut descriptor = match native_descriptor {
+            Some(descriptor) => descriptor,
+            None => managed::discover(self)
+                .map_err(setup)?
+                .into_iter()
+                .find(|test| test.id == id)
+                .ok_or_else(|| setup(format!("unknown project test: {id}")))?,
+        };
+        descriptor.options = options;
+        let managed = descriptor.language == TestLanguage::Csharp;
+        let mut session = TestSession {
+            case: acacia_test_host::TestSession::new(descriptor, evidence, aliases),
+        };
+        let start = if managed {
+            pollster::block_on(session.case.start_managed(self, None))
+        } else {
+            Ok(())
+        };
+        // A rejected initial command can leave managed hooks awaiting a frame.
+        // Keep the case alive for the shared cleanup path.
+        self.test_session = Some(session);
+        start?;
+        let state = self.test_session.as_mut().unwrap().case.progress();
+        Ok(TestSessionResponse::Progress { state })
+    }
+
+    fn advance_test(&mut self) -> Result<TestSessionResponse, PlayError> {
+        let mut session = self.test_session.take().ok_or(PlayError::NotActive)?;
+        let state = pollster::block_on(session.case.advance(self));
+        self.test_session = Some(session);
+        Ok(TestSessionResponse::Progress { state })
+    }
+
+    fn finish_test(&mut self, cancel: bool) -> Result<TestSessionResponse, PlayError> {
+        let session = self.test_session.take().ok_or(PlayError::NotActive)?;
+        let result = pollster::block_on(session.case.finish(self, cancel));
+        self.test_offscreen = false;
+        self.test_host = None;
+        Ok(TestSessionResponse::Finished { result })
+    }
+}
+
+fn setup(error: impl std::fmt::Display) -> TestFailure {
+    TestFailure::new(FailureKind::Setup, error.to_string())
+}
+
+fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
+    let setup = |message: String| TestFailure::new(FailureKind::Setup, message);
+    options.validate().map_err(setup)?;
+    if options.host != TestHost::App || options.presentation == TestPresentation::Windowed {
+        return Err(TestFailure::new(
+            FailureKind::Capability,
+            "this worker supports App Headless or Offscreen presentation",
+        ));
+    }
+    let manifest = acacia_project::manifest::ProjectManifest::load(root)
+        .map_err(|error| setup(error.to_string()))?;
+    let packages = manifest
+        .resolve_engine_packages()
+        .map_err(|error| setup(error.to_string()))?;
+    let rendering =
+        cfg!(feature = "editor-package-acacia-rendering") && packages.contains("acacia-rendering");
+    if options.presentation == TestPresentation::Offscreen && !rendering {
+        return Err(TestFailure::new(
+            FailureKind::Capability,
+            "offscreen presentation requires the rendering package in the project and worker",
+        ));
+    }
+    for requirement in &options.requires {
+        let supported = match requirement.as_str() {
+            "app" | "clock.frame" | "clock.fixed" | "logs" | "snapshots" => true,
+            "rust" => RuntimePlayBackend::project_has_native_scripts(root),
+            "csharp" => true,
+            "headless" => options.presentation == TestPresentation::Headless,
+            "offscreen" | "render.capture" | "snapshots.image" => {
+                rendering && options.presentation == TestPresentation::Offscreen
+            }
+            "editor" | "editor.authoring" => options.host == TestHost::Editor,
+            "input" => {
+                options.host != TestHost::Editor
+                    && cfg!(feature = "editor-package-acacia-input")
+                    && packages.contains("acacia-input")
+            }
+            "ui" => {
+                options.host != TestHost::Editor
+                    && cfg!(feature = "editor-package-acacia-ui")
+                    && packages.contains("acacia-ui")
+            }
+            "physics2d" => {
+                cfg!(feature = "editor-package-acacia-physics2d")
+                    && packages.contains("acacia-physics2d")
+            }
+            "physics3d" => {
+                cfg!(feature = "editor-package-acacia-physics3d")
+                    && packages.contains("acacia-physics3d")
+            }
+            _ => false,
+        };
+        if !supported {
+            return Err(TestFailure::new(
+                FailureKind::Capability,
+                format!("required test capability is unavailable: {requirement}"),
+            ));
+        }
+    }
+    Ok(())
+}
