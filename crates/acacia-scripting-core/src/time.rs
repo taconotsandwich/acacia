@@ -44,6 +44,8 @@ pub(crate) use snapshot::script_time_snapshot;
 #[cfg(feature = "managed")]
 pub use snapshot::with_script_time_snapshot;
 
+pub const SCRIPT_TIME_SET: &str = "acacia_script_time";
+
 pub const SCRIPT_FIXED_TIME_SET: &str = "acacia_script_fixed_time";
 
 #[cfg(feature = "host-time")]
@@ -51,7 +53,7 @@ mod driver {
     use acacia_app::app::App;
     use acacia_ecs::{FixedTimestep, Phase, ScheduleNodeKey, World};
 
-    use super::{TimeResource, SCRIPT_FIXED_TIME_SET};
+    use super::{TimeResource, SCRIPT_FIXED_TIME_SET, SCRIPT_TIME_SET};
     use crate::schedule_sets::{
         NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
     };
@@ -89,7 +91,7 @@ mod driver {
         app.schedule.upsert_exclusive_system(
             Phase::EarlyUpdate,
             script_time_key(),
-            "",
+            SCRIPT_TIME_SET,
             mirror_engine_time,
         );
         app.schedule.upsert_exclusive_system(

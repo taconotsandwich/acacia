@@ -47,6 +47,13 @@ impl Plugin for EcsIrReplicationPlugin {
             return;
         }
         app.add_resource(EcsIrRuntimeInstalled);
+        for consumer in ["net_drain", "script_network_pump", ECS_IR_APPLY_SET] {
+            app.schedule.configure_set_order(
+                Phase::EarlyUpdate,
+                acacia_scripting_core::time::SCRIPT_TIME_SET,
+                consumer,
+            );
+        }
         app.add_exclusive_system_to_set(Phase::EarlyUpdate, ECS_IR_APPLY_SET, ecs_ir_apply);
         app.add_exclusive_system_to_set(Phase::LateUpdate, ECS_IR_EMIT_SET, ecs_ir_emit);
         app.schedule
