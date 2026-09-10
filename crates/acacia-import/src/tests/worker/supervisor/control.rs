@@ -34,25 +34,30 @@ fn build_control_interrupts_a_worker_that_never_sends_hello() {
         let canceled = Arc::new(AtomicBool::new(false));
         let signal = Arc::clone(&canceled);
         let started = marker.clone();
+        let deadline = Instant::now() + Duration::from_secs(5);
         let trigger = std::thread::spawn(move || {
             if cancel {
                 wait_for_file(&started);
+                let requested = Instant::now();
                 signal.store(true, Ordering::Release);
+                requested
+            } else {
+                deadline
             }
         });
         let control = ImportPreparationControl {
-            deadline: Some(Instant::now() + Duration::from_millis(if cancel { 5000 } else { 500 })),
+            deadline: Some(deadline),
             canceled,
         };
-        let started = Instant::now();
         let result = WorkerSupervisor::start(
             &executable,
             &initialization(),
             pool_config(1, Duration::from_secs(10), Duration::from_secs(10)),
             control,
         );
-        let elapsed = started.elapsed();
-        trigger.join().unwrap();
+        let completed = Instant::now();
+        let interrupted = trigger.join().unwrap();
+        let cleanup_elapsed = completed.saturating_duration_since(interrupted);
         let error = match result {
             Err(WorkerStartupError::Process(error)) => error,
             _ => panic!("startup lost its build cancellation/deadline"),
@@ -66,7 +71,10 @@ fn build_control_interrupts_a_worker_that_never_sends_hello() {
             }
         );
         assert!(error.cleanup_complete, "{error}");
-        assert!(elapsed < Duration::from_secs(2), "startup took {elapsed:?}");
+        assert!(
+            cleanup_elapsed < Duration::from_secs(2),
+            "cleanup took {cleanup_elapsed:?}"
+        );
         wait_for_process_exit(wait_for_pid(&marker));
         wait_for_process_exit(wait_for_pid(&descendant));
     }
