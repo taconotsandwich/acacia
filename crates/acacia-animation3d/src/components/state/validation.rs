@@ -187,6 +187,11 @@ pub(super) fn validate_runtime(
             "invalid state-machine transition pose",
         )?;
     }
+    for (offset, request) in &runtime.pending_motion_queries {
+        require(request.is_valid() && graph.nodes.iter().any(|node| matches!(node,
+            GraphNode::MotionMatch { state_offset, db_id, .. } if state_offset == offset && *db_id == request.database_id)),
+            "invalid pending motion-matching query")?;
+    }
     for (offset, delta) in &runtime.state_machine_transition_deltas {
         require(
             graph.nodes.iter().any(|node| {

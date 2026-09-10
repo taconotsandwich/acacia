@@ -73,24 +73,35 @@ impl Evaluation<'_, '_, '_, '_> {
                 if query_enabled && (frames_until_query == 0 || selected_out_of_range) {
                     let previous_clip_index = selected_clip_index;
                     let previous_cursor = cursor;
-                    let result = if config.async_queries {
-                        if let Some(async_queries) = ctx.motion_match_async_queries {
+                    let asynchronous = config.async_queries
+                        && ctx.motion_match_async_queries.is_some()
+                        && runtime.is_some();
+                    let result = if asynchronous {
+                        if let (Some(async_queries), Some(runtime)) =
+                            (ctx.motion_match_async_queries, runtime.as_deref_mut())
+                        {
                             let key = MotionMatchQueryKey {
                                 entity: ctx.entity,
                                 database_id: *db_id,
                                 state_offset: *state_offset,
                             };
-                            let completed = async_queries.poll_completed(key);
-                            if completed.is_none() {
-                                async_queries.request(
-                                    key,
-                                    database.clone(),
-                                    pose_query.clone(),
-                                    trajectory_query.clone(),
-                                    0,
-                                    config.clone(),
-                                );
-                            }
+                            let completed = runtime
+                                .pending_motion_queries
+                                .remove(state_offset)
+                                .and_then(|request| {
+                                    async_queries.complete(key, &database, &request)
+                                });
+                            let request = crate::motion_matching::async_query::MotionMatchRequest {
+                                database_id: *db_id,
+                                pose: pose_query.clone(),
+                                trajectory: trajectory_query.clone(),
+                                tag_mask: 0,
+                                config: config.clone(),
+                            };
+                            async_queries.request(key, database.clone(), &request);
+                            runtime
+                                .pending_motion_queries
+                                .insert(*state_offset, request);
                             completed
                         } else {
                             query_database(&database, &pose_query, &trajectory_query, 0, config)
@@ -128,6 +139,8 @@ impl Evaluation<'_, '_, '_, '_> {
                                     && (previous_clip_index != selected_clip_index
                                         || (previous_cursor - cursor).abs() > 1e-3));
                         }
+                        frames_until_query = query_rate.max(1).saturating_sub(1) as u16;
+                    } else if asynchronous {
                         frames_until_query = query_rate.max(1).saturating_sub(1) as u16;
                     } else {
                         frames_until_query = 0;

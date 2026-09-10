@@ -1,5 +1,6 @@
 use super::*;
 
+mod motion_replay;
 mod rollback;
 
 #[cfg(feature = "runtime-render")]

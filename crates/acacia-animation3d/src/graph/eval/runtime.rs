@@ -70,6 +70,9 @@ pub struct GraphRuntimeState {
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub motion_match_inertializers: HashMap<u32, InertializeRuntimeState>,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    pub pending_motion_queries:
+        HashMap<u32, crate::motion_matching::async_query::MotionMatchRequest>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub state_machine_transition_poses: HashMap<u32, PoseBuffer>,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub state_machine_transition_deltas: HashMap<u32, RootMotionDelta>,
@@ -83,6 +86,7 @@ impl GraphRuntimeState {
         self.pose_bones = None;
         self.inertializers.clear();
         self.motion_match_inertializers.clear();
+        self.pending_motion_queries.clear();
         self.state_machine_transition_poses.clear();
         self.state_machine_transition_deltas.clear();
         self.previous_previous_output_pose = None;
