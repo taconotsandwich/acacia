@@ -1758,6 +1758,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-paths",
+ "acacia-process-supervisor",
  "criterion",
  "glob",
  "insta",

@@ -3,6 +3,9 @@ use std::path::PathBuf;
 #[derive(Debug, thiserror::Error)]
 pub enum PkgError {
     #[error(transparent)]
+    Process(#[from] acacia_process_supervisor::ProcessRunError),
+
+    #[error(transparent)]
     Paths(#[from] acacia_paths::AcaciaPathError),
 
     #[error("failed to parse package manifest at {path}: {reason}")]
