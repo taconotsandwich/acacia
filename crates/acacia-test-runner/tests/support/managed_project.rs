@@ -177,7 +177,7 @@ pub fn create_project(project: &Path) {
     }
     let marker_directory = serde_json::to_string(&project.to_string_lossy()).unwrap();
     std::fs::write(project.join("assets/scripts/QualificationMarkers.cs"), format!(
-        "internal static class QualificationMarkers {{ public static void Write(string name, string value) {{ if (!System.OperatingSystem.IsBrowser()) System.IO.File.WriteAllText(System.IO.Path.Combine({marker_directory}, name), value); }} }}"
+        "internal static class QualificationMarkers {{ public static void Write(string name, string value) {{ if (!System.OperatingSystem.IsBrowser() && !System.OperatingSystem.IsAndroid() && !System.OperatingSystem.IsIOS()) System.IO.File.WriteAllText(System.IO.Path.Combine({marker_directory}, name), value); }} }}"
     )).unwrap();
     for name in ["fixture-ran.txt", "gameplay-ran.txt"] {
         let marker = project.join(name);
