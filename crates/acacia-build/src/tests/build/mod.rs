@@ -307,6 +307,8 @@ include!("managed_runtime_tests.rs");
 include!("link_bundle_tests.rs");
 include!("content_group_tests.rs");
 include!("content_compression_tests.rs");
+#[cfg(unix)]
+include!("web_compression_tests.rs");
 include!("content_group_stored_tests.rs");
 include!("content_group_node_tests.rs");
 include!("native_plugin_tests.rs");
