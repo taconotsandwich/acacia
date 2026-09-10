@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use acacia_core::AssetId;
 use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
-use acacia_loader::BinaryCatalog;
+use acacia_loader::{BinaryCatalog, Catalog};
 use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 
 use super::authoring_registry::{authoring_components, AuthoringComponents};
@@ -365,6 +365,46 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> 
         staging.groups.len(),
     );
     Ok(())
+}
+
+pub(super) fn content_compression_cargo_features(
+    ctx: &BuildContext,
+) -> Result<Vec<String>, CliError> {
+    let path = ctx.build_dir.join("data/catalog.bin");
+    let bytes = std::fs::read(&path).map_err(|error| {
+        CliError::Other(format!(
+            "read packed content catalog {}: {error}",
+            path.display()
+        ))
+    })?;
+    let catalog = BinaryCatalog::from_bytes(&bytes).map_err(|error| {
+        CliError::Other(format!(
+            "decode packed content catalog {}: {error}",
+            path.display()
+        ))
+    })?;
+    let mut lz4 = false;
+    let mut zstd = false;
+    for entry in catalog.all_entries() {
+        let group = catalog
+            .group_descriptor(entry.content_group)
+            .ok_or_else(|| {
+                CliError::Other(format!(
+                    "packed asset {} references missing content group {}",
+                    entry.asset_id, entry.content_group.0,
+                ))
+            })?;
+        match group.compression {
+            Compression::None => {}
+            Compression::Lz4 => lz4 = true,
+            Compression::Zstd => zstd = true,
+        }
+    }
+    Ok([("content-lz4", lz4), ("content-zstd", zstd)]
+        .into_iter()
+        .filter(|(_, required)| *required)
+        .map(|(feature, _)| feature.to_owned())
+        .collect())
 }
 
 #[cfg(test)]

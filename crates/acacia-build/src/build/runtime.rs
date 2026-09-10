@@ -8,14 +8,13 @@ use acacia_engine_packages::{
     runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
     ResolvedEnginePackages,
 };
-use acacia_project::manifest::{
-    BuildFeaturesSection, BuildReleaseSection, PackCompression, TracingLevel,
-};
+use acacia_project::manifest::{BuildFeaturesSection, TracingLevel};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
     cargo_jobs::append_explicit_jobs,
+    content_groups::content_compression_cargo_features,
     node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities},
     release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
     runtime_toolchain::configure_runtime_build_env,
@@ -156,11 +155,7 @@ pub(super) fn step_compile_runtime(
     )? {
         features.push(feature);
     }
-    if let Some(feature) =
-        content_compression_cargo_feature(&ctx.manifest.build.release, ctx.profile)
-    {
-        features.push(feature.to_string());
-    }
+    features.extend(content_compression_cargo_features(ctx)?);
     let cargo_features = runtime_cargo_feature_arg(ctx.target, &features)?;
     if let Some(features) = cargo_features.as_deref() {
         command.arg("--features").arg(features);
@@ -514,24 +509,6 @@ pub(super) fn dynamic_plugin_cargo_features(
         features.push("hot-reload".to_string());
     }
     features
-}
-
-/// Select the one decoder matching the content groups emitted for this build.
-/// `none` intentionally has no Cargo feature and therefore no codec dependency.
-pub(super) fn content_compression_cargo_feature(
-    release: &BuildReleaseSection,
-    profile: BuildProfile,
-) -> Option<&'static str> {
-    let compression = if profile == BuildProfile::Dev {
-        PackCompression::Lz4
-    } else {
-        release.pack_compression
-    };
-    match compression {
-        PackCompression::None => None,
-        PackCompression::Lz4 => Some("content-lz4"),
-        PackCompression::Zstd => Some("content-zstd"),
-    }
 }
 
 pub(super) fn runtime_cargo_package(target: TargetPlatform) -> Result<&'static str, CliError> {

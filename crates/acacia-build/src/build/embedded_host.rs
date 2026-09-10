@@ -19,15 +19,16 @@ use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
     cargo_jobs::append_explicit_jobs,
+    content_groups::content_compression_cargo_features,
     node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities},
     release_profile::{
         apply_runtime_build_config, cargo_uses_host_default_layout, host_profile_tables_toml,
         release_profile_tables_toml,
     },
     runtime::{
-        build_features_cargo_features, content_compression_cargo_feature,
-        remove_runtime_build_receipt, runtime_cargo_features_for_build,
-        snapshot_host_runtime_artifact, write_runtime_build_receipt,
+        build_features_cargo_features, remove_runtime_build_receipt,
+        runtime_cargo_features_for_build, snapshot_host_runtime_artifact,
+        write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
     workspace_root, BuildContext, CliError,
@@ -117,11 +118,7 @@ pub(super) fn compile_embedded_host_runtime(
     )? {
         features.push(feature);
     }
-    if let Some(feature) =
-        content_compression_cargo_feature(&ctx.manifest.build.release, ctx.profile)
-    {
-        features.push(feature.to_string());
-    }
+    features.extend(content_compression_cargo_features(ctx)?);
     generate_embedded_host_crate(
         plugins,
         &host_dir,

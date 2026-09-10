@@ -1,14 +1,14 @@
 use super::content_group_assets::ImportOutputIndex;
-use super::content_groups::parse_compression;
+use super::content_groups::{content_compression_cargo_features, parse_compression};
 use super::native_plugins::{
     acquire_native_plugin_build_lock, dylib_filename_for_target, native_plugin_dylib_output_path,
     snapshot_native_plugin_artifact, validate_rust_script_product,
 };
 use super::node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities};
 use super::runtime::{
-    build_features_cargo_features, content_compression_cargo_feature, remove_runtime_build_receipt,
-    runtime_target_abi_matches_host, write_runtime_build_receipt, RuntimeBuildReceipt,
-    RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_VERSION,
+    build_features_cargo_features, remove_runtime_build_receipt, runtime_target_abi_matches_host,
+    write_runtime_build_receipt, RuntimeBuildReceipt, RUNTIME_BUILD_RECEIPT,
+    RUNTIME_BUILD_RECEIPT_VERSION,
 };
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;
@@ -306,6 +306,9 @@ include!("renderer_pipeline_tests.rs");
 include!("managed_runtime_tests.rs");
 include!("link_bundle_tests.rs");
 include!("content_group_tests.rs");
+include!("content_compression_tests.rs");
+#[cfg(unix)]
+include!("web_compression_tests.rs");
 include!("content_group_stored_tests.rs");
 include!("content_group_node_tests.rs");
 include!("native_plugin_tests.rs");
