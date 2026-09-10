@@ -10,12 +10,16 @@ mod import_worker;
 #[allow(dead_code)]
 #[path = "support/managed_project.rs"]
 mod managed_project;
+#[path = "support/project.rs"]
+mod project_support;
 
 #[test]
 #[ignore = "builds a managed project and exercises typed Editor routes over its loaded assembly"]
 fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() {
-    let temporary =
-        managed_project::QualificationDirectory::new("ACACIA_MANAGED_EDITOR_TEST_PROJECT");
+    let temporary = project_support::QualificationDirectory::new(
+        "ACACIA_MANAGED_EDITOR_TEST_PROJECT",
+        "ManagedTestProject",
+    );
     let project = &temporary.project;
     managed_project::create_project(project);
     for name in [
@@ -51,7 +55,7 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
     fs::write(&world, original).unwrap();
 
     eprintln!("Managed Editor qualification: {}", project.display());
-    let runner = managed_project::runner();
+    let runner = project_support::runner();
     let descriptors = runner
         .discover(project, Default::default())
         .expect("discover managed Editor case");

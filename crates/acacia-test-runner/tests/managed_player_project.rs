@@ -7,6 +7,8 @@ use acacia_test_runner::{TestRuntime, TestTarget};
 mod import_worker;
 #[path = "support/managed_project.rs"]
 mod managed_project;
+#[path = "support/project.rs"]
+mod project_support;
 
 #[test]
 #[ignore = "builds a real managed desktop Player and executes its packed startup world"]
@@ -29,11 +31,11 @@ fn managed_cases_execute_in_the_nativeaot_player_with_packed_assets() {
 }
 
 fn qualify_player(runtime: TestRuntime, environment: &str, profile: &str) {
-    let temporary = managed_project::QualificationDirectory::new(environment);
+    let temporary = project_support::QualificationDirectory::new(environment, "ManagedTestProject");
     let project = &temporary.project;
     managed_project::create_project(project);
     eprintln!("Managed Player qualification: {}", project.display());
-    let runner = managed_project::runner();
+    let runner = project_support::runner();
     managed_project::discover(&runner, project);
     import_worker::stage_fresh_import_worker(project);
     managed_project::run_cases(

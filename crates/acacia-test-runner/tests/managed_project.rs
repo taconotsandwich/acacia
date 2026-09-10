@@ -8,15 +8,20 @@ use acacia_test_runner::{TestRuntime, TestTarget};
 
 #[path = "support/managed_project.rs"]
 mod managed_project;
+#[path = "support/project.rs"]
+mod project_support;
 
 #[test]
 #[ignore = "builds a managed project and isolated native play worker; run explicitly for qualification"]
 fn authored_managed_tests_use_the_live_project_and_stay_out_of_shipping_builds() {
-    let temporary = managed_project::QualificationDirectory::new("ACACIA_MANAGED_TEST_PROJECT");
+    let temporary = project_support::QualificationDirectory::new(
+        "ACACIA_MANAGED_TEST_PROJECT",
+        "ManagedTestProject",
+    );
     let project = &temporary.project;
     managed_project::create_project(project);
     eprintln!("Managed project qualification: {}", project.display());
-    let runner = managed_project::runner();
+    let runner = project_support::runner();
     managed_project::discover(&runner, project);
     managed_project::run_cases(
         &runner,
@@ -32,7 +37,7 @@ fn qualify_shipping_exclusion(project: &Path) {
     let control = DotnetSdkControl {
         deadline: Some(
             Instant::now()
-                .checked_add(managed_project::build_timeout())
+                .checked_add(project_support::build_timeout())
                 .unwrap(),
         ),
         cancellation: None,
