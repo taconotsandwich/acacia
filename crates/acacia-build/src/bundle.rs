@@ -23,11 +23,11 @@ fn executable_parent_payload(executable: &Path) -> PathBuf {
         .unwrap_or_default()
 }
 
-fn replace_bundle_dir(
+fn replace_bundle_dir<E: From<std::io::Error>>(
     output_dir: &Path,
     bundle_name: &str,
-    populate: impl FnOnce(&Path) -> Result<(), std::io::Error>,
-) -> Result<(), std::io::Error> {
+    populate: impl FnOnce(&Path) -> Result<(), E>,
+) -> Result<(), E> {
     static NEXT_STAGING_ID: AtomicU64 = AtomicU64::new(0);
 
     std::fs::create_dir_all(output_dir)?;
@@ -47,7 +47,7 @@ fn replace_bundle_dir(
     if had_previous {
         if let Err(error) = std::fs::rename(&destination, &backup) {
             let _ = std::fs::remove_dir_all(&staging);
-            return Err(error);
+            return Err(error.into());
         }
     }
     if let Err(error) = std::fs::rename(&staging, &destination) {
@@ -58,11 +58,11 @@ fn replace_bundle_dir(
                     format!(
                         "failed to install bundle ({error}) and restore the previous bundle: {restore_error}"
                     ),
-                ));
+                ).into());
             }
         }
         let _ = std::fs::remove_dir_all(&staging);
-        return Err(error);
+        return Err(error.into());
     }
     if had_previous {
         std::fs::remove_dir_all(backup)?;

@@ -103,14 +103,22 @@ pub(super) fn sign_macos_bundle(
     app_dir: &Path,
     executable: &Path,
     entitlements: Option<&Path>,
-) -> Result<(), std::io::Error> {
+    deadline: Option<std::time::Instant>,
+    canceled: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(), crate::BuildError> {
+    acacia_process_supervisor::check_cancellation("sign macOS application", deadline, canceled)?;
     if !is_macho(executable)? {
         return Ok(());
     }
 
-    let identity = macos_signing_identity();
+    let identity = macos_signing_identity(deadline, canceled)?;
     let mut nested_machos = Vec::new();
     for path in walk_files(app_dir, WalkOptions::default().missing_dir_empty())? {
+        acacia_process_supervisor::check_cancellation(
+            "inspect macOS signing inputs",
+            deadline,
+            canceled,
+        )?;
         if path != executable && is_macho(&path)? {
             nested_machos.push(path);
         }
@@ -123,9 +131,9 @@ pub(super) fn sign_macos_bundle(
             .then_with(|| left.cmp(right))
     });
     for path in nested_machos {
-        codesign(&path, &identity, None)?;
+        codesign(&path, &identity, None, deadline, canceled)?;
     }
-    codesign(app_dir, &identity, entitlements)
+    codesign(app_dir, &identity, entitlements, deadline, canceled)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -133,34 +141,41 @@ pub(super) fn sign_macos_bundle(
     _app_dir: &Path,
     _executable: &Path,
     _entitlements: Option<&Path>,
-) -> Result<(), std::io::Error> {
+    _deadline: Option<std::time::Instant>,
+    _canceled: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(), crate::BuildError> {
     Ok(())
 }
 
 #[cfg(target_os = "macos")]
-fn macos_signing_identity() -> String {
+fn macos_signing_identity(
+    deadline: Option<std::time::Instant>,
+    canceled: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<String, crate::BuildError> {
     if let Ok(configured) = std::env::var(CODESIGN_IDENTITY_ENV) {
         let configured = configured.trim();
         if !configured.is_empty() {
-            return configured.to_string();
+            return Ok(configured.to_string());
         }
     }
 
-    let output = match std::process::Command::new("security")
-        .args(["find-identity", "-v", "-p", "codesigning"])
-        .output()
-    {
-        Ok(output) if output.status.success() => output,
-        _ => return "-".to_string(),
-    };
-    String::from_utf8_lossy(&output.stdout)
+    let output = acacia_process_supervisor::run_captured(
+        std::process::Command::new("security").args(["find-identity", "-v", "-p", "codesigning"]),
+        "resolve macOS signing identity",
+        deadline,
+        canceled,
+    )?;
+    if !output.status.success() {
+        return Ok("-".to_string());
+    }
+    Ok(String::from_utf8_lossy(&output.stdout)
         .lines()
         .find_map(|line| {
             let (_, quoted) = line.split_once('"')?;
             let (identity, _) = quoted.split_once('"')?;
             (!identity.is_empty()).then(|| identity.to_string())
         })
-        .unwrap_or_else(|| "-".to_string())
+        .unwrap_or_else(|| "-".to_string()))
 }
 
 #[cfg(target_os = "macos")]
@@ -168,7 +183,9 @@ fn codesign(
     target: &Path,
     identity: &str,
     entitlements: Option<&Path>,
-) -> Result<(), std::io::Error> {
+    deadline: Option<std::time::Instant>,
+    canceled: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(), crate::BuildError> {
     let mut command = std::process::Command::new("codesign");
     command.args(["--force", "--sign", identity]);
     if identity == "-" {
@@ -179,7 +196,12 @@ fn codesign(
     if let Some(entitlements) = entitlements {
         command.arg("--entitlements").arg(entitlements);
     }
-    let output = command.arg(target).output()?;
+    let output = acacia_process_supervisor::run_captured(
+        command.arg(target),
+        &format!("sign {}", target.display()),
+        deadline,
+        canceled,
+    )?;
     if output.status.success() {
         return Ok(());
     }
@@ -188,7 +210,8 @@ fn codesign(
         "codesign failed for {}: {}",
         target.display(),
         String::from_utf8_lossy(&output.stderr).trim()
-    )))
+    ))
+    .into())
 }
 
 #[cfg(target_os = "macos")]

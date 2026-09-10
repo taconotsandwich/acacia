@@ -28,6 +28,12 @@ pub(super) fn step_bundle(
                 &product_name,
                 &executable,
                 managed_host_mode,
+                ctx.process_deadline,
+                &|| {
+                    ctx.process_cancellation
+                        .as_ref()
+                        .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
+                },
             )?;
             eprintln!("  bundled macOS .app to {}", output_dir.display());
         }
