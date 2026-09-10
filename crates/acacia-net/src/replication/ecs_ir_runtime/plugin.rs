@@ -40,6 +40,11 @@ impl Plugin for EcsIrReplicationPlugin {
         ensure_resource(app, crate::replication::NetworkClock::default);
         ensure_resource(app, crate::replication::ScriptInputProgress::default);
         ensure_resource(app, crate::rpc::prediction::ScriptPrediction::default);
+        ensure_resource(
+            app,
+            super::super::script_interpolation::ScriptInterpolation::default,
+        );
+        ensure_resource(app, crate::interpolation::InterpolationConfig::default);
 
         PendingScriptFields::register(&mut app.world);
         ScriptReferenceTable::register(&mut app.world);
@@ -112,6 +117,7 @@ pub(super) fn ecs_ir_apply(world: &mut World) {
     resources.restore(world);
     crate::rpc::dispatch::dispatch_script_rpcs(world);
     crate::rpc::prediction::run(world);
+    super::super::script_interpolation::run(world);
 }
 
 pub(super) fn ecs_ir_emit(world: &mut World) {

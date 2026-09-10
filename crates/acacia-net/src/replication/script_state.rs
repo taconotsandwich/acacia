@@ -6,17 +6,29 @@ use acacia_scripting_core::{
 };
 
 #[derive(Clone)]
-pub(super) struct Storage {
+pub(crate) struct ScriptState {
     entity: Entity,
     metadata: FieldBlobEntry,
     owner: OwnerKey,
     fields: ScriptFieldSnapshot,
+    storage_identity: u64,
 }
 
-impl Storage {
-    pub(super) fn capture(world: &World, entity: Entity, script: u64) -> Result<Self, String> {
-        let attachment = super::super::dispatch::attachment_identity(world, entity, script)
-            .ok_or("prediction script is detached")?;
+mod interpolation;
+
+impl ScriptState {
+    pub(crate) fn storage_identity(&self) -> u64 {
+        self.storage_identity
+    }
+
+    pub(crate) fn schema_identity(&self) -> (u64, u64) {
+        (
+            self.metadata.layout_fingerprint,
+            self.metadata.network_schema_id,
+        )
+    }
+
+    pub(crate) fn capture(world: &World, entity: Entity, script: u64) -> Result<Self, String> {
         #[cfg(feature = "native-script-replication")]
         if let Some(native) =
             world.get_resource::<crate::replication::script::NativeScriptReplication>()
@@ -26,16 +38,24 @@ impl Storage {
                     .field_map
                     .get_by_id(script)
                     .ok_or("missing native field metadata")?;
+                let component = entry
+                    .component_type_id()
+                    .ok_or("missing native script column")?;
+                let attachment = world
+                    .component_added_at(entity, component)
+                    .ok_or("script is detached")?
+                    .get();
                 let owner = OwnerKey::script(
                     ((entity.generation() as u64) << 32) | u64::from(entity.index()),
                     script,
                     native.field_map.script_packet_layout_id(script)?,
                     attachment,
                 )
-                .map_err(|_| "invalid prediction storage owner")?;
+                .map_err(|_| "invalid script storage owner")?;
                 return Ok(Self {
                     entity,
                     owner,
+                    storage_identity: attachment,
                     metadata: metadata.clone(),
                     fields: acacia_script_rs::replication::capture_script_fields(
                         world, entity, entry, metadata,
@@ -49,19 +69,23 @@ impl Storage {
         let metadata = map
             .get_by_id(script)
             .ok_or("missing managed script metadata")?;
-        let owner = OwnerKey::script(
-            ((entity.generation() as u64) << 32) | u64::from(entity.index()),
-            script,
-            map.script_packet_layout_id(script)?,
-            attachment,
-        )
-        .map_err(|_| "invalid prediction storage owner")?;
         let store = world
             .get_resource::<ManagedScriptStore>()
             .ok_or("missing managed script storage")?;
         let entry = store
             .get(entity, ScriptTypeId(script))
-            .ok_or("prediction script is detached")?;
+            .ok_or("script is detached")?;
+        let owner = OwnerKey::script(
+            ((entity.generation() as u64) << 32) | u64::from(entity.index()),
+            script,
+            map.script_packet_layout_id(script)?,
+            if entry.attachment_identity() == 0 {
+                entry.insertion_sequence()
+            } else {
+                entry.attachment_identity()
+            },
+        )
+        .map_err(|_| "invalid script storage owner")?;
         let mut dynamic = acacia_scripting_core::DynamicScriptFields::default();
         if let Some(source) = store.dynamic_fields(entity) {
             for (name, value) in source.iter_script(script) {
@@ -71,6 +95,7 @@ impl Storage {
         Ok(Self {
             entity,
             owner,
+            storage_identity: entry.insertion_sequence(),
             metadata: metadata.clone(),
             fields: ScriptFieldSnapshot {
                 fixed: entry.fixed_fields().to_vec(),
@@ -79,7 +104,7 @@ impl Storage {
         })
     }
 
-    pub(super) fn bounded(&self) -> bool {
+    pub(crate) fn bounded(&self) -> bool {
         self.fields.fixed.len()
             + self
                 .fields
@@ -87,10 +112,10 @@ impl Storage {
                 .iter_script(self.metadata.type_id)
                 .map(|(_, field)| field.bytes.len())
                 .sum::<usize>()
-            <= super::super::MAX_SCRIPT_RPC_PAYLOAD_BYTES
+            <= crate::rpc::MAX_SCRIPT_RPC_PAYLOAD_BYTES
     }
 
-    pub(super) fn has_predicted_fields(&self) -> bool {
+    pub(crate) fn has_predicted_fields(&self) -> bool {
         self.metadata
             .fields
             .iter()
@@ -102,9 +127,12 @@ impl Storage {
                 .any(|field| field.replication.predict)
     }
 
-    pub(super) fn keep_predicted(&mut self, after: &Self) -> Result<(), String> {
-        if self.metadata != after.metadata || self.owner != after.owner {
-            return Err("prediction storage changed during callback".into());
+    pub(crate) fn keep_predicted(&mut self, after: &Self) -> Result<(), String> {
+        if self.metadata != after.metadata
+            || self.owner != after.owner
+            || self.storage_identity != after.storage_identity
+        {
+            return Err("script storage changed during callback".into());
         }
         for field in &self.metadata.fields {
             if !field.replication.predict {
@@ -131,7 +159,7 @@ impl Storage {
         Ok(())
     }
 
-    pub(super) fn apply(self, world: &mut World) -> Result<(), String> {
+    pub(crate) fn apply(self, world: &mut World) -> Result<(), String> {
         #[cfg(feature = "native-script-replication")]
         {
             let prepared = if let Some(native) =
@@ -159,15 +187,15 @@ impl Storage {
             if let Some((component, instance)) = prepared {
                 world
                     .add_boxed_component_by_id(self.entity, component, instance)
-                    .map_err(|_| "could not restore predicted script fields")?;
+                    .map_err(|_| "could not restore script fields")?;
                 return Ok(());
             }
         }
         let mutations = [ScriptStorageMutation::updated(self.owner)];
         let publication =
             acacia_scripting_core::begin_script_storage_mutation_publication(world, true)
-                .map_err(|_| "prediction storage epoch exhausted")?
-                .ok_or("missing prediction storage publication")?;
+                .map_err(|_| "script storage epoch exhausted")?
+                .ok_or("missing script storage publication")?;
         publication.invalidate(world, &mutations);
         {
             let store = world
@@ -175,7 +203,7 @@ impl Storage {
                 .ok_or("missing managed script storage")?;
             store
                 .fixed_fields_mut(self.entity, ScriptTypeId(self.metadata.type_id))
-                .ok_or("prediction script is detached")?
+                .ok_or("script is detached")?
                 .copy_from_slice(&self.fields.fixed);
             let dynamic = store
                 .dynamic_fields_mut(self.entity)

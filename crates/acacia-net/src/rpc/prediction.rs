@@ -17,8 +17,7 @@ use crate::replication::{
     EcsIrSnapshotBatch, NetworkEntityId, ReplicationBridgeRole, ReplicationBridgeSession,
 };
 
-mod storage;
-use storage::Storage;
+use crate::replication::script_state::ScriptState;
 
 struct Input {
     invocation: ScriptRpcInvocation,
@@ -39,7 +38,7 @@ struct Attachment {
     generation: u64,
     acknowledged: Option<InputSeq>,
     inputs: InputBuffer<Input>,
-    authoritative: Storage,
+    authoritative: ScriptState,
 }
 
 impl Attachment {
@@ -63,7 +62,7 @@ impl Attachment {
 
     fn cancel(&self, world: &mut World, restore: bool) {
         if restore {
-            if let Ok(mut current) = Storage::capture(world, self.entity, self.script) {
+            if let Ok(mut current) = ScriptState::capture(world, self.entity, self.script) {
                 if current.keep_predicted(&self.authoritative).is_ok() {
                     if let Err(error) = current.apply(world) {
                         tracing::warn!(%error, "could not restore cancelled prediction");
@@ -117,7 +116,7 @@ pub(crate) fn queue(
     }
     let attachment = super::dispatch::attachment_identity(world, entity, method.script_type)
         .ok_or(ScriptRpcError::UnknownEntity)?;
-    let fields = Storage::capture(world, entity, method.script_type)
+    let fields = ScriptState::capture(world, entity, method.script_type)
         .map_err(|_| ScriptRpcError::UnknownEntity)?;
     if !fields.bounded() {
         return Err(ScriptRpcError::Capacity);
@@ -238,7 +237,7 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
             state.inputs.drop_up_to(ack);
             state.acknowledged = Some(ack);
         }
-        if let Ok(authoritative) = Storage::capture(world, state.entity, state.script) {
+        if let Ok(authoritative) = ScriptState::capture(world, state.entity, state.script) {
             state.authoritative = authoritative;
         } else {
             state.cancel(world, false);
@@ -297,7 +296,8 @@ pub(crate) fn run(world: &mut World) {
 
 fn simulate(world: &mut World, input: &Input) -> Result<(), String> {
     let context = input.invocation.context;
-    let mut before = Storage::capture(world, context.entity, input.invocation.method.script_type)?;
+    let mut before =
+        ScriptState::capture(world, context.entity, input.invocation.method.script_type)?;
     let current_time = world.remove_resource::<TimeResource>();
     world.insert_resource(input.timing);
     let completed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -309,7 +309,8 @@ fn simulate(world: &mut World, input: &Input) -> Result<(), String> {
         world.insert_resource(time);
     }
     if matches!(completed, Ok(true)) {
-        let after = Storage::capture(world, context.entity, input.invocation.method.script_type)?;
+        let after =
+            ScriptState::capture(world, context.entity, input.invocation.method.script_type)?;
         if !after.bounded() {
             before.apply(world)?;
             return Err("predicted script state exceeds the storage limit".into());

@@ -1,4 +1,6 @@
 use super::*;
+#[path = "interpolation.rs"]
+mod interpolation;
 use acacia_app::App;
 use acacia_ecs::WorldAccess;
 use acacia_net::core::transport::loopback::LoopbackFabric;
@@ -66,7 +68,7 @@ fn pump(server: &mut App, client: &mut App, registry: &NativeScriptRegistry) {
 
 pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     let entity = source.spawn();
-    attach(source, entity, probe);
+    let handle = attach(source, entity, probe);
     let (mut client, registry) = rust_client();
     let mut server = App::new();
     server.world = std::mem::take(source);
@@ -164,6 +166,14 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         .unwrap();
         assert_eq!(actor.Health, 55);
     }
+    interpolation::managed_server(
+        &mut server,
+        &mut client,
+        &registry,
+        probe,
+        (entity, replica),
+        handle,
+    );
     for app in [&client, &server] {
         app.world
             .resource::<NetworkSession>()
@@ -194,6 +204,7 @@ fn verify_compiled_client_prediction(
         .world
         .insert_resource(acacia_scripting_core::time::TimeResource {
             fixed_frame_count: 400,
+            fixed_elapsed: 5.0,
             ..Default::default()
         });
     let address = ([127, 0, 0, 1], 7302).into();
@@ -282,6 +293,7 @@ fn verify_compiled_client_prediction(
             assert_eq!((probe.verify_input)(handle, authoritative, 1), 0);
         }
     }
+    interpolation::managed_client(server, client, registry, probe, (entity, replica), handle);
     for app in [&*client, &*server] {
         app.world
             .resource::<NetworkSession>()

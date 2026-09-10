@@ -473,3 +473,6 @@ mod transport;
 
 #[path = "native_script_rpc/prediction.rs"]
 mod prediction;
+
+#[path = "native_script_rpc/interpolation.rs"]
+mod interpolation;

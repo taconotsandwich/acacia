@@ -21,6 +21,8 @@ struct Probe {
     create: extern "C" fn() -> u64,
     send_input: extern "C" fn(u64, i32, u32) -> i32,
     verify_input: extern "C" fn(u64, i32, u32) -> i32,
+    set_position: extern "C" fn(u64, f32) -> i32,
+    verify_position: extern "C" fn(u64, f32, f32) -> i32,
     set: extern "C" fn(u64, i32) -> i32,
     verify: extern "C" fn(u64, i32, i32) -> i32,
     clock: extern "C" fn(u64, f64) -> i32,
@@ -41,6 +43,16 @@ impl Probe {
                 verify_input: std::mem::transmute(
                     runtime
                         .get_function_pointer(assembly, name, "VerifyInput")
+                        .unwrap(),
+                ),
+                set_position: std::mem::transmute(
+                    runtime
+                        .get_function_pointer(assembly, name, "SetPosition")
+                        .unwrap(),
+                ),
+                verify_position: std::mem::transmute(
+                    runtime
+                        .get_function_pointer(assembly, name, "VerifyPosition")
                         .unwrap(),
                 ),
                 register: std::mem::transmute(

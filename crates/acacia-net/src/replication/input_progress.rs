@@ -209,12 +209,15 @@ pub(crate) fn validate_client(
         if catalog
             .record(snapshot.script_type_id())
             .is_some_and(|record| {
-                record.fields().iter().any(|field| field.policy().predict)
+                record
+                    .fields()
+                    .iter()
+                    .any(|field| field.policy().predict || field.policy().interpolate)
                     && record.fields().len() != snapshot.fields().len()
             })
         {
             return Err(super::EcsIrClientApplyError::CommitInvariant(
-                "predicted scripts require complete authoritative state",
+                "predicted or interpolated scripts require complete authoritative state",
             ));
         }
         field_counts.insert(

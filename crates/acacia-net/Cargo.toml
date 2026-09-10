@@ -14,7 +14,7 @@ name = "acacia_net"
 # Game-layer modules.
 default = ["replication", "native-script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic", "websocket"]
 replication = []
-script-replication = ["replication", "prediction", "authority", "rpc", "dep:acacia-node", "acacia-node/managed-scripting", "dep:acacia-loader", "dep:acacia-scripting-core", "acacia-scripting-core/managed"]
+script-replication = ["replication", "prediction", "interpolation", "authority", "rpc", "dep:acacia-node", "acacia-node/managed-scripting", "dep:acacia-loader", "dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 native-script-replication = ["script-replication", "dep:acacia-script-rs"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,

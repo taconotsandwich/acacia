@@ -141,3 +141,9 @@ pub use wire::{
     MAX_COMPONENT_REMOVALS_PER_MESSAGE, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
     MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
 };
+
+#[cfg(feature = "script-replication")]
+pub(crate) mod script_state;
+
+#[cfg(feature = "script-replication")]
+pub(crate) mod script_interpolation;

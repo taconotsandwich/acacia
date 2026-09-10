@@ -24,7 +24,13 @@ public partial class NetworkActor : AcaciaScript, IAwake, IUpdate
 
     internal RpcPhase LastInputPhase;
 
-    public void Update() => UpdateHealth = Health;
+    public float UpdatePosition { get; private set; }
+
+    public void Update()
+    {
+        UpdateHealth = Health;
+        UpdatePosition = Position;
+    }
 
     public void Awake()
     {
@@ -81,6 +87,41 @@ public static class NetworkActorProbe
             var actor = (NetworkActor)MarshalHelper.GetBehaviour(handle)!;
             actor.SendApplyInput(health, tick);
             return 0;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            return -1;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    public static int SetPosition(ulong handle, float position)
+    {
+        try
+        {
+            ScriptThread.MarkCurrent();
+            ((NetworkActor)MarshalHelper.GetBehaviour(handle)!).Position = position;
+            return 0;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            return -1;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    public static int VerifyPosition(ulong handle, float minimum, float maximum)
+    {
+        try
+        {
+            ScriptThread.MarkCurrent();
+            var actor = (NetworkActor)MarshalHelper.GetBehaviour(handle)!;
+            if (actor.Position >= minimum && actor.Position <= maximum
+                && actor.UpdatePosition == actor.Position) return 0;
+            Console.Error.WriteLine($"Position mismatch: field={actor.Position}, update={actor.UpdatePosition}, expected=[{minimum},{maximum}]");
+            return 1;
         }
         catch (Exception error)
         {
