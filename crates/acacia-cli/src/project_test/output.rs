@@ -158,6 +158,8 @@ fn json(
     } else {
         serde_json::to_writer(&mut *output, value)
     }
-    .map_err(io::Error::other)?;
+    .map_err(|error| {
+        io::Error::new(error.io_error_kind().unwrap_or(io::ErrorKind::Other), error)
+    })?;
     writeln!(output)
 }
