@@ -1,5 +1,55 @@
 use super::*;
 
+#[test]
+fn portable_test_hosts_generate_the_platform_library_and_runtime_services() {
+    for (target, kind, file) in [
+        (TargetPlatform::Android, "cdylib", "libacacia_runtime.so"),
+        (
+            TargetPlatform::IosSimulator,
+            "staticlib",
+            "libacacia_runtime.a",
+        ),
+        (TargetPlatform::Web, "cdylib", "acacia_runtime.wasm"),
+    ] {
+        let text = render_host_cargo_toml(
+            Path::new("/engine/crates/acacia-runtime"),
+            &[],
+            &["project-tests".into()],
+            &BuildReleaseSection::default(),
+            BuildHostKind::Std,
+            false,
+            target,
+        );
+        let manifest: toml::Value = toml::from_str(&text).unwrap();
+        assert_eq!(manifest["lib"]["crate-type"][0].as_str(), Some(kind));
+        assert_eq!(manifest["lib"]["path"].as_str(), Some("src/lib.rs"));
+        assert_eq!(manifest["package"]["autobins"].as_bool(), Some(false));
+        assert!(manifest.get("bin").is_none());
+        let deps = &manifest["dependencies"];
+        let host = deps["acacia-test-host"]["features"].as_array().unwrap();
+        assert_eq!(host.contains(&"web".into()), target == TargetPlatform::Web);
+        assert_eq!(
+            deps["acacia-test"]["features"]
+                .as_array()
+                .unwrap()
+                .is_empty(),
+            target == TargetPlatform::Web
+        );
+        assert_eq!(
+            deps.get("acacia-winit").is_some(),
+            target == TargetPlatform::Android
+        );
+        let source = tempfile::tempdir().unwrap();
+        let snapshot = tempfile::tempdir().unwrap();
+        std::fs::write(source.path().join(file), b"compiled platform library").unwrap();
+        snapshot_host_runtime_artifact(target, source.path(), snapshot.path()).unwrap();
+        assert_eq!(
+            std::fs::read(snapshot.path().join(file)).unwrap(),
+            b"compiled platform library"
+        );
+    }
+}
+
 fn plugin() -> EmbeddedNativePlugin {
     EmbeddedNativePlugin {
         key: "ticker".to_string(),
@@ -28,6 +78,7 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
             &BuildReleaseSection::default(),
             BuildHostKind::Std,
             false,
+            TargetPlatform::MacOS,
         );
         let document: toml::Value = toml::from_str(&document).unwrap();
         let deps = &document["dependencies"];
@@ -54,6 +105,7 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
         &BuildReleaseSection::default(),
         BuildHostKind::Std,
         false,
+        TargetPlatform::MacOS,
     );
     let shipping: toml::Value = toml::from_str(&shipping).unwrap();
     assert!(shipping["dependencies"].get("acacia-test-host").is_none());
@@ -106,7 +158,12 @@ fn embedded_host_layout_tracks_the_build_std_target_requirement() {
 
 #[test]
 fn windowed_main_calls_run_native() {
-    let rs = render_host_main_rs(&[plugin()], &["acacia-window".to_string()], false);
+    let rs = render_host_main_rs(
+        &[plugin()],
+        &["acacia-window".to_string()],
+        false,
+        TargetPlatform::MacOS,
+    );
     assert!(rs.contains("extern crate project_plugin_0;"));
     assert!(rs.contains("run_native()"));
     assert!(!rs.contains("run_headless_once()"));
@@ -115,14 +172,24 @@ fn windowed_main_calls_run_native() {
 
 #[test]
 fn headless_main_calls_run_headless_once() {
-    let rs = render_host_main_rs(&[plugin()], &["acacia-core".to_string()], false);
+    let rs = render_host_main_rs(
+        &[plugin()],
+        &["acacia-core".to_string()],
+        false,
+        TargetPlatform::MacOS,
+    );
     assert!(rs.contains("run_headless_once()"));
     assert!(!rs.contains("run_native()"));
 }
 
 #[test]
 fn server_main_runs_the_dedicated_server_loop() {
-    let rs = render_host_main_rs(&[plugin()], &["server".to_string()], true);
+    let rs = render_host_main_rs(
+        &[plugin()],
+        &["server".to_string()],
+        true,
+        TargetPlatform::MacOS,
+    );
     assert!(rs.contains("run_server()"));
     assert!(!rs.contains("run_headless_once()"));
     assert!(!rs.contains("run_native()"));
@@ -137,6 +204,7 @@ fn cargo_toml_pins_plugin_and_runtime_paths() {
         &BuildReleaseSection::default(),
         BuildHostKind::Std,
         false,
+        TargetPlatform::MacOS,
     );
     assert!(toml.contains("name = \"acacia-runtime\""));
     assert!(toml.contains("path = \"/engine/crates/acacia-runtime\""));
@@ -169,6 +237,7 @@ fn host_profiles_are_the_shared_emission_for_the_same_config() {
             &release,
             BuildHostKind::Std,
             false,
+            TargetPlatform::MacOS,
         );
         assert!(
             toml.ends_with(&release_profile_tables_toml(&release)),
@@ -190,6 +259,7 @@ fn default_host_profiles_match_the_engine_workspace_release_profile() {
         &BuildReleaseSection::default(),
         BuildHostKind::Std,
         false,
+        TargetPlatform::MacOS,
     );
     let host: toml::Value = toml::from_str(&host).expect("generated manifest parses");
     let workspace_raw = std::fs::read_to_string(workspace_root().join("Cargo.toml"))
@@ -215,6 +285,7 @@ fn server_plugin_dependency_is_exact() {
         &BuildReleaseSection::default(),
         BuildHostKind::Std,
         true,
+        TargetPlatform::MacOS,
     );
     assert!(toml.contains(
         "project_plugin_0 = { path = \"/tmp/ticker\", package = \"ticker-package\", default-features = false, features = [\"server\"] }"
@@ -229,7 +300,7 @@ fn multiple_plugins_are_linked_into_the_same_host_graph() {
     second.package_name = "other-scripts".to_owned();
     second.crate_dir = PathBuf::from("/tmp/other");
     let plugins = [first, second];
-    let source = render_host_main_rs(&plugins, &[], false);
+    let source = render_host_main_rs(&plugins, &[], false, TargetPlatform::MacOS);
     assert!(source.contains("extern crate project_plugin_0;"));
     assert!(source.contains("extern crate project_plugin_1;"));
     let manifest = render_host_cargo_toml(
@@ -239,6 +310,7 @@ fn multiple_plugins_are_linked_into_the_same_host_graph() {
         &BuildReleaseSection::default(),
         BuildHostKind::Std,
         false,
+        TargetPlatform::MacOS,
     );
     let manifest: toml::Value = toml::from_str(&manifest).unwrap();
     assert_eq!(

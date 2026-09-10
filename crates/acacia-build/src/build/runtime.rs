@@ -323,24 +323,7 @@ pub(super) fn snapshot_host_runtime_artifact(
     cargo_artifact_dir: &Path,
     snapshot_dir: &Path,
 ) -> Result<PathBuf, CliError> {
-    let filename = match target {
-        TargetPlatform::Windows => "acacia-runtime.exe",
-        TargetPlatform::Linux
-        | TargetPlatform::SteamOS
-        | TargetPlatform::Fedora
-        | TargetPlatform::Ubuntu
-        | TargetPlatform::MacOS => "acacia-runtime",
-        TargetPlatform::Android
-        | TargetPlatform::Ios
-        | TargetPlatform::IosSimulator
-        | TargetPlatform::Web => {
-            return Err(CliError::Other(format!(
-                "target '{}' has no host runtime executable",
-                target.package_token()
-            )))
-        }
-        TargetPlatform::Bare => return Err(CliError::BareHostPending),
-    };
+    let filename = super::runtime_stage::runtime_artifact_name(target)?;
     let source = cargo_artifact_dir.join(filename);
     if !source.is_file() {
         return Err(CliError::Other(format!(

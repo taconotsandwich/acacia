@@ -228,8 +228,8 @@ fn find_runtime_wasm_artifact(runtime_dir: &Path) -> Result<PathBuf, CliError> {
     })
 }
 
-fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<PathBuf, CliError> {
-    let binary_name = match target {
+pub(super) fn runtime_artifact_name(target: TargetPlatform) -> Result<&'static str, CliError> {
+    Ok(match target {
         TargetPlatform::Windows => "acacia-runtime.exe",
         TargetPlatform::Linux
         | TargetPlatform::SteamOS
@@ -240,7 +240,11 @@ fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<P
         TargetPlatform::Ios | TargetPlatform::IosSimulator => "libacacia_runtime.a",
         TargetPlatform::Web => "acacia_runtime.wasm",
         TargetPlatform::Bare => return Err(CliError::BareHostPending),
-    };
+    })
+}
+
+fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<PathBuf, CliError> {
+    let binary_name = runtime_artifact_name(target)?;
 
     // Fast path: cargo places the top-level binary directly in the artifact
     // directory. Checking it avoids walking the whole target tree, which for a
