@@ -190,6 +190,16 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             600,
         ),
         required_gpu_step(
+            "gpu.render3d-bindings",
+            "four-group 3D geometry and lighting pixel contracts",
+            vec!["test", "-p", "acacia-shader-aot", "--test", "render3d_bindings", "--"],
+            LibtestSelection::new(None, false, false),
+            LibtestSuite::new(
+                "acacia-shader-aot",
+                CargoTestTarget::IntegrationTest("render3d_bindings")),
+            600,
+        ),
+        required_gpu_step(
             "gpu.ui-pixels",
             "UI composition, text, and atlas pixel contracts",
             vec!["test", "-p", "acacia-shader-aot", "--test", "ui_pixels", "--"],
