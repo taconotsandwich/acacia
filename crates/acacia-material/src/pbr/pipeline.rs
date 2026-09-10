@@ -126,8 +126,8 @@ impl PbrPipelineRes {
         }
         .create(gpu, "pbr_transparent_pipeline", &[])?;
 
-        // Scene-color snapshot bind group layout (group 4 of the transmissive
-        // pipeline): the mip-pyramided opaque scene texture + trilinear
+        // Scene-color snapshot bind group layout (group 1 of the transmissive
+        // pipeline): lights plus the mip-pyramided opaque scene texture + trilinear
         // sampler + SceneColorParams uniform, all fragment-stage. This is the
         // transmissive fragment stage's only addition over the forward
         // budget: 16 sampled textures + 13 samplers total (material group is
@@ -139,6 +139,16 @@ impl PbrPipelineRes {
                     acacia_gpu::api::BindGroupLayoutEntry {
                         binding: 0,
                         visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                        ty: acacia_gpu::api::BindingType::Buffer {
+                            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                    acacia_gpu::api::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
                         ty: acacia_gpu::api::BindingType::Texture {
                             sample_type: acacia_gpu::api::TextureSampleType::Float {
                                 filterable: true,
@@ -149,7 +159,7 @@ impl PbrPipelineRes {
                         count: None,
                     },
                     acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
+                        binding: 2,
                         visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
                         ty: acacia_gpu::api::BindingType::Sampler(
                             acacia_gpu::api::SamplerBindingType::Filtering,
@@ -157,7 +167,7 @@ impl PbrPipelineRes {
                         count: None,
                     },
                     acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 2,
+                        binding: 3,
                         visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
                         ty: acacia_gpu::api::BindingType::Buffer {
                             ty: acacia_gpu::api::BufferBindingType::Uniform,
@@ -170,15 +180,11 @@ impl PbrPipelineRes {
             })?;
         let transmissive_pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: camera_layout,
-            scene: light_layout,
+            scene: &scene_color_bg_layout,
             model: model_layout,
             material: material_layout,
         }
-        .create(
-            gpu,
-            "pbr_forward_transmissive_pipeline",
-            &[&scene_color_bg_layout],
-        )?;
+        .create(gpu, "pbr_forward_transmissive_pipeline", &[])?;
 
         let vertex_layout = SurfaceVertex::layout();
 

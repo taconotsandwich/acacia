@@ -23,3 +23,5 @@ pub use transparent::TransparentFeature;
 #[cfg(test)]
 #[path = "tests/features/mod.rs"]
 mod tests;
+
+mod scene_bindings;

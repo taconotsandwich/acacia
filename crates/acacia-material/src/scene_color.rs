@@ -7,7 +7,7 @@
 //! `scene_color_copy` compute pass snapshots `hdr` into a self-managed
 //! mip-pyramided texture ([`SceneColorTarget`]) using the same
 //! copy-then-box-downsample idiom as the bloom and HiZ pyramids. The
-//! `forward_transmissive` render pass then binds the pyramid at group 4 and
+//! `forward_transmissive` render pass then binds the pyramid at group 1 and
 //! shades refraction from it.
 //!
 //! Single snapshot, no recursion: transmissive surfaces see the opaque world
@@ -18,9 +18,10 @@
 //! graph-allocated sampled textures are always single-mip; the roughness-to-
 //! mip lookup needs a real mip chain. Unlike the HiZ builder (which rebuilds
 //! its pipelines every frame), everything reusable here - pipelines, layouts,
-//! per-mip views, the downsample bind groups, the fragment bind group - is
+//! per-mip views, and downsample bind groups - is
 //! cached on the resource; only the mip-0 seed bind group is per-frame,
-//! because the graph's `hdr` texture handle changes between frames.
+//! because the graph's `hdr` texture handle changes between frames. The fragment
+//! group also resolves the current light allocation when it is drawn.
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
@@ -55,7 +56,7 @@ fn scene_color_mip_count(width: u32, height: u32) -> u32 {
 }
 
 /// GPU-side uniform matching `SceneColorParams` in `shaders/pbr/gbuffer.wgsl`
-/// (group 4, binding 2). Padded to 16 bytes.
+/// (group 1, binding 3). Padded to 16 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct SceneColorParamsGpu {
@@ -86,11 +87,9 @@ pub struct SceneColorTarget {
     /// next level's downsample and as the storage destination of its own.
     mip_views: Vec<acacia_gpu::api::TextureView>,
     /// Whole-chain view sampled by the transmissive fragment shader.
-    #[allow(dead_code)]
     full_view: acacia_gpu::api::TextureView,
     /// Trilinear clamp sampler for the fragment side (mip interpolation gives
     /// smooth roughness-driven blur).
-    #[allow(dead_code)]
     sampler: acacia_gpu::api::Sampler,
     /// Shared layout of the copy/downsample bind groups (binding 0 sampled
     /// source, binding 1 storage destination).
@@ -104,11 +103,7 @@ pub struct SceneColorTarget {
     /// seed group they never go stale.
     down_bind_groups: Vec<acacia_gpu::api::BindGroup>,
     /// `SceneColorParams` uniform (mip_max). Kept alive for the bind group.
-    #[allow(dead_code)]
     params_buffer: acacia_gpu::api::Buffer,
-    /// Group-4 bind group for the forward transmissive pipeline: full-chain
-    /// view + trilinear sampler + params uniform.
-    pub fragment_bind_group: acacia_gpu::api::BindGroup,
 }
 
 impl Resource for SceneColorTarget {}
@@ -120,15 +115,10 @@ unsafe impl Send for SceneColorTarget {}
 unsafe impl Sync for SceneColorTarget {}
 
 impl SceneColorTarget {
-    /// Create the pyramid texture, its build pipelines, and all cacheable
-    /// bind groups. `scene_color_bg_layout` is
-    /// [`PbrPipelineRes::scene_color_bg_layout`] (group 4 of the transmissive
-    /// pipeline); taking it as a parameter keeps this constructible in GPU
-    /// tests without the full pipeline resource.
+    /// Create the pyramid texture, build pipelines, and downsample bind groups.
     pub fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        scene_color_bg_layout: &acacia_gpu::api::BindGroupLayout,
         width: u32,
         height: u32,
     ) -> Result<Self, ShaderError> {
@@ -274,25 +264,6 @@ impl SceneColorTarget {
             contents: bytemuck::bytes_of(&params),
             usage: acacia_gpu::api::BufferUsages::UNIFORM,
         })?;
-        let fragment_bind_group =
-            device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                label: Some("scene_color_fragment_bg"),
-                layout: scene_color_bg_layout,
-                entries: &[
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: acacia_gpu::api::BindingResource::TextureView(&full_view),
-                    },
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 1,
-                        resource: acacia_gpu::api::BindingResource::Sampler(&sampler),
-                    },
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 2,
-                        resource: params_buffer.as_entire_binding(),
-                    },
-                ],
-            })?;
 
         Ok(Self {
             width,
@@ -307,7 +278,37 @@ impl SceneColorTarget {
             down_pipeline,
             down_bind_groups,
             params_buffer,
-            fragment_bind_group,
+        })
+    }
+
+    /// Bind the current light allocation with the cached scene-color pyramid.
+    pub fn fragment_bind_group(
+        &self,
+        gpu: &GpuDevice,
+        layout: &acacia_gpu::api::BindGroupLayout,
+        lights: &acacia_gpu::api::Buffer,
+    ) -> Result<acacia_gpu::api::BindGroup, acacia_gpu::GpuError> {
+        gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("scene_color_fragment_bg"),
+            layout,
+            entries: &[
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: lights.as_entire_binding(),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 1,
+                    resource: acacia_gpu::api::BindingResource::TextureView(&self.full_view),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 2,
+                    resource: acacia_gpu::api::BindingResource::Sampler(&self.sampler),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 3,
+                    resource: self.params_buffer.as_entire_binding(),
+                },
+            ],
         })
     }
 
@@ -394,16 +395,7 @@ pub fn prepare_scene_color_target(world: &mut World) {
         .library()
         .clone();
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
-    let target = {
-        let pipeline_res = world.get_resource::<PbrPipelineRes>().unwrap();
-        SceneColorTarget::new(
-            &gpu,
-            &shaders,
-            &pipeline_res.scene_color_bg_layout,
-            width,
-            height,
-        )
-    };
+    let target = SceneColorTarget::new(&gpu, &shaders, width, height);
     world.insert_resource(gpu);
     match target {
         Ok(target) => world.insert_resource(target),

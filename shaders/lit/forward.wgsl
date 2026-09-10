@@ -45,11 +45,11 @@ struct ForwardPlusCluster {
     _pad1: u32,
 };
 
-@group(4) @binding(0)
+@group(1) @binding(1)
 var<storage, read> forward_plus_params: ForwardPlusParams;
-@group(4) @binding(1)
+@group(1) @binding(2)
 var<storage, read> forward_plus_clusters: array<ForwardPlusCluster>;
-@group(4) @binding(2)
+@group(1) @binding(3)
 var<storage, read> forward_plus_light_indices: array<u32>;
 
 fn forward_plus_cluster_index(in: VertexOutput) -> u32 {

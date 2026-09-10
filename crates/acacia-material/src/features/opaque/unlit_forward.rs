@@ -90,9 +90,9 @@ impl OpaqueUnlitFeature {
                 } else {
                     None
                 };
-                let forward_plus_bg = lit_pipeline
-                    .as_deref()
-                    .and_then(|pipeline| forward_plus_bind_group(res, pipeline));
+                let forward_plus_bg = lit_pipeline.as_deref().and_then(|pipeline| {
+                    forward_plus_bind_group(res, pipeline, light_buffer.as_deref()?)
+                });
 
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
                     tracing::warn!("unlit_forward: camera bind group lookup failed");
@@ -454,7 +454,7 @@ impl OpaqueUnlitFeature {
                         pass.set_bind_group(0, camera_bg, &[]);
                         pass.set_bind_group(1, light_bg, &[]);
                         if let Some(bg) = forward_plus_bg.as_ref() {
-                            pass.set_bind_group(4, bg, &[]);
+                            pass.set_bind_group(1, bg, &[]);
                         }
                         let use_forward_plus = forward_plus_bg.is_some();
                         for cmd in &draw_lists.lit {

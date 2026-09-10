@@ -119,6 +119,7 @@ impl LitPipelineRes {
                     forward_plus_storage_entry(0),
                     forward_plus_storage_entry(1),
                     forward_plus_storage_entry(2),
+                    forward_plus_storage_entry(3),
                 ],
             })?;
 
@@ -131,11 +132,11 @@ impl LitPipelineRes {
         .create(gpu, "lit_pipeline", &[])?;
         let forward_plus_pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: camera_layout,
-            scene: light_layout,
+            scene: &forward_plus_bg_layout,
             model: model_layout,
             material: material_layout,
         }
-        .create(gpu, "lit_forward_plus_pipeline", &[&forward_plus_bg_layout])?;
+        .create(gpu, "lit_forward_plus_pipeline", &[])?;
 
         let vertex_layout = SurfaceVertex::layout();
 

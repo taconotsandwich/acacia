@@ -5,7 +5,9 @@ use crate::lit::LitPipelineRes;
 pub(super) fn forward_plus_bind_group(
     resources: &RenderResources<'_>,
     pipeline: &LitPipelineRes,
+    lights: &crate::LightBuffer3D,
 ) -> Option<acacia_gpu::api::BindGroup> {
+    let light_buffer = resources.buffers.get(lights.buffer).ok()?;
     let params_id = *resources.resource_names.get("forward_plus_params")?;
     let clusters_id = *resources.resource_names.get("forward_plus_clusters")?;
     let indices_id = *resources.resource_names.get("forward_plus_light_indices")?;
@@ -23,14 +25,18 @@ pub(super) fn forward_plus_bind_group(
             entries: &[
                 acacia_gpu::api::BindGroupEntry {
                     binding: 0,
-                    resource: params_buffer.as_entire_binding(),
+                    resource: light_buffer.as_entire_binding(),
                 },
                 acacia_gpu::api::BindGroupEntry {
                     binding: 1,
-                    resource: clusters_buffer.as_entire_binding(),
+                    resource: params_buffer.as_entire_binding(),
                 },
                 acacia_gpu::api::BindGroupEntry {
                     binding: 2,
+                    resource: clusters_buffer.as_entire_binding(),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 3,
                     resource: indices_buffer.as_entire_binding(),
                 },
             ],
