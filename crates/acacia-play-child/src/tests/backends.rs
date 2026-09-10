@@ -12,8 +12,7 @@ use std::path::Path;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor_play::{
     NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayUiDocumentSnapshot, PlayUiNodeKind,
-    PlayUiNodeSnapshot, PlayUiPseudoState, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 use acacia_node::{NodeData, NodeFile};
 
@@ -74,20 +73,7 @@ impl PlayModeBackend for RecordingBackend {
     fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
         Ok(vec![PlayUiCanvasSnapshot {
             node_id: minimal_node().id,
-            document: PlayUiDocumentSnapshot {
-                root: 0,
-                nodes: vec![PlayUiNodeSnapshot {
-                    kind: PlayUiNodeKind::Element,
-                    tag: "root".to_owned(),
-                    id: Some("canvas".to_owned()),
-                    classes: Vec::new(),
-                    attributes: Vec::new(),
-                    text_content: None,
-                    children: Vec::new(),
-                    pseudo_state: PlayUiPseudoState::default(),
-                    scroll_offset: [0.0, 0.0],
-                }],
-            },
+            presentation: vec![0, 1, 127, 255],
         }])
     }
 
