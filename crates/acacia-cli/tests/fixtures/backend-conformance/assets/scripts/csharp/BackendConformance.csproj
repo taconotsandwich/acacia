@@ -7,4 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true'">
+    <Compile Remove="BackendConformanceBehaviour.cs;ConformanceServerRole.cs;ConformanceClientRole*.cs;ConformanceRuntimeClientRole.cs;ConformanceGameplayServer.cs" />
+  </ItemGroup>
 </Project>

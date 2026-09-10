@@ -18,6 +18,7 @@ internal static class ConformanceRuntimeClientRole
     private static bool s_probeSent;
     private static bool s_clientRoleObserved;
     private static bool s_authenticatedPong;
+    private static TimeSpan s_hold;
     private static string? s_error;
 
     internal static void Start()
@@ -25,6 +26,10 @@ internal static class ConformanceRuntimeClientRole
         if (Interlocked.Exchange(ref s_active, 1) != 0)
             throw new InvalidOperationException("The runtime client probe is already active.");
 
+        s_hold = TimeSpan.FromMilliseconds(int.Parse(
+            Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_CLIENT_HOLD_MS") ?? "0"));
+        if (s_hold < TimeSpan.Zero || s_hold > TimeSpan.FromSeconds(90))
+            throw new InvalidOperationException("Client hold must be between 0 and 90000 milliseconds.");
         s_updates = 0;
         s_probeSent = false;
         s_clientRoleObserved = false;
@@ -66,7 +71,7 @@ internal static class ConformanceRuntimeClientRole
             s_updates++;
             if (s_error is not null)
                 throw new InvalidOperationException(s_error);
-            if (s_stopwatch?.Elapsed >= TimeSpan.FromSeconds(15))
+            if (s_stopwatch?.Elapsed >= s_hold + TimeSpan.FromSeconds(15))
             {
                 throw new TimeoutException(
                     $"Runtime-owned Network probe timed out: {Network.LastErrorDetail}");
@@ -90,7 +95,7 @@ internal static class ConformanceRuntimeClientRole
                 Network.Send(in ping, SendTarget.Server);
                 s_probeSent = true;
             }
-            if (s_authenticatedPong)
+            if (s_authenticatedPong && s_stopwatch?.Elapsed >= s_hold)
                 Complete(null);
         }
         catch (Exception exception)

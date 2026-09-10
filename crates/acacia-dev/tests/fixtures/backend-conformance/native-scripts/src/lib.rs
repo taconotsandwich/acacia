@@ -12,6 +12,9 @@ use acacia_net::{
 };
 use acacia_script_rs::{script, ScriptCtx, Start, Update};
 
+#[cfg(feature = "gameplay")]
+mod gameplay;
+
 mod tickets;
 use tickets::{Tickets, AUDIENCE};
 mod messages;
@@ -26,8 +29,9 @@ struct NativeServerProbe {
     start_server: bool,
     #[field]
     start_client: bool,
-    #[replicated]
     ticks: u32,
+    #[cfg(feature = "gameplay")]
+    gameplay: gameplay::Gameplay,
     tickets: Option<Tickets>,
     messages: Option<Messages>,
     client: Option<ClientProbe>,
@@ -95,6 +99,8 @@ impl Start for NativeServerProbe {
             .expect("ready route");
         http.register_route(Method::GET, "/native-state", ExecutionKind::World)
             .expect("state route");
+        http.register_route(Method::OPTIONS, "/ticket", ExecutionKind::World)
+            .expect("ticket preflight route");
         http.register_route(Method::POST, "/ticket", ExecutionKind::World)
             .expect("ticket route");
         http.start(HttpServerConfig {
@@ -135,6 +141,8 @@ impl Update for NativeServerProbe {
         if !self.start_server {
             return;
         }
+        #[cfg(feature = "gameplay")]
+        self.gameplay.update(cx);
         self.messages
             .as_ref()
             .expect("message service")
@@ -145,6 +153,9 @@ impl Update for NativeServerProbe {
                 break;
             };
             let response = match request.path() {
+                "/ticket" if request.method == Method::OPTIONS => {
+                    HttpResponse::new(StatusCode::NO_CONTENT, "")
+                }
                 "/ticket" => self
                     .tickets
                     .as_ref()
@@ -158,6 +169,11 @@ impl Update for NativeServerProbe {
                     HttpResponse::json(StatusCode::OK, format!("{{\"ticks\":{}}}", self.ticks))
                 }
                 _ => HttpResponse::new(StatusCode::NOT_FOUND, ""),
+            };
+            let response = if request.path() == "/ticket" {
+                tickets::with_cors(response, &request)
+            } else {
+                response
             };
             let _ = http.complete(request.generation, request.request_id, response);
         }

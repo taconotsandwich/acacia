@@ -36,6 +36,8 @@ pub struct ClientProbe {
     started: Instant,
     sent: bool,
     complete: bool,
+    authenticated: bool,
+    hold: Duration,
 }
 
 impl ClientProbe {
@@ -97,6 +99,18 @@ impl ClientProbe {
             started: Instant::now(),
             sent: false,
             complete: false,
+            authenticated: false,
+            hold: {
+                let millis: u64 = std::env::var("ACACIA_CONFORMANCE_CLIENT_HOLD_MS")
+                    .unwrap_or_else(|_| "0".into())
+                    .parse()
+                    .expect("client hold milliseconds");
+                assert!(
+                    millis <= 90_000,
+                    "client hold must be at most 90000 milliseconds"
+                );
+                Duration::from_millis(millis)
+            },
         }
     }
 
@@ -105,7 +119,7 @@ impl ClientProbe {
             return true;
         }
         assert!(
-            self.started.elapsed() < Duration::from_secs(15),
+            self.started.elapsed() < self.hold + Duration::from_secs(15),
             "native client timed out"
         );
         if !self.sent
@@ -129,6 +143,9 @@ impl ClientProbe {
             assert_eq!(incoming.message.client_nonce, self.nonce);
             assert_eq!(incoming.message.sequence, SEQUENCE);
             assert_eq!(incoming.message.authenticated, 1);
+            self.authenticated = true;
+        }
+        if self.authenticated && self.started.elapsed() >= self.hold {
             session
                 .stop_and_wait(Duration::from_secs(5))
                 .expect("stop native client");

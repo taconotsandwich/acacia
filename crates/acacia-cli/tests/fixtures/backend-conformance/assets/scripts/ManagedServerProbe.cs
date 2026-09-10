@@ -5,7 +5,7 @@ namespace BackendConformance;
 
 public sealed partial class ManagedServerProbe : AcaciaScript, IUpdate
 {
-    [Replicated] public uint Ticks;
+    public uint Ticks;
 
     public void Update()
     {

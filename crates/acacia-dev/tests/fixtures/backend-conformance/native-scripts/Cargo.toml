@@ -9,7 +9,12 @@ publish = false
 [lib]
 crate-type = ["rlib"]
 
+[features]
+default = ["gameplay"]
+gameplay = []
+
 [dependencies]
+acacia-ecs = { path = "../../../../../acacia-ecs" }
 acacia-app = { path = "../../../../../acacia-app" }
 acacia-script-rs = { path = "../../../../../acacia-script-rs", features = ["plugin", "replication"] }
 acacia-net = { path = "../../../../../acacia-net", default-features = false, features = ["quic", "websocket", "native-script-replication", "dimension-2d"] }

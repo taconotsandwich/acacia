@@ -57,6 +57,30 @@ impl Tickets {
     }
 }
 
+pub fn with_cors(mut response: HttpResponse, request: &acacia_http::HttpRequest) -> HttpResponse {
+    let Some(origin) = request
+        .headers
+        .get("origin")
+        .and_then(|value| value.to_str().ok())
+    else {
+        return response;
+    };
+    let allowed = std::env::var("ACACIA_CONFORMANCE_BROWSER_ORIGINS").unwrap_or_default();
+    if allowed.split(',').any(|candidate| candidate == origin) {
+        response
+            .headers
+            .insert("access-control-allow-origin", origin.parse().unwrap());
+        for (name, value) in [
+            ("vary", "Origin"),
+            ("access-control-allow-methods", "POST"),
+            ("access-control-allow-headers", "Content-Type"),
+        ] {
+            response.headers.insert(name, value.parse().unwrap());
+        }
+    }
+    response
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

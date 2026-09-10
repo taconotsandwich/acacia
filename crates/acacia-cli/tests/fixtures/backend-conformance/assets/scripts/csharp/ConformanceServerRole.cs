@@ -138,6 +138,14 @@ internal static class ConformanceServerRole
                     authenticator,
                     host));
                 break;
+            case "dual":
+                s_quicIdentity = QuicLocalDevelopmentIdentity.Generate("localhost");
+                Network.StartServer(NetworkServerOptions.Listen(
+                    authenticator,
+                    NetworkListener.Quic(port, s_quicIdentity.ServerIdentity, host),
+                    NetworkListener.WebSocket(port, host, "/acacia",
+                        WebSocketServerSecurity.Tls(s_quicIdentity.ServerIdentity))));
+                break;
             case "websocket":
                 Network.StartServer(NetworkServerOptions.WebSocket(
                     port,
@@ -148,7 +156,7 @@ internal static class ConformanceServerRole
                 break;
             default:
                 throw new InvalidOperationException(
-                    "ACACIA_CONFORMANCE_TRANSPORT must be 'quic' or 'websocket'.");
+                    "ACACIA_CONFORMANCE_TRANSPORT must be 'quic', 'websocket', or 'dual'.");
         }
     }
 
@@ -174,7 +182,9 @@ internal static class ConformanceServerRole
             Services = new ConformanceServiceProvider(service),
         };
 
-        ServerHttp.MapPost<TicketRequest, TicketResponse>("/ticket", IssueTicket);
+        ServerHttp.Map("OPTIONS", "/ticket", static context => TicketCors(HttpResults.Status(204), context));
+        ServerHttp.MapPost<TicketRequest>("/ticket",
+            static (request, context) => TicketCors(HttpResults.Json(IssueTicket(request, context)), context));
         ServerHttp.MapPost<EchoRequest, EchoResponse>(
             "/typed/echo",
             static (request, _) => new EchoResponse(request.Value));
@@ -214,6 +224,17 @@ internal static class ConformanceServerRole
 
         ServerHttp.Start(s_httpOptions);
         ServerHttp.SetReady(false);
+    }
+
+    private static HttpResult TicketCors(HttpResult result, HttpContext context)
+    {
+        string allowed = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_BROWSER_ORIGINS") ?? "";
+        if (!context.Request.TryGetHeader("Origin", out var origins) || origins is null || origins.Count != 1
+            || !allowed.Split(',').Contains(origins[0])) return result;
+        return result.WithHeader("Access-Control-Allow-Origin", origins[0])
+            .WithHeader("Vary", "Origin")
+            .WithHeader("Access-Control-Allow-Methods", "POST")
+            .WithHeader("Access-Control-Allow-Headers", "Content-Type");
     }
 
     private static TicketResponse IssueTicket(TicketRequest request, HttpContext context)

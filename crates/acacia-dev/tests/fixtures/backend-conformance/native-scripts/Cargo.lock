@@ -3,6 +3,15 @@
 version = 4
 
 [[package]]
+name = "acacia-api-desc"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "uuid",
+ "xxhash-rust",
+]
+
+[[package]]
 name = "acacia-app"
 version = "0.1.0"
 dependencies = [
@@ -127,7 +136,9 @@ dependencies = [
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-loader",
  "acacia-net-derive",
+ "acacia-node",
  "acacia-script-rs",
  "acacia-scripting-core",
  "bytes",
@@ -157,8 +168,29 @@ dependencies = [
 name = "acacia-net-derive"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
  "quote",
  "syn 2.0.118",
+]
+
+[[package]]
+name = "acacia-node"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-derive",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-scripting-core",
+ "glam",
+ "serde",
+ "thiserror",
+ "tracing",
+ "uuid",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -382,6 +414,7 @@ name = "conformance-native"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-ecs",
  "acacia-http",
  "acacia-net",
  "acacia-script-rs",
