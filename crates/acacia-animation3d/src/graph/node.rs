@@ -21,7 +21,7 @@ pub const LOOK_AT_BONE_STATE_BYTES: u32 = 16;
 /// Each node reads from upstream nodes via `u8` slot indices and writes its
 /// output pose to the slot indicated by `out`. The graph is evaluated
 /// bottom-up so that every node's inputs are ready before it runs.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub enum GraphNode {
     SampleClip {
         clip: ClipSource,
@@ -139,7 +139,7 @@ pub enum GraphNode {
 /// Produced by the graph compiler from the editor-authored asset. Contains a
 /// flat array of [`GraphNode`]s in evaluation order, a shared
 /// [`ParameterLayout`], and bookkeeping metadata.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct AnimationGraph {
     /// The skeleton this graph was authored against, or [`AssetId::NIL`] if none is declared.
     pub skeleton_id: AssetId,

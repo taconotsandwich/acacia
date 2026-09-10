@@ -62,10 +62,36 @@ fn settled_static_graph_waits_for_parameter_revision() {
 fn sampled_graph_remains_continuously_evaluated() {
     let skeleton = make_test_skeleton(1);
     let graph = make_simple_graph();
-    let animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+    let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
     let mut scratch = AnimationEntityEvaluationScratch::default();
 
+    scratch
+        .prepare_lod(&skeleton, &graph, &mut animator)
+        .unwrap();
     scratch.finish_evaluation(&skeleton, &graph, &animator, false);
 
+    assert!(scratch.needs_evaluation(&skeleton, &graph, &animator));
+}
+
+#[test]
+fn controller_restore_invalidates_a_settled_pose_even_with_unchanged_parameters() {
+    let skeleton = make_test_skeleton(1);
+    let mut graph = make_simple_graph();
+    graph.nodes = vec![
+        GraphNode::RestPose { out: 0 },
+        GraphNode::Output { input: 0 },
+    ];
+    graph.state_size = 0;
+    graph.clip_references.clear();
+    let handle = acacia_loader::Handle::new(AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(graph));
+    let graph = handle.get().unwrap();
+    let mut animator = Animator3D::from_graph_handle(handle);
+    let saved = animator.capture_state().unwrap();
+    let mut scratch = AnimationEntityEvaluationScratch::default();
+    scratch.finish_evaluation(&skeleton, &graph, &animator, false);
+    assert!(!scratch.needs_evaluation(&skeleton, &graph, &animator));
+    animator.restore_state(&saved).unwrap();
     assert!(scratch.needs_evaluation(&skeleton, &graph, &animator));
 }

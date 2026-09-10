@@ -16,6 +16,7 @@ authoring = [
 graph-authoring = ["authoring", "dep:acacia-graph"]
 editor = []
 runtime = [
+    "acacia-binary/typed-payload-encoding",
     "dep:acacia-api-desc",
     "dep:acacia-app",
     "dep:acacia-derive",

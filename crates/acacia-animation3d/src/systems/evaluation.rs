@@ -117,6 +117,7 @@ struct AnimationEntityEvaluationScratch {
     graph_identity: usize,
     skeleton_identity: usize,
     parameter_revision: u64,
+    restore_revision: u64,
     speed_bits: u32,
     lod_level: u8,
     has_evaluated: bool,
@@ -143,6 +144,7 @@ impl Default for AnimationEntityEvaluationScratch {
             graph_identity: 0,
             skeleton_identity: 0,
             parameter_revision: 0,
+            restore_revision: 0,
             speed_bits: 0,
             lod_level: 0,
             has_evaluated: false,
@@ -173,6 +175,7 @@ impl AnimationEntityEvaluationScratch {
             || graph_identity != self.graph_identity
             || std::ptr::from_ref(skeleton).addr() != self.skeleton_identity
             || animator.parameters.revision() != self.parameter_revision
+            || animator.restore_revision != self.restore_revision
             || animator.speed.to_bits() != self.speed_bits
             || animator.lod_level != self.lod_level
     }
@@ -192,6 +195,7 @@ impl AnimationEntityEvaluationScratch {
             .and_then(|binding| binding.as_ref().ok())
             .is_some_and(|binding| binding.continuous);
         self.parameter_revision = animator.parameters.revision();
+        self.restore_revision = animator.restore_revision;
         self.speed_bits = animator.speed.to_bits();
         self.lod_level = animator.lod_level;
         self.has_evaluated = true;
@@ -211,6 +215,7 @@ impl AnimationEntityEvaluationScratch {
         self.skeleton_identity = std::ptr::from_ref(skeleton).addr();
         self.graph_is_continuous = false;
         self.parameter_revision = animator.parameters.revision();
+        self.restore_revision = animator.restore_revision;
         self.speed_bits = animator.speed.to_bits();
         self.lod_level = animator.lod_level;
         self.has_evaluated = true;

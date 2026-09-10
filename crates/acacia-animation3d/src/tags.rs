@@ -19,7 +19,10 @@ pub enum TagPayloadValue {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum TagPayload {
     None,
-    Map(HashMap<String, TagPayloadValue>),
+    Map(
+        #[serde(serialize_with = "crate::state_codec::ordered_map")]
+        HashMap<String, TagPayloadValue>,
+    ),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,8 +51,9 @@ impl acacia_ecs::Event for AnimationTagEvent {}
 
 /// Tracks which tags are currently active for an entity. Used to detect
 /// enter/exit events across animation updates.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ActiveTagTracker {
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     active_tags: HashMap<String, TagPayload>,
 }
 
@@ -118,13 +122,17 @@ impl ActiveTagTracker {
             }
         }
 
-        for (name, payload) in &now_active {
+        let mut entering: Vec<_> = now_active.iter().collect();
+        entering.sort_by(|(a, _), (b, _)| a.cmp(b));
+        for (name, payload) in entering {
             if !self.active_tags.contains_key(name) {
                 events.push((name.clone(), TagEventType::Enter, payload.clone()));
             }
         }
 
-        for (name, payload) in &self.active_tags {
+        let mut leaving: Vec<_> = self.active_tags.iter().collect();
+        leaving.sort_by(|(a, _), (b, _)| a.cmp(b));
+        for (name, payload) in leaving {
             if !now_active.contains_key(name) {
                 events.push((name.clone(), TagEventType::Exit, payload.clone()));
             }
@@ -137,7 +145,8 @@ impl ActiveTagTracker {
     /// Force-exit all currently active tags (on clip interruption).
     /// Returns exit events for each previously active tag.
     pub fn force_exit_all(&mut self) -> Vec<(String, TagPayload)> {
-        let exits: Vec<(String, TagPayload)> = self.active_tags.drain().collect();
+        let mut exits: Vec<(String, TagPayload)> = self.active_tags.drain().collect();
+        exits.sort_by(|(a, _), (b, _)| a.cmp(b));
         exits
     }
 

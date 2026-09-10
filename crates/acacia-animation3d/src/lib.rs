@@ -45,6 +45,8 @@ pub mod skinning;
 #[cfg(feature = "runtime")]
 pub mod socket;
 #[cfg(feature = "runtime")]
+mod state_codec;
+#[cfg(feature = "runtime")]
 pub mod sync;
 #[cfg(feature = "runtime")]
 pub mod systems;
@@ -69,7 +71,9 @@ pub use clip::{
 #[cfg(feature = "runtime")]
 pub use clip_source::{ClipSampleError, ClipSamplingScratch, ClipSource, LoadedClipSource};
 #[cfg(feature = "runtime")]
-pub use components::{Animator3D, SkinRef, TransformAnimationTarget3D};
+pub use components::{
+    AnimationStateError, Animator3D, AnimatorState, SkinRef, TransformAnimationTarget3D,
+};
 pub use curve::{AnimationCurve, InterpolationMode, Keyframe};
 #[cfg(feature = "runtime")]
 pub use graph::parameter::{AnimationParameters, ParameterLayout};

@@ -1,6 +1,7 @@
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use glam::Mat4;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 use crate::graph::node::AnimationGraph;
@@ -61,12 +62,16 @@ impl GraphInstance {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct GraphRuntimeState {
     pub(crate) pose_bones: Option<Vec<u16>>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub inertializers: HashMap<u32, InertializeRuntimeState>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub motion_match_inertializers: HashMap<u32, InertializeRuntimeState>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub state_machine_transition_poses: HashMap<u32, PoseBuffer>,
+    #[serde(serialize_with = "crate::state_codec::ordered_map")]
     pub state_machine_transition_deltas: HashMap<u32, RootMotionDelta>,
     pub previous_previous_output_pose: Option<PoseBuffer>,
     pub previous_output_pose: Option<PoseBuffer>,
@@ -86,7 +91,7 @@ impl GraphRuntimeState {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InertializeRuntimeState {
     pub(crate) inertialization: InertializationState,
     pub(crate) previous_target: Option<PoseBuffer>,

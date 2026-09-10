@@ -65,7 +65,7 @@ pub struct MontageSection {
 // MontagePhase
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MontagePhase {
     BlendIn,
     Playing,
@@ -140,7 +140,7 @@ impl Montage {
 // MontageHandle
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct MontageHandle(pub(crate) u64);
 
 impl MontageHandle {
@@ -159,7 +159,7 @@ impl MontageHandle {
 // MontageInstance (per-entity, per-slot runtime state)
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MontageInstance {
     pub montage_id: AssetId,
     pub handle: MontageHandle,
@@ -170,7 +170,7 @@ pub struct MontageInstance {
     pub section_links: Vec<Option<u16>>,
     pub speed: f32,
     /// Accumulated time spent in the current blend-in phase.
-    blend_elapsed: f32,
+    pub(crate) blend_elapsed: f32,
 }
 
 impl MontageInstance {

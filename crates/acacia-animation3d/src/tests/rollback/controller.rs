@@ -1,0 +1,329 @@
+use super::*;
+use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, RootMotionTrack};
+use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
+use crate::graph::descriptor::*;
+use crate::montage::{BlendCurve, BlendParams, MontageLoader, MontageSection};
+use crate::morph::{MorphTrack, MorphWeights};
+use crate::skinning::SkinningData;
+use crate::systems::{
+    AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs,
+};
+use crate::tags::{AnimationTag, TagPayload, TagPayloadValue};
+use acacia_loader::{AssetServer, Handle};
+use glam::{Mat4, Quat, Vec3};
+
+fn curve<T: Serialize>(a: T, b: T) -> AnimationCurve<T> {
+    AnimationCurve::new(
+        vec![
+            Keyframe {
+                time: 0.0,
+                value: a,
+            },
+            Keyframe {
+                time: 5.0,
+                value: b,
+            },
+        ],
+        InterpolationMode::Linear,
+    )
+}
+
+struct Fixture {
+    skeleton: Skeleton,
+    animator: Animator3D,
+    server: AssetServer,
+    graph: Arc<AnimationGraph>,
+}
+
+fn fixture() -> Fixture {
+    let skeleton_id = AssetId::new();
+    let clips = [AssetId::new(), AssetId::new()];
+    let mut server = AssetServer::new();
+    let skeleton = Skeleton::new(
+        vec!["root".into()],
+        vec![-1],
+        vec![BoneTransform::IDENTITY],
+        vec![Mat4::IDENTITY],
+    );
+    server.register_loader(crate::skeleton::SkeletonLoader);
+    crate::test_assets::load(&mut server, skeleton_id, &skeleton);
+    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(MontageLoader);
+    for (index, clip_id) in clips.into_iter().enumerate() {
+        let mut clip = AnimationClip3D::new(skeleton_id, 5.0, 30.0);
+        clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
+            bone_index: 0,
+            translations: curve(Vec3::ZERO, Vec3::X * (index + 1) as f32),
+            rotations: curve(Quat::IDENTITY, Quat::from_rotation_y(index as f32)),
+            scales: curve(Vec3::ONE, Vec3::ONE),
+        });
+        clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
+            target_name: "Smile".into(),
+            weights: curve(0.0, 1.0),
+        });
+        clip.root_motion = Some(RootMotionTrack {
+            translations: curve(Vec3::ZERO, Vec3::Z),
+            rotations: curve(Quat::IDENTITY, Quat::IDENTITY),
+        });
+        clip.tags.push(AnimationTag {
+            name: "active".into(),
+            start_time: 0.1,
+            end_time: 1.0,
+            payload: TagPayload::None,
+        });
+        crate::test_assets::load(&mut server, clip_id, &clip);
+    }
+    let id = AnimationNodeId;
+    let graph = compile_descriptor(&AnimationGraphDescriptor {
+        skeleton_id,
+        parameters: vec![
+            AnimationParameterDescriptor {
+                id: AnimationParameterId(1),
+                name: "switch".into(),
+                default_value: AnimationParameterDefault::Bool(false),
+            },
+            AnimationParameterDescriptor {
+                id: AnimationParameterId(2),
+                name: "target".into(),
+                default_value: AnimationParameterDefault::Vec3(Vec3::new(2.0, 1.0, 4.0)),
+            },
+        ],
+        slots: vec![AnimationSlotDescriptor {
+            id: AnimationSlotId(1),
+            name: "overlay".into(),
+        }],
+        nodes: vec![
+            AnimationNodeDescriptor::Clip {
+                id: id(1),
+                clip: clips[0].into(),
+                speed_parameter: None,
+            },
+            AnimationNodeDescriptor::Clip {
+                id: id(2),
+                clip: clips[1].into(),
+                speed_parameter: None,
+            },
+            AnimationNodeDescriptor::StateMachine {
+                id: id(3),
+                states: vec![
+                    AnimationStateDescriptor {
+                        name: "a".into(),
+                        pose: id(1),
+                        tags: vec![],
+                    },
+                    AnimationStateDescriptor {
+                        name: "b".into(),
+                        pose: id(2),
+                        tags: vec![],
+                    },
+                ],
+                transitions: vec![AnimationTransitionDescriptor {
+                    source: AnimationTransitionSourceDescriptor::State("a".into()),
+                    target: "b".into(),
+                    condition: AnimationConditionDescriptor::Bool {
+                        parameter: AnimationParameterId(1),
+                        expected: true,
+                    },
+                    duration: 1.0,
+                    priority: 0,
+                    interruptible: true,
+                }],
+            },
+            AnimationNodeDescriptor::Inertialize {
+                id: id(4),
+                input: id(3),
+                duration: 0.5,
+            },
+            AnimationNodeDescriptor::MontageSlot {
+                id: id(5),
+                slot: AnimationSlotId(1),
+                source: id(4),
+                mask: None,
+            },
+            AnimationNodeDescriptor::LookAt {
+                id: id(6),
+                input: id(5),
+                config: AnimationLookAtDescriptor {
+                    bone_chain: vec![0],
+                    chain_weights: vec![1.0],
+                    target_parameter: AnimationParameterId(2),
+                    clamp_horizontal: 45.0,
+                    clamp_vertical: 30.0,
+                    speed: 2.0,
+                },
+            },
+        ],
+        output: id(6),
+    })
+    .unwrap();
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(graph));
+    let graph = handle.get().unwrap();
+    let mut animator = Animator3D::from_graph_handle(handle);
+    let montage_id = AssetId::new();
+    let montage = Montage {
+        slot: "overlay".into(),
+        duration: 5.0,
+        root_motion: true,
+        tags: vec![],
+        blend_in: BlendParams {
+            duration: 0.4,
+            curve: BlendCurve::Linear,
+        },
+        blend_out: BlendParams {
+            duration: 0.5,
+            curve: BlendCurve::Linear,
+        },
+        blend_out_trigger: 0.2,
+        sections: vec![MontageSection {
+            name: "loop".into(),
+            clip: clips[1].into(),
+            clip_start: 0.0,
+            clip_end: 3.0,
+            next_section: Some("loop".into()),
+            speed: 1.0,
+        }],
+    };
+    crate::test_assets::load(&mut server, montage_id, &montage);
+    animator.play_montage(&montage, montage_id, 0.8);
+    Fixture {
+        skeleton,
+        animator,
+        server,
+        graph,
+    }
+}
+
+fn advance(fixture: &mut Fixture) -> Vec<u8> {
+    let mut pose = PoseOutput::new(1);
+    let mut skin = SkinningData {
+        matrices: vec![Mat4::IDENTITY],
+    };
+    let mut root = crate::root_motion::RootMotionDelta::default();
+    let mut morphs = MorphWeights::default();
+    evaluate_single_entity_with_outputs(
+        &fixture.skeleton,
+        &fixture.graph,
+        &mut fixture.animator,
+        AnimationEvalTargets {
+            pose_output: &mut pose,
+            skinning: &mut skin,
+            root_motion: Some(&mut root),
+            morph_weights: Some(&mut morphs),
+        },
+        AnimationEvalOptions {
+            dt: 0.1,
+            asset_server: Some(&fixture.server),
+        },
+        Entity::new(1, 1),
+    );
+    acacia_binary::typed_payload::encode(
+        "test.outputs",
+        &(
+            pose.local_transforms,
+            root,
+            morphs.weights,
+            fixture.animator.capture_state().unwrap(),
+        ),
+    )
+    .unwrap()
+}
+
+#[test]
+fn controller_restore_replays_transition_montage_and_look_at_exactly() {
+    let mut f = fixture();
+    advance(&mut f);
+    f.animator
+        .parameters
+        .set_bool(&f.graph.parameter_layout, "switch", true);
+    advance(&mut f);
+    advance(&mut f);
+    let bytes = f.animator.capture_state().unwrap().to_bytes().unwrap();
+    let checkpoint = AnimatorState::from_bytes(&bytes).unwrap();
+    assert_eq!(checkpoint.to_bytes().unwrap(), bytes);
+    let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
+    f.animator.speed = 4.0;
+    f.animator.montage_stop(MontageHandle::from_raw(1));
+    f.animator.restore_state(&checkpoint).unwrap();
+    let actual: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn malformed_or_different_graph_state_never_partially_restores() {
+    let mut f = fixture();
+    advance(&mut f);
+    let saved = f.animator.capture_state().unwrap();
+    let before = saved.to_bytes().unwrap();
+    for mutate in [
+        |s: &mut AnimatorState| s.state.clear(),
+        |s: &mut AnimatorState| s.speed = f32::NAN,
+        |s: &mut AnimatorState| s.parameters.vec3s.clear(),
+        |s: &mut AnimatorState| s.graph_identity ^= 1,
+        |s: &mut AnimatorState| s.montages.get_mut("overlay").unwrap().section_links[0] = Some(999),
+    ] {
+        let mut bad = saved.clone();
+        mutate(&mut bad);
+        assert!(f.animator.restore_state(&bad).is_err());
+        assert_eq!(
+            f.animator.capture_state().unwrap().to_bytes().unwrap(),
+            before
+        );
+    }
+    assert!(AnimatorState::from_bytes(&before[..before.len() - 1]).is_err());
+    let mut trailing = before.clone();
+    trailing.push(0);
+    assert!(AnimatorState::from_bytes(&trailing).is_err());
+    let mut newer = saved.clone();
+    newer.version += 1;
+    assert!(AnimatorState::from_bytes(&newer.to_bytes().unwrap()).is_err());
+}
+
+#[test]
+fn canonical_maps_and_tag_events_ignore_insertion_order() {
+    let mut f = fixture();
+    advance(&mut f);
+    let mut first = f.animator.capture_state().unwrap();
+    let mut second = first.clone();
+    let tags = |reverse: bool| {
+        let mut items = vec!["a", "b", "c"];
+        if reverse {
+            items.reverse();
+        }
+        items
+            .into_iter()
+            .map(|name| AnimationTag {
+                name: name.into(),
+                start_time: 0.0,
+                end_time: 1.0,
+                payload: TagPayload::Map(
+                    [(name.into(), TagPayloadValue::Int(42))]
+                        .into_iter()
+                        .collect(),
+                ),
+            })
+            .collect::<Vec<_>>()
+    };
+    let a = first.tags.update(&tags(false), 0.5, 0.0);
+    let b = second.tags.update(&tags(true), 0.5, 0.0);
+    assert_eq!(
+        a.iter().map(|event| &event.0).collect::<Vec<_>>(),
+        b.iter().map(|event| &event.0).collect::<Vec<_>>()
+    );
+    assert_eq!(first.to_bytes().unwrap(), second.to_bytes().unwrap());
+    assert_eq!(
+        first
+            .tags
+            .force_exit_all()
+            .iter()
+            .map(|event| &event.0)
+            .collect::<Vec<_>>(),
+        second
+            .tags
+            .force_exit_all()
+            .iter()
+            .map(|event| &event.0)
+            .collect::<Vec<_>>()
+    );
+}

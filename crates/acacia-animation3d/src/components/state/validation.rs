@@ -1,0 +1,242 @@
+use super::*;
+use crate::graph::node::GraphNode;
+use crate::pose::PoseBuffer;
+
+fn require(valid: bool, message: &str) -> Result<(), AnimationStateError> {
+    if valid {
+        Ok(())
+    } else {
+        Err(AnimationStateError::Invalid(message.into()))
+    }
+}
+
+pub(super) fn validate(
+    state: &AnimatorState,
+    graph: &AnimationGraph,
+) -> Result<(), AnimationStateError> {
+    require(
+        state.version == AnimatorState::VERSION,
+        "unsupported snapshot version",
+    )?;
+    require(
+        state.state.len() == graph.state_size as usize,
+        "graph state size mismatch",
+    )?;
+    require(state.speed.is_finite(), "non-finite playback speed")?;
+    let params = &state.parameters;
+    let layout = &graph.parameter_layout;
+    require(
+        params.floats.len() == layout.float_count() as usize
+            && params.bools.len() == layout.bool_count() as usize
+            && params.ints.len() == layout.int_count() as usize
+            && params.triggers.len() == layout.trigger_count() as usize
+            && params.vec3s.len() == layout.vec3_count() as usize,
+        "parameter layout mismatch",
+    )?;
+    require(
+        params.floats.iter().all(|v| v.is_finite()) && params.vec3s.iter().all(|v| v.is_finite()),
+        "non-finite animation parameter",
+    )?;
+    require(state.next_montage_id != 0, "invalid next montage handle")?;
+    let mut handles = std::collections::HashSet::new();
+    for montage in state.montages.values() {
+        require(
+            montage.handle.id() != 0
+                && montage.handle.id() < state.next_montage_id
+                && handles.insert(montage.handle.id()),
+            "invalid or duplicate montage handle",
+        )?;
+        require(
+            montage.cursor.is_finite()
+                && montage.speed.is_finite()
+                && montage.blend_weight.is_finite()
+                && (0.0..=1.0).contains(&montage.blend_weight)
+                && montage.blend_elapsed.is_finite()
+                && montage.blend_elapsed >= 0.0,
+            "invalid montage timing or weight",
+        )?;
+        require(
+            (montage.current_section as usize) < montage.section_links.len()
+                && montage
+                    .section_links
+                    .iter()
+                    .flatten()
+                    .all(|section| (*section as usize) < montage.section_links.len()),
+            "invalid montage section link",
+        )?;
+    }
+    validate_blob(&state.state, graph)?;
+    validate_runtime(&state.runtime, graph, None)
+}
+
+fn validate_blob(bytes: &[u8], graph: &AnimationGraph) -> Result<(), AnimationStateError> {
+    let float = |offset: usize| -> Result<(), AnimationStateError> {
+        let value = bytes
+            .get(offset..offset.saturating_add(4))
+            .and_then(|bytes| <[u8; 4]>::try_from(bytes).ok())
+            .map(f32::from_le_bytes);
+        require(
+            value.is_some_and(f32::is_finite),
+            "invalid graph cursor or procedural state",
+        )
+    };
+    for node in &graph.nodes {
+        match node {
+            GraphNode::SampleClip { cursor_offset, .. } => float(*cursor_offset as usize)?,
+            GraphNode::BlendSpace1D { entries, .. } => {
+                for entry in entries {
+                    float(entry.cursor_offset as usize)?;
+                }
+            }
+            GraphNode::BlendSpace2D { entries, .. } => {
+                for entry in entries {
+                    float(entry.cursor_offset as usize)?;
+                }
+            }
+            GraphNode::StateMachine {
+                state_offset,
+                states,
+                ..
+            } => {
+                let offset = *state_offset as usize;
+                for relative in [0, 2, 4] {
+                    let index = bytes
+                        .get(offset + relative..offset + relative + 2)
+                        .and_then(|bytes| <[u8; 2]>::try_from(bytes).ok())
+                        .map(u16::from_le_bytes);
+                    require(
+                        index.is_some_and(|index| {
+                            index == u16::MAX || (index as usize) < states.len()
+                        }),
+                        "invalid state-machine state index",
+                    )?;
+                }
+                float(offset + 6)?;
+                float(offset + 10)?;
+            }
+            GraphNode::MotionMatch { state_offset, .. } => float(*state_offset as usize + 2)?,
+            GraphNode::LookAt {
+                state_offset,
+                config,
+                ..
+            } => {
+                for i in 0..config.bone_chain.len() * 4 {
+                    float(*state_offset as usize + i * 4)?;
+                }
+            }
+            GraphNode::FootPlacement { state_offset, .. } => {
+                for i in 0..8 {
+                    float(*state_offset as usize + i * 4)?;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn pose_valid(pose: &PoseBuffer, count: Option<usize>) -> bool {
+    pose.transforms.len() <= u16::MAX as usize
+        && count.is_none_or(|count| pose.transforms.len() == count)
+        && pose.transforms.iter().all(|bone| {
+            bone.translation.is_finite()
+                && bone.scale.is_finite()
+                && bone.rotation.is_finite()
+                && (bone.rotation.length_squared() - 1.0).abs() < 0.001
+        })
+}
+
+pub(super) fn validate_runtime(
+    runtime: &GraphRuntimeState,
+    graph: &AnimationGraph,
+    bone_count: Option<u16>,
+) -> Result<(), AnimationStateError> {
+    if let Some(bones) = &runtime.pose_bones {
+        require(
+            bones.len() <= u16::MAX as usize
+                && bones.windows(2).all(|pair| pair[0] < pair[1])
+                && bone_count.is_none_or(|count| bones.iter().all(|bone| *bone < count)),
+            "invalid compact pose bone mapping",
+        )?;
+    }
+    let count = runtime
+        .pose_bones
+        .as_ref()
+        .map(Vec::len)
+        .or(bone_count.map(usize::from));
+    require(
+        runtime
+            .previous_output_pose
+            .as_ref()
+            .is_none_or(|pose| pose_valid(pose, count))
+            && runtime
+                .previous_previous_output_pose
+                .as_ref()
+                .is_none_or(|pose| pose_valid(pose, count))
+            && runtime
+                .previous_entity_global
+                .is_none_or(|matrix| matrix.is_finite()),
+        "invalid previous pose or entity transform",
+    )?;
+    for (offset, pose) in &runtime.state_machine_transition_poses {
+        require(
+            graph.nodes.iter().any(|node| {
+                matches!(node,
+            GraphNode::StateMachine { state_offset, .. } if state_offset == offset)
+            }) && pose_valid(pose, count),
+            "invalid state-machine transition pose",
+        )?;
+    }
+    for (offset, delta) in &runtime.state_machine_transition_deltas {
+        require(
+            graph.nodes.iter().any(|node| {
+                matches!(node,
+            GraphNode::StateMachine { state_offset, .. } if state_offset == offset)
+            }) && delta.translation.is_finite()
+                && delta.rotation.is_finite()
+                && (delta.rotation.length_squared() - 1.0).abs() < 0.001,
+            "invalid transition root motion",
+        )?;
+    }
+    for (states, motion) in [
+        (&runtime.inertializers, false),
+        (&runtime.motion_match_inertializers, true),
+    ] {
+        for (offset, state) in states {
+            require(
+                graph.nodes.iter().any(|node| match node {
+                    GraphNode::Inertialize { state_offset, .. } if !motion => {
+                        state_offset == offset
+                    }
+                    GraphNode::MotionMatch { state_offset, .. } if motion => state_offset == offset,
+                    _ => false,
+                }),
+                "procedural state references a different graph node",
+            )?;
+            let inertial = &state.inertialization;
+            require(
+                inertial.duration.is_finite()
+                    && inertial.duration >= 0.0
+                    && inertial.remaining_time.is_finite()
+                    && inertial.remaining_time >= 0.0
+                    && inertial.remaining_time <= inertial.duration
+                    && inertial.bones.len() <= u16::MAX as usize
+                    && count.is_none_or(|count| inertial.bones.len() == count)
+                    && state
+                        .previous_target
+                        .as_ref()
+                        .is_none_or(|pose| pose_valid(pose, Some(inertial.bones.len())))
+                    && inertial.bones.iter().all(|bone| {
+                        bone.translation_offset.is_finite()
+                            && bone.translation_velocity.is_finite()
+                            && bone.rotation_offset.is_finite()
+                            && bone.rotation_velocity.is_finite()
+                            && bone.scale_offset.is_finite()
+                            && bone.scale_velocity.is_finite()
+                    }),
+                "invalid inertialization state",
+            )?;
+        }
+    }
+    Ok(())
+}

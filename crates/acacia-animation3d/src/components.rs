@@ -18,6 +18,9 @@ use crate::skinning::Skin;
 use crate::tags::ActiveTagTracker;
 use crate::update_mode::AnimationUpdateMode;
 
+mod state;
+pub use state::{AnimationStateError, AnimatorState};
+
 // ---------------------------------------------------------------------------
 // SkeletonRef
 // ---------------------------------------------------------------------------
@@ -156,6 +159,8 @@ pub struct Animator3D {
     next_montage_id: u64,
     #[node_component(skip, default = None)]
     last_synced_graph: Option<Arc<AnimationGraph>>,
+    #[node_component(skip, default = 0)]
+    pub(crate) restore_revision: u64,
 }
 
 impl Animator3D {
@@ -172,6 +177,7 @@ impl Animator3D {
             tag_tracker: ActiveTagTracker::new(),
             next_montage_id: 1,
             last_synced_graph: None,
+            restore_revision: 0,
         }
     }
 
@@ -189,6 +195,7 @@ impl Animator3D {
                 tag_tracker: ActiveTagTracker::new(),
                 next_montage_id: 1,
                 last_synced_graph: None,
+                restore_revision: 0,
             };
         };
 
@@ -204,6 +211,7 @@ impl Animator3D {
             tag_tracker: ActiveTagTracker::new(),
             next_montage_id: 1,
             last_synced_graph: None,
+            restore_revision: 0,
         }
     }
 
