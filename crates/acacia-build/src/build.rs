@@ -302,6 +302,11 @@ pub fn cmd_build_with_options(
         step_pack_nodes(&ctx, &import_service)
     })?;
     drop(import_service);
+    // Resolve decoder features from the same catalog the player will load.
+    progress.run(BuildStage::PackContentGroups, || {
+        step_pack_content_groups(&ctx, &shaders.project_assets)
+    })?;
+    progress.run(BuildStage::GenerateCatalog, || step_generate_catalog(&ctx))?;
     let runtime_dir = progress.run(BuildStage::CompileRuntime, || {
         step_compile_runtime(
             &mut ctx,
@@ -309,10 +314,6 @@ pub fn cmd_build_with_options(
             &node_capabilities,
         )
     })?;
-    progress.run(BuildStage::PackContentGroups, || {
-        step_pack_content_groups(&ctx, &shaders.project_assets)
-    })?;
-    progress.run(BuildStage::GenerateCatalog, || step_generate_catalog(&ctx))?;
     let linked_dir = progress.run(BuildStage::StagePlayer, || {
         step_link(
             &ctx,

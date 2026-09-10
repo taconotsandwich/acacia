@@ -365,6 +365,7 @@ enabled = []
         !staging_path.exists(),
         "staging should be cleaned up after catalog generation"
     );
+    assert!(content_compression_cargo_features(&ctx).unwrap().is_empty());
 }
 
 #[test]
