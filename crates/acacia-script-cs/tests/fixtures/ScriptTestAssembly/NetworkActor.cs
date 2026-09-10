@@ -14,11 +14,10 @@ public partial class NetworkActor : AcaciaScript, IAwake, IUpdate
     public string? AwakeLabel { get; private set; }
     public int UpdateHealth { get; private set; }
 
-    [ServerRpc]
+    [ServerRpc(Predict = true)]
     private void ApplyInput(int health)
     {
         Health = health;
-        Network.AcknowledgeInput();
     }
 
     public void Update() => UpdateHealth = Health;

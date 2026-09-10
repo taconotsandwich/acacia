@@ -74,6 +74,7 @@ fn stale_cursor_cannot_rotate_new_dependencies_behind_known_updates() {
         script_fingerprints: BTreeMap::from([(
             known_update,
             ScriptSnapshotFingerprint {
+                input_ack: None,
                 digest: 3,
                 encoded_len: 1,
             },
@@ -202,6 +203,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
             (
                 prerequisite,
                 ScriptSnapshotFingerprint {
+                    input_ack: None,
                     digest: 1,
                     encoded_len: 1,
                 },
@@ -209,6 +211,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
             (
                 dependent,
                 ScriptSnapshotFingerprint {
+                    input_ack: None,
                     digest: 2,
                     encoded_len: 1,
                 },
@@ -336,6 +339,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
             (
                 remove_prerequisite,
                 ScriptSnapshotFingerprint {
+                    input_ack: None,
                     digest: 1,
                     encoded_len: 1,
                 },
@@ -343,6 +347,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
             (
                 remove_dependent,
                 ScriptSnapshotFingerprint {
+                    input_ack: None,
                     digest: 2,
                     encoded_len: 1,
                 },
@@ -403,6 +408,7 @@ pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKe
                 (
                     key,
                     ScriptSnapshotFingerprint {
+                        input_ack: None,
                         digest: key.script_type_id() as u128,
                         encoded_len: 1,
                     },

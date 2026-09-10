@@ -314,6 +314,7 @@ namespace Acacia.SourceGenerator
             public ulong DispatchId { get; }
             public ulong Signature { get; set; }
             public bool RequireOwner { get; set; }
+            public bool Predict { get; set; }
             public bool HasContext { get; set; }
 
             public RpcMethodInfo(

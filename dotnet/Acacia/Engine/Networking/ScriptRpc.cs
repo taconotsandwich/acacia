@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 namespace Acacia.Engine.Networking;
 
 public readonly record struct ScriptRpcMethod(
-    ulong Id, ulong Signature, bool IsServerRpc, bool RequireOwner);
+    ulong Id, ulong Signature, bool IsServerRpc, bool RequireOwner, bool Predict);
 
 public readonly record struct RpcContext(
     ClientId Sender, ulong NetworkEntity, ulong Sequence, uint InputTick, ulong ReceivedFrame)

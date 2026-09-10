@@ -107,3 +107,78 @@ fn input_acknowledgment_is_only_available_inside_a_received_owner_rpc() {
         });
     }
 }
+
+#[test]
+fn predicted_input_is_acknowledged_once_and_duplicates_never_reach_the_handler() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    for (sequence, value, calls) in [(u32::MAX, 11, 1), (0, 12, 2), (1, 13, 3)] {
+        client.send(replica, true, |ctx| {
+            Player::send_predicted_input(ctx, value, sequence).unwrap()
+        });
+        pump(&mut server, &mut client);
+        assert_eq!(server.read(entity).number, value);
+        assert_eq!(server.read(entity).calls, calls);
+        let ack = acknowledgment(&client, replica).unwrap();
+        assert_eq!(ack.sequence, InputSeq(sequence));
+        client.send(replica, true, |ctx| {
+            Player::send_predicted_input(ctx, 99, sequence).unwrap()
+        });
+        pump(&mut server, &mut client);
+        assert_eq!(server.read(entity).number, value);
+        assert_eq!(server.read(entity).calls, calls);
+        assert_eq!(acknowledgment(&client, replica).unwrap(), ack);
+    }
+    set_network_owner(&mut server.app.world, entity, None).unwrap();
+    pump(&mut server, &mut client);
+    set_network_owner(&mut server.app.world, entity, Some(PEER)).unwrap();
+    pump(&mut server, &mut client);
+    client.send(replica, true, |ctx| {
+        Player::send_predicted_input(ctx, 14, 0).unwrap()
+    });
+    pump(&mut server, &mut client);
+    assert_eq!(server.read(entity).number, 14);
+    assert_eq!(server.read(entity).calls, 4);
+    assert_eq!(
+        acknowledgment(&client, replica).unwrap().sequence,
+        InputSeq(0)
+    );
+}
+
+#[test]
+fn coalesced_owner_transfer_invalidates_the_previous_input_receipt() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    client.send(replica, true, |ctx| Player::send_input(ctx, 15, 9).unwrap());
+    pump(&mut server, &mut client);
+    assert!(acknowledgment(&client, replica).is_some());
+    set_network_owner(&mut server.app.world, entity, None).unwrap();
+    set_network_owner(&mut server.app.world, entity, Some(PEER)).unwrap();
+    pump(&mut server, &mut client);
+    assert_eq!(client.read(replica).number, 15);
+    assert_eq!(acknowledgment(&client, replica), None);
+}
+
+#[test]
+fn input_receipt_does_not_survive_local_script_replacement() {
+    let (mut server, mut client, _, replica) = ready_pair();
+    client.send(replica, true, |ctx| Player::send_input(ctx, 15, 9).unwrap());
+    pump(&mut server, &mut client);
+    assert!(acknowledgment(&client, replica).is_some());
+    acacia_script_rs::detach_native_script(
+        &mut client.app.world,
+        &client.registry,
+        replica,
+        ScriptTypeId::from_name(SCRIPT),
+    )
+    .unwrap();
+    assert_eq!(acknowledgment(&client, replica), None);
+    let mut pending = PendingScriptFields::default();
+    pending.scripts.insert(
+        SCRIPT.into(),
+        acacia_scripting_core::field_tlv::encode_value_table(&Default::default()),
+    );
+    client.app.world.add_component(replica, pending);
+    let report = attach_pending_native_scripts(&mut client.app.world, &client.registry);
+    assert!(report.failures.is_empty());
+    assert_eq!(report.attached, 1);
+    assert_eq!(acknowledgment(&client, replica), None);
+}

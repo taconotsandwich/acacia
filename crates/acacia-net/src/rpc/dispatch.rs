@@ -137,11 +137,13 @@ pub(crate) fn dispatch_script_rpcs(world: &mut World) {
             }
             continue;
         }
+        let execution = super::ScriptRpcExecution::new(world, &invocation);
+        if invocation.method.predict && execution.validate(world).is_err() {
+            continue;
+        }
         let previous = world.remove_resource::<ScriptRpcContext>();
         world.insert_resource(invocation.context);
-        #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
         let previous_execution = {
-            let execution = super::ScriptRpcExecution::new(world, &invocation);
             let previous = world.remove_resource::<super::ScriptRpcExecution>();
             world.insert_resource(execution);
             previous
@@ -169,15 +171,20 @@ pub(crate) fn dispatch_script_rpcs(world: &mut World) {
         if let Some(previous) = previous {
             world.insert_resource(previous);
         }
-        #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
         {
             world.remove_resource::<super::ScriptRpcExecution>();
             if let Some(previous) = previous_execution {
                 world.insert_resource(previous);
             }
         }
-        if let Err(error) = completed {
-            std::panic::resume_unwind(error);
+        match completed {
+            Ok(true) if invocation.method.predict => {
+                if let Err(error) = execution.apply(world) {
+                    tracing::debug!(%error, "discarded invalid predicted input acknowledgment");
+                }
+            }
+            Ok(_) => {}
+            Err(error) => std::panic::resume_unwind(error),
         }
     }
 }

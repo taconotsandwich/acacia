@@ -70,6 +70,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
         let server = attribute.path().is_ident("server_rpc");
         let mut wire_name = method.sig.ident.to_string();
         let mut require_owner = server;
+        let mut predict = false;
         let mut target = "all".to_owned();
         if let syn::Meta::List(_) = &attribute.meta {
             attribute.parse_nested_meta(|meta| {
@@ -77,6 +78,12 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                     wire_name = meta.value()?.parse::<LitStr>()?.value();
                 } else if meta.path.is_ident("require_owner") && server {
                     require_owner = meta.value()?.parse::<syn::LitBool>()?.value;
+                } else if meta.path.is_ident("predict") && server {
+                    predict = if meta.input.peek(syn::Token![=]) {
+                        meta.value()?.parse::<syn::LitBool>()?.value
+                    } else {
+                        true
+                    };
                 } else if meta.path.is_ident("target") && !server {
                     target = meta.value()?.parse::<LitStr>()?.value();
                 } else {
@@ -91,6 +98,12 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             return Err(syn::Error::new_spanned(
                 attribute,
                 "RPC wire names must be nonempty and unique",
+            ));
+        }
+        if predict && !require_owner {
+            return Err(syn::Error::new_spanned(
+                attribute,
+                "predicted inputs require ownership",
             ));
         }
         let sig = &method.sig;
@@ -199,6 +212,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 signature: ::acacia_net::rpc::generated::method_id(#signature),
                 direction: ::acacia_script_rs::rpc::ScriptRpcDirection::#direction,
                 require_owner: #require_owner,
+                predict: #predict,
             }
         });
         let locals: Vec<_> = (0..types.len())

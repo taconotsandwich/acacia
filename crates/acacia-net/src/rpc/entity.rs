@@ -92,11 +92,7 @@ pub enum ScriptRpcError {
 
 impl ScriptRpcInbox {
     pub fn register(&mut self, method: ScriptRpcMethod) -> Result<(), ScriptRpcError> {
-        if method.id == 0
-            || method.script_type == 0
-            || method.signature == 0
-            || (method.direction == ScriptRpcDirection::Client && method.require_owner)
-        {
+        if !method.is_valid() {
             return Err(ScriptRpcError::InvalidMethod);
         }
         if let Some(existing) = self.methods.get(&method.id) {
@@ -116,7 +112,11 @@ impl ScriptRpcInbox {
             digest.update(&method.id.to_le_bytes());
             digest.update(&method.script_type.to_le_bytes());
             digest.update(&method.signature.to_le_bytes());
-            digest.update(&[method.direction as u8, u8::from(method.require_owner)]);
+            digest.update(&[
+                method.direction as u8,
+                u8::from(method.require_owner),
+                u8::from(method.predict),
+            ]);
         }
         self.schema_digest = digest.digest128();
         Ok(())
@@ -164,7 +164,11 @@ impl ScriptRpcInbox {
             digest.update(&method.id.to_le_bytes());
             digest.update(&network_type.to_le_bytes());
             digest.update(&method.signature.to_le_bytes());
-            digest.update(&[method.direction as u8, u8::from(method.require_owner)]);
+            digest.update(&[
+                method.direction as u8,
+                u8::from(method.require_owner),
+                u8::from(method.predict),
+            ]);
         }
         Ok(digest.digest128())
     }

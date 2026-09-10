@@ -178,6 +178,21 @@ impl EcsIrServerReplication {
                     .copied(),
             );
         }
+        for baseline in self.peers.values() {
+            dirty.extend(
+                baseline
+                    .script_fingerprints
+                    .iter()
+                    .filter_map(|(key, fingerprint)| {
+                        (fingerprint.input_ack.is_some()
+                            && current.scripts.contains_key(key)
+                            && world
+                                .get_resource::<super::super::ScriptInputProgress>()
+                                .is_none_or(|inputs| !inputs.server.contains_key(key)))
+                        .then_some(*key)
+                    }),
+            );
+        }
         let native_read = world.change_read(&self.native_changes);
         #[cfg(feature = "native-script-replication")]
         let dirty = {

@@ -29,7 +29,9 @@ public static partial class ScriptRuntime
         foreach (ScriptRpcMethod method in methods)
         {
             if (method.Id == 0 || method.Signature == 0 ||
-                (!method.IsServerRpc && method.RequireOwner) || !ids.Add(method.Id))
+                (!method.IsServerRpc && method.RequireOwner) ||
+                (method.Predict && (!method.IsServerRpc || !method.RequireOwner)) ||
+                !ids.Add(method.Id))
                 throw new ArgumentException("Script RPC metadata is invalid.", nameof(methods));
         }
         lock (s_rpcMethods)
@@ -55,7 +57,8 @@ public static partial class ScriptRuntime
             {
                 StatusCode status = NativeMethods.acacia_script_register_rpc(
                     new ScriptTypeId { Id = scriptType }, method.Id, method.Signature,
-                    method.IsServerRpc ? (byte)0 : (byte)1, method.RequireOwner ? (byte)1 : (byte)0);
+                    method.IsServerRpc ? (byte)0 : (byte)1, method.RequireOwner ? (byte)1 : (byte)0,
+                    method.Predict ? (byte)1 : (byte)0);
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Failed to register script RPC", status));
             }

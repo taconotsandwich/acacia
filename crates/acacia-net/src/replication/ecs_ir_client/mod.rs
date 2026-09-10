@@ -170,8 +170,9 @@ impl EcsIrClientReplication {
                 let generation = world
                     .get_resource::<super::ReplicationBridgeSession>()
                     .map_or(0, |bridge| bridge.status().generation);
-                if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
-                    progress.publish(generation, peer, batch);
+                if let Some(mut progress) = world.remove_resource::<super::ScriptInputProgress>() {
+                    progress.publish(world, generation, peer, batch);
+                    world.insert_resource(progress);
                 }
                 Ok(EcsIrAck::new(sequence))
             })?;

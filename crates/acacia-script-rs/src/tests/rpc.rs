@@ -63,6 +63,7 @@ fn rpc_record() -> ScriptRecord {
         signature: 9,
         direction: ScriptRpcDirection::Server,
         require_owner: true,
+        predict: false,
     }]));
     record.invoke_rpc = Probe::<RpcActor>(core::marker::PhantomData).rpc_slot().1;
     record

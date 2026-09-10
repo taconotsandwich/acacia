@@ -182,6 +182,7 @@ fn register(app: &mut App, direction: ScriptRpcDirection) {
             signature: 3,
             direction,
             require_owner: direction == ScriptRpcDirection::Server,
+            predict: false,
         })
         .unwrap();
 }
@@ -335,6 +336,7 @@ fn entity_rpc_contract_mismatch_prevents_peer_readiness() {
             signature: 3,
             direction: ScriptRpcDirection::Server,
             require_owner: true,
+            predict: false,
         };
         match mismatch {
             0 => method.signature = 4,
@@ -386,6 +388,7 @@ fn entity_rpc_registration_change_restarts_handshake_and_discards_pending_calls(
             signature: 3,
             direction: ScriptRpcDirection::Server,
             require_owner: true,
+            predict: false,
         })
         .unwrap();
     ecs_ir_apply(&mut server.world);

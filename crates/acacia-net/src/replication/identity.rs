@@ -48,12 +48,21 @@ impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
         }
         let script_type = T::RPC_METHODS.first()?.script_type;
         let entity = self.entity();
+        let component = self
+            .resource::<super::script::NativeScriptReplication>()?
+            .registry
+            .get(acacia_scripting_core::ScriptTypeId(script_type))?
+            .component_type_id()?;
+        let attachment = self
+            .resource::<acacia_script_rs::lifecycle::NativeScriptStates>()?
+            .attachment_identity(entity, component);
         self.resource::<super::ScriptInputProgress>()?.read(
             self.resource::<ReplicationBridgeSession>().as_deref()?,
             self.resource::<super::EcsIrReplicationStatus>()
                 .as_deref()?,
             self.network_identity(entity)?,
             script_type,
+            attachment.map(|attachment| (entity, attachment)),
         )
     }
 

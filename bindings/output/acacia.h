@@ -1954,7 +1954,7 @@ acacia_status_code acacia_script_set_lifecycle_descriptor(acacia_script_type_id 
 acacia_status_code acacia_script_set_required_components(acacia_script_type_id type_id, const uint64_t* component_ids, int32_t count);
 acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
 acacia_status_code acacia_script_get_enabled(acacia_entity entity, acacia_script_type_id type_id, uint64_t attachment_identity, uint8_t* out_enabled);
-acacia_status_code acacia_script_register_rpc(acacia_script_type_id script_type, uint64_t method, uint64_t signature, uint8_t direction, uint8_t require_owner);
+acacia_status_code acacia_script_register_rpc(acacia_script_type_id script_type, uint64_t method, uint64_t signature, uint8_t direction, uint8_t require_owner, uint8_t predict);
 acacia_status_code acacia_script_register_network_contract(acacia_script_type_id script_type, uint64_t network_type);
 acacia_status_code acacia_render2d_sprite_renderer_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);

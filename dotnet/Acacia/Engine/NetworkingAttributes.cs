@@ -53,6 +53,7 @@ public sealed class ReplicatedAttribute : Attribute
 public sealed class ServerRpcAttribute : Attribute
 {
     public bool RequireOwner { get; set; } = true;
+    public bool Predict { get; set; }
 }
 
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]

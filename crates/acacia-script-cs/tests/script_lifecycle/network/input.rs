@@ -21,7 +21,7 @@ struct ActorMirror {
 
 #[acacia_net::network_methods]
 impl ActorMirror {
-    #[server_rpc(name = "ApplyInput")]
+    #[server_rpc(name = "ApplyInput", predict)]
     fn apply_input(&mut self, _ctx: &mut ScriptCtx<'_>, health: i32) {
         self.Health = health;
     }

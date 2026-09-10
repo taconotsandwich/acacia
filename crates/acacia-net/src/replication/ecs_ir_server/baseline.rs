@@ -14,6 +14,7 @@ use super::{
 pub(super) struct ScriptSnapshotFingerprint {
     pub(super) digest: u128,
     pub(super) encoded_len: u64,
+    pub(super) input_ack: Option<(crate::core::net::ConnectionId, crate::prediction::InputSeq)>,
 }
 
 impl ScriptSnapshotFingerprint {
@@ -21,17 +22,9 @@ impl ScriptSnapshotFingerprint {
         self,
         ack: Option<super::super::ecs_ir_wire::EcsIrInputAck>,
     ) -> Self {
-        let Some(ack) = ack else {
-            return self;
-        };
-        let mut hasher = xxhash_rust::xxh3::Xxh3::new();
-        hasher.update(b"acacia.script-input-state\0");
-        hasher.update(&self.digest.to_le_bytes());
-        hasher.update(&ack.owner().0.to_le_bytes());
-        hasher.update(&ack.sequence().0.to_le_bytes());
         Self {
-            digest: hasher.digest128(),
-            encoded_len: self.encoded_len,
+            input_ack: ack.map(|ack| (ack.owner(), ack.sequence())),
+            ..self
         }
     }
 
@@ -43,6 +36,7 @@ impl ScriptSnapshotFingerprint {
         Self {
             digest: hasher.digest128(),
             encoded_len: bytes.len() as u64,
+            input_ack: None,
         }
     }
 }

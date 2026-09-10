@@ -18061,18 +18061,18 @@ internal static partial class NativeMethods
     /// <summary>Register an RPC in the current transactional script registration set.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_rpc")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_register_rpc_native(ScriptTypeId script_type, ulong method, ulong signature, byte direction, byte require_owner);
+    private static partial StatusCode acacia_script_register_rpc_native(ScriptTypeId script_type, ulong method, ulong signature, byte direction, byte require_owner, byte predict);
 
-    internal static StatusCode acacia_script_register_rpc(ScriptTypeId script_type, ulong method, ulong signature, byte direction, byte require_owner)
+    internal static StatusCode acacia_script_register_rpc(ScriptTypeId script_type, ulong method, ulong signature, byte direction, byte require_owner, byte predict)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_script_register_rpc_native(script_type, method, signature, direction, require_owner);
+            return acacia_script_register_rpc_native(script_type, method, signature, direction, require_owner, predict);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_script_register_rpc_native(script_type, method, signature, direction, require_owner);
+            return acacia_script_register_rpc_native(script_type, method, signature, direction, require_owner, predict);
         }
         finally
         {

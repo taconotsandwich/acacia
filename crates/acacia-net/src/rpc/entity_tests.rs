@@ -9,6 +9,7 @@ fn inbox() -> ScriptRpcInbox {
             signature: 3,
             direction: ScriptRpcDirection::Server,
             require_owner: true,
+            predict: false,
         })
         .unwrap();
     inbox.synchronize(1, &[ConnectionId(1), ConnectionId(2)]);
@@ -202,6 +203,7 @@ fn rpc_admission_uses_the_shared_contract_instead_of_local_script_identity() {
             signature: 8,
             direction: ScriptRpcDirection::Server,
             require_owner: true,
+            predict: false,
         };
         let mut types = ScriptTypeMap::new();
         types.register(
@@ -231,4 +233,38 @@ fn rpc_admission_uses_the_shared_contract_instead_of_local_script_identity() {
         rust_rpc.network_schema_digest(&rust).unwrap(),
         managed_rpc.network_schema_digest(&managed).unwrap()
     );
+}
+
+#[test]
+fn predicted_rpc_contract_requires_server_ownership_and_changes_the_schema() {
+    let method = ScriptRpcMethod {
+        id: 1,
+        script_type: 2,
+        signature: 3,
+        direction: ScriptRpcDirection::Server,
+        require_owner: true,
+        predict: true,
+    };
+    assert!(method.is_valid());
+    assert!(!ScriptRpcMethod {
+        require_owner: false,
+        ..method
+    }
+    .is_valid());
+    assert!(!ScriptRpcMethod {
+        direction: ScriptRpcDirection::Client,
+        require_owner: false,
+        ..method
+    }
+    .is_valid());
+    let mut predicted = ScriptRpcInbox::default();
+    predicted.register(method).unwrap();
+    let mut ordinary = ScriptRpcInbox::default();
+    ordinary
+        .register(ScriptRpcMethod {
+            predict: false,
+            ..method
+        })
+        .unwrap();
+    assert_ne!(predicted.schema_digest(), ordinary.schema_digest());
 }

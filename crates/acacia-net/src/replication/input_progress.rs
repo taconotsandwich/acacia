@@ -6,7 +6,7 @@ use crate::core::net::ConnectionId;
 use crate::prediction::InputSeq;
 use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A processed input confirmed by the script state applied in the same batch.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -27,6 +27,7 @@ pub(crate) struct AcceptedInput {
 
 #[derive(Clone, Copy)]
 struct AppliedInput {
+    attachment: (Entity, u64),
     generation: u64,
     snapshot_sequence: u64,
     ack: EcsIrInputAck,
@@ -58,13 +59,25 @@ impl ScriptInputProgress {
 
     pub(crate) fn publish(
         &mut self,
+        world: &World,
         generation: u64,
         peer: ConnectionId,
         batch: &EcsIrSnapshotBatch,
     ) {
+        let replaced = batch
+            .scripts()
+            .iter()
+            .map(|bytes| {
+                let snapshot = super::script::decode_script_snapshot(bytes)
+                    .expect("published script snapshot was validated");
+                EcsIrScriptKey::new(snapshot.entity(), snapshot.script_type_id())
+                    .expect("published script identity was validated")
+            })
+            .collect::<BTreeSet<_>>();
         self.client.retain(|(source, key), input| {
             *source != peer.0
-                || (input.generation == generation
+                || (!replaced.contains(key)
+                    && input.generation == generation
                     && batch.despawns().binary_search(&key.entity()).is_err()
                     && batch.removed_scripts().binary_search(key).is_err()
                     && batch.owners().iter().all(|owner| {
@@ -72,9 +85,29 @@ impl ScriptInputProgress {
                     }))
         });
         for ack in batch.input_acks() {
+            let attachment = world
+                .get_resource::<super::NetworkEntityMappings>()
+                .and_then(|mappings| {
+                    mappings
+                        .resolve_inbound(peer, ack.key().entity())
+                        .ok()
+                        .flatten()
+                })
+                .and_then(|entity| {
+                    crate::rpc::dispatch::attachment_identity(
+                        world,
+                        entity,
+                        ack.key().script_type_id(),
+                    )
+                    .map(|attachment| (entity, attachment))
+                });
+            let Some(attachment) = attachment else {
+                continue;
+            };
             self.client.insert(
                 (peer.0, ack.key()),
                 AppliedInput {
+                    attachment,
                     generation,
                     snapshot_sequence: batch.sequence().get(),
                     ack: *ack,
@@ -89,6 +122,7 @@ impl ScriptInputProgress {
         status: &EcsIrReplicationStatus,
         identity: super::NetworkIdentity,
         script_type: u64,
+        attachment: Option<(Entity, u64)>,
     ) -> Option<NetworkInputAck> {
         if bridge.status().role != ReplicationBridgeRole::Client {
             return None;
@@ -96,6 +130,7 @@ impl ScriptInputProgress {
         let key = EcsIrScriptKey::new(identity.network_id, script_type).ok()?;
         self.client.iter().find_map(|((peer, candidate), input)| {
             (*candidate == key
+                && attachment == Some(input.attachment)
                 && input.generation == bridge.status().generation
                 && identity.owner == Some(input.ack.owner())
                 && status.current_peer_ready(bridge, ConnectionId(*peer)))
@@ -120,6 +155,8 @@ pub fn network_input_ack(
         world.get_resource::<EcsIrReplicationStatus>().as_deref()?,
         network_identity(world, entity)?,
         script_type,
+        crate::rpc::dispatch::attachment_identity(world, entity, script_type)
+            .map(|attachment| (entity, attachment)),
     )
 }
 

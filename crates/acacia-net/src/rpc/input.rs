@@ -56,8 +56,13 @@ impl ScriptRpcExecution {
         Ok(())
     }
 
-    #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
-    fn apply(self, world: &mut World) -> Result<(), ScriptRpcError> {
+    pub(crate) fn validate(self, world: &World) -> Result<(), ScriptRpcError> {
+        if self.method.direction != ScriptRpcDirection::Server || !self.method.require_owner {
+            return Err(ScriptRpcError::NotOwner);
+        }
+        if self.attachment.is_none() {
+            return Err(ScriptRpcError::UnknownEntity);
+        }
         let bridge = world
             .get_resource::<ReplicationBridgeSession>()
             .ok_or(ScriptRpcError::PeerNotReady)?;
@@ -87,7 +92,7 @@ impl ScriptRpcExecution {
         let key = EcsIrScriptKey::new(identity.network_id, self.method.script_type)
             .map_err(|_| ScriptRpcError::UnknownMethod)?;
         let progress = world
-            .get_resource_mut::<ScriptInputProgress>()
+            .get_resource::<ScriptInputProgress>()
             .ok_or(ScriptRpcError::CommandsUnavailable)?;
         let sequence = InputSeq(self.context.input_tick);
         if let Some(previous) = progress.server.get(&key) {
@@ -101,6 +106,17 @@ impl ScriptRpcExecution {
         } else if progress.server.len() >= crate::replication::MAX_ECS_IR_SERVER_SCRIPTS {
             return Err(ScriptRpcError::Capacity);
         }
+        Ok(())
+    }
+
+    pub(crate) fn apply(self, world: &mut World) -> Result<(), ScriptRpcError> {
+        self.validate(world)?;
+        let key = EcsIrScriptKey::new(self.context.network_entity, self.method.script_type)
+            .map_err(|_| ScriptRpcError::UnknownMethod)?;
+        let sequence = InputSeq(self.context.input_tick);
+        let progress = world
+            .get_resource_mut::<ScriptInputProgress>()
+            .ok_or(ScriptRpcError::CommandsUnavailable)?;
         progress.server.insert(
             key,
             AcceptedInput {

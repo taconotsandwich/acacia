@@ -151,12 +151,7 @@ impl ScriptTypeMap {
         &mut self,
         method: crate::script_rpc::ScriptRpcMethod,
     ) -> Result<(), &'static str> {
-        use crate::script_rpc::ScriptRpcDirection;
-        if method.id == 0
-            || method.script_type == 0
-            || method.signature == 0
-            || (method.direction == ScriptRpcDirection::Client && method.require_owner)
-        {
+        if !method.is_valid() {
             return Err("invalid script RPC metadata");
         }
         let staged = self.staged.is_some();

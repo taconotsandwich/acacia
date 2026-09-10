@@ -33,7 +33,7 @@ namespace Acacia.SourceGenerator
                 foreach (RpcMethodInfo method in script.RpcMethods)
                 {
                     bool server = method.Direction == RpcDirection.ServerRpc;
-                    sb.AppendLine($"                    new(0x{method.DispatchId:X16}UL, 0x{method.Signature:X16}UL, {(server ? "true" : "false")}, {(method.RequireOwner ? "true" : "false")}),");
+                    sb.AppendLine($"                    new(0x{method.DispatchId:X16}UL, 0x{method.Signature:X16}UL, {(server ? "true" : "false")}, {(method.RequireOwner ? "true" : "false")}, {(method.Predict ? "true" : "false")}),");
                 }
                 sb.AppendLine("                });");
             }

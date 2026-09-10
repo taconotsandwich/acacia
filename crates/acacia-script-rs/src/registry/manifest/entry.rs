@@ -117,12 +117,7 @@ pub(in crate::registry) fn build_entry(
         || record.rpc_methods.len() > 4096
         || record.rpc_methods.is_empty() != record.invoke_rpc.is_none()
         || record.rpc_methods.iter().any(|method| {
-            method.id == 0
-                || method.signature == 0
-                || method.script_type != type_id.0
-                || (method.direction == crate::rpc::ScriptRpcDirection::Client
-                    && method.require_owner)
-                || !method_ids.insert(method.id)
+            !method.is_valid() || method.script_type != type_id.0 || !method_ids.insert(method.id)
         })
     {
         return Err(RegistryError::MalformedManifest {

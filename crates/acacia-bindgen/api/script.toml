@@ -162,6 +162,7 @@ params = [
     { name = "signature", type = "u64" },
     { name = "direction", type = "u8" },
     { name = "require_owner", type = "u8" },
+    { name = "predict", type = "u8" },
 ]
 doc = "Register an RPC in the current transactional script registration set."
 

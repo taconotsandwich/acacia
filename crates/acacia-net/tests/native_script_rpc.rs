@@ -76,6 +76,12 @@ impl Player {
         ctx.acknowledge_network_input().unwrap();
     }
 
+    #[server_rpc(name = "PredictedInput", predict)]
+    fn predicted_input(&mut self, _ctx: &mut ScriptCtx<'_>, number: u64) {
+        self.number = number;
+        self.calls += 1;
+    }
+
     #[client_rpc(name = "Notice", target = "single")]
     fn notice(&mut self, _ctx: &mut ScriptCtx<'_>, notice: u32) {
         self.notice = notice;

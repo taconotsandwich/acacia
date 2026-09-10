@@ -134,6 +134,7 @@ namespace Acacia.SourceGenerator
                 bool isServerRpc = false;
                 bool isClientRpc = false;
                 bool requireOwner = true;
+                bool predict = false;
                 string? rpcTargetExpr = null;
                 bool isServer = false;
                 bool isClient = false;
@@ -144,8 +145,12 @@ namespace Acacia.SourceGenerator
                     {
                         isServerRpc = true;
                         foreach (KeyValuePair<string, TypedConstant> kv in attr.NamedArguments)
+                        {
                             if (kv.Key == "RequireOwner" && kv.Value.Value is bool value)
                                 requireOwner = value;
+                            if (kv.Key == "Predict" && kv.Value.Value is bool predicted)
+                                predict = predicted;
+                        }
                     }
                     else if (IsEngineAttribute(attr, "ClientRpcAttribute"))
                     {
@@ -177,7 +182,7 @@ namespace Acacia.SourceGenerator
                         method.Parameters.Any(p => p.RefKind != RefKind.None) ||
                         symbol.GetMembers(method.Name).OfType<IMethodSymbol>().Count() != 1 ||
                         symbol.GetMembers("Send" + method.Name).Length != 0 ||
-                        (isServerRpc && isClientRpc))
+                        (isServerRpc && isClientRpc) || (predict && !requireOwner))
                     {
                         declarationViolations.Add(new RpcDeclarationViolation(
                             $"RPC '{method.Name}' requires a non-generic top-level partial AcaciaScript and one synchronous instance method without overloads, virtual dispatch, ref parameters, or a conflicting Send{method.Name} member.",
@@ -247,6 +252,7 @@ namespace Acacia.SourceGenerator
                         dispatchId)
                     {
                         RequireOwner = isServerRpc && requireOwner,
+                        Predict = predict,
                         HasContext = hasContext,
                         Signature = XxHash3.HashUtf8("acacia.rpc:" +
                             string.Join(",", parameters.Select(p => RpcWireType(p.Classification)))),

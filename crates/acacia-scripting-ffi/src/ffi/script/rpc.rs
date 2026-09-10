@@ -33,6 +33,7 @@ pub extern "C" fn acacia_script_register_rpc(
     signature: u64,
     direction: u8,
     require_owner: u8,
+    predict: u8,
 ) -> StatusCode {
     let direction = match direction {
         0 => ScriptRpcDirection::Server,
@@ -42,7 +43,7 @@ pub extern "C" fn acacia_script_register_rpc(
             return StatusCode::InvalidArgument;
         }
     };
-    if require_owner > 1 {
+    if require_owner > 1 || predict > 1 {
         set_last_error("invalid RPC ownership policy");
         return StatusCode::InvalidArgument;
     }
@@ -53,6 +54,7 @@ pub extern "C" fn acacia_script_register_rpc(
             signature,
             direction,
             require_owner: require_owner != 0,
+            predict: predict != 0,
         })
     }) {
         Some(Some(Ok(()))) => StatusCode::Ok,
@@ -80,11 +82,15 @@ mod tests {
     #[test]
     fn rpc_registration_rejects_invalid_flags_without_entering_the_world() {
         assert_eq!(
-            acacia_script_register_rpc(FfiScriptTypeId(1), 2, 3, 2, 0),
+            acacia_script_register_rpc(FfiScriptTypeId(1), 2, 3, 2, 0, 0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_script_register_rpc(FfiScriptTypeId(1), 2, 3, 0, 2),
+            acacia_script_register_rpc(FfiScriptTypeId(1), 2, 3, 0, 2, 0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_script_register_rpc(FfiScriptTypeId(1), 2, 3, 0, 1, 2),
             StatusCode::InvalidArgument
         );
     }
@@ -102,15 +108,15 @@ mod tests {
         world.insert_resource(types);
         let _guard = enter_world_ptr(&mut world).unwrap();
         assert_eq!(
-            acacia_script_register_rpc(FfiScriptTypeId(u64::MAX), u64::MAX, u64::MAX - 1, 0, 1),
+            acacia_script_register_rpc(FfiScriptTypeId(u64::MAX), u64::MAX, u64::MAX - 1, 0, 1, 0),
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_script_register_rpc(FfiScriptTypeId(u64::MAX), u64::MAX, 5, 0, 1),
+            acacia_script_register_rpc(FfiScriptTypeId(u64::MAX), u64::MAX, 5, 0, 1, 0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_script_register_rpc(FfiScriptTypeId(1), 1, 2, 0, 1),
+            acacia_script_register_rpc(FfiScriptTypeId(1), 1, 2, 0, 1, 0),
             StatusCode::InvalidArgument
         );
         let methods: Vec<_> = world.resource::<ScriptTypeMap>().rpc_methods().collect();
@@ -122,7 +128,7 @@ mod tests {
     #[test]
     fn rpc_registration_requires_an_active_world() {
         assert_eq!(
-            acacia_script_register_rpc(FfiScriptTypeId(1), 2, 3, 0, 1),
+            acacia_script_register_rpc(FfiScriptTypeId(1), 2, 3, 0, 1, 0),
             StatusCode::InternalError
         );
     }

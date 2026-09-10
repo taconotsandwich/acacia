@@ -8,6 +8,7 @@ fn method(id: u64) -> ScriptRpcMethod {
         signature: 9,
         direction: ScriptRpcDirection::Server,
         require_owner: true,
+        predict: false,
     }
 }
 
