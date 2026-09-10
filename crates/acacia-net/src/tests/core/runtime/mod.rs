@@ -355,3 +355,30 @@ fn tap_byte_budget_drops_oldest_and_reports_encoded_bytes() {
     assert_eq!(queue.len(), 1);
     assert_eq!(queue.front().unwrap().from, ConnectionId(2));
 }
+
+#[cfg(feature = "ffi")]
+#[test]
+fn reliable_protocol_inbox_retains_existing_records_until_overflow_disconnect() {
+    let budget = Arc::new(RawInboxBudget::default());
+    let mut inbox = RawInboxBuffer::new(budget.clone());
+    inbox.lossless = true;
+    let peer = ConnectionId(1);
+    for value in 0..RAW_INBOX_QUEUE_CAPACITY_PER_PEER {
+        assert!(
+            inbox
+                .push(
+                    peer,
+                    ChannelKind::ReliableOrdered,
+                    &(value as u64).to_le_bytes()
+                )
+                .stored
+        );
+    }
+    let overflow = inbox.push(peer, ChannelKind::ReliableOrdered, b"overflow");
+    assert!(!overflow.stored);
+    assert_eq!(overflow.messages_dropped, 1);
+    for value in 0..RAW_INBOX_QUEUE_CAPACITY_PER_PEER {
+        assert_eq!(inbox.pop_front().unwrap().2, (value as u64).to_le_bytes());
+    }
+    assert_eq!(budget.total_bytes(), 0);
+}

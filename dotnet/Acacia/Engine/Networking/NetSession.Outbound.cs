@@ -197,12 +197,13 @@ public sealed partial class NetSession {
                 _backend.RegisterRecv(inbox.TypeId, inbox.Channel);
         }
 
-        if (_ecsIrMessageTypeId != 0)
+        if (DrivesEcsIrBridge && _ecsIrMessageTypeId != 0)
             _backend.RegisterRecv(_ecsIrMessageTypeId, ChannelKind.ReliableOrdered);
     }
 
     private bool DrivesEcsIrBridge =>
         _ecsIrBridge is not null
+        && _backend is not NativeNetBackend
         && IsRuntimeWorldBridgeOwner(_allowsNativeQuic, _standaloneHandle);
 
     internal static bool IsRuntimeWorldBridgeOwner(
@@ -237,9 +238,8 @@ public sealed partial class NetSession {
         }
 
         BindEcsIrTransport();
-        ulong generation = NextEcsIrGeneration();
         EcsIrBridgeRole role = _pendingEcsIrRole.Value;
-        uint status = _ecsIrBridge.SetSession(role, generation);
+        uint status = _ecsIrBridge.SetSession(role);
         NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_set_session");
         _ecsIrRole = role;
         _ecsIrDeactivationPending = false;
@@ -266,8 +266,7 @@ public sealed partial class NetSession {
         }
 
         _ecsIrDeactivationPending = true;
-        ulong generation = NextEcsIrGeneration();
-        uint status = _ecsIrBridge!.SetSession(EcsIrBridgeRole.Offline, generation);
+        uint status = _ecsIrBridge!.SetSession(EcsIrBridgeRole.Offline);
         if (abandonIfWorldUnavailable && status == (uint)NetError.WorldUnavailable)
         {
             NetStatus.ConsumeAndIgnoreLastError();
@@ -278,17 +277,6 @@ public sealed partial class NetSession {
         NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_set_session");
         _ecsIrRole = EcsIrBridgeRole.Offline;
         _ecsIrDeactivationPending = false;
-    }
-
-    private static ulong NextEcsIrGeneration()
-    {
-        long generation = Interlocked.Increment(ref _ecsIrGenerationCounter);
-        if (generation <= 0)
-        {
-            throw new InvalidOperationException(
-                "The ECS IR replication generation counter is exhausted.");
-        }
-        return (ulong)generation;
     }
 
     private void BindEcsIrTransport()

@@ -440,3 +440,5 @@ fn generated_senders_share_capacity_with_deferred_and_outbound_calls() {
 
 #[path = "native_script_rpc/input.rs"]
 mod input;
+#[path = "native_script_rpc/transport.rs"]
+mod transport;

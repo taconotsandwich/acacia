@@ -309,7 +309,7 @@ public sealed partial class NetworkingIntegrationTests {
             previousGeneration = firstBridge.Transitions[^1].Generation;
         }
 
-        var replacementBridge = new FakeEcsIrBridge();
+        var replacementBridge = firstBridge;
         using var replacement = new NetSession(
             new EcsIrFakeBackend(),
             allowsNativeQuic: true,
@@ -317,7 +317,7 @@ public sealed partial class NetworkingIntegrationTests {
         replacement.StartServer(WebSocketServer(7778));
 
         Assert.True(
-            replacementBridge.Transitions[0].Generation > previousGeneration);
+            replacementBridge.Transitions[^1].Generation > previousGeneration);
     }
 
     [Fact]

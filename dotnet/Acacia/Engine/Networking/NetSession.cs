@@ -21,7 +21,7 @@ internal interface IEcsIrBridge
 {
     bool IsWorldAvailable { get; }
     ulong MessageTypeId { get; }
-    uint SetSession(EcsIrBridgeRole role, ulong generation);
+    uint SetSession(EcsIrBridgeRole role);
     uint PeerConnected(ulong peer);
     uint PeerDisconnected(ulong peer);
     uint LeaseDisconnect(out FfiReplicationBridgeDisconnectLease lease);
@@ -58,8 +58,8 @@ internal sealed class NativeEcsIrBridge : IEcsIrBridge
 
     public ulong MessageTypeId => NativeMethods.acacia_net_ecs_ir_message_type_id();
 
-    public uint SetSession(EcsIrBridgeRole role, ulong generation) =>
-        NativeMethods.acacia_net_ecs_ir_set_session((byte)role, generation);
+    public uint SetSession(EcsIrBridgeRole role) =>
+        NativeMethods.acacia_net_ecs_ir_set_session((byte)role);
 
     public uint PeerConnected(ulong peer) =>
         NativeMethods.acacia_net_ecs_ir_peer_connected(peer);
@@ -130,7 +130,6 @@ internal sealed class NativeEcsIrBridge : IEcsIrBridge
 /// </summary>
 public sealed partial class NetSession : IDisposable
 {
-    private static long _ecsIrGenerationCounter;
 
     // -----------------------------------------------------------------------
     // State (per session). All FFI calls today share the singleton `Net`

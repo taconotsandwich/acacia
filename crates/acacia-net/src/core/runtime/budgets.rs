@@ -93,14 +93,14 @@ pub(super) const TYPED_INBOX_BYTE_CAPACITY: usize =
 pub(super) const TYPED_INBOX_GLOBAL_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
 
 /// Raw FFI inboxes use the same per-type/global wire-byte policy.
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 pub(super) const RAW_INBOX_BYTE_CAPACITY: usize =
     crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 pub(super) const RAW_INBOX_GLOBAL_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 pub(super) const RAW_INBOX_QUEUE_CAPACITY_PER_PEER: usize = 64;
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 pub(super) const RAW_INBOX_BYTE_CAPACITY_PER_PEER: usize = RAW_INBOX_BYTE_CAPACITY;
 
 #[cfg(feature = "tap")]

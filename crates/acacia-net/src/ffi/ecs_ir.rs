@@ -1,4 +1,3 @@
-use crate::core::message::MessageTypeId;
 use crate::core::net::ConnectionId;
 
 use super::common::{
@@ -9,17 +8,18 @@ use super::{FfiReplicationBridgeDisconnectLease, FfiReplicationBridgeLease};
 
 #[no_mangle]
 pub extern "C" fn acacia_net_ecs_ir_message_type_id() -> u64 {
-    MessageTypeId::from_path("acacia::internal", "EcsReplicationBatch").raw()
+    crate::replication::native_transport::message_type_id().raw()
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_net_ecs_ir_set_session(role: u8, generation: u64) -> u32 {
+pub extern "C" fn acacia_net_ecs_ir_set_session(role: u8) -> u32 {
     let Some(role) = crate::replication::ReplicationBridgeRole::from_u8(role) else {
         return status_invalid("invalid ECS IR replication role");
     };
     match with_replication_bridge(|bridge| {
         bridge
-            .transition(role, generation)
+            .restart(role)
+            .map(|_| ())
             .map_err(map_replication_bridge_error)
     }) {
         Ok(()) => status_ok(),

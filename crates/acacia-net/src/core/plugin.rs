@@ -270,6 +270,8 @@ fn do_build(app: &mut App, state: PluginState) {
     }
 
     app.add_resource(net);
+    #[cfg(feature = "script-replication")]
+    crate::replication::native_transport::attach(&mut app.world);
     let shutdown_owner = owner.clone();
     app.add_shutdown_hook("network-runtime", move |_world| shutdown_owner.shutdown());
 

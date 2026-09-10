@@ -1,12 +1,15 @@
 use super::*;
 use acacia_app::App;
 use acacia_ecs::WorldAccess;
+use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::replication::{
     EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry,
 };
+use acacia_net::{NetPlugin, NetworkSession, TransportConfig};
 use acacia_script_rs::rpc::ScriptRpcMethods;
 use acacia_script_rs::{script, NativeScriptRegistry, ScriptCtx};
 use std::sync::Arc;
+use std::time::Duration;
 
 #[script(network_contract = "Acacia.Test.Actor")]
 #[allow(non_snake_case)]
@@ -35,32 +38,15 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
         acacia_net::replication::script::NativeScriptReplication::new(registry.clone()).unwrap(),
     );
     client.add_plugin(EcsIrReplicationPlugin);
-    let bridge = client.world.resource::<ReplicationBridgeSession>();
-    bridge.transition(ReplicationBridgeRole::Client, 1).unwrap();
-    bridge.connect_peer(PEER).unwrap();
-    drop(bridge);
     (client, registry)
 }
 
-fn transfer(source: &App, target: &App) {
-    let source = source.world.resource::<ReplicationBridgeSession>();
-    let target = target.world.resource::<ReplicationBridgeSession>();
-    while let Some(length) = source.next_outbound_len().unwrap() {
-        let mut bytes = vec![0; length];
-        let lease = source.lease_outbound_into(&mut bytes).unwrap().unwrap();
-        target.push_inbound(lease.peer, &bytes).unwrap();
-        source.complete_outbound(lease.id, true).unwrap();
-    }
-}
-
 fn pump(server: &mut App, client: &mut App, registry: &NativeScriptRegistry) {
-    for _ in 0..10 {
+    for _ in 0..24 {
         server.update();
-        transfer(server, client);
         client.update();
         let report = acacia_script_rs::attach_pending_native_scripts(&mut client.world, registry);
         assert!(report.failures.is_empty(), "{:?}", report.failures);
-        transfer(client, server);
     }
 }
 
@@ -71,12 +57,43 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     let mut server = App::new();
     server.world = std::mem::take(source);
     server.add_plugin(EcsIrReplicationPlugin);
-    acacia_net::replication::set_network_owner(&mut server.world, entity, Some(PEER)).unwrap();
-    pump(&mut server, &mut client, &registry);
-    for app in [&server, &client] {
-        let status = app.world.resource::<EcsIrReplicationStatus>();
-        assert!(status.peer_ready(PEER), "{status:?}");
+    server
+        .world
+        .resource::<ReplicationBridgeSession>()
+        .transition(ReplicationBridgeRole::Offline, 2)
+        .unwrap();
+    let fabric = LoopbackFabric::new();
+    for (app, port) in [(&mut server, 7301), (&mut client, 7302)] {
+        app.add_plugin(
+            NetPlugin::new()
+                .transport(TransportConfig::Loopback {
+                    fabric: fabric.clone(),
+                    local: ([127, 0, 0, 1], port).into(),
+                })
+                .same_thread(),
+        );
     }
+    let address = ([127, 0, 0, 1], 7301).into();
+    server
+        .world
+        .resource::<NetworkSession>()
+        .start_server(address)
+        .unwrap();
+    server.update();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .start_client(address)
+        .unwrap();
+    pump(&mut server, &mut client, &registry);
+    let peer = server.world.resource::<NetworkSession>().connections()[0];
+    let upstream = client.world.resource::<NetworkSession>().connections()[0];
+    for (app, peer) in [(&server, peer), (&client, upstream)] {
+        let status = app.world.resource::<EcsIrReplicationStatus>();
+        assert!(status.peer_ready(peer), "{status:?}");
+    }
+    acacia_net::replication::set_network_owner(&mut server.world, entity, Some(peer)).unwrap();
+    pump(&mut server, &mut client, &registry);
     let id = server
         .world
         .resource::<NetworkEntityRegistry>()
@@ -85,7 +102,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     let replica = client
         .world
         .resource::<NetworkEntityMappings>()
-        .resolve_inbound(PEER, id)
+        .resolve_inbound(upstream, id)
         .unwrap()
         .unwrap();
     let method = ActorMirror::RPC_METHODS[0];
@@ -129,6 +146,12 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         )
         .unwrap();
         assert_eq!(actor.Health, 55);
+    }
+    for app in [&client, &server] {
+        app.world
+            .resource::<NetworkSession>()
+            .stop_and_wait(Duration::from_secs(1))
+            .unwrap();
     }
     *source = server.world;
     let _binding = enter_world_ptr(source as *mut World).unwrap();

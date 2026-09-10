@@ -12,10 +12,7 @@ fn ecs_ir_bridge_ffi_preserves_outbound_until_transport_accepts_it() {
     assert!(set_world_ptr(&mut app.world as *mut acacia_ecs::World));
 
     assert_ne!(ffi::acacia_net_ecs_ir_message_type_id(), 0);
-    assert_eq!(
-        ffi::acacia_net_ecs_ir_set_session(2, 1),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(ffi::acacia_net_ecs_ir_set_session(2), StatusCode::Ok as u32);
     assert_eq!(
         ffi::acacia_net_ecs_ir_peer_connected(7),
         StatusCode::Ok as u32
@@ -61,10 +58,7 @@ fn ecs_ir_bridge_ffi_routes_bounded_inbound_to_the_world() {
     let fabric = LoopbackFabric::new();
     let mut app = boot_app(16_002, &fabric);
     assert!(set_world_ptr(&mut app.world as *mut acacia_ecs::World));
-    assert_eq!(
-        ffi::acacia_net_ecs_ir_set_session(1, 1),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(ffi::acacia_net_ecs_ir_set_session(1), StatusCode::Ok as u32);
     assert_eq!(
         ffi::acacia_net_ecs_ir_peer_connected(9),
         StatusCode::Ok as u32
@@ -89,10 +83,7 @@ fn ecs_ir_bridge_ffi_contains_a_saturated_inbound_peer() {
     let fabric = LoopbackFabric::new();
     let mut app = boot_app(16_005, &fabric);
     assert!(set_world_ptr(&mut app.world as *mut acacia_ecs::World));
-    assert_eq!(
-        ffi::acacia_net_ecs_ir_set_session(2, 1),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(ffi::acacia_net_ecs_ir_set_session(2), StatusCode::Ok as u32);
     assert_eq!(
         ffi::acacia_net_ecs_ir_peer_connected(7),
         StatusCode::Ok as u32
@@ -133,10 +124,7 @@ fn ecs_ir_bridge_ffi_retries_terminal_disconnect_until_transport_accepts_it() {
     let fabric = LoopbackFabric::new();
     let mut app = boot_app(16_003, &fabric);
     assert!(set_world_ptr(&mut app.world as *mut acacia_ecs::World));
-    assert_eq!(
-        ffi::acacia_net_ecs_ir_set_session(2, 1),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(ffi::acacia_net_ecs_ir_set_session(2), StatusCode::Ok as u32);
     assert_eq!(
         ffi::acacia_net_ecs_ir_peer_connected(11),
         StatusCode::Ok as u32
@@ -210,5 +198,42 @@ fn disconnect_ffi_propagates_native_command_backpressure() {
 
     clear_world_ptr();
     app.run_once();
+    app.shutdown().expect("network app shutdown");
+}
+
+#[test]
+fn managed_bridge_restart_advances_the_world_generation_after_native_transport() {
+    let fabric = LoopbackFabric::new();
+    let mut app = boot_app(16_006, &fabric);
+    assert!(set_world_ptr(&mut app.world as *mut acacia_ecs::World));
+    app.world
+        .resource::<ReplicationBridgeSession>()
+        .transition(acacia_net::replication::ReplicationBridgeRole::Offline, 91)
+        .unwrap();
+    assert_eq!(ffi::acacia_net_ecs_ir_set_session(1), StatusCode::Ok as u32);
+    let bridge = app.world.resource::<ReplicationBridgeSession>();
+    assert_eq!(bridge.status().generation, 92);
+    bridge.connect_peer(ConnectionId(3)).unwrap();
+    bridge
+        .enqueue_outbound(ConnectionId(3), b"old-session".to_vec())
+        .unwrap();
+    drop(bridge);
+    assert_eq!(ffi::acacia_net_ecs_ir_set_session(0), StatusCode::Ok as u32);
+    let bridge = app.world.resource::<ReplicationBridgeSession>();
+    assert_eq!(bridge.status().generation, 93);
+    assert!(bridge.peers().is_empty());
+    assert_eq!(
+        bridge.next_outbound_len(),
+        Err(acacia_net::replication::ReplicationBridgeError::Offline)
+    );
+    drop(bridge);
+    assert_eq!(ffi::acacia_net_ecs_ir_set_session(1), StatusCode::Ok as u32);
+    assert!(app
+        .world
+        .resource::<ReplicationBridgeSession>()
+        .next_outbound_len()
+        .unwrap()
+        .is_none());
+    clear_world_ptr();
     app.shutdown().expect("network app shutdown");
 }

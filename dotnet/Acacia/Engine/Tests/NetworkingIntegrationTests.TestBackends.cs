@@ -157,7 +157,7 @@ public sealed partial class NetworkingIntegrationTests {
             _saturatedInboundPeers.Add(peer);
         }
 
-        public uint SetSession(EcsIrBridgeRole role, ulong generation)
+        public uint SetSession(EcsIrBridgeRole role)
         {
             if (role == EcsIrBridgeRole.Offline)
             {
@@ -165,6 +165,7 @@ public sealed partial class NetworkingIntegrationTests {
                 if (OfflineTransitionStatus != (uint)NetError.None)
                     return OfflineTransitionStatus;
             }
+            ulong generation = Transitions.Count == 0 ? 1 : checked(Transitions[^1].Generation + 1);
             Transitions.Add((role, generation));
             ConnectedPeers.Clear();
             DisconnectedPeers.Clear();

@@ -1791,7 +1791,7 @@ uint32_t acacia_net_entity_find(uint64_t id, acacia_entity* out_entity);
 uint32_t acacia_net_session_status(acacia_ffi_session_status* out_status);
 uint32_t acacia_net_session_stats(acacia_ffi_net_stats* out_stats);
 uint64_t acacia_net_ecs_ir_message_type_id(void);
-uint32_t acacia_net_ecs_ir_set_session(uint8_t role, uint64_t generation);
+uint32_t acacia_net_ecs_ir_set_session(uint8_t role);
 uint32_t acacia_net_ecs_ir_peer_connected(uint64_t peer);
 uint32_t acacia_net_ecs_ir_peer_disconnected(uint64_t peer);
 uint32_t acacia_net_ecs_ir_disconnect_lease(acacia_ffi_replication_bridge_disconnect_lease* out_lease);

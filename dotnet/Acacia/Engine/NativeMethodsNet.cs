@@ -225,7 +225,7 @@ internal static partial class NativeMethods
 
     [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_ecs_ir_set_session(byte role, ulong generation);
+    internal static partial uint acacia_net_ecs_ir_set_session(byte role);
 
     [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

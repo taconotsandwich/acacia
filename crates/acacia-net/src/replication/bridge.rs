@@ -207,6 +207,21 @@ impl ReplicationBridgeSession {
         Ok(())
     }
 
+    pub(crate) fn restart(
+        &self,
+        role: ReplicationBridgeRole,
+    ) -> Result<u64, ReplicationBridgeError> {
+        let mut state = self.state.lock().expect("replication bridge poisoned");
+        let generation = state
+            .generation
+            .checked_add(1)
+            .ok_or(ReplicationBridgeError::StaleGeneration)?;
+        state.role = role;
+        state.generation = generation;
+        clear_protocol_state(&mut state);
+        Ok(generation)
+    }
+
     pub fn connect_peer(&self, peer: ConnectionId) -> Result<bool, ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         ensure_online(&state)?;

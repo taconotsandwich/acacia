@@ -49,6 +49,7 @@ impl Plugin for EcsIrReplicationPlugin {
             return;
         }
         app.add_resource(EcsIrRuntimeInstalled);
+        super::super::native_transport::install(app);
         for consumer in ["net_drain", "script_network_pump", ECS_IR_APPLY_SET] {
             app.schedule.configure_set_order(
                 Phase::EarlyUpdate,

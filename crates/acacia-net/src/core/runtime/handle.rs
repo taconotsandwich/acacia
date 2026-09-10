@@ -24,7 +24,7 @@ use super::budgets::{
 };
 use super::helpers::reset_session_event_queues;
 use super::{DecodeOutcome, DecoderFn, ErasedInboxHandle, NetCommand, NetRuntimeHandle};
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 use super::{RawInboxBuffer, RawInboxQueue};
 
 impl NetRuntimeHandle {
@@ -337,7 +337,7 @@ impl NetRuntimeHandle {
             .cloned()
     }
 
-    #[cfg(feature = "ffi")]
+    #[cfg(any(feature = "ffi", feature = "script-replication"))]
     pub(crate) fn new_raw_inbox(&self) -> RawInboxQueue {
         Arc::new(Mutex::new(RawInboxBuffer::new(
             self.inner.raw_inbox_budget.clone(),
@@ -347,7 +347,7 @@ impl NetRuntimeHandle {
     /// Attach a raw-bytes inbox keyed by `MessageTypeId`. The C ABI uses
     /// this in place of `attach_inbox::<T>` so messages from C# never need
     /// a Rust-side `T` for decoding.
-    #[cfg(feature = "ffi")]
+    #[cfg(any(feature = "ffi", feature = "script-replication"))]
     pub(crate) fn attach_raw_inbox(&self, type_id: MessageTypeId, queue: RawInboxQueue) {
         self.inner
             .raw_inboxes
@@ -359,7 +359,7 @@ impl NetRuntimeHandle {
     /// Returns true if a typed *or* raw inbox is currently registered for
     /// `type_id`. Used by the C ABI for an "already registered" check.
     pub(crate) fn has_inbox(&self, type_id: MessageTypeId) -> bool {
-        #[cfg(feature = "ffi")]
+        #[cfg(any(feature = "ffi", feature = "script-replication"))]
         if self
             .inner
             .raw_inboxes
