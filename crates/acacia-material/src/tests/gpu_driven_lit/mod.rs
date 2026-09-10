@@ -100,7 +100,6 @@ fn producer_yields_to_unlit_gpu_driven_path() {
     world.insert_resource(GpuDrivenLitConfig { enabled: true });
     // The unlit GPU-driven path claimed the shared cull this frame.
     world.insert_resource(UnlitGpuDrivenState {
-        representative_material_bg: acacia_gpu::BindGroupHandle::PLACEHOLDER,
         cull: Cull {
             batch_count: 1,
             max_per_batch: 1,

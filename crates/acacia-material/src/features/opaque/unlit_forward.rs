@@ -132,15 +132,8 @@ impl OpaqueUnlitFeature {
                     let batches = world
                         .get_resource::<GpuDrivenDraw>()
                         .and_then(|g| g.batches.clone());
-                    // Coexistence uses the producer's eligible group-3 representative.
-                    let representative_mbg = coexist_state
-                        .as_deref()
-                        .map(|s| s.representative_material_bg)
-                        .or_else(|| {
-                            shared.and_then(|cmd| {
-                                cmd.material_bind_group_for(MaterialPassMask::FORWARD)
-                            })
-                        });
+                    let representative_mbg = shared
+                        .and_then(|cmd| cmd.material_bind_group_for(MaterialPassMask::FORWARD));
                     // The homogeneous (#4) index-count patch still needs the
                     // shared command's index count; multi-batch (#5) does not.
                     let homogeneous_index_count = shared.map(|cmd| cmd.gpu_mesh.index_count);

@@ -20,16 +20,6 @@ pub struct UnlitGpuDrivenState {
     /// `GpuCullFeature::max_instances` sized so every batch's `visible_indices`
     /// segment fits (`required_cull_capacity()`, floored at 64 like the proof).
     pub max_instances: u32,
-    /// A group-3 material bind group bound on the GPU-driven draw purely as a
-    /// DUMMY to satisfy the bindless pipeline layout (which still lists the
-    /// group-3 material layout for binding-index stability). The bindless
-    /// fragment NO LONGER reads group 3 -- it derives `base_color` / `tiling` /
-    /// `offset` / `alpha_cutoff` / `has_texture` per-instance from the group-3
-    /// `MaterialParams` storage buffer -- so any valid material bind group works
-    /// here and it need NOT be neutral. Captured by the producer from any
-    /// eligible command (whose bind group is guaranteed to exist) before that
-    /// command is removed from `draw_lists.unlit`.
-    pub representative_material_bg: BindGroupHandle,
 }
 
 impl Resource for UnlitGpuDrivenState {}
@@ -167,19 +157,6 @@ pub(crate) fn build_eligible_entity_indices(
     (ineligible_set, eligible_entity_indices)
 }
 
-/// Capture the first forward material bind group from an eligible,
-/// non-transparent draw command, preserving draw-list order.
-pub(crate) fn representative_material_bind_group(
-    draw_commands: &[DrawCommand],
-    eligible_entity_indices: &HashSet<u32>,
-) -> Option<BindGroupHandle> {
-    draw_commands
-        .iter()
-        .filter(|cmd| !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT))
-        .filter(|cmd| eligible_entity_indices.contains(&cmd.entity_index))
-        .find_map(|cmd| cmd.material_bind_group_for(MaterialPassMask::FORWARD))
-}
-
 /// PreRender (exclusive) producer for the live GPU-driven unlit forward pass.
 ///
 /// When [`GpuDrivenUnlitConfig`] is enabled, this gathers the frame's *visible
@@ -201,9 +178,7 @@ pub(crate) fn representative_material_bind_group(
 ///   * the config is absent or disabled, or
 ///   * there are no visible non-transparent unlit draws, or
 ///   * none of them is eligible (`build_unlit_batches` returns `None`), or
-///   * a GPU resource needed to build the batches is unavailable, or
-///   * a group-3 dummy material bind group cannot be resolved from an eligible
-///     command (so the GPU-driven draw could not satisfy its pipeline layout).
+///   * a GPU resource or bindless pipeline needed to build the batches is unavailable.
 ///
 /// Eligibility per draw: an [`UnlitMaterial`] whose alpha mode renders on the
 /// GPU-driven pipeline (opaque OR cutoff -- see [`is_gpu_driven_alpha_mode`];
@@ -300,12 +275,7 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
         return;
     };
 
-    // The eligible inputs are exactly those NOT reported in `ineligible`. Map
-    // them to their commands' `entity_index` so we can (a) capture an eligible
-    // command's group-3 material bind group as the GPU-driven draw's DUMMY (the
-    // bindless path no longer reads group 3; it derives colour per-instance from
-    // the group-3 `MaterialParams`) and (b) remove only the eligible commands
-    // from the legacy list, leaving the ineligible leftovers for the legacy loop.
+    // Map eligible inputs back to the commands replaced by the bindless batches.
     let (ineligible_set, eligible_entity_indices) =
         build_eligible_entity_indices(&batches.ineligible, &entity_indices);
 
@@ -328,21 +298,6 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
         map
     };
 
-    // Capture a group-3 bind group from any ELIGIBLE command in
-    // `draw_lists.unlit` to bind as the bindless pipeline's group-3 DUMMY. The
-    // bindless fragment ignores group 3 (per-material params live on group 3),
-    // so any eligible command's bind group is fine -- it need NOT be neutral. If
-    // somehow none resolves, bail to pure legacy rather than leave the layout
-    // slot unbound.
-    let representative_material_bg = {
-        let draw_lists = world.resource::<DrawLists>();
-        representative_material_bind_group(&draw_lists.unlit, &eligible_entity_indices)
-    };
-    let Some(representative_material_bg) = representative_material_bg else {
-        clear_gpu_driven_unlit_resources(world);
-        return;
-    };
-
     // Remove only the eligible commands from the legacy unlit list, leaving the
     // ineligible leftovers for the legacy loop to draw after the GPU-driven
     // batch. Matching on `entity_index` is safe: `collect_draw_lists` emits one
@@ -358,7 +313,6 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     let state = UnlitGpuDrivenState {
         cull: batches.cull,
         max_instances: batches.required_cull_capacity().max(64),
-        representative_material_bg,
     };
     world.insert_resource(batches.gpu_driven_draw);
     world.insert_resource(batches.multi_batch_args);

@@ -57,9 +57,7 @@
 //! the caller runs the pure legacy path.
 
 use acacia_ecs::{GlobalTransform3D, Resource, World};
-use acacia_gpu::{
-    BindGroupHandle, BufferHandle, BufferStore, GpuDevice, TextureHandle, TextureStore,
-};
+use acacia_gpu::{BufferHandle, BufferStore, GpuDevice, TextureHandle, TextureStore};
 use acacia_mesh::{VertexFormat, SURFACE_VERTEX_STRIDE};
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
