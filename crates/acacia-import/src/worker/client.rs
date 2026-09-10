@@ -14,6 +14,8 @@ use super::process::{WorkerLaunchIdentity, WorkerProcess};
 use super::process_error::{InvocationError, WorkerStartupError};
 use super::process_retirement::ProcessRetirement;
 
+mod shutdown;
+
 pub(crate) struct WorkerSupervisor {
     control: ImportPreparationControl,
     launch: WorkerLaunchIdentity,
@@ -83,7 +85,8 @@ impl WorkerSupervisor {
             progress,
         ) {
             Err(InvocationError::Process(error)) => {
-                let error = process.terminate_with_failure(error);
+                process.terminate();
+                let error = self.finish_failure(error);
                 Err(failure::unavailable(target, importer_id, &request, &error).with_process(error))
             }
             Ok(response) => {
@@ -112,12 +115,19 @@ impl WorkerSupervisor {
     fn checkout(&self) -> Result<WorkerProcess, CheckoutError> {
         let started = Instant::now();
         loop {
-            self.control.check().map_err(CheckoutError::Process)?;
+            self.control
+                .check()
+                .map_err(|error| CheckoutError::Process(self.finish_failure(error)))?;
             let mut state = self
                 .pool
                 .state
                 .lock()
                 .map_err(|error| CheckoutError::State(error.to_string()))?;
+            if state.closed {
+                return Err(CheckoutError::State(
+                    "import worker pool has shut down".into(),
+                ));
+            }
             if let Some(process) = state.idle.pop() {
                 drop(state);
                 if process.is_running() {
@@ -167,6 +177,9 @@ impl WorkerSupervisor {
         );
         let (process, catalog, _) = match started {
             Ok(started) => started,
+            Err(WorkerStartupError::Process(error)) => {
+                return Err(CheckoutError::Process(self.finish_failure(error)))
+            }
             Err(error) => return Err(CheckoutError::Startup(error)),
         };
         if catalog != self.catalog {
@@ -179,6 +192,11 @@ impl WorkerSupervisor {
     fn checkin(&self, process: WorkerProcess) {
         match self.pool.state.lock() {
             Ok(mut state) => {
+                if state.closed {
+                    drop(state);
+                    process.terminate();
+                    return;
+                }
                 state.idle.push(process);
                 self.pool.available.notify_one();
             }
@@ -192,20 +210,7 @@ impl WorkerSupervisor {
 
 impl Drop for WorkerSupervisor {
     fn drop(&mut self) {
-        let processes = {
-            let mut state = self
-                .pool
-                .state
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            std::mem::take(&mut state.idle)
-        };
-        let deadline = Instant::now()
-            .checked_add(self.config.shutdown_timeout())
-            .expect("validated worker shutdown timeout must fit an instant");
-        for process in processes {
-            process.shutdown_until(deadline);
-        }
+        let _ = self.shutdown();
     }
 }
 
@@ -220,6 +225,8 @@ impl PoolShared {
             state: Mutex::new(PoolState {
                 idle: Vec::new(),
                 workers,
+                closed: false,
+                retirements: Vec::new(),
             }),
             available: Condvar::new(),
         }
@@ -227,7 +234,7 @@ impl PoolShared {
 
     fn retirement(self: &Arc<Self>) -> ProcessRetirement {
         let pool = Arc::downgrade(self);
-        ProcessRetirement::new(move || {
+        let retirement = ProcessRetirement::new(move || {
             let Some(pool) = pool.upgrade() else {
                 return;
             };
@@ -236,14 +243,22 @@ impl PoolShared {
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             state.workers = state.workers.saturating_sub(1);
-            pool.available.notify_one();
-        })
+            pool.available.notify_all();
+        });
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .retirements
+            .push(retirement.clone());
+        retirement
     }
 }
 
 struct PoolState {
     idle: Vec<WorkerProcess>,
     workers: usize,
+    closed: bool,
+    retirements: Vec<ProcessRetirement>,
 }
 
 #[derive(Debug, thiserror::Error)]

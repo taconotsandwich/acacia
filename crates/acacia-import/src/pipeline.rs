@@ -118,6 +118,10 @@ impl ImportOutcome {
 }
 
 impl ImportPipeline {
+    pub(crate) fn shutdown(&self) -> Result<(), acacia_process_supervisor::ProcessRunError> {
+        self.importer_registry.shutdown()
+    }
+
     #[cfg(all(test, feature = "import-worker-fixtures"))]
     pub(crate) fn with_importer_registry(
         project_root: impl Into<PathBuf>,

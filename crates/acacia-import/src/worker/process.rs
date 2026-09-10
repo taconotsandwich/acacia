@@ -312,15 +312,6 @@ impl WorkerProcess {
         self.handoff_cleanup();
     }
 
-    pub(super) fn terminate_with_failure(
-        self,
-        failure: acacia_process_supervisor::ProcessRunError,
-    ) -> acacia_process_supervisor::ProcessRunError {
-        let retirement = self.retirement.as_ref().expect("active retirement").clone();
-        self.terminate();
-        retirement.finish_failure(failure, Instant::now() + CLEANUP_TIMEOUT)
-    }
-
     fn commands(&self) -> &mpsc::Sender<DriverCommand> {
         self.commands
             .as_ref()

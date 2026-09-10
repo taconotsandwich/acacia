@@ -25,6 +25,18 @@ impl ImportPreparationControl {
 }
 
 impl ProjectImportService {
+    /// Close this service's worker pool and observe all prior worker retirements.
+    pub fn shutdown(&self) -> Result<(), ImportFailure> {
+        let coordinator = self.recover_pipeline_for_reload();
+        if let Some(pipeline) = coordinator.as_ref() {
+            pipeline.shutdown().map_err(|error| {
+                self.catalog_failure(ImportFailureKind::ImporterUnavailable, &error)
+                    .with_process(error)
+            })?;
+        }
+        Ok(())
+    }
+
     pub fn open(
         project_root: impl AsRef<Path>,
         role: HostPluginRole,

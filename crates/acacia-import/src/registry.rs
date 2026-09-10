@@ -35,6 +35,10 @@ pub struct ImporterRegistry {
 }
 
 impl ImporterRegistry {
+    pub(crate) fn shutdown(&self) -> Result<(), acacia_process_supervisor::ProcessRunError> {
+        self.worker.shutdown()
+    }
+
     pub(crate) fn start_worker(
         executable: &Path,
         initialization: &WorkerInitialization,

@@ -85,6 +85,19 @@ impl fmt::Display for ProcessRunError {
 
 impl std::error::Error for ProcessRunError {}
 
+impl ProcessRunError {
+    /// Preserve a failed cleanup reported by an existing process owner.
+    pub fn cleanup_failure(description: &str, detail: &str) -> Self {
+        Self {
+            kind: ProcessRunErrorKind::Descendants,
+            cleanup_complete: false,
+            stdout: Vec::new(),
+            stderr: detail.as_bytes().to_vec(),
+            message: description.to_owned(),
+        }
+    }
+}
+
 /// Run one contained command, capturing bounded output and checking a shared
 /// absolute deadline and cancellation throughout execution. With no deadline,
 /// ordinary builds retain unlimited execution time; cleanup remains bounded.

@@ -130,3 +130,34 @@ fn importer_requests_share_the_original_build_deadline() {
     assert!(started.elapsed() < Duration::from_secs(2));
     wait_for_process_exit(pid);
 }
+
+#[test]
+fn cancellation_before_checkout_retires_the_already_started_worker() {
+    let directory = tempfile::tempdir().unwrap();
+    let canceled = Arc::new(AtomicBool::new(false));
+    let registry = ImporterRegistry::start_worker_with_config(
+        &fixture_worker_path(),
+        &initialization(),
+        pool_config(1, Duration::from_secs(10), Duration::from_secs(20)),
+        ImportPreparationControl {
+            deadline: None,
+            canceled: Arc::clone(&canceled),
+        },
+    )
+    .unwrap();
+    let first = probe_request(directory.path(), "first.supervisor", "success");
+    let pid = execute_pid(&registry, &first.request);
+    canceled.store(true, Ordering::Release);
+    let second = probe_request(directory.path(), "canceled.supervisor", "success");
+    let failure = registry
+        .execute(IMPORTER_ID, &second.request, &mut ())
+        .unwrap_err();
+    let process = failure.into_process().unwrap();
+    assert_eq!(process.kind, ProcessRunErrorKind::Canceled);
+    assert!(process.cleanup_complete, "{process}");
+    assert!(!second.source.with_extension("entered").exists());
+    wait_for_process_exit(pid);
+    let shutdown = registry.shutdown().unwrap_err();
+    assert_eq!(shutdown.kind, ProcessRunErrorKind::Canceled);
+    assert!(shutdown.cleanup_complete, "{shutdown}");
+}
