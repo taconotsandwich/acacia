@@ -201,9 +201,31 @@ fn windows_lookup_rejects_backslash_separators() {
     assert_eq!(find_executable_in("nested\\tool", ["."]), None);
 }
 
+#[cfg(windows)]
+#[test]
+fn windows_lookup_uses_only_configured_extensions() -> io::Result<()> {
+    run_lookup_case("missing-pathext")?;
+    run_lookup_case("empty-pathext")
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_extensionless_files_must_be_executable() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    write_file(&temp.path().join("tool"), b"not an executable")?;
+    assert_eq!(find_executable_in("tool", [temp.path()]), None);
+    write_executable(&temp.path().join("tool"))?;
+    assert_eq!(
+        find_executable_in("tool", [temp.path()]),
+        Some(temp.path().join("tool"))
+    );
+    Ok(())
+}
+
 fn run_lookup_case(case: &str) -> io::Result<()> {
     let temp = tempfile::tempdir()?;
-    let output = std::process::Command::new(std::env::current_exe()?)
+    let mut command = std::process::Command::new(std::env::current_exe()?);
+    command
         .args([
             "--exact",
             "tests::executable::lookup_subprocess",
@@ -213,8 +235,17 @@ fn run_lookup_case(case: &str) -> io::Result<()> {
         .current_dir(temp.path())
         .env("ACACIA_FS_LOOKUP_CASE", case)
         .env("PATHEXT", ".cmd;.exe")
-        .env_remove("PATH")
-        .output()?;
+        .env_remove("PATH");
+    match case {
+        "missing-pathext" => {
+            command.env_remove("PATHEXT");
+        }
+        "empty-pathext" => {
+            command.env("PATHEXT", "");
+        }
+        _ => {}
+    }
+    let output = command.output()?;
     assert!(
         output.status.success(),
         "lookup case {case}:\n{}\n{}",
@@ -272,6 +303,15 @@ fn lookup_subprocess() -> io::Result<()> {
                 find_executable_in("tool", ["bin"]),
                 Some("bin/tool.cmd".into())
             );
+            assert_eq!(
+                find_executable_in("tool.exe", ["bin"]),
+                Some("bin/tool.exe".into())
+            );
+        }
+        #[cfg(windows)]
+        "missing-pathext" | "empty-pathext" => {
+            write_executable(Path::new("bin/tool.exe"))?;
+            assert_eq!(find_executable_in("tool", ["bin"]), None);
             assert_eq!(
                 find_executable_in("tool.exe", ["bin"]),
                 Some("bin/tool.exe".into())

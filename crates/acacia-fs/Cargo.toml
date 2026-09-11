@@ -4,5 +4,8 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[dependencies]
+which.workspace = true
+
 [dev-dependencies]
 tempfile = { workspace = true }
