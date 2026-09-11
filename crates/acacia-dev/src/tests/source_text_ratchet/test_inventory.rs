@@ -145,7 +145,7 @@ fn path_attribute(attribute: &syn::Attribute) -> Option<String> {
     Some(path.value())
 }
 
-fn normalized_path(path: PathBuf) -> PathBuf {
+pub(super) fn normalized_path(path: PathBuf) -> PathBuf {
     let mut normalized = PathBuf::new();
     for component in path.components() {
         match component {
