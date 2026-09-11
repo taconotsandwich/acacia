@@ -196,7 +196,7 @@ impl Timeline {
     /// direction the ending value is read in.
     fn last_run(&self) -> (f32, f32) {
         let runs = self.iteration_count.count();
-        if !(runs > 0.0) {
+        if runs <= 0.0 || runs.is_nan() {
             // An animation asked for no runs at all ends where it would have
             // begun.
             return (0.0, 0.0);
