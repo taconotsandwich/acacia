@@ -107,7 +107,7 @@ mod layer;
 pub(crate) mod render;
 mod scissor;
 
-use layer::{add_ui_layer_passes, composite_ui_layer, CompositeTarget};
+use layer::{add_ui_layer_passes, composite_ui_layer, CompositeTarget, UiLayerCompositeInput};
 use render::{
     current_render_window, entry_targets_render_window, projected_canvas_is_stable,
     record_transform_views, render_target_size, render_ui_batches, render_ui_entries,
@@ -282,18 +282,20 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                         composite_ui_layer(
                             pass,
                             res,
-                            &pipeline_res,
-                            &gpu_buffers,
-                            &draw_list.clips,
-                            target,
-                            &plans,
                             layer,
-                            base,
-                            CompositeTarget::Stencil {
-                                stop: crate::ClipId::ROOT,
-                                view_base,
-                                size: target_size,
-                                viewport,
+                            UiLayerCompositeInput {
+                                pipeline_res: &pipeline_res,
+                                gpu_buffers: &gpu_buffers,
+                                clips: &draw_list.clips,
+                                target,
+                                plans: &plans,
+                                base,
+                                attachment: CompositeTarget::Stencil {
+                                    stop: crate::ClipId::ROOT,
+                                    view_base,
+                                    size: target_size,
+                                    viewport,
+                                },
                             },
                         );
                     },
@@ -422,16 +424,18 @@ impl RenderFeature for UiScreenCameraFeature {
                             composite_ui_layer(
                                 pass,
                                 res,
-                                &pipeline_res,
-                                &gpu_buffers,
-                                &draw_list.clips,
-                                "camera",
-                                &plans,
                                 layer,
-                                base,
-                                CompositeTarget::Depth {
-                                    test,
-                                    attached: true,
+                                UiLayerCompositeInput {
+                                    pipeline_res: &pipeline_res,
+                                    gpu_buffers: &gpu_buffers,
+                                    clips: &draw_list.clips,
+                                    target: "camera",
+                                    plans: &plans,
+                                    base,
+                                    attachment: CompositeTarget::Depth {
+                                        test,
+                                        attached: true,
+                                    },
                                 },
                             );
                         },
