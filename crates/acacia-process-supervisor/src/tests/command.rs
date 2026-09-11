@@ -10,6 +10,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(unix)]
+use rustix::process::{kill_process, setsid, Pid, Signal};
+
 use super::{run_captured, ProcessRunErrorKind};
 use crate::capture::{
     read_bounded_pipe, MAX_CAPTURE_BYTES_PER_STREAM, MAX_DISPLAY_BYTES_PER_STREAM,
@@ -95,12 +98,11 @@ fn escaped_descendant_holding_a_pipe_reports_incomplete_cleanup() {
         Some(started + Duration::from_secs(2)),
         &|| false,
     );
-    let process_id: i32 = std::fs::read_to_string(&ready).unwrap().parse().unwrap();
+    let process_id: u32 = std::fs::read_to_string(&ready).unwrap().parse().unwrap();
+    let process_id = Pid::from_raw(i32::try_from(process_id).unwrap()).expect("nonzero helper PID");
     // Unix process groups cannot contain a descendant that creates a session.
     // The fixture owns this escaped process and must clean it up explicitly.
-    unsafe {
-        libc::kill(process_id, libc::SIGKILL);
-    }
+    let _ = kill_process(process_id, Signal::KILL);
     let failure = result.expect_err("inherited pipe handles must not look like successful capture");
     assert_eq!(failure.kind, ProcessRunErrorKind::Capture);
     assert!(!failure.cleanup_complete, "{failure}");
@@ -175,7 +177,7 @@ fn contained_subprocess_child() {
     }
     #[cfg(unix)]
     if mode == "escaped-descendant" {
-        assert!(unsafe { libc::setsid() } >= 0);
+        setsid().expect("escape the process group into a new session");
         std::fs::write(
             env::var_os("ACACIA_CONTAINED_CHILD_READY").unwrap(),
             std::process::id().to_string(),
