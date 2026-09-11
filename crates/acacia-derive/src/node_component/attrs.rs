@@ -11,6 +11,8 @@ use syn::{Attribute, Data, DeriveInput, Expr, Field, Fields, Ident, LitStr, Path
 
 use super::naming;
 
+mod options;
+
 const ATTRIBUTE: &str = "node_component";
 
 pub struct ContainerAttrs {
@@ -45,38 +47,9 @@ pub struct FieldAttrs {
 }
 
 pub fn parse_container(input: &DeriveInput) -> Result<ContainerAttrs> {
-    let mut key: Option<LitStr> = None;
-    let mut name: Option<LitStr> = None;
-    let mut display_name: Option<LitStr> = None;
-    let mut category: Option<Expr> = None;
-    let mut classification: Option<Ident> = None;
-    let mut dimension: Option<Ident> = None;
+    let mut options: options::ContainerOptions = options::parse(&input.attrs)?;
 
-    for attr in attributes_named(&input.attrs) {
-        attr.parse_nested_meta(|meta| {
-            if meta.path.is_ident("key") {
-                key = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("name") {
-                name = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("display") {
-                display_name = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("category") {
-                category = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("classification") {
-                classification = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("dimension") {
-                dimension = Some(meta.value()?.parse()?);
-            } else {
-                return Err(meta.error(
-                    "unsupported node_component container option; \
-                     expected key, name, display, category, classification or dimension",
-                ));
-            }
-            Ok(())
-        })?;
-    }
-
-    let Some(key) = key else {
+    let Some(key) = options.key.pop() else {
         return Err(syn::Error::new(
             input.ident.span(),
             "NodeComponent requires #[node_component(key = \"...\")]: the descriptor \
@@ -84,7 +57,7 @@ pub fn parse_container(input: &DeriveInput) -> Result<ContainerAttrs> {
         ));
     };
 
-    let Some(category) = category else {
+    let Some(category) = options.category.pop() else {
         return Err(syn::Error::new(
             input.ident.span(),
             "NodeComponent requires #[node_component(category = ...)]: a ComponentCategory \
@@ -92,14 +65,22 @@ pub fn parse_container(input: &DeriveInput) -> Result<ContainerAttrs> {
         ));
     };
 
-    let name = name.map_or_else(|| input.ident.to_string(), |name| name.value());
-    let display_name = display_name.map_or_else(
+    let name = options
+        .name
+        .pop()
+        .map_or_else(|| input.ident.to_string(), |name| name.value());
+    let display_name = options.display.pop().map_or_else(
         || naming::component_display_name(&name),
         |display| display.value(),
     );
-    let classification =
-        classification.unwrap_or_else(|| Ident::new("authoring", input.ident.span()));
-    let dimension = dimension.unwrap_or_else(|| Ident::new("Any", input.ident.span()));
+    let classification = options.classification.pop().map_or_else(
+        || Ident::new("authoring", input.ident.span()),
+        |ident| ident.0,
+    );
+    let dimension = options
+        .dimension
+        .pop()
+        .map_or_else(|| Ident::new("Any", input.ident.span()), |ident| ident.0);
 
     check_classification(&classification)?;
     check_dimension(&dimension)?;
@@ -108,7 +89,7 @@ pub fn parse_container(input: &DeriveInput) -> Result<ContainerAttrs> {
         key,
         name,
         display_name,
-        category,
+        category: category.0,
         classification,
         dimension,
     })
