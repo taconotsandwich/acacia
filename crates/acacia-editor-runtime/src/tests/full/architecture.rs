@@ -1,5 +1,26 @@
 #[test]
-fn scripting_app_installs_recurring_pending_script_attach_pass() {
-    let source = include_str!("../../full/app_stack.rs");
-    assert!(source.contains("acacia_runtime::install_pending_script_attach_pass(&mut app)"));
+fn scripting_app_routes_authored_scripts_added_after_startup() {
+    use acacia_scripting_core::PendingScriptFields;
+
+    let mut app = super::RuntimePlayBackend::build_scripting_app();
+    app.run_once();
+    app.update();
+
+    app.world
+        .register_component::<PendingScriptFields>("PendingScriptFields");
+    let entity = app.world.spawn();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored_fields(
+        "Game.Scripts.Spawned".to_owned(),
+        acacia_scripting_core::field_tlv::encode_fields(&[]),
+    );
+    app.world.add_component(entity, pending);
+
+    let failure = app
+        .update_guarded()
+        .expect_err("a late authored script must reach the attachment pass");
+    assert!(failure.message.contains("Game.Scripts.Spawned"));
+    assert!(failure
+        .message
+        .contains("managed scripting runtime is unavailable"));
 }
