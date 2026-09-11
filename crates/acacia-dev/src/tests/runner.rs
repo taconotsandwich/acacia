@@ -81,7 +81,18 @@ fn verify_options_reject_multiple_tiers() {
 fn compact_tier_catalog_lists_metadata_without_expanding_steps() {
     let catalog = format_tier_catalog();
 
-    assert_eq!(catalog.lines().count(), 28);
+    let mut lines = catalog.lines();
+    assert_eq!(lines.next(), Some("Tiers:"));
+    let expected = "fast editor replay ui-doc input viewport tilemap physics \
+        packed-player test-framework acceptance coreclr gpu gpu-software gpu-runtime \
+        gpu-readback gpu-shell ui-linux ui-mac dogfood dogfood-runtime feature-isolation \
+        release quality mac linux windows all";
+    assert_eq!(
+        lines
+            .map(|line| line.split_whitespace().next().unwrap())
+            .collect::<Vec<_>>(),
+        expected.split_whitespace().collect::<Vec<_>>()
+    );
     assert!(catalog.contains("fast"));
     assert!(catalog.contains("packed-player"));
     assert!(catalog.contains("gpu-software"));
@@ -406,9 +417,7 @@ fn summary_splits_executed_cached_and_unavailable_steps() {
 
     let output = format_summary(&summary);
 
-    assert!(output.starts_with(
-        "check all completed with 1 unavailable step not run"
-    ));
+    assert!(output.starts_with("check all completed with 1 unavailable step not run"));
     assert!(
         output.contains("2 of 4 steps executed and passed, 1 cached, 1 unavailable\n"),
         "unexpected summary: {output}"
