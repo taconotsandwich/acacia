@@ -40,7 +40,8 @@ pub use acacia_ui_style::{
     HoverKind, MediaEnvironment, PointerKind,
 };
 pub use action_stream::{
-    UiActionRecord, UiActionStream, UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES,
+    UiActionRecord, UiActionSource, UiActionStream, UI_ACTION_FRAME_ARENA_BYTES,
+    UI_RETAINED_ACTION_FRAMES,
 };
 pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 pub use canvas_serde::register_ui_canvas_descriptor;

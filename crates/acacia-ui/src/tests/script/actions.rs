@@ -28,8 +28,7 @@ fn facts() -> UiPointerFacts {
 fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
     let pushed = world.resource_mut::<UiActionStream>().push(
         canvas,
-        0,
-        source,
+        crate::UiActionSource { node: 0, element: source },
         WINDOW,
         UiActionKind::Click,
         UiActionModifiers::EMPTY,
@@ -44,8 +43,7 @@ fn push_text(world: &mut World, canvas: Entity, source: UiElementId, text: &str)
     let text = stream.push_text(text).expect("the frame arena holds the text");
     let pushed = stream.push(
         canvas,
-        0,
-        source,
+        crate::UiActionSource { node: 0, element: source },
         WINDOW,
         UiActionKind::TextChanged,
         UiActionModifiers::EMPTY,
@@ -270,8 +268,7 @@ fn the_publish_pass_is_quiet_in_a_world_that_never_registered_the_event() {
     world.resource_mut::<UiActionStream>().begin_frame();
     let pushed = world.resource_mut::<UiActionStream>().push(
         Entity::new(1, 1),
-        0,
-        UiElementId::NONE,
+        crate::UiActionSource { node: 0, element: UiElementId::NONE },
         WINDOW,
         UiActionKind::Click,
         UiActionModifiers::EMPTY,

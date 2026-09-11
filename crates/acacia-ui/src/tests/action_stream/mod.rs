@@ -32,8 +32,10 @@ fn facts(x: f32, y: f32) -> UiPointerFacts {
 fn push_click(stream: &mut UiActionStream, canvas: Entity, node: u32) -> bool {
     stream.push(
         canvas,
-        node,
-        UiElementId::NONE,
+        crate::UiActionSource {
+            node,
+            element: UiElementId::NONE,
+        },
         0,
         UiActionKind::Click,
         UiActionModifiers::EMPTY,
@@ -47,8 +49,10 @@ fn push_text(stream: &mut UiActionStream, canvas: Entity, node: u32, text: &str)
     };
     stream.push(
         canvas,
-        node,
-        UiElementId::NONE,
+        crate::UiActionSource {
+            node,
+            element: UiElementId::NONE,
+        },
         0,
         UiActionKind::TextChanged,
         UiActionModifiers::EMPTY,
@@ -199,8 +203,10 @@ fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
     assert!(
         !stream.push(
             canvas_entity(),
-            1,
-            UiElementId::NONE,
+            crate::UiActionSource {
+                node: 1,
+                element: UiElementId::NONE
+            },
             0,
             UiActionKind::Click,
             UiActionModifiers::EMPTY,
@@ -225,8 +231,10 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
     assert!(
         !stream.push(
             canvas_entity(),
-            1,
-            UiElementId::NONE,
+            crate::UiActionSource {
+                node: 1,
+                element: UiElementId::NONE
+            },
             0,
             UiActionKind::PointerMove,
             UiActionModifiers::EMPTY,
@@ -237,8 +245,10 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
     assert!(
         !stream.push(
             canvas_entity(),
-            1,
-            UiElementId::NONE,
+            crate::UiActionSource {
+                node: 1,
+                element: UiElementId::NONE
+            },
             0,
             UiActionKind::PanStart,
             UiActionModifiers::EMPTY,
@@ -282,8 +292,10 @@ fn mount_actions_stay_readable_from_a_later_frame() {
     let generation = 2;
     assert!(stream.push(
         canvas_entity(),
-        0,
-        UiElementId::NONE,
+        crate::UiActionSource {
+            node: 0,
+            element: UiElementId::NONE
+        },
         0,
         UiActionKind::Mounted,
         UiActionModifiers::EMPTY,

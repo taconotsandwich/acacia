@@ -18,8 +18,8 @@ use std::collections::VecDeque;
 use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ui_api::{
-    AbiType, UiActionEvent, UiActionKind, UiActionModifiers, UiActionPayload, UiElementId,
-    UiStringRef, UI_ABI_MAX_ACTION_COUNT,
+    AbiType, UiActionEvent, UiActionKind, UiActionModifiers, UiActionPayload, UiStringRef,
+    UI_ABI_MAX_ACTION_COUNT,
 };
 
 /// How many frames of semantic actions the stream retains.
@@ -44,6 +44,14 @@ pub struct UiActionRecord {
     /// The canonical record every language surface reads. Payload references
     /// name bytes in the producing frame's arena.
     pub event: UiActionEvent,
+}
+
+/// The element one action is addressed to: the node a direct in-process
+/// consumer reads, and the handle every language surface reads.
+#[derive(Clone, Copy, Debug)]
+pub struct UiActionSource {
+    pub node: u32,
+    pub element: acacia_ui_api::UiElementId,
 }
 
 /// One frame's actions and the arena their payload text lives in.
@@ -204,8 +212,7 @@ impl UiActionStream {
     pub fn push(
         &mut self,
         canvas: Entity,
-        node: u32,
-        source: UiElementId,
+        source: UiActionSource,
         window: u64,
         kind: UiActionKind,
         modifiers: UiActionModifiers,
@@ -222,7 +229,7 @@ impl UiActionStream {
             frame.frame,
             sequence,
             window,
-            source,
+            source.element,
             kind,
             modifiers,
             payload,
@@ -234,7 +241,7 @@ impl UiActionStream {
         }
         frame.records.push(UiActionRecord {
             canvas,
-            node,
+            node: source.node,
             event,
         });
         self.next_sequence += 1;

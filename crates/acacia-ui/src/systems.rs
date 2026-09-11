@@ -6,7 +6,7 @@ use acacia_ui_api::{UiActionKind, UiActionModifiers, UiActionPayload, UiActionPa
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
-use crate::action_stream::UiActionStream;
+use crate::action_stream::{UiActionSource, UiActionStream};
 use crate::mounted::MountedDom;
 
 mod accessibility;
@@ -277,21 +277,12 @@ pub(super) fn push_ui_action(
     };
     stream.push(
         canvas,
-        source.node,
-        source.element,
+        source,
         window.0,
         kind,
         modifiers,
         UiActionPayload::new(payload),
     );
-}
-
-/// The element one action is addressed to: the node a direct in-process
-/// consumer reads, and the handle every language surface reads.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct UiActionSource {
-    pub(super) node: u32,
-    pub(super) element: acacia_ui_api::UiElementId,
 }
 
 impl UiActionSource {

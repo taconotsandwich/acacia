@@ -38,8 +38,7 @@ fn action_stream_begin_frame_scopes_the_frame_and_bounds_retention() {
         let stream = world.resource_mut::<UiActionStream>();
         assert!(stream.push(
             canvas,
-            0,
-            UiElementId::NONE,
+            crate::UiActionSource { node: 0, element: UiElementId::NONE },
             0,
             UiActionKind::Scroll,
             UiActionModifiers::EMPTY,
