@@ -98,6 +98,15 @@ impl ProjectPlayImage {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct ProjectImageBuildOptions<'a> {
+    pub target: Option<&'a str>,
+    pub release: bool,
+    pub server: bool,
+    pub mode: ScriptImageMode,
+    pub tests: bool,
+}
+
 /// The generated crate and output paths shared by editor and build commands.
 pub struct ProjectImageBuild {
     _lock: std::fs::File,
@@ -118,14 +127,17 @@ impl ProjectImageBuild {
     pub fn generate(
         project_root: &Path,
         plugins: &[ResolvedNativePlugin],
-        target: Option<&str>,
-        release: bool,
-        server: bool,
-        mode: ScriptImageMode,
-        tests: bool,
+        options: ProjectImageBuildOptions<'_>,
         deadline: Option<Instant>,
         should_cancel: &(dyn Fn() -> bool + Send + Sync),
     ) -> Result<Self, PlayImageBuildError> {
+        let ProjectImageBuildOptions {
+            target,
+            release,
+            server,
+            mode,
+            tests,
+        } = options;
         let project_root = project_root
             .canonicalize()
             .map_err(|error| error.to_string())?;

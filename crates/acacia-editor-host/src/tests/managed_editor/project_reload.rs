@@ -1,5 +1,7 @@
 use super::*;
-use acacia_project::native_plugins::play_image::{image_root, ProjectImageBuild, ScriptImageMode};
+use acacia_project::native_plugins::play_image::{
+    image_root, ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode,
+};
 
 const PLUGIN: &str = include_str!("rust_fixture_plugin.rs");
 
@@ -35,11 +37,13 @@ fn rebuild(project: &Path) -> Result<(), String> {
     let build = ProjectImageBuild::generate(
         project,
         &plugins,
-        None,
-        false,
-        false,
-        ScriptImageMode::Play,
-        false,
+        ProjectImageBuildOptions {
+            target: None,
+            release: false,
+            server: false,
+            mode: ScriptImageMode::Play,
+            tests: false,
+        },
         None,
         &|| false,
     )

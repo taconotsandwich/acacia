@@ -15,11 +15,13 @@ fn fixture() -> (tempfile::TempDir, ProjectImageBuild) {
     let build = ProjectImageBuild::generate(
         temp.path(),
         &[],
-        None,
-        false,
-        false,
-        ScriptImageMode::Play,
-        false,
+        ProjectImageBuildOptions {
+            target: None,
+            release: false,
+            server: false,
+            mode: ScriptImageMode::Play,
+            tests: false,
+        },
         None,
         &|| false,
     )
@@ -120,11 +122,13 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
         let inspection = ProjectImageBuild::generate(
             temp.path(),
             &[],
-            None,
-            false,
-            false,
-            ScriptImageMode::Inspection,
-            tests,
+            ProjectImageBuildOptions {
+                target: None,
+                release: false,
+                server: false,
+                mode: ScriptImageMode::Inspection,
+                tests,
+            },
             None,
             &|| false,
         )
@@ -251,11 +255,13 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
     let error = ProjectImageBuild::generate(
         temp.path(),
         &[],
-        None,
-        false,
-        false,
-        ScriptImageMode::Play,
-        false,
+        ProjectImageBuildOptions {
+            target: None,
+            release: false,
+            server: false,
+            mode: ScriptImageMode::Play,
+            tests: false,
+        },
         Some(started + Duration::from_millis(40)),
         &|| false,
     )
@@ -414,11 +420,13 @@ fn test_images_publish_the_real_import_worker_with_immutable_identity() {
     let build = ProjectImageBuild::generate(
         temp.path(),
         &[],
-        None,
-        false,
-        false,
-        ScriptImageMode::Play,
-        true,
+        ProjectImageBuildOptions {
+            target: None,
+            release: false,
+            server: false,
+            mode: ScriptImageMode::Play,
+            tests: true,
+        },
         None,
         &|| false,
     )

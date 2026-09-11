@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_project::native_plugins::{
-    play_image::{ProjectImageBuild, ScriptImageMode},
+    play_image::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode},
     ResolvedNativePlugin,
 };
 use acacia_script_manifest::ScriptManifestJson;
@@ -34,11 +34,13 @@ pub(super) fn inspect_project_scripts(
     let build = ProjectImageBuild::generate(
         project_root,
         plugins,
-        Some(target_triple),
-        release,
-        server,
-        ScriptImageMode::Inspection,
-        ctx.test_host.is_some(),
+        ProjectImageBuildOptions {
+            target: Some(target_triple),
+            release,
+            server,
+            mode: ScriptImageMode::Inspection,
+            tests: ctx.test_host.is_some(),
+        },
         ctx.process_deadline,
         &should_cancel,
     )
