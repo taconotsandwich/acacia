@@ -230,39 +230,42 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
                 .starts_with("source=")
         })
         .collect::<Vec<_>>();
-    assert_eq!(
-        source.len(),
-        21,
-        "source feature predicates not implied by Cargo required-features"
-    );
-    for (package, target, label) in [
-        (
-            "acacia-play-child",
-            "integration-test:test:project_play",
-            "source=+play-backend",
-        ),
-        (
-            "acacia-tilemap",
-            "integration-test:test:headless_asset_server",
-            "source=all(+physics-2d,-render)",
-        ),
-        (
-            "acacia-model-import",
-            "integration-test:test:static_emit",
-            "source=all(+mesh,-animation)",
-        ),
-    ] {
-        assert!(source.iter().any(|configuration| {
+    let identities = source
+        .iter()
+        .map(|configuration| {
             let identity = configuration.identity();
-            identity.package() == package
-                && identity.target() == target
-                && identity.configuration() == label
-        }));
-    }
-    assert!(!source.iter().any(|configuration| {
-        let identity = configuration.identity();
-        identity.package() == "acacia-shader" && identity.target().ends_with(":shader_phase_gate")
-    }));
+            format!(
+                "{}:{}:{}",
+                identity.package(),
+                identity.target(),
+                identity.configuration()
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(identities, [
+        "acacia-cli:integration-test:test:project_test_process:source=+test",
+        "acacia-http:integration-test:test:ffi:source=+ffi",
+        "acacia-import:integration-test:test:model_dirty_tracking:source=all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation3d,+acacia-import-gltf)))",
+        "acacia-input:integration-test:test:provider_conformance_feature:source=+test-support",
+        "acacia-model-import:integration-test:test:static_emit:source=all(+mesh,-animation)",
+        "acacia-net:integration-test:test:authority:source=+authority",
+        "acacia-net:integration-test:test:ffi:source=+ffi",
+        "acacia-net:integration-test:test:integration:source=all(+authority,+interest,+interpolation,+prediction,+replication,+rpc)",
+        "acacia-net:integration-test:test:interpolation:source=+interpolation",
+        "acacia-net:integration-test:test:managed_play_admission:source=+managed-replication",
+        "acacia-net:integration-test:test:prediction:source=+prediction",
+        "acacia-net:integration-test:test:replication:source=+replication",
+        "acacia-net:integration-test:test:replication_budget:source=+replication",
+        "acacia-net:integration-test:test:rpc:source=+rpc",
+        "acacia-net:integration-test:test:schedule_ordering:source=all(+authority,+interest,+interpolation,+replication,+rpc)",
+        "acacia-net:integration-test:test:w45_review:source=all(+authority,+interest,+replication)",
+        "acacia-play-child:integration-test:test:project_play:source=+play-backend",
+        "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
+        "acacia-script-cs:integration-test:test:nativeaot_hosting:source=+dotnet",
+        "acacia-script-cs:integration-test:test:script_lifecycle:source=+dotnet",
+        "acacia-scripting-ffi:integration-test:test:collections_ffi_smoke:source=+acacia-collections",
+        "acacia-tilemap:integration-test:test:headless_asset_server:source=all(+physics-2d,-render)",
+    ], "source feature predicates not implied by Cargo required-features");
 }
 
 #[test]
