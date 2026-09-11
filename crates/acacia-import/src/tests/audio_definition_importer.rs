@@ -5,6 +5,7 @@ use acacia_core::AssetId;
 
 fn event() -> AudioEventDefinition {
     AudioEventDefinition {
+        spatializer: None,
         name: "footstep".into(),
         bus: "SFX".into(),
         priority: 128,
