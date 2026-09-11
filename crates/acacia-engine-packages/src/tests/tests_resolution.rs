@@ -68,7 +68,10 @@ fn navigation_runtime_features_select_only_their_own_dimension() {
         ("acacia-navigation3d", "dimension-3d"),
     ] {
         assert_eq!(runtime_cargo_features_for_package(package), [package]);
-        assert_eq!(server_runtime_cargo_features_for_package(package), [package]);
+        assert_eq!(
+            server_runtime_cargo_features_for_package(package),
+            [package]
+        );
 
         let dimensions = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, package)
             .into_iter()
@@ -231,7 +234,9 @@ fn render3d_package_depends_on_shared_rendering() {
     assert!(resolved.contains("acacia-rendering"));
     assert!(resolved.contains("acacia-rendering3d"));
     assert!(runtime_cargo_features_for_package("acacia-rendering").contains(&"acacia-rendering"));
-    assert!(runtime_cargo_features_for_package("acacia-rendering3d").contains(&"acacia-rendering3d"));
+    assert!(
+        runtime_cargo_features_for_package("acacia-rendering3d").contains(&"acacia-rendering3d")
+    );
 
     let render3d = package_spec("acacia-rendering3d").unwrap();
     for tooling_crate in [
@@ -518,16 +523,21 @@ fn editor_shell_features_follow_catalog_dependencies() {
 fn editor_runtime_features_forward_catalog_runtime_features() {
     for spec in catalog() {
         for editor_feature in spec.editor_runtime_features {
-            let entries =
-                cargo_feature_entries(ACACIA_EDITOR_RUNTIME_CARGO_TOML, editor_feature);
+            let entries = cargo_feature_entries(ACACIA_EDITOR_RUNTIME_CARGO_TOML, editor_feature);
             assert!(
                 entries.iter().all(|entry| {
-                    entry != "dep:acacia-editor"
+                    entry != "acacia-editor"
+                        && entry != "dep:acacia-editor"
                         && !entry.starts_with("acacia-editor/")
-                        && !entry.starts_with("acacia-editor?/")
                 }),
-                "acacia-editor-runtime feature {editor_feature} must not forward to acacia-editor"
+                "acacia-editor-runtime feature {editor_feature} must not activate acacia-editor"
             );
+            for forwarded_feature in spec.editor_features {
+                assert!(
+                    entries.contains(&format!("acacia-editor?/{forwarded_feature}")),
+                    "acacia-editor-runtime feature {editor_feature} must weakly forward editor feature {forwarded_feature}"
+                );
+            }
             for runtime_feature in spec.runtime_features {
                 assert!(
                     entries
