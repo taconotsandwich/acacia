@@ -238,3 +238,7 @@ fn check_dimension(dimension: &Ident) -> Result<()> {
         )),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/node_component/attrs/mod.rs"]
+mod tests;
