@@ -117,36 +117,11 @@ fn parse_field(field: &Field) -> Result<FieldAttrs> {
         .clone()
         .expect("named fields always carry an identifier");
 
-    let mut rename: Option<LitStr> = None;
-    let mut display_name: Option<LitStr> = None;
-    let mut default: Option<Expr> = None;
-    let mut skip = false;
-    let mut attributes: Vec<LitStr> = Vec::new();
-    let mut group: Option<Path> = None;
-
-    for attr in attributes_named(&field.attrs) {
-        attr.parse_nested_meta(|meta| {
-            if meta.path.is_ident("rename") {
-                rename = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("display") {
-                display_name = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("default") {
-                default = Some(meta.value()?.parse()?);
-            } else if meta.path.is_ident("skip") {
-                skip = true;
-            } else if meta.path.is_ident("attribute") {
-                attributes.push(meta.value()?.parse()?);
-            } else if meta.path.is_ident("group") {
-                group = Some(meta.value()?.parse()?);
-            } else {
-                return Err(meta.error(
-                    "unsupported node_component field option; \
-                     expected rename, display, default, skip, attribute or group",
-                ));
-            }
-            Ok(())
-        })?;
-    }
+    let mut options: options::FieldOptions = options::parse(&field.attrs)?;
+    let default = options.default.pop().map(|expr| expr.0);
+    let skip = !options.skip.is_empty();
+    let attributes = options.attribute;
+    let group = options.group.pop().map(|path| path.0);
 
     if skip && !attributes.is_empty() {
         return Err(syn::Error::new(
@@ -178,9 +153,14 @@ fn parse_field(field: &Field) -> Result<FieldAttrs> {
         }
     }
 
-    let wire_name = rename.map_or_else(|| ident.to_string(), |rename| rename.value());
-    let display_name =
-        display_name.map_or_else(|| naming::humanize(&wire_name), |display| display.value());
+    let wire_name = options
+        .rename
+        .pop()
+        .map_or_else(|| ident.to_string(), |rename| rename.value());
+    let display_name = options
+        .display
+        .pop()
+        .map_or_else(|| naming::humanize(&wire_name), |display| display.value());
 
     Ok(FieldAttrs {
         ident,
