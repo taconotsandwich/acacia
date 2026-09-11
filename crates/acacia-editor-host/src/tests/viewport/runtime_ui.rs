@@ -237,7 +237,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
         .resolve(state.element_handle("state").expect("state node"))
         .unwrap();
     assert_eq!(
-        state.direct_text_content(node as u32).as_deref(),
+        state.direct_text_content(node).as_deref(),
         Some("runtime composed document")
     );
 }
