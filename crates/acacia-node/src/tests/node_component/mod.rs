@@ -9,6 +9,8 @@ use super::{DescriptorField, NodeComponent};
 use crate::error::NodeError;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
+mod attribute_syntax;
+
 const KEY: &str = "acacia.test.DerivedProbe";
 
 /// Exercises the whole attribute vocabulary in one component: a renamed field,
