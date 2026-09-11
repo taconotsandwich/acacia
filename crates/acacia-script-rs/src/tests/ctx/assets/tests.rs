@@ -281,6 +281,11 @@ mod local_seam {
         let mut bytes = Vec::new();
 
         assert_eq!(
+            flatten(AssetOpError::AssetKeyNotFound("missing".into())),
+            AssetError::AssetIdNotFound
+        );
+
+        assert_eq!(
             seam.load_key(&world, "note"),
             Err(AssetError::NoAssetServer)
         );

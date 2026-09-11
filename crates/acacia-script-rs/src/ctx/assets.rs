@@ -85,7 +85,7 @@ pub enum AssetError {
     /// The handle was already released, or one more reference would overflow
     /// its count.
     HandleReleased,
-    /// The catalog knows no asset under the id passed.
+    /// The catalog knows no asset under the id or key passed.
     AssetIdNotFound,
     /// The handle is live but holds no loaded asset of the type asked for:
     /// either the load has not finished or the asset is of another type.
@@ -128,11 +128,10 @@ pub enum AssetState {
 
 /// The one place an `AssetOpError` becomes the code that crosses the seam.
 ///
-/// Three of `AssetOpError`'s eleven variants name a group table and three name
-/// an index argument. No entry on this seam takes either, so a script cannot
-/// tell them apart from the asset table's own "this named nothing", and they
-/// collapse onto [`AssetError::InvalidHandle`] with it. The payloads go the same
-/// way: the asset id in `AssetIdNotFound` is the one the caller just passed, the
+/// No entry on this seam takes group-table or index arguments, so a script
+/// cannot distinguish those errors from an invalid asset handle. They all
+/// collapse onto [`AssetError::InvalidHandle`]. The payloads go the same
+/// way: a missing asset's id or key is the one the caller just passed, the
 /// type name in `NotLoaded` is fixed per entry, and the loader error in `Load`
 /// is a `String`-carrying enum that could not cross by value anyway.
 #[cfg(feature = "assets")]
@@ -146,7 +145,9 @@ fn flatten(error: AssetOpError) -> AssetError {
         | AssetOpError::InvalidDependentIndex
         | AssetOpError::InvalidGroupErrorIndex => AssetError::InvalidHandle,
         AssetOpError::HandleReleased => AssetError::HandleReleased,
-        AssetOpError::AssetIdNotFound(_) => AssetError::AssetIdNotFound,
+        AssetOpError::AssetIdNotFound(_) | AssetOpError::AssetKeyNotFound(_) => {
+            AssetError::AssetIdNotFound
+        }
         AssetOpError::NotLoaded(_) => AssetError::NotLoaded,
         AssetOpError::Load(_) => AssetError::LoadFailed,
     }
