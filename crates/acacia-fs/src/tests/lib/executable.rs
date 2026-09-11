@@ -180,6 +180,12 @@ fn executable_symlinks_are_followed_without_canonicalizing_the_result() -> io::R
     assert_eq!(find_executable_in("tool", [&bin]), Some(bin.join("tool")));
     fs::remove_file(&target)?;
     assert_eq!(find_executable_in("tool", [&bin]), None);
+    let fallback = temp.path().join("fallback");
+    write_executable(&fallback.join("tool"))?;
+    assert_eq!(
+        find_executable_in("tool", [&bin, &fallback]),
+        Some(fallback.join("tool"))
+    );
     Ok(())
 }
 
@@ -199,6 +205,12 @@ fn windows_directory_order_takes_precedence_over_extension_order() -> io::Result
 #[test]
 fn windows_lookup_rejects_backslash_separators() {
     assert_eq!(find_executable_in("nested\\tool", ["."]), None);
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_lookup_rejects_drive_prefixed_names() {
+    assert_eq!(find_executable_in("C:tool.exe", ["D:\\tools"]), None);
 }
 
 #[cfg(windows)]

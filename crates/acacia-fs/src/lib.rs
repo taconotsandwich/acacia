@@ -235,7 +235,9 @@ pub fn find_executable_in<D: AsRef<Path>>(
     name: &str,
     dirs: impl IntoIterator<Item = D>,
 ) -> Option<PathBuf> {
-    if name.is_empty() || name.chars().any(std::path::is_separator) {
+    if name.chars().any(std::path::is_separator)
+        || Path::new(name).file_name() != Some(OsStr::new(name))
+    {
         return None;
     }
 
@@ -244,7 +246,10 @@ pub fn find_executable_in<D: AsRef<Path>>(
         // A candidate path bypasses PATH parsing and tilde expansion. Prefixing
         // `.` also makes an empty directory an explicit current-directory lookup.
         let candidate = Path::new(".").join(dir).join(name);
-        let found = which::which_in(candidate, None::<&OsStr>, Path::new("")).ok()?;
+        // On Windows `which` can yield a symlink without checking its target.
+        let found = which::which_in_all(candidate, None::<&OsStr>, Path::new(""))
+            .ok()?
+            .find(|path| path.is_file())?;
         // `which` may normalize `.` while resolving a relative candidate. Keep
         // the caller's directory spelling and the executable name it selected.
         Some(dir.join(found.file_name()?))
