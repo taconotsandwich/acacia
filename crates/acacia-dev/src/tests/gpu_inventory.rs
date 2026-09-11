@@ -91,7 +91,7 @@ const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
     ("crates/acacia-gpu/tests/texture_readback.rs", "gpu.texture-readback"),
     ("crates/acacia-light2d/tests/plugin.rs", "gpu.light2d-plugin"),
     ("crates/acacia-material/src/tests/gpu_driven_unlit/live/mod.rs", "gpu.material-unlit-vertex-override"),
-    ("crates/acacia-material/src/tests/instance_gpu_buffer/mod.rs", "gpu.material-instance-upload"),
+    ("crates/acacia-material/src/tests/instance_gpu_buffer/mod.rs", "gpu.material-instance-upload-dedup"),
     ("crates/acacia-material/src/tests/lit_plugin/mod.rs", "gpu.material-light-upload"),
     ("crates/acacia-material/src/tests/systems/mod.rs", "gpu.material-lod-mesh"),
     ("crates/acacia-render/src/tests/allocator/mod.rs", "gpu.render-allocator"),
