@@ -1,4 +1,7 @@
-use std::process::{Command, Stdio};
+use std::{
+    process::{Command, Stdio},
+    time::{Duration, Instant},
+};
 
 use super::*;
 
@@ -7,10 +10,60 @@ fn spawn_exited_child() -> Child {
     command.stdout(Stdio::null()).stderr(Stdio::null());
     prepare(&mut command);
     let mut child = command.spawn().expect("spawn a child that exits at once");
+    let deadline = Instant::now() + Duration::from_secs(5);
     while !child_has_exited(&mut child).expect("probe the child for its exit") {
-        std::thread::sleep(std::time::Duration::from_millis(1));
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("child did not exit before the probe deadline");
+        }
+        std::thread::sleep(Duration::from_millis(1));
     }
     child
+}
+
+#[test]
+fn probing_a_running_child_returns_without_waiting_for_its_exit() {
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", "read line"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn a child waiting for stdin");
+
+    let exited = child_has_exited(&mut child);
+
+    drop(child.stdin.take());
+    child.wait().expect("reap the child after closing stdin");
+    assert!(!exited.expect("probe a running child"));
+}
+
+#[test]
+fn repeated_exit_probes_leave_the_child_available_to_reap() {
+    let mut child = spawn_exited_child();
+
+    let exited_again = child_has_exited(&mut child);
+    let status = child
+        .wait()
+        .expect("reap the child after repeated exit probes");
+
+    assert!(exited_again.expect("probe an exited child again"));
+    assert!(status.success());
+}
+
+#[test]
+fn probing_a_reaped_child_preserves_the_kernel_wait_error() {
+    let mut child = spawn_exited_child();
+    child.wait().expect("reap the child");
+
+    let error = child_has_exited(&mut child).expect_err("a reaped child cannot be probed");
+
+    assert_eq!(error.raw_os_error(), Some(Errno::CHILD.raw_os_error()));
+    assert!(wait_error_means_reaped(&error));
+    assert!(!wait_error_means_reaped(&std::io::Error::other(
+        "probe failed"
+    )));
 }
 
 // macOS answers getpgid for live processes only, so a child that finishes before

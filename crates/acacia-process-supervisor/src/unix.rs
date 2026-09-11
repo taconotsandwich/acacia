@@ -3,30 +3,27 @@ use std::{
     process::{Child, Command},
 };
 
+use rustix::{
+    io::Errno,
+    process::{waitid, Pid, WaitId, WaitIdOptions},
+};
+
 use crate::ProcessContainmentGuarantee;
 
 pub(super) const GUARANTEE: ProcessContainmentGuarantee =
     ProcessContainmentGuarantee::ProcessGroupOnly;
 
 pub(super) fn child_has_exited(child: &mut Child) -> std::io::Result<bool> {
-    let mut information = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
-    let result = unsafe {
-        libc::waitid(
-            libc::P_PID,
-            child.id() as libc::id_t,
-            information.as_mut_ptr(),
-            libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
-        )
-    };
-    if result == -1 {
-        return Err(std::io::Error::last_os_error());
-    }
-    let information = unsafe { information.assume_init() };
-    Ok(unsafe { information.si_pid() } != 0)
+    waitid(
+        WaitId::Pid(Pid::from_child(child)),
+        WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+    )
+    .map(|status| status.is_some())
+    .map_err(Into::into)
 }
 
 pub(super) fn wait_error_means_reaped(error: &std::io::Error) -> bool {
-    error.raw_os_error() == Some(libc::ECHILD)
+    error.raw_os_error() == Some(Errno::CHILD.raw_os_error())
 }
 
 pub(super) fn prepare(command: &mut Command) {
