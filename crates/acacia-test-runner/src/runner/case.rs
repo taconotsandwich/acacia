@@ -154,7 +154,7 @@ pub(super) fn run_case(
                             message: log.message.clone(),
                         });
                     }
-                    result = finished;
+                    result = *finished;
                     backend
                         .retain_evidence(project, artifacts, request.update_baselines, &mut result)
                         .map_err(infrastructure)?;

@@ -76,7 +76,7 @@ impl Expect {
 #[track_caller]
 fn difference(message: impl Into<String>, expected: impl Debug, actual: impl Debug) -> TestFailure {
     let mut failure = TestFailure::assertion(message);
-    failure.expected = Some(serde_json::Value::String(format!("{expected:?}")));
-    failure.actual = Some(serde_json::Value::String(format!("{actual:?}")));
+    failure.expected = Some(Box::new(serde_json::Value::String(format!("{expected:?}"))));
+    failure.actual = Some(Box::new(serde_json::Value::String(format!("{actual:?}"))));
     failure
 }

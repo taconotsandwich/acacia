@@ -53,7 +53,7 @@ fn fixture_result(
     let finished = frame(
         3,
         WorkerResponse::Session(Ok(TestSessionResponse::Finished {
-            result: TestResult {
+            result: Box::new(TestResult {
                 descriptor: result_descriptor,
                 status,
                 frames: 1,
@@ -63,7 +63,7 @@ fn fixture_result(
                 observations: vec![],
                 artifacts: vec![],
                 logs: vec![log.clone()],
-            },
+            }),
         })),
     );
     discovery::script_worker(format!(

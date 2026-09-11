@@ -102,3 +102,58 @@ fn shutdown_failure_retains_a_response_id_and_cleanup_diagnostic() {
     assert_eq!(failure.kind, FailureKind::Infrastructure);
     assert_eq!(failure.message, "descendant cleanup failed");
 }
+
+#[test]
+fn failures_preserve_json_payloads_and_missing_field_defaults() {
+    let wire = json!({
+        "kind": "assertion", "message": "position differs",
+        "expected": { "position": [1, 2], "visible": true },
+        "actual": { "position": [1, 3], "visible": null },
+        "source": { "file": "tests/movement.rs", "line": 12 },
+        "frame": 7, "fixed_tick": 4
+    });
+    let failure: TestFailure = serde_json::from_value(wire.clone()).unwrap();
+    assert_eq!(failure.expected.as_deref(), Some(&wire["expected"]));
+    assert_eq!(failure.actual.as_deref(), Some(&wire["actual"]));
+    assert_eq!(serde_json::to_value(failure).unwrap(), wire);
+
+    let failure: TestFailure =
+        serde_json::from_value(json!({ "kind": "setup", "message": "no fixture" })).unwrap();
+    assert_eq!(
+        serde_json::to_value(failure).unwrap(),
+        json!({
+            "kind": "setup", "message": "no fixture", "expected": null,
+            "actual": null, "source": null, "frame": null, "fixed_tick": null
+        })
+    );
+}
+
+#[test]
+fn terminal_worker_responses_preserve_the_wire_envelope() {
+    let descriptor: TestDescriptor = serde_json::from_value(json!({
+        "id": "movement::walk", "name": "walk", "language": "rust",
+        "source": { "file": "tests/movement.rs", "line": 12 }
+    }))
+    .unwrap();
+    let failure = json!({
+        "kind": "assertion", "message": "position differs", "expected": [1, 2],
+        "actual": [1, 3], "source": null, "frame": 7, "fixed_tick": 4
+    });
+    let result = json!({
+        "descriptor": descriptor, "status": "failed", "frames": 7,
+        "fixed_ticks": 4, "elapsed_ms": 3, "failures": [failure],
+        "observations": [], "artifacts": ["position.json"],
+        "logs": [{ "frame": 7, "level": "info", "message": "moved" }]
+    });
+    for response in [
+        json!({ "Session": { "Ok": { "op": "finished", "result": result } } }),
+        json!({ "Session": { "Ok": { "op": "rejected", "failure": failure } } }),
+        json!({ "Session": { "Err": failure } }),
+        json!({ "Evidence": { "Err": failure } }),
+        json!({ "Stopped": { "Err": failure } }),
+    ] {
+        let wire = json!({ "id": 84, "response": response });
+        let decoded: WorkerResponseEnvelope = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(serde_json::to_value(decoded).unwrap(), wire);
+    }
+}

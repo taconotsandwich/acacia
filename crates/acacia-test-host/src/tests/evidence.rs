@@ -240,8 +240,8 @@ fn snapshot_failures_keep_authored_locations_and_actual_diff_artifacts() {
     let failures = run.validate();
     assert_eq!(failures.len(), 1);
     assert_eq!(failures[0].kind, FailureKind::Assertion);
-    assert_eq!(failures[0].expected, Some(42.into()));
-    assert_eq!(failures[0].actual, Some(43.into()));
+    assert_eq!(failures[0].expected.as_deref(), Some(&42.into()));
+    assert_eq!(failures[0].actual.as_deref(), Some(&43.into()));
     assert_eq!(failures[0].frame, Some(5));
     assert_eq!(failures[0].fixed_tick, Some(3));
     assert_eq!(failures[0].source.as_ref().unwrap().line, 17);

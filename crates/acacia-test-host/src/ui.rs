@@ -142,8 +142,8 @@ fn equal(
     let mut failure = TestFailure::assertion(format!(
         "UI element {element:?}: expected {expected}, actual {actual}"
     ));
-    failure.expected = Some(expected);
-    failure.actual = Some(actual);
+    failure.expected = Some(Box::new(expected));
+    failure.actual = Some(Box::new(actual));
     Err(failure)
 }
 

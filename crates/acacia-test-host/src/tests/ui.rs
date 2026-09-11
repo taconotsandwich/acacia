@@ -72,8 +72,8 @@ fn semantic_click_uses_production_window_routing_and_reports_real_state() {
         };
         inspect(&world, false).unwrap();
         let failure = inspect(&world, true).unwrap_err();
-        assert_eq!(failure.expected, Some(serde_json::json!(true)));
-        assert_eq!(failure.actual, Some(serde_json::json!(false)));
+        assert_eq!(failure.expected.as_deref(), Some(&serde_json::json!(true)));
+        assert_eq!(failure.actual.as_deref(), Some(&serde_json::json!(false)));
         let commands = resolve(&world, &aliases, "Hud", "choice", UiTestAction::Click).unwrap();
         let mut pending = acacia_input::injection::PendingInput::default();
         for command in commands {

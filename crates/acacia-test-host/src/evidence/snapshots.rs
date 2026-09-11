@@ -123,8 +123,8 @@ impl SnapshotStore {
             "snapshot {name:?} differs at {} (up to 32 differences retained)",
             differences[0].path
         ));
-        failure.expected = Some(expected);
-        failure.actual = Some(actual.clone());
+        failure.expected = Some(Box::new(expected));
+        failure.actual = Some(Box::new(actual.clone()));
         Err(failure)
     }
 }
@@ -202,7 +202,7 @@ mod tests {
                 &mut artifacts,
             )
             .unwrap_err();
-        assert_eq!(difference.expected, Some(expected.clone()));
+        assert_eq!(difference.expected.as_deref(), Some(&expected));
         assert!(artifacts.last().unwrap().ends_with("player.diff.json"));
         make("still-original", false)
             .compare(

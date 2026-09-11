@@ -65,10 +65,10 @@ impl super::Evidence {
             "image {name:?}: changed pixel ratio {ratio:.6} exceeds {:.6}",
             tolerance.changed_pixel_ratio
         ));
-        failure.expected = Some(
+        failure.expected = Some(Box::new(
             serde_json::json!({"maximum_changed_pixel_ratio": tolerance.changed_pixel_ratio, "channel_delta": tolerance.channel_delta}),
-        );
-        failure.actual = Some(serde_json::json!({"changed_pixel_ratio": ratio}));
+        ));
+        failure.actual = Some(Box::new(serde_json::json!({"changed_pixel_ratio": ratio})));
         Err(failure)
     }
 }
