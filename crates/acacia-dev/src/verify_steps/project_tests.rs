@@ -41,35 +41,8 @@ fn project_test_fast_steps() -> Vec<Step> {
         .with_timeout(Duration::from_secs(1_200))
     })
     .collect::<Vec<_>>();
+    steps.extend(project_test_doc_steps());
     steps.extend([
-        libtest_step(
-            "fast.test-framework-doc-tests",
-            "project test framework documentation tests",
-            vec![
-                "test",
-                "--locked",
-                "--doc",
-                "--no-default-features",
-                "-p",
-                "acacia-test",
-                "-p",
-                "acacia-test-derive",
-                "-p",
-                "acacia-test-host",
-                "-p",
-                "acacia-test-runner",
-                "--features",
-                "acacia-test/native,acacia-test-host/player,acacia-test-host/input",
-            ],
-            LibtestSelection::new(None, false, false),
-            vec![
-                doc_tests_suite("acacia-test", "acacia_test"),
-                doc_tests_suite("acacia-test-derive", "acacia_test_derive"),
-                doc_tests_suite("acacia-test-host", "acacia_test_host"),
-                doc_tests_suite("acacia-test-runner", "acacia_test_runner"),
-            ],
-        )
-        .with_timeout(Duration::from_secs(1_200)),
         libtest_step(
             "fast.test-framework-runner",
             "project test worker transport, selection, and report contracts",
@@ -152,6 +125,51 @@ fn project_test_fast_steps() -> Vec<Step> {
         dotnet_testing_test_step(),
     ]);
     steps
+}
+
+fn project_test_doc_steps() -> Vec<Step> {
+    [
+        (
+            "fast.test-framework-native-sdk-docs",
+            "acacia-test",
+            "acacia_test",
+            Some("native"),
+        ),
+        (
+            "fast.test-framework-derive-docs",
+            "acacia-test-derive",
+            "acacia_test_derive",
+            None,
+        ),
+        (
+            "fast.test-framework-host-docs",
+            "acacia-test-host",
+            "acacia_test_host",
+            Some("player,input"),
+        ),
+        (
+            "fast.test-framework-runner-docs",
+            "acacia-test-runner",
+            "acacia_test_runner",
+            None,
+        ),
+    ]
+    .into_iter()
+    .map(|(id, package, crate_name, features)| {
+        let mut args = vec!["test", "--locked", "-p", package, "--no-default-features", "--doc"];
+        if let Some(features) = features {
+            args.extend(["--features", features]);
+        }
+        libtest_step(
+            id,
+            "project test framework documentation tests",
+            args,
+            LibtestSelection::new(None, false, false),
+            vec![doc_tests_suite(package, crate_name)],
+        )
+        .with_timeout(Duration::from_secs(1_200))
+    })
+    .collect()
 }
 
 pub(crate) fn project_test_steps() -> Vec<Step> {
