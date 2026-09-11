@@ -83,9 +83,9 @@ fn writable_text_slots_survive_font_and_dpi_invalidation() {
         assert!(atlas_region(&world, &glyph, 2.0).is_some());
     }
     let mut server = AssetServer::new();
-    server.register_loader(acacia_loader::BytesLoader);
+    server.register_loader(acacia_ui_text::FontLoader);
     let id = acacia_core::AssetId::new();
-    let handle = server.load_from_bytes::<acacia_loader::Bytes>(
+    let handle = server.load_from_bytes::<acacia_ui_text::Font>(
         id,
         include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
