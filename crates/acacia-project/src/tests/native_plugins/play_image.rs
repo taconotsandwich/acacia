@@ -1,6 +1,10 @@
 use super::*;
 use std::os::unix::fs::PermissionsExt;
 
+#[path = "play_image/process_fixture.rs"]
+mod process_fixture;
+use process_fixture::run_in_subprocess;
+
 fn fixture() -> (tempfile::TempDir, ProjectImageBuild) {
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -31,6 +35,9 @@ fn emitter(build: &ProjectImageBuild, body: &str) {
 
 #[test]
 fn failed_or_invalid_metadata_preserves_the_published_image() {
+    if run_in_subprocess() {
+        return;
+    }
     let (temp, build) = fixture();
     emitter(
         &build,
@@ -54,6 +61,9 @@ fn failed_or_invalid_metadata_preserves_the_published_image() {
 
 #[test]
 fn a_descriptor_cannot_select_an_executable_outside_its_project_images() {
+    if run_in_subprocess() {
+        return;
+    }
     let (temp, build) = fixture();
     emitter(
         &build,
@@ -76,6 +86,9 @@ fn a_descriptor_cannot_select_an_executable_outside_its_project_images() {
 
 #[test]
 fn server_metadata_does_not_replace_the_client_play_image() {
+    if run_in_subprocess() {
+        return;
+    }
     let (temp, mut build) = fixture();
     emitter(
         &build,
@@ -94,6 +107,9 @@ fn server_metadata_does_not_replace_the_client_play_image() {
 
 #[test]
 fn inspection_publishes_metadata_without_replacing_editor_play() {
+    if run_in_subprocess() {
+        return;
+    }
     let (temp, play) = fixture();
     let valid =
         "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"";
@@ -176,6 +192,9 @@ fn inspection_inherits_general_profiles_without_runtime_package_overrides() {
 
 #[test]
 fn failed_reexport_of_the_same_executable_preserves_both_current_documents() {
+    if run_in_subprocess() {
+        return;
+    }
     let (temp, build) = fixture();
     let state = temp.path().join("export-state");
     std::fs::write(&state, "valid").unwrap();
@@ -222,6 +241,9 @@ esac
 
 #[test]
 fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
+    if run_in_subprocess() {
+        return;
+    }
     let (temp, first) = fixture();
     let source = first.root.join("source/src/main.rs");
     let original = std::fs::read(&source).unwrap();
@@ -249,6 +271,9 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
 
 #[test]
 fn canceling_metadata_emission_keeps_the_previous_publication() {
+    if run_in_subprocess() {
+        return;
+    }
     let (temp, build) = fixture();
     emitter(
         &build,
@@ -283,6 +308,9 @@ fn canceling_metadata_emission_keeps_the_previous_publication() {
 
 #[test]
 fn expired_publication_budget_does_not_launch_the_image() {
+    if run_in_subprocess() {
+        return;
+    }
     let (temp, build) = fixture();
     let started = temp.path().join("metadata-started");
     emitter(&build, &format!("printf started > {started:?}"));
@@ -308,6 +336,9 @@ fn assert_process_error(
 
 #[test]
 fn generated_cargo_receives_the_identity_of_its_engine_checkout() {
+    if run_in_subprocess() {
+        return;
+    }
     let (_project, build) = fixture();
     let command = build.command().unwrap();
     let encoded = command
@@ -328,6 +359,9 @@ fn generated_cargo_receives_the_identity_of_its_engine_checkout() {
 
 #[test]
 fn changed_engine_identity_blocks_compilation_and_publication() {
+    if run_in_subprocess() {
+        return;
+    }
     let (project, mut build) = fixture();
     let export = tempfile::tempdir().unwrap();
     let stamp = export
@@ -367,6 +401,9 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
 
 #[test]
 fn test_images_publish_the_real_import_worker_with_immutable_identity() {
+    if run_in_subprocess() {
+        return;
+    }
     let (temp, regular) = fixture();
     emitter(
         &regular,
