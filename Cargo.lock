@@ -1826,6 +1826,7 @@ dependencies = [
  "rustix 1.1.4",
  "serde",
  "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
