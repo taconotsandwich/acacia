@@ -23,11 +23,8 @@ pub(crate) fn parse_transform<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Tran
         return Ok(TransformList::NONE);
     }
     let mut ops = Vec::new();
-    loop {
-        match input.try_parse(parse_transform_function) {
-            Ok(op) => ops.push(op),
-            Err(()) => break,
-        }
+    while let Ok(op) = input.try_parse(parse_transform_function) {
+        ops.push(op);
     }
     if ops.is_empty() {
         return Err(());
