@@ -7,7 +7,7 @@
 /// The style of `slot` on the single node of `dom`, under the sheet `css`.
 fn resolve_slot(dom: &TestDom, slot: PseudoElement, css: &str) -> Option<ComputedStyle> {
     let sheet = parse_stylesheet(css).expect("test css must parse");
-    let element = resolve_style(dom, 0, None, &[sheet.clone()]);
+    let element = resolve_style(dom, 0, None, std::slice::from_ref(&sheet));
     StyleResolver::resolve_pseudo_element(
         dom,
         0,
@@ -102,7 +102,7 @@ fn an_element_carries_no_content_however_a_rule_declares_it() {
     )
     .expect("test css must parse");
 
-    let element = resolve_style(&dom, 0, None, &[sheet.clone()]);
+    let element = resolve_style(&dom, 0, None, std::slice::from_ref(&sheet));
     assert_eq!(
         element.content,
         GeneratedContent::None,
