@@ -15,10 +15,8 @@ use acacia_core::Entity;
 use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiFocusDirection};
 
 use super::element_of;
-use crate::action_stream::UiActionStream;
-use crate::systems::{
-    focus_step, focus_target, push_focus_change, seat_focus, UiActionSource, UiFocusModality,
-};
+use crate::action_stream::{UiActionSource, UiActionStream};
+use crate::systems::{focus_step, focus_target, push_focus_change, seat_focus, UiFocusModality};
 use crate::MountedUiInstance;
 
 /// Seat keyboard focus on the control `element` names, or on the control that

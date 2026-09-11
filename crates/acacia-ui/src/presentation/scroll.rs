@@ -16,8 +16,9 @@ use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiScrollAlig
 
 use super::element_of;
 use crate::action_stream::UiActionStream;
-use crate::systems::{push_scroll, UiActionSource};
+use crate::systems::push_scroll;
 use crate::MountedUiInstance;
+use crate::UiActionSource;
 
 /// Scroll every box between `element` and the root until it is shown, with
 /// `block` deciding where it rests down the page and `inline` across it.

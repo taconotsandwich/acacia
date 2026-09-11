@@ -34,7 +34,7 @@ pub fn try_presentation_collection_focus(
     };
     let previous = state
         .focused_node
-        .map(|node| crate::systems::UiActionSource::new(state, node));
+        .map(|node| crate::UiActionSource::new(state, node));
     let target = state.materialize_collection_target(view, key, local)?;
     let target = crate::systems::focus_target(state.view(), target)
         .ok_or(UiCommandError::PropertyNotWritable)?;
@@ -43,7 +43,7 @@ pub fn try_presentation_collection_focus(
         Some(target),
         crate::systems::UiFocusModality::Programmatic,
     );
-    let next = crate::systems::UiActionSource::new(state, target);
+    let next = crate::UiActionSource::new(state, target);
     if previous.map(|source| source.element) != Some(next.element) {
         crate::systems::push_focus_change(
             stream,
