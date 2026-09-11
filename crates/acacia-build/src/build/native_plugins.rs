@@ -258,8 +258,8 @@ fn inspection_host(
     ctx: &BuildContext,
     target_triple: &str,
 ) -> Result<(TargetPlatform, String), CliError> {
-    if !ctx.host_kind().is_no_std()
-        && !(ctx.test_host == Some(super::context::TestBuildHost::Player)
+    if !(ctx.host_kind().is_no_std()
+        || ctx.test_host == Some(super::context::TestBuildHost::Player)
             && matches!(
                 ctx.target,
                 TargetPlatform::Android | TargetPlatform::Ios | TargetPlatform::IosSimulator
