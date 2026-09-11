@@ -113,7 +113,7 @@ pub(super) fn probe_mp3(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
     let tail = bytes
         .get(offset..)
         .ok_or_else(|| decode_error("MP3 audio offset exceeds the input"))?;
-    if !tail.is_empty() && !(tail.len() == 128 && tail.starts_with(b"TAG")) {
+    if !(tail.is_empty() || tail.len() == 128 && tail.starts_with(b"TAG")) {
         return Err(decode_error(
             "MP3 has a truncated frame or invalid trailing data",
         ));
