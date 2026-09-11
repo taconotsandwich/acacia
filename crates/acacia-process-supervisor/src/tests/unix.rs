@@ -1,4 +1,7 @@
-use std::process::{Command, Stdio};
+use std::{
+    process::{Command, Stdio},
+    time::{Duration, Instant},
+};
 
 use super::*;
 
@@ -7,10 +10,60 @@ fn spawn_exited_child() -> Child {
     command.stdout(Stdio::null()).stderr(Stdio::null());
     prepare(&mut command);
     let mut child = command.spawn().expect("spawn a child that exits at once");
+    let deadline = Instant::now() + Duration::from_secs(5);
     while !child_has_exited(&mut child).expect("probe the child for its exit") {
-        std::thread::sleep(std::time::Duration::from_millis(1));
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("child did not exit before the probe deadline");
+        }
+        std::thread::sleep(Duration::from_millis(1));
     }
     child
+}
+
+#[test]
+fn probing_a_running_child_returns_without_waiting_for_its_exit() {
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", "read line"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn a child waiting for stdin");
+
+    let exited = child_has_exited(&mut child);
+
+    drop(child.stdin.take());
+    child.wait().expect("reap the child after closing stdin");
+    assert!(!exited.expect("probe a running child"));
+}
+
+#[test]
+fn repeated_exit_probes_leave_the_child_available_to_reap() {
+    let mut child = spawn_exited_child();
+
+    let exited_again = child_has_exited(&mut child);
+    let status = child
+        .wait()
+        .expect("reap the child after repeated exit probes");
+
+    assert!(exited_again.expect("probe an exited child again"));
+    assert!(status.success());
+}
+
+#[test]
+fn probing_a_reaped_child_preserves_the_kernel_wait_error() {
+    let mut child = spawn_exited_child();
+    child.wait().expect("reap the child");
+
+    let error = child_has_exited(&mut child).expect_err("a reaped child cannot be probed");
+
+    assert_eq!(error.raw_os_error(), Some(Errno::CHILD.raw_os_error()));
+    assert!(wait_error_means_reaped(&error));
+    assert!(!wait_error_means_reaped(&std::io::Error::other(
+        "probe failed"
+    )));
 }
 
 // macOS answers getpgid for live processes only, so a child that finishes before
@@ -23,10 +76,7 @@ fn a_child_that_exits_before_the_lookup_still_attaches_to_its_own_group() {
 
     let group = ProcessGroup::attach(&child).expect("attach a child that has already exited");
 
-    assert_eq!(
-        group.id,
-        libc::pid_t::try_from(child.id()).expect("child pid")
-    );
+    assert_eq!(group.id, Pid::from_child(&child));
     child.wait().expect("reap the child");
 }
 
@@ -43,4 +93,33 @@ fn terminating_a_group_holding_only_an_unreaped_exit_succeeds() {
     abort_prepared(&child).expect("abort a prepared child with nothing to signal");
 
     child.wait().expect("reap the child");
+}
+
+#[test]
+fn prepared_group_probes_reject_zero_and_out_of_range_identifiers() {
+    for child_id in [0, i32::MAX as u32 + 1, u32::MAX] {
+        let error = prepared_is_empty(child_id).expect_err("reject an invalid process group");
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    }
+}
+
+#[test]
+fn an_unprepared_child_cannot_attach_to_its_parents_group() {
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", "read line"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn a child in the parent process group");
+
+    let attachment = ProcessGroup::attach(&child);
+
+    drop(child.stdin.take());
+    child.wait().expect("reap the unprepared child");
+    let error = attachment.expect_err("reject a child that is not its group leader");
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    assert!(error
+        .to_string()
+        .contains("prepare the command before spawning"));
 }
