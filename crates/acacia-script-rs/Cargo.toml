@@ -27,7 +27,6 @@ std = [
     # The JSON manifest renderers. `serde_json` has no bare-target build, so the
     # document crate and the two constructors over it live behind this gate.
     "dep:acacia-script-manifest",
-    "dep:serde",
     "dep:serde_json",
     "uuid/std",
     "uuid/v4",
@@ -66,7 +65,6 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 linkme = { workspace = true, optional = true }
-serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 uuid = { version = "=1.24.0", default-features = false }
 

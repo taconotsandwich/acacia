@@ -13,4 +13,3 @@ acacia-ui-style = { path = "../acacia-ui-style" }
 html5ever = { workspace = true }
 markup5ever = { workspace = true }
 thiserror = { workspace = true }
-tracing = { workspace = true }

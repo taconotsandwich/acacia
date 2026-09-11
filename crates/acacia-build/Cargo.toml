@@ -16,9 +16,6 @@ acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-core = { path = "../acacia-core" }
-# The path rule for a plugin's emitted script manifest, shared with the editor
-# that reads the document this build writes. No loader: nothing is dlopened here.
-acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-import = { path = "../acacia-import" }
