@@ -230,7 +230,9 @@ fn editor_host_package_test_step() -> Step {
     .using_exclusive_resource(StepResource::DotnetOutput)
     .without_env("ACACIA_ENGINE_DIR")
     .with_env("RUST_TEST_THREADS", "1")
-    .with_timeout(Duration::from_secs(600))
+    // The serial suite builds and rebuilds authored Rust projects as well as
+    // managed plugins; these nested builds are outside the Cargo prewarm.
+    .with_timeout(Duration::from_secs(1_800))
 }
 
 /// Qualify the handler suites and the executable's stdio/HTTP process tests.
