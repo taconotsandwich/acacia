@@ -403,6 +403,7 @@ crates/acacia-dev/src/verify_steps/breadth/policy.tsv
 crates/acacia-dev/src/verify_steps/breadth/registry.rs
 crates/acacia-dev/src/verify_steps/breadth/registry/policy.rs
 crates/acacia-dev/src/verify_steps/coreclr.rs
+crates/acacia-dev/src/verify_steps/coroutines.rs
 crates/acacia-dev/src/verify_steps/editor.rs
 crates/acacia-dev/src/verify_steps/feature_coverage.rs
 crates/acacia-dev/src/verify_steps/gpu_inventory.rs

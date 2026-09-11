@@ -295,9 +295,11 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
     ] {
         expected.insert(PathBuf::from(relative));
     }
-    assert_eq!(
-        actual, expected,
-        "compiled identity inventory must cover every runtime verifier source"
+    let missing = expected.difference(&actual).collect::<Vec<_>>();
+    let extra = actual.difference(&expected).collect::<Vec<_>>();
+    assert!(
+        missing.is_empty() && extra.is_empty(),
+        "compiled identity inventory must cover every runtime verifier source; missing={missing:?}, extra={extra:?}"
     );
 }
 
