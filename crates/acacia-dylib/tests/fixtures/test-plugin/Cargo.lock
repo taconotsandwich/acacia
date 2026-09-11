@@ -70,8 +70,9 @@ dependencies = [
 name = "acacia-process-supervisor"
 version = "0.1.0"
 dependencies = [
- "libc",
+ "rustix",
  "serde",
+ "windows-sys",
 ]
 
 [[package]]
