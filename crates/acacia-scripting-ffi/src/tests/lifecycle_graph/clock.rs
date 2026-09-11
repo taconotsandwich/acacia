@@ -39,7 +39,9 @@ fn declared_managed_and_native_callbacks_share_fixed_ticks_after_graph_rebuild()
     let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_capture();
     let mut app = app_with_dispatcher();
-    app.world.resource_mut::<TimeResource>().fixed_delta_time = 0.125;
+    let mut fixed = acacia_ecs::FixedTimestep::with_fixed_delta(0.125);
+    fixed.delta_secs = 0.125;
+    app.world.insert_resource(fixed);
     let mask = CallbackMask(CallbackMask::CB_START | CallbackMask::CB_FIXED);
     for (id, declared) in [(1, true), (2, true), (3, false)] {
         register_type(&mut app, ScriptTypeId(id), mask, declared);
@@ -67,9 +69,7 @@ fn declared_managed_and_native_callbacks_share_fixed_ticks_after_graph_rebuild()
     );
     install_script_time(&mut app);
     reconcile_managed_lifecycle_graph(&mut app);
-    let mut fixed = acacia_ecs::FixedTimestep::with_fixed_delta(0.125);
-    fixed.delta_secs = 0.25;
-    app.world.insert_resource(fixed);
+    app.world.resource_mut::<acacia_ecs::FixedTimestep>().delta_secs = 0.25;
     rayon::ThreadPoolBuilder::new()
         .num_threads(4)
         .build()
