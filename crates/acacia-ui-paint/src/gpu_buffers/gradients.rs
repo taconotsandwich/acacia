@@ -28,7 +28,7 @@ impl UiGpuBuffers {
         if resident.is_some_and(|entry| entry.revision == Some(ramps.revision())) {
             return Ok(());
         }
-        if !resident.is_some_and(|entry| entry.texture.height() == ramps.height()) {
+        if resident.is_none_or(|entry| entry.texture.height() != ramps.height()) {
             let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
                 label: Some("ui_gradient_ramps"),
                 size: acacia_gpu::api::Extent3d {

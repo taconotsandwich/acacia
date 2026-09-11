@@ -84,13 +84,13 @@ impl UiStencilCut {
 /// The three attachment shapes a UI pass comes in are exclusive: a pass either
 /// shares a camera's depth buffer, or carries a stencil of its own to cut
 /// shapes with, or has neither.
-pub(super) fn batch_pipeline<'a>(
-    pipeline_res: &'a UiPipelineRes,
+pub(super) fn batch_pipeline(
+    pipeline_res: &UiPipelineRes,
     kind: BatchKind,
     depth_test: bool,
     depth_attachment: bool,
     stencil: bool,
-) -> &'a acacia_gpu::api::RenderPipeline {
+) -> &acacia_gpu::api::RenderPipeline {
     match kind {
         BatchKind::Shadow => {
             if stencil {

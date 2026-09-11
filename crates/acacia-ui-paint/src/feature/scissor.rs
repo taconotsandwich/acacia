@@ -11,10 +11,10 @@ pub(super) fn scale_scissor_to_target_rect(
     let layout_height = layout_size[1].max(1.0);
     let scale_x = target_width as f32 / layout_width;
     let scale_y = target_height as f32 / layout_height;
-    let sx = target_x as f32 + x as f32 * scale_x;
-    let sy = target_y as f32 + y as f32 * scale_y;
-    let sw = w as f32 * scale_x;
-    let sh = h as f32 * scale_y;
+    let sx = target_x as f32 + x * scale_x;
+    let sy = target_y as f32 + y * scale_y;
+    let sw = w * scale_x;
+    let sh = h * scale_y;
     clamp_float_rect_to_render_target(sx, sy, sw, sh, render_target)
 }
 
