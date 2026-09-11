@@ -79,12 +79,38 @@ fn expressions_keep_string_literals_and_arbitrary_expression_syntax() {
         quote!(factory::<u32, u64>()),
         quote!(if true { 1 } else { 2 }),
         quote!([1, 2, 3]),
+        quote!(
+            #[allow(unused)]
+            0
+        ),
     ] {
         let attrs = parse_container(&container(quote!(key = "probe", category = #expr))).unwrap();
         assert_eq!(tokens(attrs.category), tokens(expr.clone()));
         let attrs = parse_fields(&field(quote!(default = #expr))).unwrap();
         assert_eq!(tokens(attrs[0].default.as_ref().unwrap()), tokens(expr));
     }
+}
+
+#[test]
+fn attributed_expressions_can_be_overridden() {
+    let attrs = parse_container(&container(quote!(
+        key = "probe",
+        category = #[allow(unused)]
+        Core,
+        category = Rendering
+    )))
+    .unwrap();
+    assert_eq!(tokens(attrs.category), tokens(quote!(Rendering)));
+    let attrs = parse_fields(&field(quote!(
+        default = #[allow(unused)]
+        0,
+        default = 1
+    )))
+    .unwrap();
+    assert_eq!(
+        tokens(attrs[0].default.as_ref().unwrap()),
+        tokens(quote!(1))
+    );
 }
 
 #[test]

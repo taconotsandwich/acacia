@@ -70,16 +70,24 @@ pub(super) fn parse<T: FromMeta>(attrs: &[Attribute]) -> syn::Result<T> {
 fn parse_option(input: ParseStream) -> syn::Result<Meta> {
     let ahead = input.fork();
     let path = ahead.call(Path::parse_mod_style)?;
-    if path.is_ident("group") && ahead.peek(Token![=]) {
+    if ahead.peek(Token![=])
+        && (path.is_ident("group") || path.is_ident("category") || path.is_ident("default"))
+    {
         input.call(Path::parse_mod_style)?;
         let eq_token = input.parse()?;
-        // A group is a type path, including `Keys<A, B>` without a turbofish.
-        // Parse it before the expression reader can consume `<` as a comparison.
-        let value: Path = input.parse()?;
+        let value = if path.is_ident("group") {
+            // Type paths allow `Keys<A, B>` without an expression's turbofish.
+            let value: Path = input.parse()?;
+            Expr::Verbatim(value.into_token_stream())
+        } else {
+            // Meta's parser rejects outer attributes; these options accept the
+            // full Expr grammar, including attributes on an overridden value.
+            input.parse()?
+        };
         return Ok(Meta::NameValue(MetaNameValue {
             path,
             eq_token,
-            value: Expr::Verbatim(value.into_token_stream()),
+            value,
         }));
     }
     input.parse()
