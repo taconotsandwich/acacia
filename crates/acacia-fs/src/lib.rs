@@ -1,5 +1,5 @@
 use std::{
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     fs::{self, ReadDir},
     io,
     path::{Path, PathBuf},
@@ -239,12 +239,15 @@ pub fn find_executable_in<D: AsRef<Path>>(
         return None;
     }
 
-    let names = executable_candidate_names(name);
     dirs.into_iter().find_map(|dir| {
-        names.iter().find_map(|candidate| {
-            let path = dir.as_ref().join(candidate);
-            is_executable_file(&path).then_some(path)
-        })
+        let dir = dir.as_ref();
+        // A candidate path bypasses PATH parsing and tilde expansion. Prefixing
+        // `.` also makes an empty directory an explicit current-directory lookup.
+        let candidate = Path::new(".").join(dir).join(name);
+        let found = which::which_in(candidate, None::<&OsStr>, Path::new("")).ok()?;
+        // `which` may normalize `.` while resolving a relative candidate. Keep
+        // the caller's directory spelling and the executable name it selected.
+        Some(dir.join(found.file_name()?))
     })
 }
 
@@ -253,62 +256,6 @@ pub fn find_executable_in<D: AsRef<Path>>(
 fn find_executable_on(name: &str, paths: Option<OsString>) -> Option<PathBuf> {
     let paths = paths?;
     find_executable_in(name, std::env::split_paths(&paths))
-}
-
-/// Extensions probed on Windows when `PATHEXT` is unset or empty.
-#[cfg(windows)]
-const DEFAULT_EXECUTABLE_EXTENSIONS: [&str; 4] = [".exe", ".cmd", ".bat", ".com"];
-
-/// The file names that can satisfy `name` inside one search directory.
-///
-/// Windows resolution tries the bare name first and then each `PATHEXT`
-/// extension, so a `cargo` lookup finds `cargo.exe`.
-#[cfg(windows)]
-fn executable_candidate_names(name: &str) -> Vec<String> {
-    let configured = std::env::var("PATHEXT").unwrap_or_default();
-    let mut extensions: Vec<&str> = configured
-        .split(';')
-        .map(str::trim)
-        .filter(|extension| !extension.is_empty())
-        .collect();
-    if extensions.is_empty() {
-        extensions.extend(DEFAULT_EXECUTABLE_EXTENSIONS);
-    }
-
-    let mut names = Vec::with_capacity(extensions.len() + 1);
-    names.push(name.to_string());
-    names.extend(
-        extensions
-            .iter()
-            .map(|extension| format!("{name}{extension}")),
-    );
-    names
-}
-
-/// Every other platform names its executables exactly as they are invoked.
-#[cfg(not(windows))]
-fn executable_candidate_names(name: &str) -> Vec<String> {
-    vec![name.to_string()]
-}
-
-/// Whether `path` is a regular file with an executable mode bit set.
-///
-/// This is the reason every lookup funnels through here: a plain `is_file`
-/// test accepts a non-executable file that happens to carry a tool's name, and
-/// resolving one only defers the failure to the spawn.
-#[cfg(unix)]
-fn is_executable_file(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-
-    fs::metadata(path)
-        .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
-}
-
-/// Whether `path` is a regular file. Windows carries no executable mode bit;
-/// the extension list in [`executable_candidate_names`] does that work.
-#[cfg(not(unix))]
-fn is_executable_file(path: &Path) -> bool {
-    path.is_file()
 }
 
 #[cfg(test)]
