@@ -43,6 +43,34 @@ fn project_test_fast_steps() -> Vec<Step> {
     .collect::<Vec<_>>();
     steps.extend([
         libtest_step(
+            "fast.test-framework-doc-tests",
+            "project test framework documentation tests",
+            vec![
+                "test",
+                "--locked",
+                "--doc",
+                "--no-default-features",
+                "-p",
+                "acacia-test",
+                "-p",
+                "acacia-test-derive",
+                "-p",
+                "acacia-test-host",
+                "-p",
+                "acacia-test-runner",
+                "--features",
+                "acacia-test/native,acacia-test-host/player,acacia-test-host/input",
+            ],
+            LibtestSelection::new(None, false, false),
+            vec![
+                doc_tests_suite("acacia-test", "acacia_test"),
+                doc_tests_suite("acacia-test-derive", "acacia_test_derive"),
+                doc_tests_suite("acacia-test-host", "acacia_test_host"),
+                doc_tests_suite("acacia-test-runner", "acacia_test_runner"),
+            ],
+        )
+        .with_timeout(Duration::from_secs(1_200)),
+        libtest_step(
             "fast.test-framework-runner",
             "project test worker transport, selection, and report contracts",
             vec![
