@@ -6,6 +6,10 @@ use std::{
 
 use crate::ProcessContainmentGuarantee;
 
+#[cfg(test)]
+#[path = "tests/windows.rs"]
+mod tests;
+
 pub(super) const GUARANTEE: ProcessContainmentGuarantee =
     ProcessContainmentGuarantee::CompleteDescendantTree;
 
