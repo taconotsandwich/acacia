@@ -4,6 +4,13 @@ use std::{
     process::{Child, Command},
 };
 
+use windows_sys::Win32::System::JobObjects::{
+    AssignProcessToJobObject, CreateJobObjectW, JobObjectBasicAccountingInformation,
+    JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
+    TerminateJobObject, JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_BASIC_LIMIT_INFORMATION,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+};
+
 use crate::ProcessContainmentGuarantee;
 
 #[cfg(test)]
@@ -13,9 +20,6 @@ mod tests;
 pub(super) const GUARANTEE: ProcessContainmentGuarantee =
     ProcessContainmentGuarantee::CompleteDescendantTree;
 
-const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS: i32 = 9;
-const JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION_CLASS: i32 = 1;
-const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
 const CREATE_SUSPENDED: u32 = 0x0000_0004;
 const TH32CS_SNAPTHREAD: u32 = 0x0000_0004;
 const THREAD_SUSPEND_RESUME: u32 = 0x0000_0002;
@@ -184,19 +188,19 @@ impl Job {
         if handle.is_null() {
             return Err(std::io::Error::last_os_error());
         }
-        let mut limits = JobObjectExtendedLimitInformation {
-            basic_limit_information: JobObjectBasicLimitInformation {
-                limit_flags: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-                ..unsafe { std::mem::zeroed() }
+        let limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
+            BasicLimitInformation: JOBOBJECT_BASIC_LIMIT_INFORMATION {
+                LimitFlags: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+                ..Default::default()
             },
-            ..unsafe { std::mem::zeroed() }
+            ..Default::default()
         };
         let configured = unsafe {
             SetInformationJobObject(
                 handle,
-                JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS,
-                (&mut limits as *mut JobObjectExtendedLimitInformation).cast(),
-                std::mem::size_of::<JobObjectExtendedLimitInformation>() as u32,
+                JobObjectExtendedLimitInformation,
+                (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
             )
         };
         if configured == 0 {
@@ -229,20 +233,20 @@ impl Job {
     }
 
     pub(super) fn is_empty(&self) -> std::io::Result<bool> {
-        let mut accounting = unsafe { std::mem::zeroed::<JobObjectBasicAccountingInformation>() };
+        let mut accounting = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
         let queried = unsafe {
             QueryInformationJobObject(
                 self.handle as Handle,
-                JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION_CLASS,
-                (&mut accounting as *mut JobObjectBasicAccountingInformation).cast(),
-                std::mem::size_of::<JobObjectBasicAccountingInformation>() as u32,
+                JobObjectBasicAccountingInformation,
+                (&mut accounting as *mut JOBOBJECT_BASIC_ACCOUNTING_INFORMATION).cast(),
+                std::mem::size_of::<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>() as u32,
                 std::ptr::null_mut(),
             )
         };
         if queried == 0 {
             Err(std::io::Error::last_os_error())
         } else {
-            Ok(accounting.active_processes == 0)
+            Ok(accounting.ActiveProcesses == 0)
         }
     }
 }
@@ -253,51 +257,6 @@ impl Drop for Job {
             CloseHandle(self.handle as Handle);
         }
     }
-}
-
-#[repr(C)]
-struct JobObjectBasicLimitInformation {
-    per_process_user_time_limit: i64,
-    per_job_user_time_limit: i64,
-    limit_flags: u32,
-    minimum_working_set_size: usize,
-    maximum_working_set_size: usize,
-    active_process_limit: u32,
-    affinity: usize,
-    priority_class: u32,
-    scheduling_class: u32,
-}
-
-#[repr(C)]
-struct IoCounters {
-    read_operation_count: u64,
-    write_operation_count: u64,
-    other_operation_count: u64,
-    read_transfer_count: u64,
-    write_transfer_count: u64,
-    other_transfer_count: u64,
-}
-
-#[repr(C)]
-struct JobObjectExtendedLimitInformation {
-    basic_limit_information: JobObjectBasicLimitInformation,
-    io_info: IoCounters,
-    process_memory_limit: usize,
-    job_memory_limit: usize,
-    peak_process_memory_used: usize,
-    peak_job_memory_used: usize,
-}
-
-#[repr(C)]
-struct JobObjectBasicAccountingInformation {
-    total_user_time: i64,
-    total_kernel_time: i64,
-    this_period_total_user_time: i64,
-    this_period_total_kernel_time: i64,
-    total_page_fault_count: u32,
-    total_processes: u32,
-    active_processes: u32,
-    total_terminated_processes: u32,
 }
 
 #[repr(C)]
@@ -318,22 +277,6 @@ extern "system" {
     fn Thread32Next(snapshot: Handle, entry: *mut ThreadEntry32) -> i32;
     fn OpenThread(desired_access: u32, inherit_handle: i32, thread_id: u32) -> Handle;
     fn ResumeThread(thread: Handle) -> u32;
-    fn CreateJobObjectW(attributes: *const c_void, name: *const u16) -> Handle;
-    fn SetInformationJobObject(
-        job: Handle,
-        information_class: i32,
-        information: *const c_void,
-        information_length: u32,
-    ) -> i32;
-    fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
-    fn TerminateJobObject(job: Handle, exit_code: u32) -> i32;
-    fn QueryInformationJobObject(
-        job: Handle,
-        information_class: i32,
-        information: *mut c_void,
-        information_length: u32,
-        return_length: *mut u32,
-    ) -> i32;
     fn WaitForSingleObject(handle: Handle, milliseconds: u32) -> u32;
     fn CloseHandle(object: Handle) -> i32;
 }
