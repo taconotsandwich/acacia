@@ -1,6 +1,8 @@
-// Source-text tests that predate the ratchet. Entries are exact call-site
-// identities, not a total: removal is allowed, while renaming, replacement, or
-// addition fails. Keep sorted by path and then test name.
+// Reviewed source-text call sites, including the main-rebase fixture baseline.
+// The editor reload and project-runner entries compile and execute embedded
+// fixtures; the profile test parses Cargo data and compares generated manifests.
+// Entries are exact identities: removal is allowed; new call sites still fail.
+// Keep sorted by path and then test name.
 pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-boot/src/tests/ffi.rs", "tests::ffi::header_names_every_exported_symbol"),
     ("crates/acacia-build/src/tests/build/link_bundle_tests.rs", "build::tests::ios_bundle_xcode_project_generation_is_split_from_staging"),
@@ -15,7 +17,11 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-cli/src/tests/lib/mod.rs", "tests::full_feature_exposes_every_optional_command_family"),
     ("crates/acacia-dev-bundle/src/tests/dev_bundle/mod.rs", "dev_bundle::tests::package_artifact_plan_is_split_from_command_runner"),
     ("crates/acacia-dev/src/tests/complexity/mod.rs", "complexity::tests::workspace_measurement_respects_live_ratchet"),
+    ("crates/acacia-editor-host/src/tests/managed_editor/declaration_differential/managed_reload.rs", "managed_editor::tests::declaration_differential::managed_reload::managed_same_path_rebuild_replaces_declarations_and_command_implementation"),
+    ("crates/acacia-editor-host/src/tests/managed_editor/declaration_differential/mod.rs", "managed_editor::tests::declaration_differential::declaration_differential_the_two_producers_emit_equivalent_declarations"),
     ("crates/acacia-editor-host/src/tests/managed_editor/mod.rs", "managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root"),
+    ("crates/acacia-editor-host/src/tests/managed_editor/project_reload.rs", "managed_editor::tests::project_reload::project_artifact_rebuild_replaces_declarations_and_failed_rebuild_preserves_them"),
+    ("crates/acacia-editor-host/src/tests/managed_editor/project_reload.rs", "managed_editor::tests::project_reload::removed_plugins_and_other_projects_do_not_reuse_a_previous_declaration_set"),
     ("crates/acacia-editor-host/src/tests/viewport/canvas_picking.rs", "viewport::tests::canvas_picking::frame_fallback_buffer_is_owned_by_readback_module"),
     ("crates/acacia-editor-host/src/tests/viewport/drawing/mod.rs", "viewport::drawing::tests::drawing_facade_keeps_rendering_domains_split"),
     ("crates/acacia-editor-host/src/tests/viewport/gizmo.rs", "viewport::tests::gizmo::gizmo_2d_drawing_is_split_from_renderer_gizmo_module"),
@@ -48,6 +54,8 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-editor-shell/src/tests/app/authoring_surfaces.rs", "app::tests::authoring_surfaces::tree_row_tooltips_anchor_to_their_row_not_the_panel_root"),
     ("crates/acacia-editor-shell/src/tests/app/authoring_surfaces.rs", "app::tests::authoring_surfaces::viewport_is_world_only_and_asset_preview_owns_asset_scope"),
     ("crates/acacia-editor-shell/src/tests/app/authoring_surfaces.rs", "app::tests::authoring_surfaces::world_actions_are_split_by_domain"),
+    ("crates/acacia-editor-shell/src/tests/app/background_work/builds/declaration_reload.rs", "app::background_work::builds::tests::declaration_reload::project_rebuild_completion_refreshes_declaration_surfaces_without_restart"),
+    ("crates/acacia-editor-shell/src/tests/app/background_work/builds/declaration_reload/managed.rs", "app::background_work::builds::tests::declaration_reload::managed::managed_rebuild_completion_refreshes_declarations_and_callbacks_without_restart"),
     ("crates/acacia-editor-shell/src/tests/app/background_work/mod.rs", "app::background_work::tests::shutdown_is_explicitly_idempotent"),
     ("crates/acacia-editor-shell/src/tests/app/background_work_contracts.rs", "app::tests::background_work_contracts::background_work_coordinator_owns_the_shell_background_state"),
     ("crates/acacia-editor-shell/src/tests/app/background_work_contracts.rs", "app::tests::background_work_contracts::cancellation_keeps_the_active_build_lease_until_completion"),
@@ -221,6 +229,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-launcher/src/tests/main/mod.rs", "tests::wheel_scroll_hook_is_installed_on_the_launcher_window"),
     ("crates/acacia-node/src/tests/plugin/ownership.rs", "plugin::tests::plugin_concerns_are_split_into_focused_submodules"),
     ("crates/acacia-node/src/tests/registry/mod.rs", "registry::tests::animator_descriptor_keys_match_the_shared_managed_fixture"),
+    ("crates/acacia-project/src/tests/native_plugins/play_image.rs", "native_plugins::play_image::tests::inspection_inherits_general_profiles_without_runtime_package_overrides"),
     ("crates/acacia-runtime/src/tests/render_2d.rs", "tests::render_2d::runtime_plugin_composition_is_split_from_plugins_root"),
     ("crates/acacia-runtime/src/tests/render_2d.rs", "tests::render_2d::runtime_render_package_plugins_are_split_from_render_pipeline"),
     ("crates/acacia-runtime/src/tests/render_2d.rs", "tests::render_2d::supplemental_ffi_export_retention_is_split_from_runtime_entrypoint"),

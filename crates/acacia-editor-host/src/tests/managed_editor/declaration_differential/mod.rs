@@ -44,9 +44,7 @@ fn declaration_differential_the_two_producers_emit_equivalent_declarations() {
     let fixture_dir = tempfile::tempdir().expect("create the C# fixture project directory");
     let assembly = build_fixture_assembly(&dotnet_dir, fixture_dir.path(), FIXTURE_PLUGIN_SOURCE);
 
-    let producer = CoreClrDeclarationProducer;
-    let builtin = producer
-        .startup_declarations(None)
+    let builtin = load_startup_declarations(None)
         .expect("load the managed editor's declarations without any plugin");
     let with_fixture = load_startup_declarations(Some(&assembly))
         .expect("load the managed editor's declarations with the C# fixture plugin");
