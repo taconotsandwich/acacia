@@ -29,6 +29,21 @@ fn accept(listener: &TcpListener) -> TcpStream {
     }
 }
 
+fn read_request(stream: &mut TcpStream) {
+    let mut request = Vec::new();
+    while !request.ends_with(b"\r\n\r\n") {
+        assert!(
+            request.len() < 16 * 1024,
+            "SDK request headers are too large"
+        );
+        let mut byte = [0];
+        stream
+            .read_exact(&mut byte)
+            .expect("read SDK request headers");
+        request.push(byte[0]);
+    }
+}
+
 #[test]
 fn download_read_polling_preserves_a_slow_response_and_its_checksum() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -43,7 +58,7 @@ fn download_read_polling_preserves_a_slow_response_and_its_checksum() {
             stream
                 .set_read_timeout(Some(Duration::from_secs(5)))
                 .unwrap();
-            stream.read(&mut [0; 1024]).unwrap();
+            read_request(&mut stream);
             stream
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabc")
                 .unwrap();
@@ -81,7 +96,7 @@ fn canceling_a_stalled_download_closes_the_socket_and_removes_partial_bytes() {
             stream
                 .set_read_timeout(Some(Duration::from_secs(5)))
                 .unwrap();
-            stream.read(&mut [0; 1024]).unwrap();
+            read_request(&mut stream);
             stream
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\nx")
                 .unwrap();
