@@ -443,7 +443,6 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 winit::event_loop::ControlFlow::Wait
             };
             _event_loop.set_control_flow(flow);
-            return;
         }
         #[cfg(target_arch = "wasm32")]
         {
