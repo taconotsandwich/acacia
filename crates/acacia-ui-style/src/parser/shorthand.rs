@@ -358,6 +358,7 @@ fn parse_border_image_repeat<'i, 't>(input: &mut Parser<'i, 't>) -> Result<CssPr
     crate::property::registry::descriptor_by_name("border-image-repeat")
         .expect("border-image-repeat is a longhand")
         .parse(input)
+        .map_err(|_| ())
 }
 
 /// `border-image-outset` is parsed and ignored because it has no stored value.

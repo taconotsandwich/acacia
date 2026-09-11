@@ -155,6 +155,14 @@ impl UiGrammar {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum UiPropertyParseError {
+    #[error("invalid value for CSS property `{property}`")]
+    InvalidValue { property: &'static str },
+    #[error("trailing input after CSS property `{property}`")]
+    TrailingInput { property: &'static str },
+}
+
 /// Why a canonical typed value is not a declaration of some longhand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UiValueRefusal {
@@ -199,16 +207,25 @@ impl UiPropertyDescriptor {
     }
 
     /// Parse a value for this longhand into the canonical typed declaration.
-    pub fn parse<'i, 't>(&self, input: &mut Parser<'i, 't>) -> Result<CssProperty, ()> {
-        (self.grammar.parse)(input)
+    pub fn parse<'i, 't>(
+        &self,
+        input: &mut Parser<'i, 't>,
+    ) -> Result<CssProperty, UiPropertyParseError> {
+        (self.grammar.parse)(input).map_err(|()| UiPropertyParseError::InvalidValue {
+            property: self.name,
+        })
     }
 
     /// Parse a complete authored value, rejecting trailing junk.
-    pub fn parse_value(&self, value: &str) -> Result<CssProperty, ()> {
+    pub fn parse_value(&self, value: &str) -> Result<CssProperty, UiPropertyParseError> {
         let mut input = cssparser::ParserInput::new(value);
         let mut parser = Parser::new(&mut input);
         let parsed = self.parse(&mut parser)?;
-        parser.expect_exhausted().map_err(|_| ())?;
+        parser
+            .expect_exhausted()
+            .map_err(|_| UiPropertyParseError::TrailingInput {
+                property: self.name,
+            })?;
         Ok(parsed)
     }
 

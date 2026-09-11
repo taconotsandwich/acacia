@@ -43,7 +43,7 @@ pub use parser::{
 pub use property::registry::{
     damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand, longhand_css_name,
     longhand_id, longhands, shorthand_css_names, shorthand_longhands, UiDamage, UiEditorControl,
-    UiInterpolation, UiPropertyDescriptor,
+    UiInterpolation, UiPropertyDescriptor, UiPropertyParseError,
 };
 pub use property::{
     AlignContent, AlignItems, BackgroundBox, BackgroundImage, BackgroundPosition,

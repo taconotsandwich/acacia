@@ -17,7 +17,7 @@ fn style_with(row: &UiPropertyDescriptor) -> ComputedStyle {
     let value = sample(row.name());
     let parsed = row
         .parse_value(value)
-        .unwrap_or_else(|()| panic!("`{}: {value}` must parse", row.name()));
+        .unwrap_or_else(|error| panic!("`{}: {value}` must parse: {error}", row.name()));
     let mut style = ComputedStyle::default();
     row.apply(&mut style, &parsed);
     style
@@ -47,9 +47,9 @@ fn initial_values_round_trip_through_the_grammar_and_the_cascade() {
     for row in longhands() {
         let name = row.name();
         let text = row.initial();
-        let parsed = row
-            .parse_value(text)
-            .unwrap_or_else(|()| panic!("`{name}: {text}` is the initial value and must parse"));
+        let parsed = row.parse_value(text).unwrap_or_else(|error| {
+            panic!("`{name}: {text}` is the initial value and must parse: {error}")
+        });
         assert_eq!(
             parsed.id(),
             row.id(),
@@ -406,7 +406,7 @@ fn editor_controls_offer_values_the_grammar_accepts() {
         for keyword in row.keywords() {
             let parsed = row
                 .parse_value(keyword)
-                .unwrap_or_else(|()| panic!("`{name}: {keyword}` must parse"));
+                .unwrap_or_else(|error| panic!("`{name}: {keyword}` must parse: {error}"));
             assert_eq!(parsed.id(), row.id());
         }
         match row.editor_control() {
@@ -418,20 +418,20 @@ fn editor_controls_offer_values_the_grammar_accepts() {
             }
             UiEditorControl::Length => {
                 row.parse_value("10px")
-                    .unwrap_or_else(|()| panic!("`{name}` edits a length"));
+                    .unwrap_or_else(|error| panic!("`{name}` edits a length: {error}"));
             }
             UiEditorControl::Color => {
                 row.parse_value("red")
-                    .unwrap_or_else(|()| panic!("`{name}` edits a color"));
+                    .unwrap_or_else(|error| panic!("`{name}` edits a color: {error}"));
             }
             UiEditorControl::Integer => {
                 row.parse_value("3")
-                    .unwrap_or_else(|()| panic!("`{name}` edits an integer"));
+                    .unwrap_or_else(|error| panic!("`{name}` edits an integer: {error}"));
             }
             UiEditorControl::Number { min, max } => {
                 assert!(min <= max, "`{name}` has an empty range");
                 row.parse_value(&format!("{min}"))
-                    .unwrap_or_else(|()| panic!("`{name}` edits a number from {min}"));
+                    .unwrap_or_else(|error| panic!("`{name}` edits a number from {min}: {error}"));
             }
             UiEditorControl::Text => {}
         }
@@ -442,12 +442,30 @@ fn editor_controls_offer_values_the_grammar_accepts() {
 #[test]
 fn an_unparsable_value_is_refused() {
     for row in longhands() {
-        assert!(
-            row.parse_value("!").is_err(),
-            "`{}` accepted nonsense",
-            row.name()
+        assert_eq!(
+            row.parse_value("!"),
+            Err(UiPropertyParseError::InvalidValue {
+                property: row.name(),
+            })
         );
     }
+}
+
+#[test]
+fn a_complete_value_rejects_trailing_input() {
+    let row = descriptor_by_name("width").unwrap();
+    assert_eq!(
+        row.parse_value("10px junk"),
+        Err(UiPropertyParseError::TrailingInput { property: "width" })
+    );
+    assert_eq!(
+        row.parse_value("10px /* accepted trailing comment */"),
+        row.parse_value("10px")
+    );
+    let mut input = cssparser::ParserInput::new("10px junk");
+    let mut parser = cssparser::Parser::new(&mut input);
+    assert_eq!(row.parse(&mut parser), row.parse_value("10px"));
+    assert!(parser.expect_ident_matching("junk").is_ok());
 }
 
 /// The shapes a pointer may be told to take are a closed list, and the row is
@@ -485,7 +503,7 @@ fn the_cursor_row_offers_every_shape_and_no_two_alike() {
     for keyword in row.keywords() {
         let parsed = row
             .parse_value(keyword)
-            .unwrap_or_else(|()| panic!("`cursor: {keyword}` must parse"));
+            .unwrap_or_else(|error| panic!("`cursor: {keyword}` must parse: {error}"));
         let mut style = ComputedStyle::default();
         row.apply(&mut style, &parsed);
         assert!(
@@ -509,7 +527,7 @@ fn the_interaction_policy_rows_offer_exactly_their_closed_sets() {
     for keyword in select.keywords() {
         let parsed = select
             .parse_value(keyword)
-            .unwrap_or_else(|()| panic!("`user-select: {keyword}` must parse"));
+            .unwrap_or_else(|error| panic!("`user-select: {keyword}` must parse: {error}"));
         let mut style = ComputedStyle::default();
         select.apply(&mut style, &parsed);
         assert!(
@@ -531,7 +549,7 @@ fn every_pointer_events_value_answers_for_the_box_and_for_its_children() {
         .map(|keyword| {
             let parsed = row
                 .parse_value(keyword)
-                .unwrap_or_else(|()| panic!("`pointer-events: {keyword}` must parse"));
+                .unwrap_or_else(|error| panic!("`pointer-events: {keyword}` must parse: {error}"));
             let mut style = ComputedStyle::default();
             row.apply(&mut style, &parsed);
             (

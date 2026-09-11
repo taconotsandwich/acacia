@@ -180,7 +180,7 @@ fn a_declared_keyword_reads_the_same_typed_as_it_does_parsed() {
         for spelling in row.keywords() {
             let parsed = row
                 .parse_value(spelling)
-                .unwrap_or_else(|()| panic!("`{}` parses `{spelling}`", row.name()));
+                .unwrap_or_else(|error| panic!("`{}` parses `{spelling}`: {error}", row.name()));
             let value = UiStyleValue::new(UiStyleValueData::Keyword(
                 crate::authoring::keyword_identity(spelling),
             ));

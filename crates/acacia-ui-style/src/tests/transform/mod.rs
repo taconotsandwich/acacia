@@ -156,7 +156,7 @@ fn styled(declarations: &[(&str, &str)]) -> ComputedStyle {
         let row = descriptor_by_name(name).unwrap_or_else(|| panic!("`{name}` is a longhand"));
         let parsed = row
             .parse_value(value)
-            .unwrap_or_else(|()| panic!("`{name}: {value}` must parse"));
+            .unwrap_or_else(|error| panic!("`{name}: {value}` must parse: {error}"));
         row.apply(&mut style, &parsed);
     }
     style
