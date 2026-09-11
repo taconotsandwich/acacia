@@ -1,7 +1,8 @@
 use super::*;
 use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use core::time::Duration;
 use std::sync::{Condvar, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 #[derive(Default)]
 pub(super) struct Probe {

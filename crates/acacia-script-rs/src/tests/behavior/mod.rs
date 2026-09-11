@@ -122,7 +122,7 @@ impl State {
                 if step == 6 {
                     return BehaviorStep::Complete;
                 }
-                if step % 2 == 0 {
+                if step.is_multiple_of(2) {
                     self.value += step;
                     BehaviorStep::seconds(0.0)
                 } else {
