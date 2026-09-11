@@ -76,10 +76,7 @@ fn a_child_that_exits_before_the_lookup_still_attaches_to_its_own_group() {
 
     let group = ProcessGroup::attach(&child).expect("attach a child that has already exited");
 
-    assert_eq!(
-        group.id,
-        libc::pid_t::try_from(child.id()).expect("child pid")
-    );
+    assert_eq!(group.id, Pid::from_child(&child));
     child.wait().expect("reap the child");
 }
 
@@ -96,4 +93,33 @@ fn terminating_a_group_holding_only_an_unreaped_exit_succeeds() {
     abort_prepared(&child).expect("abort a prepared child with nothing to signal");
 
     child.wait().expect("reap the child");
+}
+
+#[test]
+fn prepared_group_probes_reject_zero_and_out_of_range_identifiers() {
+    for child_id in [0, i32::MAX as u32 + 1, u32::MAX] {
+        let error = prepared_is_empty(child_id).expect_err("reject an invalid process group");
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    }
+}
+
+#[test]
+fn an_unprepared_child_cannot_attach_to_its_parents_group() {
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", "read line"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn a child in the parent process group");
+
+    let attachment = ProcessGroup::attach(&child);
+
+    drop(child.stdin.take());
+    child.wait().expect("reap the unprepared child");
+    let error = attachment.expect_err("reject a child that is not its group leader");
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    assert!(error
+        .to_string()
+        .contains("prepare the command before spawning"));
 }
