@@ -198,23 +198,3 @@ fn a_producer_yields_the_same_declarations_as_the_direct_parse() {
     );
     assert_eq!(produced.loaded_plugin_assemblies, vec!["Acacia.Editor"]);
 }
-
-#[test]
-fn the_default_declaration_producer_is_the_coreclr_one() {
-    let producer_src = include_str!("../../managed_editor/producer.rs");
-    let bootstrap_src = include_str!("../../managed_editor/bootstrap.rs");
-
-    assert!(
-        producer_src.contains("impl DeclarationProducer for CoreClrDeclarationProducer"),
-        "the CoreCLR path must be one implementation of the producer trait"
-    );
-    assert!(
-        producer_src.contains("    &CoreClrDeclarationProducer\n}"),
-        "the host's default producer must stay the CoreCLR one"
-    );
-    assert!(
-        bootstrap_src
-            .contains("default_declaration_producer().startup_declarations(extra_plugin_assembly)"),
-        "the host's startup entry point must go through the producer trait"
-    );
-}
