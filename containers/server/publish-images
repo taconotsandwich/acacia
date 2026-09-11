@@ -66,6 +66,7 @@ if [[ -z "$container_engine" ]]; then
     printf 'a running Docker or Podman engine is required\n' >&2
     exit 1
 fi
+engine_version="$("$container_engine" --version)"
 while IFS=$'\t' read -r variant image_id; do
     actual="$("$container_engine" image inspect --format '{{.Id}}' "$image_id")"
     platform="$("$container_engine" image inspect --format '{{.Os}}/{{.Architecture}}' "$image_id")"
@@ -94,24 +95,28 @@ while IFS=$'\t' read -r variant image_id; do
     push_arguments=(push)
     pull_arguments=(pull)
     if [[ "${ACACIA_REGISTRY_TLS_VERIFY:-true}" == false ]]; then
-        if [[ "$(basename -- "$container_engine")" != podman ]]; then
+        if [[ "$engine_version" != *podman* ]]; then
             printf 'per-command TLS verification configuration requires Podman\n' >&2
             exit 1
         fi
         push_arguments+=(--tls-verify=false)
         pull_arguments+=(--tls-verify=false)
     fi
-    "$container_engine" "${push_arguments[@]}" "$destination"
-    "$container_engine" "${pull_arguments[@]}" "$destination"
-    actual="$("$container_engine" image inspect --format '{{.Id}}' "$destination")"
-    if [[ "sha256:${actual#sha256:}" != "$image_id" ]]; then
-        printf 'registry returned a different image for %s\n' "$destination" >&2
+    if [[ "$engine_version" == *podman* ]]; then
+        "$container_engine" "${push_arguments[@]}" --digestfile "$scratch/digest" "$destination"
+        digest="$(<"$scratch/digest")"
+    else
+        digest="$("$container_engine" "${push_arguments[@]}" --quiet "$destination")"
+    fi
+    if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        printf 'push did not return an immutable digest for %s\n' "$destination" >&2
         exit 1
     fi
-    digests="$("$container_engine" image inspect --format '{{json .RepoDigests}}' "$destination")"
-    reference="$(jq -er --arg prefix "$repository@" '[.[] | select(startswith($prefix))][0] | select(. != null)' <<<"$digests")"
-    if [[ "${reference#*@}" != sha256:* ]]; then
-        printf 'registry did not return an immutable digest for %s\n' "$destination" >&2
+    reference="$repository@$digest"
+    "$container_engine" "${pull_arguments[@]}" "$reference"
+    actual="$("$container_engine" image inspect --format '{{.Id}}' "$reference")"
+    if [[ "sha256:${actual#sha256:}" != "$image_id" ]]; then
+        printf 'registry returned a different image for %s\n' "$reference" >&2
         exit 1
     fi
     jq -n --arg variant "$variant" --arg image_id "$image_id" --arg reference "$reference" \
