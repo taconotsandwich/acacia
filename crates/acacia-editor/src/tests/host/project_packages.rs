@@ -617,7 +617,7 @@ fn host_lists_builtin_importer_descriptors() {
         .expect("copy importer descriptor");
     assert_eq!(
         string_field(copy, "algorithmVersion"),
-        "verbatim-acaciadata"
+        "verbatim-typed-fonts"
     );
     assert_eq!(string_field(copy, "package"), "acacia-core");
     assert_eq!(string_field(copy, "stage"), "source");
