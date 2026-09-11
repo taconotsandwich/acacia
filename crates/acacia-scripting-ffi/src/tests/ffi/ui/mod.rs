@@ -283,8 +283,10 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
     let stream = world.resource_mut::<acacia_ui::UiActionStream>();
     assert!(stream.push(
         canvas,
-        child,
-        source,
+        acacia_ui::UiActionSource {
+            node: child,
+            element: source
+        },
         0,
         acacia_ui::UiActionKind::Command,
         acacia_ui::UiActionModifiers::EMPTY,
@@ -330,8 +332,10 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
     let (canvas, child, source) = mount_test_document(&mut world);
     assert!(world.resource_mut::<acacia_ui::UiActionStream>().push(
         canvas,
-        child,
-        source,
+        acacia_ui::UiActionSource {
+            node: child,
+            element: source
+        },
         0,
         acacia_ui::UiActionKind::Command,
         acacia_ui::UiActionModifiers::EMPTY,
