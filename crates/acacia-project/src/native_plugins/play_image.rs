@@ -433,24 +433,7 @@ fn render(
         std::fs::read_to_string(workspace.join("Cargo.toml")).map_err(|error| error.to_string())?;
     let workspace_manifest: toml::Table =
         toml::from_str(&workspace_manifest).map_err(|error| error.to_string())?;
-    if let Some(profiles) = workspace_manifest.get("profile") {
-        let mut profiles = profiles.clone();
-        if mode == ScriptImageMode::Inspection {
-            for (_, profile) in profiles
-                .as_table_mut()
-                .into_iter()
-                .flat_map(|table| table.iter_mut())
-            {
-                if let Some(packages) = profile
-                    .get_mut("package")
-                    .and_then(toml::Value::as_table_mut)
-                {
-                    packages.retain(|name, _| name == "*");
-                }
-            }
-        }
-        manifest.insert("profile".into(), profiles);
-    }
+    inherit_profiles(&mut manifest, &workspace_manifest, mode);
     let mut dependencies = toml::Table::new();
     dependencies.insert(
         "acacia-play-child".into(),
@@ -564,6 +547,35 @@ fn render(
         main,
     ))
 }
+
+fn inherit_profiles(
+    manifest: &mut toml::Table,
+    workspace_manifest: &toml::Table,
+    mode: ScriptImageMode,
+) {
+    if let Some(profiles) = workspace_manifest.get("profile") {
+        let mut profiles = profiles.clone();
+        if mode == ScriptImageMode::Inspection {
+            for (_, profile) in profiles
+                .as_table_mut()
+                .into_iter()
+                .flat_map(|table| table.iter_mut())
+            {
+                if let Some(packages) = profile
+                    .get_mut("package")
+                    .and_then(toml::Value::as_table_mut)
+                {
+                    packages.retain(|name, _| name == "*");
+                }
+            }
+        }
+        manifest.insert("profile".into(), profiles);
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/play_image_profiles.rs"]
+mod profile_tests;
 
 #[cfg(all(test, unix))]
 #[path = "../tests/native_plugins/play_image.rs"]
