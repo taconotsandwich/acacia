@@ -71,9 +71,10 @@ fn an_ordinary_gameplay_panic_fails_an_otherwise_successful_case() {
         frame_count: 17,
         ..Default::default()
     });
-    let mut fixed = acacia_ecs::FixedTimestep::default();
-    fixed.tick_count = 29;
-    world.insert_resource(fixed);
+    world.insert_resource(acacia_ecs::FixedTimestep {
+        tick_count: 29,
+        ..Default::default()
+    });
     assert_eq!(run_native_update(&mut world, &registry).panicked, 1);
     let result = snapshot().unwrap();
     assert_eq!(result.status, TestStatus::Failed);
