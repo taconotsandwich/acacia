@@ -5,8 +5,10 @@ mod fixture;
 #[path = "platform_conformance/scenarios.rs"]
 mod scenarios;
 
+type Scenario = (&'static str, fn(&mut fixture::Fixture));
+
 fn main() {
-    let scenarios: [(&str, fn(&mut fixture::Fixture)); 7] = [
+    let scenarios: [Scenario; 7] = [
         ("geometry and semantics", scenarios::platform_geometry),
         ("IME and clipboard", scenarios::text_and_clipboard),
         ("pointer identity", scenarios::pointers),

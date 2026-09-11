@@ -88,12 +88,16 @@ fn a_delayed_animation_has_not_started_when_it_is_mounted() {
 
 #[test]
 fn an_animation_holds_the_values_the_cascade_gave_what_it_moves() {
-    let mut base = ComputedStyle::default();
-    base.opacity = 0.4;
+    let base = ComputedStyle {
+        opacity: 0.4,
+        ..Default::default()
+    };
     let mut animation = mounted(10.0).against(&base);
 
-    let mut style = ComputedStyle::default();
-    style.opacity = 1.0;
+    let mut style = ComputedStyle {
+        opacity: 1.0,
+        ..Default::default()
+    };
     animation.restore(&mut style);
     assert_eq!(
         style.opacity, 0.4,
