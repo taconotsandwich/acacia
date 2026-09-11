@@ -60,28 +60,24 @@ fn ui_api_depends_only_on_shared_descriptors() {
 }
 
 #[test]
-fn ui_controls_depends_only_on_text_geometry_and_grapheme_segmentation() {
+fn ui_controls_has_no_runtime_dependencies() {
     let metadata = metadata();
-    let nodes = node_index(metadata);
     let root = workspace_member(metadata, "acacia-ui-controls");
-    let node = nodes
-        .get(&root)
-        .expect("acacia-ui-controls should appear in the resolve graph");
-    let deps: BTreeSet<&str> = node
-        .deps
+    let package = metadata
+        .packages
         .iter()
-        .filter(|dep| {
-            dep.dep_kinds
-                .iter()
-                .any(|kind| kind.kind != DependencyKind::Development)
-        })
+        .find(|package| package.id == root)
+        .expect("acacia-ui-controls should appear in cargo metadata");
+    let deps: BTreeSet<&str> = package
+        .dependencies
+        .iter()
+        .filter(|dep| dep.kind != DependencyKind::Development)
         .map(|dep| dep.name.as_str())
         .collect();
-    assert_eq!(
-        deps,
-        BTreeSet::from(["acacia_ui_text", "unicode_segmentation"]),
-        "acacia-ui-controls may share text edit geometry and grapheme segmentation \
-         but must not acquire other direct runtime dependencies, found: {deps:?}"
+    assert!(
+        deps.is_empty(),
+        "acacia-ui-controls must keep its shared widget math free of runtime and build \
+         dependencies, including optional and target-specific declarations, found: {deps:?}"
     );
 }
 
