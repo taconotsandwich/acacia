@@ -90,7 +90,7 @@ pub(super) fn finish(backend: &mut RuntimePlayBackend) -> TestResult {
     };
     assert!(!backend.is_active());
     assert!(native::snapshot().is_none());
-    result
+    *result
 }
 
 #[test]
