@@ -188,7 +188,7 @@ pub(super) fn keyboard(
         interaction.typed_at = now;
         interaction.prefix.push_str(&typed.to_lowercase());
         let prefix = interaction.prefix.clone();
-        let repeated = prefix.chars().all(|ch| Some(ch) == prefix.chars().next());
+        let repeated = prefix.chars().all(|ch| prefix.starts_with(ch));
         let query = if repeated {
             typed.to_lowercase()
         } else {
@@ -234,13 +234,7 @@ pub(super) fn keyboard(
             && control::mode(state.view(), select) == UiSelectionMode::Single
             && control::choose(state, select, option)
         {
-            changed(
-                state,
-                stream.as_deref_mut(),
-                canvas,
-                select,
-                keyboard.modifiers,
-            );
+            changed(state, stream, canvas, select, keyboard.modifiers);
         }
     }
     true

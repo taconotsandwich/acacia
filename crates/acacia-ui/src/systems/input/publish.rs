@@ -293,7 +293,7 @@ pub(crate) fn push_focus_change(
     }
     if let Some(next) = next {
         push_ui_action(
-            stream.as_deref_mut(),
+            stream,
             canvas,
             next,
             window,

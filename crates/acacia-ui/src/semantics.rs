@@ -201,9 +201,10 @@ impl UiSemanticActions {
 }
 
 /// The value an element holds.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum UiSemanticValue {
     /// The element holds no value.
+    #[default]
     None,
     /// A string: an authored `accessibility-value`, or a text input's text.
     Text(String),
@@ -211,12 +212,6 @@ pub enum UiSemanticValue {
     Toggle(bool),
     /// A number and the range it moves in.
     Number { value: f32, min: f32, max: f32 },
-}
-
-impl Default for UiSemanticValue {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 /// One element, as a platform client reads it.

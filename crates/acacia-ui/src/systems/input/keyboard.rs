@@ -125,7 +125,7 @@ fn from_window(input: &WindowInputFrame, macos: bool) -> KeyboardFrame {
         } else {
             None
         },
-        chords: chord_keys(&input),
+        chords: chord_keys(input),
     };
     keyboard
 }

@@ -118,9 +118,9 @@ impl PopupStack {
         targets: &[Option<u32>],
     ) {
         for (pointer, &target) in pointers.iter().zip(targets) {
-            if !pointer
+            if pointer
                 .down
-                .is_some_and(|button| button != UiPointerButton::None)
+                .is_none_or(|button| button == UiPointerButton::None)
             {
                 continue;
             }
@@ -211,16 +211,14 @@ fn close(
     let Some(state) = store.get_mut(frame.canvas) else {
         return;
     };
-    if !manager::close(
+    manager::close(
         state,
         stream.as_mut().map(|stream| &mut **stream),
         frame.canvas,
         frame.node,
         reason,
         modifiers,
-    ) {
-        return;
-    }
+    );
 }
 
 /// What the primary pointer is doing on one canvas, in the terms a popup

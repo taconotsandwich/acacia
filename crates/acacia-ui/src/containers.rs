@@ -150,7 +150,7 @@ pub(crate) fn settle(
     // the document is circling back to: the rules a query selects change the
     // box the query reads. There is no answer to settle on, so the last one
     // stands and the author is told which boxes were involved.
-    if history.iter().any(|seen| *seen == boxes) {
+    if history.contains(&boxes) {
         tracing::warn!(
             target: "acacia_ui::layout",
             elements = readers.len(),
