@@ -415,6 +415,12 @@ case "$host_identity" in
         if [[ "$failures" -ne 0 ]]; then
             finish
         fi
+        # Xvfb supplies a display without requiring a physical GPU. Select the
+        # software adapter explicitly in this staged conformance project.
+        if ! printf '\n[graphics]\nsoftware_adapter = "require"\n' >>"$project_dir/acacia.toml"; then
+            fail client-graphics "could not configure the software adapter"
+            finish
+        fi
         client_executable="$project_dir/builds/x86_64-unknown-linux-gnu/release/bundle/backend-conformance/backend-conformance"
         client_working_dir="$(dirname -- "$client_executable")"
         ;;
