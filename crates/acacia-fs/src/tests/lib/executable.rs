@@ -1,6 +1,17 @@
 use super::*;
 
 fn write_executable(path: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(std::env::current_exe()?, path)?;
+    }
+    #[cfg(not(windows))]
     write_file(path, b"#!/bin/sh\nexit 0\n")?;
     #[cfg(unix)]
     {
@@ -154,6 +165,42 @@ fn explicit_directory_can_contain_the_path_delimiter() -> io::Result<()> {
     run_lookup_case("delimiter")
 }
 
+#[cfg(unix)]
+#[test]
+fn executable_symlinks_are_followed_without_canonicalizing_the_result() -> io::Result<()> {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempfile::tempdir()?;
+    let target = temp.path().join("real-tool");
+    let bin = temp.path().join("bin");
+    fs::create_dir(&bin)?;
+    write_executable(&target)?;
+    symlink(&target, bin.join("tool"))?;
+
+    assert_eq!(find_executable_in("tool", [&bin]), Some(bin.join("tool")));
+    fs::remove_file(&target)?;
+    assert_eq!(find_executable_in("tool", [&bin]), None);
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_extensions_follow_pathext_order() -> io::Result<()> {
+    run_lookup_case("extension-order")
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_directory_order_takes_precedence_over_extension_order() -> io::Result<()> {
+    run_lookup_case("windows-directory-order")
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_lookup_rejects_backslash_separators() {
+    assert_eq!(find_executable_in("nested\\tool", ["."]), None);
+}
+
 fn run_lookup_case(case: &str) -> io::Result<()> {
     let temp = tempfile::tempdir()?;
     let output = std::process::Command::new(std::env::current_exe()?)
@@ -165,6 +212,7 @@ fn run_lookup_case(case: &str) -> io::Result<()> {
         ])
         .current_dir(temp.path())
         .env("ACACIA_FS_LOOKUP_CASE", case)
+        .env("PATHEXT", ".cmd;.exe")
         .env_remove("PATH")
         .output()?;
     assert!(
@@ -214,6 +262,28 @@ fn lookup_subprocess() -> io::Result<()> {
             assert_eq!(
                 find_executable_in("tool", ["first:second"]),
                 Some("first:second/tool".into()),
+            );
+        }
+        #[cfg(windows)]
+        "extension-order" => {
+            write_file(Path::new("bin/tool.cmd"), b"@exit /b 0\r\n")?;
+            write_executable(Path::new("bin/tool.exe"))?;
+            assert_eq!(
+                find_executable_in("tool", ["bin"]),
+                Some("bin/tool.cmd".into())
+            );
+            assert_eq!(
+                find_executable_in("tool.exe", ["bin"]),
+                Some("bin/tool.exe".into())
+            );
+        }
+        #[cfg(windows)]
+        "windows-directory-order" => {
+            write_executable(Path::new("first/tool.exe"))?;
+            write_file(Path::new("second/tool.cmd"), b"@exit /b 0\r\n")?;
+            assert_eq!(
+                find_executable_in("tool", ["first", "second"]),
+                Some("first/tool.exe".into()),
             );
         }
         unknown => panic!("unknown lookup case {unknown}"),
