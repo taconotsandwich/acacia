@@ -313,6 +313,7 @@ crates/acacia-dev/src/actions.rs
 crates/acacia-dev/src/actions/catalog.rs
 crates/acacia-dev/src/actions/catalog/first.rs
 crates/acacia-dev/src/actions/catalog/second.rs
+crates/acacia-dev/src/cargo_hack.rs
 crates/acacia-dev/src/complexity.rs
 crates/acacia-dev/src/engine_packages.rs
 crates/acacia-dev/src/formal.rs
