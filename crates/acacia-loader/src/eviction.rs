@@ -57,8 +57,7 @@ impl Event for MemoryPressureEvent {}
 // LruPool
 // ---------------------------------------------------------------------------
 
-/// Tracks unreferenced assets in LRU order, evicting by priority tier
-/// when the pool exceeds its byte budget.
+/// Tracks unreferenced assets in insertion order within each priority tier.
 #[derive(Default)]
 pub struct LruPool {
     tiers: [LinkedHashMap<AssetId, u32>; 4],
@@ -102,7 +101,7 @@ impl LruPool {
     }
 
     /// Evict assets until the pool is at or below `budget_bytes`.
-    /// Eviction order: Low priority first (LRU within tier), then Normal,
+    /// Eviction order: Low priority first (FIFO within tier), then Normal,
     /// then High. Critical assets are never evicted.
     /// Returns the IDs of evicted assets.
     pub fn evict_to_budget(&mut self, budget_bytes: u64) -> Vec<AssetId> {
