@@ -27,7 +27,7 @@ test-support = []
 # `default` through feature unification.
 vorbis = ["dep:lewton"]
 wav = ["dep:hound"]
-convolution = ["dep:rustfft"]
+convolution = ["dep:realfft"]
 flac = ["symphonia/flac"]
 mp3 = ["symphonia/mp3"]
 opus = ["dep:ropus", "dep:ogg"]
@@ -99,7 +99,7 @@ ogg                         = { workspace = true, optional = true }
 ropus                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true
 rtrb.workspace = true
-rustfft                     = { workspace = true, optional = true }
+realfft                     = { workspace = true, optional = true }
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal.workspace = true
