@@ -23,7 +23,10 @@ struct ViewportPreviewWorld {
     key: ViewportPreviewKey,
     world: NodeFile,
     selection: Option<String>,
-    #[cfg(feature = "editor-package-acacia-ui")]
+    #[cfg(all(
+        feature = "editor-package-acacia-ui",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
     ui_selection: Option<String>,
 }
 
@@ -87,7 +90,10 @@ pub(super) fn sync_authoring_viewport_preview(
         key: ViewportPreviewKey::World,
         world,
         selection: (!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id),
-        #[cfg(feature = "editor-package-acacia-ui")]
+        #[cfg(all(
+            feature = "editor-package-acacia-ui",
+            feature = "editor-package-acacia-rendering3d"
+        ))]
         ui_selection: None,
     };
     renderer.set_selection(preview.selection.clone());
@@ -116,7 +122,10 @@ pub(super) fn sync_asset_preview(
     // highlight, independent of the node-gizmo selection above. Kept in sync on
     // every call (even when the preview key is unchanged) so switching to a
     // non-UI asset clears any prior element highlight.
-    #[cfg(feature = "editor-package-acacia-ui")]
+    #[cfg(all(
+        feature = "editor-package-acacia-ui",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
     renderer.set_ui_selection_highlight(preview.ui_selection.clone());
     if preview_content_matches(active_key.as_ref(), &preview.key) {
         return Ok(false);
@@ -514,7 +523,10 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
             }],
         },
         selection: None,
-        #[cfg(feature = "editor-package-acacia-ui")]
+        #[cfg(all(
+            feature = "editor-package-acacia-ui",
+            feature = "editor-package-acacia-rendering3d"
+        ))]
         ui_selection: None,
     }
 }

@@ -179,7 +179,10 @@ impl RenderCoordinator {
         self.state().viewport.drop_position_at(x, y)
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
+    #[cfg(all(
+        feature = "editor-package-acacia-ui",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
     pub(super) fn pick_asset_preview_element(&self, normalized: [f32; 2]) -> Option<String> {
         self.state()
             .asset_preview

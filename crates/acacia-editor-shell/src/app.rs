@@ -24,7 +24,10 @@ mod app_state;
 mod application;
 mod asset_actions;
 mod asset_create_actions;
-#[cfg(feature = "editor-package-acacia-ui")]
+#[cfg(all(
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-rendering3d"
+))]
 mod asset_preview_input;
 mod asset_structure_actions;
 mod background_work;
