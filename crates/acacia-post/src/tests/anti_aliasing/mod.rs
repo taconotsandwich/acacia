@@ -1,3 +1,4 @@
+use encase::ShaderSize;
 use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
@@ -85,5 +86,5 @@ fn anti_aliasing_passes_survive_when_ldr_is_consumed() {
 
 #[test]
 fn anti_aliasing_gpu_param_layout_is_uniform_aligned() {
-    assert_eq!(std::mem::size_of::<AntiAliasingParamsGpu>(), 16);
+    assert_eq!(AntiAliasingParamsGpu::SHADER_SIZE.get(), 16);
 }

@@ -34,6 +34,7 @@ use acacia_render3d::skybox::Skybox;
 use acacia_render3d::Camera3D;
 use glam::Mat4;
 
+use crate::uniforms::{HiZParamsGpu, SsrParamsGpu, SsrTemporalParamsGpu};
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::ssr_temporal::{SsrTemporalState, DISOCCLUSION_TOLERANCE};
 use crate::SsrConfig;

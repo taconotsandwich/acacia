@@ -30,7 +30,6 @@ acacia-shader = { path = "../acacia-shader" }
 tracing.workspace = true
 glam = { workspace = true, features = ["encase"] }
 encase.workspace = true
-bytemuck.workspace = true
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }

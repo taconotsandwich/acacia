@@ -63,3 +63,5 @@ pub use tonemap::{TonemapConfig, TonemapFeature};
 pub use volumetric::VolumetricFeature;
 #[cfg(feature = "post3d")]
 pub use volumetric_config::VolumetricConfig;
+
+mod uniforms;

@@ -1,3 +1,4 @@
+use encase::ShaderSize;
 use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
@@ -105,7 +106,7 @@ fn bloom_passes_survive_when_hdr_is_consumed() {
 
 #[test]
 fn bloom_gpu_param_layouts_are_uniform_aligned() {
-    assert_eq!(std::mem::size_of::<BloomPrefilterParamsGpu>(), 16);
-    assert_eq!(std::mem::size_of::<BloomBlurParamsGpu>(), 16);
-    assert_eq!(std::mem::size_of::<BloomCombineParamsGpu>(), 16);
+    assert_eq!(BloomPrefilterParamsGpu::SHADER_SIZE.get(), 16);
+    assert_eq!(BloomBlurParamsGpu::SHADER_SIZE.get(), 16);
+    assert_eq!(BloomCombineParamsGpu::SHADER_SIZE.get(), 16);
 }

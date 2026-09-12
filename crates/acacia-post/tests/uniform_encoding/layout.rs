@@ -32,7 +32,14 @@ fn check_module(module: &naga::Module, layouts: &[Layout]) {
 }
 
 pub fn check(wgsl: &str, layouts: &[Layout]) -> String {
-    let module = naga::front::wgsl::parse_str(wgsl).unwrap();
+    let mut wgsl = wgsl.to_owned();
+    for (binding, layout) in layouts.iter().enumerate() {
+        wgsl.push_str(&format!(
+            "\n@group(0) @binding({binding}) var<uniform> input_{binding}: {};\n",
+            layout.name,
+        ));
+    }
+    let module = naga::front::wgsl::parse_str(&wgsl).unwrap();
     let info = Validator::new(ValidationFlags::all(), Capabilities::all())
         .validate(&module)
         .unwrap();
@@ -52,11 +59,28 @@ pub fn check(wgsl: &str, layouts: &[Layout]) -> String {
         naga::back::msl::write_string(&module, &info, &Default::default(), &Default::default())
             .unwrap();
     for layout in layouts {
+        // Naga sanitizes member identifiers (including names ending in digits).
+        // Match its emitted members in order, excluding inserted byte gaps.
+        let declaration = shader_struct(&msl, layout.name);
+        let body = declaration
+            .split_once('{')
+            .unwrap()
+            .1
+            .split_once('}')
+            .unwrap()
+            .0;
+        let members: Vec<_> = body
+            .split(';')
+            .map(str::trim)
+            .filter(|field| !field.is_empty() && !field.starts_with("char _pad"))
+            .map(|field| field.split_whitespace().last().unwrap())
+            .collect();
+        assert_eq!(members.len(), layout.fields.len());
         msl.push_str(&format!(
             "\nstatic_assert(sizeof({}) == {});\n",
             layout.name, layout.size
         ));
-        for (field, offset) in &layout.fields {
+        for (field, (_, offset)) in members.iter().zip(&layout.fields) {
             msl.push_str(&format!(
                 "static_assert(__builtin_offsetof({}, {}) == {});\n",
                 layout.name, field, offset,

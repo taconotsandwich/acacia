@@ -13,6 +13,7 @@ use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
+use crate::uniforms::{BloomBlurParamsGpu, BloomCombineParamsGpu, BloomPrefilterParamsGpu};
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use gpu::{
     combine_bind_group, linear_sampler, texture_params_bind_group, uniform_buffer, BloomPipelines,
@@ -43,30 +44,6 @@ impl Default for BloomConfig {
             max_iterations: 4,
         }
     }
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct BloomPrefilterParamsGpu {
-    threshold: f32,
-    knee: f32,
-    _padding: [f32; 2],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct BloomBlurParamsGpu {
-    texel_size: [f32; 2],
-    radius: f32,
-    _padding: f32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct BloomCombineParamsGpu {
-    intensity: f32,
-    scatter: f32,
-    _padding: [f32; 2],
 }
 
 #[derive(Clone, Copy)]
@@ -193,9 +170,10 @@ impl RenderFeature for BloomFeature {
                 let params = BloomPrefilterParamsGpu {
                     threshold: settings.threshold,
                     knee: settings.threshold * 0.5,
-                    _padding: [0.0; 2],
+                    _padding: glam::Vec2::ZERO,
                 };
-                let Ok(params_buffer) = uniform_buffer(device, "bloom_prefilter_params", &params)
+                let Ok(params_buffer) =
+                    uniform_buffer(device, "bloom_prefilter_params", &params.encode())
                 else {
                     return;
                 };
@@ -245,11 +223,13 @@ impl RenderFeature for BloomFeature {
                     return;
                 };
                 let params = BloomBlurParamsGpu {
-                    texel_size: [1.0 / half_width as f32, 1.0 / half_height as f32],
+                    texel_size: [1.0 / half_width as f32, 1.0 / half_height as f32].into(),
                     radius: settings.blur_radius as f32,
                     _padding: 0.0,
                 };
-                let Ok(params_buffer) = uniform_buffer(device, "bloom_blur_params", &params) else {
+                let Ok(params_buffer) =
+                    uniform_buffer(device, "bloom_blur_params", &params.encode())
+                else {
                     return;
                 };
                 let Ok(bind_group) = texture_params_bind_group(
@@ -314,9 +294,10 @@ impl RenderFeature for BloomFeature {
                 let params = BloomCombineParamsGpu {
                     intensity: settings.intensity,
                     scatter: settings.scatter,
-                    _padding: [0.0; 2],
+                    _padding: glam::Vec2::ZERO,
                 };
-                let Ok(params_buffer) = uniform_buffer(device, "bloom_combine_params", &params)
+                let Ok(params_buffer) =
+                    uniform_buffer(device, "bloom_combine_params", &params.encode())
                 else {
                     return;
                 };
