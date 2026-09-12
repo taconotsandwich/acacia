@@ -1,0 +1,5 @@
+error: Unknown field: `unknown`. Available values: `attribute`, `default`, `display`, `group`, `rename`, `skip`
+ --> tests/fixtures/node_component/fail/unknown_field_option.rs:6:22
+  |
+6 |     #[node_component(unknown = "value")]
+  |                      ^^^^^^^

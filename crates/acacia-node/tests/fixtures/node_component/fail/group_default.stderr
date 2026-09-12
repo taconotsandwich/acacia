@@ -1,0 +1,5 @@
+error: a group's authored default comes from the per-key defaults in its decoder, so the field cannot spell one of its own
+ --> tests/fixtures/node_component/fail/group_default.rs:7:5
+  |
+7 |     value: f32,
+  |     ^^^^^

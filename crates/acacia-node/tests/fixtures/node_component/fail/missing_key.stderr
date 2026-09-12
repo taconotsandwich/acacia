@@ -1,0 +1,5 @@
+error: NodeComponent requires #[node_component(key = "...")]: the descriptor key is the stable UUIDv5 seed and is never inferred from the type name
+ --> tests/fixtures/node_component/fail/missing_key.rs:5:8
+  |
+5 | struct Invalid {
+  |        ^^^^^^^
