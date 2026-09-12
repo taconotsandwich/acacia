@@ -87,7 +87,9 @@ fn lock_path(root: &Path) -> Result<PathBuf, String> {
 
 impl Drop for VerifyRunLock {
     fn drop(&mut self) {
-        drop(self.file.take());
+        if let Some(file) = self.file.take() {
+            let _ = FileExt::unlock(&file);
+        }
     }
 }
 
