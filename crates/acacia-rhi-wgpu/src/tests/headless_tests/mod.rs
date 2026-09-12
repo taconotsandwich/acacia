@@ -196,7 +196,7 @@ fn open_test_device() -> Result<Arc<dyn RhiDevice>, String> {
     Ok(device)
 }
 
-fn gpu_is_required() -> bool {
+pub(crate) fn gpu_is_required() -> bool {
     match std::env::var_os("ACACIA_REQUIRE_GPU") {
         None => false,
         Some(value) if value == "0" => false,
@@ -205,7 +205,7 @@ fn gpu_is_required() -> bool {
     }
 }
 
-fn required_software_adapter() -> bool {
+pub(crate) fn required_software_adapter() -> bool {
     match std::env::var_os("ACACIA_GPU_TEST_ADAPTER") {
         None => false,
         Some(value) if value == "hardware" => false,

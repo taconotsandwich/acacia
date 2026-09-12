@@ -4,7 +4,7 @@ use std::{
 };
 
 use acacia_rhi::{
-    AdapterRequest, CommandPacket, DeviceDescriptor, FrameOperation, GraphicsFeatures,
+    AdapterRequest, CommandPacket, DeviceClass, DeviceDescriptor, FrameOperation, GraphicsFeatures,
     GraphicsRequirements, ObjectHandle, OrderedSubmission, QuerySetDescriptor, QueryType,
     RhiBackendFactory, RhiDevice, RhiError, SubmissionId, TimestampReadback, TransferCommand,
     TransferPacket,
@@ -12,7 +12,7 @@ use acacia_rhi::{
 
 use crate::{
     device::WgpuDevice,
-    headless_tests::{block_on, reserve_native_device},
+    headless_tests::{block_on, gpu_is_required, required_software_adapter, reserve_native_device},
     WgpuBackendFactory,
 };
 
@@ -304,19 +304,21 @@ fn write_timestamps(device: &dyn RhiDevice) -> TimestampReadback {
 
 fn timestamp_device() -> Option<Arc<dyn RhiDevice>> {
     let factory = WgpuBackendFactory::new();
+    let require_software = required_software_adapter();
     let required =
         GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
     let adapters = block_on(factory.enumerate_adapters(None)).expect("enumerate adapters");
-    let Some(index) = adapters
-        .iter()
-        .position(|adapter| adapter.capabilities.features.contains(required))
-    else {
-        assert_ne!(
-            std::env::var("ACACIA_REQUIRE_GPU").as_deref(),
-            Ok("1"),
-            "timestamp adapter required"
-        );
-        eprintln!("skip: no adapter with encoder timestamp support");
+    let Some(index) = adapters.iter().position(|adapter| {
+        (adapter.device_class == DeviceClass::Software) == require_software
+            && adapter.capabilities.features.contains(required)
+    }) else {
+        let expected = if require_software {
+            "software"
+        } else {
+            "hardware"
+        };
+        assert!(!gpu_is_required(), "{expected} timestamp adapter required");
+        eprintln!("skip: no {expected} adapter with encoder timestamp support");
         return None;
     };
     Some(
