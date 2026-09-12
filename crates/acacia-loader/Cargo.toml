@@ -17,6 +17,7 @@ std = [
     "uuid/std",
     "uuid/v4",
     "uuid/js",
+    "dep:hashlink",
 ]
 async-loading = ["std", "dep:tokio"]
 # Lock-free handle payload slots. On, `PayloadSlot` is an `arc_swap`
@@ -63,6 +64,7 @@ acacia-binary = { path = "../acacia-binary", default-features = false }
 arc-swap = { workspace = true, optional = true }
 dashmap = { workspace = true, optional = true }
 flume = { workspace = true, optional = true }
+hashlink = { version = "=0.12.2", optional = true }
 lz4_flex = { workspace = true, optional = true }
 zstd = { workspace = true, optional = true }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
@@ -77,6 +79,7 @@ ureq = { workspace = true, optional = true }
 webpki-root-certs = { workspace = true, optional = true }
 
 [dev-dependencies]
+criterion.workspace = true
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
 acacia-binary = { path = "../acacia-binary", default-features = false, features = ["authoring"] }
 wiremock.workspace = true
@@ -86,3 +89,17 @@ toml = { workspace = true, features = ["parse", "display"] }
 name = "integration"
 path = "tests/integration/main.rs"
 required-features = ["authoring"]
+
+[[test]]
+name = "eviction_contract"
+required-features = ["std"]
+
+[[bench]]
+name = "eviction"
+harness = false
+required-features = ["std"]
+
+[[bench]]
+name = "eviction_allocations"
+harness = false
+required-features = ["std"]
