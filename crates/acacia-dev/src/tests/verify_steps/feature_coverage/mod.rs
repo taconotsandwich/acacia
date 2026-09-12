@@ -1,107 +1,108 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use super::*;
-use crate::verify::{HostPlatform, InventoryPackage, StepKind, StepResource};
+use crate::verify::{InventoryPackage, InventoryTarget, StepKind};
 
 fn inventory() -> CargoInventory {
     CargoInventory {
-        packages: BTreeMap::from([
-            (
-                "featureful".to_owned(),
-                InventoryPackage {
-                    features: BTreeMap::from([
-                        ("default".to_owned(), vec!["std".to_owned()]),
-                        ("parallel".to_owned(), vec!["std".to_owned()]),
-                        ("std".to_owned(), Vec::new()),
-                    ]),
-                    dependency_features: BTreeMap::new(),
-                    dependency_available_features: BTreeMap::new(),
-                    targets: Vec::new(),
-                },
-            ),
-            (
-                "featureless".to_owned(),
-                InventoryPackage {
-                    features: BTreeMap::new(),
-                    dependency_features: BTreeMap::new(),
-                    dependency_available_features: BTreeMap::new(),
-                    targets: Vec::new(),
-                },
-            ),
-        ]),
+        packages: ["featureful", "featureless"]
+            .into_iter()
+            .map(|name| {
+                (
+                    name.to_owned(),
+                    InventoryPackage {
+                        features: if name == "featureful" {
+                            BTreeMap::from([
+                                ("default".to_owned(), vec!["std".to_owned()]),
+                                ("std".to_owned(), Vec::new()),
+                            ])
+                        } else {
+                            BTreeMap::new()
+                        },
+                        dependency_features: BTreeMap::new(),
+                        dependency_available_features: BTreeMap::new(),
+                        targets: vec![InventoryTarget {
+                            name: name.to_owned(),
+                            target_kind: "lib".to_owned(),
+                            kind: InventoryKind::Library,
+                            required_features: Default::default(),
+                            source_feature_gate: None,
+                            tested_by_default: true,
+                            benched_by_default: true,
+                            uses_libtest_harness: true,
+                            doctest: true,
+                        }],
+                    },
+                )
+            })
+            .collect(),
     }
 }
 
 #[test]
-fn matrix_covers_featureless_and_each_declared_feature_once() {
+fn metadata_packages_become_isolated_compile_only_steps_on_each_desktop_target() {
     let steps = generate_steps(&inventory());
-
-    assert_eq!(steps.len(), 4);
-    assert_eq!(
-        steps
-            .iter()
-            .map(|step| step.id.as_str())
-            .collect::<BTreeSet<_>>(),
-        BTreeSet::from([
-            "feature-coverage.featureful.feature.default",
-            "feature-coverage.featureful.feature.parallel",
-            "feature-coverage.featureful.feature.std",
-            "feature-coverage.featureful.none",
-        ])
-    );
-    assert!(steps.iter().all(|step| {
-        step.args.contains(&"--no-default-features")
-            && step.args.contains(&"--all-targets")
-            && step.args.contains(&"--locked")
-            && !step.args.contains(&"--all-features")
-            && matches!(&step.evidence_policy, EvidencePolicy::CompileOnly)
-            && step.scheduling_resources() == vec![StepResource::FeatureCoverage]
-    }));
+    assert_eq!(steps.len(), 6);
+    for step in &steps {
+        assert!(step.disposable_source);
+        assert!(step.args.contains(&"--each-feature"));
+        assert!(step.args.contains(&"--no-dev-deps"));
+        assert!(step.args.contains(&"--lib"));
+        assert!(step.args.contains(&"--offline"));
+        assert!(!step.args.contains(&"--all-targets"));
+        assert!(matches!(step.evidence_policy, EvidencePolicy::CompileOnly));
+        assert_eq!(
+            step.scheduling_resources(),
+            vec![StepResource::FeatureCoverage]
+        );
+        assert!(
+            step.configuration_error().is_none(),
+            "{:?}",
+            step.configuration_error()
+        );
+        let target = step
+            .args
+            .windows(2)
+            .find(|pair| pair[0] == "--target")
+            .unwrap()[1];
+        assert!(step.id.as_str().contains(target));
+    }
 }
 
 #[test]
-fn each_feature_entry_selects_only_that_feature() {
-    let steps = generate_steps(&inventory());
-    let selections = steps
-        .iter()
-        .filter_map(|step| {
-            step.args
-                .windows(2)
-                .find(|pair| pair[0] == "--features")
-                .map(|pair| pair[1])
-        })
-        .collect::<BTreeSet<_>>();
-
-    assert_eq!(selections, BTreeSet::from(["default", "parallel", "std"]));
-    assert!(selections.iter().all(|feature| !feature.contains(',')));
-}
-
-#[test]
-fn editor_closure_checks_require_a_unix_desktop_host() {
-    let unix_desktop = StepKind::HostRequired(HostPlatform::UnixDesktop);
-    assert_eq!(feature_step("acacia-editor", None).kind, unix_desktop);
+fn editor_packages_have_only_the_two_supported_native_host_checks() {
+    let features = BTreeMap::new();
+    let package = Package {
+        name: "acacia-editor",
+        features: &features,
+        library: true,
+        editor: true,
+    };
+    let steps = matrix::package_checks(&package)
+        .into_iter()
+        .map(|check| feature_step(package.name, check))
+        .collect::<Vec<_>>();
+    assert_eq!(steps.len(), 2);
     assert_eq!(
-        feature_step("acacia-editor-shell", Some("default")).kind,
-        unix_desktop
+        steps[0].kind,
+        StepKind::HostRequired(HostPlatform::LinuxX86_64)
     );
     assert_eq!(
-        feature_step("acacia-cli", Some("editor")).kind,
-        unix_desktop
-    );
-    assert_eq!(feature_step("acacia-cli", Some("full")).kind, unix_desktop);
-    assert_eq!(
-        feature_step("acacia-cli", Some("import")).kind,
-        StepKind::Command
-    );
-    assert_eq!(feature_step("acacia-cli", None).kind, StepKind::Command);
-    assert_eq!(
-        feature_step("acacia-core", Some("std")).kind,
-        StepKind::Command
+        steps[1].kind,
+        StepKind::HostRequired(HostPlatform::MacOsAarch64)
     );
 }
 
 #[test]
-fn step_fragments_encode_non_identifier_bytes_without_collisions() {
-    assert_eq!(step_fragment("render/path"), "render_2fpath");
-    assert_eq!(step_fragment("render_2fpath"), "render_5f2fpath");
+fn raw_cargo_hack_cannot_run_against_the_callers_manifests() {
+    let step = Step::command(
+        "fixture.hack",
+        "unsafe source",
+        "cargo",
+        vec!["hack", "check", "--no-dev-deps"],
+    );
+    assert!(step
+        .configuration_error()
+        .unwrap()
+        .contains("disposable source"));
 }

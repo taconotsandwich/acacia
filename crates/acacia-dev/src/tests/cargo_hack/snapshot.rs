@@ -1,0 +1,242 @@
+use super::*;
+
+fn write(root: &Path, name: &str, contents: &str) {
+    let path = root.join(name);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, contents).unwrap();
+}
+
+fn fixture(masked_error: bool) -> tempfile::TempDir {
+    let root = tempfile::tempdir().unwrap();
+    write(root.path(), ".gitignore", "target/\n");
+    write(
+        root.path(),
+        "Cargo.toml",
+        "[workspace]\nmembers = ['subject', 'dependency']\nresolver = '2'\n",
+    );
+    write(root.path(), "dependency/Cargo.toml", "[package]\nname = 'dependency'\nversion = '0.1.0'\nedition = '2021'\npublish = false\n[features]\nmask = []\n");
+    write(
+        root.path(),
+        "dependency/src/lib.rs",
+        "#[cfg(feature = \"mask\")]\npub fn masked() {}\n",
+    );
+    write(root.path(), "subject/Cargo.toml", "[package]\nname = 'subject'\nversion = '0.1.0'\nedition = '2021'\npublish = false\n[dependencies]\ndependency = { path = '../dependency' }\n[dev-dependencies]\ndependency = { path = '../dependency', features = ['mask'] }\nitoa = '=1.0.18'\n");
+    write(
+        root.path(),
+        "subject/src/lib.rs",
+        if masked_error {
+            "pub fn check() { dependency::masked(); }\n"
+        } else {
+            "pub fn check() {}\n"
+        },
+    );
+    assert!(Command::new("git")
+        .args(["init", "--quiet"])
+        .current_dir(root.path())
+        .status()
+        .unwrap()
+        .success());
+    let lock = Command::new("cargo")
+        .args(["generate-lockfile", "--offline"])
+        .current_dir(root.path())
+        .output()
+        .unwrap();
+    assert!(
+        lock.status.success(),
+        "{}",
+        String::from_utf8_lossy(&lock.stderr)
+    );
+    root
+}
+
+fn snapshot(root: &Path) -> SourceSnapshot {
+    SourceSnapshot::prepare(root, Command::output).unwrap()
+}
+
+fn hack(snapshot: &SourceSnapshot) -> Output {
+    let mut command = Command::new("cargo");
+    command
+        .args([
+            "hack",
+            "check",
+            "-p",
+            "subject",
+            "--lib",
+            "--each-feature",
+            "--no-dev-deps",
+            "--offline",
+        ])
+        .env("CARGO_BUILD_JOBS", "2");
+    snapshot.configure_check(&mut command);
+    command.output().unwrap()
+}
+
+#[test]
+fn actual_no_dev_deps_exposes_a_masked_library_error_without_touching_the_caller() {
+    let root = fixture(true);
+    crate::cargo_hack::require_version(root.path()).unwrap();
+    let ordinary = Command::new("cargo")
+        .args(["check", "-p", "subject", "--all-targets", "--offline"])
+        .current_dir(root.path())
+        .env("CARGO_TARGET_DIR", root.path().join("target"))
+        .env("CARGO_BUILD_BUILD_DIR", root.path().join("target/build"))
+        .env("CARGO_BUILD_JOBS", "2")
+        .output()
+        .unwrap();
+    assert!(
+        ordinary.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ordinary.stderr)
+    );
+    let manifest = fs::read(root.path().join("subject/Cargo.toml")).unwrap();
+    let lock = fs::read(root.path().join("Cargo.lock")).unwrap();
+    let snapshot = snapshot(root.path());
+    let disposable = snapshot.directory.path().to_owned();
+    let output = hack(&snapshot);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("cannot find function `masked`"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        manifest,
+        fs::read(root.path().join("subject/Cargo.toml")).unwrap()
+    );
+    assert_eq!(lock, fs::read(root.path().join("Cargo.lock")).unwrap());
+    snapshot.finish(output.status.success()).unwrap();
+    assert!(!disposable.exists());
+}
+
+#[test]
+fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_directory() {
+    let root = fixture(false);
+    let snapshot = snapshot(root.path());
+    let output = hack(&snapshot);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Checking subject"));
+    assert!(snapshot.directory.path().join("target").exists());
+    assert!(!root.path().join("target").exists());
+    let disposable = snapshot.directory.path().to_owned();
+    snapshot.finish(output.status.success()).unwrap();
+    assert!(!disposable.exists());
+}
+
+#[test]
+fn simultaneous_snapshots_copy_dirty_and_untracked_bytes_without_shared_manifests() {
+    let root = fixture(false);
+    let first = snapshot(root.path());
+    write(root.path(), "subject/src/lib.rs", "pub fn changed() {}\n");
+    let second = snapshot(root.path());
+    write(
+        &first.source,
+        "subject/Cargo.toml",
+        "rewritten by cargo-hack\n",
+    );
+    assert!(fs::read_to_string(second.source.join("subject/Cargo.toml"))
+        .unwrap()
+        .contains("dev-dependencies"));
+    assert!(fs::read_to_string(root.path().join("subject/Cargo.toml"))
+        .unwrap()
+        .contains("dev-dependencies"));
+    assert_eq!(
+        fs::read_to_string(second.source.join("subject/src/lib.rs")).unwrap(),
+        "pub fn changed() {}\n"
+    );
+    assert_ne!(first.directory.path(), second.directory.path());
+}
+
+#[test]
+fn preparation_failure_cleans_up_the_snapshot() {
+    let root = fixture(false);
+    let mut disposable = None;
+    let result = SourceSnapshot::prepare(root.path(), |command| {
+        if command.get_program() == "cargo" {
+            disposable = command
+                .get_current_dir()
+                .unwrap()
+                .parent()
+                .map(Path::to_path_buf);
+            return Err(io::Error::other("injected metadata failure"));
+        }
+        command.output()
+    });
+    assert!(result.is_err());
+    assert!(!disposable.unwrap().exists());
+}
+
+#[test]
+fn successful_checks_cannot_upgrade_the_copied_lockfile() {
+    let root = fixture(false);
+    let snapshot = snapshot(root.path());
+    let disposable = snapshot.directory.path().to_owned();
+    let lock = fs::read_to_string(snapshot.source.join("Cargo.lock")).unwrap();
+    write(
+        &snapshot.source,
+        "Cargo.lock",
+        &lock.replace("1.0.18", "1.0.19"),
+    );
+    assert!(snapshot
+        .finish(true)
+        .unwrap_err()
+        .contains("changed locked dependency"));
+    assert!(!disposable.exists());
+}
+
+#[test]
+fn successful_checks_cannot_change_a_locked_checksum() {
+    let root = fixture(false);
+    let snapshot = snapshot(root.path());
+    let lock = fs::read_to_string(snapshot.source.join("Cargo.lock")).unwrap();
+    let modified = lock
+        .lines()
+        .map(|line| {
+            if line.starts_with("checksum =") {
+                "checksum = 'changed'"
+            } else {
+                line
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    write(&snapshot.source, "Cargo.lock", &modified);
+    assert!(snapshot
+        .finish(true)
+        .unwrap_err()
+        .contains("changed locked dependency"));
+}
+
+#[test]
+fn absolute_path_dependencies_cannot_escape_into_another_cargo_workspace() {
+    let root = fixture(false);
+    let external = fixture(false);
+    write(root.path(), "subject/Cargo.toml", &format!(
+        "[package]\nname = 'subject'\nversion = '0.1.0'\n[dependencies]\ndependency = {{ path = {:?} }}\n",
+        external.path().join("dependency").to_str().unwrap()
+    ));
+    let error = SourceSnapshot::prepare(root.path(), Command::output)
+        .err()
+        .unwrap();
+    assert!(error.contains("escapes disposable source"), "{error}");
+}
+
+#[cfg(unix)]
+#[test]
+fn symlinked_manifests_cannot_reach_the_original_workspace() {
+    let root = fixture(false);
+    let external = fixture(false);
+    fs::remove_file(root.path().join("subject/Cargo.toml")).unwrap();
+    std::os::unix::fs::symlink(
+        external.path().join("subject/Cargo.toml"),
+        root.path().join("subject/Cargo.toml"),
+    )
+    .unwrap();
+    let error = SourceSnapshot::prepare(root.path(), Command::output)
+        .err()
+        .unwrap();
+    assert!(error.contains("source symlink"), "{error}");
+}

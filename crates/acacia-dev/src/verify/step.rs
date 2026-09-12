@@ -92,6 +92,7 @@ pub(crate) struct Step {
     pub(crate) timeout: Duration,
     // GPU or live-window steps must re-run because same-tree caching would skip them.
     pub(crate) no_cache: bool,
+    pub(crate) disposable_source: bool,
 }
 
 impl Step {
@@ -118,6 +119,7 @@ impl Step {
             evidence_policy: EvidencePolicy::MaintenanceCommand,
             timeout: DEFAULT_STEP_TIMEOUT,
             no_cache: false,
+            disposable_source: false,
         }
     }
 
@@ -145,6 +147,7 @@ impl Step {
             evidence_policy: EvidencePolicy::MaintenanceCommand,
             timeout: DEFAULT_STEP_TIMEOUT,
             no_cache: true,
+            disposable_source: false,
         }
     }
 
@@ -155,6 +158,13 @@ impl Step {
     }
 
     pub(crate) fn no_cache(mut self) -> Self {
+        self.no_cache = true;
+        self
+    }
+
+    pub(crate) fn in_disposable_source(mut self) -> Self {
+        self.disposable_source = true;
+        // Every run must verify the installed cargo-hack pin before manifest edits.
         self.no_cache = true;
         self
     }
@@ -318,6 +328,7 @@ impl Step {
         );
         fields.push(format!("environment={}", self.required_environment()));
         fields.push(format!("no_cache={}", self.no_cache));
+        fields.push(format!("disposable_source={}", self.disposable_source));
         fields.join("\n")
     }
 
@@ -420,6 +431,21 @@ impl Step {
             command.stdout(stdout);
             command.stderr(stderr);
         }
+        // Owned by the verifier, outliving its contained child tree on every exit.
+        let snapshot = if self.disposable_source {
+            crate::cargo_hack::require_version(root)?;
+            let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, |command| {
+                super::process::run_captured_command(
+                    command,
+                    None,
+                    config.timeout.saturating_sub(started.elapsed()),
+                )
+            })?;
+            snapshot.configure_check(&mut command);
+            Some(snapshot)
+        } else {
+            None
+        };
         let execution_deadline = started + config.timeout;
         let mut child = match spawn_isolated_process(&mut command, execution_deadline) {
             Ok(child) => child,
@@ -482,6 +508,9 @@ impl Step {
             }
         };
         let process_failure = (!status.success()).then(|| exit_status_label(status));
+        if let Some(snapshot) = snapshot {
+            snapshot.finish(status.success())?;
+        }
         let (outcome, evidence) = completion::assess(
             self,
             root,

@@ -1,5 +1,15 @@
 use std::{path::Path, process::Command};
 
+#[path = "cargo_hack/matrix.rs"]
+pub(crate) mod matrix;
+
+#[path = "cargo_hack/lockfile.rs"]
+mod lockfile;
+
+#[path = "cargo_hack/snapshot.rs"]
+mod snapshot;
+pub(crate) use snapshot::SourceSnapshot;
+
 pub(crate) const VERSION: &str = "0.6.45";
 const INSTALL_HINT: &str = "cargo install --locked cargo-hack --version =0.6.45";
 
