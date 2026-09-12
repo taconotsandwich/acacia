@@ -18,7 +18,11 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::{
     FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
 };
-use acacia_ui_paint::UiOverlayTargetFeature;
+use acacia_ui_paint::{
+    BatchKind, ClipId, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,
+    UiOverlayTargetFeature, UiRectInstance, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+};
+use acacia_window::WindowId;
 
 /// Stands in for the 3D geometry chain `acacia-material` owns: the single
 /// producer of the `hdr` colour the post chain resolves and the `depth` the UI
@@ -72,6 +76,58 @@ fn baseline_3d_world() -> World {
     acacia_ui_paint::register_authored_feature_constructors(registry);
 
     world
+}
+
+fn seed_ui_draw_lists(world: &mut World) {
+    // UI features emit a pass for each painted canvas. Supply actual batches
+    // so this graph fixture exercises all three UI paths before anti-aliasing.
+    let mut draw_list = UiDrawList::new();
+    let [world_entry, camera_entry, overlay_entry] = std::array::from_fn(|index| {
+        let view_index = u32::try_from(index).expect("three canvas indices fit u32");
+        let entity = world.spawn();
+        draw_list.rect_instances.push(UiRectInstance::solid(
+            [8.0; 2],
+            [16.0; 2],
+            [1.0, 0.5, 0.25, 1.0],
+        ));
+        draw_list.batches.push(UiBatch {
+            kind: BatchKind::Rect,
+            instance_start: view_index,
+            instance_count: 1,
+            clip: ClipId::ROOT,
+            image_source: None,
+            image_sampler: Default::default(),
+            transform: None,
+            view_slot: 0,
+        });
+        UiCanvasDrawEntry {
+            entity,
+            target_window: WindowId::PRIMARY,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: (index == 0).then_some(entity),
+            view_index,
+            view_count: 1,
+            layout_size: [64.0; 2],
+            screen_rect: None,
+            pixels_per_unit: 64.0,
+            world_size: [1.0; 2],
+            depth_test: index < 2,
+            face_camera: false,
+            batch_start: index,
+            batch_count: 1,
+        }
+    });
+    world.insert_resource(draw_list);
+    world.insert_resource(UiWorldSpaceDrawList {
+        entries: vec![world_entry],
+    });
+    world.insert_resource(UiScreenCameraDrawList {
+        entries: vec![camera_entry],
+    });
+    world.insert_resource(UiOverlayDrawList {
+        entries: vec![overlay_entry],
+    });
 }
 
 /// A 3D renderer asset enabling the two camera-bound UI passes and
@@ -132,6 +188,7 @@ fn renderer_3d_chain_merges_anti_aliasing_after_every_ui_pass() {
 #[test]
 fn renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing() {
     let mut world = baseline_3d_world();
+    seed_ui_draw_lists(&mut world);
 
     apply_authored_pipeline(&mut world, &authored_3d_ui_chain())
         .expect("the authored 3D UI chain merges into the plugin-assembled baseline");

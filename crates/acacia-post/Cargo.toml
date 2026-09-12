@@ -40,6 +40,7 @@ acacia-app = { path = "../acacia-app" }
 # that host the other half of it: the 2D renderer and the UI paint features.
 acacia-render2d = { path = "../acacia-render2d" }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
+acacia-window = { path = "../acacia-window" }
 half.workspace = true
 naga = { version = "=29.0.4", features = ["wgsl-in", "spv-in", "spv-out", "msl-out"] }
 

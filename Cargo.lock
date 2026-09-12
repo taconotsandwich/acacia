@@ -1823,6 +1823,7 @@ dependencies = [
  "acacia-shader",
  "acacia-ui-paint",
  "acacia-wgsl-minify",
+ "acacia-window",
  "encase",
  "glam 0.33.5",
  "half",
