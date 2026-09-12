@@ -23,6 +23,7 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
     steps.extend(coreclr_steps());
     steps.extend(dogfood_runtime_steps());
     steps.extend(feature_isolation_steps());
+    steps.extend(macro_diagnostics_steps());
     dedup_steps(steps)
 }
 
