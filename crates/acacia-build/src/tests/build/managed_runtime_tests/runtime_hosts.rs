@@ -126,11 +126,19 @@ fn assert_managed_defines_match_native_runtime_packages(
 
     assert!(managed_defines.contains("ACACIA_ENGINE_PACKAGE_FILTERED"));
     for package in packages.enabled() {
-        let package_features = acacia_engine_packages::runtime_cargo_features_for_package(package);
-        if package_features.len() != 1 {
+        let client_features = acacia_engine_packages::runtime_cargo_features_for_package(package);
+        if client_features.is_empty() {
             continue;
         }
-        let native_enabled = runtime_features.contains(&package_features[0].to_string());
+        let package_features = if headless {
+            acacia_engine_packages::server_runtime_cargo_features_for_package(package)
+        } else {
+            client_features
+        };
+        let native_enabled = !package_features.is_empty()
+            && package_features
+                .iter()
+                .all(|feature| runtime_features.contains(&feature.to_string()));
         let managed_define = acacia_engine_packages::managed_engine_package_define(package);
         assert_eq!(
             managed_defines.contains(managed_define.as_str()),
@@ -145,8 +153,11 @@ fn headless_managed_defines_match_native_runtime_package_filter() {
     let packages = acacia_engine_packages::resolve_engine_packages([
         "acacia-ui",
         "acacia-audio",
+        "acacia-animation2d",
+        "acacia-tilemap",
         "acacia-physics2d",
         "acacia-networking",
+        "acacia-http",
     ])
     .unwrap();
 
@@ -155,6 +166,9 @@ fn headless_managed_defines_match_native_runtime_package_filter() {
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
+    assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D"));
     assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
     assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
     assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));

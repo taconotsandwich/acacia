@@ -238,21 +238,6 @@ pub(super) fn write_runtime_build_receipt(
     Ok(())
 }
 
-const HEADLESS_RUNTIME_FEATURE_EXCLUSIONS: &[&str] = &[
-    "acacia-input",
-    "acacia-window",
-    "acacia-rendering",
-    "acacia-rendering2d",
-    "acacia-rendering3d",
-    "acacia-ui",
-    "acacia-audio",
-    "acacia-video",
-    "acacia-terrain3d",
-    "acacia-cloth",
-    "acacia-particles2d",
-    "acacia-particles3d",
-];
-
 pub(super) fn runtime_uses_host_target(target: TargetPlatform, server: bool) -> bool {
     let platform_matches = if server {
         target.is_native_host()
@@ -318,10 +303,6 @@ pub(super) fn snapshot_host_runtime_artifact(
     Ok(snapshot)
 }
 
-fn runtime_feature_is_enabled_for_build(feature: &str, headless: bool) -> bool {
-    !headless || !HEADLESS_RUNTIME_FEATURE_EXCLUSIONS.contains(&feature)
-}
-
 pub(super) fn runtime_engine_package_ids_for_build(
     packages: &ResolvedEnginePackages,
     headless: bool,
@@ -331,11 +312,9 @@ pub(super) fn runtime_engine_package_ids_for_build(
         .iter()
         .map(String::as_str)
         .filter(|package| {
-            let features = runtime_cargo_features_for_package(package);
-            features.is_empty()
-                || features
-                    .iter()
-                    .any(|feature| runtime_feature_is_enabled_for_build(feature, headless))
+            !headless
+                || runtime_cargo_features_for_package(package).is_empty()
+                || !server_runtime_cargo_features_for_package(package).is_empty()
         })
         .collect()
 }
