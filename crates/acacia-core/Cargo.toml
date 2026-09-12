@@ -25,6 +25,7 @@ sha2.workspace = true
 hashbrown = { workspace = true, features = ["serde"] }
 lock_api = { version = "=0.4.14", default-features = false }
 spin = { version = "=0.9.9", default-features = false, features = ["mutex", "spin_mutex", "rwlock", "once", "lock_api"] }
+portable-atomic = { version = "=1.15.0", default-features = false, features = ["fallback"] }
 parking_lot = { workspace = true, features = ["send_guard"], optional = true }
 
 [dev-dependencies]
