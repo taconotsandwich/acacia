@@ -68,6 +68,7 @@ acacia-storage = { path = "../acacia-storage" }
 # Content-group packing reads the compiled UI documents the import wrote;
 # nothing in a build parses markup, so the compiler stays out of the graph.
 acacia-ui-core = { path = "../acacia-ui-core" }
+camino.workspace = true
 cargo_metadata = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

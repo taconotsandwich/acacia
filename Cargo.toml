@@ -146,6 +146,7 @@ members = [
 rust-version = "1.94.1"
 
 [workspace.dependencies]
+camino = "=1.2.5"
 cargo_metadata = "=0.23.1"
 clap = { version = "=4.6.6", features = ["derive"] }
 compact_str = { version = "=0.10.0", features = ["serde"] }
