@@ -1,0 +1,5 @@
+error: #[data] takes no arguments: a data type declares no access and runs in no stage
+ --> tests/fixtures/scripting/fail/data_arguments.rs:3:8
+  |
+3 | #[data(access(read(Position)))]
+  |        ^^^^^^^^^^^^^^^^^^^^^^

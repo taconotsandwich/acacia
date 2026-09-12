@@ -1,0 +1,5 @@
+error: #[field] takes no arguments
+ --> tests/fixtures/scripting/fail/field_value.rs:6:7
+  |
+6 |     #[field = "speed"]
+  |       ^^^^^^^^^^^^^^^

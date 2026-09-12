@@ -1,0 +1,5 @@
+error: unknown access axis; expected `read`, `write`, `resource_read`, `resource_write` or `event_read`
+ --> tests/fixtures/scripting/fail/script_unknown_axis.rs:3:17
+  |
+3 | #[script(access(event_write(Hit)))]
+  |                 ^^^^^^^^^^^

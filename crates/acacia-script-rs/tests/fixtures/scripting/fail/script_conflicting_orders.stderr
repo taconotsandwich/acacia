@@ -1,0 +1,5 @@
+error: duplicate `execution_order`
+ --> tests/fixtures/scripting/fail/script_conflicting_orders.rs:3:30
+  |
+3 | #[script(execution_order(1), execution_order(-1))]
+  |                              ^^^^^^^^^^^^^^^

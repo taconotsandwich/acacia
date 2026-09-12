@@ -1,0 +1,28 @@
+error[E0277]: the trait bound `WrongType: Resource` is not satisfied
+  --> tests/fixtures/scripting/fail/resource_trait_bound.rs:11:32
+   |
+11 |         let _ = ctx.resource::<WrongType>();
+   |                     --------   ^^^^^^^^^ unsatisfied trait bound
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+help: the trait `Resource` is not implemented for `WrongType`
+  --> tests/fixtures/scripting/fail/resource_trait_bound.rs:3:1
+   |
+ 3 | struct WrongType;
+   | ^^^^^^^^^^^^^^^^
+   = help: the following other types implement trait `Resource`:
+             NativeScriptStates
+             TimeResource
+             acacia_app::app::exit::AppExit
+             acacia_app::app::native_plugins::PluginLibraryNotifier
+             acacia_app::app::signals::ApplicationFocus
+             acacia_app::frame_demand::FrameDemand
+             acacia_app::layer_settings::LayerSettings
+             acacia_app::player_config::PlayerConfig
+           and $N others
+note: required by a bound in `ctx::resources::<impl ScriptCtx<'_>>::resource`
+  --> src/ctx/resources.rs
+   |
+   |     pub fn resource<T: Resource>(&self) -> Option<Borrow<'_, T>> {
+   |                        ^^^^^^^^ required by this bound in `ctx::resources::<impl ScriptCtx<'_>>::resource`

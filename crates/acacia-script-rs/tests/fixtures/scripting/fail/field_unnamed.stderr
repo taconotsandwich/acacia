@@ -1,0 +1,5 @@
+error: #[field] requires a named field: authored values are keyed by field name
+ --> tests/fixtures/scripting/fail/field_unnamed.rs:5:25
+  |
+5 | struct Invalid(#[field] f32);
+  |                         ^^^

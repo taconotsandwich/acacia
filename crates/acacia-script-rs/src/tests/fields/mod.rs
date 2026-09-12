@@ -499,33 +499,3 @@ fn the_thunk_applies_list_fields() {
     assert!(demo.weights.is_empty());
     assert_eq!(demo.names, ["kept"]);
 }
-
-// ---- Unsupported-type compile error (probe) --------------------------------
-//
-// A `#[field]` of an unsupported type must be a *compile* error, not a runtime
-// surprise. There is no `FieldValue` impl for arbitrary types, so the derive's
-// generated `<TheType as FieldValue>::read_authored(..)` fails to resolve. With
-// a hypothetical unsupported type `Widget`, the error reads:
-//
-//     error[E0277]: `Widget` is not a supported `#[field]` type
-//        = help: the trait `FieldValue` is not implemented for `Widget`
-//        = note: supported `#[field]` types are the scalar numbers (i8, i16,
-//                i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the
-//                glam vectors Vec2, Vec3, Vec4 and Quat, and the references
-//                NodeRef and AssetRef<T>
-//        = note: a `Vec<T>` of any one of those is also supported; no other
-//                collection is
-//
-// A collection of something unsupported fails the same way, one trait down:
-// `Vec<T>` is a `FieldValue` only where `T: FieldElement`, and no `Vec<T>` is
-// ever a `FieldElement`, so both `Vec<Widget>` and `Vec<Vec<f32>>` read:
-//
-//     error[E0277]: `Vec<f32>` is not a supported `#[field]` element type
-//        = help: the trait `FieldElement` is not implemented for `Vec<f32>`
-//        = note: a `Vec<T>` `#[field]` element must be one of the supported
-//                scalar or reference `#[field]` types
-//        = note: nested collections (a `Vec` of `Vec`) are not supported
-//
-// The message bodies come from the `#[diagnostic::on_unimplemented]` attributes
-// on `FieldValue` and `FieldElement`. (Asserted here as documentation rather
-// than via `trybuild`, to avoid a heavy compile-fail harness in this crate.)

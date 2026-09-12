@@ -1,0 +1,5 @@
+error: unknown `#[script]` argument; expected `access(..)` or `execution_order(..)`
+ --> tests/fixtures/scripting/fail/script_unknown_argument.rs:3:10
+  |
+3 | #[script(unknown)]
+  |          ^^^^^^^

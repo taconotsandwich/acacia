@@ -1,0 +1,5 @@
+error: #[field] applies to struct members, not to the struct itself
+ --> tests/fixtures/scripting/fail/field_on_struct.rs:6:8
+  |
+6 | struct Invalid {
+  |        ^^^^^^^

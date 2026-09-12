@@ -1,0 +1,5 @@
+error[E0425]: cannot find type `MissingType` in this scope
+ --> tests/fixtures/scripting/fail/unresolved_event_read.rs:3:28
+  |
+3 | #[script(access(event_read(MissingType)))]
+  |                            ^^^^^^^^^^^ not found in this scope

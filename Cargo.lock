@@ -2155,6 +2155,7 @@ dependencies = [
  "rayon",
  "serde_json",
  "toml",
+ "trybuild",
  "uuid",
 ]
 
