@@ -7,6 +7,7 @@ use acacia_project::native_plugins::{
     configure_native_plugin_server_build, resolve_native_plugins_for_target,
 };
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
+use camino::{Utf8Path, Utf8PathBuf};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -180,8 +181,11 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             &target_triple,
             ctx.is_server(),
         )?;
-        let artifact_lock =
-            acquire_native_plugin_build_lock(&target_directory, &target_triple, profile_subdir)?;
+        let artifact_lock = acquire_native_plugin_build_lock(
+            target_directory.as_std_path(),
+            &target_triple,
+            profile_subdir,
+        )?;
         let mut command = std::process::Command::new("cargo");
         command
             .arg("build")
@@ -208,7 +212,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             profile_subdir,
         )?;
         let filename = dylib_filename_for_target(library_name, ctx.target)?;
-        snapshot_native_plugin_artifact(&src, &plugins_out.join(&filename))
+        snapshot_native_plugin_artifact(src.as_std_path(), &plugins_out.join(&filename))
             .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
         outputs.insert(key.clone(), format!("plugins/{filename}"));
         eprintln!("  built native plugin '{key}' -> plugins/{filename}");
@@ -338,12 +342,12 @@ pub(super) fn snapshot_native_plugin_artifact(
 }
 
 pub(super) fn native_plugin_dylib_output_path(
-    target_dir: &Path,
+    target_dir: &Utf8Path,
     crate_name: &str,
     target: TargetPlatform,
     target_triple: &str,
     profile: &str,
-) -> Result<PathBuf, CliError> {
+) -> Result<Utf8PathBuf, CliError> {
     Ok(target_dir
         .join(target_triple)
         .join(profile)

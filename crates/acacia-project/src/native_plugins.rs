@@ -242,7 +242,7 @@ pub fn resolve_native_plugins_for_target(
         let (scripts, workspace_root) =
             cargo_graph::resolve(plugin, target, server, deadline, should_cancel)?;
         plugin.carries_rust_scripts = scripts;
-        plugin.workspace_root = workspace_root;
+        plugin.workspace_root = workspace_root.into_std_path_buf();
     }
     Ok(plugins)
 }

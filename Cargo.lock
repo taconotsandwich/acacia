@@ -1857,6 +1857,7 @@ dependencies = [
  "acacia-paths",
  "acacia-process-supervisor",
  "acacia-script-manifest",
+ "camino",
  "cargo_metadata",
  "serde",
  "serde_json",

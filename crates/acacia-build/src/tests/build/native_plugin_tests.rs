@@ -132,11 +132,11 @@ version = "0.1.0"
 
 #[test]
 fn native_plugin_artifact_paths_include_target_triple() {
-    let target_dir = PathBuf::from("/project/target");
+    let target_dir = camino::Utf8Path::new("/遊戲 project/target");
 
     assert_eq!(
         native_plugin_dylib_output_path(
-            &target_dir,
+            target_dir,
             "my-plugin",
             TargetPlatform::Linux,
             "x86_64-unknown-linux-gnu",
@@ -150,7 +150,7 @@ fn native_plugin_artifact_paths_include_target_triple() {
     );
     assert_eq!(
         native_plugin_dylib_output_path(
-            &target_dir,
+            target_dir,
             "my-plugin",
             TargetPlatform::Windows,
             "x86_64-pc-windows-gnu",
