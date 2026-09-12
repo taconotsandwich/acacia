@@ -1,0 +1,5 @@
+error: #[field] takes no arguments
+ --> tests/fixtures/scripting/fail/field_arguments.rs:6:7
+  |
+6 |     #[field(rename = "speed")]
+  |       ^^^^^^^^^^^^^^^^^^^^^^^

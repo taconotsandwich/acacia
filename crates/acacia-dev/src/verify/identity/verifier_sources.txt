@@ -411,6 +411,7 @@ crates/acacia-dev/src/verify_steps/isolation.rs
 crates/acacia-dev/src/verify_steps/isolation/crate_features.rs
 crates/acacia-dev/src/verify_steps/isolation/nostd_host.rs
 crates/acacia-dev/src/verify_steps/isolation/wasm32.rs
+crates/acacia-dev/src/verify_steps/macro_diagnostics.rs
 crates/acacia-dev/src/verify_steps/managed_tests.rs
 crates/acacia-dev/src/verify_steps/package_tests.rs
 crates/acacia-dev/src/verify_steps/platform.rs

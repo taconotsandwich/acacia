@@ -1,0 +1,5 @@
+error: #[data] does not support generic types: a data type needs one concrete layout and a stable derived name
+ --> tests/fixtures/scripting/fail/data_generics.rs:4:15
+  |
+4 | struct Invalid<T> {
+  |               ^^^

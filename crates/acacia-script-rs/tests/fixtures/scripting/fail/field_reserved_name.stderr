@@ -1,0 +1,5 @@
+error: #[field] cannot use the reserved `__acacia` metadata name
+ --> tests/fixtures/scripting/fail/field_reserved_name.rs:7:5
+  |
+7 |     __acacia: f32,
+  |     ^^^^^^^^

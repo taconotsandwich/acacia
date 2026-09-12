@@ -13,9 +13,9 @@ use super::{
         acceptance_steps, all_steps, coreclr_steps, dogfood_runtime_steps, dogfood_steps,
         editor_steps, fast_steps, feature_isolation_steps, gpu_readback_steps, gpu_runtime_steps,
         gpu_shell_steps, gpu_software_steps, gpu_steps, input_steps, linux_steps, mac_steps,
-        packed_player_steps, physics_steps, project_test_steps, quality_steps, release_steps,
-        replay_steps, tilemap_steps, ui_doc_steps, ui_linux_steps, ui_mac_steps, viewport_steps,
-        windows_steps,
+        macro_diagnostics_steps, packed_player_steps, physics_steps, project_test_steps,
+        quality_steps, release_steps, replay_steps, tilemap_steps, ui_doc_steps, ui_linux_steps,
+        ui_mac_steps, viewport_steps, windows_steps,
     },
 };
 
@@ -43,6 +43,7 @@ pub(crate) enum VerifyTier {
     Dogfood,
     DogfoodRuntime,
     FeatureIsolation,
+    MacroDiagnostics,
     Release,
     Quality,
     Mac,
@@ -75,6 +76,7 @@ impl VerifyTier {
         Self::Dogfood,
         Self::DogfoodRuntime,
         Self::FeatureIsolation,
+        Self::MacroDiagnostics,
         Self::Release,
         Self::Quality,
         Self::Mac,
@@ -107,6 +109,7 @@ impl VerifyTier {
             "dogfood" => Ok(Self::Dogfood),
             "dogfood-runtime" => Ok(Self::DogfoodRuntime),
             "feature-isolation" => Ok(Self::FeatureIsolation),
+            "macro-diagnostics" => Ok(Self::MacroDiagnostics),
             "release" => Ok(Self::Release),
             "quality" => Ok(Self::Quality),
             "mac" => Ok(Self::Mac),
@@ -114,7 +117,7 @@ impl VerifyTier {
             "windows" => Ok(Self::Windows),
             "all" => Ok(Self::AllAvailable),
             other => Err(format!(
-                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, packed-player, test-framework, acceptance, coreclr, gpu, gpu-software, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, quality, mac, linux, windows, or all)"
+                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, packed-player, test-framework, acceptance, coreclr, gpu, gpu-software, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, macro-diagnostics, release, quality, mac, linux, windows, or all)"
             )),
         }
     }
@@ -143,6 +146,7 @@ impl VerifyTier {
             Self::Dogfood => "dogfood",
             Self::DogfoodRuntime => "dogfood-runtime",
             Self::FeatureIsolation => "feature-isolation",
+            Self::MacroDiagnostics => "macro-diagnostics",
             Self::Release => "release",
             Self::Quality => "quality",
             Self::Mac => "mac",
@@ -185,6 +189,7 @@ impl VerifyTier {
             Self::Dogfood => "Backend conformance dogfood checks",
             Self::DogfoodRuntime => "Managed dogfood runtime checks",
             Self::FeatureIsolation => "Single-feature build isolation checks",
+            Self::MacroDiagnostics => "Pinned Rust compiler diagnostics for authored macros",
             Self::Release => "Release build and bundle contract checks",
             Self::Quality => "Dependency-boundary, warnings, and supply-chain gates",
             Self::Mac => "macOS aggregate requiring its native host evidence",
@@ -220,6 +225,7 @@ impl VerifyTier {
             Self::Dogfood => dogfood_steps(),
             Self::DogfoodRuntime => dogfood_runtime_steps(),
             Self::FeatureIsolation => feature_isolation_steps(),
+            Self::MacroDiagnostics => macro_diagnostics_steps(),
             Self::Release => release_steps(),
             Self::Quality => quality_steps(),
             Self::Mac => mac_steps(),

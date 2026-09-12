@@ -1,0 +1,5 @@
+error: access axis must name at least one component, resource or event
+ --> tests/fixtures/scripting/fail/script_empty_access.rs:3:17
+  |
+3 | #[script(access(read()))]
+  |                 ^^^^

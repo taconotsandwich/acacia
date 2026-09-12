@@ -1,0 +1,55 @@
+error[E0277]: `Widget` is not a supported `#[field]` element type
+  --> tests/fixtures/scripting/fail/data_unsupported_element.rs:12:12
+   |
+12 |     value: Vec<Widget>,
+   |            ^^^^^^^^^^^ unsupported `Vec<..>` `#[field]` element
+   |
+help: the trait `FieldElement` is not implemented for `Widget`
+  --> tests/fixtures/scripting/fail/data_unsupported_element.rs:6:1
+   |
+ 6 | struct Widget;
+   | ^^^^^^^^^^^^^
+   = note: a `Vec<T>` `#[field]` element must be one of the supported scalar or reference `#[field]` types
+   = note: nested collections (a `Vec` of `Vec`) are not supported
+   = help: the following other types implement trait `FieldElement`:
+             acacia_core::asset_id::AssetRef<T>
+             acacia_script_rs::NodeRef
+             acacia_scripting_core::glam::Quat
+             acacia_scripting_core::glam::Vec2
+             acacia_scripting_core::glam::Vec3
+             acacia_scripting_core::glam::Vec4
+             bool
+             char
+           and $N others
+   = note: required for `Vec<Widget>` to implement `FieldValue`
+
+error[E0277]: `Widget` is not a supported `#[field]` element type
+  --> tests/fixtures/scripting/fail/data_unsupported_element.rs:12:12
+   |
+12 |     value: Vec<Widget>,
+   |            ^^^^^^^^^^^ unsupported `Vec<..>` `#[field]` element
+   |
+help: the trait `FieldElement` is not implemented for `Widget`
+  --> tests/fixtures/scripting/fail/data_unsupported_element.rs:6:1
+   |
+ 6 | struct Widget;
+   | ^^^^^^^^^^^^^
+   = note: a `Vec<T>` `#[field]` element must be one of the supported scalar or reference `#[field]` types
+   = note: nested collections (a `Vec` of `Vec`) are not supported
+   = help: the following other types implement trait `FieldElement`:
+             acacia_core::asset_id::AssetRef<T>
+             acacia_script_rs::NodeRef
+             acacia_scripting_core::glam::Quat
+             acacia_scripting_core::glam::Vec2
+             acacia_scripting_core::glam::Vec3
+             acacia_scripting_core::glam::Vec4
+             bool
+             char
+           and $N others
+   = note: required for `Vec<Widget>` to implement `FieldValue`
+note: required by a bound in `__assert_field`
+  --> tests/fixtures/scripting/fail/data_unsupported_element.rs:8:1
+   |
+ 8 | #[data]
+   | ^^^^^^^ required by this bound in `__assert_field`
+   = note: this error originates in the attribute macro `data` (in Nightly builds, run with -Z macro-backtrace for more info)
