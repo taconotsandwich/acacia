@@ -5,6 +5,9 @@ pub mod snapshot;
 pub mod state;
 pub mod trace_export;
 
+#[cfg(feature = "profiler-tracy")]
+pub mod tracy;
+
 #[cfg(feature = "tracing-layer")]
 pub mod tracing_layer;
 

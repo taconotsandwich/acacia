@@ -13,6 +13,8 @@ struct SpanEntry {
     name: String,
     start: Instant,
     depth: u32,
+    #[cfg(feature = "profiler-tracy")]
+    tracy: Option<tracy_client::Span>,
 }
 
 fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
@@ -27,7 +29,10 @@ pub fn set_frame_origin(origin: Instant) {
 }
 
 /// Begin a named profiling scope. Returns a depth for validation.
+#[track_caller]
 pub fn begin(name: &str) -> u32 {
+    #[cfg(feature = "profiler-tracy")]
+    let tracy = crate::tracy::begin(name);
     SPAN_STACK.with(|stack| {
         let mut stack = stack.borrow_mut();
         let depth = stack.len() as u32;
@@ -35,6 +40,8 @@ pub fn begin(name: &str) -> u32 {
             name: name.to_string(),
             start: Instant::now(),
             depth,
+            #[cfg(feature = "profiler-tracy")]
+            tracy,
         });
         depth
     })
@@ -50,6 +57,8 @@ pub fn end() {
 
         if let Some(entry) = entry {
             let elapsed = entry.start.elapsed();
+            #[cfg(feature = "profiler-tracy")]
+            drop(entry.tracy);
             let start_us = FRAME_ORIGIN.with(|f| {
                 f.borrow()
                     .map(|origin| entry.start.duration_since(origin).as_secs_f64() * 1_000_000.0)
@@ -82,6 +91,7 @@ pub struct ScopeGuard {
 }
 
 impl ScopeGuard {
+    #[track_caller]
     pub fn new(name: &str) -> Self {
         begin(name);
         Self { _private: () }

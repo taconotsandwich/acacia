@@ -20,6 +20,8 @@ immediate = []
 parallel = ["dep:rayon"]
 profiler = ["dep:acacia-profiler"]
 profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler-gpu"]
+profiler-tracy = ["profiler", "acacia-profiler/profiler-tracy", "acacia-app/profiler-tracy"]
+profiler-tracy-gpu = ["profiler-gpu", "profiler-tracy", "acacia-profiler/profiler-tracy-gpu", "acacia-app/profiler-tracy-gpu"]
 shader-authoring = ["acacia-shader/authoring"]
 # W7: workspace-wide `server` feature gate. acacia-render is normally omitted
 # from headless builds by acacia-build's runtime feature planner. When another

@@ -69,6 +69,8 @@ impl Plugin for ProfilerPlugin {
         }
 
         enable_profiling(enabled);
+        #[cfg(feature = "profiler-tracy")]
+        acacia_profiler::tracy::set_enabled(enabled);
         if !enabled {
             let _ = take_frame_timings();
         }
@@ -83,6 +85,8 @@ fn profiler_sync_scheduler(world: &mut acacia_ecs::World) {
     let state = world.resource_mut::<ProfilerSchedulerState>();
     if state.0 != enabled {
         enable_profiling(enabled);
+        #[cfg(feature = "profiler-tracy")]
+        acacia_profiler::tracy::set_enabled(enabled);
         if !enabled {
             let _ = take_frame_timings();
         }
@@ -95,6 +99,9 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
     if !enabled {
         return;
     }
+
+    #[cfg(feature = "profiler-tracy")]
+    acacia_profiler::tracy::frame_mark();
 
     // Anchor custom-span start times to this frame's collection point so
     // SpanRecord.start_us is frame-relative (used by the Chrome/Perfetto export).
