@@ -145,7 +145,8 @@ pub(super) fn step_merge_package_assets_with_catalog(
         let worlds_dir = dir.join("node_assets");
         let mut all_refs = Vec::new();
         if worlds_dir.exists() {
-            for entry in walk_files(&worlds_dir, WalkOptions::default().unsorted())? {
+            // Keep validation failures in path order across parallel walks.
+            for entry in walk_files(&worlds_dir, WalkOptions::default())? {
                 if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
                     let content = std::fs::read_to_string(&entry)?;
                     let tree_file = acacia_node::parse_node_file(&content).map_err(|e| {
@@ -257,7 +258,8 @@ pub(super) fn step_pack_nodes_with_catalog(
 
     let trees_dir = ctx.asset_dir.join("worlds");
     if trees_dir.exists() {
-        for entry in walk_files(&trees_dir, WalkOptions::default().unsorted())? {
+        // Capabilities retain the first world carrying reference tables.
+        for entry in walk_files(&trees_dir, WalkOptions::default())? {
             if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
                 let out_path = pack_node_file(&inputs, &entry, &mut resolver, &mut capabilities)?;
                 if packed_outputs.insert(out_path) {

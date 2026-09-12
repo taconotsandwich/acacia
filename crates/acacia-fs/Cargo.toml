@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+ignore.workspace = true
 which.workspace = true
 
 [dev-dependencies]

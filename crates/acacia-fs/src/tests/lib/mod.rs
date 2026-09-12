@@ -240,3 +240,4 @@ fn copy_dir_if_exists_is_a_no_op_for_a_missing_source() -> io::Result<()> {
 }
 
 mod executable;
+mod walk_contract;
