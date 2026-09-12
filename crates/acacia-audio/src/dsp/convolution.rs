@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use rustfft::{num_complex::Complex, Fft, FftPlanner};
+use realfft::{num_complex::Complex, ComplexToReal, RealFftPlanner, RealToComplex};
 
 use crate::AudioError;
 
@@ -19,10 +19,11 @@ pub struct ConvolutionReverb {
     channels: usize,
     partition_size: usize,
     fft_size: usize,
-    fft: Arc<dyn Fft<f32>>,
-    ifft: Arc<dyn Fft<f32>>,
+    fft: Arc<dyn RealToComplex<f32>>,
+    ifft: Arc<dyn ComplexToReal<f32>>,
     scratch: Box<[Complex<f32>]>,
-    work: Box<[Complex<f32>]>,
+    spectrum: Box<[Complex<f32>]>,
+    time: Box<[f32]>,
     time_windows: Box<[f32]>,
     ir_channels: usize,
     ir_frames: usize,
@@ -49,12 +50,12 @@ impl ConvolutionReverb {
         } else {
             0
         };
-        let mut planner = FftPlanner::<f32>::new();
+        let mut planner = RealFftPlanner::<f32>::new();
         let fft = planner.plan_fft_forward(fft_size);
         let ifft = planner.plan_fft_inverse(fft_size);
-        let scratch_len = fft
-            .get_inplace_scratch_len()
-            .max(ifft.get_inplace_scratch_len());
+        let scratch_len = fft.get_scratch_len().max(ifft.get_scratch_len());
+        let spectrum = fft.make_output_vec().into_boxed_slice();
+        let time = fft.make_input_vec().into_boxed_slice();
         let mut effect = Self {
             values: defaults(Self::PARAMS),
             gain: 1.0,
@@ -64,7 +65,8 @@ impl ConvolutionReverb {
             fft,
             ifft,
             scratch: vec![Complex::default(); scratch_len].into_boxed_slice(),
-            work: vec![Complex::default(); fft_size].into_boxed_slice(),
+            spectrum,
+            time,
             time_windows: vec![0.0; channels * fft_size].into_boxed_slice(),
             ir_channels: 0,
             ir_frames: 0,
@@ -86,21 +88,23 @@ impl ConvolutionReverb {
         self.validate_impulse_response(impulse_response, channels)?;
         let ir_frames = impulse_response.len() / channels;
         let partition_count = ir_frames.div_ceil(self.partition_size);
+        let bins = self.spectrum.len();
         let mut ir_partitions =
-            vec![Complex::default(); channels * partition_count * self.fft_size].into_boxed_slice();
+            vec![Complex::default(); channels * partition_count * bins].into_boxed_slice();
 
         for ir_channel in 0..channels {
             for partition in 0..partition_count {
-                self.work.fill(Complex::default());
+                self.time.fill(0.0);
                 let first_frame = partition * self.partition_size;
                 let frames = (ir_frames - first_frame).min(self.partition_size);
-                for (frame, bin) in self.work[..frames].iter_mut().enumerate() {
-                    bin.re = impulse_response[(first_frame + frame) * channels + ir_channel];
+                for (frame, sample) in self.time[..frames].iter_mut().enumerate() {
+                    *sample = impulse_response[(first_frame + frame) * channels + ir_channel];
                 }
                 self.fft
-                    .process_with_scratch(&mut self.work, &mut self.scratch);
-                let base = (ir_channel * partition_count + partition) * self.fft_size;
-                ir_partitions[base..base + self.fft_size].copy_from_slice(&self.work);
+                    .process_with_scratch(&mut self.time, &mut self.spectrum, &mut self.scratch)
+                    .expect("convolution forward buffers match the FFT plan");
+                let base = (ir_channel * partition_count + partition) * bins;
+                ir_partitions[base..base + bins].copy_from_slice(&self.spectrum);
             }
         }
 
@@ -108,8 +112,8 @@ impl ConvolutionReverb {
         self.ir_frames = ir_frames;
         self.partition_count = partition_count;
         self.ir_partitions = ir_partitions;
-        self.input_fdl = vec![Complex::default(); self.channels * partition_count * self.fft_size]
-            .into_boxed_slice();
+        self.input_fdl =
+            vec![Complex::default(); self.channels * partition_count * bins].into_boxed_slice();
         self.reset();
         Ok(())
     }
@@ -174,7 +178,8 @@ impl ConvolutionReverb {
             self.transform_current_window(channel);
             self.accumulate_partitions(channel);
             self.ifft
-                .process_with_scratch(&mut self.work, &mut self.scratch);
+                .process_with_scratch(&mut self.spectrum, &mut self.time, &mut self.scratch)
+                .expect("convolution inverse buffers and real endpoints match the FFT plan");
             self.write_segment_output(samples, channels, frame_offset, frames, channel);
         }
     }
@@ -195,32 +200,33 @@ impl ConvolutionReverb {
 
     fn transform_current_window(&mut self, channel: usize) {
         let time_base = channel * self.fft_size;
-        for (bin, sample) in self
-            .work
-            .iter_mut()
-            .zip(&self.time_windows[time_base..time_base + self.fft_size])
-        {
-            *bin = Complex::new(*sample, 0.0);
-        }
+        self.time
+            .copy_from_slice(&self.time_windows[time_base..time_base + self.fft_size]);
         self.fft
-            .process_with_scratch(&mut self.work, &mut self.scratch);
-        let fdl_base = (channel * self.partition_count + self.head) * self.fft_size;
-        self.input_fdl[fdl_base..fdl_base + self.fft_size].copy_from_slice(&self.work);
+            .process_with_scratch(&mut self.time, &mut self.spectrum, &mut self.scratch)
+            .expect("convolution forward buffers match the FFT plan");
+        let bins = self.spectrum.len();
+        let fdl_base = (channel * self.partition_count + self.head) * bins;
+        self.input_fdl[fdl_base..fdl_base + bins].copy_from_slice(&self.spectrum);
     }
 
     fn accumulate_partitions(&mut self, channel: usize) {
-        self.work.fill(Complex::default());
+        self.spectrum.fill(Complex::default());
+        let bins = self.spectrum.len();
         let ir_channel = if self.ir_channels == 1 { 0 } else { channel };
         for partition in 0..self.partition_count {
             let fdl_slot = (self.head + self.partition_count - partition) % self.partition_count;
-            let fdl_base = (channel * self.partition_count + fdl_slot) * self.fft_size;
-            let ir_base = (ir_channel * self.partition_count + partition) * self.fft_size;
-            let input_bins = &self.input_fdl[fdl_base..fdl_base + self.fft_size];
-            let ir_bins = &self.ir_partitions[ir_base..ir_base + self.fft_size];
-            for ((output, input), ir) in self.work.iter_mut().zip(input_bins).zip(ir_bins) {
+            let fdl_base = (channel * self.partition_count + fdl_slot) * bins;
+            let ir_base = (ir_channel * self.partition_count + partition) * bins;
+            let input_bins = &self.input_fdl[fdl_base..fdl_base + bins];
+            let ir_bins = &self.ir_partitions[ir_base..ir_base + bins];
+            for ((output, input), ir) in self.spectrum.iter_mut().zip(input_bins).zip(ir_bins) {
                 *output += *input * *ir;
             }
         }
+        // DC and Nyquist stay real even if a non-finite value times zero yields NaN.
+        self.spectrum[0].im = 0.0;
+        self.spectrum[bins - 1].im = 0.0;
     }
 
     fn write_segment_output(
@@ -237,7 +243,7 @@ impl ConvolutionReverb {
         for frame in 0..frames {
             let sample_index = (frame_offset + frame) * channels + channel;
             let dry = samples[sample_index];
-            let wet = self.work[output_base + frame].re * scale;
+            let wet = self.time[output_base + frame] * scale;
             let output = dry * (1.0 - mix) + wet * mix;
             samples[sample_index] = if output.is_finite() { output } else { 0.0 };
         }
