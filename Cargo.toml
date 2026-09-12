@@ -163,6 +163,7 @@ smallvec = { version = "=1.15.2", features = ["union"] }
 thiserror = "=2.0.20"
 glam = { version = "=0.33.5", features = ["serde"] }
 serde = { version = "=1.0.229", features = ["derive"] }
+serde_with = { version = "=3.23.0", default-features = false, features = ["macros", "alloc"] }
 # `serde` and `std` became optional features in toml 1.x; both were
 # unconditional in 0.8, so enable them here to keep the crate-level
 # `parse`/`display` selections meaning what they used to.

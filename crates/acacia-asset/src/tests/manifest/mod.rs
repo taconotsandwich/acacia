@@ -105,6 +105,36 @@ fn current_schema_round_trips_complete_action_record() {
 }
 
 #[test]
+fn manifest_output_requires_a_nonnull_digest() {
+    let original = output(AssetId::new(), Vec::new());
+    let mut encoded = serde_json::to_value(&original).unwrap();
+    assert_eq!(
+        encoded["object_sha256"],
+        serde_json::json!(original.object_sha256.as_str())
+    );
+    assert_eq!(
+        serde_json::from_value::<ManifestOutput>(encoded.clone()).unwrap(),
+        original
+    );
+
+    encoded["object_sha256"] = serde_json::Value::Null;
+    assert_eq!(
+        serde_json::from_value::<ManifestOutput>(encoded.clone())
+            .unwrap_err()
+            .to_string(),
+        "invalid type: null, expected a string"
+    );
+
+    encoded.as_object_mut().unwrap().remove("object_sha256");
+    assert_eq!(
+        serde_json::from_value::<ManifestOutput>(encoded)
+            .unwrap_err()
+            .to_string(),
+        "missing field `object_sha256`"
+    );
+}
+
+#[test]
 fn exact_action_equality_controls_manifest_reuse() {
     let target = ImportTarget::default();
     let id = AssetId::new();

@@ -66,8 +66,76 @@ fn digest_serde_is_canonical_hex() {
         serde_json::from_str::<Sha256Digest>(&encoded).unwrap(),
         digest
     );
-    assert!(serde_json::from_str::<Sha256Digest>(
-        "\"9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08\""
-    )
-    .is_err());
+    for invalid in [
+        digest.as_str().to_uppercase(),
+        digest.as_str()[..63].to_owned(),
+        format!("{}0", digest.as_str()),
+        format!("{}g", &digest.as_str()[..63]),
+        format!(" {}", digest.as_str()),
+        format!("{}\n", digest.as_str()),
+        "é".repeat(32),
+        String::new(),
+    ] {
+        let error = serde_json::from_value::<Sha256Digest>(serde_json::json!(invalid)).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("SHA-256 digest '{invalid}' is not canonical lowercase hexadecimal")
+        );
+    }
+}
+
+#[test]
+fn digest_serde_rejects_nonstring_json() {
+    for (value, unexpected) in [
+        (serde_json::json!(null), "null"),
+        (serde_json::json!(true), "boolean `true`"),
+        (serde_json::json!(123), "integer `123`"),
+        (serde_json::json!(1.5), "floating point `1.5`"),
+        (serde_json::json!({}), "map"),
+        (serde_json::json!([]), "sequence"),
+        (
+            serde_json::json!(hash_bytes(b"test").as_str().as_bytes()),
+            "sequence",
+        ),
+    ] {
+        let error = serde_json::from_value::<Sha256Digest>(value).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("invalid type: {unexpected}, expected a string")
+        );
+    }
+}
+
+#[test]
+fn digest_serde_preserves_string_byte_validation() {
+    use serde::de::value::{BorrowedBytesDeserializer, BytesDeserializer, Error};
+
+    let digest = hash_bytes(b"test");
+    assert_eq!(
+        Sha256Digest::deserialize(BytesDeserializer::<Error>::new(digest.as_str().as_bytes()))
+            .unwrap(),
+        digest
+    );
+    assert_eq!(
+        Sha256Digest::deserialize(BorrowedBytesDeserializer::<Error>::new(
+            digest.as_str().as_bytes()
+        ))
+        .unwrap(),
+        digest
+    );
+
+    let uppercase = digest.as_str().to_uppercase();
+    let error = Sha256Digest::deserialize(BytesDeserializer::<Error>::new(uppercase.as_bytes()))
+        .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!("SHA-256 digest '{uppercase}' is not canonical lowercase hexadecimal")
+    );
+
+    let error =
+        Sha256Digest::deserialize(BytesDeserializer::<Error>::new(&[0xff; 64])).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "invalid value: byte array, expected a string"
+    );
 }
