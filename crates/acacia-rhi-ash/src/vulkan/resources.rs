@@ -13,23 +13,23 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{
+    allocation::Allocation,
     device::{lock, DeviceOwner, VulkanDevice},
     error::resource_error,
     formats::native_texture_format,
     image, mappings,
-    memory::{select_lazy_memory_type, select_memory_type, select_non_lazy_memory_type},
 };
 
 pub(super) struct NativeBuffer {
     pub value: vk::Buffer,
-    pub memory: vk::DeviceMemory,
+    pub allocation: Option<Allocation>,
     pub descriptor: Arc<BufferDescriptor>,
     owner: Arc<DeviceOwner>,
 }
 
 pub(super) struct NativeTexture {
     pub value: vk::Image,
-    pub memory: vk::DeviceMemory,
+    pub allocation: Option<Allocation>,
     pub format: vk::Format,
     pub descriptor: Arc<TextureDescriptor>,
     pub surface_frame: Mutex<Option<SurfaceFrameHandle>>,
@@ -64,13 +64,10 @@ pub(super) struct NativeSampler {
 
 impl Drop for NativeBuffer {
     fn drop(&mut self) {
-        // SAFETY: this wrapper uniquely owns both handles. Vulkan requires the bound object to be
-        // destroyed before its memory is freed.
+        // SAFETY: this wrapper uniquely owns the buffer. Its allocation field is dropped after
+        // this body, so the buffer is destroyed before its memory is freed.
         unsafe {
             self.owner.raw().destroy_buffer(self.value, None);
-            if self.memory != vk::DeviceMemory::null() {
-                self.owner.free_memory(self.memory);
-            }
         }
     }
 }
@@ -78,13 +75,10 @@ impl Drop for NativeBuffer {
 impl Drop for NativeTexture {
     fn drop(&mut self) {
         // SAFETY: dependent views are removed first by table order or destroy_impl, and this
-        // wrapper uniquely owns the image and its dedicated memory.
+        // wrapper uniquely owns the image; its allocation field is released after this body.
         unsafe {
             if self.destroy_image {
                 self.owner.raw().destroy_image(self.value, None);
-            }
-            if self.memory != vk::DeviceMemory::null() {
-                self.owner.free_memory(self.memory);
             }
         }
     }
@@ -122,25 +116,16 @@ impl VulkanDevice {
             .map_err(|error| resource_error("failed to create a Vulkan buffer", error))?;
         let mut native = NativeBuffer {
             value,
-            memory: vk::DeviceMemory::null(),
+            allocation: None,
             descriptor: Arc::new(descriptor.clone()),
             owner: Arc::clone(&self.owner),
         };
-        // SAFETY: value was created by this logical device and remains alive in native.
-        let requirements = unsafe { self.owner.raw().get_buffer_memory_requirements(value) };
-        let memory = allocate_memory(
+        native.allocation = Some(Allocation::for_buffer(
             &self.owner,
-            requirements,
+            value,
             descriptor.memory,
             descriptor.usage.contains(BufferUsages::MAP_READ),
-            false,
-            DedicatedResource::Buffer(value),
-        )?;
-        native.memory = memory;
-        // SAFETY: the allocation uses a compatible memory type, is large enough for the queried
-        // requirements, and offset zero satisfies every alignment.
-        unsafe { self.owner.raw().bind_buffer_memory(value, memory, 0) }
-            .map_err(|error| resource_error("failed to bind Vulkan buffer memory", error))?;
+        )?);
 
         Ok(lock(&self.buffers).insert(Arc::new(native)))
     }
@@ -197,7 +182,7 @@ impl VulkanDevice {
             .map_err(|error| resource_error("failed to create a Vulkan image", error))?;
         let mut native = NativeTexture {
             value,
-            memory: vk::DeviceMemory::null(),
+            allocation: None,
             format,
             descriptor: Arc::new(descriptor.clone()),
             surface_frame: Mutex::new(None),
@@ -208,18 +193,13 @@ impl VulkanDevice {
         // SAFETY: value was created by this logical device and remains alive in native.
         let requirements = unsafe { self.owner.raw().get_image_memory_requirements(value) };
         image::validate_resource_size(requirements.size, format_properties.max_resource_size)?;
-        let memory = allocate_memory(
+        native.allocation = Some(Allocation::for_image(
             &self.owner,
+            value,
             requirements,
             descriptor.memory,
-            false,
             transient,
-            DedicatedResource::Image(value),
-        )?;
-        native.memory = memory;
-        // SAFETY: the allocation satisfies the queried requirements and is dedicated to value.
-        unsafe { self.owner.raw().bind_image_memory(value, memory, 0) }
-            .map_err(|error| resource_error("failed to bind Vulkan image memory", error))?;
+        )?);
 
         Ok(native)
     }
@@ -411,85 +391,6 @@ impl VulkanDevice {
             ObjectHandle::QuerySet(handle) => drop(lock(&self.query_sets).remove(handle)?),
         }
         Ok(())
-    }
-}
-
-#[derive(Clone, Copy)]
-enum DedicatedResource {
-    Buffer(vk::Buffer),
-    Image(vk::Image),
-}
-
-fn allocate_memory(
-    owner: &DeviceOwner,
-    requirements: vk::MemoryRequirements,
-    intent: MemoryIntent,
-    map_read: bool,
-    require_lazy: bool,
-    resource: DedicatedResource,
-) -> RhiResult<vk::DeviceMemory> {
-    let memory_type_index = if require_lazy {
-        select_lazy_memory_type(
-            requirements.memory_type_bits,
-            requirements.size,
-            owner.memory_properties(),
-            intent,
-            map_read,
-        )
-    } else if intent == MemoryIntent::TransientAttachment {
-        select_non_lazy_memory_type(
-            requirements.memory_type_bits,
-            requirements.size,
-            owner.memory_properties(),
-            intent,
-            map_read,
-        )
-    } else {
-        select_memory_type(
-            requirements.memory_type_bits,
-            requirements.size,
-            owner.memory_properties(),
-            intent,
-            map_read,
-        )
-    }
-    .ok_or_else(|| RhiError::ResourceExhausted {
-        reason: format!(
-            "Vulkan has no compatible memory type for {intent:?} (mask {:#010x})",
-            requirements.memory_type_bits
-        ),
-    })?;
-    allocate_dedicated(owner, requirements.size, memory_type_index, resource)
-}
-
-fn allocate_dedicated(
-    owner: &DeviceOwner,
-    size: vk::DeviceSize,
-    memory_type_index: u32,
-    resource: DedicatedResource,
-) -> RhiResult<vk::DeviceMemory> {
-    owner.reserve_memory_allocation()?;
-    let mut dedicated = match resource {
-        DedicatedResource::Buffer(buffer) => {
-            vk::MemoryDedicatedAllocateInfo::default().buffer(buffer)
-        }
-        DedicatedResource::Image(image) => vk::MemoryDedicatedAllocateInfo::default().image(image),
-    };
-    let allocate_info = vk::MemoryAllocateInfo::default()
-        .allocation_size(size)
-        .memory_type_index(memory_type_index)
-        .push_next(&mut dedicated);
-    // SAFETY: the selected type is compatible with the resource requirements, and the dedicated
-    // resource remains live until the allocation is either bound or cleaned up by its wrapper.
-    match unsafe { owner.raw().allocate_memory(&allocate_info, None) } {
-        Ok(memory) => Ok(memory),
-        Err(error) => {
-            owner.release_memory_allocation();
-            Err(resource_error(
-                "failed to allocate Vulkan resource memory",
-                error,
-            ))
-        }
     }
 }
 

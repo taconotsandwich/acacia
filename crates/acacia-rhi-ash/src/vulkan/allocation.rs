@@ -1,0 +1,192 @@
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use acacia_rhi::{MemoryIntent, RhiError, RhiResult};
+use ash::vk;
+use vk_mem::Alloc;
+
+use super::{
+    device::{lock, DeviceOwner},
+    error::resource_error,
+    memory::{
+        required_memory_properties, select_lazy_memory_type, select_memory_type,
+        select_non_lazy_memory_type,
+    },
+};
+
+pub(super) struct Allocation {
+    value: Mutex<vk_mem::Allocation>,
+    owner: Arc<DeviceOwner>,
+}
+
+impl Allocation {
+    pub fn for_buffer(
+        owner: &Arc<DeviceOwner>,
+        buffer: vk::Buffer,
+        intent: MemoryIntent,
+        host_visible: bool,
+    ) -> RhiResult<Self> {
+        // SAFETY: the caller retains the live, unbound buffer throughout allocation and binding.
+        let requirements = unsafe { owner.raw().get_buffer_memory_requirements(buffer) };
+        let info = allocation_info(owner, requirements, intent, host_visible, false)?;
+        // SAFETY: VMA queries dedicated requirements for this buffer and honors our selected type.
+        let value = unsafe { owner.allocator().allocate_memory_for_buffer(buffer, &info) }
+            .map_err(|error| resource_error("failed to allocate Vulkan buffer memory", error))?;
+        let allocation = Self {
+            value: Mutex::new(value),
+            owner: Arc::clone(owner),
+        };
+        // SAFETY: VMA binds the compatible allocation at its own aligned offset, synchronizing
+        // access to the underlying block against other allocations' map/bind operations.
+        unsafe {
+            owner
+                .allocator()
+                .bind_buffer_memory(&lock(&allocation.value), buffer)
+        }
+        .map_err(|error| resource_error("failed to bind Vulkan buffer memory", error))?;
+        Ok(allocation)
+    }
+
+    pub fn for_image(
+        owner: &Arc<DeviceOwner>,
+        image: vk::Image,
+        requirements: vk::MemoryRequirements,
+        intent: MemoryIntent,
+        require_lazy: bool,
+    ) -> RhiResult<Self> {
+        let info = allocation_info(owner, requirements, intent, false, require_lazy)?;
+        // SAFETY: the caller retains the live, unbound image throughout allocation and binding.
+        // VMA queries dedicated requirements and enforces buffer/image granularity for blocks.
+        let value = unsafe { owner.allocator().allocate_memory_for_image(image, &info) }
+            .map_err(|error| resource_error("failed to allocate Vulkan image memory", error))?;
+        let allocation = Self {
+            value: Mutex::new(value),
+            owner: Arc::clone(owner),
+        };
+        // SAFETY: this allocation satisfies the image requirements; VMA supplies the bind offset.
+        unsafe {
+            owner
+                .allocator()
+                .bind_image_memory(&lock(&allocation.value), image)
+        }
+        .map_err(|error| resource_error("failed to bind Vulkan image memory", error))?;
+        Ok(allocation)
+    }
+
+    /// The caller must synchronize host accesses against pending GPU accesses to this allocation.
+    pub unsafe fn map(&self) -> RhiResult<MappedAllocation<'_>> {
+        let mut allocation = lock(&self.value);
+        // SAFETY: the allocation remains live and exclusively borrowed until the guard unmaps it.
+        // VMA reference-counts maps on shared blocks and returns an allocation-relative pointer.
+        let pointer = unsafe { self.owner.allocator().map_memory(&mut allocation) }
+            .map_err(|error| resource_error("failed to map Vulkan allocation", error))?;
+        Ok(MappedAllocation {
+            allocation,
+            owner: &self.owner,
+            pointer,
+        })
+    }
+
+}
+
+impl Drop for Allocation {
+    fn drop(&mut self) {
+        // SAFETY: resource wrappers destroy their bound objects before dropping this allocation;
+        // their Arc/submission ownership also prevents release while commands still use it.
+        unsafe { self.owner.allocator().free_memory(&mut lock(&self.value)) };
+    }
+}
+
+pub(super) struct MappedAllocation<'a> {
+    allocation: MutexGuard<'a, vk_mem::Allocation>,
+    owner: &'a DeviceOwner,
+    pointer: *mut u8,
+}
+
+impl MappedAllocation<'_> {
+    pub fn write(&mut self, offset: usize, bytes: &[u8]) -> RhiResult<()> {
+        self.validate_range(offset, bytes.len())?;
+        // SAFETY: the validated range lies within this exclusively borrowed allocation, and the
+        // source slice is disjoint from Vulkan-owned memory.
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), self.pointer.add(offset), bytes.len())
+        };
+        self.owner
+            .allocator()
+            .flush_allocation(&self.allocation, offset as u64, bytes.len() as u64)
+            .map_err(|error| resource_error("failed to flush Vulkan allocation", error))
+    }
+
+    pub fn read(&self, offset: usize, length: usize) -> RhiResult<Vec<u8>> {
+        self.validate_range(offset, length)?;
+        self.owner
+            .allocator()
+            .invalidate_allocation(&self.allocation, offset as u64, length as u64)
+            .map_err(|error| resource_error("failed to invalidate Vulkan allocation", error))?;
+        let mut bytes = vec![0; length];
+        // SAFETY: the validated range is in this mapped allocation, and bytes is disjoint storage.
+        unsafe {
+            std::ptr::copy_nonoverlapping(self.pointer.add(offset), bytes.as_mut_ptr(), length)
+        };
+        Ok(bytes)
+    }
+
+    fn validate_range(&self, offset: usize, length: usize) -> RhiResult<()> {
+        let size = self
+            .owner
+            .allocator()
+            .get_allocation_info(&self.allocation)
+            .size;
+        if offset
+            .checked_add(length)
+            .is_none_or(|end| end as u64 > size)
+        {
+            return Err(RhiError::InvalidDescriptor {
+                object: "mapped Vulkan allocation",
+                reason: "range exceeds allocation size".to_string(),
+            });
+        }
+        Ok(())
+    }
+}
+
+impl Drop for MappedAllocation<'_> {
+    fn drop(&mut self) {
+        // SAFETY: this guard balances exactly one successful VMA map, including error/unwind paths.
+        unsafe { self.owner.allocator().unmap_memory(&mut self.allocation) };
+    }
+}
+
+fn allocation_info(
+    owner: &DeviceOwner,
+    requirements: vk::MemoryRequirements,
+    intent: MemoryIntent,
+    host_visible: bool,
+    require_lazy: bool,
+) -> RhiResult<vk_mem::AllocationCreateInfo> {
+    let selector = if require_lazy {
+        select_lazy_memory_type
+    } else if intent == MemoryIntent::TransientAttachment {
+        select_non_lazy_memory_type
+    } else {
+        select_memory_type
+    };
+    let index = selector(
+        requirements.memory_type_bits,
+        requirements.size,
+        owner.memory_properties(),
+        intent,
+        host_visible,
+    )
+    .ok_or_else(|| RhiError::ResourceExhausted {
+        reason: format!(
+            "Vulkan has no compatible memory type for {intent:?} (mask {:#010x})",
+            requirements.memory_type_bits
+        ),
+    })?;
+    Ok(vk_mem::AllocationCreateInfo {
+        usage: vk_mem::MemoryUsage::Unknown,
+        required_flags: required_memory_properties(host_visible),
+        memory_type_bits: 1_u32 << index,
+        ..Default::default()
+    })
+}
