@@ -32,7 +32,10 @@ fn matrix_fixture(
 fn run_check(root: &Path, check: &Check, print_only: bool) -> Output {
     let snapshot = snapshot(root);
     let mut command = Command::new("cargo");
-    command.args(&check.args).env("CARGO_BUILD_JOBS", "2");
+    command
+        .args(&check.args)
+        .arg("--offline")
+        .env("CARGO_BUILD_JOBS", "2");
     if print_only {
         command.arg("--print-command-list");
     }

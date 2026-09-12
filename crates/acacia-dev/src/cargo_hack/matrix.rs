@@ -129,7 +129,6 @@ fn base_args(package: &Package<'_>, target: Target) -> Vec<String> {
     [
         "hack",
         "check",
-        "--offline",
         "--no-dev-deps",
         "-p",
         package.name,

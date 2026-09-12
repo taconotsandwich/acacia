@@ -48,7 +48,7 @@ fn metadata_packages_become_isolated_compile_only_steps_on_each_desktop_target()
         assert!(step.args.contains(&"--each-feature"));
         assert!(step.args.contains(&"--no-dev-deps"));
         assert!(step.args.contains(&"--lib"));
-        assert!(step.args.contains(&"--offline"));
+        assert!(!step.args.contains(&"--offline"));
         assert!(!step.args.contains(&"--all-targets"));
         assert!(matches!(step.evidence_policy, EvidencePolicy::CompileOnly));
         assert_eq!(
