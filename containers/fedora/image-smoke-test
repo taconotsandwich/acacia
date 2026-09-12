@@ -19,6 +19,7 @@ if [[ -f /etc/acacia-image.env ]]; then
 fi
 : "${ACACIA_IMAGE_RUST:=}" "${ACACIA_IMAGE_RUST_TARGETS:=}" "${ACACIA_IMAGE_DOTNET:=}"
 : "${ACACIA_IMAGE_CARGO_DENY:=}" "${ACACIA_IMAGE_CARGO_MACHETE:=}"
+: "${ACACIA_IMAGE_CARGO_HACK:=}"
 
 failures=0
 
@@ -85,6 +86,7 @@ check dotnet "$ACACIA_IMAGE_DOTNET" dotnet --version
 check just "" just --version
 check cargo-deny "$ACACIA_IMAGE_CARGO_DENY" cargo deny --version
 check cargo-machete "$ACACIA_IMAGE_CARGO_MACHETE" cargo machete --version
+check cargo-hack "" bash -c 'test "$(cargo hack --version)" = "cargo-hack $1"' -- "$ACACIA_IMAGE_CARGO_HACK"
 check mold "" ld.mold --version
 check clang "" clang --version
 check cmake "" cmake --version

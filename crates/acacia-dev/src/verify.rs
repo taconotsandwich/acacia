@@ -31,6 +31,7 @@ pub(super) use self::{
         LibtestSuite, LibtestTarget, StepId,
     },
     options::{filter_steps, verify_plan_json, VerifyOptions, VerifyTier},
+    process::{run_captured_command, VERIFIER_HELPER_TIMEOUT},
     report::{StepOutcome, StepReport, VerifySummary},
     runner::{check, plan, tiers},
     step::{HostPlatform, Step, StepKind, StepResource, StepRunConfig, UiPlatform},
@@ -51,7 +52,7 @@ pub(super) use self::{
     inputs::step_pathspecs,
     options::VerifyMode,
     prewarm::{prewarm_commands, PrewarmCommand},
-    process::{run_captured_command, spawn_isolated_process},
+    process::spawn_isolated_process,
     report::{format_step_report, format_summary},
     runner::{
         format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog,

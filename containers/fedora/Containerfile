@@ -89,6 +89,7 @@ RUN set -eu \
 # than the rest of the build).
 ARG CARGO_DENY_VERSION=0.20.2
 ARG CARGO_MACHETE_VERSION=0.9.2
+ARG CARGO_HACK_VERSION=0.6.45
 RUN set -eu \
     && case "$(uname -m)" in \
         x86_64) deny_triple=x86_64-unknown-linux-musl; machete_triple=x86_64-unknown-linux-musl ;; \
@@ -102,6 +103,11 @@ RUN set -eu \
     && curl -fsSL "https://github.com/bnjbvr/cargo-machete/releases/download/v${CARGO_MACHETE_VERSION}/cargo-machete-v${CARGO_MACHETE_VERSION}-${machete_triple}.tar.gz" \
         | tar -xz -C /tmp/acacia/tools \
     && install -m 0755 "$(find /tmp/acacia/tools -type f -name cargo-machete | head -n 1)" /root/.cargo/bin/cargo-machete \
+    && curl -fsSL "https://github.com/taiki-e/cargo-hack/releases/download/v${CARGO_HACK_VERSION}/cargo-hack-${deny_triple}.tar.gz" \
+        | tar -xz -C /tmp/acacia/tools \
+    && install -m 0755 /tmp/acacia/tools/cargo-hack /root/.cargo/bin/cargo-hack \
+    && test "$(cargo hack --version)" = "cargo-hack ${CARGO_HACK_VERSION}" \
+    && printf 'ACACIA_IMAGE_CARGO_HACK=%s\n' "$CARGO_HACK_VERSION" >>/etc/acacia-image.env \
     && printf 'ACACIA_IMAGE_CARGO_DENY=%s\nACACIA_IMAGE_CARGO_MACHETE=%s\n' "$CARGO_DENY_VERSION" "$CARGO_MACHETE_VERSION" >>/etc/acacia-image.env \
     && rm -rf /tmp/acacia
 

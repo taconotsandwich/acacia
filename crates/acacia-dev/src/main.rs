@@ -13,6 +13,7 @@ mod acceptance_artifacts;
 mod acceptance_catalog;
 mod actions;
 mod bench;
+mod cargo_hack;
 mod complexity;
 mod copyleft;
 mod coverage;

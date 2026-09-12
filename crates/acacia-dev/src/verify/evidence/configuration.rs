@@ -29,6 +29,7 @@ pub(super) fn is_compile_only_command(program: &str, args: &[&str]) -> bool {
     match program {
         "cargo" => match cargo_command(args) {
             Some(("build" | "check", _)) => true,
+            Some(("hack", ["check", ..])) => true,
             Some(("test", command_args)) => args_before_harness(command_args).contains(&"--no-run"),
             _ => false,
         },
@@ -41,7 +42,14 @@ pub(crate) fn no_op_mode_error(program: &str, args: &[&str]) -> Option<String> {
     let has_no_op_flag = args.iter().any(|arg| {
         matches!(
             *arg,
-            "-h" | "--help" | "-V" | "--version" | "--list" | "--unit-graph" | "--build-plan"
+            "-h" | "--help"
+                | "-V"
+                | "--version"
+                | "--list"
+                | "--unit-graph"
+                | "--build-plan"
+                | "--print-command-list"
+                | "--remove-dev-deps"
         ) || arg.starts_with("-V")
             || arg.starts_with("--help=")
             || arg.starts_with("--version=")

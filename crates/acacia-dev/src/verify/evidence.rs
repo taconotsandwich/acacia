@@ -446,7 +446,7 @@ impl EvidencePolicy {
         match self {
             Self::MaintenanceCommand => maintenance_command_error(program, args),
             Self::CompileOnly => (!is_compile_only_command(program, args)).then(|| {
-                "compile-only evidence requires cargo build/check or cargo test --no-run"
+                "compile-only evidence requires cargo build/check, cargo hack check, or cargo test --no-run"
                     .to_string()
             }),
             Self::LibtestTarget(target) => libtest_configuration_error(program, args, target),
