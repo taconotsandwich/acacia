@@ -13,5 +13,5 @@ authoring = ["std", "dep:serde", "dep:serde_json"]
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 thiserror = { version = "=2.0.20", default-features = false }
-uuid = { version = "=1.24.0", default-features = false, features = ["v5"] }
+uuid = { version = "=1.26.1", default-features = false, features = ["v5"] }
 xxhash-rust.workspace = true

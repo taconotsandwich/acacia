@@ -26,7 +26,7 @@ objc2-app-kit = { version = "=0.3.2", features = ["NSRunningApplication"] }
 objc2-foundation = { version = "=0.3.2", features = ["NSBundle", "NSError", "NSFileManager", "NSString", "NSURL"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-trash = "=5.2.6"
+trash = "=5.2.8"
 
 [dev-dependencies]
 tempfile = { workspace = true }
