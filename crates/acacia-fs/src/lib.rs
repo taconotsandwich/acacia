@@ -8,6 +8,9 @@ use std::{
 
 use ignore::{DirEntry, WalkBuilder, WalkState};
 
+#[cfg(feature = "watch")]
+pub mod watch;
+
 /// Controls how symbolic links encountered during a directory walk are handled.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SymlinkPolicy {
