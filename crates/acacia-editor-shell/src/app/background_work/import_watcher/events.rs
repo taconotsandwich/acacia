@@ -1,6 +1,5 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::time::{Duration, Instant};
 
 use acacia_core::AssetId;
 use acacia_editor::session::EditorJobId;
@@ -10,7 +9,9 @@ use acacia_import::{
     ProjectImportService,
 };
 
-pub(super) type ImportDependencyIndex = BTreeMap<String, Vec<String>>;
+#[cfg(test)]
+use super::pending::dependency_owners;
+use super::pending::ImportDependencyIndex;
 
 pub(super) fn importable_extensions_if_packages_changed(
     service: &ProjectImportService,
@@ -208,213 +209,6 @@ pub(super) enum EventState {
     Removed,
 }
 
-/// Per-path debounce map. Keys are project-relative paths (`assets/hero.fbx`).
-pub(super) struct ImportDebouncer {
-    window: Duration,
-    pending: HashMap<String, Instant>,
-}
-
-impl ImportDebouncer {
-    pub(super) fn new(window: Duration) -> Self {
-        Self {
-            window,
-            pending: HashMap::new(),
-        }
-    }
-
-    /// Record (or reset) an event for `path` seen at `at`.
-    pub(super) fn note(&mut self, path: String, at: Instant) {
-        self.pending.insert(path, at);
-    }
-
-    pub(super) fn forget(&mut self, path: &str) {
-        self.pending
-            .retain(|queued, _| !import_path_matches(queued, path));
-    }
-
-    pub(super) fn retain(&mut self, mut keep: impl FnMut(&str) -> bool) {
-        self.pending.retain(|path, _| keep(path));
-    }
-
-    /// Remove and return the paths that have been quiescent (no event within the
-    /// window) as of `now`, in deterministic (sorted) order.
-    pub(super) fn take_quiescent(&mut self, now: Instant) -> Vec<String> {
-        let mut ready: Vec<String> = self
-            .pending
-            .iter()
-            .filter(|(_, seen)| now.saturating_duration_since(**seen) >= self.window)
-            .map(|(path, _)| path.clone())
-            .collect();
-        for path in &ready {
-            self.pending.remove(path);
-        }
-        ready.sort();
-        ready
-    }
-
-    /// The next batch to hand a worker: a quiescent batch, but only when no
-    /// worker is already `in_flight`. While one is in flight the quiescent paths
-    /// stay in the map and are returned on a later call — they queue, they do
-    /// not spawn a second worker.
-    pub(super) fn next_batch(&mut self, now: Instant, in_flight: bool) -> Option<Vec<String>> {
-        if in_flight {
-            return None;
-        }
-        let batch = self.take_quiescent(now);
-        (!batch.is_empty()).then_some(batch)
-    }
-
-    pub(super) fn has_pending(&self) -> bool {
-        !self.pending.is_empty()
-    }
-
-    pub(super) fn pending_paths(&self) -> BTreeSet<String> {
-        self.pending.keys().cloned().collect()
-    }
-}
-
-#[derive(Default)]
-pub(super) struct HeldImportRetries {
-    batches: Vec<HeldImportRetry>,
-}
-
-struct HeldImportRetry {
-    paths: BTreeSet<String>,
-    unavailable: BTreeSet<String>,
-}
-
-impl HeldImportRetries {
-    #[cfg(test)]
-    pub(super) fn hold(&mut self, paths: impl IntoIterator<Item = String>) {
-        self.hold_with_unavailable(paths, std::iter::empty());
-    }
-
-    pub(super) fn hold_with_unavailable(
-        &mut self,
-        paths: impl IntoIterator<Item = String>,
-        unavailable: impl IntoIterator<Item = String>,
-    ) {
-        let mut held = HeldImportRetry {
-            paths: paths.into_iter().collect(),
-            unavailable: unavailable.into_iter().collect(),
-        };
-        held.unavailable.retain(|path| held.paths.contains(path));
-        if held.paths.is_empty() {
-            return;
-        }
-        self.batches.retain(|batch| {
-            if batch.paths.is_disjoint(&held.paths) {
-                true
-            } else {
-                held.paths.extend(batch.paths.iter().cloned());
-                held.unavailable.extend(batch.unavailable.iter().cloned());
-                false
-            }
-        });
-        self.batches.push(held);
-    }
-
-    pub(super) fn merge_if_intersects(&mut self, batch: Vec<String>) -> Vec<String> {
-        let mut ready = batch.into_iter().collect::<BTreeSet<_>>();
-        self.batches.retain(|held| {
-            if held.paths.is_disjoint(&ready) {
-                true
-            } else if held.unavailable.is_empty() {
-                ready.extend(held.paths.iter().cloned());
-                false
-            } else {
-                ready.retain(|path| !held.unavailable.contains(path));
-                true
-            }
-        });
-        ready.into_iter().collect()
-    }
-
-    pub(super) fn mark_unavailable(&mut self, path: &str) {
-        for batch in &mut self.batches {
-            batch.unavailable.extend(
-                batch
-                    .paths
-                    .iter()
-                    .filter(|queued| import_path_matches(queued, path))
-                    .cloned(),
-            );
-        }
-    }
-
-    pub(super) fn mark_available(&mut self, path: &str) {
-        for batch in &mut self.batches {
-            batch.unavailable.remove(path);
-        }
-    }
-
-    pub(super) fn retain(&mut self, mut keep: impl FnMut(&str) -> bool) {
-        for batch in &mut self.batches {
-            batch.paths.retain(|path| keep(path));
-            batch.unavailable.retain(|path| batch.paths.contains(path));
-        }
-        self.batches.retain(|batch| !batch.paths.is_empty());
-    }
-}
-
-pub(super) fn import_path_matches(candidate: &str, path: &str) -> bool {
-    candidate == path
-        || candidate
-            .strip_prefix(path)
-            .is_some_and(|suffix| suffix.starts_with('/'))
-}
-
-#[derive(Default)]
-pub(super) struct DeferredDependencyEvents {
-    handled_after_event: BTreeMap<String, BTreeSet<String>>,
-}
-
-impl DeferredDependencyEvents {
-    pub(super) fn defer_paths(
-        &mut self,
-        paths: impl IntoIterator<Item = String>,
-        handled_after_event: &BTreeSet<String>,
-    ) {
-        for path in paths {
-            self.handled_after_event
-                .entry(path)
-                .or_default()
-                .extend(handled_after_event.iter().cloned());
-        }
-    }
-
-    pub(super) fn note_later_targets(&mut self, targets: &BTreeSet<String>) {
-        for handled in self.handled_after_event.values_mut() {
-            handled.extend(targets.iter().cloned());
-        }
-    }
-
-    pub(super) fn resolve_after_refresh(&mut self, index: &ImportDependencyIndex) -> Vec<String> {
-        let mut targets = BTreeSet::new();
-        for (path, handled) in std::mem::take(&mut self.handled_after_event) {
-            if let Some(owners) = index.get(&path) {
-                targets.extend(
-                    owners
-                        .iter()
-                        .filter(|owner| !handled.contains(*owner))
-                        .cloned(),
-                );
-            }
-        }
-        targets.into_iter().collect()
-    }
-}
-
-pub(super) fn apply_dependency_index_refresh(
-    current: &mut ImportDependencyIndex,
-    deferred: &mut DeferredDependencyEvents,
-    refreshed: Result<ImportDependencyIndex, String>,
-) -> Result<Vec<String>, String> {
-    let refreshed = refreshed?;
-    *current = refreshed;
-    Ok(deferred.resolve_after_refresh(current))
-}
-
 /// The lowercased final extension of a path's file name, or `None` for a dotfile
 /// / no-extension name.
 pub(super) fn extension_of(rel_path: &str) -> Option<String> {
@@ -473,9 +267,7 @@ pub(super) fn event_import_targets(
     }
 
     let mut targets = direct_event_targets(rel_path, state, importable_exts);
-    if let Some(owners) = dependency_index.get(rel_path) {
-        targets.extend(owners.iter().cloned());
-    }
+    targets.extend(dependency_owners(dependency_index, rel_path).cloned());
     targets.sort();
     targets.dedup();
     targets

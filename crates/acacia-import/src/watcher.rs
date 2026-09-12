@@ -1,61 +1,63 @@
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 
-use notify::{Event as NotifyEvent, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
-
-#[derive(Debug, Clone)]
-pub enum WatchEvent {
-    Created(PathBuf),
-    Modified(PathBuf),
-    Removed(PathBuf),
-}
+use acacia_fs::watch::EventWatcher;
+pub use acacia_fs::watch::{notify as watch_notify, WatchBatch};
 
 pub struct AssetWatcher {
-    _watcher: RecommendedWatcher,
-    rx: flume::Receiver<WatchEvent>,
+    watcher: Mutex<EventWatcher>,
+    root: PathBuf,
+    rescan_at: Mutex<Option<Instant>>,
 }
 
 impl acacia_ecs::Resource for AssetWatcher {}
 
 impl AssetWatcher {
-    pub fn new(watch_dir: impl Into<PathBuf>) -> Result<Self, notify::Error> {
-        let (tx, rx) = flume::unbounded();
-        let watch_dir = watch_dir.into();
-
-        let mut watcher =
-            notify::recommended_watcher(move |result: Result<NotifyEvent, notify::Error>| {
-                if let Ok(event) = result {
-                    for path in event.paths {
-                        let watch_event = match event.kind {
-                            EventKind::Create(_) => Some(WatchEvent::Created(path)),
-                            EventKind::Modify(_) => Some(WatchEvent::Modified(path)),
-                            EventKind::Remove(_) => Some(WatchEvent::Removed(path)),
-                            _ => None,
-                        };
-                        if let Some(e) = watch_event {
-                            let _ = tx.send(e);
-                        }
-                    }
-                }
-            })?;
-
-        watcher.watch(&watch_dir, RecursiveMode::Recursive)?;
-
+    pub fn new(watch_dir: impl Into<PathBuf>) -> Result<Self, watch_notify::Error> {
+        let mut watcher = EventWatcher::new(Duration::from_millis(400))?;
+        let root = watch_dir.into();
+        watcher.watch(&root, watch_notify::RecursiveMode::Recursive)?;
         Ok(Self {
-            _watcher: watcher,
-            rx,
+            watcher: Mutex::new(watcher),
+            root,
+            rescan_at: Mutex::new(None),
         })
     }
 
-    pub fn try_recv(&self) -> Option<WatchEvent> {
-        self.rx.try_recv().ok()
+    pub fn drain(&self) -> Vec<WatchBatch> {
+        self.watcher.lock().expect("asset watcher poisoned").drain()
     }
 
-    pub fn drain(&self) -> Vec<WatchEvent> {
-        let mut events = Vec::new();
-        while let Ok(event) = self.rx.try_recv() {
-            events.push(event);
+    pub fn request_rescan(&self) {
+        self.rescan_at
+            .lock()
+            .expect("rescan state poisoned")
+            .get_or_insert_with(Instant::now);
+    }
+
+    pub(crate) fn take_due_rescan(&self) -> bool {
+        let mut pending = self.rescan_at.lock().expect("rescan state poisoned");
+        if pending.is_some_and(|at| at <= Instant::now()) {
+            *pending = None;
+            true
+        } else {
+            false
         }
-        events
+    }
+
+    pub(crate) fn retry_rescan(&self) {
+        *self.rescan_at.lock().expect("rescan state poisoned") =
+            Some(Instant::now() + Duration::from_millis(400));
+    }
+
+    pub(crate) fn rearm(&self) -> Result<(), watch_notify::Error> {
+        self.watcher
+            .lock()
+            .expect("asset watcher poisoned")
+            .watch(&self.root, watch_notify::RecursiveMode::Recursive)
     }
 }
 

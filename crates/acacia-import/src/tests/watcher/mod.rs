@@ -23,20 +23,13 @@ fn watcher_detects_file_create() {
     let new_file = watch_dir.join("created.txt");
     fs::write(&new_file, b"new file content").expect("write file");
 
-    std::thread::sleep(Duration::from_millis(500));
-
     let expected = canon(&new_file);
-    let events = watcher.drain();
-    let has_create = events.iter().any(|e| match e {
-        WatchEvent::Created(p) => canon(p) == expected,
-        _ => false,
-    });
-    assert!(
-        has_create,
-        "expected a Created event for {:?}, got: {:?}",
-        expected, events
+    wait_for_change(&watcher, &expected);
+    assert_eq!(
+        fs::read(&new_file).expect("read created file"),
+        b"new file content"
     );
-
+    drop(watcher);
     fs::remove_dir_all(&watch_dir).ok();
 }
 
@@ -44,29 +37,48 @@ fn watcher_detects_file_create() {
 fn watcher_detects_file_modify() {
     let watch_dir = make_temp_dir();
 
-    let file = watch_dir.join("existing.txt");
-    fs::write(&file, b"initial content").expect("write initial");
-
     let watcher = AssetWatcher::new(&watch_dir).expect("create watcher");
 
-    std::thread::sleep(Duration::from_millis(100));
-    watcher.drain();
+    let file = watch_dir.join("existing.txt");
+    fs::write(&file, b"initial content").expect("write initial");
+    let expected = canon(&file);
+    wait_for_change(&watcher, &expected);
+    assert_eq!(
+        fs::read(&file).expect("read initial file"),
+        b"initial content"
+    );
 
     fs::write(&file, b"modified content").expect("modify file");
 
-    std::thread::sleep(Duration::from_millis(500));
-
-    let expected = canon(&file);
-    let events = watcher.drain();
-    let has_modify = events.iter().any(|e| match e {
-        WatchEvent::Modified(p) => canon(p) == expected,
-        _ => false,
-    });
-    assert!(
-        has_modify,
-        "expected a Modified event for {:?}, got: {:?}",
-        expected, events
+    wait_for_change(&watcher, &expected);
+    assert_eq!(
+        fs::read(&file).expect("read modified file"),
+        b"modified content"
     );
-
+    drop(watcher);
     fs::remove_dir_all(&watch_dir).ok();
+}
+
+fn wait_for_change(watcher: &AssetWatcher, expected: &PathBuf) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        for event in watcher
+            .drain()
+            .into_iter()
+            .flat_map(|batch| batch.expect("watcher error"))
+        {
+            let matches_kind = matches!(
+                event.kind,
+                watch_notify::EventKind::Create(_) | watch_notify::EventKind::Modify(_)
+            );
+            if matches_kind && event.paths.iter().any(|path| canon(path) == *expected) {
+                return;
+            }
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "event missing for {expected:?}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }

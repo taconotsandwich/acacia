@@ -1,7 +1,7 @@
-use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::collections::{BTreeSet, HashSet};
+use std::path::{Path, PathBuf};
 
-use acacia_asset::AssetKey;
+use acacia_core::AssetId;
 use acacia_ecs::Res;
 use acacia_loader::AssetServer;
 
@@ -9,8 +9,12 @@ use crate::pipeline::{
     ArtifactChangeKind, ImportBatchCancellation, ImportBatchCompletion, ImportOptions,
     ImportOutcome,
 };
-use crate::watcher::{AssetWatcher, WatchEvent};
+use crate::watcher::{watch_notify, AssetWatcher};
 use crate::{ImportFailure, ProjectImportService};
+use watch_notify::{
+    event::{ModifyKind, RenameMode},
+    EventKind,
+};
 
 /// System that polls the `AssetWatcher` for filesystem events and triggers
 /// reloads for any modified or created assets tracked by the `ProjectImportService`.
@@ -22,68 +26,162 @@ pub fn poll_watcher_system(
     service: Res<ProjectImportService>,
     server: Res<AssetServer>,
 ) {
-    let events = watcher.drain();
-    if events.is_empty() {
-        return;
-    }
     let mut changed = BTreeSet::new();
     let mut removed = Vec::new();
-    for event in events {
-        match event {
-            WatchEvent::Modified(path) | WatchEvent::Created(path) => {
-                changed.insert(path);
+    for batch in watcher.drain() {
+        match batch {
+            Ok(events) => {
+                for event in events {
+                    if event.need_rescan() {
+                        watcher.request_rescan();
+                    }
+                    match event.kind {
+                        EventKind::Modify(ModifyKind::Name(RenameMode::Both)) => {
+                            if let [before, after] = event.paths.as_slice() {
+                                removed.push(before.clone());
+                                changed.remove(before);
+                                if after.is_dir() {
+                                    watcher.request_rescan();
+                                } else {
+                                    changed.insert(after.clone());
+                                }
+                            } else {
+                                watcher.request_rescan();
+                            }
+                        }
+                        EventKind::Remove(_)
+                        | EventKind::Modify(ModifyKind::Name(RenameMode::From)) => {
+                            for path in &event.paths {
+                                changed.remove(path);
+                                removed.push(path.clone());
+                            }
+                        }
+                        EventKind::Create(_) | EventKind::Modify(_) => {
+                            for path in &event.paths {
+                                if path.is_dir() {
+                                    watcher.request_rescan();
+                                } else {
+                                    changed.insert(path.clone());
+                                }
+                            }
+                        }
+                        EventKind::Any => watcher.request_rescan(),
+                        _ => {}
+                    }
+                }
             }
-            WatchEvent::Removed(path) => removed.push(path),
+            Err(errors) => {
+                for error in errors {
+                    tracing::error!(%error, "asset watcher lost filesystem changes; rescan scheduled");
+                }
+                watcher.request_rescan();
+            }
         }
     }
-
-    let outcomes = if changed.is_empty() {
-        Vec::new()
-    } else {
-        match import_changed_paths(&service, changed.into_iter().collect()) {
-            Ok(outcomes) => outcomes,
+    let rescan = watcher.take_due_rescan();
+    if !removed.is_empty() || rescan {
+        match missing_outputs(&service, &removed, rescan) {
+            Ok(ids) => {
+                for id in ids {
+                    server.mark_missing(id);
+                }
+            }
             Err(error) => {
-                tracing::error!(%error, "asset watcher import batch failed");
+                tracing::error!(%error, "asset watcher reconciliation failed");
+                watcher.retry_rescan();
                 return;
             }
+        }
+    }
+    let result = if rescan {
+        if let Err(error) = watcher.rearm() {
+            tracing::error!(%error, "asset watcher could not restore its watch; rescan retained");
+            watcher.retry_rescan();
+            return;
+        }
+        service.import_all()
+    } else if changed.is_empty() {
+        return;
+    } else {
+        import_changed_paths(&service, changed.into_iter().collect())
+    };
+    let outcomes = match result {
+        Ok(outcomes) => outcomes,
+        Err(error) => {
+            tracing::error!(%error, "asset watcher import batch failed; rescan retained");
+            watcher.retry_rescan();
+            return;
         }
     };
-    if !removed.is_empty() {
-        let transaction = match service.begin() {
-            Ok(transaction) => transaction,
-            Err(error) => {
-                tracing::error!(%error, "asset watcher could not inspect removed assets");
-                return;
-            }
-        };
-        for path in removed {
-            let registry_path = match transaction.registry_asset_path(&path) {
-                Ok(path) => path,
-                Err(error) => {
-                    tracing::error!(
-                        source_path = %path.display(),
-                        %error,
-                        "asset watcher removal path is invalid"
-                    );
-                    continue;
-                }
-            };
-            let source_key = AssetKey::project(&registry_path).ok();
-            if let Some(record) = source_key
-                .as_ref()
-                .and_then(|source_key| transaction.manifest().get(source_key))
-            {
-                for output in &record.outputs {
-                    server.mark_missing(output.asset_id);
-                }
-            } else if let Some(entry) = transaction.registry().lookup_by_path(&registry_path) {
-                server.mark_missing(entry.id());
-            }
-        }
-    }
     for outcome in outcomes {
         apply_import_outcome(&server, outcome);
     }
+}
+
+fn missing_outputs(
+    service: &ProjectImportService,
+    removed: &[PathBuf],
+    rescan: bool,
+) -> Result<HashSet<AssetId>, String> {
+    let transaction = service.begin().map_err(|error| error.to_string())?;
+    let removed = removed
+        .iter()
+        .map(|path| {
+            if path == service.asset_dir() {
+                Ok("assets".to_string())
+            } else {
+                transaction
+                    .registry_asset_path(path)
+                    .map_err(|error| error.to_string())
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    collect_missing_outputs(
+        service.project_root(),
+        transaction.registry(),
+        transaction.manifest(),
+        &removed,
+        rescan,
+    )
+}
+
+fn collect_missing_outputs(
+    project_root: &Path,
+    registry: &acacia_asset::AssetRegistry,
+    manifest: &acacia_asset::ImportManifest,
+    removed: &[String],
+    rescan: bool,
+) -> Result<HashSet<AssetId>, String> {
+    let mut ids = HashSet::new();
+    for entry in registry.all_entries() {
+        if entry.key().scheme() != "project" {
+            continue;
+        }
+        let path = entry.key().path_without_scheme();
+        let deleted = removed.iter().any(|parent| {
+            path == parent
+                || path
+                    .strip_prefix(parent)
+                    .is_some_and(|suffix| suffix.starts_with('/'))
+        });
+        if !rescan && !deleted {
+            continue;
+        }
+        // A remove followed by replacement may already have settled into an
+        // existing file. Do not mark its unchanged imported output missing.
+        let missing = match std::fs::metadata(project_root.join(path)) {
+            Ok(metadata) => !metadata.is_file(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => true,
+            Err(error) => return Err(format!("{path}: {error}")),
+        };
+        if missing {
+            ids.insert(entry.id());
+            if let Some(record) = manifest.get(entry.key()) {
+                ids.extend(record.outputs.iter().map(|output| output.asset_id));
+            }
+        }
+    }
+    Ok(ids)
 }
 
 fn import_changed_paths(
