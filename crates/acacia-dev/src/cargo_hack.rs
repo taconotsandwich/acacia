@@ -6,6 +6,9 @@ pub(crate) mod matrix;
 #[path = "cargo_hack/lockfile.rs"]
 mod lockfile;
 
+#[path = "cargo_hack/selections.rs"]
+mod selections;
+
 #[path = "cargo_hack/snapshot.rs"]
 mod snapshot;
 pub(crate) use snapshot::SourceSnapshot;

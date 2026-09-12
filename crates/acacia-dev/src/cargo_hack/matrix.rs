@@ -5,6 +5,7 @@ pub(crate) enum Target {
     Linux,
     Macos,
     Windows,
+    Bare,
 }
 
 impl Target {
@@ -13,6 +14,7 @@ impl Target {
             Self::Linux => "x86_64-unknown-linux-gnu",
             Self::Macos => "aarch64-apple-darwin",
             Self::Windows => "x86_64-pc-windows-gnu",
+            Self::Bare => "aarch64-unknown-none",
         }
     }
 }
@@ -31,11 +33,62 @@ pub(crate) struct Check {
 }
 
 pub(crate) fn package_checks(package: &Package<'_>) -> Vec<Check> {
-    [Target::Linux, Target::Macos, Target::Windows]
+    let mut checks = Vec::new();
+    for target in [Target::Linux, Target::Macos, Target::Windows]
         .into_iter()
         .filter(|target| !package.editor || *target != Target::Windows)
-        .map(|target| each_feature(package, target))
-        .collect()
+    {
+        checks.push(each_feature(package, target));
+        let selected = super::selections::desktop(package.name, target);
+        if selected.len() >= 2 {
+            checks.push(selected_check(package, target, &selected, true));
+        }
+    }
+    if let Some(selected) = super::selections::bare(package.name) {
+        checks.push(selected_check(package, Target::Bare, selected, false));
+        if selected.len() >= 2 {
+            checks.push(selected_check(package, Target::Bare, selected, true));
+        }
+    }
+    checks
+}
+
+fn selected_check(
+    package: &Package<'_>,
+    target: Target,
+    selected: &[&str],
+    powerset: bool,
+) -> Check {
+    // Unknown selections are deliberately passed through: cargo-hack reports a
+    // stale declaration instead of quietly shrinking the supported matrix.
+    let mut args = base_args(package, target);
+    args.push(
+        if powerset {
+            "--feature-powerset"
+        } else {
+            "--each-feature"
+        }
+        .to_owned(),
+    );
+    args.extend(["--include-features".to_owned(), selected.join(",")]);
+    args.push("--exclude-all-features".to_owned());
+    if package.features.contains_key("default") {
+        args.extend(["--exclude-features".to_owned(), "default".to_owned()]);
+    }
+    if powerset {
+        args.extend(["--depth".to_owned(), "2".to_owned()]);
+        if package.name == "acacia-runtime" {
+            args.extend([
+                "--mutually-exclusive-features".to_owned(),
+                "native-plugin-dylib,native-plugin-embedded".to_owned(),
+            ]);
+        }
+    }
+    Check {
+        target,
+        args,
+        mode: if powerset { "pairs" } else { "each" },
+    }
 }
 
 fn each_feature(package: &Package<'_>, target: Target) -> Check {

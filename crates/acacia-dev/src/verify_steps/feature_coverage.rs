@@ -65,7 +65,7 @@ fn feature_step(package: &str, check: Check) -> Step {
     match check.target {
         Target::Linux => step.requiring_host(HostPlatform::LinuxX86_64),
         Target::Macos => step.requiring_host(HostPlatform::MacOsAarch64),
-        Target::Windows => step,
+        Target::Windows | Target::Bare => step,
     }
 }
 

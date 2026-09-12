@@ -23,6 +23,14 @@ impl SourceSnapshot {
             .prefix("acacia-feature-coverage-")
             .tempdir()
             .map_err(|error| format!("create disposable feature workspace: {error}"))?;
+        let caller = root.canonicalize().map_err(|error| error.to_string())?;
+        let temporary = directory
+            .path()
+            .canonicalize()
+            .map_err(|error| error.to_string())?;
+        if temporary.starts_with(&caller) {
+            return Err("disposable feature workspace must be outside caller sources; choose an external TMPDIR".to_owned());
+        }
         let source = directory.path().join("source");
         fs::create_dir(&source).map_err(|error| error.to_string())?;
         let snapshot = Self {

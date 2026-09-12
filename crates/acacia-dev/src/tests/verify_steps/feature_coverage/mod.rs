@@ -80,6 +80,7 @@ fn editor_packages_have_only_the_two_supported_native_host_checks() {
     };
     let steps = matrix::package_checks(&package)
         .into_iter()
+        .filter(|check| check.mode == "each")
         .map(|check| feature_step(package.name, check))
         .collect::<Vec<_>>();
     assert_eq!(steps.len(), 2);
@@ -105,4 +106,14 @@ fn raw_cargo_hack_cannot_run_against_the_callers_manifests() {
         .configuration_error()
         .unwrap()
         .contains("disposable source"));
+}
+
+#[test]
+fn command_listing_cannot_qualify_as_a_compile() {
+    let mut step = generate_steps(&inventory()).remove(0);
+    step.args.push("--print-command-list");
+    assert!(step
+        .configuration_error()
+        .unwrap()
+        .contains("cannot qualify"));
 }
