@@ -86,7 +86,7 @@ fn compact_tier_catalog_lists_metadata_without_expanding_steps() {
     let expected = "fast editor replay ui-doc input viewport tilemap physics \
         packed-player test-framework acceptance coreclr gpu gpu-software gpu-runtime \
         gpu-readback gpu-shell ui-linux ui-mac dogfood dogfood-runtime feature-isolation \
-        release quality mac linux windows all";
+        macro-diagnostics release quality mac linux windows all";
     assert_eq!(
         lines
             .map(|line| line.split_whitespace().next().unwrap())
@@ -100,6 +100,7 @@ fn compact_tier_catalog_lists_metadata_without_expanding_steps() {
     assert!(catalog
         .contains("Windows platform aggregate driven through a configured target-device runner"));
     assert!(catalog.contains("Baseline formatting, lint, unit, and binding checks"));
+    assert!(catalog.contains("Pinned Rust compiler diagnostics for authored macros"));
     assert!(!catalog.contains("all-strict"));
     assert!(!catalog.contains("android"));
     assert!(!catalog.contains("build-matrix"));
