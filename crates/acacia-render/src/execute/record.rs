@@ -6,7 +6,6 @@ use acacia_gpu::{
         TextureView, TextureViewDescriptor, TextureViewDimension,
     },
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureStore,
-    TimestampQueryPool,
 };
 use smallvec::SmallVec;
 
@@ -31,17 +30,11 @@ pub(super) enum PassCallbacks {
 
 pub(crate) struct PassJob {
     pass_id: PassId,
-    timestamp_slot: Option<u32>,
     callbacks: PassCallbacks,
 }
 
 impl PassJob {
-    pub(super) fn take(
-        graph: &mut RenderGraph,
-        pass_id: PassId,
-        pass_index: usize,
-        timed_pass_count: u32,
-    ) -> Self {
+    pub(super) fn take(graph: &mut RenderGraph, pass_id: PassId) -> Self {
         let callbacks = match graph.passes[pass_id.0 as usize].kind {
             PassKind::Render => PassCallbacks::Render {
                 plain: graph.render_callbacks.remove(&pass_id),
@@ -52,11 +45,7 @@ impl PassJob {
                 world: graph.compute_world_callbacks.remove(&pass_id),
             },
         };
-        Self {
-            pass_id,
-            timestamp_slot: (pass_index < timed_pass_count as usize).then_some(pass_index as u32),
-            callbacks,
-        }
+        Self { pass_id, callbacks }
     }
 }
 
@@ -84,15 +73,13 @@ pub(super) fn record_pass(
     samplers: &SamplerCache,
     allocations: &ResourceAllocations,
     world: &World,
-    timestamp_pool: Option<&TimestampQueryPool>,
 ) -> CommandBuffer {
     let pass_desc = &graph.passes[job.pass_id.0 as usize];
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some(&pass_desc.name),
     });
-    if let (Some(pool), Some(slot)) = (timestamp_pool, job.timestamp_slot) {
-        pool.write_timestamp(&mut encoder, slot * 2);
-    }
+    #[cfg(feature = "profiler-tracy")]
+    let _cpu_span = acacia_profiler::tracy::scope(&pass_desc.name);
 
     let resources = RenderResources {
         gpu,
@@ -135,9 +122,6 @@ pub(super) fn record_pass(
         }
     }
 
-    if let (Some(pool), Some(slot)) = (timestamp_pool, job.timestamp_slot) {
-        pool.write_timestamp(&mut encoder, slot * 2 + 1);
-    }
     encoder.finish()
 }
 

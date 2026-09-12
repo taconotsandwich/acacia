@@ -81,6 +81,20 @@ impl ProfilerState {
         self.frames.iter().find(|f| f.frame_number == frame_number)
     }
 
+    /// Attach delayed GPU data only to the frame that recorded it. Returns
+    /// false if that frame has not been collected or has already been evicted.
+    pub fn append_gpu_passes(&mut self, frame_number: u64, passes: Vec<GpuPassTiming>) -> bool {
+        let Some(frame) = self
+            .frames
+            .iter_mut()
+            .find(|f| f.frame_number == frame_number)
+        else {
+            return false;
+        };
+        frame.gpu_passes.extend(passes);
+        true
+    }
+
     /// Get the most recent frame.
     pub fn latest(&self) -> Option<&FrameRecord> {
         self.frames.back()

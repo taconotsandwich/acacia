@@ -44,6 +44,33 @@ fn latest_returns_most_recent() {
 }
 
 #[test]
+fn delayed_gpu_timings_attach_to_original_frame_and_accumulate_views() {
+    let mut state = ProfilerState::new(2);
+    state.push(make_frame(41, 100.0));
+    state.push(make_frame(42, 200.0));
+    for name in ["main camera", "reflection"] {
+        assert!(state.append_gpu_passes(
+            41,
+            vec![GpuPassTiming {
+                name: name.into(),
+                duration_us: 3.0
+            }]
+        ));
+    }
+    assert_eq!(state.get(41).unwrap().gpu_passes.len(), 2);
+    assert!(state.get(42).unwrap().gpu_passes.is_empty());
+    state.push(make_frame(43, 300.0));
+    assert!(!state.append_gpu_passes(
+        41,
+        vec![GpuPassTiming {
+            name: "late".into(),
+            duration_us: 1.0
+        }]
+    ));
+    assert!(state.get(43).unwrap().gpu_passes.is_empty());
+}
+
+#[test]
 fn range_returns_subset() {
     let mut state = ProfilerState::new(100);
     for i in 0..10 {

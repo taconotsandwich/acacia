@@ -5,6 +5,8 @@ edition = "2021"
 publish = false
 
 [features]
+profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
+profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 default = [
     "editor-package-acacia-editor",
     "editor-package-acacia-input",

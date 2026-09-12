@@ -135,6 +135,17 @@ pub trait RhiDevice: Send + Sync {
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress>;
     fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>>;
 
+    /// Polls timestamp results without waiting for the GPU. `None` means not ready.
+    /// Retain the query set and do not reuse its slots until the result is consumed.
+    fn read_timestamps(
+        &self,
+        _request: &crate::TimestampReadback,
+    ) -> RhiResult<Option<crate::TimestampResults>> {
+        Err(crate::RhiError::Unsupported {
+            operation: "timestamp readback",
+        })
+    }
+
     fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle>;
     fn surface_capabilities(&self, surface: SurfaceHandle) -> RhiResult<SurfaceCapabilities>;
     fn configure_surface(

@@ -24,6 +24,8 @@ hot-reload = ["native-plugin-dylib", "acacia-dylib/hot-reload"]
 profiler = ["std", "dep:acacia-profiler", "acacia-ecs/profiler"]
 profiler-gpu = ["profiler", "acacia-profiler?/profiler-gpu"]
 profiler-detailed = ["profiler", "acacia-profiler?/profiler-detailed"]
+profiler-tracy = ["profiler", "acacia-profiler?/profiler-tracy"]
+profiler-tracy-gpu = ["profiler-gpu", "profiler-tracy", "acacia-profiler?/profiler-tracy-gpu"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", default-features = false }

@@ -19,6 +19,7 @@ pub mod shader;
 pub mod surface;
 #[doc(hidden)]
 pub mod table;
+pub mod timestamps;
 #[doc(hidden)]
 pub mod validation;
 
@@ -80,3 +81,4 @@ pub use surface::{
     CompositeAlphaMode, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,
     SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, WindowSurfaceTarget,
 };
+pub use timestamps::{TimestampReadback, TimestampResults};

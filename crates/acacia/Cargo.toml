@@ -67,6 +67,8 @@ acacia-window = { path = "../acacia-window", optional = true }
 acacia-winit = { path = "../acacia-winit", optional = true }
 
 [features]
+profiler-tracy = ["std", "acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
+profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 # `default` and `std` are hand-managed (like acacia-runtime's): `default` is the
 # windowed-3D game skeleton, and `std` restores the core tier's standard-library
 # features. Everything below is generated from the catalog.

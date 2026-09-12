@@ -261,15 +261,30 @@ fn execute_graph(graph: &mut RenderGraph, world: &mut World) {
 
     #[cfg(feature = "profiler-gpu")]
     let result = {
+        let frame_number = acacia_app::profiler_frame_number(world);
+        let config = world.get_resource::<acacia_app::ProfilerConfigRes>();
+        let configured = config.as_ref().is_some_and(|config| {
+            config.0.enabled && config.0.gpu_profiling && frame_number.is_some()
+        });
+        let enabled = config.is_none() || configured;
+        drop(config);
+        crate::gpu_profiler::prepare_gpu_profiler(world, &gpu, configured);
         if let Some(mut profiler) = world.remove_resource::<crate::GpuProfiler>() {
-            let previous = profiler.resolve(&gpu);
-            if !previous.is_empty() {
-                if let Some(pending) = world.get_resource_mut::<acacia_app::PendingGpuPassTimings>()
-                {
-                    pending.0 = previous;
+            match profiler.resolve(&gpu) {
+                Ok(completed) => {
+                    if let Some(pending) =
+                        world.get_resource_mut::<acacia_app::PendingGpuPassTimings>()
+                    {
+                        pending.0.extend(completed);
+                    }
                 }
+                Err(error) => tracing::warn!("GPU profiling disabled: {error}"),
             }
-            profiler.begin_frame(0);
+            let timestamp_frame = if enabled {
+                profiler.begin_frame(frame_number)
+            } else {
+                None
+            };
             let mut pass_names = Vec::new();
             let result = graph.execute_with_world_profiled(
                 &gpu,
@@ -281,10 +296,14 @@ fn execute_graph(graph: &mut RenderGraph, world: &mut World) {
                 &bind_groups,
                 &samplers,
                 world,
-                Some(profiler.pool()),
+                timestamp_frame,
                 Some(&mut pass_names),
             );
-            profiler.record_passes(pass_names);
+            match &result {
+                Ok(submission) => profiler.submitted(*submission, pass_names),
+                Err(_) => profiler.cancel_frame(),
+            }
+            let result = result.map(|_| ());
             world.insert_resource(profiler);
             result
         } else {

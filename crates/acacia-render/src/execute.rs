@@ -1,10 +1,11 @@
 use crate::allocator::ResourceAllocations;
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
+use crate::TimestampFrame;
 use acacia_ecs::World;
 use acacia_gpu::{
-    api::CommandEncoderDescriptor, BindGroupStore, BufferPool, BufferStore, GpuDevice,
-    PipelineCache, SamplerCache, TexturePool, TextureStore, TimestampQueryPool,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, SubmissionId,
+    TexturePool, TextureStore,
 };
 
 mod record;
@@ -42,6 +43,7 @@ impl RenderGraph {
             None,
             None,
         )
+        .map(|_| ())
     }
 
     /// Compile, allocate resources, execute all live passes with ECS world access,
@@ -78,10 +80,11 @@ impl RenderGraph {
             None,
             None,
         )
+        .map(|_| ())
     }
 
     /// Like `execute_with_world`, but additionally records GPU timestamps
-    /// around each pass using the provided `TimestampQueryPool`.
+    /// around each pass using the provided `TimestampFrame`.
     ///
     /// Pass `None` for `timestamp_pool` to skip profiling. The number of passes
     /// that can be timed is limited by the pool's capacity; excess passes are
@@ -100,9 +103,9 @@ impl RenderGraph {
         bind_groups: &BindGroupStore,
         samplers: &SamplerCache,
         world: &World,
-        timestamp_pool: Option<&TimestampQueryPool>,
+        timestamp_pool: Option<&TimestampFrame>,
         timed_pass_names: Option<&mut Vec<String>>,
-    ) -> Result<(), RenderGraphError> {
+    ) -> Result<Option<SubmissionId>, RenderGraphError> {
         self.execute_inner(
             gpu,
             pool,
@@ -130,13 +133,13 @@ impl RenderGraph {
         bind_groups: &BindGroupStore,
         samplers: &SamplerCache,
         world: &World,
-        timestamp_pool: Option<&TimestampQueryPool>,
+        timestamp_pool: Option<&TimestampFrame>,
         mut timed_pass_names: Option<&mut Vec<String>>,
-    ) -> Result<(), RenderGraphError> {
+    ) -> Result<Option<SubmissionId>, RenderGraphError> {
         // Skip rendering entirely if the GPU device has been lost. Attempting to
         // record or submit commands on a lost device produces undefined results.
         if gpu.is_device_lost() {
-            return Ok(());
+            return Ok(None);
         }
 
         // 1. Compile the graph, reusing the structural plan when the rebuilt
@@ -156,7 +159,7 @@ impl RenderGraph {
 
         // 3. Assign profiling slots in stable topological order.
         let timed_pass_count = timestamp_pool
-            .map(|pool| pool.capacity().min(compiled.pass_order.len() as u32))
+            .map(|pool| pool.pool().capacity().min(compiled.pass_order.len() as u32))
             .unwrap_or(0);
         if let Some(names) = timed_pass_names.as_mut() {
             names.extend(
@@ -176,10 +179,7 @@ impl RenderGraph {
             .pass_order
             .iter()
             .copied()
-            .enumerate()
-            .map(|(pass_index, pass_id)| {
-                PassJob::take(self, pass_id, pass_index, timed_pass_count)
-            });
+            .map(|pass_id| PassJob::take(self, pass_id));
         recording_executor.prepare(jobs, &compiled.recording_schedule.initial_dependencies);
         recording_executor.execute(
             &compiled.recording_schedule.dependents,
@@ -196,30 +196,35 @@ impl RenderGraph {
                     samplers,
                     &allocations,
                     world,
-                    timestamp_pool,
                 )
             },
         );
 
-        // 5. Resolve profiling queries after all pass packets.
-        let timestamp_commands = timestamp_pool.map(|timestamp_pool| {
-            let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
-                label: Some("render graph timestamp resolve"),
+        // Bracket each timed packet on this thread in stable graph order. Worker
+        // callbacks stay parallel; Tracy observes serial begin/end zone pairs.
+        let packets = recording_executor
+            .take_results()
+            .enumerate()
+            .flat_map(|(index, packet)| {
+                match timestamp_pool {
+                    Some(frame) => frame.wrap_pass(
+                        gpu,
+                        index,
+                        &self.passes[compiled.pass_order[index].0 as usize].name,
+                        packet,
+                    ),
+                    None => [None, Some(packet), None],
+                }
+                .into_iter()
+                .flatten()
             });
-            timestamp_pool.resolve(&mut encoder, timed_pass_count * 2);
-            encoder.finish()
-        });
-
-        // 6. Preserve stable graph order while submitting all recorded packets once.
-        let submission =
-            gpu.submit_ordered(recording_executor.take_results().chain(timestamp_commands));
+        let submission = gpu.submit_ordered(packets);
         self.recording_executor = recording_executor;
 
         // 7. Return graph-owned resources even when submission reports an error.
         allocations.release_all(pool, buffer_pool);
 
-        submission?;
-        Ok(())
+        Ok(Some(submission?))
     }
 }
 
