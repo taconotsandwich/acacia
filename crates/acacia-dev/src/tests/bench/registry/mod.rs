@@ -84,3 +84,26 @@ fn committed_targets_use_the_canonical_sample_contract() {
         .filter(|(id, _)| id.as_str() != "gpu-hot-paths")
         .all(|(_, target)| target.capabilities.is_empty()));
 }
+
+#[test]
+fn manual_experiments_require_explicit_classification() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
+    for omitted in ["eviction", "eviction_allocations"] {
+        let mut registry = BenchmarkRegistry::parse(&text).unwrap();
+        let public = registry.select("all").unwrap();
+        assert!(public
+            .targets
+            .iter()
+            .all(|target| target.package.as_deref() != Some("acacia-loader")));
+        registry
+            .manual_experiments
+            .retain(|experiment| experiment.bench != omitted);
+        let error = registry.validate_sources(&root).unwrap_err();
+        assert!(
+            error.contains("not classified in benchmarks.toml"),
+            "{error}"
+        );
+        assert!(error.ends_with(&format!("/{omitted}.rs")), "{error}");
+    }
+}

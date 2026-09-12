@@ -71,11 +71,20 @@ pub(super) fn validate_rust_discovery(
             if path.extension().and_then(|value| value.to_str()) != Some("rs") {
                 continue;
             }
-            let text = fs::read_to_string(&path)
-                .map_err(|err| format!("read benchmark source {}: {err}", path.display()))?;
-            if text.contains("criterion_group!") && !registered.contains(&path) {
+            let file = parse_source_file(&path)?;
+            let executable = file.items.iter().any(|item| match item {
+                syn::Item::Fn(function) => function.sig.ident == "main",
+                syn::Item::Macro(item) => item
+                    .mac
+                    .path
+                    .segments
+                    .last()
+                    .is_some_and(|segment| segment.ident == "criterion_group"),
+                _ => false,
+            });
+            if executable && !registered.contains(&path) {
                 return Err(format!(
-                    "Criterion benchmark is not registered in benchmarks.toml: {}",
+                    "benchmark is not classified in benchmarks.toml: {}",
                     path.display()
                 ));
             }

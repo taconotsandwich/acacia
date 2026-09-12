@@ -1,7 +1,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use serde::Deserialize;
@@ -39,8 +39,18 @@ const BENCHMARK_MANIFEST_SCHEMA_V1: u32 = 1;
 struct RegistryFile {
     schema_version: u32,
     capabilities: Vec<String>,
+    #[serde(default)]
+    manual_experiments: Vec<ManualExperiment>,
     targets: Vec<BenchmarkTarget>,
     sets: Vec<BenchmarkSet>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ManualExperiment {
+    package: String,
+    bench: String,
+    rationale: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -76,6 +86,7 @@ struct BenchmarkSet {
 #[derive(Debug)]
 pub(super) struct BenchmarkRegistry {
     targets: BTreeMap<String, BenchmarkTarget>,
+    manual_experiments: Vec<ManualExperiment>,
     sets: BTreeMap<String, BenchmarkSet>,
     set_order: Vec<String>,
 }
@@ -117,6 +128,7 @@ impl BenchmarkRegistry {
         let sets = collect_unique(file.sets, |set| &set.id, "set")?;
         let registry = Self {
             targets,
+            manual_experiments: file.manual_experiments,
             sets,
             set_order,
         };
@@ -157,6 +169,32 @@ impl BenchmarkRegistry {
         let mut cases = BTreeSet::new();
         for target in self.targets.values() {
             validate_target(target, &self.sets, &mut cases)?;
+        }
+        let mut experiments = BTreeSet::new();
+        for experiment in &self.manual_experiments {
+            validate_id("manual package", &experiment.package)?;
+            validate_id("manual bench", &experiment.bench)?;
+            if experiment.rationale.trim() != experiment.rationale
+                || experiment.rationale.chars().any(char::is_control)
+                || !experiment.rationale.contains(&experiment.package)
+                || !experiment.rationale.contains(&experiment.bench)
+            {
+                return Err(format!(
+                    "manual benchmark '{}:{}' requires a subject-specific rationale",
+                    experiment.package, experiment.bench
+                ));
+            }
+            if !experiments.insert((&experiment.package, &experiment.bench))
+                || self.targets.values().any(|target| {
+                    target.package.as_ref() == Some(&experiment.package)
+                        && target.bench.as_ref() == Some(&experiment.bench)
+                })
+            {
+                return Err(format!(
+                    "benchmark '{}:{}' must have exactly one classification",
+                    experiment.package, experiment.bench
+                ));
+            }
         }
         for (set_id, set) in &self.sets {
             let selection = self.select(set_id)?;
@@ -274,6 +312,9 @@ impl BenchmarkRegistry {
                 _ => unreachable!("runner validated before source validation"),
             }
         }
+        for experiment in &self.manual_experiments {
+            registered_rust.insert(validate_manual_experiment(root, experiment)?);
+        }
         validate_rust_discovery(root, &registered_rust)?;
         validate_managed_discovery(root, &managed_projects, &managed_contracts)
     }
@@ -303,6 +344,57 @@ impl BenchmarkRegistry {
         }
         Ok(expanded)
     }
+}
+
+fn validate_manual_experiment(
+    root: &Path,
+    experiment: &ManualExperiment,
+) -> Result<PathBuf, String> {
+    let crate_root = root.join("crates").join(&experiment.package);
+    let manifest_path = crate_root.join("Cargo.toml");
+    let source = fs::read_to_string(&manifest_path).map_err(|err| {
+        format!(
+            "read manual benchmark manifest {}: {err}",
+            manifest_path.display()
+        )
+    })?;
+    let manifest: toml::Value = toml::from_str(&source).map_err(|err| {
+        format!(
+            "parse manual benchmark manifest {}: {err}",
+            manifest_path.display()
+        )
+    })?;
+    let package = manifest
+        .get("package")
+        .and_then(|package| package.get("name"))
+        .and_then(toml::Value::as_str);
+    let bench = manifest
+        .get("bench")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|bench| {
+            bench.get("name").and_then(toml::Value::as_str) == Some(experiment.bench.as_str())
+        });
+    let relative_path = format!("benches/{}.rs", experiment.bench);
+    let source_path = crate_root.join(&relative_path);
+    if package != Some(experiment.package.as_str())
+        || !bench.is_some_and(|bench| {
+            bench.get("harness").and_then(toml::Value::as_bool) == Some(false)
+                && bench
+                    .get("path")
+                    .and_then(toml::Value::as_str)
+                    .unwrap_or(&relative_path)
+                    == relative_path
+        })
+        || !source_path.is_file()
+    {
+        return Err(format!(
+            "manual benchmark '{}:{}' must name an existing harness-free Cargo bench at {relative_path}",
+            experiment.package, experiment.bench
+        ));
+    }
+    Ok(source_path)
 }
 
 fn validate_target(
