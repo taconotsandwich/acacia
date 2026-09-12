@@ -25,6 +25,7 @@ bitflags.workspace = true
 flume.workspace = true
 glam.workspace = true
 hashbrown.workspace = true
+kiddo = { version = "=6.3.0", default-features = false }
 serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

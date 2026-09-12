@@ -89,3 +89,65 @@ fn tied_distances_break_on_agent_index_ascending() {
         assert!((hit.1 - 1.0).abs() < 1e-5);
     }
 }
+
+#[test]
+fn rounded_distance_ties_use_agent_index_before_truncation() {
+    let near = Vec2::X;
+    let farther = Vec2::new(1.0, f32::EPSILON.sqrt());
+    assert!(near.length_squared() < farther.length_squared());
+    assert_eq!(near.length(), farther.length());
+
+    let tree = KdTree2D::build(&[(near, 900), (farther, 2)]);
+    assert_eq!(
+        tree.query_radius(Vec2::ZERO, 2.0, 1, usize::MAX),
+        vec![(2, 1.0)]
+    );
+}
+
+#[test]
+fn coincident_agents_exclude_self_before_limiting() {
+    let positions: Vec<_> = (0..65).rev().map(|i| (Vec2::ZERO, i * 7 + 3)).collect();
+    let tree = KdTree2D::build(&positions);
+    assert_eq!(
+        tree.query_radius(Vec2::ZERO, 1.0, 3, 3),
+        vec![(10, 0.0), (17, 0.0), (24, 0.0)]
+    );
+    assert!(tree.query_radius(Vec2::ZERO, 1.0, 0, 3).is_empty());
+    for radius in [-1.0, 0.0] {
+        assert!(tree.query_radius(Vec2::ZERO, radius, 3, 3).is_empty());
+    }
+}
+
+#[test]
+fn radius_boundary_matches_direct_scan_across_tree_splits() {
+    let positions: Vec<_> = (-8..=8)
+        .flat_map(|x| {
+            (-8..=8).map(move |y| {
+                (
+                    Vec2::new(x as f32, y as f32),
+                    ((x + 8) * 17 + y + 8) as usize,
+                )
+            })
+        })
+        .collect();
+    let tree = KdTree2D::build(&positions);
+    for query in [Vec2::ZERO, Vec2::new(-3.0, 4.0), Vec2::new(8.0, -8.0)] {
+        for radius in [5.0f32.next_down(), 5.0, 5.0f32.next_up()] {
+            let mut expected: Vec<_> = positions
+                .iter()
+                .filter_map(|&(point, index)| {
+                    let distance_sq = (point - query).length_squared();
+                    (distance_sq <= radius * radius).then(|| (index, distance_sq.sqrt()))
+                })
+                .collect();
+            expected.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap().then_with(|| a.0.cmp(&b.0)));
+            for max_count in [1, 10, usize::MAX] {
+                let end = expected.len().min(max_count);
+                assert_eq!(
+                    tree.query_radius(query, radius, max_count, usize::MAX),
+                    expected[..end]
+                );
+            }
+        }
+    }
+}
