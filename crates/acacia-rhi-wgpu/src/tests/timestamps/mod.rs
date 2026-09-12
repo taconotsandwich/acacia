@@ -10,10 +10,15 @@ use acacia_rhi::{
     TransferPacket,
 };
 
-use crate::{device::WgpuDevice, headless_tests::block_on, WgpuBackendFactory};
+use crate::{
+    device::WgpuDevice,
+    headless_tests::{block_on, reserve_native_device},
+    WgpuBackendFactory,
+};
 
 #[test]
 fn timestamps_schedule_once_then_poll_to_ready_and_release_resources() {
+    let _device_reservation = reserve_native_device();
     let Some(device) = timestamp_device() else {
         return;
     };
@@ -127,6 +132,7 @@ fn resolve_reference(device: &dyn RhiDevice, request: &TimestampReadback) -> Vec
 
 #[test]
 fn timestamp_validation_does_not_schedule_invalid_requests() {
+    let _device_reservation = reserve_native_device();
     let Some(device) = timestamp_device() else {
         return;
     };
@@ -173,6 +179,7 @@ fn timestamp_validation_does_not_schedule_invalid_requests() {
 
 #[test]
 fn timestamp_mapping_errors_and_query_destruction_clean_pending_requests() {
+    let _device_reservation = reserve_native_device();
     let Some(device) = timestamp_device() else {
         return;
     };
@@ -210,6 +217,7 @@ fn timestamp_mapping_errors_and_query_destruction_clean_pending_requests() {
 
 #[test]
 fn dropping_device_cancels_pending_timestamp_mapping() {
+    let _device_reservation = reserve_native_device();
     let Some(device) = timestamp_device() else {
         return;
     };
@@ -224,6 +232,7 @@ fn dropping_device_cancels_pending_timestamp_mapping() {
 
 #[test]
 fn timestamp_device_loss_is_reported_and_releases_pending_resources() {
+    let _device_reservation = reserve_native_device();
     let Some(device) = timestamp_device() else {
         return;
     };

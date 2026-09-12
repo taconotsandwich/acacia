@@ -19,6 +19,18 @@ use acacia_rhi::{
 
 use crate::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuBackendFactory};
 
+pub(crate) fn reserve_native_device() -> Option<std::sync::MutexGuard<'static, ()>> {
+    // Concurrent fresh Metal devices can exhaust native resources and leave
+    // timestamp submissions with command-buffer OOM errors. Hold this fixture
+    // reservation through device destruction, including loss and shutdown tests.
+    static METAL_DEVICES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    cfg!(target_os = "macos").then(|| {
+        METAL_DEVICES
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    })
+}
+
 const COMPUTE_SOURCE: &str = r#"
 @group(0) @binding(0)
 var<storage, read_write> data: array<u32>;
@@ -76,6 +88,7 @@ struct OracleFailure {
 
 #[test]
 fn ordered_compute_copy_readback_matches_independent_oracle_and_negative_control() {
+    let _device_reservation = reserve_native_device();
     let device = if gpu_is_required() {
         required_test_device()
     } else {
