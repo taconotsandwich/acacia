@@ -178,6 +178,25 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(1_200)),
         dev_test_step(),
+        libtest_step(
+            "fast.cli-command-output",
+            "CLI help, version, and failure output contracts",
+            vec![
+                "test",
+                "--locked",
+                "-p",
+                "acacia-cli",
+                "--no-default-features",
+                "--test",
+                "command_output",
+            ],
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-cli",
+                CargoTestTarget::IntegrationTest("command_output"),
+            )],
+        )
+        .with_timeout(Duration::from_secs(1_200)),
         ecs_package_test_step(),
         script_rs_package_test_step(false),
         script_rs_package_test_step(true),
