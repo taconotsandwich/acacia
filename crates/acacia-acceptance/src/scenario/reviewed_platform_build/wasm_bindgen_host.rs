@@ -13,7 +13,7 @@ use crate::{
     executable_artifact::{HostedExecutableArtifact, RequiredExecutableArtifact},
 };
 
-pub(super) const LOCKED_WASM_BINDGEN_VERSION: &str = "0.2.127";
+pub(super) const LOCKED_WASM_BINDGEN_VERSION: &str = "0.2.128";
 const CARGO_LOCK_LIMIT: u64 = 8 * 1024 * 1024;
 
 pub(super) struct PreparedWasmBindgen {
