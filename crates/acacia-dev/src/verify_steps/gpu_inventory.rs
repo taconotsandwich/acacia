@@ -93,6 +93,18 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
             600,
         ),
         required_gpu_step(
+            "gpu.render-timestamps",
+            "native timestamp collector and optional Tracy reporting",
+            vec![
+                "test", "--locked", "-p", "acacia-render", "--lib",
+                "--features", "profiler-tracy-gpu,parallel", "-j2",
+                "gpu_profiler::native_tests::", "--",
+            ],
+            LibtestSelection::new(Some("gpu_profiler::native_tests::"), false, false),
+            LibtestSuite::new("acacia-render", CargoTestTarget::Lib),
+            600,
+        ),
+        required_gpu_step(
             "gpu.vfx-buffer-pool",
             "VFX GPU buffer-pool tests",
             vec![

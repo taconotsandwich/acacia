@@ -25,6 +25,10 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         target: CargoTestTarget::IntegrationTest("render_graph_phase_gate"),
     },
     GpuGateExpectation {
+        id: "gpu.render-timestamps",
+        target: CargoTestTarget::Lib,
+    },
+    GpuGateExpectation {
         id: "gpu.vfx-buffer-pool",
         target: CargoTestTarget::Lib,
     },
@@ -145,6 +149,7 @@ fn gpu_gate_groups_have_stable_machine_identities() {
             "gpu.render-allocator",
             "gpu.render-execute",
             "gpu.render-phase-gate",
+            "gpu.render-timestamps",
             "gpu.vfx-buffer-pool",
             "gpu.cloth-mesh-output",
             "gpu.shader-variant-cache",
