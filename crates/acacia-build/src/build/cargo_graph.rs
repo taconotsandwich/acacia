@@ -1,11 +1,12 @@
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     ffi::OsString,
-    path::{Path, PathBuf},
+    path::Path,
     process::Command,
 };
 
 use acacia_project::manifest::BuildHostKind;
+use camino::{Utf8Path, Utf8PathBuf};
 use cargo_metadata::{Metadata, PackageId, Resolve};
 
 use crate::platform::{GraphicsBackend, TargetPlatform};
@@ -19,13 +20,14 @@ pub(super) fn plugin_target_directory(
     cargo_manifest: &toml::Value,
     target_triple: &str,
     server: bool,
-) -> Result<PathBuf, CliError> {
+) -> Result<Utf8PathBuf, CliError> {
+    let crate_dir = cargo_path(crate_dir)?;
     let mut command = plugin_metadata_command(crate_dir, cargo_manifest, target_triple, server);
     plugin_target_directory_from_command(ctx, crate_dir, package_name, &mut command)
 }
 
 fn plugin_metadata_command(
-    crate_dir: &Path,
+    crate_dir: &Utf8Path,
     cargo_manifest: &toml::Value,
     target_triple: &str,
     server: bool,
@@ -43,25 +45,28 @@ fn plugin_metadata_command(
 
 fn plugin_target_directory_from_command(
     ctx: &BuildContext,
-    crate_dir: &Path,
+    crate_dir: &Utf8Path,
     package_name: &str,
     command: &mut Command,
-) -> Result<PathBuf, CliError> {
+) -> Result<Utf8PathBuf, CliError> {
     let manifest_path = crate_dir.join("Cargo.toml");
     let metadata = run_cargo_metadata(
         ctx,
         command,
         &format!("native plugin '{package_name}' dependency graph"),
     )
-    .map_err(|error| super::native_plugins::explain_engine_checkout(crate_dir, error))?;
+    .map_err(|error| {
+        super::native_plugins::explain_engine_checkout(crate_dir.as_std_path(), error)
+    })?;
     package_id(&metadata, &manifest_path, package_name)?;
-    Ok(metadata.target_directory.into_std_path_buf())
+    Ok(metadata.target_directory)
 }
 
 pub(super) fn validate_generated_host_graph(
     ctx: &BuildContext,
     host_manifest_path: &Path,
 ) -> Result<(), CliError> {
+    let host_manifest_path = cargo_path(host_manifest_path)?;
     let mut command = cargo_metadata_command(host_manifest_path, ctx.rust_target());
     let metadata = run_cargo_metadata(ctx, &mut command, "generated release host graph")?;
     package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
@@ -71,7 +76,12 @@ pub(super) fn validate_generated_host_graph(
     Ok(())
 }
 
-fn cargo_metadata_command(manifest_path: &Path, target_triple: &str) -> Command {
+fn cargo_path(path: &Path) -> Result<&Utf8Path, CliError> {
+    Utf8Path::from_path(path)
+        .ok_or_else(|| CliError::Other(format!("Cargo path is not UTF-8: {path:?}")))
+}
+
+fn cargo_metadata_command(manifest_path: &Utf8Path, target_triple: &str) -> Command {
     let mut command = cargo_command();
     command
         .arg("metadata")
@@ -91,7 +101,7 @@ fn cargo_command() -> Command {
 
 fn release_graph_from_cargo_tree(
     ctx: &BuildContext,
-    manifest_path: &Path,
+    manifest_path: &Utf8Path,
     target_triple: &str,
 ) -> Result<ReleaseGraph, CliError> {
     let description = "generated release host graph";
@@ -142,25 +152,27 @@ fn run_cargo_metadata(
 
 fn package_id(
     metadata: &Metadata,
-    manifest_path: &Path,
+    manifest_path: &Utf8Path,
     package_name: &str,
 ) -> Result<PackageId, CliError> {
-    let expected =
-        std::fs::canonicalize(manifest_path).unwrap_or_else(|_| manifest_path.to_path_buf());
+    let expected = manifest_path
+        .canonicalize()
+        .unwrap_or_else(|_| manifest_path.as_std_path().to_path_buf());
     metadata
         .packages
         .iter()
         .find(|package| {
             package.name == package_name
-                && std::fs::canonicalize(package.manifest_path.as_std_path())
+                && package
+                    .manifest_path
+                    .canonicalize()
                     .unwrap_or_else(|_| package.manifest_path.as_std_path().to_path_buf())
                     == expected
         })
         .map(|package| package.id.clone())
         .ok_or_else(|| {
             CliError::Other(format!(
-                "cargo metadata did not resolve package '{package_name}' from {}",
-                manifest_path.display()
+                "cargo metadata did not resolve package '{package_name}' from {manifest_path}"
             ))
         })
 }
