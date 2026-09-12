@@ -127,7 +127,7 @@ pub fn fresh_uuid() -> uuid::Uuid {
 }
 
 #[cfg(not(feature = "std"))]
-use core::sync::atomic::{AtomicU64, Ordering};
+use portable_atomic::{AtomicU64, Ordering};
 
 #[cfg(not(feature = "std"))]
 static SEED_HI: AtomicU64 = AtomicU64::new(0);
