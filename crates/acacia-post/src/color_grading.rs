@@ -21,6 +21,7 @@ use acacia_gpu::{
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
+use crate::uniforms::ColorGradingParamsGpu;
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 
 /// Color grading operating mode.
@@ -52,19 +53,6 @@ impl Default for ColorGradingConfig {
             tint: 0.0,
         }
     }
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct ColorGradingParamsGpu {
-    post_exposure: f32,
-    contrast: f32,
-    saturation: f32,
-    temperature: f32,
-    tint: f32,
-    _pad0: f32,
-    _pad1: f32,
-    _pad2: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -238,7 +226,8 @@ impl RenderFeature for ColorGradingFeature {
                     _pad1: 0.0,
                     _pad2: 0.0,
                 };
-                let Ok(params_buffer) = uniform_buffer(device, "color_grading_params", &params)
+                let Ok(params_buffer) =
+                    uniform_buffer(device, "color_grading_params", &params.encode())
                 else {
                     return;
                 };
@@ -276,14 +265,14 @@ fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuEr
     })
 }
 
-fn uniform_buffer<T: bytemuck::Pod>(
+fn uniform_buffer(
     gpu: &GpuDevice,
     label: &'static str,
-    value: &T,
+    contents: &[u8],
 ) -> Result<Buffer, GpuError> {
     gpu.create_buffer_init(&BufferInitDescriptor {
         label: Some(label),
-        contents: bytemuck::bytes_of(value),
+        contents,
         usage: BufferUsages::UNIFORM,
     })
 }

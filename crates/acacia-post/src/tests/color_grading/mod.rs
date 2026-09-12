@@ -1,3 +1,4 @@
+use encase::ShaderSize;
 use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
@@ -95,5 +96,5 @@ fn color_grading_passes_survive_when_hdr_is_consumed() {
 
 #[test]
 fn color_grading_gpu_param_layout_is_uniform_aligned() {
-    assert_eq!(std::mem::size_of::<ColorGradingParamsGpu>(), 32);
+    assert_eq!(ColorGradingParamsGpu::SHADER_SIZE.get(), 32);
 }

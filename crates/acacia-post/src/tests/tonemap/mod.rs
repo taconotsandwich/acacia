@@ -1,3 +1,4 @@
+use encase::ShaderSize;
 use super::*;
 
 #[test]
@@ -13,7 +14,7 @@ fn tonemap_feature_requires_hdr_produces_ldr() {
 
 #[test]
 fn tonemap_params_gpu_layout() {
-    assert_eq!(std::mem::size_of::<TonemapParamsGpu>(), 16);
+    assert_eq!(TonemapParamsGpu::SHADER_SIZE.get(), 16);
 }
 
 #[test]

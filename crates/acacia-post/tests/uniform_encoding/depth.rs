@@ -1,0 +1,226 @@
+use super::{layout, uniforms::*};
+use encase::{ShaderSize, ShaderType};
+use glam::{Mat4, UVec2, Vec2};
+
+fn matrix(start: f32) -> Mat4 {
+    Mat4::from_cols_array(&std::array::from_fn(|i| start + i as f32))
+}
+
+#[test]
+fn every_ssao_upload_byte_matches_wgsl() {
+    let params = SsaoParamsGpu {
+        inv_proj: matrix(1.0),
+        proj: matrix(17.0),
+        view: matrix(33.0),
+        radius: 0.25,
+        bias: -0.5,
+        sample_count: 37,
+        viewport_size: Vec2::new(1920.0, 1080.0),
+        _padding: Vec2::ZERO,
+    };
+    let mut expected = [0; 224];
+    layout::put_floats(
+        &mut expected,
+        0,
+        &std::array::from_fn::<_, 48, _>(|i| i as f32 + 1.0),
+    );
+    layout::put_floats(&mut expected, 192, &[0.25, -0.5]);
+    expected[200..204].copy_from_slice(&37u32.to_le_bytes());
+    layout::put_floats(&mut expected, 208, &[1920.0, 1080.0]);
+    assert_eq!(params.encode(), expected);
+    assert_eq!(params.encode()[204..208], [0; 4]);
+}
+
+#[test]
+fn every_ssr_upload_byte_matches_wgsl() {
+    let params = SsrParamsGpu {
+        proj: matrix(1.0),
+        inv_proj: matrix(17.0),
+        inv_view: matrix(33.0),
+        view: matrix(49.0),
+        viewport_size: Vec2::new(1920.0, 1080.0),
+        max_steps: 61,
+        thickness: 0.25,
+        max_distance: 400.0,
+        env_intensity: 0.5,
+        env_mip_max: 8.0,
+        hiz_mip_count: 10,
+    };
+    let mut expected = [0; 288];
+    layout::put_floats(
+        &mut expected,
+        0,
+        &std::array::from_fn::<_, 64, _>(|i| i as f32 + 1.0),
+    );
+    layout::put_floats(&mut expected, 256, &[1920.0, 1080.0]);
+    expected[264..268].copy_from_slice(&61u32.to_le_bytes());
+    layout::put_floats(&mut expected, 268, &[0.25, 400.0, 0.5, 8.0]);
+    expected[284..288].copy_from_slice(&10u32.to_le_bytes());
+    assert_eq!(params.encode(), expected);
+}
+
+#[test]
+fn every_temporal_upload_byte_matches_wgsl() {
+    let ssao = SsaoTemporalParamsGpu {
+        view_proj: matrix(1.0),
+        inv_view_proj: matrix(17.0),
+        prev_view_proj: matrix(33.0),
+        inv_prev_view_proj: matrix(49.0),
+        viewport_size: Vec2::new(1920.0, 1080.0),
+        history_weight: 0.75,
+        depth_reject: 0.125,
+    };
+    let ssr = SsrTemporalParamsGpu {
+        view_proj: matrix(1.0),
+        inv_view_proj: matrix(17.0),
+        prev_view_proj: matrix(33.0),
+        inv_prev_view_proj: matrix(49.0),
+        viewport_size: Vec2::new(1920.0, 1080.0),
+        history_weight: 0.75,
+        depth_reject: 0.125,
+    };
+    let mut expected = [0; 272];
+    layout::put_floats(
+        &mut expected,
+        0,
+        &std::array::from_fn::<_, 64, _>(|i| i as f32 + 1.0),
+    );
+    layout::put_floats(&mut expected, 256, &[1920.0, 1080.0, 0.75, 0.125]);
+    assert_eq!(ssao.encode(), expected);
+    assert_eq!(ssr.encode(), expected);
+}
+
+#[test]
+fn hiz_preserves_all_32_upload_bytes() {
+    for src_offset in [0, 0xdead_beef] {
+        let params = HiZParamsGpu {
+            src_offset,
+            dst_offset: 0xabcd_1234,
+            src_dims: UVec2::new(1920, 1080),
+            dst_dims: UVec2::new(960, 540),
+        };
+        let expected: Vec<_> = [src_offset, 0xabcd_1234, 1920, 1080, 960, 540, 0, 0]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        assert_eq!(params.encode().as_slice(), expected);
+    }
+    assert_eq!(HiZParamsGpu::SHADER_SIZE.get(), 24);
+}
+
+fn layouts() -> Vec<layout::Layout> {
+    vec![
+        layout::Layout {
+            name: "HiZParams",
+            size: HiZParamsGpu::SHADER_SIZE.get(),
+            fields: ["src_offset", "dst_offset", "src_dims", "dst_dims"]
+                .into_iter()
+                .enumerate()
+                .map(|(i, name)| (name, HiZParamsGpu::METADATA.offset(i)))
+                .collect(),
+        },
+        layout::Layout {
+            name: "SsaoParams",
+            size: SsaoParamsGpu::SHADER_SIZE.get(),
+            fields: [
+                "inv_proj",
+                "proj",
+                "view",
+                "radius",
+                "bias",
+                "sample_count",
+                "viewport_size",
+                "_padding",
+            ]
+            .into_iter()
+            .enumerate()
+            .map(|(i, name)| (name, SsaoParamsGpu::METADATA.offset(i)))
+            .collect(),
+        },
+        layout::Layout {
+            name: "SsrParams",
+            size: SsrParamsGpu::SHADER_SIZE.get(),
+            fields: [
+                "proj",
+                "inv_proj",
+                "inv_view",
+                "view",
+                "viewport_size",
+                "max_steps",
+                "thickness",
+                "max_distance",
+                "env_intensity",
+                "env_mip_max",
+                "hiz_mip_count",
+            ]
+            .into_iter()
+            .enumerate()
+            .map(|(i, name)| (name, SsrParamsGpu::METADATA.offset(i)))
+            .collect(),
+        },
+        layout::Layout {
+            name: "SsaoTemporalParams",
+            size: SsaoTemporalParamsGpu::SHADER_SIZE.get(),
+            fields: [
+                "view_proj",
+                "inv_view_proj",
+                "prev_view_proj",
+                "inv_prev_view_proj",
+                "viewport_size",
+                "history_weight",
+                "depth_reject",
+            ]
+            .into_iter()
+            .enumerate()
+            .map(|(i, name)| (name, SsaoTemporalParamsGpu::METADATA.offset(i)))
+            .collect(),
+        },
+        layout::Layout {
+            name: "SsrTemporalParams",
+            size: SsrTemporalParamsGpu::SHADER_SIZE.get(),
+            fields: [
+                "view_proj",
+                "inv_view_proj",
+                "prev_view_proj",
+                "inv_prev_view_proj",
+                "viewport_size",
+                "history_weight",
+                "depth_reject",
+            ]
+            .into_iter()
+            .enumerate()
+            .map(|(i, name)| (name, SsrTemporalParamsGpu::METADATA.offset(i)))
+            .collect(),
+        },
+    ]
+}
+
+fn shader() -> String {
+    layout::shader_struct(
+        include_str!("../../../../shaders/post/hiz_build.wgsl"),
+        "HiZParams",
+    ) + &layout::shader_struct(
+        include_str!("../../../../shaders/post/ssao.wgsl"),
+        "SsaoParams",
+    ) + &layout::shader_struct(
+        include_str!("../../../../shaders/post/ssr.wgsl"),
+        "SsrParams",
+    ) + &layout::shader_struct(
+        include_str!("../../../../shaders/post/ssao_temporal.wgsl"),
+        "SsaoTemporalParams",
+    ) + &layout::shader_struct(
+        include_str!("../../../../shaders/post/ssr_temporal.wgsl"),
+        "SsrTemporalParams",
+    ) + "\n@compute @workgroup_size(1) fn main() {}"
+}
+
+#[test]
+fn depth_layouts_match_wgsl_and_spirv() {
+    layout::check(&shader(), &layouts());
+}
+
+#[test]
+#[ignore = "requires the native Metal compiler; compilation only, not GPU execution"]
+fn depth_layouts_compile_as_msl() {
+    layout::compile_msl(&layout::check(&shader(), &layouts()), "depth");
+}

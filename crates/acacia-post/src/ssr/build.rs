@@ -72,21 +72,20 @@ macro_rules! ssr_build {
                     } else {
                         ssr_hiz_mip_dims(vp_width, vp_height, level - 1)
                     };
-                    let params = SsrHiZParamsGpu {
+                    let params = HiZParamsGpu {
                         src_offset: if level == 0 {
                             0
                         } else {
                             ssr_hiz_mip_offset(vp_width, vp_height, level - 1)
                         },
                         dst_offset: ssr_hiz_mip_offset(vp_width, vp_height, level),
-                        src_dims: [src_w, src_h],
-                        dst_dims: [dst_w, dst_h],
-                        _pad: [0; 2],
+                        src_dims: [src_w, src_h].into(),
+                        dst_dims: [dst_w, dst_h].into(),
                     };
                     let Ok(params_buffer) =
                         device.create_buffer_init(&BufferInitDescriptor {
                             label: Some("ssr_hiz_params"),
-                            contents: bytemuck::bytes_of(&params),
+                            contents: &params.encode(),
                             usage: acacia_gpu::BufferUsages::UNIFORM,
                         })
                     else {
@@ -287,11 +286,11 @@ macro_rules! ssr_build {
                 // mat4x4 * 4 (256) + vec2 (8) + u32 (4) + f32*3 (12)
                 // + u32 hiz_mip_count (4) = 288 bytes.
                 let params = SsrParamsGpu {
-                    proj: proj.to_cols_array(),
-                    inv_proj: inv_proj.to_cols_array(),
-                    inv_view: inv_view.to_cols_array(),
-                    view: view.to_cols_array(),
-                    viewport_size: [vp_width as f32, vp_height as f32],
+                    proj,
+                    inv_proj,
+                    inv_view,
+                    view,
+                    viewport_size: [vp_width as f32, vp_height as f32].into(),
                     max_steps,
                     thickness,
                     max_distance,
@@ -301,7 +300,7 @@ macro_rules! ssr_build {
                 };
                 let Ok(params_buffer) = device.create_buffer_init(&BufferInitDescriptor {
                     label: Some("ssr_params_buffer"),
-                    contents: bytemuck::bytes_of(&params),
+                    contents: &params.encode(),
                     usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
                 }) else {
                     return;
@@ -476,18 +475,18 @@ macro_rules! ssr_build {
                     let prev_view_proj = state.prev_view_proj();
                     let inv_prev_view_proj = prev_view_proj.inverse();
                     let params = SsrTemporalParamsGpu {
-                        view_proj: view_proj.to_cols_array(),
-                        inv_view_proj: inv_view_proj.to_cols_array(),
-                        prev_view_proj: prev_view_proj.to_cols_array(),
-                        inv_prev_view_proj: inv_prev_view_proj.to_cols_array(),
-                        viewport_size: [vp_width as f32, vp_height as f32],
+                        view_proj,
+                        inv_view_proj,
+                        prev_view_proj,
+                        inv_prev_view_proj,
+                        viewport_size: [vp_width as f32, vp_height as f32].into(),
                         history_weight,
                         depth_reject: DISOCCLUSION_TOLERANCE,
                     };
                     let Ok(uniform_buffer) =
                         device.create_buffer_init(&BufferInitDescriptor {
                             label: Some("ssr_temporal_params_buf"),
-                            contents: bytemuck::bytes_of(&params),
+                            contents: &params.encode(),
                             usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
                         })
                     else {

@@ -13,6 +13,8 @@ use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 
+use crate::uniforms::HiZParamsGpu;
+
 /// Configuration for the HiZ pyramid builder.
 #[derive(Debug, Clone)]
 pub struct HiZConfig {
@@ -66,18 +68,6 @@ fn mip_offset_elements(width: u32, height: u32, level: u32) -> u32 {
         offset += w * h;
     }
     offset
-}
-
-/// GPU-side uniform matching `HiZParams` in `shaders/post/hiz_build.wgsl`.
-/// Padded to 32 bytes for uniform-buffer alignment.
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct HiZParamsGpu {
-    src_offset: u32,
-    dst_offset: u32,
-    src_dims: [u32; 2],
-    dst_dims: [u32; 2],
-    _pad: [u32; 2],
 }
 
 /// Builds a min-depth hierarchical Z-buffer pyramid from the linear depth
@@ -199,13 +189,12 @@ impl RenderFeature for HiZBuildFeature {
                             mip_offset_elements(vp_width, vp_height, level - 1)
                         },
                         dst_offset: mip_offset_elements(vp_width, vp_height, level),
-                        src_dims: [src_w, src_h],
-                        dst_dims: [dst_w, dst_h],
-                        _pad: [0; 2],
+                        src_dims: [src_w, src_h].into(),
+                        dst_dims: [dst_w, dst_h].into(),
                     };
                     let Ok(params_buffer) = device.create_buffer_init(&BufferInitDescriptor {
                         label: Some("hiz_build_params"),
-                        contents: bytemuck::bytes_of(&params),
+                        contents: &params.encode(),
                         usage: acacia_gpu::BufferUsages::UNIFORM,
                     }) else {
                         return;

@@ -44,14 +44,14 @@ pub(super) fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sam
     })
 }
 
-pub(super) fn uniform_buffer<T: bytemuck::Pod>(
+pub(super) fn uniform_buffer(
     gpu: &GpuDevice,
     label: &'static str,
-    value: &T,
+    contents: &[u8],
 ) -> Result<Buffer, GpuError> {
     gpu.create_buffer_init(&BufferInitDescriptor {
         label: Some(label),
-        contents: bytemuck::bytes_of(value),
+        contents,
         usage: BufferUsages::UNIFORM,
     })
 }

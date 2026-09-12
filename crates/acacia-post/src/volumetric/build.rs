@@ -265,15 +265,14 @@ macro_rules! volumetric_build {
 
                 let params = VolumetricParamsGpu {
                     froxel: FroxelParamsGpu {
-                        grid_size: [grid_x, grid_y, grid_z],
+                        grid_size: UVec3::new(grid_x, grid_y, grid_z),
                         near,
                         far,
-                        _pad0: [0.0; 3],
-                        inv_proj: inv_proj.to_cols_array(),
-                        viewport_size: [vw as f32, vh as f32],
-                        _padding: [0.0; 2],
+                        inv_proj,
+                        viewport_size: Vec2::new(vw as f32, vh as f32),
+                        _padding: Vec2::ZERO,
                     },
-                    inv_view: inv_view.to_cols_array(),
+                    inv_view,
                     density,
                     scattering,
                     absorption,
@@ -281,7 +280,7 @@ macro_rules! volumetric_build {
                 };
                 let Ok(params_buffer) = device.create_buffer_init(&BufferInitDescriptor {
                     label: Some("volumetric_scatter_params"),
-                    contents: bytemuck::bytes_of(&params),
+                    contents: &params.encode(),
                     usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
                 }) else {
                     return;

@@ -1,3 +1,4 @@
+use encase::ShaderSize;
 use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
@@ -131,12 +132,12 @@ fn full_gbuffer_depth_ssao_chain() {
 fn ssao_params_gpu_layout() {
     // Verify the GPU params struct has the expected size for uniform upload.
     assert_eq!(
-        std::mem::size_of::<SsaoParamsGpu>(),
+        SsaoParamsGpu::SHADER_SIZE.get(),
         // 3 mat4x4 (64 bytes each) + 3 scalars (4 bytes each) + 1 padding +
         // 2 vec2 (8 bytes each) = 192 + 16 + 16 = 224
         224,
     );
-    assert_eq!(std::mem::size_of::<SsaoParamsGpu>() % 16, 0);
+    assert_eq!(SsaoParamsGpu::SHADER_SIZE.get() % 16, 0);
 }
 
 #[test]

@@ -5,6 +5,7 @@ use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
+use crate::uniforms::TonemapParamsGpu;
 use crate::fullscreen::FullscreenPipelineRes;
 
 /// Settings for fullscreen tone mapping.
@@ -23,14 +24,6 @@ impl Default for TonemapConfig {
     }
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct TonemapParamsGpu {
-    exposure: f32,
-    contrast: f32,
-    _padding: [f32; 2],
-}
-
 fn camera_exposure_multiplier(world: &World) -> f32 {
     world
         .get_resource::<CurrentRenderCameraOutput>()
@@ -42,7 +35,7 @@ fn tonemap_params(world: &World, exposure: f32, contrast: f32) -> TonemapParamsG
     TonemapParamsGpu {
         exposure: exposure * camera_exposure_multiplier(world),
         contrast,
-        _padding: [0.0; 2],
+        _padding: glam::Vec2::ZERO,
     }
 }
 
@@ -133,7 +126,7 @@ impl RenderFeature for TonemapFeature {
                     res.gpu
                         .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                             label: Some("tonemap_params"),
-                            contents: bytemuck::bytes_of(&params),
+                            contents: &params.encode(),
                             usage: acacia_gpu::api::BufferUsages::UNIFORM,
                         })
                 else {

@@ -40,18 +40,17 @@ fn add_volumetric_integrate_pass(
             let (projection, near, far) = active_camera_projection(world);
             let params = IntegrateParamsGpu {
                 froxel: FroxelParamsGpu {
-                    grid_size,
+                    grid_size: grid_size.into(),
                     near,
                     far,
-                    _pad0: [0.0; 3],
-                    inv_proj: projection.inverse().to_cols_array(),
-                    viewport_size: [viewport_size[0] as f32, viewport_size[1] as f32],
-                    _padding: [0.0; 2],
+                    inv_proj: projection.inverse(),
+                    viewport_size: Vec2::new(viewport_size[0] as f32, viewport_size[1] as f32),
+                    _padding: Vec2::ZERO,
                 },
             };
             let Ok(params_buffer) = gpu.create_buffer_init(&BufferInitDescriptor {
                 label: Some("volumetric_integrate_params"),
-                contents: bytemuck::bytes_of(&params),
+                contents: &params.encode(),
                 usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
             }) else {
                 return;

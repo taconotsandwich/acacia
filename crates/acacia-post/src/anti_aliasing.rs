@@ -21,6 +21,8 @@ use acacia_gpu::{
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
+use crate::uniforms::AntiAliasingParamsGpu;
+
 /// Anti-aliasing operating mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AntiAliasingMode {
@@ -44,14 +46,6 @@ impl Default for AntiAliasingConfig {
             sharpness: 0.25,
         }
     }
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct AntiAliasingParamsGpu {
-    texel_size: [f32; 2],
-    quality: f32,
-    sharpness: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -157,11 +151,12 @@ impl RenderFeature for AntiAliasingFeature {
                     return;
                 };
                 let params = AntiAliasingParamsGpu {
-                    texel_size: [1.0 / viewport_width as f32, 1.0 / viewport_height as f32],
+                    texel_size: [1.0 / viewport_width as f32, 1.0 / viewport_height as f32].into(),
                     quality: settings.quality as f32,
                     sharpness: settings.sharpness,
                 };
-                let Ok(params_buffer) = uniform_buffer(res.gpu, "anti_aliasing_params", &params)
+                let Ok(params_buffer) =
+                    uniform_buffer(res.gpu, "anti_aliasing_params", &params.encode())
                 else {
                     return;
                 };
@@ -213,14 +208,14 @@ fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuEr
     })
 }
 
-fn uniform_buffer<T: bytemuck::Pod>(
+fn uniform_buffer(
     gpu: &GpuDevice,
     label: &'static str,
-    value: &T,
+    contents: &[u8],
 ) -> Result<Buffer, GpuError> {
     gpu.create_buffer_init(&BufferInitDescriptor {
         label: Some(label),
-        contents: bytemuck::bytes_of(value),
+        contents,
         usage: BufferUsages::UNIFORM,
     })
 }

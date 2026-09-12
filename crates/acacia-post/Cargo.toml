@@ -28,8 +28,8 @@ acacia-render = { path = "../acacia-render" }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-shader = { path = "../acacia-shader" }
 tracing.workspace = true
-glam.workspace = true
-bytemuck.workspace = true
+glam = { workspace = true, features = ["encase"] }
+encase.workspace = true
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
@@ -41,6 +41,7 @@ acacia-app = { path = "../acacia-app" }
 acacia-render2d = { path = "../acacia-render2d" }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 half.workspace = true
+naga = { version = "=29.0.4", features = ["wgsl-in", "spv-in", "spv-out", "msl-out"] }
 
 [[test]]
 name = "froxel_coverage_property"
