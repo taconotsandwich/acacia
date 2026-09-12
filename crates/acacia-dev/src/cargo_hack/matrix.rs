@@ -23,7 +23,6 @@ pub(crate) struct Package<'a> {
     pub(crate) name: &'a str,
     pub(crate) features: &'a BTreeMap<String, Vec<String>>,
     pub(crate) library: bool,
-    pub(crate) editor: bool,
 }
 
 pub(crate) struct Check {
@@ -32,11 +31,12 @@ pub(crate) struct Check {
     pub(crate) mode: &'static str,
 }
 
-pub(crate) fn package_checks(package: &Package<'_>) -> Vec<Check> {
+pub(crate) fn package_checks(package: &Package<'_>) -> Result<Vec<Check>, String> {
     let mut checks = Vec::new();
+    let windows = super::platforms::supports_windows(package.name)?;
     for target in [Target::Linux, Target::Macos, Target::Windows]
         .into_iter()
-        .filter(|target| !package.editor || *target != Target::Windows)
+        .filter(|target| windows || *target != Target::Windows)
     {
         checks.push(each_feature(package, target));
         let selected = super::selections::desktop(package.name, target);
@@ -50,7 +50,7 @@ pub(crate) fn package_checks(package: &Package<'_>) -> Vec<Check> {
             checks.push(selected_check(package, Target::Bare, selected, true));
         }
     }
-    checks
+    Ok(checks)
 }
 
 fn selected_check(
@@ -62,6 +62,14 @@ fn selected_check(
     // Unknown selections are deliberately passed through: cargo-hack reports a
     // stale declaration instead of quietly shrinking the supported matrix.
     let mut args = base_args(package, target);
+    if selected.is_empty() {
+        args.push("--no-default-features".to_owned());
+        return Check {
+            target,
+            args,
+            mode: "baseline",
+        };
+    }
     args.push(
         if powerset {
             "--feature-powerset"
@@ -141,7 +149,7 @@ fn windows_unsupported(package: &Package<'_>, feature: &str, seen: &mut BTreeSet
     if leaf == "authoring" || leaf.ends_with("-authoring") || leaf == "editor-host" {
         return true;
     }
-    if (package.name == "acacia-cli" && matches!(feature, "editor" | "full"))
+    if (package.name == "acacia-engine-identity" && feature == "capture")
         || (matches!(package.name, "acacia-boot" | "acacia-boot-linkcheck") && feature == "desktop")
     {
         return true;

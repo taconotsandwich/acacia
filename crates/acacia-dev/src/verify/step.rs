@@ -433,14 +433,15 @@ impl Step {
         }
         // Owned by the verifier, outliving its contained child tree on every exit.
         let snapshot = if self.disposable_source {
-            crate::cargo_hack::require_version(root)?;
-            let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, |command| {
+            let run = |command: &mut Command| {
                 super::process::run_captured_command(
                     command,
                     None,
                     config.timeout.saturating_sub(started.elapsed()),
                 )
-            })?;
+            };
+            crate::cargo_hack::require_version(root, run)?;
+            let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, run)?;
             snapshot.configure_check(&mut command);
             Some(snapshot)
         } else {

@@ -3,7 +3,7 @@ use super::super::{
     capability::RequiredCapabilityKind,
     evidence::{current_host_triple, StepId},
 };
-use super::Step;
+use super::{Step, StepResource};
 
 pub(super) fn error(step: &Step) -> Option<String> {
     let cargo_hack = step.program == "cargo" && step.args.first() == Some(&"hack");
@@ -12,6 +12,9 @@ pub(super) fn error(step: &Step) -> Option<String> {
     }
     if cargo_hack && (!step.args.contains(&"--no-dev-deps") || step.args.get(1) != Some(&"check")) {
         return Some("disposable cargo-hack steps must check without dev-dependencies".to_owned());
+    }
+    if cargo_hack && !step.exclusive_resources.contains(&StepResource::FeatureCoverage) {
+        return Some("cargo-hack target cache requires the exclusive feature-coverage resource".to_owned());
     }
     if !step.id.is_valid() {
         return Some(format!(

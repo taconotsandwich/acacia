@@ -5,13 +5,13 @@ use crate::verify::{InventoryPackage, InventoryTarget, StepKind};
 
 fn inventory() -> CargoInventory {
     CargoInventory {
-        packages: ["featureful", "featureless"]
+        packages: ["acacia-fs", "acacia-paths"]
             .into_iter()
             .map(|name| {
                 (
                     name.to_owned(),
                     InventoryPackage {
-                        features: if name == "featureful" {
+                        features: if name == "acacia-fs" {
                             BTreeMap::from([
                                 ("default".to_owned(), vec!["std".to_owned()]),
                                 ("std".to_owned(), Vec::new()),
@@ -41,7 +41,7 @@ fn inventory() -> CargoInventory {
 
 #[test]
 fn metadata_packages_become_isolated_compile_only_steps_on_each_desktop_target() {
-    let steps = generate_steps(&inventory());
+    let steps = generate_steps(&inventory()).unwrap();
     assert_eq!(steps.len(), 6);
     for step in &steps {
         assert!(step.disposable_source);
@@ -55,6 +55,9 @@ fn metadata_packages_become_isolated_compile_only_steps_on_each_desktop_target()
             step.scheduling_resources(),
             vec![StepResource::FeatureCoverage]
         );
+        assert!(step
+            .workspace_env
+            .contains(&("CARGO_TARGET_DIR", crate::cargo_hack::TARGET_DIR)));
         assert!(
             step.configuration_error().is_none(),
             "{:?}",
@@ -76,9 +79,9 @@ fn editor_packages_have_only_the_two_supported_native_host_checks() {
         name: "acacia-editor",
         features: &features,
         library: true,
-        editor: true,
     };
     let steps = matrix::package_checks(&package)
+        .unwrap()
         .into_iter()
         .filter(|check| check.mode == "each")
         .map(|check| feature_step(package.name, check))
@@ -106,11 +109,16 @@ fn raw_cargo_hack_cannot_run_against_the_callers_manifests() {
         .configuration_error()
         .unwrap()
         .contains("disposable source"));
+    let step = step.in_disposable_source();
+    assert!(step
+        .configuration_error()
+        .unwrap()
+        .contains("exclusive feature-coverage resource"));
 }
 
 #[test]
 fn command_listing_cannot_qualify_as_a_compile() {
-    let mut step = generate_steps(&inventory()).remove(0);
+    let mut step = generate_steps(&inventory()).unwrap().remove(0);
     step.args.push("--print-command-list");
     assert!(step
         .configuration_error()

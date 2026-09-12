@@ -68,8 +68,10 @@ fn hack(snapshot: &SourceSnapshot) -> Output {
             "--each-feature",
             "--no-dev-deps",
             "--offline",
+            "--verbose",
         ])
-        .env("CARGO_BUILD_JOBS", "2");
+        .env("CARGO_BUILD_JOBS", "2")
+        .env("CARGO_TERM_VERBOSE", "true");
     snapshot.configure_check(&mut command);
     command.output().unwrap()
 }
@@ -77,7 +79,7 @@ fn hack(snapshot: &SourceSnapshot) -> Output {
 #[test]
 fn actual_no_dev_deps_exposes_a_masked_library_error_without_touching_the_caller() {
     let root = fixture(true);
-    crate::cargo_hack::require_version(root.path()).unwrap();
+    crate::cargo_hack::require_version(root.path(), Command::output).unwrap();
     let ordinary = Command::new("cargo")
         .args(["check", "-p", "subject", "--all-targets", "--offline"])
         .current_dir(root.path())
@@ -109,24 +111,64 @@ fn actual_no_dev_deps_exposes_a_masked_library_error_without_touching_the_caller
     assert_eq!(lock, fs::read(root.path().join("Cargo.lock")).unwrap());
     snapshot.finish(output.status.success()).unwrap();
     assert!(!disposable.exists());
+    assert!(root.path().join(TARGET_DIR).exists());
 }
 
 #[test]
 fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_directory() {
     let root = fixture(false);
+    let manifest = fs::read_to_string(root.path().join("subject/Cargo.toml")).unwrap();
+    write(
+        root.path(),
+        "subject/Cargo.toml",
+        &manifest.replace("[dependencies]\n", "[dependencies]\nitoa = '=1.0.18'\n"),
+    );
+    let private_target = root.path().canonicalize().unwrap().join(TARGET_DIR);
+    write(root.path(), "target/ordinary-job", "untouched");
+    for iteration in 0..2 {
+        let snapshot = snapshot(root.path());
+        assert_eq!(snapshot.target, private_target);
+        let output = hack(&snapshot);
+        let log = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{log}");
+        assert!(
+            log.contains(if iteration == 0 {
+                "Checking subject"
+            } else {
+                "Fresh subject"
+            }),
+            "{log}"
+        );
+        assert!(
+            log.contains(if iteration == 0 {
+                "Checking itoa"
+            } else {
+                "Fresh itoa"
+            }),
+            "{log}"
+        );
+        let disposable = snapshot.directory.path().to_owned();
+        snapshot.finish(true).unwrap();
+        assert!(!disposable.exists());
+        assert!(private_target.exists());
+        assert!(!root.path().join("target/debug").exists());
+        assert_eq!(
+            fs::read_to_string(root.path().join("target/ordinary-job")).unwrap(),
+            "untouched"
+        );
+    }
+    write(
+        root.path(),
+        "subject/src/lib.rs",
+        "compile_error!(\"changed after cached check\");\n",
+    );
     let snapshot = snapshot(root.path());
     let output = hack(&snapshot);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert!(String::from_utf8_lossy(&output.stderr).contains("Checking subject"));
-    assert!(snapshot.directory.path().join("target").exists());
-    assert!(!root.path().join("target").exists());
-    let disposable = snapshot.directory.path().to_owned();
-    snapshot.finish(output.status.success()).unwrap();
-    assert!(!disposable.exists());
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{log}");
+    assert!(log.contains("changed after cached check"), "{log}");
+    assert!(log.contains("Fresh itoa"), "{log}");
+    snapshot.finish(false).unwrap();
 }
 
 #[test]
@@ -151,6 +193,9 @@ fn simultaneous_snapshots_copy_dirty_and_untracked_bytes_without_shared_manifest
         "pub fn changed() {}\n"
     );
     assert_ne!(first.directory.path(), second.directory.path());
+    assert_eq!(first.target, second.target);
+    let other_workspace = fixture(false);
+    assert_ne!(first.target, snapshot(other_workspace.path()).target);
 }
 
 #[test]

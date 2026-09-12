@@ -8,9 +8,14 @@ use cargo_metadata::Metadata;
 
 use super::lockfile::Lockfile;
 
+// The verifier's exclusive FeatureCoverage resource owns this cache. Ordinary
+// Cargo steps never use it; only the independent source copy is disposable.
+pub(crate) const TARGET_DIR: &str = "target/acacia-dev/feature-coverage";
+
 pub(crate) struct SourceSnapshot {
     directory: tempfile::TempDir,
     source: PathBuf,
+    target: PathBuf,
     lockfile: Lockfile,
 }
 
@@ -36,6 +41,7 @@ impl SourceSnapshot {
         let snapshot = Self {
             directory,
             source,
+            target: caller.join(TARGET_DIR),
             lockfile: Lockfile::read(root)?,
         };
         let paths = crate::git_source_files::enumerate(
@@ -135,15 +141,13 @@ impl SourceSnapshot {
             .current_dir(&self.source)
             .env_remove("CARGO_PKG_NAME")
             .env_remove("CARGO_BUILD_TARGET")
-            .env("CARGO_TARGET_DIR", self.directory.path().join("target"))
-            .env("CARGO_BUILD_BUILD_DIR", self.directory.path().join("build"));
+            .env("CARGO_TARGET_DIR", &self.target)
+            .env("CARGO_BUILD_BUILD_DIR", self.target.join("build"));
     }
 
     pub(crate) fn configure_check(&self, command: &mut Command) {
         self.configure(command);
-        command
-            .arg("--target-dir")
-            .arg(self.directory.path().join("target"));
+        command.arg("--target-dir").arg(&self.target);
     }
 
     pub(crate) fn close(self) -> Result<(), String> {

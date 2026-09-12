@@ -13,31 +13,30 @@ pub(crate) fn feature_coverage_steps() -> Vec<Step> {
             let root = crate::workspace_root()
                 .map_err(|error| format!("locate Cargo workspace for feature coverage: {error}"))?;
             let inventory = CargoInventory::workspace(&root)?;
-            Ok(generate_steps(&inventory))
+            generate_steps(&inventory)
         })
         .clone()
         .expect("Cargo workspace metadata could not generate feature coverage steps")
 }
 
-fn generate_steps(inventory: &CargoInventory) -> Vec<Step> {
-    inventory
-        .packages
-        .iter()
-        .flat_map(|(name, package)| {
-            let package = Package {
-                name,
-                features: &package.features,
-                library: package
-                    .targets
-                    .iter()
-                    .any(|target| target.kind == InventoryKind::Library),
-                editor: crate::warnings::EDITOR_PACKAGES.contains(&name.as_str()),
-            };
-            matrix::package_checks(&package)
+fn generate_steps(inventory: &CargoInventory) -> Result<Vec<Step>, String> {
+    let mut steps = Vec::new();
+    for (name, package) in &inventory.packages {
+        let package = Package {
+            name,
+            features: &package.features,
+            library: package
+                .targets
+                .iter()
+                .any(|target| target.kind == InventoryKind::Library),
+        };
+        steps.extend(
+            matrix::package_checks(&package)?
                 .into_iter()
-                .map(move |check| feature_step(name, check))
-        })
-        .collect()
+                .map(|check| feature_step(name, check)),
+        );
+    }
+    Ok(steps)
 }
 
 fn feature_step(package: &str, check: Check) -> Step {
@@ -60,6 +59,7 @@ fn feature_step(package: &str, check: Check) -> Step {
     .with_evidence(EvidencePolicy::CompileOnly)
     .in_disposable_source()
     .with_env("CARGO_BUILD_JOBS", "2")
+    .with_workspace_env("CARGO_TARGET_DIR", crate::cargo_hack::TARGET_DIR)
     .using_exclusive_resource(StepResource::FeatureCoverage)
     .with_timeout(Duration::from_secs(1_200));
     match check.target {

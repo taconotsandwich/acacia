@@ -1,10 +1,27 @@
 use super::matrix::Target;
 
-// This is the existing bare engine contract. New std-only features do not
-// silently expand it; every desktop feature still receives its own check.
+// Bare host foundation from acacia-boot's normal graph and the no_std library
+// contracts. Empty selections still check the library with defaults disabled.
+// std-only/authoring features stay in the supported desktop matrix.
 pub(super) fn bare(package: &str) -> Option<&'static [&'static str]> {
     match package {
         "acacia" => Some(&["acacia-core"]),
+        "acacia-api-desc"
+        | "acacia-asset"
+        | "acacia-collections"
+        | "acacia-core"
+        | "acacia-engine-identity"
+        | "acacia-loader"
+        | "acacia-reflect" => Some(&[]),
+        "acacia-binary" => Some(&["typed-payload-encoding"]),
+        "acacia-app" => Some(&["dimension-2d", "dimension-3d", "native-plugin-embedded"]),
+        "acacia-ecs" => Some(&["dimension-2d", "dimension-3d"]),
+        "acacia-node" => Some(&[
+            "dimension-2d",
+            "dimension-3d",
+            "node-references",
+            "scripting",
+        ]),
         "acacia-script-rs" => Some(&["plugin", "dimension-2d", "dimension-3d"]),
         "acacia-scripting-core" => Some(&["host-time", "dimension-2d", "dimension-3d"]),
         "acacia-dylib" => Some(&["host-symbol"]),

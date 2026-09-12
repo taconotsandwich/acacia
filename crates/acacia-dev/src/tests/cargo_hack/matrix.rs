@@ -62,9 +62,8 @@ fn depth_two_really_checks_the_combined_dimensions() {
         name: "acacia-script-rs",
         features: &features,
         library: true,
-        editor: false,
     };
-    let checks = package_checks(&package);
+    let checks = package_checks(&package).unwrap();
     let check = checks
         .iter()
         .find(|check| check.target == native_target() && check.mode == "pairs")
@@ -89,9 +88,9 @@ fn bare_matrix_compiles_without_default_or_std_but_includes_plugin_and_both_dime
         name: "acacia-script-rs",
         features: &features,
         library: true,
-        editor: false,
     };
     for check in package_checks(&package)
+        .unwrap()
         .iter()
         .filter(|check| check.target == Target::Bare)
     {
@@ -108,6 +107,36 @@ fn bare_matrix_compiles_without_default_or_std_but_includes_plugin_and_both_dime
             assert!(log.contains("dimension-2d,dimension-3d"), "{log}");
         }
     }
+    for (name, declared) in [
+        ("acacia-core", vec!["std"]),
+        ("acacia-asset", vec!["std", "authoring"]),
+        ("acacia-loader", vec!["std", "hot-reload"]),
+        ("acacia-binary", vec!["std", "typed-payload-encoding"]),
+    ] {
+        let (root, features) = matrix_fixture(name, &declared,
+            "#![no_std]\n#[cfg(feature = \"std\")]\ncompile_error!(\"default std must stay out of bare libraries\");\n");
+        let checks = package_checks(&Package {
+            name,
+            features: &features,
+            library: true,
+        })
+        .unwrap();
+        let bare = checks
+            .iter()
+            .filter(|check| check.target == Target::Bare)
+            .collect::<Vec<_>>();
+        assert_eq!(bare.len(), 1, "{name}");
+        let output = run_check(root.path(), bare[0], false);
+        let log = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{name}: {log}");
+        assert!(log.contains("--no-default-features"), "{log}");
+        if name == "acacia-binary" {
+            assert!(log.contains("--features typed-payload-encoding"), "{log}");
+        } else {
+            assert_eq!(bare[0].mode, "baseline");
+            assert!(!log.contains("--features"), "{log}");
+        }
+    }
 }
 
 #[test]
@@ -120,9 +149,8 @@ fn only_powersets_receive_the_real_runtime_product_exclusion() {
         name: "acacia-runtime",
         features: &features,
         library: true,
-        editor: false,
     };
-    for check in package_checks(&package) {
+    for check in package_checks(&package).unwrap() {
         let powerset = check.mode == "pairs";
         assert_eq!(
             check
@@ -161,9 +189,8 @@ fn target_selection_excludes_authoring_only_on_windows_and_keeps_default_free_ba
         name: "acacia-app",
         features: &features,
         library: true,
-        editor: false,
     };
-    for check in package_checks(&package) {
+    for check in package_checks(&package).unwrap() {
         let output = run_check(root.path(), &check, true);
         assert!(
             output.status.success(),
@@ -174,13 +201,61 @@ fn target_selection_excludes_authoring_only_on_windows_and_keeps_default_free_ba
         assert!(commands.contains("--no-default-features"), "{commands}");
         assert_eq!(
             commands.contains("--features authoring"),
-            check.target != Target::Windows,
+            matches!(check.target, Target::Linux | Target::Macos),
             "{commands}"
         );
         if check.mode == "pairs" {
             assert!(commands.contains("dimension-2d,dimension-3d"), "{commands}");
         }
     }
+    for name in [
+        "acacia-build",
+        "acacia-dev",
+        "acacia-import",
+        "acacia-cli",
+        "acacia-editor",
+    ] {
+        let (root, features) = matrix_fixture(name, &["std"], "pub fn tool() {}\n");
+        let checks = package_checks(&Package {
+            name,
+            features: &features,
+            library: true,
+        })
+        .unwrap();
+        assert!(checks
+            .iter()
+            .all(|check| matches!(check.target, Target::Linux | Target::Macos)));
+        for target in [Target::Linux, Target::Macos] {
+            let each = checks
+                .iter()
+                .find(|check| check.target == target && check.mode == "each")
+                .unwrap();
+            let output = run_check(root.path(), each, true);
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+    }
+    let features = BTreeMap::from([
+        ("default".to_owned(), vec!["capture".to_owned()]),
+        ("capture".to_owned(), vec![]),
+    ]);
+    let checks = package_checks(&Package {
+        name: "acacia-engine-identity",
+        features: &features,
+        library: true,
+    })
+    .unwrap();
+    let windows = checks
+        .iter()
+        .find(|check| check.target == Target::Windows)
+        .unwrap();
+    assert!(windows
+        .args
+        .windows(2)
+        .any(|pair| pair == ["--exclude-features", "capture,default"]));
 }
 
 #[test]
@@ -194,9 +269,8 @@ fn stale_selected_feature_names_fail_instead_of_shrinking_the_matrix() {
         name: "acacia-script-rs",
         features: &features,
         library: true,
-        editor: false,
     };
-    let checks = package_checks(&package);
+    let checks = package_checks(&package).unwrap();
     let check = checks
         .iter()
         .find(|check| check.target == native_target() && check.mode == "pairs")
@@ -204,4 +278,13 @@ fn stale_selected_feature_names_fail_instead_of_shrinking_the_matrix() {
     let output = run_check(root.path(), check, false);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("assets"));
+    let unknown = Package {
+        name: "new-host-tool",
+        features: &features,
+        library: true,
+    };
+    assert!(package_checks(&unknown)
+        .err()
+        .unwrap()
+        .contains("no platform classification"));
 }
