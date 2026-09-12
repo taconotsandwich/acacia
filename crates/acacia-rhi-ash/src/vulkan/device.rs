@@ -493,3 +493,7 @@ pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[cfg(test)]
 #[path = "../tests/vulkan/device/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/vulkan/device/allocation.rs"]
+mod allocation_tests;

@@ -27,10 +27,19 @@ impl Allocation {
     ) -> RhiResult<Self> {
         // SAFETY: the caller retains the live, unbound buffer throughout allocation and binding.
         let requirements = unsafe { owner.raw().get_buffer_memory_requirements(buffer) };
-        let info = allocation_info(owner, requirements, intent, host_visible, false)?;
+        let info = allocation_info(
+            owner.memory_properties(),
+            requirements,
+            intent,
+            host_visible,
+            false,
+        )?;
         // SAFETY: VMA queries dedicated requirements for this buffer and honors our selected type.
-        let value = unsafe { owner.allocator().allocate_memory_for_buffer(buffer, &info) }
-            .map_err(|error| resource_error("failed to allocate Vulkan buffer memory", error))?;
+        let result = unsafe { owner.allocator().allocate_memory_for_buffer(buffer, &info) };
+        let value = allocation_result("failed to allocate Vulkan buffer memory", result, || {
+            // SAFETY: resource creation holds the API gate, including queue synchronization.
+            unsafe { owner.raw().device_wait_idle() }
+        })?;
         let allocation = Self {
             value: Mutex::new(value),
             owner: Arc::clone(owner),
@@ -53,11 +62,20 @@ impl Allocation {
         intent: MemoryIntent,
         require_lazy: bool,
     ) -> RhiResult<Self> {
-        let info = allocation_info(owner, requirements, intent, false, require_lazy)?;
+        let info = allocation_info(
+            owner.memory_properties(),
+            requirements,
+            intent,
+            false,
+            require_lazy,
+        )?;
         // SAFETY: the caller retains the live, unbound image throughout allocation and binding.
         // VMA queries dedicated requirements and enforces buffer/image granularity for blocks.
-        let value = unsafe { owner.allocator().allocate_memory_for_image(image, &info) }
-            .map_err(|error| resource_error("failed to allocate Vulkan image memory", error))?;
+        let result = unsafe { owner.allocator().allocate_memory_for_image(image, &info) };
+        let value = allocation_result("failed to allocate Vulkan image memory", result, || {
+            // SAFETY: resource creation holds the API gate, including queue synchronization.
+            unsafe { owner.raw().device_wait_idle() }
+        })?;
         let allocation = Self {
             value: Mutex::new(value),
             owner: Arc::clone(owner),
@@ -86,6 +104,12 @@ impl Allocation {
         })
     }
 
+    #[cfg(test)]
+    pub fn info(&self) -> vk_mem::AllocationInfo {
+        self.owner
+            .allocator()
+            .get_allocation_info(&lock(&self.value))
+    }
 }
 
 impl Drop for Allocation {
@@ -157,7 +181,7 @@ impl Drop for MappedAllocation<'_> {
 }
 
 fn allocation_info(
-    owner: &DeviceOwner,
+    properties: &vk::PhysicalDeviceMemoryProperties,
     requirements: vk::MemoryRequirements,
     intent: MemoryIntent,
     host_visible: bool,
@@ -173,7 +197,7 @@ fn allocation_info(
     let index = selector(
         requirements.memory_type_bits,
         requirements.size,
-        owner.memory_properties(),
+        properties,
         intent,
         host_visible,
     )
@@ -190,3 +214,27 @@ fn allocation_info(
         ..Default::default()
     })
 }
+
+fn allocation_result<T>(
+    operation: &'static str,
+    result: Result<T, vk::Result>,
+    probe: impl FnOnce() -> Result<(), vk::Result>,
+) -> RhiResult<T> {
+    result.map_err(|error| {
+        // VMA 3.3's default-pool allocation loop replaces exhausted allocation attempts with OOM,
+        // including a driver's DeviceLost. Only that normalized result needs a loss probe. A
+        // successful allocation never waits, and unrelated probe failures preserve the original.
+        let error = if error == vk::Result::ERROR_OUT_OF_DEVICE_MEMORY
+            && probe() == Err(vk::Result::ERROR_DEVICE_LOST)
+        {
+            vk::Result::ERROR_DEVICE_LOST
+        } else {
+            error
+        };
+        resource_error(operation, error)
+    })
+}
+
+#[cfg(test)]
+#[path = "../tests/vulkan/allocation/mod.rs"]
+mod tests;

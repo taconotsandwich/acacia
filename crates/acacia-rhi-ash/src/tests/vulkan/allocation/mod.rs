@@ -1,0 +1,305 @@
+use std::{
+    sync::Arc,
+    task::{Context, Poll, Waker},
+};
+
+use acacia_rhi::{
+    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, Extent3d,
+    FrameOperation, GraphicsFeatures, MemoryIntent, ObjectHandle, OrderedSubmission, PollMode,
+    RhiDevice, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    TextureViewDescriptor, TransferCommand, TransferPacket,
+};
+use ash::vk;
+
+use super::{allocation_info, allocation_result};
+use crate::vulkan::{
+    device::{lock, VulkanDevice},
+    live_device::live_adapter,
+};
+
+#[test]
+fn only_normalized_allocation_oom_probes_for_loss() {
+    assert_eq!(
+        allocation_result("allocate", Ok(7), || panic!("success must not wait")).unwrap(),
+        7
+    );
+    let error =
+        allocation_result::<()>("allocate", Err(vk::Result::ERROR_MEMORY_MAP_FAILED), || {
+            panic!("unrelated failures must not wait")
+        })
+        .unwrap_err();
+    assert!(matches!(error, acacia_rhi::RhiError::Backend { .. }));
+    for probe in [
+        Ok(()),
+        Err(vk::Result::ERROR_OUT_OF_HOST_MEMORY),
+        Err(vk::Result::ERROR_UNKNOWN),
+    ] {
+        let error = allocation_result::<()>(
+            "allocate",
+            Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY),
+            || probe,
+        )
+        .unwrap_err();
+        let acacia_rhi::RhiError::ResourceExhausted { reason } = error else {
+            panic!("original OOM survives");
+        };
+        assert_eq!(
+            reason,
+            format!("allocate: {}", vk::Result::ERROR_OUT_OF_DEVICE_MEMORY)
+        );
+    }
+}
+
+#[test]
+fn confirmed_device_loss_prevents_transient_retry() {
+    let mut probes = 0;
+    let error = allocation_result::<()>(
+        "allocate",
+        Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY),
+        || {
+            probes += 1;
+            Err(vk::Result::ERROR_DEVICE_LOST)
+        },
+    )
+    .unwrap_err();
+    assert_eq!(probes, 1);
+    assert!(matches!(error, acacia_rhi::RhiError::DeviceLost { .. }));
+    assert!(!crate::vulkan::resources::should_retry_transient(&error));
+}
+
+#[test]
+fn vma_receives_only_the_policy_selected_type_and_no_automatic_usage() {
+    let properties = vk::PhysicalDeviceMemoryProperties::default()
+        .memory_types(&[
+            vk::MemoryType {
+                property_flags: vk::MemoryPropertyFlags::DEVICE_LOCAL,
+                heap_index: 0,
+            },
+            vk::MemoryType {
+                property_flags: vk::MemoryPropertyFlags::HOST_VISIBLE,
+                heap_index: 0,
+            },
+        ])
+        .memory_heaps(&[vk::MemoryHeap {
+            size: 4096,
+            flags: vk::MemoryHeapFlags::DEVICE_LOCAL,
+        }]);
+    let requirements = vk::MemoryRequirements {
+        size: 64,
+        alignment: 16,
+        memory_type_bits: 3,
+    };
+    for intent in [
+        MemoryIntent::CpuWriteOnce,
+        MemoryIntent::CpuWriteOften,
+        MemoryIntent::CpuReadback,
+    ] {
+        let info = allocation_info(&properties, requirements, intent, false, false).unwrap();
+        assert!(matches!(info.usage, vk_mem::MemoryUsage::Unknown));
+        assert_eq!(info.memory_type_bits, 1);
+        assert!(info.required_flags.is_empty());
+        assert!(info.preferred_flags.is_empty());
+        let mapped = allocation_info(&properties, requirements, intent, true, false).unwrap();
+        assert_eq!(mapped.memory_type_bits, 2);
+        assert_eq!(mapped.required_flags, vk::MemoryPropertyFlags::HOST_VISIBLE);
+    }
+}
+
+fn buffer(device: &VulkanDevice, size: u64) -> BufferHandle {
+    device
+        .create_buffer(&BufferDescriptor {
+            label: None,
+            size,
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+            memory: MemoryIntent::CpuReadback,
+        })
+        .unwrap()
+}
+
+#[test]
+fn live_shared_blocks_map_simultaneously_at_nonzero_offsets() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let handles: Vec<_> = (0..16).map(|_| buffer(&device, 513)).collect();
+    let natives: Vec<_> = handles
+        .iter()
+        .map(|handle| Arc::clone(lock(&device.buffers).get(*handle).unwrap()))
+        .collect();
+    let stats = device.owner.memory_statistics().unwrap();
+    assert_eq!(stats.allocations, 16);
+    assert!(stats.blocks < stats.allocations);
+    assert!(stats.block_bytes >= stats.allocation_bytes);
+    let first = natives[0].allocation.as_ref().unwrap();
+    let second = natives
+        .iter()
+        .skip(1)
+        .map(|buffer| buffer.allocation.as_ref().unwrap())
+        .find(|allocation| allocation.info().device_memory == first.info().device_memory)
+        .unwrap();
+    assert_ne!(first.info().offset, second.info().offset);
+    assert!(second.info().offset > 0);
+    // SAFETY: none of these buffers have been submitted, and each map guard owns a distinct range.
+    let mut left = unsafe { first.map().unwrap() };
+    let mut right = unsafe { second.map().unwrap() };
+    left.write(0, &[0x19; 513]).unwrap();
+    right.write(0, &[0xb7; 513]).unwrap();
+    right.write(3, &[0x42; 507]).unwrap();
+    assert_eq!(left.read(0, 513).unwrap(), vec![0x19; 513]);
+    assert_eq!(right.read(3, 507).unwrap(), vec![0x42; 507]);
+    assert_eq!(right.read(0, 3).unwrap(), vec![0xb7; 3]);
+    drop(left);
+    assert_eq!(right.read(510, 3).unwrap(), vec![0xb7; 3]);
+    drop(right);
+    // SAFETY: still no GPU use; remapping after both block references retire must remain valid.
+    assert_eq!(
+        unsafe { first.map().unwrap() }.read(0, 513).unwrap(),
+        vec![0x19; 513]
+    );
+    drop(natives);
+    for handle in handles {
+        device.destroy(ObjectHandle::Buffer(handle)).unwrap();
+    }
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+}
+
+fn writes(buffers: &[BufferHandle]) -> OrderedSubmission {
+    OrderedSubmission {
+        label: None,
+        packets: vec![CommandPacket {
+            label: None,
+            operations: vec![FrameOperation::Transfer(TransferPacket {
+                label: None,
+                commands: buffers
+                    .iter()
+                    .enumerate()
+                    .map(|(index, buffer)| TransferCommand::WriteBuffer {
+                        buffer: *buffer,
+                        offset: 0,
+                        data: vec![index as u8 + 7; 512],
+                    })
+                    .collect(),
+            })],
+        }],
+    }
+}
+
+#[test]
+fn live_submissions_retain_allocations_until_fence_retirement() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let buffers = [buffer(&device, 512), buffer(&device, 512)];
+    let after = device.submit(writes(&buffers)).unwrap();
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 4);
+    for handle in buffers {
+        device.destroy(ObjectHandle::Buffer(handle)).unwrap();
+    }
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 4);
+    device.poll(PollMode::WaitFor(after)).unwrap();
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+}
+
+#[test]
+fn live_pending_readback_keeps_its_suballocation_after_handle_destruction() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let buffers = [buffer(&device, 512), buffer(&device, 512)];
+    let first = Arc::clone(lock(&device.buffers).get(buffers[0]).unwrap());
+    let second = Arc::clone(lock(&device.buffers).get(buffers[1]).unwrap());
+    let info = second.allocation.as_ref().unwrap().info();
+    assert!(info.offset > 0);
+    assert_eq!(
+        info.device_memory,
+        first.allocation.as_ref().unwrap().info().device_memory
+    );
+    drop((first, second));
+    let after = device.submit(writes(&buffers)).unwrap();
+    let mut future = device.read_buffer(BufferReadback {
+        buffer: buffers[1],
+        range: 3..509,
+        after,
+    });
+    for handle in buffers {
+        device.destroy(ObjectHandle::Buffer(handle)).unwrap();
+    }
+    let mut context = Context::from_waker(Waker::noop());
+    let Poll::Ready(result) = future.as_mut().poll(&mut context) else {
+        panic!("synchronous readback");
+    };
+    assert_eq!(result.unwrap(), vec![8; 506]);
+    drop(future);
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+}
+
+#[test]
+fn live_texture_views_and_device_shutdown_preserve_allocation_ownership() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let texture = device
+        .create_texture(&TextureDescriptor {
+            label: None,
+            size: Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::TEXTURE_BINDING,
+            memory: MemoryIntent::GpuOnly,
+            view_formats: vec![],
+        })
+        .unwrap();
+    let view = device
+        .create_texture_view(texture, &TextureViewDescriptor::default())
+        .unwrap();
+    let retained = Arc::clone(lock(&device.texture_views).get(view).unwrap());
+    device.destroy(ObjectHandle::Texture(texture)).unwrap();
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 1);
+    let weak = Arc::downgrade(&device.owner);
+    let buffers = [buffer(&device, 512)];
+    device.submit(writes(&buffers)).unwrap();
+    drop(device);
+    assert_eq!(
+        weak.upgrade()
+            .unwrap()
+            .memory_statistics()
+            .unwrap()
+            .allocations,
+        1
+    );
+    drop(retained);
+    assert!(weak.upgrade().is_none());
+}
+
+#[test]
+fn live_transient_attachment_allocation_uses_lazy_or_ordinary_fallback() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let texture = device
+        .create_texture(&TextureDescriptor {
+            label: None,
+            size: Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::RENDER_ATTACHMENT,
+            memory: MemoryIntent::TransientAttachment,
+            view_formats: vec![],
+        })
+        .unwrap();
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 1);
+    device.destroy(ObjectHandle::Texture(texture)).unwrap();
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+}

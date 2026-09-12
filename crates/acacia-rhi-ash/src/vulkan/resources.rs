@@ -407,7 +407,7 @@ fn native_format(
     })
 }
 
-fn should_retry_transient(error: &RhiError) -> bool {
+pub(super) fn should_retry_transient(error: &RhiError) -> bool {
     !matches!(error, RhiError::DeviceLost { .. })
 }
 
