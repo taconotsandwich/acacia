@@ -21,7 +21,7 @@ mod snapshot;
 pub(crate) use snapshot::{SourceSnapshot, TARGET_DIR};
 
 pub(crate) const VERSION: &str = "0.6.45";
-const INSTALL_HINT: &str = "cargo install --locked cargo-hack --version =0.6.45";
+const INSTALL_HINT: &str = "cargo install --locked cargo-hack --version '=0.6.45'";
 
 pub(crate) fn require_version(
     root: &Path,
