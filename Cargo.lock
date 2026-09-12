@@ -592,11 +592,10 @@ name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-fs",
  "acacia-import-protocol",
- "flume",
  "insta",
  "libloading 0.9.0",
- "notify",
  "serde_json",
  "spin",
  "tempfile",

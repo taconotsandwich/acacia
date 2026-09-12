@@ -1,16 +1,15 @@
-#[cfg(feature = "hot-reload")]
 use core::time::Duration;
-#[cfg(feature = "hot-reload")]
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-#[cfg(feature = "hot-reload")]
 use std::time::Instant;
 
-#[cfg(feature = "hot-reload")]
-use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use acacia_fs::watch::{
+    notify::{self, EventKind, RecursiveMode},
+    EventWatcher, WatchBatch,
+};
 
-#[cfg(feature = "hot-reload")]
-const DEBOUNCE_MS: u64 = 200;
+const QUIET_PERIOD: Duration = Duration::from_millis(200);
+const RETRY_INTERVAL: Duration = Duration::from_secs(1);
 
 /// A change event for a watched plugin library.
 #[derive(Debug, Clone)]
@@ -20,31 +19,22 @@ pub struct WatchEvent {
 }
 
 /// Watches plugin output directories for dylib changes.
-#[cfg(feature = "hot-reload")]
 pub struct LibWatcher {
-    _watcher: RecommendedWatcher,
-    receiver: flume::Receiver<notify::Result<notify::Event>>,
-    /// Map from exact dylib path to plugin name.
+    watcher: EventWatcher,
     tracked: HashMap<PathBuf, String>,
-    /// Parent directories already registered with notify.
     watched_dirs: HashSet<PathBuf>,
-    /// Last event time per plugin name, for debouncing.
-    last_event: HashMap<String, Instant>,
+    pending: HashMap<PathBuf, Instant>,
+    rescan_at: Option<Instant>,
 }
 
-#[cfg(feature = "hot-reload")]
 impl LibWatcher {
     pub fn new() -> Result<Self, notify::Error> {
-        let (tx, rx) = flume::unbounded();
-        let watcher = notify::recommended_watcher(move |event| {
-            let _ = tx.send(event);
-        })?;
         Ok(Self {
-            _watcher: watcher,
-            receiver: rx,
+            watcher: EventWatcher::new(QUIET_PERIOD)?,
             tracked: HashMap::new(),
             watched_dirs: HashSet::new(),
-            last_event: HashMap::new(),
+            pending: HashMap::new(),
+            rescan_at: None,
         })
     }
 
@@ -53,11 +43,10 @@ impl LibWatcher {
     /// `name` is the plugin name. `dylib_path` is the full path to the dylib file.
     /// The watcher monitors the parent directory of the dylib.
     pub fn watch(&mut self, name: &str, dylib_path: &Path) -> Result<(), notify::Error> {
-        let dir = dylib_path.parent().unwrap_or(dylib_path);
-        let dir = dir.to_path_buf();
-        if !self.watched_dirs.contains(&dir) {
-            self._watcher.watch(&dir, RecursiveMode::NonRecursive)?;
-            self.watched_dirs.insert(dir);
+        let dir = parent_dir(dylib_path);
+        if !self.watched_dirs.contains(dir) {
+            self.watcher.watch(dir, RecursiveMode::NonRecursive)?;
+            self.watched_dirs.insert(dir.to_path_buf());
         }
         self.tracked
             .insert(dylib_path.to_path_buf(), name.to_owned());
@@ -65,72 +54,174 @@ impl LibWatcher {
     }
 
     /// Stop watching a plugin.
-    pub fn unwatch(&mut self, name: &str) {
-        let path = self
+    pub fn unwatch(&mut self, name: &str) -> Result<(), notify::Error> {
+        let Some(path) = self
             .tracked
             .iter()
-            .find(|(_, n)| n.as_str() == name)
-            .map(|(path, _)| path.clone());
-        if let Some(path) = path {
-            let dir = path.parent().map(Path::to_path_buf);
-            self.tracked.remove(&path);
-            self.last_event.remove(name);
-            if let Some(dir) = dir {
-                let still_tracked = self
-                    .tracked
-                    .keys()
-                    .any(|tracked| tracked.parent() == Some(dir.as_path()));
-                if !still_tracked {
-                    let _ = self._watcher.unwatch(&dir);
-                    self.watched_dirs.remove(&dir);
-                }
+            .find(|(_, tracked_name)| tracked_name.as_str() == name)
+            .map(|(path, _)| path.clone())
+        else {
+            return Ok(());
+        };
+        let dir = parent_dir(&path);
+        let shared = self
+            .tracked
+            .keys()
+            .any(|tracked| tracked != &path && parent_dir(tracked) == dir);
+        if !shared {
+            if let Err(error) = self.watcher.unwatch(dir) {
+                self.request_rescan();
+                return Err(error);
             }
+            self.watched_dirs.remove(dir);
+        }
+        self.tracked.remove(&path);
+        self.pending.remove(&path);
+        Ok(())
+    }
+
+    pub fn request_rescan(&mut self) {
+        self.request_rescan_at(Instant::now());
+    }
+
+    fn request_rescan_at(&mut self, now: Instant) {
+        let retry_at = now + RETRY_INTERVAL;
+        self.rescan_at.get_or_insert(retry_at);
+        for path in self.tracked.keys() {
+            self.pending.entry(path.clone()).or_insert(retry_at);
         }
     }
 
     /// Non-blocking poll for pending change events.
-    ///
-    /// Returns deduplicated events with 200ms debounce per plugin.
-    pub fn poll(&mut self) -> Vec<WatchEvent> {
-        let now = Instant::now();
-        let debounce = Duration::from_millis(DEBOUNCE_MS);
-        let mut result = Vec::new();
+    pub fn poll(&mut self) -> Result<Vec<WatchEvent>, Vec<notify::Error>> {
+        self.poll_batches(self.watcher.drain(), Instant::now())
+    }
 
-        // Drain all pending filesystem events.
-        while let Ok(event_result) = self.receiver.try_recv() {
-            let event = match event_result {
-                Ok(e) => e,
-                Err(_) => continue,
-            };
-
-            // Only react to create/modify events (covers write + rename-into-place).
-            if !matches!(event.kind, EventKind::Create(_) | EventKind::Modify(_)) {
-                continue;
-            }
-
-            for path in &event.paths {
-                if let Some(name) = self.tracked.get(path) {
-                    // Apply debounce: skip if last event was too recent.
-                    let should_emit = self
-                        .last_event
-                        .get(name.as_str())
-                        .is_none_or(|last| now.duration_since(*last) >= debounce);
-
-                    if should_emit {
-                        self.last_event.insert(name.clone(), now);
-                        result.push(WatchEvent {
-                            name: name.clone(),
-                            path: path.clone(),
-                        });
+    fn poll_batches(
+        &mut self,
+        batches: Vec<WatchBatch>,
+        now: Instant,
+    ) -> Result<Vec<WatchEvent>, Vec<notify::Error>> {
+        let mut errors = Vec::new();
+        for batch in batches {
+            match batch {
+                Err(batch_errors) => {
+                    errors.extend(batch_errors);
+                    self.request_rescan_at(now);
+                }
+                Ok(events) => {
+                    for event in events {
+                        if event.need_rescan() || matches!(event.kind, EventKind::Any) {
+                            self.request_rescan_at(now);
+                        }
+                        if !matches!(
+                            event.kind,
+                            EventKind::Any
+                                | EventKind::Create(_)
+                                | EventKind::Modify(_)
+                                | EventKind::Remove(_)
+                        ) {
+                            continue;
+                        }
+                        for path in &event.paths {
+                            if self.tracked.contains_key(path) {
+                                self.pending.insert(path.clone(), now);
+                            }
+                            if self.watched_dirs.iter().any(|dir| dir.starts_with(path)) {
+                                self.request_rescan_at(now);
+                            }
+                        }
                     }
                 }
             }
         }
 
-        result
+        if self.rescan_at.is_some_and(|retry_at| retry_at <= now) {
+            match self.repair_registrations() {
+                Ok(()) => {
+                    self.rescan_at = None;
+                    for path in self.tracked.keys() {
+                        self.pending
+                            .entry(path.clone())
+                            .or_insert(now + QUIET_PERIOD);
+                    }
+                }
+                Err(watch_errors) => {
+                    errors.extend(watch_errors);
+                    self.rescan_at = Some(now + RETRY_INTERVAL);
+                }
+            }
+        }
+
+        let ready: Vec<PathBuf> = self
+            .pending
+            .iter()
+            .filter(|(_, retry_at)| **retry_at <= now)
+            .map(|(path, _)| path.clone())
+            .collect();
+        let mut events = Vec::new();
+        for path in ready {
+            match std::fs::metadata(&path) {
+                Ok(metadata) if metadata.is_file() => {
+                    if let Some(name) = self.tracked.get(&path) {
+                        events.push(WatchEvent {
+                            name: name.clone(),
+                            path,
+                        });
+                    }
+                }
+                result => {
+                    let error = match result {
+                        Ok(_) => Some(notify::Error::generic("plugin path is not a file")),
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+                        Err(error) => Some(notify::Error::io(error)),
+                    };
+                    if let Some(error) = error {
+                        errors.push(error.add_path(path.clone()));
+                    }
+                    if !parent_dir(&path).is_dir() {
+                        self.rescan_at.get_or_insert(now + RETRY_INTERVAL);
+                    }
+                    self.pending.insert(path, now + RETRY_INTERVAL);
+                }
+            }
+        }
+        if errors.is_empty() {
+            for event in &events {
+                self.pending.remove(&event.path);
+            }
+            Ok(events)
+        } else {
+            Err(errors)
+        }
+    }
+
+    fn repair_registrations(&mut self) -> Result<(), Vec<notify::Error>> {
+        let mut watcher = EventWatcher::new(QUIET_PERIOD).map_err(|error| vec![error])?;
+        let dirs: HashSet<PathBuf> = self
+            .tracked
+            .keys()
+            .map(|path| parent_dir(path).to_path_buf())
+            .collect();
+        let mut errors = Vec::new();
+        for dir in &dirs {
+            if let Err(error) = watcher.watch(dir, RecursiveMode::NonRecursive) {
+                errors.push(error);
+            }
+        }
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        self.watcher = watcher;
+        self.watched_dirs = dirs;
+        Ok(())
     }
 }
 
-#[cfg(all(test, feature = "hot-reload"))]
+fn parent_dir(path: &Path) -> &Path {
+    path.parent().unwrap_or(path)
+}
+
+#[cfg(test)]
 #[path = "tests/watcher/mod.rs"]
 mod tests;

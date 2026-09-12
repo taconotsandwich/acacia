@@ -190,15 +190,29 @@ impl App {
         let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() else {
             return;
         };
-        let events = watcher.0.poll();
+        let events = match watcher.0.poll() {
+            Ok(events) => events,
+            Err(errors) => {
+                for error in errors {
+                    tracing::warn!("Native plugin watcher failed; reconciliation queued: {error}");
+                }
+                return;
+            }
+        };
         if events.is_empty() {
             return;
         }
         let registry = match self.world.get_resource_mut::<DylibRegistry>() {
             Some(r) => &mut r.0 as *mut acacia_dylib::FunctionRegistry,
-            None => return,
+            None => {
+                if let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() {
+                    watcher.0.request_rescan();
+                }
+                return;
+            }
         };
         let mut reloaded: Vec<(String, PathBuf)> = Vec::new();
+        let mut retry = false;
         for event in events {
             // SAFETY: DylibWatcher and DylibRegistry are disjoint resources.
             let reg = unsafe { &mut *registry };
@@ -213,7 +227,13 @@ impl App {
                 }
                 Err(e) => {
                     tracing::warn!("Failed to hot-reload '{}': {}", event.name, e);
+                    retry = true;
                 }
+            }
+        }
+        if retry {
+            if let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() {
+                watcher.0.request_rescan();
             }
         }
         // Notify outside the raw-pointer/registry-borrow region to avoid
