@@ -77,6 +77,7 @@ ureq = { workspace = true, optional = true }
 webpki-root-certs = { workspace = true, optional = true }
 
 [dev-dependencies]
+criterion.workspace = true
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
 acacia-binary = { path = "../acacia-binary", default-features = false, features = ["authoring"] }
 wiremock.workspace = true
@@ -86,3 +87,17 @@ toml = { workspace = true, features = ["parse", "display"] }
 name = "integration"
 path = "tests/integration/main.rs"
 required-features = ["authoring"]
+
+[[test]]
+name = "eviction_contract"
+required-features = ["std"]
+
+[[bench]]
+name = "eviction"
+harness = false
+required-features = ["std"]
+
+[[bench]]
+name = "eviction_allocations"
+harness = false
+required-features = ["std"]

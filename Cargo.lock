@@ -1425,6 +1425,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-engine-identity",
  "arc-swap",
+ "criterion",
  "dashmap",
  "flume",
  "lz4_flex",
