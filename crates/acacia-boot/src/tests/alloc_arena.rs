@@ -165,6 +165,33 @@ fn fully_freed_arena_can_move_before_reuse() {
 }
 
 #[test]
+fn fully_freed_arena_can_be_reboxed_repeatedly() {
+    type Arena = ArenaAllocator<4096>;
+
+    fn unbox(arena: Box<Arena>) -> Arena {
+        *arena
+    }
+
+    let layout = Layout::from_size_align(128, 32).unwrap();
+    let mut arena = Box::new(Arena::new());
+    for _ in 0..64 {
+        // SAFETY: return the allocation before moving its backing. The next
+        // Box may reuse this address with a different allocation provenance.
+        unsafe {
+            let allocation = arena.alloc(layout);
+            assert!(!allocation.is_null());
+            allocation.write_bytes(0x6a, layout.size());
+            assert_eq!(
+                core::slice::from_raw_parts(allocation, layout.size()),
+                &[0x6a; 128]
+            );
+            arena.dealloc(allocation, layout);
+        }
+        arena = Box::new(unbox(arena));
+    }
+}
+
+#[test]
 fn concurrent_allocations_preserve_disjoint_live_contents() {
     let arena = ArenaAllocator::<65536>::new();
     std::thread::scope(|scope| {

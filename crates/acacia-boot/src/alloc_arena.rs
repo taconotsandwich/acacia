@@ -7,7 +7,6 @@ use talc::{base::Talc, source::Manual, DefaultBinning};
 
 struct ArenaState {
     allocator: Talc<Manual, DefaultBinning>,
-    base_address: usize,
     live_allocations: usize,
 }
 
@@ -15,7 +14,6 @@ impl ArenaState {
     const fn new() -> Self {
         Self {
             allocator: Talc::new(Manual),
-            base_address: 0,
             live_allocations: 0,
         }
     }
@@ -40,16 +38,12 @@ impl<const N: usize> ArenaAllocator<N> {
     }
 
     fn initialize(&self, state: &mut ArenaState) -> bool {
-        let base = self.storage.get().cast::<u8>();
-        if state.base_address != base.addr() {
-            if state.live_allocations != 0 {
-                return false;
-            }
-            // A completely freed local arena may move. Discard Talc's internal
-            // pointers before claiming its backing at the new address. Static
-            // global allocators take this path only once.
+        if state.live_allocations == 0 {
+            // An empty arena may have moved, even back to the same address.
+            // Reclaim through fresh pointers instead of retaining provenance
+            // from its previous backing storage.
             *state = ArenaState::new();
-            state.base_address = base.addr();
+            let base = self.storage.get().cast::<u8>();
             // SAFETY: the mutex exclusively owns this fixed region, with no live
             // allocations. Manual never acquires memory from another source.
             return unsafe { state.allocator.claim(base, N) }.is_some();
