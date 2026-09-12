@@ -1,9 +1,12 @@
 use std::{
     ffi::{OsStr, OsString},
-    fs::{self, ReadDir},
-    io,
+    fs, io,
+    num::NonZeroUsize,
     path::{Path, PathBuf},
+    sync::mpsc::{self, Sender},
 };
+
+use ignore::{DirEntry, WalkBuilder, WalkState};
 
 /// Controls how symbolic links encountered during a directory walk are handled.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -46,6 +49,8 @@ pub struct WalkOptions {
     pub skip_dirs: &'static [&'static str],
     /// How to handle symbolic links.
     pub symlinks: SymlinkPolicy,
+    /// Maximum traversal workers. Defaults to two; one uses the same walker.
+    pub threads: NonZeroUsize,
 }
 
 impl Default for WalkOptions {
@@ -56,12 +61,15 @@ impl Default for WalkOptions {
             skip_hidden: false,
             skip_dirs: &[],
             symlinks: SymlinkPolicy::AsFile,
+            threads: NonZeroUsize::new(2).expect("two is nonzero"),
         }
     }
 }
 
 impl WalkOptions {
-    /// Preserve the filesystem's directory-entry order instead of sorting.
+    /// Leave results in unspecified traversal order instead of sorting.
+    ///
+    /// The order may vary between walks, including with a single worker.
     #[must_use]
     pub const fn unsorted(mut self) -> Self {
         self.sorted = false;
@@ -95,14 +103,22 @@ impl WalkOptions {
         self.symlinks = policy;
         self
     }
+
+    /// Set the nonzero traversal worker budget.
+    #[must_use]
+    pub const fn threads(mut self, threads: NonZeroUsize) -> Self {
+        self.threads = threads;
+        self
+    }
 }
 
 /// Recursively collect every non-directory entry below `dir`.
 ///
 /// Directories named in [`WalkOptions::skip_dirs`] are pruned rather than
-/// descended into. Directory symlinks are never descended into. When sorting is enabled, the
-/// final vector is sorted with [`Vec::sort`] using component-wise [`PathBuf`]
-/// ordering.
+/// descended into. Directory symlinks below the root are never descended into.
+/// The root follows [`fs::read_dir`] semantics, including following a directory
+/// symlink. The root itself is excluded. When sorting is enabled, the final
+/// vector is sorted with [`Vec::sort`] using component-wise [`PathBuf`] ordering.
 ///
 /// # Errors
 ///
@@ -110,8 +126,10 @@ impl WalkOptions {
 /// entry's type cannot be inspected, or the walk encounters a symbolic link
 /// while using [`SymlinkPolicy::Reject`].
 pub fn walk_files(dir: &Path, options: WalkOptions) -> io::Result<Vec<PathBuf>> {
-    let entries = match fs::read_dir(dir) {
-        Ok(entries) => entries,
+    // Only this initial read may turn NotFound into an empty success. It also
+    // preserves read_dir's errors for file roots and its handling of root links.
+    match fs::read_dir(dir) {
+        Ok(_) => {}
         Err(error)
             if error.kind() == io::ErrorKind::NotFound
                 && options.missing_dir == MissingDir::Empty =>
@@ -119,57 +137,121 @@ pub fn walk_files(dir: &Path, options: WalkOptions) -> io::Result<Vec<PathBuf>> 
             return Ok(Vec::new());
         }
         Err(error) => return Err(error),
+    }
+
+    // ignore treats a bare `-` as stdin, while our API treats it as a directory.
+    let walk_root = if dir == Path::new("-") {
+        Path::new(".").join(dir)
+    } else {
+        dir.to_path_buf()
     };
+    let (sender, results) = mpsc::channel();
+    WalkBuilder::new(&walk_root)
+        .standard_filters(false)
+        .follow_links(false)
+        .threads(options.threads.get())
+        // A visitor's Skip happens after read_dir. Filter before scheduling so
+        // pruned and hidden subtrees are never opened in the first place.
+        .filter_entry(move |entry| {
+            let hidden =
+                options.skip_hidden && entry.file_name().as_encoded_bytes().starts_with(b".");
+            let pruned = entry.file_type().is_some_and(|kind| kind.is_dir())
+                && options
+                    .skip_dirs
+                    .iter()
+                    .any(|name| entry.file_name() == *name);
+            !(hidden || pruned)
+        })
+        .build_parallel()
+        .run(|| {
+            let mut visitor = FileVisitor {
+                sender: &sender,
+                symlinks: options.symlinks,
+                root: dir,
+                walk_root: &walk_root,
+                files: Vec::new(),
+                error: None,
+            };
+            Box::new(move |entry| visitor.visit(entry))
+        });
+    drop(sender);
 
     let mut files = Vec::new();
-    walk_entries(entries, &options, &mut files)?;
+    // run joins every worker. Each visitor sends one buffer on drop, including
+    // the setup visitor that can report root errors before workers are started.
+    for result in results {
+        files.extend(result?);
+    }
     if options.sorted {
         files.sort();
     }
     Ok(files)
 }
 
-fn walk_entries(
-    entries: ReadDir,
-    options: &WalkOptions,
-    files: &mut Vec<PathBuf>,
-) -> io::Result<()> {
-    for entry in entries {
-        let entry = entry?;
-        if options.skip_hidden && entry.file_name().as_encoded_bytes().starts_with(b".") {
-            continue;
+struct FileVisitor<'a> {
+    sender: &'a Sender<io::Result<Vec<PathBuf>>>,
+    symlinks: SymlinkPolicy,
+    root: &'a Path,
+    walk_root: &'a Path,
+    files: Vec<PathBuf>,
+    error: Option<io::Error>,
+}
+
+impl FileVisitor<'_> {
+    fn visit(&mut self, entry: Result<DirEntry, ignore::Error>) -> WalkState {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                self.error = Some(if error.io_error().is_some() {
+                    error.into_io_error().expect("I/O error was inspected")
+                } else {
+                    io::Error::other(error)
+                });
+                return WalkState::Quit;
+            }
+        };
+        if entry.depth() == 0 || entry.file_type().is_some_and(|kind| kind.is_dir()) {
+            return WalkState::Continue;
         }
 
-        let path = entry.path();
-        let file_type = entry.file_type()?;
-        if file_type.is_symlink() {
-            match options.symlinks {
-                SymlinkPolicy::AsFile => files.push(path),
-                SymlinkPolicy::Skip => {}
+        let path = if self.root == Path::new("-") {
+            self.root.join(
+                entry
+                    .path()
+                    .strip_prefix(self.walk_root)
+                    .expect("entry below root"),
+            )
+        } else {
+            entry.path().to_path_buf()
+        };
+        if entry.path_is_symlink() {
+            match self.symlinks {
+                SymlinkPolicy::AsFile => {}
+                SymlinkPolicy::Skip => return WalkState::Continue,
                 SymlinkPolicy::Reject => {
-                    return Err(io::Error::new(
+                    self.error = Some(io::Error::new(
                         io::ErrorKind::InvalidData,
                         format!("noncanonical symlink `{}`", path.display()),
                     ));
+                    return WalkState::Quit;
                 }
             }
-            continue;
         }
-
-        if file_type.is_dir() {
-            if options
-                .skip_dirs
-                .iter()
-                .any(|name| entry.file_name() == *name)
-            {
-                continue;
-            }
-            walk_entries(fs::read_dir(path)?, options, files)?;
-        } else {
-            files.push(path);
-        }
+        self.files.push(path);
+        WalkState::Continue
     }
-    Ok(())
+}
+
+impl Drop for FileVisitor<'_> {
+    fn drop(&mut self) {
+        let result = match self.error.take() {
+            Some(error) => Err(error),
+            None => Ok(std::mem::take(&mut self.files)),
+        };
+        self.sender
+            .send(result)
+            .expect("receiver lives until the walk joins");
+    }
 }
 
 /// Recursively copy the contents of `src` into `dst`.
