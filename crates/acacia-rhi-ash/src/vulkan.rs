@@ -1,4 +1,5 @@
 mod adapter;
+mod allocation;
 mod barriers;
 mod bindings;
 mod compute;

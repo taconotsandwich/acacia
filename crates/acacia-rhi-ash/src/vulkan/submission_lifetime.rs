@@ -1,4 +1,4 @@
-use std::{ptr, sync::Arc};
+use std::sync::Arc;
 
 use acacia_rhi::{
     BindGroupHandle, BufferHandle, ComputePipelineHandle, MemoryIntent, QuerySetHandle,
@@ -7,10 +7,10 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{
+    allocation::Allocation,
     bindings::NativeBindGroup,
     device::{lock, DeviceOwner, VulkanDevice},
-    error::{backend_error, resource_error},
-    memory::select_memory_type,
+    error::resource_error,
     pipelines::{NativeComputePipeline, NativeRenderPipeline},
     queries::NativeQuerySet,
     resources::{NativeBuffer, NativeTexture, NativeTextureView},
@@ -87,7 +87,7 @@ impl Drop for OwnedFence {
 
 pub(super) struct StagingBuffer {
     pub value: vk::Buffer,
-    memory: vk::DeviceMemory,
+    allocation: Option<Allocation>,
     owner: Arc<DeviceOwner>,
 }
 
@@ -111,85 +111,24 @@ impl StagingBuffer {
             .map_err(|error| resource_error("failed to create Vulkan staging buffer", error))?;
         let mut staging = Self {
             value,
-            memory: vk::DeviceMemory::null(),
+            allocation: None,
             owner,
         };
-        // SAFETY: value is a live buffer created by this logical device.
-        let requirements = unsafe {
-            staging
-                .owner
-                .raw()
-                .get_buffer_memory_requirements(staging.value)
-        };
-        let memory_type_index = select_memory_type(
-            requirements.memory_type_bits,
-            requirements.size,
-            staging.owner.memory_properties(),
+        staging.allocation = Some(Allocation::for_buffer(
+            &staging.owner,
+            value,
             MemoryIntent::CpuWriteOnce,
             true,
-        )
-        .ok_or_else(|| RhiError::ResourceExhausted {
-            reason: "Vulkan has no host-visible memory type for transfer staging".to_string(),
-        })?;
-        staging.owner.reserve_memory_allocation()?;
-        let mut dedicated = vk::MemoryDedicatedAllocateInfo::default().buffer(staging.value);
-        let allocate_info = vk::MemoryAllocateInfo::default()
-            .allocation_size(requirements.size)
-            .memory_type_index(memory_type_index)
-            .push_next(&mut dedicated);
-        // SAFETY: the chosen memory type satisfies the staging buffer requirements, and the
-        // dedicated buffer remains live in staging.
-        staging.memory = match unsafe { staging.owner.raw().allocate_memory(&allocate_info, None) }
-        {
-            Ok(memory) => memory,
-            Err(error) => {
-                staging.owner.release_memory_allocation();
-                return Err(resource_error(
-                    "failed to allocate Vulkan staging memory",
-                    error,
-                ));
-            }
-        };
-        // SAFETY: memory satisfies the queried requirements and offset zero satisfies alignment.
+        )?);
+        // SAFETY: this fresh staging buffer has never been submitted to a queue.
         unsafe {
             staging
-                .owner
-                .raw()
-                .bind_buffer_memory(staging.value, staging.memory, 0)
+                .allocation
+                .as_ref()
+                .expect("staging allocation is bound")
+                .map()?
         }
-        .map_err(|error| resource_error("failed to bind Vulkan staging memory", error))?;
-        // SAFETY: the allocation is host visible and its whole mapped range covers every byte
-        // copied below.
-        let mapped = unsafe {
-            staging.owner.raw().map_memory(
-                staging.memory,
-                0,
-                vk::WHOLE_SIZE,
-                vk::MemoryMapFlags::empty(),
-            )
-        }
-        .map_err(|error| backend_error("failed to map Vulkan staging memory", error))?;
-        // SAFETY: mapped addresses at least data.len() writable bytes and the source slice is
-        // disjoint from the fresh Vulkan allocation.
-        unsafe { ptr::copy_nonoverlapping(data.as_ptr(), mapped.cast::<u8>(), data.len()) };
-
-        let flags = staging.owner.memory_properties().memory_types[memory_type_index as usize]
-            .property_flags;
-        let flush_result = if flags.contains(vk::MemoryPropertyFlags::HOST_COHERENT) {
-            Ok(())
-        } else {
-            let range = vk::MappedMemoryRange::default()
-                .memory(staging.memory)
-                .offset(0)
-                .size(vk::WHOLE_SIZE);
-            // SAFETY: the mapped range begins at atom-aligned offset zero and WHOLE_SIZE covers
-            // the remainder of this live mapped allocation.
-            unsafe { staging.owner.raw().flush_mapped_memory_ranges(&[range]) }
-        };
-        // SAFETY: staging.memory is currently mapped exactly once by this function.
-        unsafe { staging.owner.raw().unmap_memory(staging.memory) };
-        flush_result
-            .map_err(|error| backend_error("failed to flush Vulkan staging memory", error))?;
+        .write(0, data)?;
         Ok(staging)
     }
 }
@@ -200,9 +139,6 @@ impl Drop for StagingBuffer {
         // buffer is not pending, and Vulkan requires buffer destruction before memory release.
         unsafe {
             self.owner.raw().destroy_buffer(self.value, None);
-            if self.memory != vk::DeviceMemory::null() {
-                self.owner.free_memory(self.memory);
-            }
         }
     }
 }

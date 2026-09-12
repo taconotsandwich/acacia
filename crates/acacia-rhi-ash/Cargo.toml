@@ -12,6 +12,7 @@ submit-validation = []
 [dependencies]
 acacia-rhi = { path = "../acacia-rhi" }
 ash = "=0.38.0"
+vk-mem.workspace = true
 naga = { version = "=29.0.4", features = ["spv-in"], optional = true }
 postcard.workspace = true
 serde.workspace = true
