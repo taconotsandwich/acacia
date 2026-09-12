@@ -8,6 +8,7 @@ publish = false
 acacia-audio = { path = "../acacia-audio" }
 acacia-dev-bundle = { path = "../acacia-dev-bundle" }
 acacia-editor-cli = { path = "../acacia-editor-cli" }
+acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-gpu = { path = "../acacia-gpu" }

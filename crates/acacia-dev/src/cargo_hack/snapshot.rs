@@ -4,6 +4,7 @@ use std::{
     process::{Command, Output},
 };
 
+use acacia_engine_identity::{capture, ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE};
 use cargo_metadata::Metadata;
 
 use super::lockfile::Lockfile;
@@ -54,6 +55,16 @@ impl SourceSnapshot {
         )?;
         for relative in paths {
             snapshot.copy_file(root, Path::new(&relative))?;
+        }
+        // Export the caller's Git identity before Cargo sees sources without
+        // .git. Generic fixture workspaces have no engine identity package.
+        if snapshot
+            .source
+            .join("crates/acacia-engine-identity/Cargo.toml")
+            .is_file()
+        {
+            let identity = capture::from_source_with(root, &mut run)?;
+            capture::write(&snapshot.source.join(ENGINE_IDENTITY_FILE), &identity)?;
         }
         let mut metadata = Command::new("cargo");
         metadata.args(["metadata", "--no-deps", "--format-version", "1"]);
@@ -141,6 +152,7 @@ impl SourceSnapshot {
             .current_dir(&self.source)
             .env_remove("CARGO_PKG_NAME")
             .env_remove("CARGO_BUILD_TARGET")
+            .env_remove(ENGINE_IDENTITY_ENV)
             .env("CARGO_TARGET_DIR", &self.target)
             .env("CARGO_BUILD_BUILD_DIR", self.target.join("build"));
     }

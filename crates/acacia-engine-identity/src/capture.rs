@@ -1,7 +1,7 @@
 use std::{
-    format, fs,
+    format, fs, io,
     path::Path,
-    process::Command,
+    process::{Command, Output},
     string::{String, ToString},
 };
 
@@ -10,20 +10,28 @@ use crate::{EngineBuildIdentity, ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE};
 /// Source checkouts own their current identity. Exported source distributions
 /// carry the producer's stamp alongside Cargo.toml.
 pub fn from_source(root: &Path) -> Result<EngineBuildIdentity, String> {
+    from_source_with(root, Command::output)
+}
+
+pub fn from_source_with(
+    root: &Path,
+    mut run: impl FnMut(&mut Command) -> io::Result<Output>,
+) -> Result<EngineBuildIdentity, String> {
     if !root.join(".git").exists() {
         return read(&root.join(ENGINE_IDENTITY_FILE));
     }
-    let top = git(root, &["rev-parse", "--show-toplevel"])?;
+    let top = git(root, &["rev-parse", "--show-toplevel"], &mut run)?;
     let top = Path::new(top.trim())
         .canonicalize()
         .map_err(|error| error.to_string())?;
     if top != root.canonicalize().map_err(|error| error.to_string())? {
         return Err("engine source must be the root of its Git checkout".into());
     }
-    let commit = git(root, &["rev-parse", "--verify", "HEAD^{commit}"])?;
+    let commit = git(root, &["rev-parse", "--verify", "HEAD^{commit}"], &mut run)?;
     let status = git(
         root,
         &["status", "--porcelain=v1", "--untracked-files=normal"],
+        &mut run,
     )?;
     let manifest_path = root.join("crates/acacia-engine-identity/Cargo.toml");
     let manifest = fs::read_to_string(&manifest_path)
@@ -70,8 +78,13 @@ pub fn require_unchanged(root: &Path, expected: &EngineBuildIdentity) -> Result<
     Ok(())
 }
 
-fn git(root: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("git")
+fn git(
+    root: &Path,
+    args: &[&str],
+    run: &mut impl FnMut(&mut Command) -> io::Result<Output>,
+) -> Result<String, String> {
+    let mut command = Command::new("git");
+    command
         .arg("-C")
         .arg(root)
         .args(args)
@@ -80,9 +93,8 @@ fn git(root: &Path, args: &[&str]) -> Result<String, String> {
         .env_remove("GIT_WORK_TREE")
         .env_remove("GIT_INDEX_FILE")
         .env_remove("GIT_COMMON_DIR")
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .output()
-        .map_err(|error| format!("read engine Git identity: {error}"))?;
+        .env("GIT_OPTIONAL_LOCKS", "0");
+    let output = run(&mut command).map_err(|error| format!("read engine Git identity: {error}"))?;
     if !output.status.success() {
         return Err(format!(
             "read engine Git identity: {}",

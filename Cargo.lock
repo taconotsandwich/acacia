@@ -550,6 +550,7 @@ dependencies = [
  "acacia-dev-bundle",
  "acacia-editor",
  "acacia-editor-cli",
+ "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-gpu",

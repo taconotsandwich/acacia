@@ -427,6 +427,11 @@ crates/acacia-dev/src/verify_steps/release.rs
 crates/acacia-dev/src/verify_steps/server_features.rs
 crates/acacia-dev/src/verify_steps/video.rs
 crates/acacia-dev/src/warnings.rs
+crates/acacia-engine-identity/Cargo.toml
+crates/acacia-engine-identity/build.rs
+crates/acacia-engine-identity/src/capture.rs
+crates/acacia-engine-identity/src/identity.rs
+crates/acacia-engine-identity/src/lib.rs
 crates/acacia-engine-packages/Cargo.toml
 crates/acacia-engine-packages/catalog/managed-sources.toml
 crates/acacia-engine-packages/catalog/packages.toml

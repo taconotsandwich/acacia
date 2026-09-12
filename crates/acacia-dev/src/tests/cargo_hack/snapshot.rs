@@ -3,6 +3,9 @@ use super::*;
 #[path = "matrix.rs"]
 mod matrix;
 
+#[path = "identity.rs"]
+mod identity;
+
 fn write(root: &Path, name: &str, contents: &str) {
     let path = root.join(name);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
