@@ -2,8 +2,7 @@ use super::*;
 
 #[test]
 fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
-    let test_source = Path::new(file!()).canonicalize().unwrap();
-    let root = test_source
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
         .find(|path| {
             path.join("crates/acacia-engine-identity/Cargo.toml")
