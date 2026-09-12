@@ -1,5 +1,4 @@
 use super::{layout, volumetric::*};
-use encase::{ShaderSize, ShaderType};
 use glam::{Mat4, UVec3, Vec2};
 
 fn sample(seed: f32) -> VolumetricParamsGpu {
@@ -55,68 +54,67 @@ fn every_volumetric_upload_byte_matches_wgsl() {
     }
 }
 
-fn layouts() -> Vec<layout::Layout> {
-    vec![
-        layout::Layout {
-            name: "FroxelParams",
-            size: FroxelParamsGpu::SHADER_SIZE.get(),
-            fields: [
-                "grid_size",
-                "near",
-                "far",
-                "inv_proj",
-                "viewport_size",
-                "_padding",
-            ]
-            .into_iter()
-            .enumerate()
-            .map(|(i, name)| (name, FroxelParamsGpu::METADATA.offset(i)))
-            .collect(),
-        },
-        layout::Layout {
-            name: "VolumetricParams",
-            size: VolumetricParamsGpu::SHADER_SIZE.get(),
-            fields: [
-                "froxel",
-                "inv_view",
-                "density",
-                "scattering",
-                "absorption",
-                "shadow_enabled",
-            ]
-            .into_iter()
-            .enumerate()
-            .map(|(i, name)| (name, VolumetricParamsGpu::METADATA.offset(i)))
-            .collect(),
-        },
-        layout::Layout {
-            name: "IntegrateParams",
-            size: IntegrateParamsGpu::SHADER_SIZE.get(),
-            fields: vec![("froxel", IntegrateParamsGpu::METADATA.offset(0))],
-        },
-    ]
-}
+#[cfg(feature = "shader-authoring")]
+mod shader_tests {
+    use super::*;
+    use encase::{ShaderSize, ShaderType};
+    fn layouts() -> Vec<layout::Layout> {
+        vec![
+            layout::Layout {
+                name: "FroxelParams",
+                size: FroxelParamsGpu::SHADER_SIZE.get(),
+                fields: [
+                    "grid_size",
+                    "near",
+                    "far",
+                    "inv_proj",
+                    "viewport_size",
+                    "_padding",
+                ]
+                .into_iter()
+                .enumerate()
+                .map(|(i, name)| (name, FroxelParamsGpu::METADATA.offset(i)))
+                .collect(),
+            },
+            layout::Layout {
+                name: "VolumetricParams",
+                size: VolumetricParamsGpu::SHADER_SIZE.get(),
+                fields: [
+                    "froxel",
+                    "inv_view",
+                    "density",
+                    "scattering",
+                    "absorption",
+                    "shadow_enabled",
+                ]
+                .into_iter()
+                .enumerate()
+                .map(|(i, name)| (name, VolumetricParamsGpu::METADATA.offset(i)))
+                .collect(),
+            },
+            layout::Layout {
+                name: "IntegrateParams",
+                size: IntegrateParamsGpu::SHADER_SIZE.get(),
+                fields: vec![("froxel", IntegrateParamsGpu::METADATA.offset(0))],
+            },
+        ]
+    }
 
-fn shader() -> String {
-    layout::shader_struct(
-        include_str!("../../../../shaders/common/froxel.wgsl"),
-        "FroxelParams",
-    ) + &layout::shader_struct(
-        include_str!("../../../../shaders/post/volumetric_scatter.wgsl"),
-        "VolumetricParams",
-    ) + &layout::shader_struct(
-        include_str!("../../../../shaders/post/volumetric_integrate.wgsl"),
-        "IntegrateParams",
-    ) + "\n@compute @workgroup_size(1) fn main() {}"
-}
+    fn shader() -> String {
+        layout::registered_struct("volumetric_scatter", "FroxelParams")
+            + &layout::registered_struct("volumetric_scatter", "VolumetricParams")
+            + &layout::registered_struct("volumetric_integrate", "IntegrateParams")
+            + "\n@compute @workgroup_size(1) fn main() {}"
+    }
 
-#[test]
-fn volumetric_layouts_match_wgsl_and_spirv() {
-    layout::check(&shader(), &layouts());
-}
+    #[test]
+    fn volumetric_layouts_match_wgsl_and_spirv() {
+        layout::check(&shader(), &layouts());
+    }
 
-#[test]
-#[ignore = "requires the native Metal compiler; compilation only, not GPU execution"]
-fn volumetric_layouts_compile_as_msl() {
-    layout::compile_msl(&layout::check(&shader(), &layouts()), "volumetric");
+    #[test]
+    #[ignore = "requires the native Metal compiler; compilation only, not GPU execution"]
+    fn volumetric_layouts_compile_as_msl() {
+        layout::compile_msl(&layout::check(&shader(), &layouts()), "volumetric");
+    }
 }
