@@ -17,6 +17,7 @@ mod resources;
 mod shader_artifact;
 mod shader_reflection;
 mod surface;
+mod timestamps;
 #[cfg(any(
     target_os = "windows",
     target_os = "linux",

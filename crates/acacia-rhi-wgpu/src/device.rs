@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashSet, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     sync::Arc,
 };
 
@@ -186,6 +186,8 @@ pub(crate) struct WgpuDeviceData {
     pub(crate) completed_submission: Arc<std::sync::atomic::AtomicU64>,
     pub(crate) deferred: Mutex<Vec<DeferredObject>>,
     pub(crate) active_readbacks: Mutex<HashSet<u64>>,
+    pub(crate) timestamp_readbacks:
+        Mutex<HashMap<u64, crate::timestamps::PendingTimestampReadback>>,
 }
 
 impl WgpuDevice {
@@ -235,6 +237,7 @@ impl WgpuDevice {
             completed_submission: Arc::new(std::sync::atomic::AtomicU64::new(0)),
             deferred: Mutex::new(Vec::new()),
             active_readbacks: Mutex::new(HashSet::new()),
+            timestamp_readbacks: Mutex::new(HashMap::new()),
         };
         #[cfg(target_arch = "wasm32")]
         let data = send_wrapper::SendWrapper::new(data);
@@ -322,6 +325,12 @@ impl RhiDevice for WgpuDevice {
     }
     fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
         self.serialized(|| self.read_buffer_impl(request))
+    }
+    fn read_timestamps(
+        &self,
+        request: &acacia_rhi::TimestampReadback,
+    ) -> RhiResult<Option<acacia_rhi::TimestampResults>> {
+        self.serialized(|| self.read_timestamps_impl(request))
     }
     fn create_surface(&self, d: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
         self.serialized(|| self.create_surface_impl(d))

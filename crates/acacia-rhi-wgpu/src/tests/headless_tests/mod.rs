@@ -407,7 +407,7 @@ const fn bytes_len<const N: usize>(_: &[u32; N]) -> u64 {
     (N * std::mem::size_of::<u32>()) as u64
 }
 
-fn block_on<F: Future>(future: F) -> F::Output {
+pub(crate) fn block_on<F: Future>(future: F) -> F::Output {
     let waker = Waker::from(Arc::new(ThreadWake(thread::current())));
     let mut context = Context::from_waker(&waker);
     let mut future = pin!(future);

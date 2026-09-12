@@ -10,7 +10,9 @@ use acacia_rhi::{
 };
 use ash::vk;
 
-use super::{native_query_type, query_result_flags, written_query_slots};
+use super::{
+    native_query_type, query_result_flags, read_completed_timestamps, written_query_slots,
+};
 use crate::vulkan::live_device::live_adapter;
 
 #[test]
@@ -134,6 +136,28 @@ fn live_timestamp_query_resolves_into_a_buffer() {
         .submit(submission)
         .expect("timestamp resolve submits");
 
+    let request = acacia_rhi::TimestampReadback {
+        query_set,
+        range: 0..1,
+        after,
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let timestamps = loop {
+        if let Some(results) = device.read_timestamps(&request).expect("poll timestamps") {
+            break results;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "timestamp readback timed out"
+        );
+        std::thread::yield_now();
+    };
+    assert_eq!(timestamps.values.len(), 1);
+    assert_eq!(timestamps.valid_bits, Some(device.timestamp_valid_bits()));
+    assert!(timestamps
+        .valid_bits
+        .is_some_and(|bits| (1..=64).contains(&bits)));
+
     let mut future = device.read_buffer(BufferReadback {
         buffer: readback,
         range: 0..8,
@@ -143,9 +167,72 @@ fn live_timestamp_query_resolves_into_a_buffer() {
     let Poll::Ready(bytes) = Future::poll(future.as_mut(), &mut context) else {
         panic!("Vulkan readback completes in its first poll");
     };
-    assert_eq!(bytes.unwrap().len(), 8);
+    assert_eq!(bytes.unwrap(), timestamps.values[0].to_ne_bytes());
     drop(future);
     device.destroy(ObjectHandle::QuerySet(query_set)).unwrap();
     device.destroy(ObjectHandle::Buffer(resolved)).unwrap();
     device.destroy(ObjectHandle::Buffer(readback)).unwrap();
+}
+
+#[test]
+fn timestamp_poll_does_not_read_queries_before_submission_completion() {
+    let request = timestamp_request();
+    for latest_completed in [None, acacia_rhi::SubmissionId::new(1)] {
+        let progress = acacia_rhi::SubmissionProgress {
+            latest_submitted: Some(request.after),
+            latest_completed,
+        };
+        assert_eq!(
+            read_completed_timestamps(&request, progress, 36, |_, _| {
+                panic!("incomplete submission must not read possibly stale query results")
+            })
+            .unwrap(),
+            None
+        );
+    }
+}
+
+#[test]
+fn timestamp_poll_preserves_values_width_and_native_errors() {
+    let request = timestamp_request();
+    let progress = acacia_rhi::SubmissionProgress {
+        latest_submitted: Some(request.after),
+        latest_completed: Some(request.after),
+    };
+    let results = read_completed_timestamps(&request, progress, 36, |values, flags| {
+        assert_eq!(flags, vk::QueryResultFlags::TYPE_64);
+        values.copy_from_slice(&[0x0f_ffff_fffe, 2]);
+        Ok(())
+    })
+    .unwrap()
+    .unwrap();
+    assert_eq!(results.values, [0x0f_ffff_fffe, 2]);
+    assert_eq!(results.valid_bits, Some(36));
+    assert_eq!(
+        read_completed_timestamps(&request, progress, 36, |_, _| {
+            Err(vk::Result::NOT_READY)
+        })
+        .unwrap(),
+        None
+    );
+    assert!(matches!(
+        read_completed_timestamps(&request, progress, 36, |_, _| {
+            Err(vk::Result::ERROR_DEVICE_LOST)
+        }),
+        Err(acacia_rhi::RhiError::DeviceLost { .. })
+    ));
+    assert!(matches!(
+        read_completed_timestamps(&request, progress, 36, |_, _| {
+            Err(vk::Result::ERROR_UNKNOWN)
+        }),
+        Err(acacia_rhi::RhiError::Backend { .. })
+    ));
+}
+
+fn timestamp_request() -> acacia_rhi::TimestampReadback {
+    acacia_rhi::TimestampReadback {
+        query_set: QuerySetHandle::PLACEHOLDER,
+        range: 1..3,
+        after: acacia_rhi::SubmissionId::new(2).unwrap(),
+    }
 }

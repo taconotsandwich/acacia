@@ -44,6 +44,7 @@ pub(crate) struct VulkanDevice {
     pub(super) query_sets: Mutex<Table<Arc<NativeQuerySet>>>,
     adapter: AdapterInfo,
     enabled_features: GraphicsFeatures,
+    timestamp_valid_bits: u32,
     pub(super) shader_environment: ShaderEnvironment,
     // This field is last, and every native child also retains it. The logical
     // device therefore cannot be destroyed before any child or allocation.
@@ -262,6 +263,8 @@ impl VulkanDevice {
             query_sets: Mutex::new(Table::new(ObjectKind::QuerySet, 10)),
             adapter: project_adapter_info(adapter, selected_features),
             enabled_features: selected_features,
+            timestamp_valid_bits: queue_properties[queue_family_index as usize]
+                .timestamp_valid_bits,
             shader_environment,
             owner,
         })
@@ -273,6 +276,10 @@ impl VulkanDevice {
 
     pub(super) fn enabled_features(&self) -> GraphicsFeatures {
         self.enabled_features
+    }
+
+    pub(super) fn timestamp_valid_bits(&self) -> u32 {
+        self.timestamp_valid_bits
     }
 
     pub(super) fn serialized<T>(&self, operation: impl FnOnce() -> T) -> T {
