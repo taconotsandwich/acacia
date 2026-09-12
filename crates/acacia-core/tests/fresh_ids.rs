@@ -1,5 +1,3 @@
-#![cfg(not(feature = "std"))]
-
 static FRESH_ID_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[test]
@@ -30,6 +28,7 @@ fn fresh_ids_are_pairwise_distinct() {
 }
 
 #[test]
+#[cfg(not(feature = "std"))]
 fn fresh_id_seed_replays_the_sequence() {
     let _guard = FRESH_ID_TEST_LOCK
         .lock()
@@ -43,6 +42,7 @@ fn fresh_id_seed_replays_the_sequence() {
 }
 
 #[test]
+#[cfg(not(feature = "std"))]
 fn fresh_id_sequence_is_stable() {
     let _guard = FRESH_ID_TEST_LOCK
         .lock()
@@ -74,6 +74,7 @@ fn fresh_id_sequence_is_stable() {
 }
 
 #[test]
+#[cfg(not(feature = "std"))]
 fn concurrent_fresh_ids_cover_the_sequential_sequence() {
     let _guard = FRESH_ID_TEST_LOCK
         .lock()
