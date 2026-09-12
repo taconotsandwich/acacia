@@ -1,5 +1,6 @@
 use super::*;
 use crate::Value;
+use alloc::borrow::ToOwned;
 use alloc::vec;
 
 fn round_trip(value: &Value) -> Vec<u8> {
