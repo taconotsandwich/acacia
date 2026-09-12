@@ -6,7 +6,8 @@ use acacia_import::{
     ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ProjectImportService,
 };
 
-use super::events::{ImportDependencyIndex, ImportWorkerMessage};
+use super::events::ImportWorkerMessage;
+use super::pending::ImportDependencyIndex;
 use super::test_support::fixture_project_import_service;
 use super::workers::spawn_import_worker;
 

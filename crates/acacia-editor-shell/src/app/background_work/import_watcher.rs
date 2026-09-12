@@ -1,15 +1,14 @@
 //! Background auto-import watcher for project assets.
 //!
-//! Settled filesystem events are debounced into one selected-source batch.
+//! Settled filesystem events are queued into one selected-source batch.
 //! The project import service expands that batch through its dependency DAG,
 //! schedules importer actions, and publishes one atomic generation. One batch
 //! coordinator remains in flight while later events stay queued.
 
 use std::collections::{BTreeSet, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
 
 use std::cell::RefCell;
 
@@ -19,7 +18,7 @@ use acacia_editor::session::{EditorJobId, EditorJobKind, EditorJobStatus, Editor
 use acacia_editor::state::ConsoleEntry;
 use acacia_import::{
     AssetWatcher, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress,
-    ProjectImportService, WatchEvent,
+    ProjectImportService,
 };
 
 use crate::thumbnails::ThumbnailCache;
@@ -28,11 +27,6 @@ use crate::MainWindow;
 use super::super::console::push_console_entry_synced;
 use super::super::floating_windows::FloatingWindows;
 use super::super::surface_sync::sync_hints_surfaces;
-
-/// Per-path quiescence window: a path must see no new event for this long before
-/// it is imported. Middle of the plan's 300-500ms range: long enough to collapse
-/// a multi-file export burst into one cycle, short enough to feel immediate.
-const DEBOUNCE_WINDOW: Duration = Duration::from_millis(400);
 
 mod build;
 pub(super) use build::build_import_watcher;
@@ -47,6 +41,11 @@ use progress::{
 };
 mod queue;
 use queue::{apply_direct_import_event, note_importable_target, retain_importable_queued_paths};
+mod pending;
+mod reconciliation;
+mod settled;
+use pending::*;
+mod filesystem;
 mod terminal;
 use terminal::{
     apply_background_import_failure, apply_background_import_terminal, BackgroundImportResult,
@@ -58,7 +57,7 @@ use workers::{
     spawn_import_worker,
 };
 
-/// Owns the OS watch, the debounce map, the single in-flight slot, and the
+/// Owns the OS watch, the pending source set, the single in-flight slot, and the
 /// worker channel. The background-work coordinator drives it once per UI tick
 /// via [`ImportWatcher::tick`].
 pub(super) struct ImportWatcher {
@@ -72,7 +71,9 @@ pub(super) struct ImportWatcher {
     importable_exts: HashSet<String>,
     dependency_index: ImportDependencyIndex,
     deferred_dependency_events: DeferredDependencyEvents,
-    debouncer: ImportDebouncer,
+    pending_imports: PendingImports,
+    reconciliation: PendingReconciliation,
+    known_paths: BTreeSet<String>,
     held_retries: HeldImportRetries,
     import_service: ProjectImportService,
     tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
@@ -104,7 +105,9 @@ impl ImportWatcher {
             importable_exts: importable_exts.into_iter().collect(),
             dependency_index,
             deferred_dependency_events: DeferredDependencyEvents::default(),
-            debouncer: ImportDebouncer::new(DEBOUNCE_WINDOW),
+            pending_imports: PendingImports::default(),
+            reconciliation: PendingReconciliation::default(),
+            known_paths: BTreeSet::new(),
             held_retries: HeldImportRetries::default(),
             import_service,
             tx,
@@ -113,16 +116,6 @@ impl ImportWatcher {
             dependency_index_retry_in_flight: false,
             worker_threads: Vec::new(),
         })
-    }
-
-    /// Convert an absolute event path to a project-relative `assets/...` path.
-    fn relative_asset_path(&self, absolute: &Path) -> Option<String> {
-        let stripped = absolute.strip_prefix(&self.watch_root).ok()?;
-        let rel = stripped.to_string_lossy().replace('\\', "/");
-        if rel.is_empty() {
-            return None;
-        }
-        Some(format!("assets/{rel}"))
     }
 
     /// Drive one tick: absorb events, resolve completed workers, and spawn the
@@ -134,15 +127,15 @@ impl ImportWatcher {
         floating_windows: &FloatingWindows,
         thumbnails: &ThumbnailCache,
     ) -> ImportedAssetChanges {
-        let now = Instant::now();
         reap_finished_threads(&mut self.worker_threads);
-        let changes =
-            self.drain_worker_messages(window, session, floating_windows, thumbnails, now);
+        let changes = self.drain_worker_messages(window, session, floating_windows, thumbnails);
         self.refresh_package_importers();
-        self.drain_fs_events(now);
-        if let Some(batch) = self.debouncer.next_batch(
-            now,
-            self.in_flight.is_some() || self.dependency_index_retry_in_flight,
+        self.drain_fs_events(window, session, floating_windows);
+        self.reconcile_filesystem(window, session, floating_windows, thumbnails);
+        if let Some(batch) = self.pending_imports.next_batch(
+            self.in_flight.is_some()
+                || self.dependency_index_retry_in_flight
+                || self.reconciliation.is_pending(),
         ) {
             let batch = self.held_retries.merge_if_intersects(batch);
             if !batch.is_empty() {
@@ -172,7 +165,7 @@ impl ImportWatcher {
         };
         self.importable_exts = importable_exts;
         retain_importable_queued_paths(
-            &mut self.debouncer,
+            &mut self.pending_imports,
             &mut self.held_retries,
             &self.importable_exts,
         );
@@ -181,59 +174,6 @@ impl ImportWatcher {
             Err(_) => {
                 self.dependency_index.clear();
                 self.spawn_dependency_index_retry();
-            }
-        }
-    }
-
-    fn drain_fs_events(&mut self, now: Instant) {
-        let mut observed_paths = BTreeSet::new();
-        let mut direct_targets = BTreeSet::new();
-        for event in self.watcher.drain() {
-            let (path, state) = match event {
-                WatchEvent::Created(path) | WatchEvent::Modified(path) => {
-                    (path, EventState::Present)
-                }
-                WatchEvent::Removed(path) => (path, EventState::Removed),
-            };
-            let Some(rel) = self.relative_asset_path(&path) else {
-                continue;
-            };
-            if is_ignored_path(&rel) {
-                continue;
-            }
-            observed_paths.insert(rel.clone());
-            apply_direct_import_event(
-                &mut self.debouncer,
-                &mut self.held_retries,
-                &mut self.in_flight,
-                &mut direct_targets,
-                &rel,
-                state,
-                &self.importable_exts,
-            );
-        }
-
-        for target in direct_targets {
-            self.debouncer.note(target, now);
-        }
-        let pending_targets = self.debouncer.pending_paths();
-        self.deferred_dependency_events
-            .note_later_targets(&pending_targets);
-
-        if self.in_flight.is_some()
-            || self.dependency_index_retry_in_flight
-            || self.debouncer.has_pending()
-        {
-            self.deferred_dependency_events
-                .defer_paths(observed_paths, &pending_targets);
-            return;
-        }
-
-        for rel in observed_paths {
-            if let Some(owners) = self.dependency_index.get(&rel) {
-                for owner in owners {
-                    note_importable_target(&mut self.debouncer, owner, now, &self.importable_exts);
-                }
             }
         }
     }
@@ -328,7 +268,6 @@ impl ImportWatcher {
         session: &Rc<RefCell<EditorSession>>,
         floating_windows: &FloatingWindows,
         thumbnails: &ThumbnailCache,
-        now: Instant,
     ) -> ImportedAssetChanges {
         let mut changes = ImportedAssetChanges::default();
         let mut pending_progress: Option<PendingJobProgress> = None;
@@ -406,12 +345,13 @@ impl ImportWatcher {
                             ) {
                                 Ok(targets) => {
                                     for target in targets {
-                                        note_importable_target(
-                                            &mut self.debouncer,
-                                            &target,
-                                            now,
-                                            &self.importable_exts,
-                                        );
+                                        if self.project_dir.join(&target).is_file() {
+                                            note_importable_target(
+                                                &mut self.pending_imports,
+                                                &target,
+                                                &self.importable_exts,
+                                            );
+                                        }
                                     }
                                 }
                                 Err(error) => {
@@ -521,12 +461,13 @@ impl ImportWatcher {
                     ) {
                         Ok(targets) => {
                             for target in targets {
-                                note_importable_target(
-                                    &mut self.debouncer,
-                                    &target,
-                                    now,
-                                    &self.importable_exts,
-                                );
+                                if self.project_dir.join(&target).is_file() {
+                                    note_importable_target(
+                                        &mut self.pending_imports,
+                                        &target,
+                                        &self.importable_exts,
+                                    );
+                                }
                             }
                         }
                         Err(error) => {

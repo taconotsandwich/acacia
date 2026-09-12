@@ -18,7 +18,6 @@ mod audio_definition_importer;
 mod audio_importer;
 #[cfg(any(test, feature = "import-worker"))]
 mod copy_importer;
-pub mod debounce;
 mod evaluation;
 #[cfg(all(feature = "acacia-import-fbx", any(test, feature = "import-worker")))]
 mod fbx_importer;
@@ -116,7 +115,6 @@ pub use acacia_import_protocol::{
 pub(crate) use acaciadata_importer::AcaciaDataImporter;
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 pub(crate) use copy_importer::CopyImporter;
-pub use debounce::EventDebouncer;
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
 pub use pipeline::{
     ArtifactChange, ArtifactChangeKind, ImportBatchAction, ImportBatchActionCompletion,
@@ -148,4 +146,4 @@ pub use tileset_settings::{
 };
 #[cfg(feature = "acacia-tilemap")]
 pub use tileset_slicing::{slice_grid, to_stored_tileset, SlicedTile};
-pub use watcher::{AssetWatcher, WatchEvent};
+pub use watcher::{watch_notify, AssetWatcher, WatchBatch};

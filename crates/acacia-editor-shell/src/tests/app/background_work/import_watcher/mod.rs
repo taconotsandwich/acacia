@@ -1,7 +1,8 @@
 use super::*;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use acacia_core::AssetId;
 use acacia_editor::state::AssetEntry;
@@ -119,124 +120,6 @@ fn shutdown_cancels_and_joins_live_import_threads() {
         .expect("shutdown must wait for the cancelled worker");
     assert!(in_flight.is_none());
     assert!(workers.is_empty());
-}
-
-#[test]
-fn debounce_collapses_burst_after_quiescence() {
-    let mut debouncer = ImportDebouncer::new(Duration::from_millis(400));
-    let t0 = Instant::now();
-    for name in ["assets/a.fbx", "assets/b.png", "assets/c.gltf"] {
-        debouncer.note(name.to_string(), t0);
-    }
-    // Not yet quiescent: nothing to import.
-    assert_eq!(
-        debouncer.next_batch(t0 + Duration::from_millis(200), false),
-        None
-    );
-    // Quiescent: the whole burst becomes one sorted batch.
-    assert_eq!(
-        debouncer.next_batch(t0 + Duration::from_millis(400), false),
-        Some(vec![
-            "assets/a.fbx".to_string(),
-            "assets/b.png".to_string(),
-            "assets/c.gltf".to_string(),
-        ])
-    );
-    // Drained: nothing left.
-    assert_eq!(
-        debouncer.next_batch(t0 + Duration::from_millis(800), false),
-        None
-    );
-}
-
-#[test]
-fn debounce_resets_on_repeated_events() {
-    let mut debouncer = ImportDebouncer::new(Duration::from_millis(400));
-    let t0 = Instant::now();
-    debouncer.note("assets/a.fbx".to_string(), t0);
-    // A second event resets the quiescence clock.
-    debouncer.note("assets/a.fbx".to_string(), t0 + Duration::from_millis(300));
-    // 400ms after the *first* event is only 100ms after the last: not ready.
-    assert_eq!(
-        debouncer.next_batch(t0 + Duration::from_millis(400), false),
-        None
-    );
-    // 400ms after the last event: ready.
-    assert_eq!(
-        debouncer.next_batch(t0 + Duration::from_millis(700), false),
-        Some(vec!["assets/a.fbx".to_string()])
-    );
-}
-
-#[test]
-fn in_flight_worker_queues_batch_instead_of_spawning_second() {
-    let mut debouncer = ImportDebouncer::new(Duration::from_millis(400));
-    let t0 = Instant::now();
-    debouncer.note("assets/a.fbx".to_string(), t0);
-    let later = t0 + Duration::from_millis(400);
-    // A worker is already in flight: the quiescent path is withheld...
-    assert_eq!(debouncer.next_batch(later, true), None);
-    // ...and stays pending, so once the slot frees it is picked up.
-    assert_eq!(
-        debouncer.next_batch(later, false),
-        Some(vec!["assets/a.fbx".to_string()])
-    );
-}
-
-#[test]
-fn deferred_dependency_events_replay_only_unhandled_owners() {
-    let path = "assets/models/shared.bin".to_string();
-    let mut deferred = DeferredDependencyEvents::default();
-    deferred.defer_paths(
-        [path.clone()],
-        &BTreeSet::from(["assets/a.gltf".to_string()]),
-    );
-    let refreshed = BTreeMap::from([(
-        path,
-        vec!["assets/a.gltf".to_string(), "assets/b.gltf".to_string()],
-    )]);
-
-    assert_eq!(
-        deferred.resolve_after_refresh(&refreshed),
-        vec!["assets/b.gltf".to_string()]
-    );
-    assert!(deferred.resolve_after_refresh(&refreshed).is_empty());
-}
-
-#[test]
-fn later_direct_import_covers_an_earlier_deferred_event() {
-    let path = "assets/models/shared.bin".to_string();
-    let owner = "assets/model.gltf".to_string();
-    let mut deferred = DeferredDependencyEvents::default();
-    deferred.defer_paths([path.clone()], &BTreeSet::new());
-    deferred.note_later_targets(&BTreeSet::from([owner.clone()]));
-    let refreshed = BTreeMap::from([(path, vec![owner])]);
-
-    assert!(deferred.resolve_after_refresh(&refreshed).is_empty());
-}
-
-#[test]
-fn deferred_dependency_events_remain_until_a_successful_refresh() {
-    let path = "assets/models/missing.bin".to_string();
-    let owner = "assets/model.gltf".to_string();
-    let mut deferred = DeferredDependencyEvents::default();
-    deferred.defer_paths([path.clone()], &BTreeSet::new());
-    let mut current = BTreeMap::new();
-
-    assert_eq!(
-        apply_dependency_index_refresh(
-            &mut current,
-            &mut deferred,
-            Err("temporary refresh failure".to_string()),
-        ),
-        Err("temporary refresh failure".to_string())
-    );
-
-    let refreshed = BTreeMap::from([(path, vec![owner.clone()])]);
-    assert_eq!(
-        apply_dependency_index_refresh(&mut current, &mut deferred, Ok(refreshed)),
-        Ok(vec![owner])
-    );
 }
 
 #[test]

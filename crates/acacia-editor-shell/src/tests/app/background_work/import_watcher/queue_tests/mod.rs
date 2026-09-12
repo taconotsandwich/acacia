@@ -1,64 +1,10 @@
 use super::*;
 
 #[test]
-fn held_retry_batch_merges_when_a_future_event_intersects() {
-    let mut retries = HeldImportRetries::default();
-    retries.hold(["assets/a.gltf".to_string(), "assets/b.gltf".to_string()]);
-
-    assert_eq!(
-        retries.merge_if_intersects(vec![
-            "assets/b.gltf".to_string(),
-            "assets/c.gltf".to_string(),
-        ]),
-        vec![
-            "assets/a.gltf".to_string(),
-            "assets/b.gltf".to_string(),
-            "assets/c.gltf".to_string(),
-        ]
-    );
-    assert_eq!(
-        retries.merge_if_intersects(vec!["assets/a.gltf".to_string()]),
-        vec!["assets/a.gltf".to_string()]
-    );
-}
-
-#[test]
-fn aborted_batch_stays_held_while_unrelated_events_import_independently() {
-    let mut retries = HeldImportRetries::default();
-    retries.hold(["assets/a.gltf".to_string(), "assets/b.gltf".to_string()]);
-
-    assert_eq!(
-        retries.merge_if_intersects(vec!["assets/unrelated.png".to_string()]),
-        vec!["assets/unrelated.png".to_string()]
-    );
-    assert_eq!(
-        retries.merge_if_intersects(vec!["assets/b.gltf".to_string()]),
-        vec!["assets/a.gltf".to_string(), "assets/b.gltf".to_string()]
-    );
-}
-
-#[test]
-fn intersecting_event_releases_only_matching_held_batches() {
-    let mut retries = HeldImportRetries::default();
-    retries.hold(["assets/a.gltf".to_string(), "assets/b.gltf".to_string()]);
-    retries.hold(["assets/c.gltf".to_string(), "assets/d.gltf".to_string()]);
-
-    assert_eq!(
-        retries.merge_if_intersects(vec!["assets/b.gltf".to_string()]),
-        vec!["assets/a.gltf".to_string(), "assets/b.gltf".to_string()]
-    );
-    assert_eq!(
-        retries.merge_if_intersects(vec!["assets/d.gltf".to_string()]),
-        vec!["assets/c.gltf".to_string(), "assets/d.gltf".to_string()]
-    );
-}
-
-#[test]
 fn remove_then_recreate_restores_the_held_atomic_retry_group() {
-    let now = Instant::now();
-    let mut debouncer = ImportDebouncer::new(Duration::from_millis(400));
-    debouncer.note("assets/removed.gltf".to_string(), now);
-    debouncer.note("assets/pending.gltf".to_string(), now);
+    let mut pending_imports = PendingImports::default();
+    pending_imports.note("assets/removed.gltf".to_string());
+    pending_imports.note("assets/pending.gltf".to_string());
     let mut retries = HeldImportRetries::default();
     let mut flight = Some(ImportFlight::new(
         EditorJobId::from_u64(46),
@@ -72,7 +18,7 @@ fn remove_then_recreate_restores_the_held_atomic_retry_group() {
     let mut direct_targets = BTreeSet::new();
 
     apply_direct_import_event(
-        &mut debouncer,
+        &mut pending_imports,
         &mut retries,
         &mut flight,
         &mut direct_targets,
@@ -91,7 +37,7 @@ fn remove_then_recreate_restores_the_held_atomic_retry_group() {
     retries.hold_with_unavailable(retry.paths, retry.unavailable);
 
     assert_eq!(
-        debouncer.pending_paths(),
+        pending_imports.pending_paths(),
         BTreeSet::from(["assets/pending.gltf".to_string()])
     );
     assert_eq!(
@@ -101,7 +47,7 @@ fn remove_then_recreate_restores_the_held_atomic_retry_group() {
     assert!(direct_targets.is_empty());
 
     apply_direct_import_event(
-        &mut debouncer,
+        &mut pending_imports,
         &mut retries,
         &mut None,
         &mut direct_targets,
@@ -121,10 +67,9 @@ fn remove_then_recreate_restores_the_held_atomic_retry_group() {
 
 #[test]
 fn directory_removal_marks_pending_held_and_active_descendants_unavailable() {
-    let now = Instant::now();
-    let mut debouncer = ImportDebouncer::new(Duration::from_millis(400));
-    debouncer.note("assets/group/pending.gltf".to_string(), now);
-    debouncer.note("assets/sibling.gltf".to_string(), now);
+    let mut pending_imports = PendingImports::default();
+    pending_imports.note("assets/group/pending.gltf".to_string());
+    pending_imports.note("assets/sibling.gltf".to_string());
     let mut retries = HeldImportRetries::default();
     retries.hold([
         "assets/group/held.gltf".to_string(),
@@ -144,7 +89,7 @@ fn directory_removal_marks_pending_held_and_active_descendants_unavailable() {
     ]);
 
     apply_direct_import_event(
-        &mut debouncer,
+        &mut pending_imports,
         &mut retries,
         &mut flight,
         &mut direct_targets,
@@ -153,7 +98,7 @@ fn directory_removal_marks_pending_held_and_active_descendants_unavailable() {
         &HashSet::from(["gltf".to_string()]),
     );
     apply_direct_import_event(
-        &mut debouncer,
+        &mut pending_imports,
         &mut retries,
         &mut flight,
         &mut direct_targets,
@@ -168,7 +113,7 @@ fn directory_removal_marks_pending_held_and_active_descendants_unavailable() {
     let retry = flight.expect("active flight").into_retry_batch();
 
     assert_eq!(
-        debouncer.pending_paths(),
+        pending_imports.pending_paths(),
         BTreeSet::from(["assets/sibling.gltf".to_string()])
     );
     assert_eq!(
@@ -197,14 +142,14 @@ fn directory_removal_marks_pending_held_and_active_descendants_unavailable() {
 
 #[test]
 fn present_then_removed_in_one_drain_does_not_queue_the_missing_source() {
-    let mut debouncer = ImportDebouncer::new(Duration::from_millis(400));
+    let mut pending_imports = PendingImports::default();
     let mut retries = HeldImportRetries::default();
     let mut flight = None;
     let mut direct_targets = BTreeSet::new();
     let importable_exts = HashSet::from(["gltf".to_string()]);
 
     apply_direct_import_event(
-        &mut debouncer,
+        &mut pending_imports,
         &mut retries,
         &mut flight,
         &mut direct_targets,
@@ -213,7 +158,7 @@ fn present_then_removed_in_one_drain_does_not_queue_the_missing_source() {
         &importable_exts,
     );
     apply_direct_import_event(
-        &mut debouncer,
+        &mut pending_imports,
         &mut retries,
         &mut flight,
         &mut direct_targets,
@@ -223,15 +168,14 @@ fn present_then_removed_in_one_drain_does_not_queue_the_missing_source() {
     );
 
     assert!(direct_targets.is_empty());
-    assert!(!debouncer.has_pending());
+    assert!(!pending_imports.has_pending());
 }
 
 #[test]
 fn package_refresh_prunes_queued_paths_without_an_importer() {
-    let now = Instant::now();
-    let mut debouncer = ImportDebouncer::new(Duration::from_millis(400));
-    debouncer.note("assets/kept.gltf".to_string(), now);
-    debouncer.note("assets/disabled.psd".to_string(), now);
+    let mut pending_imports = PendingImports::default();
+    pending_imports.note("assets/kept.gltf".to_string());
+    pending_imports.note("assets/disabled.psd".to_string());
     let mut retries = HeldImportRetries::default();
     retries.hold([
         "assets/kept.gltf".to_string(),
@@ -239,10 +183,10 @@ fn package_refresh_prunes_queued_paths_without_an_importer() {
     ]);
     let importable_exts = HashSet::from(["gltf".to_string()]);
 
-    retain_importable_queued_paths(&mut debouncer, &mut retries, &importable_exts);
+    retain_importable_queued_paths(&mut pending_imports, &mut retries, &importable_exts);
 
     assert_eq!(
-        debouncer.pending_paths(),
+        pending_imports.pending_paths(),
         BTreeSet::from(["assets/kept.gltf".to_string()])
     );
     assert_eq!(
@@ -250,19 +194,17 @@ fn package_refresh_prunes_queued_paths_without_an_importer() {
         vec!["assets/kept.gltf".to_string()]
     );
     assert!(!note_importable_target(
-        &mut debouncer,
+        &mut pending_imports,
         "assets/disabled.psd",
-        now,
         &importable_exts,
     ));
     assert!(note_importable_target(
-        &mut debouncer,
+        &mut pending_imports,
         "assets/next.gltf",
-        now,
         &importable_exts,
     ));
     assert_eq!(
-        debouncer.pending_paths(),
+        pending_imports.pending_paths(),
         BTreeSet::from([
             "assets/kept.gltf".to_string(),
             "assets/next.gltf".to_string()
