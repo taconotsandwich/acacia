@@ -237,6 +237,10 @@ pub struct BuildSection {
     /// manifest keys; bare target triples belong to named host profiles.
     pub startup_world: Option<String>,
 
+    /// Optional startup node used by dedicated-server builds. When absent,
+    /// the server uses the project's startup_world.
+    pub server_startup_world: Option<String>,
+
     /// `[build.host]`: named host profiles plus the optional profile used when
     /// `--host` is absent.
     #[serde(default)]
