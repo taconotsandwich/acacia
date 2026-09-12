@@ -1,8 +1,8 @@
-use encase::ShaderSize;
 use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::PipelineSlot;
+use encase::ShaderSize;
 
 #[test]
 fn ssr_requires_correct_inputs() {

@@ -1,5 +1,5 @@
-use encase::ShaderSize;
 use super::*;
+use encase::ShaderSize;
 
 #[test]
 fn tonemap_feature_requires_hdr_produces_ldr() {

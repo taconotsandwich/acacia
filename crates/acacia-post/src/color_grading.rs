@@ -21,8 +21,8 @@ use acacia_gpu::{
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
-use crate::uniforms::ColorGradingParamsGpu;
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
+use crate::uniforms::ColorGradingParamsGpu;
 
 /// Color grading operating mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

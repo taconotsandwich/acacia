@@ -1,9 +1,9 @@
 use super::*;
-use encase::ShaderSize;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::PipelineSlot;
 use acacia_render::RenderGraphError;
+use encase::ShaderSize;
 
 #[test]
 fn volumetric_id_and_name() {

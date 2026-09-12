@@ -5,8 +5,8 @@ use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
-use crate::uniforms::TonemapParamsGpu;
 use crate::fullscreen::FullscreenPipelineRes;
+use crate::uniforms::TonemapParamsGpu;
 
 /// Settings for fullscreen tone mapping.
 #[derive(Debug, Clone)]

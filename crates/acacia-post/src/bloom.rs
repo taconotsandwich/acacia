@@ -13,8 +13,8 @@ use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
-use crate::uniforms::{BloomBlurParamsGpu, BloomCombineParamsGpu, BloomPrefilterParamsGpu};
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
+use crate::uniforms::{BloomBlurParamsGpu, BloomCombineParamsGpu, BloomPrefilterParamsGpu};
 use gpu::{
     combine_bind_group, linear_sampler, texture_params_bind_group, uniform_buffer, BloomPipelines,
     BloomShaderPackages,

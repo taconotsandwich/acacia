@@ -1,7 +1,7 @@
-use encase::ShaderSize;
 use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
+use encase::ShaderSize;
 
 #[test]
 fn anti_aliasing_requires_and_produces_ldr() {

@@ -51,7 +51,7 @@ fn mapping_accepts_uncached_noncoherent_host_memory() {
 #[test]
 fn ordinary_resources_never_fall_back_to_lazy_memory() {
     let available = properties(&[
-        vk::MemoryPropertyFlags::DEVICE_LOCAL | vk::MemoryPropertyFlags::LAZILY_ALLOCATED,
+        vk::MemoryPropertyFlags::DEVICE_LOCAL | vk::MemoryPropertyFlags::LAZILY_ALLOCATED
     ]);
     for intent in [
         MemoryIntent::GpuOnly,

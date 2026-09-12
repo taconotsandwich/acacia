@@ -1,7 +1,7 @@
-use encase::ShaderSize;
 use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
+use encase::ShaderSize;
 
 #[test]
 fn bloom_requires_hdr_and_produces_hdr_and_result() {
