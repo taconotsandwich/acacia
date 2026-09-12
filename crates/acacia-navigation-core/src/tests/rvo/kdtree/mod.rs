@@ -151,3 +151,27 @@ fn radius_boundary_matches_direct_scan_across_tree_splits() {
         }
     }
 }
+
+#[test]
+fn extreme_finite_coordinates_preserve_overflow_radius_and_zero_distance() {
+    let positions: Vec<_> = (0..65)
+        .map(|i| {
+            let x = if i % 2 == 0 { f32::MAX } else { -f32::MAX };
+            (Vec2::new(x, i as f32), i)
+        })
+        .collect();
+    let tree = KdTree2D::build(&positions);
+    assert!(tree
+        .query_radius(Vec2::ZERO, 1.0, 10, usize::MAX)
+        .is_empty());
+    assert_eq!(
+        tree.query_radius(positions[0].0, 1.0, 10, usize::MAX),
+        vec![(0, 0.0)]
+    );
+    for radius in [1e30, f32::MAX, f32::INFINITY] {
+        assert_eq!(
+            tree.query_radius(Vec2::ZERO, radius, 3, 0),
+            vec![(1, f32::INFINITY), (2, f32::INFINITY), (3, f32::INFINITY)]
+        );
+    }
+}
