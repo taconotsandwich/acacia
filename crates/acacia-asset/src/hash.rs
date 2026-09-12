@@ -3,10 +3,12 @@ use core::str::FromStr;
 use std::io::Read;
 use std::path::Path;
 
-use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
+use serde::Deserialize;
+use serde_with::SerializeDisplay;
 use sha2::{Digest, Sha256};
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, SerializeDisplay, Deserialize)]
+#[serde(try_from = "String")]
 pub struct Sha256Digest(String);
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -80,25 +82,6 @@ impl TryFrom<String> for Sha256Digest {
         } else {
             Err(Sha256DigestParseError { value })
         }
-    }
-}
-
-impl Serialize for Sha256Digest {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        serializer.serialize_str(self.as_str())
-    }
-}
-
-impl<'de> Deserialize<'de> for Sha256Digest {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let value = String::deserialize(deserializer)?;
-        Self::try_from(value).map_err(de::Error::custom)
     }
 }
 
