@@ -203,6 +203,16 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         &root.join("crates/acacia-dev/src/verify_steps"),
         &mut expected,
     );
+    collect_runtime_rust_sources(
+        &root,
+        &root.join("crates/acacia-dev/src/cargo_hack"),
+        &mut expected,
+    );
+    collect_production_rust_sources(
+        &root,
+        &root.join("crates/acacia-engine-identity/src"),
+        &mut expected,
+    );
     collect_production_rust_sources(
         &root,
         &root.join("crates/acacia-validation/src"),
@@ -243,6 +253,7 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/actions/catalog.rs",
         "crates/acacia-dev/src/actions/catalog/first.rs",
         "crates/acacia-dev/src/actions/catalog/second.rs",
+        "crates/acacia-dev/src/cargo_hack.rs",
         "crates/acacia-dev/src/complexity.rs",
         "crates/acacia-dev/src/managed_contract.rs",
         "dotnet/Acacia/PackageContract/Acacia.PackageContract.csproj",
@@ -254,6 +265,8 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "dotnet/Acacia/PackageContract/SourceConditions.cs",
         "crates/acacia-dev/src/engine_packages.rs",
         "crates/acacia-dev/src/tasks.rs",
+        "crates/acacia-engine-identity/Cargo.toml",
+        "crates/acacia-engine-identity/build.rs",
         "crates/acacia-engine-packages/Cargo.toml",
         "crates/acacia-engine-packages/catalog/managed-sources.toml",
         "crates/acacia-engine-packages/catalog/packages.toml",

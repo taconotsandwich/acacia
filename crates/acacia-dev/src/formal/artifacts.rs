@@ -27,6 +27,36 @@ pub(crate) fn formal_reachability_steps() -> Vec<Step> {
             ],
         ),
         (
+            "formal.reachability.loader-eviction",
+            "compile the reviewed loader eviction benchmark configuration",
+            vec![
+                "check",
+                "--locked",
+                "-p",
+                "acacia-loader",
+                "--bench",
+                "eviction",
+                "--no-default-features",
+                "--features",
+                "std",
+            ],
+        ),
+        (
+            "formal.reachability.loader-eviction-allocations",
+            "compile the reviewed loader allocation benchmark configuration",
+            vec![
+                "check",
+                "--locked",
+                "-p",
+                "acacia-loader",
+                "--bench",
+                "eviction_allocations",
+                "--no-default-features",
+                "--features",
+                "std",
+            ],
+        ),
+        (
             "formal.reachability.net-authority-validation",
             "compile the reviewed network authority validation benchmark configuration",
             vec![
