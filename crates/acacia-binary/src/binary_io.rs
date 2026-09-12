@@ -9,6 +9,7 @@ use alloc::borrow::ToOwned;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
+use scroll::{ctx::TryFromCtx, Pread};
 
 // ---------------------------------------------------------------------------
 // Length-prefixed strings (u16 LE length, then UTF-8 bytes)
@@ -69,6 +70,17 @@ pub fn read_str32<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, crate
 // Fixed-width little-endian integers
 // ---------------------------------------------------------------------------
 
+fn read_le<'a, T>(bytes: &'a [u8], pos: &mut usize, kind: &str) -> Result<T, crate::BinaryError>
+where
+    T: TryFromCtx<'a, scroll::Endian, Error = scroll::Error>,
+{
+    bytes.gread_with(pos, scroll::LE).map_err(|_| {
+        crate::BinaryError::Deserialize(format!(
+            "binary io: unexpected end of buffer reading {kind}"
+        ))
+    })
+}
+
 #[cfg(any(feature = "typed-payload-encoding", test))]
 pub fn write_u16(buf: &mut Vec<u8>, v: u16) {
     buf.extend_from_slice(&v.to_le_bytes());
@@ -85,39 +97,15 @@ pub fn write_u64(buf: &mut Vec<u8>, v: u64) {
 }
 
 pub fn read_u16(bytes: &[u8], pos: &mut usize) -> Result<u16, crate::BinaryError> {
-    let end = *pos + 2;
-    if end > bytes.len() {
-        return Err(crate::BinaryError::Deserialize(
-            "binary io: unexpected end of buffer reading u16".to_string(),
-        ));
-    }
-    let v = u16::from_le_bytes(bytes[*pos..end].try_into().unwrap());
-    *pos = end;
-    Ok(v)
+    read_le(bytes, pos, "u16")
 }
 
 pub fn read_u32(bytes: &[u8], pos: &mut usize) -> Result<u32, crate::BinaryError> {
-    let end = *pos + 4;
-    if end > bytes.len() {
-        return Err(crate::BinaryError::Deserialize(
-            "binary io: unexpected end of buffer reading u32".to_string(),
-        ));
-    }
-    let v = u32::from_le_bytes(bytes[*pos..end].try_into().unwrap());
-    *pos = end;
-    Ok(v)
+    read_le(bytes, pos, "u32")
 }
 
 pub fn read_u64(bytes: &[u8], pos: &mut usize) -> Result<u64, crate::BinaryError> {
-    let end = *pos + 8;
-    if end > bytes.len() {
-        return Err(crate::BinaryError::Deserialize(
-            "binary io: unexpected end of buffer reading u64".to_string(),
-        ));
-    }
-    let v = u64::from_le_bytes(bytes[*pos..end].try_into().unwrap());
-    *pos = end;
-    Ok(v)
+    read_le(bytes, pos, "u64")
 }
 
 #[cfg(any(feature = "authoring", test))]
@@ -126,15 +114,7 @@ pub fn write_i64(buf: &mut Vec<u8>, v: i64) {
 }
 
 pub fn read_i64(bytes: &[u8], pos: &mut usize) -> Result<i64, crate::BinaryError> {
-    let end = *pos + 8;
-    if end > bytes.len() {
-        return Err(crate::BinaryError::Deserialize(
-            "binary io: unexpected end of buffer reading i64".to_string(),
-        ));
-    }
-    let v = i64::from_le_bytes(bytes[*pos..end].try_into().unwrap());
-    *pos = end;
-    Ok(v)
+    read_le(bytes, pos, "i64")
 }
 
 // ---------------------------------------------------------------------------
@@ -175,15 +155,7 @@ pub fn write_f32(buf: &mut Vec<u8>, v: f32) {
 }
 
 pub fn read_f32(bytes: &[u8], pos: &mut usize) -> Result<f32, crate::BinaryError> {
-    let end = *pos + 4;
-    if end > bytes.len() {
-        return Err(crate::BinaryError::Deserialize(
-            "binary io: unexpected end of buffer reading f32".to_string(),
-        ));
-    }
-    let v = f32::from_le_bytes(bytes[*pos..end].try_into().unwrap());
-    *pos = end;
-    Ok(v)
+    read_le(bytes, pos, "f32")
 }
 
 // ---------------------------------------------------------------------------
@@ -196,15 +168,7 @@ pub fn write_f64(buf: &mut Vec<u8>, v: f64) {
 }
 
 pub fn read_f64(bytes: &[u8], pos: &mut usize) -> Result<f64, crate::BinaryError> {
-    let end = *pos + 8;
-    if end > bytes.len() {
-        return Err(crate::BinaryError::Deserialize(
-            "binary io: unexpected end of buffer reading f64".to_string(),
-        ));
-    }
-    let v = f64::from_le_bytes(bytes[*pos..end].try_into().unwrap());
-    *pos = end;
-    Ok(v)
+    read_le(bytes, pos, "f64")
 }
 
 // ---------------------------------------------------------------------------

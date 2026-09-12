@@ -79,6 +79,18 @@ fn string_reads_borrow_the_original_bytes_and_allow_embedded_nuls() {
 }
 
 #[test]
+fn out_of_range_scalar_offsets_return_errors_without_advancing() {
+    let mut pos = usize::MAX;
+    assert!(read_u16(&[], &mut pos).is_err());
+    assert!(read_u32(&[], &mut pos).is_err());
+    assert!(read_u64(&[], &mut pos).is_err());
+    assert!(read_i64(&[], &mut pos).is_err());
+    assert!(read_f32(&[], &mut pos).is_err());
+    assert!(read_f64(&[], &mut pos).is_err());
+    assert_eq!(pos, usize::MAX);
+}
+
+#[test]
 fn malformed_string_bodies_consume_only_the_length_prefix() {
     for bytes in [&[2, 0, b'a'][..], &[1, 0, 0xff][..]] {
         let mut pos = 0;
