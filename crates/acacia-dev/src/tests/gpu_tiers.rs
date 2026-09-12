@@ -29,6 +29,10 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         target: CargoTestTarget::Lib,
     },
     GpuGateExpectation {
+        id: "gpu.wgpu-timestamps",
+        target: CargoTestTarget::Lib,
+    },
+    GpuGateExpectation {
         id: "gpu.vfx-buffer-pool",
         target: CargoTestTarget::Lib,
     },
@@ -150,6 +154,7 @@ fn gpu_gate_groups_have_stable_machine_identities() {
             "gpu.render-execute",
             "gpu.render-phase-gate",
             "gpu.render-timestamps",
+            "gpu.wgpu-timestamps",
             "gpu.vfx-buffer-pool",
             "gpu.cloth-mesh-output",
             "gpu.shader-variant-cache",
@@ -426,7 +431,10 @@ fn gpu_subtiers_match_combined_gpu_tier() {
         gpu_suite_steps(),
         gpu_inventory_steps(),
         gpu_shell_steps(),
-        project_test_steps().into_iter().filter(is_gpu_gate).collect(),
+        project_test_steps()
+            .into_iter()
+            .filter(is_gpu_gate)
+            .collect(),
     ]
     .concat();
     let combined = gpu_steps();
