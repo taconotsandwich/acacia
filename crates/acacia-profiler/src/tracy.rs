@@ -20,6 +20,16 @@ pub fn frame_mark() {
     }
 }
 
+/// A live Tracy scope without retaining a second copy in Acacia's span buffer.
+pub struct TracyScope {
+    _span: Option<tracy_client::Span>,
+}
+
+#[track_caller]
+pub fn scope(name: &str) -> TracyScope {
+    TracyScope { _span: begin(name) }
+}
+
 #[track_caller]
 pub(crate) fn begin(name: &str) -> Option<tracy_client::Span> {
     if !is_enabled() {

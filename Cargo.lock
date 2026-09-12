@@ -1897,6 +1897,7 @@ dependencies = [
  "acacia-gpu-test-support",
  "acacia-node",
  "acacia-profiler",
+ "acacia-rhi",
  "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",

@@ -1,0 +1,345 @@
+use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use acacia_rhi::*;
+
+use super::gpu;
+
+pub struct Fixture {
+    pub gpu: gpu::GpuDevice,
+    pub raw: Arc<TimestampDevice>,
+}
+
+#[derive(Debug, Clone)]
+pub struct RecordedSubmission {
+    pub id: SubmissionId,
+    pub writes: Vec<(QuerySetHandle, u32)>,
+}
+
+pub struct State {
+    pub queries: Vec<(QuerySetHandle, QuerySetDescriptor)>,
+    pub destroyed: Vec<QuerySetHandle>,
+    pub submissions: Vec<RecordedSubmission>,
+    pub reads: Vec<TimestampReadback>,
+    pub polls: Vec<PollMode>,
+    pub buffer_reads: usize,
+    responses: BTreeMap<SubmissionId, VecDeque<RhiResult<Option<TimestampResults>>>>,
+    startup_submissions: HashSet<SubmissionId>,
+    startup_responses: VecDeque<RhiResult<Option<TimestampResults>>>,
+}
+
+impl Fixture {
+    pub fn new() -> Self {
+        Self::with_capabilities(
+            GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS,
+            Fact::exact(2_000),
+        )
+    }
+
+    pub fn with_capabilities(features: GraphicsFeatures, period: Fact<u64>) -> Self {
+        let raw = Arc::new(TimestampDevice {
+            adapter: AdapterInfo {
+                backend: BackendId::new(0x74657374).unwrap(),
+                backend_adapter_index: 0,
+                name: "timestamp unit-test device".into(),
+                vendor_id: None,
+                device_id: None,
+                driver: None,
+                device_class: DeviceClass::Software,
+                address_space: Fact::exact(AddressSpace::Unknown),
+                power_class: Fact::unavailable(),
+                removable: Fact::unavailable(),
+                headless: Fact::exact(true),
+                queues: Vec::new(),
+                memory_heaps: Vec::new(),
+                capabilities: GraphicsCapabilities {
+                    features,
+                    limits: GraphicsLimits::default(),
+                    formats: Vec::new(),
+                    timestamp_period_picoseconds: period,
+                },
+            },
+            state: Mutex::new(State {
+                queries: Vec::new(),
+                destroyed: Vec::new(),
+                submissions: Vec::new(),
+                reads: Vec::new(),
+                polls: Vec::new(),
+                buffer_reads: 0,
+                responses: BTreeMap::new(),
+                startup_submissions: HashSet::new(),
+                startup_responses: VecDeque::new(),
+            }),
+        });
+        let mut config = gpu::GraphicsConfig::default();
+        config.adapter.software = SoftwareAdapterPolicy::Require;
+        let gpu = gpu::GpuDevice::new_with_backend_factory(
+            None,
+            &config,
+            "timestamp-mock",
+            Arc::new(Factory(Arc::clone(&raw))),
+        )
+        .expect("mock backend must initialize without probing native adapters");
+        Self { gpu, raw }
+    }
+
+    pub fn submit(&self, pool: &gpu::TimestampQueryPool, count: u32) -> SubmissionId {
+        let mut encoder = self
+            .gpu
+            .create_command_encoder(&gpu::api::CommandEncoderDescriptor {
+                label: Some("mock timestamp frame"),
+            });
+        for index in 0..count {
+            pool.write_timestamp(&mut encoder, index);
+        }
+        self.gpu.submit(encoder.finish()).unwrap()
+    }
+
+    pub fn assert_no_blocking_calls(&self) {
+        let state = self.raw.state();
+        assert!(state
+            .polls
+            .iter()
+            .all(|mode| matches!(mode, PollMode::Poll)));
+        assert_eq!(
+            state.buffer_reads, 0,
+            "timestamp collection must not read general GPU buffers"
+        );
+    }
+}
+
+pub struct TimestampDevice {
+    adapter: AdapterInfo,
+    state: Mutex<State>,
+}
+
+impl TimestampDevice {
+    pub fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap()
+    }
+
+    pub fn respond(&self, submission: SubmissionId, response: RhiResult<Option<TimestampResults>>) {
+        self.state()
+            .responses
+            .entry(submission)
+            .or_default()
+            .push_back(response);
+    }
+
+    pub fn startup_responses(&self, responses: Vec<RhiResult<Option<TimestampResults>>>) {
+        self.state().startup_responses = responses.into();
+    }
+
+    pub fn writes(&self, submission: SubmissionId) -> Vec<(QuerySetHandle, u32)> {
+        self.state()
+            .submissions
+            .iter()
+            .find(|s| s.id == submission)
+            .unwrap()
+            .writes
+            .clone()
+    }
+}
+
+struct Factory(Arc<TimestampDevice>);
+
+impl RhiBackendFactory for Factory {
+    fn backend_id(&self) -> BackendId {
+        self.0.adapter.backend
+    }
+
+    fn enumerate_adapters(
+        &self,
+        _: Option<SharedSurfaceTarget>,
+    ) -> RhiFuture<'_, RhiResult<Vec<AdapterInfo>>> {
+        Box::pin(async { Ok(vec![self.0.adapter.clone()]) })
+    }
+
+    fn open_device(&self, request: AdapterRequest) -> RhiFuture<'_, RhiResult<OpenedDevice>> {
+        assert_eq!(request.adapter_index, 0);
+        Box::pin(async {
+            Ok(OpenedDevice {
+                adapter: self.0.adapter.clone(),
+                device: self.0.clone(),
+            })
+        })
+    }
+}
+
+impl RhiDevice for TimestampDevice {
+    fn as_any(&self) -> &(dyn std::any::Any + Send + Sync) {
+        self
+    }
+    fn adapter_info(&self) -> &AdapterInfo {
+        &self.adapter
+    }
+    fn video_decode_profile_support(&self, _: VideoDecodeProfile) -> RhiResult<Fact<bool>> {
+        panic!("unexpected video query")
+    }
+
+    fn create_query_set(&self, descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
+        assert_eq!(descriptor.ty, QueryType::Timestamp);
+        assert!(descriptor.count > 0);
+        let mut state = self.state();
+        let handle = QuerySetHandle::from_parts(state.queries.len() as u32, 1).unwrap();
+        state.queries.push((handle, descriptor.clone()));
+        Ok(handle)
+    }
+
+    fn destroy(&self, object: ObjectHandle) -> RhiResult<()> {
+        let ObjectHandle::QuerySet(handle) = object else {
+            panic!("unexpected destruction: {object:?}")
+        };
+        // Do not panic during unwinding if a different mock assertion poisoned the lock.
+        let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
+        state.destroyed.push(handle);
+        Ok(())
+    }
+
+    fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
+        let mut state = self.state();
+        let id = SubmissionId::new(state.submissions.len() as u64 + 1).unwrap();
+        if submission.label.as_deref() == Some("Tracy startup clock calibration") {
+            state.startup_submissions.insert(id);
+        }
+        let mut writes = Vec::new();
+        for packet in submission.packets {
+            for operation in packet.operations {
+                let FrameOperation::Transfer(packet) = operation else {
+                    panic!("unexpected non-timestamp pass")
+                };
+                for command in packet.commands {
+                    let TransferCommand::WriteTimestamp {
+                        query_set,
+                        query_index,
+                    } = command
+                    else {
+                        panic!("unexpected transfer command")
+                    };
+                    assert!(
+                        !state.destroyed.contains(&query_set),
+                        "query set was destroyed before submission"
+                    );
+                    let descriptor = &state
+                        .queries
+                        .iter()
+                        .find(|(handle, _)| *handle == query_set)
+                        .unwrap()
+                        .1;
+                    assert!(query_index < descriptor.count);
+                    writes.push((query_set, query_index));
+                }
+            }
+        }
+        state.submissions.push(RecordedSubmission { id, writes });
+        Ok(id)
+    }
+
+    fn read_timestamps(&self, request: &TimestampReadback) -> RhiResult<Option<TimestampResults>> {
+        let mut state = self.state();
+        state.reads.push(request.clone());
+        assert!(
+            !state.destroyed.contains(&request.query_set),
+            "pending query storage was released"
+        );
+        let descriptor = &state
+            .queries
+            .iter()
+            .find(|(handle, _)| *handle == request.query_set)
+            .unwrap()
+            .1;
+        request.validate(descriptor, state.submissions.last().map(|s| s.id))?;
+        if state.startup_submissions.contains(&request.after) {
+            return state
+                .startup_responses
+                .pop_front()
+                .expect("configure the mock startup readback explicitly");
+        }
+        state
+            .responses
+            .get_mut(&request.after)
+            .and_then(VecDeque::pop_front)
+            .unwrap_or(Ok(None))
+    }
+
+    fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
+        let mut state = self.state();
+        state.polls.push(mode);
+        assert!(
+            matches!(mode, PollMode::Poll),
+            "timestamp collection attempted a GPU wait"
+        );
+        Ok(SubmissionProgress {
+            latest_submitted: state.submissions.last().map(|s| s.id),
+            latest_completed: None,
+        })
+    }
+
+    fn read_buffer(&self, _: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
+        self.state().buffer_reads += 1;
+        panic!("timestamp collection attempted general buffer readback")
+    }
+
+    fn create_buffer(&self, _: &BufferDescriptor) -> RhiResult<BufferHandle> {
+        panic!("unexpected buffer allocation")
+    }
+    fn create_texture(&self, _: &TextureDescriptor) -> RhiResult<TextureHandle> {
+        panic!("unexpected texture allocation")
+    }
+    fn create_texture_view(
+        &self,
+        _: TextureHandle,
+        _: &TextureViewDescriptor,
+    ) -> RhiResult<TextureViewHandle> {
+        panic!("unexpected texture view")
+    }
+    fn create_sampler(&self, _: &SamplerDescriptor) -> RhiResult<SamplerHandle> {
+        panic!("unexpected sampler")
+    }
+    fn create_shader(&self, _: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
+        panic!("unexpected shader")
+    }
+    fn create_bind_group_layout(
+        &self,
+        _: &BindGroupLayoutDescriptor,
+    ) -> RhiResult<BindGroupLayoutHandle> {
+        panic!("unexpected bind layout")
+    }
+    fn create_bind_group(&self, _: &BindGroupDescriptor) -> RhiResult<BindGroupHandle> {
+        panic!("unexpected bind group")
+    }
+    fn create_render_pipeline(
+        &self,
+        _: &RenderPipelineDescriptor,
+    ) -> RhiResult<RenderPipelineHandle> {
+        panic!("unexpected render pipeline")
+    }
+    fn create_compute_pipeline(
+        &self,
+        _: &ComputePipelineDescriptor,
+    ) -> RhiResult<ComputePipelineHandle> {
+        panic!("unexpected compute pipeline")
+    }
+    fn create_surface(&self, _: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
+        panic!("unexpected surface")
+    }
+    fn surface_capabilities(&self, _: SurfaceHandle) -> RhiResult<SurfaceCapabilities> {
+        panic!("unexpected surface query")
+    }
+    fn configure_surface(&self, _: SurfaceHandle, _: &SurfaceConfiguration) -> RhiResult<()> {
+        panic!("unexpected surface config")
+    }
+    fn acquire_surface_frame(
+        &self,
+        _: SurfaceHandle,
+        _: &std::task::Waker,
+    ) -> RhiResult<std::task::Poll<SurfaceFrame>> {
+        panic!("unexpected surface frame")
+    }
+    fn present_surface_frame(&self, _: SurfaceFrame) -> RhiResult<()> {
+        panic!("unexpected present")
+    }
+    fn discard_surface_frame(&self, _: SurfaceFrame) -> RhiResult<()> {
+        panic!("unexpected discard")
+    }
+}

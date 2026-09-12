@@ -46,7 +46,9 @@ pub use plugin::{Plugin, PluginGroup};
 #[cfg(feature = "profiler-gpu")]
 pub use profiler_plugin::PendingGpuPassTimings;
 #[cfg(feature = "profiler")]
-pub use profiler_plugin::{ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes};
+pub use profiler_plugin::{
+    profiler_frame_number, ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes,
+};
 #[cfg(any(feature = "authoring", test))]
 pub use settings::{
     decode_authored_settings_table, AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType,

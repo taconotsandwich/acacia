@@ -583,7 +583,7 @@ impl GpuDevice {
         Ok(submission)
     }
 
-    fn checked<T>(&self, result: acacia_rhi::RhiResult<T>) -> Result<T, GpuError> {
+    pub(crate) fn checked<T>(&self, result: acacia_rhi::RhiResult<T>) -> Result<T, GpuError> {
         if matches!(result, Err(acacia_rhi::RhiError::DeviceLost { .. })) {
             self.device_lost.store(true, Ordering::Release);
         }

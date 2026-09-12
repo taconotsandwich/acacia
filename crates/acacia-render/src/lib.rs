@@ -26,6 +26,7 @@ pub mod settings;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod target_settings;
+pub mod timestamp_frame;
 
 pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
@@ -67,3 +68,11 @@ pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;
 pub use settings::RenderPipelineSettings;
 pub use target_settings::RenderTargetSettings;
+pub use timestamp_frame::TimestampFrame;
+
+#[cfg(test)]
+use acacia_gpu as gpu;
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../acacia-gpu/src/tests/timestamp_query/support.rs"]
+mod timestamp_test_support;

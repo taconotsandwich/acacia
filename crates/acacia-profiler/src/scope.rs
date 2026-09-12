@@ -87,14 +87,16 @@ pub fn take_spans() -> Vec<SpanRecord> {
 
 /// RAII guard that calls `end()` on drop.
 pub struct ScopeGuard {
-    _private: (),
+    _thread: std::marker::PhantomData<*mut ()>,
 }
 
 impl ScopeGuard {
     #[track_caller]
     pub fn new(name: &str) -> Self {
         begin(name);
-        Self { _private: () }
+        Self {
+            _thread: std::marker::PhantomData,
+        }
     }
 }
 

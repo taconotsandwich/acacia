@@ -67,6 +67,66 @@ fn disabled_config_skips_collection() {
     assert!(state.is_empty(), "expected no frames when disabled");
 }
 
+#[test]
+fn activation_reserves_unique_ids_only_for_profiled_cpu_frames() {
+    let mut app = App::new();
+    app.add_plugin(ProfilerPlugin);
+    app.world.resource_mut::<ProfilerConfigRes>().0.enabled = true;
+
+    app.update();
+    assert_eq!(profiler_frame_number(&app.world), None);
+    app.update();
+    assert_eq!(profiler_frame_number(&app.world), Some(0));
+    app.update();
+    assert_eq!(profiler_frame_number(&app.world), Some(1));
+    assert!(app.world.resource::<ProfilerStateRes>().0.get(0).is_some());
+
+    app.world.resource_mut::<ProfilerConfigRes>().0.enabled = false;
+    app.update();
+    assert_eq!(profiler_frame_number(&app.world), None);
+    app.world.resource_mut::<ProfilerConfigRes>().0.enabled = true;
+    app.update();
+    assert_eq!(profiler_frame_number(&app.world), None);
+    app.update();
+    assert_eq!(profiler_frame_number(&app.world), Some(2));
+    app.update();
+    let state = &app.world.resource::<ProfilerStateRes>().0;
+    assert!(
+        state.get(1).is_none(),
+        "the disabled frame must not be relabeled"
+    );
+    assert!(state.get(2).is_some());
+}
+
+#[cfg(feature = "profiler-gpu")]
+#[test]
+fn completed_gpu_data_joins_its_reserved_cpu_frame() {
+    let mut app = App::new();
+    app.add_plugin(ProfilerPlugin);
+    app.world.resource_mut::<ProfilerConfigRes>().0.enabled = true;
+    app.update();
+    app.update();
+    let recorded = profiler_frame_number(&app.world).unwrap();
+    app.world
+        .resource_mut::<PendingGpuPassTimings>()
+        .0
+        .push(acacia_profiler::GpuFrameTimings {
+            frame_number: recorded,
+            passes: vec![acacia_profiler::GpuPassTiming {
+                name: "original frame".into(),
+                duration_us: 3.0,
+            }],
+        });
+    app.update();
+    app.update();
+    let state = &app.world.resource::<ProfilerStateRes>().0;
+    assert_eq!(
+        state.get(recorded).unwrap().gpu_passes[0].name,
+        "original frame"
+    );
+    assert!(state.latest().unwrap().gpu_passes.is_empty());
+}
+
 #[cfg(feature = "profiler-gpu")]
 #[test]
 fn draining_gpu_timings_preserves_pending_capacity() {
@@ -74,9 +134,12 @@ fn draining_gpu_timings_preserves_pending_capacity() {
     pending.0.reserve(8);
     let capacity = pending.0.capacity();
 
-    pending.0.push(acacia_profiler::GpuPassTiming {
-        name: "main".to_string(),
-        duration_us: 12.0,
+    pending.0.push(acacia_profiler::GpuFrameTimings {
+        frame_number: 42,
+        passes: vec![acacia_profiler::GpuPassTiming {
+            name: "main".to_string(),
+            duration_us: 12.0,
+        }],
     });
     let timings = drain_pending_gpu_pass_timings(&mut pending);
 

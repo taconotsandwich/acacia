@@ -79,3 +79,23 @@ fn imbalanced_end_no_panic() {
     let spans = take_spans();
     assert!(spans.is_empty());
 }
+
+#[cfg(feature = "profiler-tracy")]
+#[test]
+fn live_tracy_scopes_do_not_accumulate_completed_worker_spans() {
+    crate::tracy::set_enabled(true);
+    std::thread::spawn(|| {
+        for _ in 0..10 {
+            let _span = crate::tracy::scope("record pass");
+        }
+        assert!(take_spans().is_empty());
+        begin("nested live scope");
+        crate::tracy::set_enabled(false);
+        end();
+        assert_eq!(take_spans().len(), 1);
+        SPAN_STACK.with(|stack| assert!(stack.borrow().is_empty()));
+    })
+    .join()
+    .unwrap();
+    crate::tracy::set_enabled(false);
+}
