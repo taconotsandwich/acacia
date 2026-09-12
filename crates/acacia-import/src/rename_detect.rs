@@ -64,7 +64,8 @@ impl RenameDetector {
             return Ok(renames);
         }
 
-        for file_path in walk_files(asset_dir, WalkOptions::default().unsorted())? {
+        // Equal-content candidates must have a stable first match.
+        for file_path in walk_files(asset_dir, WalkOptions::default())? {
             let relative = file_path
                 .strip_prefix(asset_dir)
                 .unwrap_or(&file_path)

@@ -88,7 +88,7 @@ pub(super) fn stage_relinked_browser_native_assets(
     let obj_root = script_build_cache_dir(ctx).join("obj");
     let mut wasm_candidates = Vec::new();
     if obj_root.exists() {
-        for path in walk_files(&obj_root, WalkOptions::default().unsorted())? {
+        for path in walk_files(&obj_root, WalkOptions::default())? {
             if path.file_name() == Some(OsStr::new("dotnet.native.wasm"))
                 && is_browser_publish_native_asset(&path, configuration)
             {

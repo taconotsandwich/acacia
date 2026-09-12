@@ -67,3 +67,34 @@ fn no_false_positives_when_file_exists() {
 
     fs::remove_dir_all(&asset_dir).ok();
 }
+
+#[test]
+fn equal_content_candidates_are_returned_in_path_component_order() -> std::io::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let asset_dir = directory.path();
+    let content = b"same content at several new paths";
+    let mut registry = AssetRegistry::new();
+    let id = registry
+        .register_authored_source("assets/original.txt", "acacia.loader.text")
+        .unwrap();
+    let known_hashes = HashMap::from([(
+        "assets/original.txt".to_owned(),
+        acacia_asset::hash_bytes(content),
+    )]);
+    for name in ["z/last.txt", "a-b/file.txt", "a/file.txt"] {
+        let path = asset_dir.join(name);
+        fs::create_dir_all(path.parent().unwrap())?;
+        fs::write(path, content)?;
+    }
+    let detector = RenameDetector::with_known_hashes(&registry, asset_dir, &known_hashes);
+    let expected: Vec<_> = ["a/file.txt", "a-b/file.txt", "z/last.txt"]
+        .into_iter()
+        .map(|name| (id, "assets/original.txt".to_owned(), asset_dir.join(name)))
+        .collect();
+    assert_eq!(detector.detect_renames(asset_dir)?, expected);
+    assert_eq!(
+        detector.detect_renames(asset_dir)?.first(),
+        expected.first()
+    );
+    Ok(())
+}
