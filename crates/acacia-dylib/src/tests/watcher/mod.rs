@@ -184,7 +184,7 @@ fn invalid_plugin_file_surfaces_errors_without_discarding_other_changes() {
         .poll_batches(vec![changed(&path), changed(&other)], now)
         .unwrap_err();
     assert_eq!(errors.len(), 1);
-    assert_eq!(errors[0].paths, [path.clone()]);
+    assert_eq!(errors[0].paths.as_slice(), std::slice::from_ref(&path));
     assert!(watcher.pending.contains_key(&other));
     let events = watcher.poll_batches(Vec::new(), now).unwrap();
     assert_eq!(events.len(), 1);
