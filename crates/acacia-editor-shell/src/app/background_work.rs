@@ -1,4 +1,5 @@
 use acacia_editor_host::builds::ScriptBuildStart;
+use acacia_editor_host::logs::LogService;
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
@@ -15,7 +16,7 @@ use crate::managed_editor::ManagedEditorDeclarations;
 use crate::viewport_contract::ViewportRenderer;
 use crate::{BuildContract, MainWindow};
 
-use super::console::{log_entry_to_console, push_console_error, push_console_info, sync_console};
+use super::console::{push_console_error, push_console_info, sync_console};
 use super::play_actions::presentation::PlayPresentation;
 use super::surface_sync::sync_hints_surfaces;
 use super::ui_resources::UiResources;
@@ -36,7 +37,7 @@ use model_thumbnails::drive_thumbnail_surface;
 const IMPORT_ACTION_SCAN_INTERVAL: Duration = Duration::from_millis(400);
 
 struct BackgroundWorkState {
-    logs: LogCollectorReceiver,
+    logs: LogService,
     builds: BuildWork,
     import_watcher: Option<ImportWatcher>,
     imported_asset_actions: ImportedAssetActionTracker,
@@ -69,7 +70,7 @@ impl BackgroundWorkCoordinator {
         let initial_assets = session.borrow().snapshot().assets;
         Self {
             state: RefCell::new(Some(BackgroundWorkState {
-                logs,
+                logs: LogService::new(logs),
                 builds: BuildWork::new(),
                 import_watcher: build_import_watcher(&session.borrow(), project_root),
                 imported_asset_actions: ImportedAssetActionTracker::new(&initial_assets),
@@ -238,14 +239,7 @@ impl BackgroundWorkCoordinator {
             return;
         };
 
-        let logs = state.logs.drain(256);
-        if !logs.is_empty() {
-            {
-                let mut session = tick.session.borrow_mut();
-                for entry in &logs {
-                    session.push_console_entry(log_entry_to_console(entry));
-                }
-            }
+        if state.logs.drain_into(&mut tick.session.borrow_mut(), 256) > 0 {
             sync_console(tick.window, tick.session, tick.ui.floating_windows());
         }
 

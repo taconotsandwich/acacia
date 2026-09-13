@@ -40,8 +40,7 @@ pub(super) fn wire_profiler_actions(surface: ActionSurface<'_>, context: &Action
             else {
                 return;
             };
-            let trace = context.render().export_trace();
-            if let Err(err) = std::fs::write(&picked, trace) {
+            if let Err(err) = context.render().export_trace(&picked) {
                 eprintln!(
                     "acacia-editor-shell: failed to write trace to {}: {err}",
                     picked.display()

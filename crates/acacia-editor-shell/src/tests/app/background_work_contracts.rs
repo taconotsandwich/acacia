@@ -38,7 +38,7 @@ fn background_work_coordinator_owns_the_shell_background_state() {
     );
 
     for field in [
-        "logs: LogCollectorReceiver,",
+        "logs: LogService,",
         "builds: BuildWork,",
         "import_watcher: Option<ImportWatcher>,",
         "imported_asset_actions: ImportedAssetActionTracker,",

@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use acacia_console::{LogEntry, LogLevel};
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
 
@@ -9,18 +8,6 @@ use crate::MainWindow;
 
 use super::floating_windows::FloatingWindows;
 use super::surface_sync::sync_console_surfaces;
-
-/// Map an engine log entry to an editor console entry. The log category (the
-/// `tracing` target) becomes the console source.
-pub(super) fn log_entry_to_console(entry: &LogEntry) -> ConsoleEntry {
-    let message = entry.message.to_string();
-    let source = entry.category.to_string();
-    match entry.level {
-        LogLevel::Warning => ConsoleEntry::warn(message, source),
-        LogLevel::Error | LogLevel::Assert => ConsoleEntry::error(message, source),
-        LogLevel::Verbose | LogLevel::Log => ConsoleEntry::info(message, source),
-    }
-}
 
 /// Rebuild the console panel from the session's current console entries (a
 /// `Console`-only refresh). Used after draining engine logs or pushing command

@@ -291,8 +291,8 @@ impl RenderCoordinator {
         self.state_mut().viewport.set_profiling_enabled(enabled);
     }
 
-    pub fn export_trace(&self) -> String {
-        self.state().viewport.export_trace()
+    pub fn export_trace(&self, path: &std::path::Path) -> std::io::Result<()> {
+        std::fs::write(path, self.state().viewport.export_trace())
     }
 
     pub fn set_viewport_tool(&self, tool: &EditorTool) -> i32 {
