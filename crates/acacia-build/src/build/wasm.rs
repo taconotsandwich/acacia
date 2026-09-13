@@ -11,7 +11,6 @@ pub(super) fn run_wasm_bindgen(
     wasm_path: &Path,
     out_dir: &Path,
 ) -> Result<(), CliError> {
-    require_web_entry_export(wasm_path)?;
     let bindgen = resolve_wasm_bindgen_cli(ctx)?;
     let mut command = std::process::Command::new(&bindgen);
     command
@@ -26,7 +25,9 @@ pub(super) fn run_wasm_bindgen(
     let output = ctx.run_command(&mut command, "generate browser wasm bindings")?;
 
     if output.status.success() {
-        return Ok(());
+        // wasm-bindgen restores canonical export names from the crate-suffixed
+        // linker symbols, so validate the artifact that the browser will load.
+        return require_web_entry_export(&out_dir.join("acacia_runtime_bg.wasm"));
     }
 
     Err(CliError::Other(format!(

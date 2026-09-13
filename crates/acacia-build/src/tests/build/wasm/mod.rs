@@ -117,7 +117,7 @@ fn wasm_export_parser_rejects_truncation_overflow_and_duplicate_sections() {
 }
 
 #[test]
-fn missing_web_entry_reports_the_package_contract_without_running_bindgen() {
+fn missing_web_entry_reports_the_package_contract() {
     let directory = tempfile::tempdir().unwrap();
     let artifact = directory.path().join("game.wasm");
     std::fs::write(&artifact, wasm_with_exports(&[("memory", 2)])).unwrap();
@@ -130,7 +130,7 @@ fn missing_web_entry_reports_the_package_contract_without_running_bindgen() {
 }
 
 #[test]
-#[ignore = "requires ACACIA_RUNTIME_WASM_ARTIFACT to name a freshly built runtime wasm \
+#[ignore = "requires ACACIA_RUNTIME_WASM_ARTIFACT to name a freshly generated bindgen wasm \
             artifact; no verifier step sets it yet"]
 fn built_runtime_web_artifact_has_the_exact_function_export() {
     let artifact = std::env::var_os("ACACIA_RUNTIME_WASM_ARTIFACT")

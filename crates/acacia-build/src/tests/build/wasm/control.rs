@@ -39,7 +39,7 @@ fn cached_wasm_tool_generates_bindings_under_the_build_budget() {
     let (directory, context, root) = fixture();
     let version = locked_wasm_bindgen_version().unwrap();
     tool(&root, &format!(
-        "if [ \"$1\" = --version ]; then echo wasm-bindgen {version}; exit 0; fi\nprintf '%s\\n' \"$@\" > \"$4/invocation\""
+        "if [ \"$1\" = --version ]; then echo wasm-bindgen {version}; exit 0; fi\nprintf '%s\\n' \"$@\" > \"$4/invocation\"\ncp \"$7\" \"$4/acacia_runtime_bg.wasm\""
     ));
     let wasm = directory.path().join("project.wasm");
     std::fs::write(&wasm, wasm_with_exports(&[(REQUIRED_WEB_ENTRY_EXPORT, 0)])).unwrap();
@@ -48,6 +48,40 @@ fn cached_wasm_tool_generates_bindings_under_the_build_budget() {
     assert!(args.starts_with("--target\nweb\n--out-dir\n"));
     assert!(args.contains("--out-name\nacacia_runtime\n"));
     assert!(args.ends_with(&format!("{}\n", wasm.display())));
+}
+
+#[test]
+fn web_entry_is_validated_after_bindgen_restores_its_name() {
+    let (directory, context, root) = fixture();
+    let version = locked_wasm_bindgen_version().unwrap();
+    tool(&root, &format!(
+        "if [ \"$1\" = --version ]; then echo wasm-bindgen {version}; exit 0; fi\ncp \"$4/generated.wasm\" \"$4/acacia_runtime_bg.wasm\""
+    ));
+    let wasm = directory.path().join("project.wasm");
+    std::fs::write(
+        &wasm,
+        wasm_with_exports(&[("acacia_runtime_run_web_1a0a0c20b3e9ef1c", 0)]),
+    )
+    .unwrap();
+    std::fs::write(
+        directory.path().join("generated.wasm"),
+        wasm_with_exports(&[(REQUIRED_WEB_ENTRY_EXPORT, 0)]),
+    )
+    .unwrap();
+
+    run_wasm_bindgen(&context, &wasm, directory.path()).unwrap();
+
+    // An input export cannot mask a missing entry in the generated artifact.
+    std::fs::write(&wasm, wasm_with_exports(&[(REQUIRED_WEB_ENTRY_EXPORT, 0)])).unwrap();
+    std::fs::write(
+        directory.path().join("generated.wasm"),
+        wasm_with_exports(&[("memory", 2)]),
+    )
+    .unwrap();
+    let error = run_wasm_bindgen(&context, &wasm, directory.path()).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("acacia_runtime_bg.wasm"), "{message}");
+    assert!(message.contains("does not export `acacia_runtime_run_web`"));
 }
 
 #[test]
