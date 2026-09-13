@@ -7,10 +7,11 @@
 //!
 //! Skips cleanly when no GPU adapter is available (headless CI); runs on Metal.
 
+use acacia_gpu::api::TextureViewDescriptor;
 use acacia_gpu::{
     read_texture_rgba8, test_helpers::try_init_gpu, Extent3d, GpuError, RuntimeTextureFormat,
     Tex2DRegistry, TexelCopyBufferLayout, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureStore, TextureUsages, TextureViewDescriptor,
+    TextureStore, TextureUsages,
 };
 
 #[test]
