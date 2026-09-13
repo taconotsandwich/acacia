@@ -150,8 +150,8 @@ fn quality_coverage_floor_step() -> Step {
     Step::command(
         "quality.coverage-floor",
         "ratcheted workspace line-coverage floor",
-        "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "coverage", "--check"],
+        "just",
+        vec!["coverage-check"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)

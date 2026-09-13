@@ -305,6 +305,8 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/verify_steps/breadth/policy.tsv",
         "crates/acacia-dev/src/verify_steps.rs",
         ".config/just/maintenance.just",
+        ".config/just/coverage.just",
+        "justfile",
     ] {
         expected.insert(PathBuf::from(relative));
     }

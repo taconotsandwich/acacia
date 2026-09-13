@@ -1,12 +1,13 @@
 set positional-arguments
 
 import ".config/just/maintenance.just"
+import ".config/just/coverage.just"
 
-# Show tasks. Every task has a default; use `just <task> --help` for options.
+# Show tasks and their default arguments.
 [private]
 default:
     @just --list
-    @printf '\nAll tasks have defaults. Details: just <task> --help\n'
+    @printf '\nRecipe details: just --show <task>\n'
 
 # Run fast checks; optionally select a tier or individual check.
 check *args:
@@ -22,10 +23,6 @@ inspect *args:
 
 external-texture:
     @cargo run --quiet -p acacia-dev -- external-texture
-
-# Collect Rust and C# coverage; --help lists scope and report options.
-coverage *args:
-    @cargo run --quiet -p acacia-dev -- coverage "$@"
 
 miri:
     @cargo run --quiet -p acacia-dev -- miri

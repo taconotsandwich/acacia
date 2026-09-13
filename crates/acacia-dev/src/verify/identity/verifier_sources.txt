@@ -1,4 +1,5 @@
 .cargo/config.toml
+.config/just/coverage.just
 .config/just/maintenance.just
 Cargo.lock
 Cargo.toml
@@ -502,3 +503,4 @@ dotnet/Acacia/PackageContract/ContractCheck.cs
 dotnet/Acacia/PackageContract/ContractTests.cs
 dotnet/Acacia/PackageContract/Program.cs
 dotnet/Acacia/PackageContract/SourceConditions.cs
+justfile

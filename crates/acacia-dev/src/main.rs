@@ -17,7 +17,6 @@ mod bench;
 mod cargo_hack;
 mod complexity;
 mod copyleft;
-mod coverage;
 #[cfg(test)]
 #[path = "tests/dependency_contract/mod.rs"]
 mod dependency_contract;
@@ -100,7 +99,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "bench" => tasks::bench(args),
         "check" => tasks::check(args),
         "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
-        "coverage" => coverage::coverage(args),
         "packages" => tasks::packages(args),
         "copyleft" => copyleft::copyleft(args),
         "external-texture" => external_texture::external_texture(args),
@@ -180,23 +178,6 @@ fn cargo_subcommand_command(subcommand: &str) -> Command {
     let mut command = Command::new("cargo");
     command.env_remove("CARGO_PKG_NAME").arg(subcommand);
     command
-}
-
-fn run_status(root: &Path, program: &str, args: &[String]) -> Result<(), String> {
-    let status = Command::new(program)
-        .current_dir(root)
-        .args(args)
-        .status()
-        .map_err(|err| format!("failed to start {program}: {err}"))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!(
-            "{program} {} failed with {}",
-            args.join(" "),
-            exit_status_label(status)
-        ))
-    }
 }
 
 fn print_help() {
