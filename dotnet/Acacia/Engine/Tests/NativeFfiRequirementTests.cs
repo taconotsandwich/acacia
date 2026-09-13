@@ -398,19 +398,15 @@ public sealed class NativeFfiRequirementTests
             || string.Equals(firstSegment, "obj", StringComparison.Ordinal);
     }
 
-    private static string LocateTestsDirectory()
+    private static string LocateTestsDirectory(
+        [System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "")
     {
-        DirectoryInfo? cursor = new(AppContext.BaseDirectory);
-        while (cursor is not null)
-        {
-            string project = Path.Combine(cursor.FullName, "Acacia.Engine.Tests.csproj");
-            if (File.Exists(project))
-                return cursor.FullName;
-            cursor = cursor.Parent;
-        }
+        string directory = Path.GetDirectoryName(sourceFile)!;
+        if (File.Exists(Path.Combine(directory, "Acacia.Engine.Tests.csproj")))
+            return directory;
 
         throw new DirectoryNotFoundException(
-            $"Could not locate Acacia.Engine.Tests.csproj above '{AppContext.BaseDirectory}'.");
+            $"Could not locate Acacia.Engine.Tests.csproj beside '{sourceFile}'.");
     }
 
     private sealed class ProbeFixture

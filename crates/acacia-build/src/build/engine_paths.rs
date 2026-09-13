@@ -18,11 +18,11 @@ pub(super) fn workspace_root() -> PathBuf {
 /// developer who built either project by hand.
 pub(super) fn engine_path_candidates(workspace_root: &Path) -> Vec<PathBuf> {
     vec![
-        workspace_root.join("dotnet/Acacia/Engine/bin/Debug/net10.0"),
-        workspace_root.join("dotnet/Acacia/SourceGenerator/bin/Release/netstandard2.0"),
-        workspace_root.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"),
-        workspace_root.join("dotnet/Acacia/Weaver/bin/Release/net10.0"),
-        workspace_root.join("dotnet/Acacia/Weaver/bin/Debug/net10.0"),
+        workspace_root.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0"),
+        workspace_root.join("target/dotnet/bin/Acacia.SourceGenerator/Release/netstandard2.0"),
+        workspace_root.join("target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0"),
+        workspace_root.join("target/dotnet/bin/Acacia.Weaver/Release/net10.0"),
+        workspace_root.join("target/dotnet/bin/Acacia.Weaver/Debug/net10.0"),
     ]
 }
 

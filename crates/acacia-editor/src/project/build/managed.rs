@@ -222,10 +222,10 @@ fn workspace_dotnet_tool_candidates() -> Vec<PathBuf> {
         return Vec::new();
     };
     vec![
-        workspace.join("dotnet/Acacia/Engine/bin/Debug/net10.0"),
-        workspace.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"),
-        workspace.join("dotnet/Acacia/Weaver/bin/Release/net10.0"),
-        workspace.join("dotnet/Acacia/Weaver/bin/Debug/net10.0"),
+        workspace.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0"),
+        workspace.join("target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0"),
+        workspace.join("target/dotnet/bin/Acacia.Weaver/Release/net10.0"),
+        workspace.join("target/dotnet/bin/Acacia.Weaver/Debug/net10.0"),
     ]
 }
 

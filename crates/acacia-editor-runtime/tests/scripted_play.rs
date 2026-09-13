@@ -51,7 +51,7 @@ fn engine_dir() -> Option<PathBuf> {
         }
     }
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent()?.parent()?;
-    let dir = workspace.join("dotnet/Acacia/Engine/bin/Debug/net10.0");
+    let dir = workspace.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0");
     dir.join("Acacia.Engine.dll").exists().then_some(dir)
 }
 

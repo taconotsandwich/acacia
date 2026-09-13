@@ -4,7 +4,7 @@
 //! because it starts CoreCLR, which is process-global:
 //!
 //! ```text
-//! ACACIA_ENGINE_DIR=$PWD/dotnet/Acacia/Engine/bin/Debug/net10.0 \
+//! ACACIA_ENGINE_DIR=$PWD/target/dotnet/bin/Acacia.Engine/Debug/net10.0 \
 //!   cargo test -p acacia-editor-runtime --test runtime_api_probe -- --ignored --test-threads=1
 //! ```
 
@@ -63,7 +63,7 @@ fn engine_dir() -> Option<PathBuf> {
         }
     }
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent()?.parent()?;
-    let dir = workspace.join("dotnet/Acacia/Engine/bin/Debug/net10.0");
+    let dir = workspace.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0");
     dir.join("Acacia.Engine.dll").exists().then_some(dir)
 }
 

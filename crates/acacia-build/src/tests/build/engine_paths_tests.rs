@@ -20,11 +20,11 @@ fn source_generator_release_output_is_probed_before_debug() {
     let candidates = engine_path_candidates(Path::new(WORKSPACE));
     let release = probe_order(
         &candidates,
-        "dotnet/Acacia/SourceGenerator/bin/Release/netstandard2.0",
+        "target/dotnet/bin/Acacia.SourceGenerator/Release/netstandard2.0",
     );
     let debug = probe_order(
         &candidates,
-        "dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0",
+        "target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0",
     );
     assert!(
         release < debug,

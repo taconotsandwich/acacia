@@ -52,7 +52,7 @@
                       ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaNativeAot)' == 'true' or '$(AcaciaUsePrebuiltSourceGenerator)' == 'true'">
-    <Analyzer Include="../SourceGenerator/bin/Release/netstandard2.0/Acacia.SourceGenerator.dll" />
+    <Analyzer Include="$(MSBuildThisFileDirectory)../../../target/dotnet/bin/Acacia.SourceGenerator/Release/netstandard2.0/Acacia.SourceGenerator.dll" />
   </ItemGroup>
   <!-- Build-order + restore dependency on the Acacia IL weaver host tool. The
        weaver rewrites compiled assemblies; it is NOT a code reference, so

@@ -142,19 +142,19 @@ pub(super) fn copy_dotnet_bundle(
     std::fs::create_dir_all(bundle_dir)
         .map_err(|err| format!("create {}: {err}", bundle_dir.display()))?;
     let engine_dir = root
-        .join("dotnet/Acacia/Engine/bin")
+        .join("target/dotnet/bin/Acacia.Engine")
         .join(dotnet_config)
         .join("net10.0");
     let editor_dir = root
-        .join("dotnet/Acacia/Editor/bin")
+        .join("target/dotnet/bin/Acacia.Editor")
         .join(dotnet_config)
         .join("net10.0");
     let source_generator_dir = root
-        .join("dotnet/Acacia/SourceGenerator/bin")
+        .join("target/dotnet/bin/Acacia.SourceGenerator")
         .join(dotnet_config)
         .join("netstandard2.0");
     let weaver_dir = root
-        .join("dotnet/Acacia/Weaver/bin")
+        .join("target/dotnet/bin/Acacia.Weaver")
         .join(dotnet_config)
         .join("net10.0");
     let files = vec![

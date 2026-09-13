@@ -33,28 +33,17 @@ fn build_test_assembly() -> std::path::PathBuf {
 
     assert!(status.success(), "dotnet build failed");
 
-    let runtime_config = fixture_dir
-        .join("bin")
-        .join("Release")
-        .join("net10.0")
-        .join("TestAssembly.runtimeconfig.json");
+    let runtime_config = runtime_config_path();
     dotnet
         .write_hostfxr_marker(&runtime_config)
         .expect("write exact hostfxr marker");
 
-    fixture_dir
-        .join("bin")
-        .join("Release")
-        .join("net10.0")
-        .join("TestAssembly.dll")
+    runtime_config.with_file_name("TestAssembly.dll")
 }
 
 fn runtime_config_path() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join("TestAssembly")
-        .join("bin")
+        .join("../../target/dotnet/bin/TestAssembly")
         .join("Release")
         .join("net10.0")
         .join("TestAssembly.runtimeconfig.json")

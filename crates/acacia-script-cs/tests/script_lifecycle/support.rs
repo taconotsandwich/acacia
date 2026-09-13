@@ -33,7 +33,7 @@ fn build_and_get_paths() -> (std::path::PathBuf, std::path::PathBuf) {
         "dotnet build of ScriptTestAssembly failed"
     );
 
-    let bin = dir.join("bin").join("Release").join("net10.0");
+    let bin = engine_dll_path().parent().unwrap().to_path_buf();
     let dll = bin.join("ScriptTestAssembly.dll");
     let config = bin.join("ScriptTestAssembly.runtimeconfig.json");
     dotnet
@@ -43,8 +43,8 @@ fn build_and_get_paths() -> (std::path::PathBuf, std::path::PathBuf) {
 }
 
 fn engine_dll_path() -> std::path::PathBuf {
-    fixture_dir()
-        .join("bin")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/dotnet/bin/ScriptTestAssembly")
         .join("Release")
         .join("net10.0")
         .join("Acacia.Engine.dll")
@@ -65,7 +65,9 @@ fn emit_woven_metadata_for_assemblies(
         .join("Acacia")
         .join("Weaver")
         .join("Acacia.Weaver.csproj");
-    let output = fixture_dir().join("obj").join(output_name);
+    let output = workspace
+        .join("target/dotnet/obj/ScriptTestAssembly")
+        .join(output_name);
     let rust_output = output.join("rust");
     let bin_output = output.join("bin");
     let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())

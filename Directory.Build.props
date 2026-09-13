@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup Condition="'$(ArtifactsPath)' == '' And '$(UseArtifactsOutput)' != 'true'">
+    <BaseOutputPath>$(MSBuildThisFileDirectory)target/dotnet/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)target/dotnet/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**;$(MSBuildThisFileDirectory)target/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

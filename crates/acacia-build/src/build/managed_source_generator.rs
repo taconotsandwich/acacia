@@ -89,7 +89,7 @@ pub(super) fn inject_source_generator_targets_with_extra_compile(
     let generator_csproj =
         workspace_root().join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
     let generator_dll = workspace_root().join(
-        "dotnet/Acacia/SourceGenerator/bin/Release/netstandard2.0/Acacia.SourceGenerator.dll",
+        "target/dotnet/bin/Acacia.SourceGenerator/Release/netstandard2.0/Acacia.SourceGenerator.dll",
     );
     let source_generator_global_properties_to_remove = "BaseOutputPath;BaseIntermediateOutputPath;AcaciaGameAssembly;AcaciaEntryAssembly;AcaciaEnginePackageDefines;AcaciaMetadataAssemblyList;DirectoryBuildPropsPath;DirectoryBuildTargetsPath";
     // The browser exports source references `GeneratedRuntimeBootstrap`, which the

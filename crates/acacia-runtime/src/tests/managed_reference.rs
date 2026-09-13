@@ -174,7 +174,11 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
     MANAGED_REFERENCE_SCRIPTS.get_or_init(|| {
         let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../acacia-script-cs/tests/fixtures/ScriptTestAssembly");
-        let assembly_list = fixture_dir.join("obj/acacia-runtime-test-metadata-assemblies.txt");
+        let dotnet_artifacts = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/dotnet");
+        let fixture_obj = dotnet_artifacts.join("obj/ScriptTestAssembly");
+        std::fs::create_dir_all(&fixture_obj).unwrap();
+        let assembly_list = fixture_obj.join("acacia-runtime-test-metadata-assemblies.txt");
         let _ = std::fs::remove_file(&assembly_list);
         let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
             .expect("prepare pinned .NET SDK for managed reference fixture");
@@ -185,8 +189,6 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
             .arg("Release")
             .arg("-p:AcaciaEditor=true")
             .arg("-p:GenerateRuntimeConfigurationFiles=true")
-            .arg("-o")
-            .arg(fixture_dir.join("bin/Release/net10.0"))
             .arg(format!(
                 "-p:AcaciaMetadataAssemblyList={}",
                 assembly_list.display()
@@ -222,7 +224,7 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
             ["ScriptPackageAssembly.dll", "ScriptTestAssembly.dll"]
         );
         let bootstrap_path = find_generated_source(
-            &fixture_dir.join("obj/generated"),
+            &fixture_obj.join("generated"),
             "GeneratedRuntimeBootstrap.g.cs",
         )
         .expect("entry build must emit GeneratedRuntimeBootstrap source");
@@ -232,7 +234,7 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
         assert!(bootstrap.contains(".AcaciaGeneratedModule.RegisterScriptsForNativeHost();"));
 
         let scripts_dir = tempfile::tempdir().expect("create isolated managed scripts directory");
-        let fixture_bin = fixture_dir.join("bin/Release/net10.0");
+        let fixture_bin = dotnet_artifacts.join("bin/ScriptTestAssembly/Release/net10.0");
         dotnet
             .write_hostfxr_marker(&fixture_bin.join("ScriptTestAssembly.runtimeconfig.json"))
             .expect("record pinned hostfxr for managed reference fixture");

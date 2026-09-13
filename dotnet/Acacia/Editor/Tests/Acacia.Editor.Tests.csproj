@@ -26,7 +26,7 @@
     <AcaciaImportWorkerName Condition="'$(AcaciaImportWorkerName)' == ''">acacia-import-worker</AcaciaImportWorkerName>
     <AcaciaEditorNativeLibraryPath>$(AcaciaEditorCargoTargetDir)/$(AcaciaEditorNativeLibraryName)</AcaciaEditorNativeLibraryPath>
     <AcaciaImportWorkerPath>$(AcaciaEditorCargoTargetDir)/$(AcaciaImportWorkerName)</AcaciaImportWorkerPath>
-    <AcaciaEditorNativeRunSettings>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(BaseIntermediateOutputPath)acacia-editor-native.runsettings'))</AcaciaEditorNativeRunSettings>
+    <AcaciaEditorNativeRunSettings>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'acacia-editor-native.runsettings'))</AcaciaEditorNativeRunSettings>
     <RunSettingsFilePath Condition="'$(RunSettingsFilePath)' == ''">$(AcaciaEditorNativeRunSettings)</RunSettingsFilePath>
   </PropertyGroup>
   <Target Name="BuildAcaciaEditorNativeLibrary"
