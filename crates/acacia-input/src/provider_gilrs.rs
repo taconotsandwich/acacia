@@ -8,6 +8,11 @@ use crate::raw::TextInputEvent;
 use crate::types::{ActionValue, ControlBindingKind};
 
 pub struct GilrsProvider {
+    // Browser gamepads are created, polled, and dropped on winit's JS thread.
+    // Keep access and drop checked if the resource ever crosses threads.
+    #[cfg(target_arch = "wasm32")]
+    gilrs: Mutex<send_wrapper::SendWrapper<gilrs::Gilrs>>,
+    #[cfg(not(target_arch = "wasm32"))]
     gilrs: Mutex<gilrs::Gilrs>,
     devices: Vec<DeviceInfo>,
     id_map: HashMap<gilrs::GamepadId, DeviceId>,
@@ -17,6 +22,8 @@ pub struct GilrsProvider {
 impl GilrsProvider {
     pub fn new() -> Result<Self, Box<gilrs::Error>> {
         let gilrs_instance = gilrs::Gilrs::new().map_err(Box::new)?;
+        #[cfg(target_arch = "wasm32")]
+        let gilrs_instance = send_wrapper::SendWrapper::new(gilrs_instance);
 
         let mut provider = Self {
             gilrs: Mutex::new(gilrs_instance),

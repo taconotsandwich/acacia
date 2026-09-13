@@ -1328,6 +1328,7 @@ dependencies = [
  "acacia-input-core",
  "gilrs",
  "insta",
+ "send_wrapper",
  "serde",
  "serde_json",
  "smallvec",
