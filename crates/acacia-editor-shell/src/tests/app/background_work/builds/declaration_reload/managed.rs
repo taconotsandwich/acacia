@@ -59,7 +59,7 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     let mut shell = Shell::new(project.path());
 
     assert_eq!(
-        shell.rebuild(BuildKind::Scripts),
+        shell.rebuild(BuildFixture::Scripts),
         EditorJobStatus::Succeeded
     );
     shell.assert_generation(Some(("first", "First")));
@@ -70,7 +70,7 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
 
     std::fs::write(&source_path, source(&marker, "second", "Second")).unwrap();
     assert_eq!(
-        shell.rebuild(BuildKind::Scripts),
+        shell.rebuild(BuildFixture::Scripts),
         EditorJobStatus::Succeeded
     );
     shell.assert_generation(Some(("second", "Second")));
@@ -85,7 +85,10 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     let active = shell.declarations.borrow().clone();
 
     std::fs::write(&source_path, "this is not valid C#").unwrap();
-    assert_eq!(shell.rebuild(BuildKind::Scripts), EditorJobStatus::Failed);
+    assert_eq!(
+        shell.rebuild(BuildFixture::Scripts),
+        EditorJobStatus::Failed
+    );
     assert_eq!(*shell.declarations.borrow(), active);
     shell.assert_generation(Some(("second", "Second")));
     assert_command(&marker, "second", "Second");
@@ -110,7 +113,7 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     let invalid = source(&marker, "invalid", "Invalid").replace("\"Invalid inspector\"", "null!");
     std::fs::write(&source_path, invalid).unwrap();
     assert_eq!(
-        shell.rebuild(BuildKind::Scripts),
+        shell.rebuild(BuildFixture::Scripts),
         EditorJobStatus::Succeeded
     );
     assert_eq!(*shell.declarations.borrow(), active);
@@ -121,7 +124,7 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
 
     std::fs::write(&source_path, "").unwrap();
     assert_eq!(
-        shell.rebuild(BuildKind::Scripts),
+        shell.rebuild(BuildFixture::Scripts),
         EditorJobStatus::Succeeded
     );
     shell.assert_generation(None);

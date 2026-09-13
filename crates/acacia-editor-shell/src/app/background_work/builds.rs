@@ -1,21 +1,15 @@
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
-use std::thread::JoinHandle;
 
-use acacia_editor::project::{self, BuildCancelHandle};
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorJobId, EditorJobKind,
-    EditorJobStatus, EditorRefreshHint, EditorSession, ScriptReloadState,
+    EditorCommandErrorKind, EditorCommandStatus, EditorJobId, EditorRefreshHint, EditorSession,
 };
 use acacia_editor::state::ConsoleEntry;
+use acacia_editor_host::builds::{BuildEvent, BuildService, ScriptBuildStart};
 use slint::{ComponentHandle, SharedString};
 
-use crate::managed_editor::ManagedEditorDeclarations;
-use crate::thumbnails::ThumbnailCache;
-use crate::{BuildContract, EditorBridge, MainWindow};
-
-use super::super::console::{push_console_error, push_console_info};
+use super::super::console::push_console_error;
 use super::super::floating_windows::FloatingWindows;
 use super::super::managed_declarations::reload_editor_declarations_after_build;
 use super::super::play_actions::presentation::PlayPresentation;
@@ -23,40 +17,13 @@ use super::super::project_capabilities::build_target_for_project;
 use super::super::script_build::apply_script_build_result_with_live_reload;
 use super::super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
 use super::super::toast::{ToastKind, ToastQueue};
-use super::ScriptBuildStart;
-
-mod native_plugins;
-mod workers;
-use workers::{
-    spawn_build_scripts_thread, spawn_platform_build_thread, BuildScriptsCompletion,
-    NativePluginBuildCompletion, PlatformBuildMessage,
-};
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum BuildKind {
-    Scripts,
-    NativePlugins,
-    Platform,
-}
-
-struct ActiveBuild {
-    job_id: EditorJobId,
-    kind: BuildKind,
-    cancel: BuildCancelHandle,
-    worker: Option<JoinHandle<()>>,
-}
+use crate::managed_editor::ManagedEditorDeclarations;
+use crate::thumbnails::ThumbnailCache;
+use crate::{BuildContract, MainWindow};
 
 pub(super) struct BuildWork {
-    script_tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
-    script_rx: std::sync::mpsc::Receiver<BuildScriptsCompletion>,
-    native_plugin_tx: std::sync::mpsc::Sender<NativePluginBuildCompletion>,
-    native_plugin_rx: std::sync::mpsc::Receiver<NativePluginBuildCompletion>,
-    platform_tx: std::sync::mpsc::Sender<PlatformBuildMessage>,
-    platform_rx: std::sync::mpsc::Receiver<PlatformBuildMessage>,
-    active: Option<ActiveBuild>,
+    service: BuildService,
     deferred_play: Option<EditorJobId>,
-    /// The plugin build whose success should chain into a script build, for a
-    /// project that authors both halves and needs both current before play.
     follow_up_script_build: Option<EditorJobId>,
 }
 
@@ -72,17 +39,8 @@ pub(super) struct BuildTick<'a> {
 
 impl BuildWork {
     pub(super) fn new() -> Self {
-        let (script_tx, script_rx) = std::sync::mpsc::channel();
-        let (native_plugin_tx, native_plugin_rx) = std::sync::mpsc::channel();
-        let (platform_tx, platform_rx) = std::sync::mpsc::channel();
         Self {
-            script_tx,
-            script_rx,
-            native_plugin_tx,
-            native_plugin_rx,
-            platform_tx,
-            platform_rx,
-            active: None,
+            service: BuildService::new(),
             deferred_play: None,
             follow_up_script_build: None,
         }
@@ -96,102 +54,44 @@ impl BuildWork {
         thumbnails: &ThumbnailCache,
         defer_play: bool,
     ) -> ScriptBuildStart {
-        if self.active.is_some() {
-            return ScriptBuildStart {
-                result: EditorCommandResult::failed(
-                    "A build is already running.",
-                    "build",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Jobs],
-                ),
-                job_id: None,
-                worker_started: false,
-            };
+        let start = self.service.start_scripts(&mut session.borrow_mut());
+        if start.worker_started {
+            self.deferred_play = start.job_id.filter(|_| defer_play);
         }
+        set_is_building_surfaces(window, floating_windows, self.service.is_building());
+        sync_hints(
+            window,
+            session,
+            floating_windows,
+            thumbnails,
+            &start.result.refresh_hints,
+        );
+        start
+    }
 
-        // Script building belongs to the C# scripting package, so a project
-        // without it has nothing to build: say so instead of queuing a job that
-        // could only fail. A manifest that will not load falls through, and the
-        // blocking run reports that failure where it already did.
-        let project_path = session.borrow().project_path().to_owned();
-        if !project::project_builds_scripts(Path::new(&project_path)).unwrap_or(true) {
-            return ScriptBuildStart {
-                result: EditorCommandResult::succeeded(
-                    project::NO_SCRIPT_BUILD_MESSAGE,
-                    "scripting",
-                    Vec::new(),
-                ),
-                job_id: None,
-                worker_started: false,
-            };
+    pub(super) fn start_native_plugin_build(
+        &mut self,
+        window: &MainWindow,
+        session: &Rc<RefCell<EditorSession>>,
+        floating_windows: &FloatingWindows,
+        thumbnails: &ThumbnailCache,
+        defer_play: bool,
+        follow_up_script_build: bool,
+    ) -> ScriptBuildStart {
+        let start = self.service.start_native_plugins(&mut session.borrow_mut());
+        if start.worker_started {
+            self.deferred_play = start.job_id.filter(|_| defer_play);
+            self.follow_up_script_build = start.job_id.filter(|_| follow_up_script_build);
         }
-
-        let (job_id, params) = {
-            let mut session = session.borrow_mut();
-            let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
-            session.start_job(job_id);
-            session.set_script_reload_state(ScriptReloadState::Building);
-            let params = project::prepare_build_scripts_params(session.project_path());
-            (job_id, params)
-        };
-
-        match params {
-            Ok(params) => {
-                let cancel = BuildCancelHandle::new();
-                let worker = spawn_build_scripts_thread(
-                    self.script_tx.clone(),
-                    job_id,
-                    params,
-                    cancel.clone(),
-                );
-                self.active = Some(ActiveBuild {
-                    job_id,
-                    kind: BuildKind::Scripts,
-                    cancel,
-                    worker: Some(worker),
-                });
-                self.deferred_play = defer_play.then_some(job_id);
-                set_is_building_surfaces(window, floating_windows, true);
-                sync_jobs(window, session, floating_windows, thumbnails);
-                ScriptBuildStart {
-                    result: EditorCommandResult::succeeded(
-                        "Build Scripts started.",
-                        "scripting",
-                        vec![EditorRefreshHint::Jobs],
-                    ),
-                    job_id: Some(job_id),
-                    worker_started: true,
-                }
-            }
-            Err(error) => {
-                let kind = session
-                    .borrow_mut()
-                    .apply_script_build_result(Err(error))
-                    .error_kind
-                    .unwrap_or(EditorCommandErrorKind::ExternalTool);
-                {
-                    let mut session = session.borrow_mut();
-                    session.fail_job(job_id, kind.clone(), "Script build failed.");
-                }
-                sync_hints(
-                    window,
-                    session,
-                    floating_windows,
-                    thumbnails,
-                    &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
-                );
-                ScriptBuildStart {
-                    result: EditorCommandResult::failed(
-                        "Script build failed to start.",
-                        "scripting",
-                        kind,
-                        vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console],
-                    ),
-                    job_id: Some(job_id),
-                    worker_started: false,
-                }
-            }
-        }
+        set_is_building_surfaces(window, floating_windows, self.service.is_building());
+        sync_hints(
+            window,
+            session,
+            floating_windows,
+            thumbnails,
+            &start.result.refresh_hints,
+        );
+        start
     }
 
     pub(super) fn start_platform_build(
@@ -203,21 +103,11 @@ impl BuildWork {
         project_root: &Path,
         run: bool,
     ) {
-        let bridge = window.global::<EditorBridge>();
         let build = window.global::<BuildContract>();
-        if !bridge.get_can_open_build_window() {
-            build.set_build_window_error("acacia-platform-build is not enabled.".into());
-            return;
-        }
-        if self.active.is_some() {
-            build.set_build_window_error("A build is already running.".into());
-            return;
-        }
-
         let target = match build_target_for_project(project_root, build.get_build_target_index()) {
-            Ok(target) => *target,
+            Ok(target) => target,
             Err(error) => {
-                build.set_build_window_error(SharedString::from(error));
+                build.set_build_window_error(error.into());
                 return;
             }
         };
@@ -226,65 +116,22 @@ impl BuildWork {
         } else {
             "dev"
         };
-        let run = run && target.run_supported;
-        let (job_id, params) = {
-            let mut session = session.borrow_mut();
-            let label = format!(
-                "{} {} ({profile})",
-                if run { "Run" } else { "Build" },
-                target.label
-            );
-            let job_id =
-                session.enqueue_job(EditorJobKind::Custom("PlatformBuild".to_string()), label);
-            session.start_job(job_id);
-            let params = project::prepare_platform_build_params(
-                session.project_path(),
-                target.token,
-                profile,
-                run,
-            );
-            (job_id, params)
-        };
-
-        match params {
-            Ok(params) => {
-                session.borrow_mut().push_console_entry(ConsoleEntry::info(
-                    format!("Using acacia CLI: {}", params.acacia_bin.display()),
-                    "build",
-                ));
-                let cancel = BuildCancelHandle::new();
-                let worker = spawn_platform_build_thread(
-                    self.platform_tx.clone(),
-                    job_id,
-                    params,
-                    cancel.clone(),
-                );
-                self.active = Some(ActiveBuild {
-                    job_id,
-                    kind: BuildKind::Platform,
-                    cancel,
-                    worker: Some(worker),
-                });
-                set_is_building_surfaces(window, floating_windows, true);
-                build.set_build_window_error(SharedString::new());
-                sync_hints(
-                    window,
-                    session,
-                    floating_windows,
-                    thumbnails,
-                    &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
-                );
-            }
-            Err(error) => {
-                session.borrow_mut().fail_job(
-                    job_id,
-                    EditorCommandErrorKind::ExternalTool,
-                    "Build failed to start.",
-                );
-                build.set_build_window_error(error.to_string().into());
-                sync_jobs(window, session, floating_windows, thumbnails);
-            }
-        }
+        let start = self
+            .service
+            .start_platform(&mut session.borrow_mut(), target, profile, run);
+        build.set_build_window_error(if start.result.is_success() {
+            SharedString::new()
+        } else {
+            start.result.message.clone().into()
+        });
+        set_is_building_surfaces(window, floating_windows, self.service.is_building());
+        sync_hints(
+            window,
+            session,
+            floating_windows,
+            thumbnails,
+            &start.result.refresh_hints,
+        );
     }
 
     pub(super) fn cancel_job(
@@ -295,29 +142,10 @@ impl BuildWork {
         thumbnails: &ThumbnailCache,
         job_id: EditorJobId,
     ) -> bool {
-        let Some(active_kind) = self.request_cancel(job_id) else {
+        if !self.service.cancel_job(&mut session.borrow_mut(), job_id) {
             return false;
-        };
-        if self.deferred_play == Some(job_id) {
-            self.deferred_play = None;
         }
-        if self.follow_up_script_build == Some(job_id) {
-            self.follow_up_script_build = None;
-        }
-        {
-            let mut session = session.borrow_mut();
-            session.cancel_job(job_id);
-            if active_kind == BuildKind::Scripts {
-                session.set_script_reload_state(ScriptReloadState::Idle);
-            }
-        }
-        push_console_info(
-            window,
-            session,
-            floating_windows,
-            "Build cancellation requested.".to_string(),
-            "build",
-        );
+        self.take_follow_up(job_id);
         sync_hints(
             window,
             session,
@@ -329,44 +157,11 @@ impl BuildWork {
     }
 
     pub(super) fn tick(&mut self, tick: BuildTick<'_>) {
-        self.drain_script_completions(&tick);
-        self.drain_native_plugin_completions(&tick);
-        self.drain_platform_messages(&tick);
-    }
-
-    pub(super) fn shutdown(&mut self) {
-        if let Some(mut active) = self.active.take() {
-            active.cancel.cancel();
-            if let Some(worker) = active.worker.take() {
-                let _ = worker.join();
-            }
-        }
-        self.deferred_play = None;
-        self.follow_up_script_build = None;
-    }
-
-    fn drain_script_completions(&mut self, tick: &BuildTick<'_>) {
-        while let Ok(completion) = self.script_rx.try_recv() {
-            let job_id = match &completion {
-                BuildScriptsCompletion::Success { job_id, .. }
-                | BuildScriptsCompletion::Failure { job_id, .. }
-                | BuildScriptsCompletion::Cancelled { job_id } => *job_id,
-            };
-            if !self.owns(job_id, BuildKind::Scripts) {
-                continue;
-            }
-            let cancelled = job_status(tick.session, job_id) == Some(EditorJobStatus::Cancelled);
-            let mut enter_play = false;
-            match completion {
-                BuildScriptsCompletion::Cancelled { .. } => {
-                    if !cancelled {
-                        let mut session = tick.session.borrow_mut();
-                        session.cancel_job(job_id);
-                        session.set_script_reload_state(ScriptReloadState::Idle);
-                    }
-                }
-                _ if cancelled => {}
-                BuildScriptsCompletion::Success { outcome, .. } => {
+        let update = self.service.poll(&mut tick.session.borrow_mut());
+        for event in update.events {
+            let (defer_play, chain_scripts) = self.take_follow_up(event.job_id());
+            let succeeded = match event {
+                BuildEvent::ScriptsBuilt { job_id, outcome } => {
                     let assembly = outcome.script_assembly_path.clone();
                     let warning = outcome.descriptor_warning.clone();
                     let result = apply_script_build_result_with_live_reload(
@@ -383,11 +178,11 @@ impl BuildWork {
                             result.error_kind.unwrap_or(EditorCommandErrorKind::State),
                             result.message,
                         );
+                        false
                     } else {
                         tick.session
                             .borrow_mut()
                             .complete_job(job_id, result.message);
-                        enter_play = self.deferred_play == Some(job_id);
                         reload_editor_declarations_after_build(
                             tick.window,
                             tick.session,
@@ -398,30 +193,51 @@ impl BuildWork {
                         if let Some(warning) = warning {
                             tick.toasts.push(tick.window, ToastKind::Warn, warning);
                         }
+                        true
                     }
                 }
-                BuildScriptsCompletion::Failure { error, .. } => {
-                    let kind = tick
-                        .session
-                        .borrow_mut()
-                        .apply_script_build_result(Err(*error))
-                        .error_kind
-                        .unwrap_or(EditorCommandErrorKind::ExternalTool);
-                    tick.session
-                        .borrow_mut()
-                        .fail_job(job_id, kind, "Script build failed.");
+                BuildEvent::NativePluginsBuilt { .. } => {
+                    reload_editor_declarations_after_build(
+                        tick.window,
+                        tick.session,
+                        tick.managed_editor,
+                        tick.floating_windows,
+                        None,
+                    );
+                    let project_dir = tick.session.borrow().project_path().to_owned();
+                    let hints = refresh_native_scripts(tick.session, Path::new(&project_dir));
+                    sync_hints(
+                        tick.window,
+                        tick.session,
+                        tick.floating_windows,
+                        tick.thumbnails,
+                        &hints,
+                    );
+                    true
                 }
-            }
-            self.finish(job_id);
-            set_is_building_surfaces(tick.window, tick.floating_windows, false);
-            sync_hints(
-                tick.window,
-                tick.session,
-                tick.floating_windows,
-                tick.thumbnails,
-                &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
-            );
-            if enter_play {
+                BuildEvent::Finished { .. } => false,
+            };
+            if succeeded && chain_scripts {
+                let start = self.start_script_build(
+                    tick.window,
+                    tick.session,
+                    tick.floating_windows,
+                    tick.thumbnails,
+                    defer_play,
+                );
+                if !start.worker_started {
+                    push_console_error(
+                        tick.window,
+                        tick.session,
+                        tick.floating_windows,
+                        format!(
+                            "Plugins are built, but the follow-up script build did not start: {}",
+                            start.result.message
+                        ),
+                        "build",
+                    );
+                }
+            } else if succeeded && defer_play {
                 if let Err(error) = tick
                     .play_presentation
                     .enter(tick.window, tick.floating_windows)
@@ -436,146 +252,54 @@ impl BuildWork {
                 }
             }
         }
+        set_is_building_surfaces(
+            tick.window,
+            tick.floating_windows,
+            self.service.is_building(),
+        );
+        sync_hints(
+            tick.window,
+            tick.session,
+            tick.floating_windows,
+            tick.thumbnails,
+            &update.refresh_hints,
+        );
     }
 
-    fn drain_platform_messages(&mut self, tick: &BuildTick<'_>) {
-        const MAX_BUILD_LINES_PER_TICK: usize = 512;
-        let mut console_changed = false;
-        let mut jobs_changed = false;
-        let mut line_count = 0;
-        while line_count < MAX_BUILD_LINES_PER_TICK {
-            let message = match self.platform_rx.try_recv() {
-                Ok(message) => message,
-                Err(_) => break,
-            };
-            match message {
-                PlatformBuildMessage::Line { job_id, line } => {
-                    line_count += 1;
-                    if self.owns(job_id, BuildKind::Platform)
-                        && job_status(tick.session, job_id) == Some(EditorJobStatus::Running)
-                    {
-                        tick.session
-                            .borrow_mut()
-                            .push_console_entry(ConsoleEntry::info(line, "build"));
-                        console_changed = true;
-                    }
-                }
-                PlatformBuildMessage::Done { job_id, result } => {
-                    if !self.owns(job_id, BuildKind::Platform) {
-                        continue;
-                    }
-                    if job_status(tick.session, job_id) != Some(EditorJobStatus::Cancelled) {
-                        let mut session = tick.session.borrow_mut();
-                        match result {
-                            Ok(summary) => {
-                                session.push_console_entry(ConsoleEntry::info(
-                                    format!("Build succeeded: {}.", summary.label),
-                                    "build",
-                                ));
-                                session.complete_job(job_id, "Build complete.");
-                            }
-                            Err(project::PlatformBuildError::Cancelled) => {
-                                session.cancel_job(job_id);
-                            }
-                            Err(error) => {
-                                session.push_console_entry(ConsoleEntry::error(
-                                    error.to_string(),
-                                    "build",
-                                ));
-                                session.fail_job(
-                                    job_id,
-                                    EditorCommandErrorKind::ExternalTool,
-                                    "Build failed.",
-                                );
-                            }
-                        }
-                        console_changed = true;
-                    }
-                    self.finish(job_id);
-                    set_is_building_surfaces(tick.window, tick.floating_windows, false);
-                    jobs_changed = true;
-                }
-            }
-        }
-        if console_changed || jobs_changed {
-            let mut hints = Vec::new();
-            if jobs_changed {
-                hints.push(EditorRefreshHint::Jobs);
-            }
-            if console_changed {
-                hints.push(EditorRefreshHint::Console);
-            }
-            sync_hints(
-                tick.window,
-                tick.session,
-                tick.floating_windows,
-                tick.thumbnails,
-                &hints,
-            );
-        }
-    }
-
-    fn owns(&self, job_id: EditorJobId, kind: BuildKind) -> bool {
-        self.active
-            .as_ref()
-            .is_some_and(|active| active.job_id == job_id && active.kind == kind)
-    }
-
-    fn request_cancel(&mut self, job_id: EditorJobId) -> Option<BuildKind> {
-        self.active
-            .as_ref()
-            .filter(|active| active.job_id == job_id)
-            .map(|active| {
-                active.cancel.cancel();
-                active.kind
-            })
-    }
-
-    fn finish(&mut self, job_id: EditorJobId) {
-        if self.deferred_play == Some(job_id) {
+    fn take_follow_up(&mut self, job_id: EditorJobId) -> (bool, bool) {
+        let play = self.deferred_play == Some(job_id);
+        let scripts = self.follow_up_script_build == Some(job_id);
+        if play {
             self.deferred_play = None;
         }
-        if self.follow_up_script_build == Some(job_id) {
+        if scripts {
             self.follow_up_script_build = None;
         }
-        let Some(mut active) = self.active.take() else {
-            return;
-        };
-        if active.job_id != job_id {
-            self.active = Some(active);
-            return;
-        }
-        if let Some(worker) = active.worker.take() {
-            let _ = worker.join();
-        }
+        (play, scripts)
+    }
+
+    pub(super) fn shutdown(&mut self) {
+        self.service.shutdown();
+        self.deferred_play = None;
+        self.follow_up_script_build = None;
     }
 }
 
-fn job_status(
+fn refresh_native_scripts(
     session: &Rc<RefCell<EditorSession>>,
-    job_id: EditorJobId,
-) -> Option<EditorJobStatus> {
+    project_dir: &Path,
+) -> Vec<EditorRefreshHint> {
+    if let Err(error) = acacia_editor_manifest::refresh_native_script_manifest(project_dir) {
+        session.borrow_mut().push_console_entry(ConsoleEntry::warn(
+            format!("Rust script manifest refresh failed: {error}"),
+            "scripting",
+        ));
+        return vec![EditorRefreshHint::Console];
+    }
     session
-        .borrow()
-        .jobs()
-        .iter()
-        .find(|job| job.id == job_id)
-        .map(|job| job.status.clone())
-}
-
-fn sync_jobs(
-    window: &MainWindow,
-    session: &Rc<RefCell<EditorSession>>,
-    floating_windows: &FloatingWindows,
-    thumbnails: &ThumbnailCache,
-) {
-    sync_hints(
-        window,
-        session,
-        floating_windows,
-        thumbnails,
-        &[EditorRefreshHint::Jobs],
-    );
+        .borrow_mut()
+        .reload_native_script_behaviors()
+        .refresh_hints
 }
 
 fn sync_hints(
@@ -585,8 +309,15 @@ fn sync_hints(
     thumbnails: &ThumbnailCache,
     hints: &[EditorRefreshHint],
 ) {
-    let snapshot = session.borrow().snapshot();
-    sync_hints_surfaces(window, &snapshot, hints, floating_windows, thumbnails);
+    if !hints.is_empty() {
+        sync_hints_surfaces(
+            window,
+            &session.borrow().snapshot(),
+            hints,
+            floating_windows,
+            thumbnails,
+        );
+    }
 }
 
 #[cfg(test)]

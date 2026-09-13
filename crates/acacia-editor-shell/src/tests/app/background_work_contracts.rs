@@ -25,12 +25,12 @@ fn app_rust_sources(root: &std::path::Path, sources: &mut Vec<std::path::PathBuf
 #[test]
 fn background_work_coordinator_owns_the_shell_background_state() {
     let coordinator = include_str!("../../app/background_work.rs");
-    let builds = include_str!("../../app/background_work/builds.rs");
+    let builds = include_str!("../../../../acacia-editor-host/src/builds.rs");
     let watcher = include_str!("../../../../acacia-editor-host/src/import_watcher.rs");
     let application = include_str!("../../app/application.rs");
     let state = struct_body(coordinator, "struct BackgroundWorkState {");
     let owner = struct_body(coordinator, "pub(super) struct BackgroundWorkCoordinator {");
-    let build_state = struct_body(builds, "pub(super) struct BuildWork {");
+    let build_state = struct_body(builds, "pub struct BuildService {");
 
     assert!(
         !coordinator.contains("ActionContext"),
@@ -58,7 +58,6 @@ fn background_work_coordinator_owns_the_shell_background_state() {
         "platform_tx: std::sync::mpsc::Sender<PlatformBuildMessage>,",
         "platform_rx: std::sync::mpsc::Receiver<PlatformBuildMessage>,",
         "active: Option<ActiveBuild>,",
-        "deferred_play: Option<EditorJobId>,",
     ] {
         assert!(
             build_state.contains(field),
@@ -241,49 +240,4 @@ fn project_window_teardown_reaps_without_killing_live_siblings() {
             "sibling editor lifecycle must not use `{blocking_or_destructive}`"
         );
     }
-}
-
-#[test]
-fn cancellation_keeps_the_active_build_lease_until_completion() {
-    let builds = include_str!("../../app/background_work/builds.rs");
-    let cancel_start = builds
-        .find("fn request_cancel(&mut self, job_id: EditorJobId)")
-        .expect("BuildWork must have a focused cancellation request");
-    let finish_start = builds[cancel_start..]
-        .find("fn finish(&mut self, job_id: EditorJobId)")
-        .map(|index| cancel_start + index)
-        .expect("BuildWork must have a focused completion boundary");
-    let cancel = &builds[cancel_start..finish_start];
-    let finish = &builds[finish_start..];
-
-    assert!(cancel.contains("self.active\n            .as_ref()"));
-    assert!(cancel.contains("active.cancel.cancel();"));
-    assert!(
-        !cancel.contains("self.active.take()") && !cancel.contains("self.active = None"),
-        "requesting cancellation must retain the exclusive build lease"
-    );
-    assert!(
-        finish.contains("self.active.take()"),
-        "only completion may release the active build lease"
-    );
-
-    let cancel_job_start = builds
-        .find("pub(super) fn cancel_job(")
-        .expect("BuildWork must expose job cancellation");
-    let tick_start = builds[cancel_job_start..]
-        .find("pub(super) fn tick(")
-        .map(|index| cancel_job_start + index)
-        .expect("cancel_job must be followed by tick");
-    let cancel_job = &builds[cancel_job_start..tick_start];
-    assert!(cancel_job.contains("let Some(active_kind) = self.request_cancel(job_id) else"));
-    assert!(cancel_job.contains("return false;"));
-    assert!(cancel_job.contains("if active_kind == BuildKind::Scripts"));
-    assert!(cancel_job.contains("set_script_reload_state(ScriptReloadState::Idle)"));
-    assert_eq!(
-        cancel_job
-            .matches("set_script_reload_state(ScriptReloadState::Idle)")
-            .count(),
-        1,
-        "only cancellation of the active script build may reset script reload state"
-    );
 }

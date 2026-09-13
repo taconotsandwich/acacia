@@ -8,7 +8,6 @@ use slint::ComponentHandle;
 use crate::MainWindow;
 
 use super::super::action_surface::ActionSurface;
-use super::super::background_work::ScriptBuildStart;
 use super::super::console::{push_console_error, push_console_info};
 use super::super::play_runtime::play_error_requires_native_plugin_build;
 use super::super::ActionContext;
@@ -16,6 +15,7 @@ use super::script_prompt::{
     check_play_builds, install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
     PendingPlayBuilds,
 };
+use acacia_editor_host::builds::ScriptBuildStart;
 
 /// Report a started-or-not build on the console in the wording the play flow uses:
 /// the reason it was needed, then either the build that is now running or why it

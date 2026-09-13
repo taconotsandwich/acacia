@@ -1,3 +1,4 @@
+use acacia_editor_host::builds::ScriptBuildStart;
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
@@ -33,12 +34,6 @@ use model_thumbnails::{drive_thumbnail_surface, ThumbnailQueue};
 
 const IMPORT_ACTION_SCAN_INTERVAL: Duration = Duration::from_millis(400);
 pub(super) const THUMBNAIL_RENDER_SIZE: u32 = 128;
-
-pub(super) struct ScriptBuildStart {
-    pub(super) result: EditorCommandResult,
-    pub(super) job_id: Option<EditorJobId>,
-    pub(super) worker_started: bool,
-}
 
 struct BackgroundWorkState {
     logs: LogCollectorReceiver,

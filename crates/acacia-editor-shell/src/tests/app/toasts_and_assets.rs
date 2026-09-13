@@ -82,12 +82,12 @@ fn build_completion_raises_a_warn_toast_for_a_descriptor_warning_on_success() {
     );
 
     let success_arm_start = builds_src
-        .find("BuildScriptsCompletion::Success { outcome, .. } =>")
-        .expect("BuildScriptsCompletion::Success arm not found");
+        .find("BuildEvent::ScriptsBuilt { job_id, outcome } =>")
+        .expect("BuildEvent::ScriptsBuilt arm not found");
     let success_arm_end = success_arm_start
         + builds_src[success_arm_start..]
-            .find("BuildScriptsCompletion::Failure")
-            .expect("BuildScriptsCompletion::Failure arm not found after Success");
+            .find("BuildEvent::NativePluginsBuilt")
+            .expect("BuildEvent::NativePluginsBuilt arm not found after Success");
     let success_arm = &builds_src[success_arm_start..success_arm_end];
 
     let succeeded_gate = success_arm

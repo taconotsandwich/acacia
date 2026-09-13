@@ -1,3 +1,12 @@
+use crate::EditorBridge;
+use acacia_editor::session::EditorJobStatus;
+
+#[derive(Debug, Clone, Copy)]
+enum BuildFixture {
+    NativePlugins,
+    Scripts,
+}
+
 use super::*;
 
 use acacia_editor::session::InspectorEditorDescriptor;
@@ -64,9 +73,9 @@ fn project() -> tempfile::TempDir {
     project
 }
 
-fn run_build(work: &mut BuildWork, tick: BuildTick<'_>, kind: BuildKind) -> EditorJobStatus {
+fn run_build(work: &mut BuildWork, tick: BuildTick<'_>, kind: BuildFixture) -> EditorJobStatus {
     let start = match kind {
-        BuildKind::NativePlugins => work.start_native_plugin_build(
+        BuildFixture::NativePlugins => work.start_native_plugin_build(
             tick.window,
             tick.session,
             tick.floating_windows,
@@ -74,36 +83,38 @@ fn run_build(work: &mut BuildWork, tick: BuildTick<'_>, kind: BuildKind) -> Edit
             false,
             false,
         ),
-        BuildKind::Scripts => work.start_script_build(
+        BuildFixture::Scripts => work.start_script_build(
             tick.window,
             tick.session,
             tick.floating_windows,
             tick.thumbnails,
             false,
         ),
-        BuildKind::Platform => unreachable!("the declaration fixture builds script plugins"),
     };
     assert!(start.worker_started, "{:?}", start.result);
     let job_id = start.job_id.unwrap();
-    work.active
-        .as_mut()
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(600);
+    while work.service.is_building() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "build worker did not settle"
+        );
+        work.tick(BuildTick { ..tick });
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let status = tick
+        .session
+        .borrow()
+        .jobs()
+        .iter()
+        .find(|job| job.id == job_id)
         .unwrap()
-        .worker
-        .take()
-        .unwrap()
-        .join()
-        .expect("production script build worker must settle");
-    let session = Rc::clone(tick.session);
-    work.tick(tick);
-    assert!(
-        work.active.is_none(),
-        "completion must release the build lease"
-    );
-    let status = job_status(&session, job_id).unwrap();
+        .status
+        .clone();
     if status == EditorJobStatus::Failed {
         eprintln!(
             "{kind:?} build failed: {:#?}",
-            session.borrow().snapshot().console_entries
+            tick.session.borrow().snapshot().console_entries
         );
     }
     status
@@ -227,7 +238,7 @@ impl Shell {
         }
     }
 
-    fn rebuild(&mut self, kind: BuildKind) -> EditorJobStatus {
+    fn rebuild(&mut self, kind: BuildFixture) -> EditorJobStatus {
         run_build(
             &mut self.work,
             BuildTick {
@@ -266,7 +277,7 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
     let mut shell = Shell::new(project.path());
 
     assert_eq!(
-        shell.rebuild(BuildKind::NativePlugins),
+        shell.rebuild(BuildFixture::NativePlugins),
         EditorJobStatus::Succeeded
     );
     shell.assert_generation(Some(("first", "First")));
@@ -278,7 +289,7 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
     )
     .unwrap();
     assert_eq!(
-        shell.rebuild(BuildKind::NativePlugins),
+        shell.rebuild(BuildFixture::NativePlugins),
         EditorJobStatus::Succeeded
     );
     shell.assert_generation(Some(("second", "Second")));
@@ -293,7 +304,7 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
 
     std::fs::write(&source, "this is not valid Rust").unwrap();
     assert_eq!(
-        shell.rebuild(BuildKind::NativePlugins),
+        shell.rebuild(BuildFixture::NativePlugins),
         EditorJobStatus::Failed
     );
     assert_eq!(*shell.declarations.borrow(), active);
@@ -309,7 +320,7 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
 
     std::fs::write(&source, "").unwrap();
     assert_eq!(
-        shell.rebuild(BuildKind::NativePlugins),
+        shell.rebuild(BuildFixture::NativePlugins),
         EditorJobStatus::Succeeded
     );
     shell.assert_generation(None);
