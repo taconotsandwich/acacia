@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    validation::validate_query_set_descriptor, QuerySetDescriptor, QuerySetHandle, QueryType,
-    RhiResult, TransferCommand,
+    validation::validate_query_set_descriptor, PollMode, QuerySetDescriptor, QuerySetHandle,
+    QueryType, RhiResult, SubmissionProgress, TimestampReadback, TimestampResults, TransferCommand,
 };
 use ash::vk;
 
 use super::{
     device::{lock, DeviceOwner, VulkanDevice},
-    error::resource_error,
+    error::{backend_error, resource_error},
     submission_lifetime::RecordingResources,
 };
 
@@ -45,6 +45,56 @@ impl VulkanDevice {
             owner: Arc::clone(&self.owner),
         };
         Ok(lock(&self.query_sets).insert(Arc::new(native)))
+    }
+
+    pub(super) fn read_timestamps_impl(
+        &self,
+        request: &TimestampReadback,
+    ) -> RhiResult<Option<TimestampResults>> {
+        let query_set = lock(&self.query_sets).get_cloned(request.query_set)?;
+        let progress = self.poll_impl(PollMode::Poll)?;
+        request.validate(&query_set.descriptor, progress.latest_submitted)?;
+        read_completed_timestamps(
+            request,
+            progress,
+            self.timestamp_valid_bits(),
+            |values, flags| {
+                // SAFETY: api_gate excludes query destruction and concurrent recording. The live
+                // timestamp pool and validated range match the u64 output span. The preceding
+                // submission completed; TYPE_64 alone never waits for unavailable query results.
+                unsafe {
+                    self.owner.raw().get_query_pool_results(
+                        query_set.value,
+                        request.range.start,
+                        values,
+                        flags,
+                    )
+                }
+            },
+        )
+    }
+}
+
+fn read_completed_timestamps(
+    request: &TimestampReadback,
+    progress: SubmissionProgress,
+    valid_bits: u32,
+    read: impl FnOnce(&mut [u64], vk::QueryResultFlags) -> Result<(), vk::Result>,
+) -> RhiResult<Option<TimestampResults>> {
+    if progress
+        .latest_completed
+        .is_none_or(|completed| completed < request.after)
+    {
+        return Ok(None);
+    }
+    let mut values = vec![0; (request.range.end - request.range.start) as usize];
+    match read(&mut values, vk::QueryResultFlags::TYPE_64) {
+        Ok(()) => Ok(Some(TimestampResults {
+            values,
+            valid_bits: Some(valid_bits),
+        })),
+        Err(vk::Result::NOT_READY) => Ok(None),
+        Err(error) => Err(backend_error("failed to read Vulkan timestamps", error)),
     }
 }
 

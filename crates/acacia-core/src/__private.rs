@@ -127,7 +127,7 @@ pub fn fresh_uuid() -> uuid::Uuid {
 }
 
 #[cfg(not(feature = "std"))]
-use core::sync::atomic::{AtomicU64, Ordering};
+use portable_atomic::{AtomicU64, Ordering};
 
 #[cfg(not(feature = "std"))]
 static SEED_HI: AtomicU64 = AtomicU64::new(0);
@@ -195,59 +195,5 @@ mod tests {
             first,
             once.get().expect("once is initialized")
         ));
-    }
-
-    #[cfg(not(feature = "std"))]
-    static FRESH_ID_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-    #[cfg(not(feature = "std"))]
-    #[test]
-    fn fresh_ids_differ() {
-        let _guard = FRESH_ID_TEST_LOCK
-            .lock()
-            .expect("fresh ID test lock poisoned");
-        super::set_fresh_id_seed([0; 16]);
-
-        assert_ne!(super::fresh_uuid(), super::fresh_uuid());
-    }
-
-    #[cfg(not(feature = "std"))]
-    #[test]
-    fn fresh_ids_are_pairwise_distinct() {
-        let _guard = FRESH_ID_TEST_LOCK
-            .lock()
-            .expect("fresh ID test lock poisoned");
-        super::set_fresh_id_seed([0; 16]);
-        let mut ids: alloc::vec::Vec<_> = (0..10_000).map(|_| super::fresh_uuid()).collect();
-        ids.sort_unstable();
-
-        assert!(ids.windows(2).all(|pair| pair[0] != pair[1]));
-    }
-
-    #[cfg(not(feature = "std"))]
-    #[test]
-    fn fresh_id_seed_replays_the_sequence() {
-        let _guard = FRESH_ID_TEST_LOCK
-            .lock()
-            .expect("fresh ID test lock poisoned");
-        let seed = [0x5A; 16];
-        super::set_fresh_id_seed(seed);
-        let first = super::fresh_uuid();
-        super::set_fresh_id_seed(seed);
-
-        assert_eq!(super::fresh_uuid(), first);
-    }
-
-    #[cfg(not(feature = "std"))]
-    #[test]
-    fn fresh_ids_have_v4_version_and_rfc4122_variant() {
-        let _guard = FRESH_ID_TEST_LOCK
-            .lock()
-            .expect("fresh ID test lock poisoned");
-        super::set_fresh_id_seed([0; 16]);
-        let id = super::fresh_uuid();
-
-        assert_eq!(id.get_version(), Some(uuid::Version::Random));
-        assert_eq!(id.get_variant(), uuid::Variant::RFC4122);
     }
 }

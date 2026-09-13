@@ -163,7 +163,7 @@ pub fn create_model_bind_group_layout(
                     },
                     count: None,
                 },
-                crate::binding_layouts::instance_entries(false)[0].clone(),
+                crate::binding_layouts::instance_entries(false)[0],
             ],
         },
     )

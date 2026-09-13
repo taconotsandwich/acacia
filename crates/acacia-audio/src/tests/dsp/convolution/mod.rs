@@ -5,6 +5,9 @@ use proptest::test_runner::{Config, RngSeed, TestRunner};
 use super::*;
 use crate::test_allocation::measure_memory_operations;
 
+mod numerical;
+mod storage;
+
 const SAMPLE_RATE: u32 = 48_000;
 const TOLERANCE: f32 = 1e-4;
 
@@ -13,14 +16,26 @@ fn wet(effect: &mut ConvolutionReverb) {
     assert!(effect.set_param(ConvolutionReverb::GAIN_DB, 0.0));
 }
 
-fn direct_convolution(input: &[f32], impulse_response: &[f32]) -> Vec<f32> {
-    let mut output = vec![0.0; input.len() + impulse_response.len() - 1];
-    for (input_index, input_sample) in input.iter().copied().enumerate() {
-        for (ir_index, ir_sample) in impulse_response.iter().copied().enumerate() {
-            output[input_index + ir_index] += input_sample * ir_sample;
+fn direct_convolution(
+    input: &[f32],
+    impulse_response: &[f32],
+    channels: usize,
+    ir_channels: usize,
+) -> Vec<f32> {
+    let input_frames = input.len() / channels;
+    let ir_frames = impulse_response.len() / ir_channels;
+    let mut output = vec![0.0_f64; (input_frames + ir_frames - 1) * channels];
+    for input_frame in 0..input_frames {
+        for ir_frame in 0..ir_frames {
+            for channel in 0..channels {
+                let ir_channel = if ir_channels == 1 { 0 } else { channel };
+                output[(input_frame + ir_frame) * channels + channel] +=
+                    f64::from(input[input_frame * channels + channel])
+                        * f64::from(impulse_response[ir_frame * ir_channels + ir_channel]);
+            }
         }
     }
-    output
+    output.into_iter().map(|sample| sample as f32).collect()
 }
 
 fn process_in_chunks(
@@ -68,7 +83,7 @@ fn partitioned_convolution_matches_direct_convolution_for_seeded_random_data() {
 
     runner
         .run(&strategy, |(impulse_response, input)| {
-            let expected = direct_convolution(&input, &impulse_response);
+            let expected = direct_convolution(&input, &impulse_response, 1, 1);
             let mut actual = input;
             actual.resize(expected.len(), 0.0);
             let mut effect = ConvolutionReverb::new(128, 1);
@@ -88,7 +103,7 @@ fn partial_partitions_and_irregular_callbacks_remain_sample_aligned() {
     let input = (0..777)
         .map(|index| ((index * 29 % 89) as f32 - 44.0) / 80.0)
         .collect::<Vec<_>>();
-    let expected = direct_convolution(&input, &impulse_response);
+    let expected = direct_convolution(&input, &impulse_response, 1, 1);
     let mut actual = input;
     actual.resize(expected.len(), 0.0);
     let mut effect = ConvolutionReverb::new(96, 1);
@@ -126,18 +141,22 @@ fn mono_and_stereo_impulse_responses_map_channels_independently() {
 
 #[test]
 fn process_is_allocation_free_for_full_and_partial_blocks() {
-    let mut effect = ConvolutionReverb::new(128, 2);
-    wet(&mut effect);
-    effect.set_impulse_response(&[0.25; 300], 1).unwrap();
-    let mut full_block = [0.5; 256];
-    let mut partial_block = [0.25; 66];
+    for (channels, ir_channels) in [(1, 1), (2, 1), (2, 2)] {
+        let mut effect = ConvolutionReverb::new(128, channels);
+        wet(&mut effect);
+        effect
+            .set_impulse_response(&vec![0.25; 300 * ir_channels], ir_channels)
+            .unwrap();
+        let mut samples = vec![0.5; 1_537 * channels];
 
-    let operations = measure_memory_operations(|| {
-        effect.process(&mut full_block, 128, 2, SAMPLE_RATE);
-        effect.process(&mut partial_block, 33, 2, SAMPLE_RATE);
-    });
-    assert_eq!(operations.allocations, 0);
-    assert_eq!(operations.deallocations, 0);
+        let operations = measure_memory_operations(|| {
+            process_in_chunks(&mut effect, &mut samples, channels, &[128, 33, 1, 511, 7]);
+            effect.reset();
+            process_in_chunks(&mut effect, &mut samples, channels, &[17, 129, 64]);
+        });
+        assert_eq!(operations.allocations, 0);
+        assert_eq!(operations.deallocations, 0);
+    }
 }
 
 #[test]
@@ -185,7 +204,9 @@ fn invalid_impulse_response_does_not_replace_the_loaded_one() {
     assert!(effect.set_impulse_response(&[], 1).is_err());
     assert!(effect.set_impulse_response(&[1.0], 3).is_err());
     assert!(effect.set_impulse_response(&[1.0, 0.0, 0.5], 2).is_err());
-    assert!(effect.set_impulse_response(&[f32::NAN, 0.0], 1).is_err());
+    for sample in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        assert!(effect.set_impulse_response(&[sample, 0.0], 1).is_err());
+    }
     let too_long = vec![0.0; 64 * (MAX_IR_PARTITIONS + 1)];
     assert!(effect.set_impulse_response(&too_long, 1).is_err());
     assert_eq!(effect.tail_samples(), 2);

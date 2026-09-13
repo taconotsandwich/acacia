@@ -13,6 +13,10 @@ use acacia_process_supervisor::{
     child_has_exited, wait_error_means_reaped, ProcessContainment, ProcessContainmentGuarantee,
     ProcessSpawnStage,
 };
+use rustix::{
+    io::Errno,
+    process::{kill_process, setsid, test_kill_process, Pid, Signal},
+};
 
 const HELPER_ROLE_ENV: &str = "ACACIA_PROCESS_SUPERVISOR_HELPER_ROLE";
 const HELPER_PID_FILE_ENV: &str = "ACACIA_PROCESS_SUPERVISOR_HELPER_PID_FILE";
@@ -54,13 +58,7 @@ fn process_tree_helper() {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         unsafe {
-            leaf.pre_exec(|| {
-                if libc::setsid() == -1 {
-                    Err(io::Error::last_os_error())
-                } else {
-                    Ok(())
-                }
-            });
+            leaf.pre_exec(|| setsid().map(|_| ()).map_err(Into::into));
         }
         #[allow(clippy::zombie_processes)]
         let leaf = leaf.spawn().unwrap();
@@ -175,10 +173,10 @@ fn child_exit_probe_does_not_reap_the_child() {
 #[test]
 fn reaped_wait_errors_are_classified_without_consuming_other_errors() {
     assert!(wait_error_means_reaped(&io::Error::from_raw_os_error(
-        libc::ECHILD
+        Errno::CHILD.raw_os_error()
     )));
     assert!(!wait_error_means_reaped(&io::Error::from_raw_os_error(
-        libc::EINVAL
+        Errno::INVAL.raw_os_error()
     )));
 }
 
@@ -255,8 +253,10 @@ fn wait_until_containment_is_empty(containment: &ProcessContainment) {
 }
 
 fn process_exists(process_id: u32) -> bool {
-    let result = unsafe { libc::kill(process_id as i32, 0) };
-    result == 0 || io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
+    let process_id =
+        Pid::from_raw(i32::try_from(process_id).expect("helper PID fits the platform"))
+            .expect("nonzero helper PID");
+    test_kill_process(process_id) != Err(Errno::SRCH)
 }
 
 struct EscapedProcessGuard {
@@ -282,12 +282,15 @@ impl EscapedProcessGuard {
                 "escaped process identifier does not fit the platform PID type",
             )
         })?;
-        let result = unsafe { libc::kill(process_id, libc::SIGKILL) };
-        if result == -1 {
-            let error = io::Error::last_os_error();
-            if error.raw_os_error() != Some(libc::ESRCH) {
-                return Err(error);
-            }
+        let process_id = Pid::from_raw(process_id).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "escaped process identifier must be nonzero",
+            )
+        })?;
+        match kill_process(process_id, Signal::KILL) {
+            Ok(()) | Err(Errno::SRCH) => {}
+            Err(error) => return Err(error.into()),
         }
         let deadline = Instant::now() + Duration::from_secs(5);
         while process_exists(self.process_id) {
@@ -337,10 +340,8 @@ impl ChildTree {
 
     fn kill_individually(&mut self, process_ids: &[u32]) {
         for process_id in process_ids.iter().rev() {
-            if let Ok(process_id) = i32::try_from(*process_id) {
-                unsafe {
-                    libc::kill(process_id, libc::SIGKILL);
-                }
+            if let Some(process_id) = i32::try_from(*process_id).ok().and_then(Pid::from_raw) {
+                let _ = kill_process(process_id, Signal::KILL);
             }
         }
         let _ = self.child.kill();

@@ -79,19 +79,26 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive", "rc"] }
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
-uuid = { version = "=1.24.0", default-features = false, features = ["v5", "serde"] }
-glam = { version = "=0.33.5", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
+uuid = { version = "=1.26.1", default-features = false, features = ["v5", "serde"] }
+glam = { version = "=0.33.7", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 thiserror = { version = "=2.0.20", default-features = false }
 tracing = { version = "=0.1.44", default-features = false, features = ["release_max_level_info"] }
 xxhash-rust.workspace = true
 
 [dev-dependencies]
+trybuild = "=1.0.121"
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 proptest.workspace = true
 insta.workspace = true
 serde_json.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
+
+[[test]]
+name = "node_component_diagnostics"
+path = "tests/node_component_diagnostics.rs"
+required-features = ["std"]
+test = false
 
 [[test]]
 name = "phase_gate"

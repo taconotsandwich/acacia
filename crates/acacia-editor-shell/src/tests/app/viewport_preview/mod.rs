@@ -1,3 +1,4 @@
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 use super::super::viewport_preview_key::{
     viewport_source_stamp, ViewportPreviewKey, ViewportSourceStamp,
 };
@@ -17,6 +18,7 @@ fn missing_world_document_leaves_authoring_preview_idle() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 fn ui_document_selection_change_keeps_preview_content_current() {
     let source_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
     let source_stamp: ViewportSourceStamp =

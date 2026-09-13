@@ -1,5 +1,6 @@
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 
+use super::project::ProjectionGeometry;
 use super::{UiCollectionRecord, UiSelectionKey};
 
 /// Extents belong to record keys; mounted copies are only the visible window.
@@ -64,11 +65,14 @@ impl VirtualRows {
         records: &[UiCollectionRecord],
         source: &[UiCollectionRecord],
         layout: CompiledListLayout,
-        gap: f32,
-        origin: f32,
         offset: f32,
-        viewport: [f32; 2],
+        geometry: ProjectionGeometry,
     ) -> f32 {
+        let ProjectionGeometry {
+            viewport,
+            gap,
+            origin,
+        } = geometry;
         let anchor = self.anchor(offset).and_then(|(key, within)| {
             if records.iter().any(|record| record.key == key) {
                 return Some((key, within));

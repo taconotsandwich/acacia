@@ -545,7 +545,7 @@ fn parse_property<'i, 't>(
     descriptor
         .parse(input)
         .map(|property| vec![property])
-        .map_err(|()| PropertyError::UnsupportedValue)
+        .map_err(|_| PropertyError::UnsupportedValue)
 }
 
 #[cfg(test)]

@@ -80,9 +80,8 @@ fn compiled(manifest: &UiAuthoringManifest) -> CompiledUiDocument {
 
 /// The document a runtime mounts, read back from the bytes an import wrote.
 fn mount(document: &CompiledUiDocument) -> CompiledUiDocument {
-    let loaded = CompiledUiDocument::from_bytes(&document.to_bytes())
-        .expect("the bytes an import wrote are a document");
-    loaded
+    CompiledUiDocument::from_bytes(&document.to_bytes())
+        .expect("the bytes an import wrote are a document")
 }
 
 #[test]

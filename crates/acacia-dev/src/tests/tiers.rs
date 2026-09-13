@@ -402,6 +402,8 @@ fn quality_tier_gates_architecture_and_supply_chain() {
         [
             "formal.reachability.ecs-schedule",
             "formal.reachability.ecs-transform-scale",
+            "formal.reachability.loader-eviction",
+            "formal.reachability.loader-eviction-allocations",
             "formal.reachability.net-authority-validation",
             "formal.reachability.net-replication-delta-dense",
             "formal.reachability.net-replication-sparse",

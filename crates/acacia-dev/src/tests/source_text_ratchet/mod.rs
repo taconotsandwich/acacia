@@ -14,10 +14,11 @@ mod child_stdio;
 mod file_walk;
 #[path = "ledger.rs"]
 mod ledger;
+mod source_inputs;
 #[path = "test_inventory.rs"]
 mod test_inventory;
 
-use {file_walk::rust_files, ledger::LEGACY_SOURCE_TEXT_TESTS};
+use {file_walk::workspace_files, ledger::LEGACY_SOURCE_TEXT_TESTS};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct FunctionId {
@@ -30,7 +31,9 @@ struct FunctionId {
 struct FunctionFacts {
     id: FunctionId,
     test_call_site: Option<String>,
+    source_path: PathBuf,
     includes_source_text: bool,
+    included_files: Vec<PathBuf>,
     references: Vec<CallPath>,
 }
 
@@ -47,6 +50,7 @@ struct CallPath {
 #[derive(Default)]
 struct BodyVisitor {
     includes_source_text: bool,
+    included_files: Vec<PathBuf>,
     references: Vec<CallPath>,
 }
 
@@ -64,14 +68,20 @@ impl<'ast> Visit<'ast> for BodyVisitor {
     }
 
     fn visit_macro(&mut self, node: &'ast Macro) {
-        if node.path.is_ident("include_str") || node.tokens.to_string().contains("include_str !") {
-            self.includes_source_text = true;
+        if node.path.is_ident("include_str") {
+            match syn::parse2::<syn::LitStr>(node.tokens.clone()) {
+                Ok(path) => self.included_files.push(PathBuf::from(path.value())),
+                Err(_) => self.includes_source_text = true,
+            }
+            return;
         }
         let parser = Punctuated::<Expr, Token![,]>::parse_terminated;
         if let Ok(expressions) = parser.parse2(node.tokens.clone()) {
             for expression in &expressions {
                 self.visit_expr(expression);
             }
+        } else if node.tokens.to_string().contains("include_str !") {
+            self.includes_source_text = true;
         }
         visit::visit_path(self, &node.path);
     }
@@ -262,12 +272,12 @@ fn constant_source_contract() {
 
 fn repository_inventory(root: &Path) -> Result<Vec<(String, String)>, String> {
     let sources = repository_parsed_sources(root)?;
-    let functions = functions_from_parsed_sources(&sources);
-    Ok(source_text_inventory(&functions))
+    let files = workspace_files(root, [])?;
+    Ok(source_inputs::inventory(&sources, &files))
 }
 
 fn repository_parsed_sources(root: &Path) -> Result<Vec<ParsedSource>, String> {
-    let paths = rust_files(root)?;
+    let paths = workspace_files(root, ["*.rs"])?;
     let mut sources = Vec::with_capacity(paths.len());
     for relative in paths {
         let path = root.join(&relative);
@@ -295,8 +305,11 @@ fn inventory_from_owned_sources(
     sources: &[(PathBuf, String)],
 ) -> Result<Vec<(String, String)>, String> {
     let sources = parse_owned_sources(sources)?;
-    let functions = functions_from_parsed_sources(&sources);
-    Ok(source_text_inventory(&functions))
+    let files = sources
+        .iter()
+        .map(|source| source.path.clone())
+        .collect::<Vec<_>>();
+    Ok(source_inputs::inventory(&sources, &files))
 }
 
 fn parse_owned_sources(sources: &[(PathBuf, String)]) -> Result<Vec<ParsedSource>, String> {
@@ -376,6 +389,7 @@ fn collect_functions(
             }
             Item::Const(item_const) => {
                 output.push(expression_facts(
+                    path,
                     scope,
                     module,
                     item_const.ident.to_string(),
@@ -384,6 +398,7 @@ fn collect_functions(
             }
             Item::Static(item_static) => {
                 output.push(expression_facts(
+                    path,
                     scope,
                     module,
                     item_static.ident.to_string(),
@@ -419,12 +434,15 @@ fn function_facts(path: &Path, scope: &str, module: &[String], function: &ItemFn
             name,
         },
         test_call_site,
+        source_path: path.to_path_buf(),
+        included_files: visitor.included_files,
         includes_source_text: visitor.includes_source_text,
         references: visitor.references,
     }
 }
 
 fn expression_facts(
+    path: &Path,
     scope: &str,
     module: &[String],
     name: String,
@@ -439,6 +457,8 @@ fn expression_facts(
             name,
         },
         test_call_site: None,
+        source_path: path.to_path_buf(),
+        included_files: visitor.included_files,
         includes_source_text: visitor.includes_source_text,
         references: visitor.references,
     }

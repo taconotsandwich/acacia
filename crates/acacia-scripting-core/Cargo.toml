@@ -38,7 +38,7 @@ acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 dashmap = { workspace = true, optional = true }
-glam = { version = "=0.33.5", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
+glam = { version = "=0.33.7", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }

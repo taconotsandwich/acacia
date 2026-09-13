@@ -20,11 +20,9 @@ fn main() {
             let refresh = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap())
                 .join("refresh-engine-identity");
             println!("cargo:rerun-if-changed={}", refresh.display());
-            let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .parent()
-                .unwrap()
-                .parent()
-                .unwrap();
+            let manifest_dir =
+                std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
+            let root = manifest_dir.parent().unwrap().parent().unwrap();
             capture::from_source(root).expect("resolve engine source identity")
         }
         Err(error) => panic!("invalid {ENGINE_IDENTITY_ENV}: {error}"),

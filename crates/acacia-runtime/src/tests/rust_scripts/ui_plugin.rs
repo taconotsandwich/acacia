@@ -64,8 +64,10 @@ fn push_click(app: &mut App) {
     stream.begin_frame();
     let pushed = stream.push(
         Entity::new(1, 1),
-        0,
-        UiElementId::new(4, 1),
+        acacia_ui::UiActionSource {
+            node: 0,
+            element: UiElementId::new(4, 1),
+        },
         WINDOW,
         UiActionKind::Click,
         UiActionModifiers::EMPTY,

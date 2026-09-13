@@ -32,7 +32,7 @@ fn surface() -> UiDynamicSourceId {
         acacia_ui::UiElementId {
             slot: 1,
             generation: 1,
-            reserved: 0,
+            reserved: Default::default(),
         },
     )
 }
@@ -92,7 +92,9 @@ pub(crate) fn shader_library() -> ShaderLibrary {
 }
 
 pub(crate) fn planes_of(frame: &VideoFrame) -> &Yuv420Planes {
-    let FramePayload::Yuv420Planar(planes) = &frame.payload;
+    let FramePayload::Yuv420Planar(planes) = &frame.payload else {
+        panic!("the video fixture must decode into planar YUV420");
+    };
     planes
 }
 

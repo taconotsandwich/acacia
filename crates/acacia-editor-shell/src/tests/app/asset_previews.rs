@@ -179,17 +179,17 @@ fn ui_document_asset_preview_is_ui_package_gated() {
     }
     assert!(
         app_src
-            .contains("#[cfg(feature = \"editor-package-acacia-ui\")]\nmod asset_preview_input;"),
-        "asset preview input must compile only with the UI editor package"
+            .contains("#[cfg(all(\n    feature = \"editor-package-acacia-ui\",\n    feature = \"editor-package-acacia-rendering3d\"\n))]\nmod asset_preview_input;"),
+        "asset preview input must compile only with the UI and rendering3d editor packages"
     );
     let action_registry_src = include_str!("../../app/action_registry.rs");
     assert!(
         action_registry_src.contains(
-            "#[cfg(feature = \"editor-package-acacia-ui\")]\nuse super::asset_preview_input::wire_asset_preview_input;"
+            "#[cfg(all(\n    feature = \"editor-package-acacia-ui\",\n    feature = \"editor-package-acacia-rendering3d\"\n))]\nuse super::asset_preview_input::wire_asset_preview_input;"
         ) && action_registry_src.contains(
-            "#[cfg(feature = \"editor-package-acacia-ui\")]\n    wire_asset_preview_input(surface, actions);"
+            "#[cfg(all(\n        feature = \"editor-package-acacia-ui\",\n        feature = \"editor-package-acacia-rendering3d\"\n    ))]\n    wire_asset_preview_input(surface, actions);"
         ),
-        "both the asset preview input import and its registry wiring must be UI-gated"
+        "both the asset preview input import and its registry wiring must require UI and rendering3d"
     );
     assert!(
         preview_input_src.contains("use super::action_context::ActionContext;")

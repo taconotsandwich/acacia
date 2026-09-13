@@ -51,10 +51,7 @@ pub(crate) fn text_input_hit(
 ///
 /// A placeholder is displayed rather than held, so a field showing one is shaped
 /// but has no text to place a caret in.
-fn text_input_shape<'a>(
-    state: &'a MountedUiInstance,
-    control: u32,
-) -> Option<(&'a ShapedText, &'a str)> {
+fn text_input_shape(state: &MountedUiInstance, control: u32) -> Option<(&ShapedText, &str)> {
     if placeholder_display_text(state.view(), control).is_some() {
         return None;
     }

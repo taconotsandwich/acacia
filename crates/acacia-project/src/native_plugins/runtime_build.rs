@@ -109,11 +109,13 @@ pub fn build_runtime_plugins(
         let image = super::play_image::ProjectImageBuild::generate(
             &project_dir,
             &scripts,
-            None,
-            false,
-            false,
-            super::play_image::ScriptImageMode::Play,
-            false,
+            super::play_image::ProjectImageBuildOptions {
+                target: None,
+                release: false,
+                server: false,
+                mode: super::play_image::ScriptImageMode::Play,
+                tests: false,
+            },
             None,
             should_cancel,
         )

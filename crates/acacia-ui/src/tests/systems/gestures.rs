@@ -173,9 +173,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         "a tap publishes the authored command a click would, got {kinds:?}"
     );
     assert_eq!(
-        canvas(&world, entity)
-            .value_at(toggle, "checked")
-            .as_deref(),
+        canvas(&world, entity).value_at(toggle, "checked"),
         Some("true"),
         "a tap flips the toggle a click would flip"
     );

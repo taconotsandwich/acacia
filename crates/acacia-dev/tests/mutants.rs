@@ -2,6 +2,9 @@
 
 use std::{fs, os::unix::fs::PermissionsExt, path::Path, process::Command};
 
+use assert_cmd::assert::OutputAssertExt;
+use predicates::str::contains;
+
 fn repository() -> tempfile::TempDir {
     let root = tempfile::Builder::new()
         .prefix("mutation workspace ")
@@ -34,11 +37,10 @@ fn git(root: &Path, args: &[&str]) {
         .args(args)
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    output
+        .assert()
+        .append_context("git arguments", format!("{args:?}"))
+        .success();
 }
 
 fn run(root: &Path, args: &[&str]) -> std::process::Output {
@@ -54,19 +56,16 @@ fn run(root: &Path, args: &[&str]) -> std::process::Output {
 fn default_diff_skips_a_clean_tree_and_rejects_an_unknown_base() {
     let root = repository();
     let output = run(root.path(), &[]);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert_eq!(
-        String::from_utf8_lossy(&output.stdout),
-        "No changes to test.\n"
-    );
+    output
+        .assert()
+        .success()
+        .stdout(b"No changes to test.\n" as &[u8]);
 
     let output = run(root.path(), &["--base", "missing-branch"]);
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("git merge-base failed"));
+    output
+        .assert()
+        .failure()
+        .stderr(contains("git merge-base failed"));
 }
 
 #[test]
@@ -88,8 +87,10 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
         .args(["mutants", "--base", "HEAD"])
         .output()
         .unwrap();
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("cargo mutants failed"));
+    output
+        .assert()
+        .failure()
+        .stderr(contains("cargo mutants failed"));
     let diff = fs::read_to_string(root.path().join("received.diff")).unwrap();
     assert!(diff.contains("source file.rs"));
     assert!(diff.contains("+fn changed() {}"));
@@ -105,7 +106,10 @@ fn base_is_rejected_for_scopes_that_would_ignore_it() {
     let root = tempfile::tempdir().unwrap();
     for scope in ["render", "sweep"] {
         let output = run(root.path(), &[scope, "--base", "main"]);
-        assert!(!output.status.success());
-        assert!(String::from_utf8_lossy(&output.stderr).contains("--base is only valid"));
+        output
+            .assert()
+            .append_context("scope", scope)
+            .failure()
+            .stderr(contains("--base is only valid"));
     }
 }

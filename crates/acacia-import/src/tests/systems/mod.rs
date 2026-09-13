@@ -116,3 +116,34 @@ fn change(kind: ArtifactChangeKind, asset_id: AssetId, output_path: PathBuf) -> 
         dependencies: Vec::new(),
     }
 }
+
+#[test]
+fn directory_removal_reconciles_children_without_hiding_replacements() {
+    let project = tempfile::tempdir().unwrap();
+    let folder = project.path().join("assets/folder");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("replaced.txt"), b"replacement").unwrap();
+    let mut registry = acacia_asset::AssetRegistry::new();
+    let mut register = |path| {
+        registry
+            .register_authored_source(path, "test.text")
+            .unwrap()
+    };
+    let removed = register("assets/folder/gone.txt");
+    let replaced = register("assets/folder/replaced.txt");
+    let unrelated = register("assets/folder-extra/unseen.txt");
+    let manifest = acacia_asset::ImportManifest::new(acacia_asset::ImportTarget::default());
+    let missing = collect_missing_outputs(
+        project.path(),
+        &registry,
+        &manifest,
+        &["assets/folder".into()],
+        false,
+    )
+    .unwrap();
+    assert_eq!(missing, HashSet::from([removed]));
+    assert!(!missing.contains(&replaced));
+    let rescanned =
+        collect_missing_outputs(project.path(), &registry, &manifest, &[], true).unwrap();
+    assert_eq!(rescanned, HashSet::from([removed, unrelated]));
+}

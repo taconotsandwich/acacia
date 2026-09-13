@@ -143,13 +143,12 @@ fn required_by_compiled_document(manifest_fragment: &UiAuthoringFragment) -> Com
     let manifest =
         acacia_ui_compiler::assemble_authoring_manifest(std::slice::from_ref(manifest_fragment))
             .expect("one package merges with the engine");
-    let compiled = acacia_ui_compiler::compile_ui_document(
+    acacia_ui_compiler::compile_ui_document(
         "tests/document.html",
         "<html><body><video data-acacia-id=\"clip\"></video></body></html>",
         &manifest,
     )
-    .expect("the document compiles");
-    compiled
+    .expect("the document compiles")
 }
 
 #[test]

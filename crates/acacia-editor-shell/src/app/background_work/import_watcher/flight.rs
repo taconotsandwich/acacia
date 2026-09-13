@@ -54,7 +54,7 @@ impl ImportFlight {
             } else if self
                 .unavailable_prefixes
                 .iter()
-                .any(|prefix| super::events::import_path_matches(source, prefix))
+                .any(|prefix| super::pending::import_path_matches(source, prefix))
             {
                 self.unavailable_sources.insert(source.clone());
             }
@@ -65,12 +65,12 @@ impl ImportFlight {
 
     pub(super) fn mark_unavailable(&mut self, path: &str) {
         self.available_sources
-            .retain(|source| !super::events::import_path_matches(source, path));
+            .retain(|source| !super::pending::import_path_matches(source, path));
         self.unavailable_prefixes.insert(path.to_string());
         self.unavailable_sources.extend(
             self.batch
                 .iter()
-                .filter(|source| super::events::import_path_matches(source, path))
+                .filter(|source| super::pending::import_path_matches(source, path))
                 .cloned(),
         );
     }

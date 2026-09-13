@@ -32,17 +32,12 @@ impl UiLayerPipelines {
         ));
         Ok(Self {
             composite: pipeline("ui_composite", ("vs_main", "fs_main"), over, None)?,
-            composite_depth: pipeline(
-                "ui_composite_depth",
-                ("vs_main", "fs_main"),
-                over,
-                test.clone(),
-            )?,
+            composite_depth: pipeline("ui_composite_depth", ("vs_main", "fs_main"), over, test)?,
             composite_depth_always: pipeline(
                 "ui_composite_depth_always",
                 ("vs_main", "fs_main"),
                 over,
-                always.clone(),
+                always,
             )?,
             blur: pipeline("ui_layer_blur", ("vs_blur", "fs_blur"), None, None)?,
             filter: pipeline("ui_layer_filter", ("vs_filter", "fs_main"), None, None)?,

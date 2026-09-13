@@ -1,14 +1,11 @@
 use std::collections::{BTreeSet, HashSet};
-use std::time::Instant;
 
-use super::events::{
-    classify_event, direct_event_targets, import_path_matches, EventClass, EventState,
-    HeldImportRetries, ImportDebouncer,
-};
+use super::events::{classify_event, direct_event_targets, EventClass, EventState};
+use super::pending::{import_path_matches, HeldImportRetries, PendingImports};
 use super::ImportFlight;
 
 pub(super) fn apply_direct_import_event(
-    debouncer: &mut ImportDebouncer,
+    pending_imports: &mut PendingImports,
     held_retries: &mut HeldImportRetries,
     in_flight: &mut Option<ImportFlight>,
     direct_targets: &mut BTreeSet<String>,
@@ -29,7 +26,7 @@ pub(super) fn apply_direct_import_event(
             ));
         }
         EventState::Removed => {
-            debouncer.forget(path);
+            pending_imports.forget(path);
             held_retries.mark_unavailable(path);
             if let Some(flight) = in_flight {
                 flight.mark_unavailable(path);
@@ -40,24 +37,24 @@ pub(super) fn apply_direct_import_event(
 }
 
 pub(super) fn retain_importable_queued_paths(
-    debouncer: &mut ImportDebouncer,
+    pending_imports: &mut PendingImports,
     held_retries: &mut HeldImportRetries,
     importable_exts: &HashSet<String>,
 ) {
-    debouncer.retain(|path| matches!(classify_event(path, importable_exts), EventClass::Import(_)));
+    pending_imports
+        .retain(|path| matches!(classify_event(path, importable_exts), EventClass::Import(_)));
     held_retries
         .retain(|path| matches!(classify_event(path, importable_exts), EventClass::Import(_)));
 }
 
 pub(super) fn note_importable_target(
-    debouncer: &mut ImportDebouncer,
+    pending_imports: &mut PendingImports,
     path: &str,
-    at: Instant,
     importable_exts: &HashSet<String>,
 ) -> bool {
     if !matches!(classify_event(path, importable_exts), EventClass::Import(_)) {
         return false;
     }
-    debouncer.note(path.to_string(), at);
+    pending_imports.note(path.to_string());
     true
 }

@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::io::Write;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -5,6 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use acacia_app::SettingsScope;
 use acacia_fs::{walk_files, WalkOptions};
 use acacia_loader::ContentImageBuilder;
+use camino::Utf8Path;
 
 use crate::error::BuildError;
 
@@ -97,15 +99,18 @@ fn collect_files(
             ))
         })?;
         entries.push(ContentEntry {
-            path: image_path(relative),
+            path: image_path(relative)?,
             bytes: std::fs::read(path)?,
         });
     }
     Ok(())
 }
 
-fn image_path(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
+fn image_path(path: &Path) -> Result<String, BuildError> {
+    let path = Utf8Path::from_path(path).ok_or_else(|| {
+        BuildError::Other(format!("content image entry path is not UTF-8: {path:?}"))
+    })?;
+    Ok(path.as_str().replace('\\', "/"))
 }
 
 fn atomic_write(out: &Path, bytes: &[u8]) -> Result<(), BuildError> {
@@ -123,11 +128,10 @@ fn atomic_write(out: &Path, bytes: &[u8]) -> Result<(), BuildError> {
         ))
     })?;
     let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
-    let temp_path = parent.join(format!(
-        ".{}.tmp-{}-{id}",
-        file_name.to_string_lossy(),
-        std::process::id()
-    ));
+    let mut temp_name = OsString::from(".");
+    temp_name.push(file_name);
+    temp_name.push(format!(".tmp-{}-{id}", std::process::id()));
+    let temp_path = parent.join(temp_name);
 
     let result = (|| -> Result<(), std::io::Error> {
         let mut file = std::fs::OpenOptions::new()
@@ -245,5 +249,107 @@ mod tests {
             error,
             BuildError::ContentImageRuntimeMissing { path } if path == expected
         ));
+    }
+
+    #[test]
+    fn content_image_preserves_unicode_keys_and_encoded_bytes() {
+        let temp = tempfile::tempdir().unwrap();
+        let data_dir = temp.path().join("遊戲 data");
+        let out = temp.path().join("輸出 image");
+        let setting = "settings/project/畫面 設定.acaciadata";
+        let world = "worlds/第一 關.bin";
+        let payload = b"\x00\xff\x80\r\n";
+        write_fixture_file(&data_dir, "runtime.bin", payload);
+        write_fixture_file(&data_dir, setting, payload);
+        write_fixture_file(&data_dir, world, payload);
+
+        write_content_image(&data_dir, &out).unwrap();
+        let actual = std::fs::read(out).unwrap();
+        let mut expected = ContentImageBuilder::new(payload.to_vec());
+        expected.add_setting(setting, payload.as_slice()).unwrap();
+        expected.add_node(world, payload.as_slice()).unwrap();
+        assert_eq!(actual, expected.encode().unwrap());
+        let image = ContentImage::from_bytes(&actual).unwrap();
+        assert_eq!(image.setting(setting), Some(payload.as_slice()));
+        assert_eq!(image.node(world), Some(payload.as_slice()));
+    }
+
+    #[test]
+    fn image_keys_keep_the_established_backslash_convention() {
+        assert_eq!(
+            image_path(Path::new(r"worlds\第一 關.bin")).unwrap(),
+            "worlds/第一 關.bin"
+        );
+        assert_eq!(
+            image_path(Path::new("worlds/./第一 關.bin")).unwrap(),
+            "worlds/./第一 關.bin"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn image_keys_reject_non_utf8() {
+        use std::os::unix::ffi::OsStrExt;
+
+        let path = Path::new(std::ffi::OsStr::from_bytes(b"worlds/bad-\xff.bin"));
+        let error = image_path(path).unwrap_err();
+        assert!(matches!(error, BuildError::Other(message) if message.contains("not UTF-8")));
+    }
+
+    // Apple filesystems reject these fixture names before collection can run.
+    #[cfg(all(unix, not(target_vendor = "apple")))]
+    #[test]
+    fn content_image_rejects_non_utf8_keys_before_replacing_output() {
+        use std::os::unix::ffi::OsStringExt;
+
+        for (root, suffix) in [("worlds", ".bin"), ("settings/project", ".acaciadata")] {
+            let temp = tempfile::tempdir().unwrap();
+            let data_dir = temp.path().join("data");
+            let out = temp.path().join("content.image");
+            write_fixture_file(&data_dir, "runtime.bin", b"runtime");
+            let root = data_dir.join(root);
+            std::fs::create_dir_all(&root).unwrap();
+            let mut name = OsString::from_vec(b"bad-\xff".to_vec());
+            name.push(suffix);
+            std::fs::write(root.join(name), b"payload").unwrap();
+            std::fs::write(&out, b"previous image").unwrap();
+
+            let error = write_content_image(&data_dir, &out).unwrap_err();
+            assert!(matches!(error, BuildError::Other(message) if message.contains("not UTF-8")));
+            assert_eq!(std::fs::read(out).unwrap(), b"previous image");
+        }
+    }
+
+    #[cfg(all(unix, not(target_vendor = "apple")))]
+    #[test]
+    fn content_image_keeps_native_input_and_output_paths() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let temp = tempfile::tempdir().unwrap();
+        let data_dir = temp.path().join(OsString::from_vec(b"data-\xff".to_vec()));
+        // Lossy replacement would triple this name's length and exceed NAME_MAX.
+        let out = temp.path().join(OsString::from_vec(vec![0xff; 100]));
+        write_fixture_file(&data_dir, "runtime.bin", b"runtime");
+        write_fixture_file(&data_dir, r"worlds/第一\關.bin", b"world");
+
+        write_content_image(&data_dir, &out).unwrap();
+        let bytes = std::fs::read(&out).unwrap();
+        let image = ContentImage::from_bytes(&bytes).unwrap();
+        assert_eq!(image.node("worlds/第一/關.bin"), Some(b"world".as_slice()));
+        assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 2);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn content_image_reads_literal_backslashes_before_converting_keys() {
+        let temp = tempfile::tempdir().unwrap();
+        let out = temp.path().join("content.image");
+        write_fixture_file(temp.path(), "runtime.bin", b"runtime");
+        write_fixture_file(temp.path(), r"worlds/第一\關.bin", b"world");
+
+        write_content_image(temp.path(), &out).unwrap();
+        let bytes = std::fs::read(out).unwrap();
+        let image = ContentImage::from_bytes(&bytes).unwrap();
+        assert_eq!(image.node("worlds/第一/關.bin"), Some(b"world".as_slice()));
     }
 }

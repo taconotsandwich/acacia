@@ -6,7 +6,14 @@ use crate::native_plugins::{resolve_native_plugins_for_target, NativePluginError
 mod cancellation;
 
 fn workspace(dependencies: &str) -> tempfile::TempDir {
-    let directory = tempfile::tempdir().unwrap();
+    let directory = tempfile::Builder::new()
+        .prefix(if cfg!(unix) {
+            "遊戲\\workspace "
+        } else {
+            "遊戲 workspace "
+        })
+        .tempdir()
+        .unwrap();
     for package in ["plugin", "scripts"] {
         std::fs::create_dir_all(directory.path().join(package).join("src")).unwrap();
         std::fs::write(directory.path().join(package).join("src/lib.rs"), "").unwrap();
@@ -35,15 +42,48 @@ fn classify(
     let manifest = ProjectManifest::from_toml(
         "[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
     ).unwrap();
-    Ok(resolve_native_plugins_for_target(
+    let plugins = resolve_native_plugins_for_target(
         directory.path(),
         &manifest,
         target,
         server,
         None,
         &|| false,
-    )?[0]
-        .carries_rust_scripts)
+    )?;
+    assert_eq!(
+        plugins[0].workspace_root.canonicalize().unwrap(),
+        directory.path().canonicalize().unwrap()
+    );
+    assert_eq!(
+        plugins[0].workspace_root.file_name(),
+        directory.path().file_name()
+    );
+    Ok(plugins[0].carries_rust_scripts)
+}
+
+#[cfg(unix)]
+#[test]
+fn non_utf8_cargo_manifests_are_rejected_without_running_cargo() {
+    use std::os::unix::ffi::OsStringExt;
+
+    let crate_dir = std::path::PathBuf::from(std::ffi::OsString::from_vec(
+        b"workspace-\xff/plugin".to_vec(),
+    ));
+    let plugin = crate::native_plugins::ResolvedNativePlugin {
+        key: "game".to_owned(),
+        package_name: "gameplay".to_owned(),
+        library_name: "gameplay".to_owned(),
+        workspace_root: crate_dir.clone(),
+        crate_dir,
+        cargo_manifest: toml::Value::Table(Default::default()),
+        carries_rust_scripts: false,
+    };
+    let error =
+        super::resolve(&plugin, "x86_64-unknown-linux-gnu", false, None, &|| false).unwrap_err();
+    assert!(
+        matches!(error, NativePluginError::ScriptDependencies { message, .. }
+        if message.contains("Cargo manifest path is not UTF-8"))
+    );
 }
 
 #[test]

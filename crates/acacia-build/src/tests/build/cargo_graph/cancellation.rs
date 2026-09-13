@@ -49,9 +49,13 @@ fn in_progress_metadata_cancellation_preserves_primary_process_failure() {
         "-c",
         "printf partial-metadata; touch \"$ACACIA_GRAPH_MARKER\"; sleep 30",
     ]);
-    let failure =
-        plugin_target_directory_from_command(&context, directory.path(), "fixture", &mut command)
-            .unwrap_err();
+    let failure = plugin_target_directory_from_command(
+        &context,
+        cargo_path(directory.path()).unwrap(),
+        "fixture",
+        &mut command,
+    )
+    .unwrap_err();
     cancel.join().unwrap();
     assert!(marker.exists(), "metadata tool never started: {failure}");
     let CliError::Process(failure) = failure else {
@@ -69,7 +73,7 @@ fn dependency_tree_honors_the_build_deadline_before_startup() {
     context.process_deadline = Some(Instant::now() - Duration::from_millis(1));
     let failure = release_graph_from_cargo_tree(
         &context,
-        &directory.path().join("missing.toml"),
+        &cargo_path(directory.path()).unwrap().join("missing.toml"),
         context.rust_target(),
     )
     .unwrap_err();

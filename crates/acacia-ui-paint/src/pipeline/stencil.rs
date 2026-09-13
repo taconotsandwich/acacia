@@ -92,7 +92,7 @@ impl UiStencilPipelines {
                 inputs.rect.0,
                 inputs.rect.1,
                 format,
-                Some(test.clone()),
+                Some(test),
             )?,
             text: super::create_ui_pipeline(
                 gpu,
@@ -100,7 +100,7 @@ impl UiStencilPipelines {
                 inputs.text.0,
                 inputs.text.1,
                 format,
-                Some(test.clone()),
+                Some(test),
             )?,
             shadow: super::create_ui_pipeline(
                 gpu,
@@ -108,7 +108,7 @@ impl UiStencilPipelines {
                 inputs.shadow.0,
                 inputs.shadow.1,
                 format,
-                Some(test.clone()),
+                Some(test),
             )?,
             image: super::create_ui_pipeline(
                 gpu,
@@ -116,7 +116,7 @@ impl UiStencilPipelines {
                 inputs.image.0,
                 inputs.image.1,
                 format,
-                Some(test.clone()),
+                Some(test),
             )?,
             gradient: super::create_ui_pipeline(
                 gpu,
@@ -124,7 +124,7 @@ impl UiStencilPipelines {
                 inputs.gradient.0,
                 inputs.gradient.1,
                 format,
-                Some(test.clone()),
+                Some(test),
             )?,
             composite: super::create_composite_pipeline(
                 gpu,
@@ -134,7 +134,7 @@ impl UiStencilPipelines {
                 ("vs_main", "fs_main"),
                 format,
                 Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                Some(test.clone()),
+                Some(test),
             )?,
             capture: super::create_composite_pipeline(
                 gpu,
@@ -144,7 +144,7 @@ impl UiStencilPipelines {
                 ("vs_capture", "fs_main"),
                 format,
                 None,
-                Some(ignore.clone()),
+                Some(ignore),
             )?,
             layer_clear: super::create_composite_pipeline(
                 gpu,

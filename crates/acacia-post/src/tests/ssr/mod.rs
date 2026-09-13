@@ -2,6 +2,7 @@ use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::PipelineSlot;
+use encase::ShaderSize;
 
 #[test]
 fn ssr_requires_correct_inputs() {
@@ -36,8 +37,8 @@ fn ssr_params_gpu_layout_matches_shader() {
     // = 288 bytes, 16-byte aligned for std140 / WGSL uniform layout.
     // The trailing u32 hiz_mip_count replaces the former f32 padding,
     // keeping the struct size and vec4 alignment unchanged.
-    assert_eq!(std::mem::size_of::<SsrParamsGpu>(), 288);
-    assert_eq!(std::mem::size_of::<SsrParamsGpu>() % 16, 0);
+    assert_eq!(SsrParamsGpu::SHADER_SIZE.get(), 288);
+    assert_eq!(SsrParamsGpu::SHADER_SIZE.get() % 16, 0);
 }
 
 /// Spec requirement: for a flat mirror with normal (0,0,-1) in view space,

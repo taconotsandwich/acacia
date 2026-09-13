@@ -24,9 +24,11 @@ fn second_acquire_while_held_reports_the_busy_message() {
 fn acquire_succeeds_again_after_release() {
     let root = git_workspace();
     let first = VerifyRunLock::acquire(root.path()).unwrap();
+    let duplicate = first.file.as_ref().unwrap().try_clone().unwrap();
 
     drop(first);
     VerifyRunLock::acquire(root.path()).unwrap();
+    drop(duplicate);
 }
 
 #[test]

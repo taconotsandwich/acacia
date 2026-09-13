@@ -118,7 +118,7 @@ fn string(arena: &[u8], reference: UiStringRef) -> Option<&str> {
 }
 fn list<T: AbiType>(arena: &[u8], reference: UiSliceRef<T>) -> Option<Vec<T>> {
     if reference.count() > UI_ABI_MAX_LIST_COUNT
-        || reference.offset() % T::ABI_ALIGN != 0
+        || !reference.offset().is_multiple_of(T::ABI_ALIGN)
         || (reference.count() == 0 && reference.offset() != 0)
     {
         return None;

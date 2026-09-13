@@ -1,0 +1,11 @@
+error[E0277]: the trait bound `Widget: Default` is not satisfied
+ --> tests/fixtures/node_component/fail/missing_default.rs:9:16
+  |
+9 |     transient: Widget,
+  |                ^^^^^^ the trait `Default` is not implemented for `Widget`
+  |
+help: consider annotating `Widget` with `#[derive(Default)]`
+  |
+3 + #[derive(Default)]
+4 | struct Widget;
+  |

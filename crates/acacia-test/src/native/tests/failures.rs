@@ -71,9 +71,10 @@ fn an_ordinary_gameplay_panic_fails_an_otherwise_successful_case() {
         frame_count: 17,
         ..Default::default()
     });
-    let mut fixed = acacia_ecs::FixedTimestep::default();
-    fixed.tick_count = 29;
-    world.insert_resource(fixed);
+    world.insert_resource(acacia_ecs::FixedTimestep {
+        tick_count: 29,
+        ..Default::default()
+    });
     assert_eq!(run_native_update(&mut world, &registry).panicked, 1);
     let result = snapshot().unwrap();
     assert_eq!(result.status, TestStatus::Failed);
@@ -147,8 +148,8 @@ fn assertions_retain_caller_locations_and_reject_nonfinite_comparisons() {
     let assertion_line = line!() + 1;
     let failure = Expect::equal(10, 11).unwrap_err();
     assert_eq!(failure.source.as_ref().unwrap().line, assertion_line);
-    assert_eq!(failure.expected, Some(serde_json::json!("10")));
-    assert_eq!(failure.actual, Some(serde_json::json!("11")));
+    assert_eq!(failure.expected.as_deref(), Some(&serde_json::json!("10")));
+    assert_eq!(failure.actual.as_deref(), Some(&serde_json::json!("11")));
     Expect::is_true(true).unwrap();
     Expect::is_false(false).unwrap();
     Expect::not_equal(1, 2).unwrap();

@@ -2,11 +2,14 @@
 mod isolation_crate_features;
 #[path = "isolation/nostd_host.rs"]
 mod isolation_nostd_host;
+#[path = "isolation/profiler.rs"]
+mod isolation_profiler;
 #[path = "isolation/wasm32.rs"]
 mod isolation_wasm32;
 
 pub(crate) fn feature_isolation_steps() -> Vec<Step> {
     let mut steps = isolation_crate_features::compile_steps();
+    steps.extend(isolation_profiler::steps());
     steps.extend(isolation_wasm32::runtime_check_steps());
     steps.extend(isolation_nostd_host::engine_no_std_steps());
     steps.extend(isolation_wasm32::web_build_steps());

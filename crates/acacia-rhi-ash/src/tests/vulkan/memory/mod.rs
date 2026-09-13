@@ -41,6 +41,29 @@ fn only_map_read_requires_host_visible_memory() {
 }
 
 #[test]
+fn mapping_accepts_uncached_noncoherent_host_memory() {
+    let available = properties(&[vk::MemoryPropertyFlags::HOST_VISIBLE]);
+    for intent in [MemoryIntent::CpuReadback, MemoryIntent::CpuWriteOnce] {
+        assert_eq!(select_memory_type(1, 64, &available, intent, true), Some(0));
+    }
+}
+
+#[test]
+fn ordinary_resources_never_fall_back_to_lazy_memory() {
+    let available = properties(&[
+        vk::MemoryPropertyFlags::DEVICE_LOCAL | vk::MemoryPropertyFlags::LAZILY_ALLOCATED
+    ]);
+    for intent in [
+        MemoryIntent::GpuOnly,
+        MemoryIntent::CpuWriteOnce,
+        MemoryIntent::CpuWriteOften,
+        MemoryIntent::CpuReadback,
+    ] {
+        assert_eq!(select_memory_type(1, 64, &available, intent, false), None);
+    }
+}
+
+#[test]
 fn unmapped_cpu_intents_are_preferences_with_fallbacks() {
     let device_only = properties(&[vk::MemoryPropertyFlags::DEVICE_LOCAL]);
     assert_eq!(

@@ -170,16 +170,18 @@ impl RenderFeature for UiWorldSpaceFeature {
                                 composite_ui_layer(
                                     pass,
                                     res,
-                                    &pipeline_res,
-                                    &gpu_buffers,
-                                    &draw_list.clips,
-                                    "world",
-                                    &plans,
                                     layer,
-                                    &matrix_cols,
-                                    CompositeTarget::Depth {
-                                        test: entry.depth_test,
-                                        attached: depth_attachment,
+                                    UiLayerCompositeInput {
+                                        pipeline_res: &pipeline_res,
+                                        gpu_buffers: &gpu_buffers,
+                                        clips: &draw_list.clips,
+                                        target: "world",
+                                        plans: &plans,
+                                        base: &matrix_cols,
+                                        attachment: CompositeTarget::Depth {
+                                            test: entry.depth_test,
+                                            attached: depth_attachment,
+                                        },
                                     },
                                 );
                             }

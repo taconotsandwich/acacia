@@ -1,0 +1,5 @@
+error: `execution_order` takes one integer literal, e.g. `execution_order(-10)`
+ --> tests/fixtures/scripting/fail/script_invalid_order.rs:3:26
+  |
+3 | #[script(execution_order(1 + 2))]
+  |                          ^^^^^

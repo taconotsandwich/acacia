@@ -106,16 +106,18 @@ fn unsupported_requested_sample_rate_uses_the_f32_device_default() {
     );
     let supported = [cpal::SupportedStreamConfigRange::new(
         2,
-        44_100,
+        48_000,
         48_000,
         cpal::SupportedBufferSize::Unknown,
         cpal::SampleFormat::F32,
     )];
 
-    assert_eq!(
-        select_f32_output_config(96_000, default, &supported),
-        Some(default)
-    );
+    for requested_sample_rate in [44_100, 96_000] {
+        assert_eq!(
+            select_f32_output_config(requested_sample_rate, default, &supported),
+            Some(default)
+        );
+    }
 }
 
 #[test]

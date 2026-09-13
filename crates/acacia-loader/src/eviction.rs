@@ -1,5 +1,6 @@
 use acacia_core::AssetId;
 use acacia_ecs::{Event, Resource};
+use hashlink::LinkedHashMap;
 
 // ---------------------------------------------------------------------------
 // PriorityTier
@@ -56,20 +57,11 @@ impl Event for MemoryPressureEvent {}
 // LruPool
 // ---------------------------------------------------------------------------
 
-struct PoolEntry {
-    id: AssetId,
-    entered_order: u64,
-    size_bytes: u32,
-    priority: PriorityTier,
-}
-
-/// Tracks unreferenced assets in LRU order, evicting by priority tier
-/// when the pool exceeds its byte budget.
+/// Tracks unreferenced assets in insertion order within each priority tier.
 #[derive(Default)]
 pub struct LruPool {
-    entries: Vec<PoolEntry>,
+    tiers: [LinkedHashMap<AssetId, u32>; 4],
     total_bytes: u64,
-    next_order: u64,
 }
 
 impl LruPool {
@@ -82,32 +74,25 @@ impl LruPool {
         if self.contains(id) {
             return;
         }
-        self.total_bytes += size_bytes as u64;
-        let entered_order = self.next_order;
-        self.next_order = self.next_order.wrapping_add(1);
-        self.entries.push(PoolEntry {
-            id,
-            entered_order,
-            size_bytes,
-            priority,
-        });
+        self.tiers[priority as usize].insert(id, size_bytes);
+        self.total_bytes += u64::from(size_bytes);
     }
 
     /// Remove an asset from the pool (e.g. re-referenced).
     /// Returns true if the asset was in the pool.
     pub fn remove(&mut self, id: AssetId) -> bool {
-        if let Some(pos) = self.entries.iter().position(|e| e.id == id) {
-            let entry = self.entries.swap_remove(pos);
-            self.total_bytes -= entry.size_bytes as u64;
-            true
-        } else {
-            false
+        for tier in &mut self.tiers {
+            if let Some(size_bytes) = tier.remove(&id) {
+                self.total_bytes -= u64::from(size_bytes);
+                return true;
+            }
         }
+        false
     }
 
     /// Check if the pool contains an asset.
     pub fn contains(&self, id: AssetId) -> bool {
-        self.entries.iter().any(|e| e.id == id)
+        self.tiers.iter().any(|tier| tier.contains_key(&id))
     }
 
     /// Total bytes tracked by the pool.
@@ -116,7 +101,7 @@ impl LruPool {
     }
 
     /// Evict assets until the pool is at or below `budget_bytes`.
-    /// Eviction order: Low priority first (LRU within tier), then Normal,
+    /// Eviction order: Low priority first (FIFO within tier), then Normal,
     /// then High. Critical assets are never evicted.
     /// Returns the IDs of evicted assets.
     pub fn evict_to_budget(&mut self, budget_bytes: u64) -> Vec<AssetId> {
@@ -124,35 +109,26 @@ impl LruPool {
             return Vec::new();
         }
 
-        // Sort by (priority ASC, insertion order ASC) so lowest priority + oldest are first.
-        self.entries.sort_by(|a, b| {
-            a.priority
-                .cmp(&b.priority)
-                .then(a.entered_order.cmp(&b.entered_order))
-        });
-
         let mut evicted = Vec::new();
-        let mut i = 0;
-        while i < self.entries.len() && self.total_bytes > budget_bytes {
-            if self.entries[i].priority == PriorityTier::Critical {
-                i += 1;
-                continue;
+        for tier in &mut self.tiers[..PriorityTier::Critical as usize] {
+            while self.total_bytes > budget_bytes {
+                let Some((id, size_bytes)) = tier.pop_front() else {
+                    break;
+                };
+                self.total_bytes -= u64::from(size_bytes);
+                evicted.push(id);
             }
-            let entry = self.entries.remove(i);
-            self.total_bytes -= entry.size_bytes as u64;
-            evicted.push(entry.id);
-            // Don't increment i since remove shifted elements down.
         }
         evicted
     }
 
     /// Number of assets in the pool.
     pub fn len(&self) -> usize {
-        self.entries.len()
+        self.tiers.iter().map(LinkedHashMap::len).sum()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.tiers.iter().all(LinkedHashMap::is_empty)
     }
 }
 

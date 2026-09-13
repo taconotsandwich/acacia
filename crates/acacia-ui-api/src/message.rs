@@ -181,7 +181,7 @@ fn check_range(
     if offset < UiAbiMessageHeader::BYTE_LEN {
         return Err(AbiError::ArenaOutOfBounds { what, offset, len });
     }
-    if offset % UI_ABI_MESSAGE_ALIGN != 0 {
+    if !offset.is_multiple_of(UI_ABI_MESSAGE_ALIGN) {
         return Err(AbiError::Misaligned {
             what,
             offset,

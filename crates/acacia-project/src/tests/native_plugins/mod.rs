@@ -188,9 +188,11 @@ fn host_importer_build_rejects_a_tampered_snapshot() {
 #[test]
 fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
     let current_dir = std::fs::canonicalize(std::env::current_dir().unwrap()).unwrap();
+    let fixtures = current_dir.join("target");
+    std::fs::create_dir_all(&fixtures).unwrap();
     let project = tempfile::Builder::new()
         .prefix("acacia-relative-native-plugin-")
-        .tempdir_in(&current_dir)
+        .tempdir_in(&fixtures)
         .unwrap();
     write_importer_plugin_with_options(
         project.path(),
@@ -201,6 +203,23 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
     );
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
     let relative_project = project.path().strip_prefix(&current_dir).unwrap();
+
+    let status = Command::new("git")
+        .current_dir(&current_dir)
+        .args(["status", "--porcelain=v1", "--untracked-files=all", "--"])
+        .arg(relative_project)
+        .output()
+        .unwrap();
+    assert!(
+        status.status.success(),
+        "{}",
+        String::from_utf8_lossy(&status.stderr)
+    );
+    assert!(
+        status.stdout.is_empty(),
+        "relative fixture changes the engine's Git identity: {}",
+        String::from_utf8_lossy(&status.stdout)
+    );
 
     let resolved = resolve_native_plugins(relative_project, &manifest, None, &|| false).unwrap();
     assert_eq!(resolved[0].package_name, "sample-package");

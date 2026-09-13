@@ -30,7 +30,7 @@ pub enum TestSessionRequest {
 pub enum TestSessionResponse {
     Discovered { tests: Vec<TestDescriptor> },
     Progress { state: TestProgress },
-    Finished { result: TestResult },
+    Finished { result: Box<TestResult> },
     Rejected { failure: TestFailure },
 }
 

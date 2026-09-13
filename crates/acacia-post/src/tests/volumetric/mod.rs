@@ -3,6 +3,7 @@ use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::PipelineSlot;
 use acacia_render::RenderGraphError;
+use encase::ShaderSize;
 
 #[test]
 fn volumetric_id_and_name() {
@@ -214,8 +215,8 @@ fn zero_grid_size_still_builds() {
 fn gpu_uniform_layouts_match_wgsl() {
     // Compile-time assertions are above; these runtime asserts pin the
     // intent in case the const_asserts are ever removed.
-    assert_eq!(std::mem::size_of::<FroxelParamsGpu>(), 112);
+    assert_eq!(FroxelParamsGpu::SHADER_SIZE.get(), 112);
     // FroxelParams (112) + inv_view mat4x4 (64) + 4 trailing f32 (16) = 192
-    assert_eq!(std::mem::size_of::<VolumetricParamsGpu>(), 192);
-    assert_eq!(std::mem::size_of::<IntegrateParamsGpu>(), 112);
+    assert_eq!(VolumetricParamsGpu::SHADER_SIZE.get(), 192);
+    assert_eq!(IntegrateParamsGpu::SHADER_SIZE.get(), 112);
 }

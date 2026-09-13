@@ -143,8 +143,10 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
     let stream = world.resource_mut::<UiActionStream>();
     assert!(stream.push(
         entity,
-        node_dom_index,
-        source,
+        acacia_ui::UiActionSource {
+            node: node_dom_index,
+            element: source
+        },
         0,
         UiActionKind::Click,
         UiActionModifiers::EMPTY,
@@ -152,8 +154,10 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
     ));
     assert!(stream.push(
         entity,
-        node_dom_index,
-        source,
+        acacia_ui::UiActionSource {
+            node: node_dom_index,
+            element: source
+        },
         0,
         UiActionKind::Scroll,
         UiActionModifiers::EMPTY,
@@ -221,8 +225,10 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
     }
     assert!(world.resource_mut::<UiActionStream>().push(
         entity,
-        node,
-        old_handle,
+        acacia_ui::UiActionSource {
+            node,
+            element: old_handle
+        },
         0,
         UiActionKind::Click,
         UiActionModifiers::EMPTY,

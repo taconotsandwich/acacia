@@ -245,45 +245,6 @@ impl SsrPipelines {
     }
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct SsrParamsGpu {
-    proj: [f32; 16],
-    inv_proj: [f32; 16],
-    inv_view: [f32; 16],
-    // GBuffer normals are written in world space (see shaders/pbr/gbuffer.wgsl);
-    // the SSR shader needs the view matrix to transform them into the
-    // view-space frame used by the screen-space ray march.
-    view: [f32; 16],
-    viewport_size: [f32; 2],
-    max_steps: u32,
-    thickness: f32,
-    max_distance: f32,
-    env_intensity: f32,
-    // `prefilter_mip_count - 1`, used to scale roughness into the
-    // prefiltered cube's mip range on miss. 0.0 collapses the shader to
-    // mip 0 -- exactly the pre-IBL behavior -- which is what happens
-    // when only a raw skybox cube is bound.
-    env_mip_max: f32,
-    // Number of mip levels in the bound HiZ pyramid. 0 disables HiZ
-    // traversal and selects the linear-march fallback in the shader.
-    hiz_mip_count: u32,
-}
-
-/// GPU-side uniform matching `HiZParams` in `shaders/post/hiz_build.wgsl`.
-/// Padded to 32 bytes for uniform-buffer alignment. Mirrors the layout in
-/// `acacia-post::hiz`; duplicated here so SSR owns its pyramid build without
-/// depending on that module's private items.
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct SsrHiZParamsGpu {
-    src_offset: u32,
-    dst_offset: u32,
-    src_dims: [u32; 2],
-    dst_dims: [u32; 2],
-    _pad: [u32; 2],
-}
-
 /// Number of HiZ mip levels for a viewport, capped to a sane maximum. Matches
 /// `acacia-post::hiz::mip_level_count` (the `sample_hiz`/`hiz_build` layout).
 fn ssr_hiz_mip_count(width: u32, height: u32) -> u32 {
@@ -324,19 +285,6 @@ fn ssr_hiz_buffer_size(width: u32, height: u32, levels: u32) -> u64 {
 
 /// Cap on SSR HiZ mip levels. Matches the default `HiZConfig::max_mip_levels`.
 const SSR_HIZ_MAX_MIPS: u32 = 10;
-
-/// GPU-side uniform layout matching `SsrTemporalParams` in `ssr_temporal.wgsl`.
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct SsrTemporalParamsGpu {
-    view_proj: [f32; 16],
-    inv_view_proj: [f32; 16],
-    prev_view_proj: [f32; 16],
-    inv_prev_view_proj: [f32; 16],
-    viewport_size: [f32; 2],
-    history_weight: f32,
-    depth_reject: f32,
-}
 
 /// A non-filtering `Float` `texture_2d` bind-group-layout entry at `binding`,
 /// for the four sampled inputs of the temporal-resolve pass.

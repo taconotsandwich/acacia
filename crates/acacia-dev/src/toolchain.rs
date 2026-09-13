@@ -173,6 +173,9 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
     }
     let root = super::workspace_root()?;
     let pins = ToolchainPins::load(&root)?;
+    crate::cargo_hack::require_version(&root, |command| {
+        crate::verify::run_captured_command(command, None, crate::verify::VERIFIER_HELPER_TIMEOUT)
+    })?;
 
     let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"));
     let rustc_output = command_output(&root, &rustc, &["--version"])?;

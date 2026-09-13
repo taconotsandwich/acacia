@@ -1,4 +1,66 @@
 use super::*;
+use acacia_gpu as gpu;
+
+use crate::timestamp_test_support as timestamp_support;
+
+#[test]
+fn timestamp_markers_bracket_recorded_packets_in_submission_order() {
+    let fixture = timestamp_support::Fixture::new();
+    let frame = TimestampFrame::new(gpu::TimestampQueryPool::new(&fixture.gpu, 2).unwrap());
+    let pass_payloads = gpu::TimestampQueryPool::new(&fixture.gpu, 2).unwrap();
+    let mut executor = ReadyExecutor::default();
+    executor.prepare([2_u32, 0, 1].into_iter(), &[0, 0, 0]);
+    executor.execute(&[vec![], vec![], vec![]], 3, |payload| {
+        let mut encoder = fixture
+            .gpu
+            .create_command_encoder(&gpu::api::CommandEncoderDescriptor {
+                label: Some("recorded pass payload"),
+            });
+        // Distinguishable commands let the existing timestamp mock observe
+        // where each original pass packet lands relative to its two markers.
+        pass_payloads.write_timestamp(&mut encoder, payload);
+        encoder.finish()
+    });
+
+    let names = ["shadow", "lighting", "untimed tail"];
+    let packets: Vec<_> = executor
+        .take_results()
+        .enumerate()
+        .flat_map(|(index, packet)| {
+            frame
+                .wrap_pass(&fixture.gpu, index, names[index], packet)
+                .into_iter()
+                .flatten()
+        })
+        .collect();
+    assert_eq!(packets.len(), 7, "only two passes fit the timestamp pool");
+    assert!(fixture.raw.state().submissions.is_empty());
+    let submission = fixture.gpu.submit_ordered(packets).unwrap();
+
+    let state = fixture.raw.state();
+    assert_eq!(state.submissions.len(), 1);
+    let markers = state.queries[0].0;
+    let payloads = state.queries[1].0;
+    assert_ne!(markers, payloads);
+    assert_eq!(state.submissions[0].id, submission);
+    assert_eq!(
+        state.submissions[0].writes,
+        [
+            (markers, 0),
+            (payloads, 2),
+            (markers, 1),
+            (markers, 2),
+            (payloads, 0),
+            (markers, 3),
+            (payloads, 1),
+        ],
+        "stable pass order and timestamp slots must survive worker scheduling"
+    );
+    assert!(state.reads.is_empty());
+    assert!(state.polls.is_empty());
+    drop(state);
+    fixture.assert_no_blocking_calls();
+}
 
 #[test]
 fn minimal_clear_pass_executes() {

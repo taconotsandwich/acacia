@@ -1,4 +1,4 @@
-const EMPTY_COMPUTE: &str = "@compute @workgroup_size(1)\nfn main() {}\n";
+const EMPTY_COMPUTE: &str = sources::EMPTY;
 
 fn empty_package(name: &str, workgroup_size: [u32; 3]) -> ComputeShaderPackage {
     baked_compute_package(
@@ -16,7 +16,6 @@ fn empty_package(name: &str, workgroup_size: [u32; 3]) -> ComputeShaderPackage {
 }
 
 #[test]
-#[cfg(not(target_os = "macos"))]
 fn load_package_creates_gpu_shader_module() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
@@ -38,23 +37,24 @@ fn load_package_rejects_corrupted_backend_artifact() {
     };
     let mut modules = ShaderModuleStore::new();
     let mut registry = ComputeShaderRegistry::new();
-    let package = baked_compute_package(
-        "this is not wgsl",
-        vec![kernel("main", [1, 1, 1], &[])],
+    let mut package = empty_package("main", [1, 1, 1]);
+    let mut artifact = package.shader().artifact(gpu.backend().id).unwrap().clone();
+    artifact.artifact.payload = b"this is not a shader artifact".as_slice().into();
+    artifact.artifact_digest = [255; 32];
+    package.shader = ShaderArtifactPackage::new(
+        vec![artifact],
+        package.shader().entries().to_vec(),
         Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        0,
-    );
+    )
+    .unwrap();
 
-    assert!(registry
-        .load_package(package, &gpu, &mut modules)
-        .is_err());
+    assert!(matches!(
+        registry.load_package(package, &gpu, &mut modules),
+        Err(GpuError::Rhi(_))
+    ));
 }
 
 #[test]
-#[cfg(not(target_os = "macos"))]
 fn destroy_with_modules_removes_gpu_shader_module() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
@@ -72,11 +72,7 @@ fn destroy_with_modules_removes_gpu_shader_module() {
 
 #[test]
 fn multiple_baked_kernels_preserve_names_and_workgroup_sizes() {
-    let source = r#"@compute @workgroup_size(64, 1, 1)
-fn scale() {}
-@compute @workgroup_size(32, 2, 1)
-fn offset() {}
-"#;
+    let source = sources::WORKGROUPS;
     let mut registry = ComputeShaderRegistry::new();
     let handle = registry.register_package(baked_compute_package(
         source,
@@ -93,7 +89,10 @@ fn offset() {}
 
     assert_eq!(registry.find_kernel(handle, "scale"), Some(0));
     assert_eq!(registry.find_kernel(handle, "offset"), Some(1));
-    assert_eq!(registry.get(handle).unwrap().kernels[1].workgroup_size, [32, 2, 1]);
+    assert_eq!(
+        registry.get(handle).unwrap().kernels[1].workgroup_size,
+        [32, 2, 1]
+    );
     assert!(registry.get(handle).unwrap().module.is_none());
 }
 
@@ -137,8 +136,14 @@ fn scalar_and_vector_uniform_mutation_uses_baked_offsets() {
     assert!(registry.set_float(scalar, "multiplier", 2.5));
     assert!(registry.set_int(scalar, "count", 42));
     let entry = registry.get(scalar).unwrap();
-    assert_eq!(f32::from_le_bytes(entry.uniform_data[..4].try_into().unwrap()), 2.5);
-    assert_eq!(i32::from_le_bytes(entry.uniform_data[4..8].try_into().unwrap()), 42);
+    assert_eq!(
+        f32::from_le_bytes(entry.uniform_data[..4].try_into().unwrap()),
+        2.5
+    );
+    assert_eq!(
+        i32::from_le_bytes(entry.uniform_data[4..8].try_into().unwrap()),
+        42
+    );
 
     let vector = registry.register_package(uniform_package(vec![fields[2].clone()]));
     assert!(registry.set_vector(vector, "color", [1.0, 0.5, 0.25, 1.0]));

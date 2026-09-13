@@ -117,7 +117,7 @@ impl ProjectTestWorker for PlayerWorker {
                     .take()
                     .ok_or_else(|| setup("no active Player test"))?;
                 Ok(TestSessionResponse::Finished {
-                    result: pollster::block_on(session.finish(&mut self.host, cancel)),
+                    result: Box::new(pollster::block_on(session.finish(&mut self.host, cancel))),
                 })
             }
         }

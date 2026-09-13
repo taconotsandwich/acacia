@@ -14,7 +14,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["authoring"] }
-flate2 = "=1.1.9"
+flate2 = "=1.1.10"
 glam = { workspace = true }
 moxcms = "=0.9.0"
 serde = { workspace = true }

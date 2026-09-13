@@ -114,7 +114,10 @@ fn apply(
                 return;
             };
             let field = controls::field_variant::is_numeric(state.view(), control);
-            if (!matches!(control_kind(state.view(), control), Some(ControlKind::Slider | ControlKind::SplitView)) && !field)
+            if (!matches!(
+                control_kind(state.view(), control),
+                Some(ControlKind::Slider | ControlKind::SplitView)
+            ) && !field)
                 || (field && controls::text_field_policy(state, control).read_only)
             {
                 return;

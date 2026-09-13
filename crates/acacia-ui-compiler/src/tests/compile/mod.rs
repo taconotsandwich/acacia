@@ -2,8 +2,8 @@ mod binding;
 mod collection;
 mod component;
 mod identity;
-mod select;
 mod panels;
+mod select;
 mod slot;
 mod table;
 

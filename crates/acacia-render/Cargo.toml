@@ -20,6 +20,8 @@ immediate = []
 parallel = ["dep:rayon"]
 profiler = ["dep:acacia-profiler"]
 profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler-gpu"]
+profiler-tracy = ["profiler", "acacia-profiler/profiler-tracy", "acacia-app/profiler-tracy"]
+profiler-tracy-gpu = ["profiler-gpu", "profiler-tracy", "acacia-profiler/profiler-tracy-gpu", "acacia-app/profiler-tracy-gpu"]
 shader-authoring = ["acacia-shader/authoring"]
 # W7: workspace-wide `server` feature gate. acacia-render is normally omitted
 # from headless builds by acacia-build's runtime feature planner. When another
@@ -53,7 +55,8 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 pollster.workspace = true
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-acacia-gpu = { path = "../acacia-gpu" }
+acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }

@@ -149,9 +149,23 @@ fn a_segment_with_no_duration_is_already_finished() {
         AnimatableValue::Float(0.0),
         AnimatableValue::Float(100.0),
     );
-    instant.duration_secs = 0.0;
-    assert_eq!(instant.progress(0.0), 1.0);
-    assert_eq!(instant.value_at(0.0), AnimatableValue::Float(100.0));
+    for duration in [0.0, -0.0, -1.0, f32::NEG_INFINITY, f32::NAN] {
+        instant.duration_secs = duration;
+        assert_eq!(instant.progress(0.0), 1.0, "duration {duration}");
+        assert_eq!(instant.value_at(0.0), AnimatableValue::Float(100.0));
+    }
+}
+
+#[test]
+fn a_segment_with_infinite_duration_stays_at_its_start() {
+    let mut endless = segment(
+        "width",
+        AnimatableValue::Float(0.0),
+        AnimatableValue::Float(100.0),
+    );
+    endless.duration_secs = f32::INFINITY;
+    assert_eq!(endless.progress(f32::MAX), 0.0);
+    assert_eq!(endless.value_at(f32::MAX), AnimatableValue::Float(0.0));
 }
 
 #[test]

@@ -1,12 +1,13 @@
 use std::path::{Path, PathBuf};
 
 const LINE_CAP: usize = 640;
-const GENERATED_EXEMPTIONS: [&str; 5] = [
+const GENERATED_EXEMPTIONS: [&str; 6] = [
     "bindings/output/acacia.h",
     "bindings/output/ffi_retain.rs",
     "bindings/output/ffi_types.rs",
     "dotnet/Acacia/Engine/FfiTypes.g.cs",
     "dotnet/Acacia/Engine/NativeMethods.g.cs",
+    "dotnet/Acacia/Engine/UI/UiAbi.g.cs",
 ];
 const VENDORED_ROOT: &str = "third_party";
 

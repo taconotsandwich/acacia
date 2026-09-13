@@ -169,8 +169,8 @@ mod tests {
         let failures = actual.validate();
         assert_eq!(failures.len(), 1);
         assert_eq!(failures[0].kind, FailureKind::Assertion);
-        assert_eq!(failures[0].expected, Some(10.into()));
-        assert_eq!(failures[0].actual, Some(9.into()));
+        assert_eq!(failures[0].expected.as_deref(), Some(&10.into()));
+        assert_eq!(failures[0].actual.as_deref(), Some(&9.into()));
         assert!(next
             .store
             .exists(Path::new("/artifacts/snapshots/health.diff.json")));

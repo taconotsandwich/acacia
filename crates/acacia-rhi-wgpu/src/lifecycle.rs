@@ -71,9 +71,12 @@ impl WgpuDevice {
             ObjectHandle::BindGroupLayout(handle) => resources.push(
                 DeferredResource::BindGroupLayout(self.bind_group_layouts.lock().remove(handle)?),
             ),
-            ObjectHandle::QuerySet(handle) => resources.push(DeferredResource::QuerySet(
-                self.query_sets.lock().remove(handle)?,
-            )),
+            ObjectHandle::QuerySet(handle) => {
+                resources.push(DeferredResource::QuerySet(
+                    self.query_sets.lock().remove(handle)?,
+                ));
+                self.timestamp_readbacks.lock().remove(&handle.to_bits());
+            }
             ObjectHandle::Surface(handle) => {
                 if self
                     .surface_frames
@@ -311,6 +314,14 @@ impl WgpuDevice {
             reserved: true,
         };
         Ok((buffer, native, lease))
+    }
+}
+
+impl Drop for crate::device::WgpuDeviceData {
+    fn drop(&mut self) {
+        // Cancel mappings before the native device fields are released. wgpu retains resources
+        // used by submitted commands until their GPU work completes, even after cancellation.
+        self.timestamp_readbacks.get_mut().clear();
     }
 }
 

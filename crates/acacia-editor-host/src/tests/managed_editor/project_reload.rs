@@ -1,7 +1,7 @@
 use super::*;
-use acacia_project::native_plugins::play_image::{image_root, ProjectImageBuild, ScriptImageMode};
-
-const PLUGIN: &str = include_str!("rust_fixture_plugin.rs");
+use acacia_project::native_plugins::play_image::{
+    image_root, ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode,
+};
 
 fn project_manifest(has_plugin: bool) -> String {
     let mut manifest = String::from(
@@ -23,7 +23,12 @@ fn fixture() -> tempfile::TempDir {
         "[package]\nname = \"declaration-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = {{ path = {:?}, default-features = false, features = [\"std\", \"plugin\"] }}\n",
         script_api.canonicalize().unwrap().to_str().unwrap(),
     )).unwrap();
-    std::fs::write(plugin.join("src/lib.rs"), PLUGIN).unwrap();
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/tests/managed_editor/rust_fixture_plugin.rs"),
+        plugin.join("src/lib.rs"),
+    )
+    .unwrap();
     project
 }
 
@@ -35,11 +40,13 @@ fn rebuild(project: &Path) -> Result<(), String> {
     let build = ProjectImageBuild::generate(
         project,
         &plugins,
-        None,
-        false,
-        false,
-        ScriptImageMode::Play,
-        false,
+        ProjectImageBuildOptions {
+            target: None,
+            release: false,
+            server: false,
+            mode: ScriptImageMode::Play,
+            tests: false,
+        },
         None,
         &|| false,
     )
@@ -98,7 +105,8 @@ fn project_artifact_rebuild_replaces_declarations_and_failed_rebuild_preserves_t
     let mut session = acacia_editor::session::EditorSession::new();
     apply_startup_inspector_editors(&mut session, &first);
     let source = project.path().join("plugin/src/lib.rs");
-    let changed = PLUGIN
+    let changed = std::fs::read_to_string(&source)
+        .unwrap()
         .replace("Fixture Notes", "Rebuilt Notes")
         .replace("fixture.inspector.sprite", "fixture.inspector.rebuilt")
         .replace("Fixture Sprite Inspector", "Rebuilt Inspector");

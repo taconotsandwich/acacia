@@ -48,6 +48,59 @@ fn release_keeps_external_texture_clones_alive() {
 }
 
 #[test]
+fn imported_copy_only_texture_survives_release_and_readback() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let size = Extent3d {
+        width: 1,
+        height: 1,
+        depth_or_array_layers: 1,
+    };
+    let usage = TextureUsages::COPY_SRC | TextureUsages::COPY_DST;
+    let external = gpu
+        .create_texture_with_memory(
+            &DeviceTextureDescriptor {
+                label: Some("imported readback"),
+                size,
+                format: TextureFormat::Rgba8Unorm,
+                usage,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                view_formats: &[],
+            },
+            MemoryIntent::GpuOnly,
+        )
+        .unwrap();
+    let mut store = TextureStore::new();
+    let handle = store.import_external(&external, external.format(), size, 1);
+    assert_eq!(store.usage(handle).unwrap(), usage);
+    assert!(matches!(
+        store.view(handle),
+        Err(GpuError::Rhi(acacia_rhi::RhiError::UsageMismatch { .. }))
+    ));
+    let pixels = [10, 20, 30, 255];
+    store
+        .write(
+            &gpu,
+            handle,
+            &pixels,
+            TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4),
+                rows_per_image: Some(1),
+            },
+            size,
+        )
+        .unwrap();
+    store.release(handle).unwrap();
+    assert!(store.texture(handle).is_err());
+    assert_eq!(
+        pollster::block_on(crate::read_texture_rgba8(&gpu, &external, 1, 1)),
+        pixels,
+    );
+}
+
+#[test]
 fn write_mip_rejects_out_of_range_level() {
     let Some(gpu) = try_init_gpu() else { return };
     let mut store = TextureStore::new();

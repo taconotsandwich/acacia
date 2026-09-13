@@ -168,11 +168,16 @@ fn prewarm_build_and_check_steps_pass_through_unchanged() {
 }
 
 #[test]
-fn prewarm_ignores_steps_with_nothing_to_compile() {
+fn prewarm_ignores_steps_without_compile_only_commands() {
     let commands = derive_all(vec![
         test_step("rustfmt check", "cargo", vec!["fmt", "--all", "--check"]),
         test_step("C# Engine tests", "dotnet", vec!["test", "dotnet/Acacia"]),
         test_step("scratch cleanup", "rm", vec!["-rf", "target/tmp"]),
+        test_step(
+            "Rust scripting documentation tests",
+            "cargo",
+            vec!["test", "-p", "acacia-script-rs", "--doc"],
+        ),
     ]);
 
     assert!(commands.is_empty());

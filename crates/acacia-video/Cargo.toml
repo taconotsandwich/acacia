@@ -18,7 +18,6 @@ ui = [
     "dep:acacia-ui-layout",
     "dep:acacia-ui-style",
     "dep:acacia-window",
-    "dep:acacia-gpu",
 ]
 # Route a video's decoded PCM to the acacia-audio mixer and sync video frame
 # selection to the audio sample clock.
@@ -48,7 +47,6 @@ acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
 # the same values the painter reads rather than a copy.
 acacia-ui-style  = { path = "../acacia-ui-style", optional = true }
 acacia-window    = { path = "../acacia-window", optional = true }
-acacia-gpu       = { path = "../acacia-gpu", default-features = false, optional = true }
 
 # Audio routing + A/V sync (optional, on by default).
 acacia-audio     = { path = "../acacia-audio", optional = true }

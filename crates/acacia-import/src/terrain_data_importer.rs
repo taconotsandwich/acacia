@@ -8,7 +8,9 @@ use acacia_asset::{
     ImporterMetadata,
 };
 
-use crate::image_import_settings::{TerrainHeightmapFormat, TerrainImageSettings};
+use acacia_import_support::terrain_settings::TerrainImageFormat as TerrainHeightmapFormat;
+
+use crate::image_import_settings::TerrainImageSettings;
 
 pub const TERRAIN_TILE_IMPORTER_ALGORITHM: &str = "typed-payload";
 

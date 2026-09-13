@@ -2,7 +2,10 @@ use super::action_surface::ActionSurface;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use super::animation_actions::wire_animation_actions;
 use super::asset_actions::wire_asset_actions;
-#[cfg(feature = "editor-package-acacia-ui")]
+#[cfg(all(
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-rendering3d"
+))]
 use super::asset_preview_input::wire_asset_preview_input;
 use super::build_actions::wire_build_actions;
 use super::console_actions::wire_console_actions;
@@ -61,7 +64,10 @@ pub(super) fn wire_actions(surface: ActionSurface<'_>, actions: &ActionContext) 
 
     wire_dock(surface, actions);
     wire_viewport_input(surface, actions);
-    #[cfg(feature = "editor-package-acacia-ui")]
+    #[cfg(all(
+        feature = "editor-package-acacia-ui",
+        feature = "editor-package-acacia-rendering3d"
+    ))]
     wire_asset_preview_input(surface, actions);
 
     // Stateless shared widget math, wired per window like every other installer.

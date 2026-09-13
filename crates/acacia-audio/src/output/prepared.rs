@@ -42,6 +42,10 @@ pub(super) struct RenderProducer {
     pending_command: Option<RuntimeAudioCommand>,
     ready: rtrb::Producer<Box<Block>>,
     recycled: rtrb::Consumer<Box<Block>>,
+    #[expect(
+        clippy::vec_box,
+        reason = "the same allocated blocks move through the device queues without allocation or destruction in the callback"
+    )]
     free: Vec<Box<Block>>,
     clock: Arc<DspClock>,
     requested_frames: Arc<AtomicUsize>,

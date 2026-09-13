@@ -105,7 +105,15 @@ impl Scrolling {
         };
         let stepped_control = matches!(
             control_kind(state.view(), focused),
-            Some(ControlKind::SplitView | ControlKind::Tab | ControlKind::Slider | ControlKind::Radio | ControlKind::TextInput | ControlKind::Select | ControlKind::Option)
+            Some(
+                ControlKind::SplitView
+                    | ControlKind::Tab
+                    | ControlKind::Slider
+                    | ControlKind::Radio
+                    | ControlKind::TextInput
+                    | ControlKind::Select
+                    | ControlKind::Option
+            )
         ) && !state.is_disabled(focused);
         if !stepped_control {
             self.moved.extend(scroll::step(state, focused, op));

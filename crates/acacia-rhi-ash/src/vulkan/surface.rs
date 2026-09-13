@@ -449,7 +449,7 @@ impl VulkanDevice {
             .map(|image| {
                 lock(&self.textures).insert(Arc::new(NativeTexture {
                     value: image,
-                    memory: vk::DeviceMemory::null(),
+                    allocation: None,
                     format: plan.surface_format.format,
                     descriptor: Arc::clone(&descriptor),
                     surface_frame: Mutex::new(None),

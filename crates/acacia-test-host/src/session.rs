@@ -374,7 +374,7 @@ pub async fn shutdown(
         .collect::<Vec<_>>()
         .join("; ");
     let mut failure = failures[0].clone();
-    failure.actual = Some(serde_json::json!({ "failures": failures }));
+    failure.actual = Some(Box::new(serde_json::json!({ "failures": failures })));
     failure.kind = FailureKind::Teardown;
     failure.message = message;
     Err(failure)

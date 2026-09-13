@@ -162,7 +162,9 @@ impl WebWorker {
                     .ok_or_else(|| setup("no active browser test"))?;
                 let result = session.finish(&mut self.host, cancel).await;
                 self.surface = None;
-                Ok(TestSessionResponse::Finished { result })
+                Ok(TestSessionResponse::Finished {
+                    result: Box::new(result),
+                })
             }
         }
     }

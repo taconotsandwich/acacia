@@ -7,58 +7,6 @@ const BYTES_PER_CELL: u64 = 16;
 /// is absent.
 const SHADOW_UNIFORMS_BYTES: usize = 5488;
 
-/// GPU-side `FroxelParams` matching the WGSL struct in `shaders/common/froxel.wgsl`.
-///
-/// WGSL uniform layout:
-///   - `grid_size: vec3<u32>` at offset 0 (size 12, align 16).
-///   - `near: f32` at offset 12 (packs into the vec3 trailing slot).
-///   - `far: f32` at offset 16.
-///   - 12 bytes padding so `inv_proj: mat4x4<f32>` lands at offset 32 (align 16).
-///   - `inv_proj: mat4x4<f32>` at offsets 32..96.
-///   - `viewport_size: vec2<f32>` at offset 96.
-///   - `_padding: vec2<f32>` at offset 104.
-///   - Total: 112 bytes.
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct FroxelParamsGpu {
-    grid_size: [u32; 3],
-    near: f32,
-    far: f32,
-    _pad0: [f32; 3],
-    inv_proj: [f32; 16],
-    viewport_size: [f32; 2],
-    _padding: [f32; 2],
-}
-
-const _: () = assert!(std::mem::size_of::<FroxelParamsGpu>() == 112);
-
-/// GPU-side `VolumetricParams` matching `volumetric_scatter.wgsl`.
-/// FroxelParams (112) + inv_view mat4x4 (64) + 4 trailing f32 scalars (16) =
-/// 192 bytes. `shadow_enabled` is a 0.0/1.0 float so the shader can branch
-/// without exposing a bool through the uniform interface.
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct VolumetricParamsGpu {
-    froxel: FroxelParamsGpu,
-    inv_view: [f32; 16],
-    density: f32,
-    scattering: f32,
-    absorption: f32,
-    shadow_enabled: f32,
-}
-
-const _: () = assert!(std::mem::size_of::<VolumetricParamsGpu>() == 192);
-
-/// GPU-side `IntegrateParams` matching `volumetric_integrate.wgsl`. Just a
-/// FroxelParams (112 bytes).
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct IntegrateParamsGpu {
-    froxel: FroxelParamsGpu,
-}
-
-const _: () = assert!(std::mem::size_of::<IntegrateParamsGpu>() == 112);
-
 /// Resolve the active camera's projection matrix and near/far planes, mirroring
 /// `active_camera_projection` in `ssao.rs`/`ssr.rs`.
 fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {

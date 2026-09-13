@@ -245,3 +245,14 @@ fn what_a_timeline_writes_costs_what_the_property_registry_says() {
     );
     assert_eq!(style.opacity, 0.5);
 }
+
+#[test]
+fn a_timeline_without_positive_runs_ends_at_its_start() {
+    let mut timeline = animation(dimming());
+    for count in [0.0, -0.0, -1.0, f32::NEG_INFINITY, f32::NAN] {
+        timeline.iteration_count = IterationCount::Finite(count);
+        assert_eq!(timeline.last_run(), (0.0, 0.0), "count {count}");
+    }
+    timeline.iteration_count = IterationCount::Infinite;
+    assert_eq!(timeline.last_run(), (0.0, 1.0));
+}

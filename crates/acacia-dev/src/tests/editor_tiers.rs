@@ -46,7 +46,21 @@ fn ui_doc_and_input_tiers_are_focused_on_route_snapshots() {
 #[test]
 fn editor_tier_builds_and_requires_the_exact_fixture_worker() {
     let steps = editor_steps();
-    assert_eq!(steps.len(), 5);
+    assert_eq!(
+        steps
+            .iter()
+            .map(|step| step.id.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "import.fixture-worker",
+            "editor.play-child-fixture",
+            "editor.managed-declarations",
+            "editor.declaration-reload",
+            "editor.workflows",
+            "editor.ux-snapshots",
+            "editor.cli-session",
+        ]
+    );
     let producer = &steps[0];
     assert_eq!(producer.name, "import fixture worker");
     assert!(producer.args.contains(&"--target-dir"));
@@ -63,7 +77,24 @@ fn editor_tier_builds_and_requires_the_exact_fixture_worker() {
     let child_artifact = play_child.produced_artifacts[0].clone();
     assert_eq!(child_artifact.kind, ArtifactKind::Executable);
 
-    for consumer in &steps[2..] {
+    let managed = &steps[2];
+    assert_eq!(managed.program, "dotnet");
+    assert_eq!(
+        managed.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
+    assert_eq!(
+        managed.produced_artifacts.iter().map(|artifact| (artifact.path, artifact.kind)).collect::<Vec<_>>(),
+        [
+            ("target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.dll", ArtifactKind::File),
+            ("target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Engine.dll", ArtifactKind::File),
+            ("target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.runtimeconfig.json", ArtifactKind::File),
+        ]
+    );
+    assert!(managed.required_artifacts.is_empty());
+    assert!(managed.workspace_env.is_empty());
+
+    for consumer in &steps[3..] {
         assert_eq!(
             consumer.kind,
             StepKind::HostRequired(HostPlatform::UnixDesktop)
@@ -72,15 +103,25 @@ fn editor_tier_builds_and_requires_the_exact_fixture_worker() {
         assert!(consumer.args.contains(&"import-worker-fixtures"));
         let mut environment = vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)];
         let mut artifacts = vec![producer.produced_artifacts[0].clone()];
-        if consumer.id.as_str() == "editor.cli-session" {
+        if matches!(
+            consumer.id.as_str(),
+            "editor.cli-session" | "editor.declaration-reload"
+        ) {
             environment.push(("ACACIA_PLAY_CHILD_PATH", child_artifact.path));
             artifacts.push(child_artifact.clone());
+        }
+        if consumer.id.as_str() == "editor.declaration-reload" {
+            environment.push((
+                "ACACIA_EDITOR_DOTNET_DIR",
+                "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug",
+            ));
+            artifacts.extend(managed.produced_artifacts.iter().cloned());
         }
         assert_eq!(consumer.workspace_env, environment);
         assert_eq!(consumer.required_artifacts, artifacts);
     }
     assert_eq!(
-        steps[4].args,
+        steps.last().unwrap().args,
         vec![
             "test",
             "-p",

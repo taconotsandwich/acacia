@@ -90,10 +90,10 @@ fn to_failure(fault: ScriptFault<'_>) -> TestFailure {
     );
     failure.frame = fault.frame;
     failure.fixed_tick = fault.fixed_tick;
-    failure.actual = Some(serde_json::json!({
+    failure.actual = Some(Box::new(serde_json::json!({
         "script": fault.script_name, "callback": callback,
         "entity": { "index": fault.entity.index(), "generation": fault.entity.generation() },
         "frame": fault.frame, "fixed_tick": fault.fixed_tick, "elapsed_secs": fault.elapsed_secs,
-    }));
+    })));
     failure
 }

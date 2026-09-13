@@ -57,7 +57,10 @@ fn node_asset_preview_world(
         },
         world,
         selection: (!selected_node_id.is_empty()).then_some(selected_node_id),
-        #[cfg(feature = "editor-package-acacia-ui")]
+        #[cfg(all(
+            feature = "editor-package-acacia-ui",
+            feature = "editor-package-acacia-rendering3d"
+        ))]
         ui_selection: None,
     })
 }
@@ -66,7 +69,7 @@ fn node_asset_preview_world(
 fn ui_document_preview_surface_world(
     asset: &AssetEntry,
     snapshot: &EditorPanelSnapshot,
-    selected_element_id: &str,
+    _selected_element_id: &str,
     preview_mode: UiDocumentPreviewMode,
 ) -> Result<ViewportPreviewWorld, String> {
     if !is_ui_document_preview_asset(asset) {
@@ -89,7 +92,11 @@ fn ui_document_preview_surface_world(
         },
         world: ui_document_preview_world_with_settings(asset, preview_mode, canvas_settings)?,
         selection: None,
-        ui_selection: (!selected_element_id.is_empty()).then(|| selected_element_id.to_string()),
+        #[cfg(all(
+            feature = "editor-package-acacia-ui",
+            feature = "editor-package-acacia-rendering3d"
+        ))]
+        ui_selection: (!_selected_element_id.is_empty()).then(|| _selected_element_id.to_string()),
     })
 }
 

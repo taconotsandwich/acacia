@@ -19,8 +19,8 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # a codec on this edge unions it back in for every facade game and defeats that.
 acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false }
-glam = { version = "=0.33.5", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
-uuid = { version = "=1.24.0", default-features = false, features = ["v5", "serde"] }
+glam = { version = "=0.33.7", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
+uuid = { version = "=1.26.1", default-features = false, features = ["v5", "serde"] }
 
 # Optional tier: one crate per `dep:` the catalog's facade projections activate.
 # The [features] lattice gates each behind its engine package id.
@@ -67,6 +67,8 @@ acacia-window = { path = "../acacia-window", optional = true }
 acacia-winit = { path = "../acacia-winit", optional = true }
 
 [features]
+profiler-tracy = ["std", "acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
+profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 # `default` and `std` are hand-managed (like acacia-runtime's): `default` is the
 # windowed-3D game skeleton, and `std` restores the core tier's standard-library
 # features. Everything below is generated from the catalog.

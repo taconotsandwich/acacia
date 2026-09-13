@@ -90,10 +90,10 @@ impl RuntimePlayBackend {
                                         "{}; test startup cleanup failed: {}",
                                         failure.message, cleanup.message
                                     );
-                                    cleanup.actual = Some(serde_json::json!({
+                                    cleanup.actual = Some(Box::new(serde_json::json!({
                                         "startup": failure,
                                         "cleanup": cleanup.actual.take(),
-                                    }));
+                                    })));
                                     cleanup
                                 }
                             };
@@ -229,7 +229,9 @@ impl RuntimePlayBackend {
         {
             self.test_editor_viewport = None;
         }
-        Ok(TestSessionResponse::Finished { result })
+        Ok(TestSessionResponse::Finished {
+            result: Box::new(result),
+        })
     }
 }
 

@@ -17,7 +17,7 @@ thiserror.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 clap = { workspace = true }
-flate2 = "=1.1.9"
+flate2 = "=1.1.10"
 sha2.workspace = true
 tar = "=0.4.46"
 toml = { workspace = true, features = ["parse"] }

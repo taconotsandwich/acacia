@@ -57,7 +57,14 @@ pub(super) fn keyboard_target(
         || state.table_column(target).is_some()
         || matches!(
             control_kind(state.view(), target),
-            Some(ControlKind::Button | ControlKind::Toggle | ControlKind::Radio | ControlKind::Tab | ControlKind::FoldoutHeader | ControlKind::SplitView)
+            Some(
+                ControlKind::Button
+                    | ControlKind::Toggle
+                    | ControlKind::Radio
+                    | ControlKind::Tab
+                    | ControlKind::FoldoutHeader
+                    | ControlKind::SplitView
+            )
         ))
         && !is_within_disabled_control(state.view(), target)
         && state.view().is_displayed(target))
@@ -286,7 +293,7 @@ pub(crate) fn push_focus_change(
     }
     if let Some(next) = next {
         push_ui_action(
-            stream.as_deref_mut(),
+            stream,
             canvas,
             next,
             window,

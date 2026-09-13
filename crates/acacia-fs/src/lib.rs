@@ -1,9 +1,15 @@
 use std::{
-    ffi::OsString,
-    fs::{self, ReadDir},
-    io,
+    ffi::{OsStr, OsString},
+    fs, io,
+    num::NonZeroUsize,
     path::{Path, PathBuf},
+    sync::mpsc::{self, Sender},
 };
+
+use ignore::{DirEntry, WalkBuilder, WalkState};
+
+#[cfg(feature = "watch")]
+pub mod watch;
 
 /// Controls how symbolic links encountered during a directory walk are handled.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -46,6 +52,8 @@ pub struct WalkOptions {
     pub skip_dirs: &'static [&'static str],
     /// How to handle symbolic links.
     pub symlinks: SymlinkPolicy,
+    /// Maximum traversal workers. Defaults to two; one uses the same walker.
+    pub threads: NonZeroUsize,
 }
 
 impl Default for WalkOptions {
@@ -56,12 +64,15 @@ impl Default for WalkOptions {
             skip_hidden: false,
             skip_dirs: &[],
             symlinks: SymlinkPolicy::AsFile,
+            threads: NonZeroUsize::new(2).expect("two is nonzero"),
         }
     }
 }
 
 impl WalkOptions {
-    /// Preserve the filesystem's directory-entry order instead of sorting.
+    /// Leave results in unspecified traversal order instead of sorting.
+    ///
+    /// The order may vary between walks, including with a single worker.
     #[must_use]
     pub const fn unsorted(mut self) -> Self {
         self.sorted = false;
@@ -95,14 +106,22 @@ impl WalkOptions {
         self.symlinks = policy;
         self
     }
+
+    /// Set the nonzero traversal worker budget.
+    #[must_use]
+    pub const fn threads(mut self, threads: NonZeroUsize) -> Self {
+        self.threads = threads;
+        self
+    }
 }
 
 /// Recursively collect every non-directory entry below `dir`.
 ///
 /// Directories named in [`WalkOptions::skip_dirs`] are pruned rather than
-/// descended into. Directory symlinks are never descended into. When sorting is enabled, the
-/// final vector is sorted with [`Vec::sort`] using component-wise [`PathBuf`]
-/// ordering.
+/// descended into. Directory symlinks below the root are never descended into.
+/// The root follows [`fs::read_dir`] semantics, including following a directory
+/// symlink. The root itself is excluded. When sorting is enabled, the final
+/// vector is sorted with [`Vec::sort`] using component-wise [`PathBuf`] ordering.
 ///
 /// # Errors
 ///
@@ -110,8 +129,10 @@ impl WalkOptions {
 /// entry's type cannot be inspected, or the walk encounters a symbolic link
 /// while using [`SymlinkPolicy::Reject`].
 pub fn walk_files(dir: &Path, options: WalkOptions) -> io::Result<Vec<PathBuf>> {
-    let entries = match fs::read_dir(dir) {
-        Ok(entries) => entries,
+    // Only this initial read may turn NotFound into an empty success. It also
+    // preserves read_dir's errors for file roots and its handling of root links.
+    match fs::read_dir(dir) {
+        Ok(_) => {}
         Err(error)
             if error.kind() == io::ErrorKind::NotFound
                 && options.missing_dir == MissingDir::Empty =>
@@ -119,57 +140,121 @@ pub fn walk_files(dir: &Path, options: WalkOptions) -> io::Result<Vec<PathBuf>> 
             return Ok(Vec::new());
         }
         Err(error) => return Err(error),
+    }
+
+    // ignore treats a bare `-` as stdin, while our API treats it as a directory.
+    let walk_root = if dir == Path::new("-") {
+        Path::new(".").join(dir)
+    } else {
+        dir.to_path_buf()
     };
+    let (sender, results) = mpsc::channel();
+    WalkBuilder::new(&walk_root)
+        .standard_filters(false)
+        .follow_links(false)
+        .threads(options.threads.get())
+        // A visitor's Skip happens after read_dir. Filter before scheduling so
+        // pruned and hidden subtrees are never opened in the first place.
+        .filter_entry(move |entry| {
+            let hidden =
+                options.skip_hidden && entry.file_name().as_encoded_bytes().starts_with(b".");
+            let pruned = entry.file_type().is_some_and(|kind| kind.is_dir())
+                && options
+                    .skip_dirs
+                    .iter()
+                    .any(|name| entry.file_name() == *name);
+            !(hidden || pruned)
+        })
+        .build_parallel()
+        .run(|| {
+            let mut visitor = FileVisitor {
+                sender: &sender,
+                symlinks: options.symlinks,
+                root: dir,
+                walk_root: &walk_root,
+                files: Vec::new(),
+                error: None,
+            };
+            Box::new(move |entry| visitor.visit(entry))
+        });
+    drop(sender);
 
     let mut files = Vec::new();
-    walk_entries(entries, &options, &mut files)?;
+    // run joins every worker. Each visitor sends one buffer on drop, including
+    // the setup visitor that can report root errors before workers are started.
+    for result in results {
+        files.extend(result?);
+    }
     if options.sorted {
         files.sort();
     }
     Ok(files)
 }
 
-fn walk_entries(
-    entries: ReadDir,
-    options: &WalkOptions,
-    files: &mut Vec<PathBuf>,
-) -> io::Result<()> {
-    for entry in entries {
-        let entry = entry?;
-        if options.skip_hidden && entry.file_name().as_encoded_bytes().starts_with(b".") {
-            continue;
+struct FileVisitor<'a> {
+    sender: &'a Sender<io::Result<Vec<PathBuf>>>,
+    symlinks: SymlinkPolicy,
+    root: &'a Path,
+    walk_root: &'a Path,
+    files: Vec<PathBuf>,
+    error: Option<io::Error>,
+}
+
+impl FileVisitor<'_> {
+    fn visit(&mut self, entry: Result<DirEntry, ignore::Error>) -> WalkState {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                self.error = Some(if error.io_error().is_some() {
+                    error.into_io_error().expect("I/O error was inspected")
+                } else {
+                    io::Error::other(error)
+                });
+                return WalkState::Quit;
+            }
+        };
+        if entry.depth() == 0 || entry.file_type().is_some_and(|kind| kind.is_dir()) {
+            return WalkState::Continue;
         }
 
-        let path = entry.path();
-        let file_type = entry.file_type()?;
-        if file_type.is_symlink() {
-            match options.symlinks {
-                SymlinkPolicy::AsFile => files.push(path),
-                SymlinkPolicy::Skip => {}
+        let path = if self.root == Path::new("-") {
+            self.root.join(
+                entry
+                    .path()
+                    .strip_prefix(self.walk_root)
+                    .expect("entry below root"),
+            )
+        } else {
+            entry.path().to_path_buf()
+        };
+        if entry.path_is_symlink() {
+            match self.symlinks {
+                SymlinkPolicy::AsFile => {}
+                SymlinkPolicy::Skip => return WalkState::Continue,
                 SymlinkPolicy::Reject => {
-                    return Err(io::Error::new(
+                    self.error = Some(io::Error::new(
                         io::ErrorKind::InvalidData,
                         format!("noncanonical symlink `{}`", path.display()),
                     ));
+                    return WalkState::Quit;
                 }
             }
-            continue;
         }
-
-        if file_type.is_dir() {
-            if options
-                .skip_dirs
-                .iter()
-                .any(|name| entry.file_name() == *name)
-            {
-                continue;
-            }
-            walk_entries(fs::read_dir(path)?, options, files)?;
-        } else {
-            files.push(path);
-        }
+        self.files.push(path);
+        WalkState::Continue
     }
-    Ok(())
+}
+
+impl Drop for FileVisitor<'_> {
+    fn drop(&mut self) {
+        let result = match self.error.take() {
+            Some(error) => Err(error),
+            None => Ok(std::mem::take(&mut self.files)),
+        };
+        self.sender
+            .send(result)
+            .expect("receiver lives until the walk joins");
+    }
 }
 
 /// Recursively copy the contents of `src` into `dst`.
@@ -235,16 +320,24 @@ pub fn find_executable_in<D: AsRef<Path>>(
     name: &str,
     dirs: impl IntoIterator<Item = D>,
 ) -> Option<PathBuf> {
-    if name.is_empty() || name.chars().any(std::path::is_separator) {
+    if name.chars().any(std::path::is_separator)
+        || Path::new(name).file_name() != Some(OsStr::new(name))
+    {
         return None;
     }
 
-    let names = executable_candidate_names(name);
     dirs.into_iter().find_map(|dir| {
-        names.iter().find_map(|candidate| {
-            let path = dir.as_ref().join(candidate);
-            is_executable_file(&path).then_some(path)
-        })
+        let dir = dir.as_ref();
+        // A candidate path bypasses PATH parsing and tilde expansion. Prefixing
+        // `.` also makes an empty directory an explicit current-directory lookup.
+        let candidate = Path::new(".").join(dir).join(name);
+        // On Windows `which` can yield a symlink without checking its target.
+        let found = which::which_in_all(candidate, None::<&OsStr>, Path::new(""))
+            .ok()?
+            .find(|path| path.is_file())?;
+        // `which` may normalize `.` while resolving a relative candidate. Keep
+        // the caller's directory spelling and the executable name it selected.
+        Some(dir.join(found.file_name()?))
     })
 }
 
@@ -253,62 +346,6 @@ pub fn find_executable_in<D: AsRef<Path>>(
 fn find_executable_on(name: &str, paths: Option<OsString>) -> Option<PathBuf> {
     let paths = paths?;
     find_executable_in(name, std::env::split_paths(&paths))
-}
-
-/// Extensions probed on Windows when `PATHEXT` is unset or empty.
-#[cfg(windows)]
-const DEFAULT_EXECUTABLE_EXTENSIONS: [&str; 4] = [".exe", ".cmd", ".bat", ".com"];
-
-/// The file names that can satisfy `name` inside one search directory.
-///
-/// Windows resolution tries the bare name first and then each `PATHEXT`
-/// extension, so a `cargo` lookup finds `cargo.exe`.
-#[cfg(windows)]
-fn executable_candidate_names(name: &str) -> Vec<String> {
-    let configured = std::env::var("PATHEXT").unwrap_or_default();
-    let mut extensions: Vec<&str> = configured
-        .split(';')
-        .map(str::trim)
-        .filter(|extension| !extension.is_empty())
-        .collect();
-    if extensions.is_empty() {
-        extensions.extend(DEFAULT_EXECUTABLE_EXTENSIONS);
-    }
-
-    let mut names = Vec::with_capacity(extensions.len() + 1);
-    names.push(name.to_string());
-    names.extend(
-        extensions
-            .iter()
-            .map(|extension| format!("{name}{extension}")),
-    );
-    names
-}
-
-/// Every other platform names its executables exactly as they are invoked.
-#[cfg(not(windows))]
-fn executable_candidate_names(name: &str) -> Vec<String> {
-    vec![name.to_string()]
-}
-
-/// Whether `path` is a regular file with an executable mode bit set.
-///
-/// This is the reason every lookup funnels through here: a plain `is_file`
-/// test accepts a non-executable file that happens to carry a tool's name, and
-/// resolving one only defers the failure to the spawn.
-#[cfg(unix)]
-fn is_executable_file(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-
-    fs::metadata(path)
-        .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
-}
-
-/// Whether `path` is a regular file. Windows carries no executable mode bit;
-/// the extension list in [`executable_candidate_names`] does that work.
-#[cfg(not(unix))]
-fn is_executable_file(path: &Path) -> bool {
-    path.is_file()
 }
 
 #[cfg(test)]

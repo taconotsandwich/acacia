@@ -21,9 +21,9 @@ pub struct TestFailure {
     pub kind: FailureKind,
     pub message: String,
     #[serde(default)]
-    pub expected: Option<Value>,
+    pub expected: Option<Box<Value>>,
     #[serde(default)]
-    pub actual: Option<Value>,
+    pub actual: Option<Box<Value>>,
     #[serde(default)]
     pub source: Option<SourceLocation>,
     #[serde(default)]

@@ -1,0 +1,5 @@
+error: unsupported dimension 'Requires4D'; expected Any, Requires2D or Requires3D
+ --> tests/fixtures/node_component/fail/invalid_dimension.rs:4:81
+  |
+4 | #[node_component(key = "diagnostics.dimension", category = Physics, dimension = Requires4D)]
+  |                                                                                 ^^^^^^^^^^

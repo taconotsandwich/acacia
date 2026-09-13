@@ -78,6 +78,8 @@ pub(crate) fn prewarm_commands(
 
 fn compile_args(args: &[&str]) -> Option<Vec<String>> {
     match *args.first()? {
+        // Cargo cannot compile doctests separately with `--no-run`.
+        "test" if head_before_separator(args).contains(&"--doc") => None,
         "test" => Some(test_compile_args(args)),
         "run" => Some(run_build_args(args)),
         // clippy passes its arguments through verbatim, tail included: the tokens

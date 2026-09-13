@@ -5,6 +5,8 @@ edition = "2021"
 publish = false
 
 [features]
+profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
+profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 default = [
     "editor-package-acacia-editor",
     "editor-package-acacia-input",
@@ -177,7 +179,6 @@ acacia-window = { path = "../acacia-window", optional = true }
 acacia-world-hydrate = { path = "../acacia-world-hydrate" }
 glam = { workspace = true }
 pollster.workspace = true
-serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 toml = { workspace = true }

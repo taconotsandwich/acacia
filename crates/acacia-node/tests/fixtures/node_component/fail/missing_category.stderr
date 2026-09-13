@@ -1,0 +1,5 @@
+error: NodeComponent requires #[node_component(category = ...)]: a ComponentCategory variant such as Rendering, Physics or Custom("terrain".to_string())
+ --> tests/fixtures/node_component/fail/missing_category.rs:5:8
+  |
+5 | struct Invalid {
+  |        ^^^^^^^

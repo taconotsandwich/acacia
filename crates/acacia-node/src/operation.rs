@@ -201,6 +201,7 @@ impl NodeLoadOperation {
     }
 
     /// Called by the loaded-node system after successfully activating the node.
+    #[cfg(any(feature = "std", test))]
     pub(crate) fn mark_complete(&self) {
         self.inner
             .state

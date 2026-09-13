@@ -1,0 +1,5 @@
+error: a skipped field is absent from the descriptor, so it has no group to describe it
+ --> tests/fixtures/node_component/fail/skip_group.rs:7:5
+  |
+7 |     value: f32,
+  |     ^^^^^

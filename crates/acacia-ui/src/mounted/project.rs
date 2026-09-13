@@ -192,18 +192,15 @@ impl MountedUiInstance {
                 .and_then(|table| self.nodes[table.header as usize].taffy_node)
                 .map(|header| self.layout_tree.layout(header).height + gap)
                 .unwrap_or(0.0);
-            let (viewport, gap, origin) = geometry
-                .map(|value| (value.viewport, value.gap, value.origin))
-                .unwrap_or((viewport, gap, origin));
-            let offset = projection.rows.sync(
-                &records,
-                source,
-                layout,
+            let geometry = geometry.unwrap_or(ProjectionGeometry {
+                viewport,
                 gap,
                 origin,
-                node.scroll_offset[1],
-                viewport,
-            );
+            });
+            let offset =
+                projection
+                    .rows
+                    .sync(&records, source, layout, node.scroll_offset[1], geometry);
             self.nodes[element as usize].scroll_offset[1] = offset;
             self.nodes[element as usize].virtual_extent = Some(projection.rows.total());
             projection.rows.indices.clone()

@@ -102,6 +102,13 @@ impl RhiDevice for VulkanDevice {
         self.read_buffer_impl(request)
     }
 
+    fn read_timestamps(
+        &self,
+        request: &acacia_rhi::TimestampReadback,
+    ) -> RhiResult<Option<acacia_rhi::TimestampResults>> {
+        self.serialized(|| self.read_timestamps_impl(request))
+    }
+
     fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
         self.serialized(|| self.create_surface_impl(descriptor))
     }

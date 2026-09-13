@@ -13,6 +13,7 @@ authoring = [
     "acacia-binary/authoring",
     "dep:libc",
     "dep:serde_json",
+    "dep:serde_with",
     "dep:sha2",
     "dep:toml",
 ]
@@ -24,15 +25,17 @@ libc = { version = "=0.2.189", optional = true }
 sha2 = { workspace = true, optional = true }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 serde_json = { workspace = true, optional = true }
+serde_with = { workspace = true, optional = true }
 thiserror = { version = "=2.0.20", default-features = false }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
-uuid = { version = "=1.24.0", default-features = false, features = ["v5", "serde"] }
+uuid = { version = "=1.26.1", default-features = false, features = ["v5", "serde"] }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 insta = { workspace = true }
 libc = "=0.2.189"
 serde_json.workspace = true
+serde_with.workspace = true
 sha2.workspace = true
 tempfile = { workspace = true }
 toml = { workspace = true, features = ["parse", "display"] }

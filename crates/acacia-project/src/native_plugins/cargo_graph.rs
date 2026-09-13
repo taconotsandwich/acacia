@@ -1,5 +1,6 @@
-use std::{ffi::OsString, path::PathBuf, process::Command};
+use std::{ffi::OsString, process::Command};
 
+use camino::{Utf8Path, Utf8PathBuf};
 use cargo_metadata::Metadata;
 
 use super::{configure_native_plugin_server_build, NativePluginError, ResolvedNativePlugin};
@@ -10,7 +11,7 @@ pub(super) fn resolve(
     server: bool,
     deadline: Option<std::time::Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
-) -> Result<(bool, PathBuf), NativePluginError> {
+) -> Result<(bool, Utf8PathBuf), NativePluginError> {
     let error = |message: String| NativePluginError::ScriptDependencies {
         plugin: plugin.key.clone(),
         message,
@@ -30,13 +31,17 @@ pub(super) fn resolve(
         Ok(output.stdout)
     };
     let manifest = plugin.crate_dir.join("Cargo.toml");
-    let expected_manifest = std::fs::canonicalize(&manifest).unwrap_or_else(|_| manifest.clone());
+    let manifest = Utf8Path::from_path(&manifest)
+        .ok_or_else(|| error(format!("Cargo manifest path is not UTF-8: {manifest:?}")))?;
+    let expected_manifest = manifest
+        .canonicalize()
+        .unwrap_or_else(|_| manifest.as_std_path().to_path_buf());
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
     let mut command = Command::new(&cargo);
     command
         .args(["metadata", "--format-version", "1", "--no-deps"])
         .arg("--manifest-path")
-        .arg(&manifest)
+        .arg(manifest)
         .current_dir(&plugin.crate_dir);
     let metadata: Metadata = serde_json::from_slice(&run(&mut command)?)
         .map_err(|failure| error(format!("invalid cargo metadata: {failure}")))?;
@@ -45,10 +50,9 @@ pub(super) fn resolve(
         .iter()
         .find(|package| {
             package.name == plugin.package_name
-                && std::fs::canonicalize(&package.manifest_path).ok().as_ref()
-                    == Some(&expected_manifest)
+                && package.manifest_path.canonicalize().ok().as_ref() == Some(&expected_manifest)
         })
-        .ok_or_else(|| error(format!("Cargo did not resolve {}", manifest.display())))?;
+        .ok_or_else(|| error(format!("Cargo did not resolve {manifest}")))?;
     // Metadata's resolve graph unifies features across the entire workspace.
     // Ask Cargo for this package's normal edges so an unrelated member cannot
     // enable its optional script dependency. Package IDs and the workspace root
@@ -70,7 +74,7 @@ pub(super) fn resolve(
             "never",
         ])
         .arg("--manifest-path")
-        .arg(&manifest)
+        .arg(manifest)
         .arg("--package")
         .arg(package.id.to_string())
         .arg("--target")
@@ -89,7 +93,7 @@ pub(super) fn resolve(
         )));
     }
     let scripts = packages.any(|name| name == "acacia-script-rs");
-    Ok((scripts, metadata.workspace_root.into_std_path_buf()))
+    Ok((scripts, metadata.workspace_root))
 }
 
 #[cfg(test)]

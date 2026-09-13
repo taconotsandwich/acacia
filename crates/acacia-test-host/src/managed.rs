@@ -29,7 +29,7 @@ pub fn discover(backend: &mut dyn Host) -> Result<Vec<TestDescriptor>, String> {
 }
 
 pub fn parse_discovery(response: &str) -> Result<Vec<TestDescriptor>, String> {
-    let discovery: Discovery = serde_json::from_str(&response)
+    let discovery: Discovery = serde_json::from_str(response)
         .map_err(|error| format!("invalid managed test discovery: {error}"))?;
     let mut identities = BTreeSet::new();
     for descriptor in &discovery.tests {

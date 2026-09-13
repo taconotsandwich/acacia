@@ -7,17 +7,12 @@ use super::{BackgroundPosition, Corners, LengthPercentage, Sides};
 /// The two keywords are the reason a shape can be written without measuring
 /// the box: they name a distance from the shape's centre to the box rather
 /// than a length, so the same rule fits every box it lands on.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub enum ShapeRadius {
+    #[default]
     ClosestSide,
     FarthestSide,
     Length(LengthPercentage),
-}
-
-impl Default for ShapeRadius {
-    fn default() -> Self {
-        Self::ClosestSide
-    }
 }
 
 /// Which side of a `polygon()`'s edges counts as inside.

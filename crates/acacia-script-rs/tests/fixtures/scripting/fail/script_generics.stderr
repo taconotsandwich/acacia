@@ -1,0 +1,5 @@
+error: #[script] does not support generic types: a script needs a single concrete type to derive a stable name and a blob column
+ --> tests/fixtures/scripting/fail/script_generics.rs:4:15
+  |
+4 | struct Invalid<T> {
+  |               ^^^

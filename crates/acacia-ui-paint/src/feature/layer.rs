@@ -19,6 +19,12 @@ fn ui_layer_filter_name(target: &str, plan: &UiLayerPlan, stage: usize) -> Strin
     }
 }
 
+#[derive(Clone, Copy)]
+struct LayerTargets {
+    prefix: &'static str,
+    root: &'static str,
+}
+
 pub(super) fn add_ui_layer_passes(
     target: &'static str,
     root_target: &'static str,
@@ -28,25 +34,19 @@ pub(super) fn add_ui_layer_passes(
     layers: &crate::UiLayerTree,
     entry: &UiCanvasDrawEntry,
 ) {
+    let targets = LayerTargets {
+        prefix: target,
+        root: root_target,
+    };
     for (index, plan) in plans.iter().enumerate() {
         if plan.parent == UiLayerId::ROOT && plan.canvas == entry.id() {
-            add_layer(
-                target,
-                root_target,
-                format,
-                graph,
-                plans,
-                layers,
-                entry,
-                index,
-            );
+            add_layer(targets, format, graph, plans, layers, entry, index);
         }
     }
 }
 
 fn add_layer(
-    target: &'static str,
-    root_target: &'static str,
+    targets: LayerTargets,
     format: acacia_gpu::api::TextureFormat,
     graph: &mut RenderGraph,
     plans: &Arc<Vec<UiLayerPlan>>,
@@ -57,18 +57,13 @@ fn add_layer(
     let plan = &plans[index];
     for (child_index, child) in plans.iter().enumerate() {
         if child.parent == plan.layer {
-            add_layer(
-                target,
-                root_target,
-                format,
-                graph,
-                plans,
-                layers,
-                entry,
-                child_index,
-            );
+            add_layer(targets, format, graph, plans, layers, entry, child_index);
         }
     }
+    let LayerTargets {
+        prefix: target,
+        root: root_target,
+    } = targets;
     let steps = super::backdrop::source_steps(layers, plans, plan, entry);
     let surface = ui_layer_surface_name(target, plan.layer);
     let (width, height) = plan.surface;
@@ -108,16 +103,7 @@ fn add_layer(
             store: acacia_gpu::StoreOp::Discard,
         });
         b.set_execute_with_world(move |ctx, world, res| {
-            draw_ui_layer(
-                ctx,
-                world,
-                res,
-                target,
-                root_target,
-                &pass_plans,
-                &pass_entry,
-                index,
-            );
+            draw_ui_layer(ctx, world, res, targets, &pass_plans, &pass_entry, index);
         });
     });
     add_ui_filter_passes(target, format, graph, plans, index);
@@ -153,12 +139,15 @@ fn draw_ui_layer(
     ctx: &mut acacia_render::context::RenderPassContext<'_>,
     world: &World,
     res: &acacia_render::context::RenderResources<'_>,
-    target: &'static str,
-    root_target: &'static str,
+    targets: LayerTargets,
     plans: &[UiLayerPlan],
     entry: &UiCanvasDrawEntry,
     index: usize,
 ) {
+    let LayerTargets {
+        prefix: target,
+        root: root_target,
+    } = targets;
     let Some(plan) = plans.get(index) else {
         return;
     };
@@ -242,18 +231,20 @@ fn draw_ui_layer(
                 composite_ui_layer(
                     pass,
                     res,
-                    &pipeline_res,
-                    &gpu_buffers,
-                    &draw_list.clips,
-                    target,
-                    plans,
                     child,
-                    &base,
-                    CompositeTarget::Stencil {
-                        stop: clip_stop,
-                        view_base: plan.view_base,
-                        size: plan.surface,
-                        viewport: plan.surface_rect(),
+                    UiLayerCompositeInput {
+                        pipeline_res: &pipeline_res,
+                        gpu_buffers: &gpu_buffers,
+                        clips: &draw_list.clips,
+                        target,
+                        plans,
+                        base: &base,
+                        attachment: CompositeTarget::Stencil {
+                            stop: clip_stop,
+                            view_base: plan.view_base,
+                            size: plan.surface,
+                            viewport: plan.surface_rect(),
+                        },
                     },
                 );
             }
@@ -334,18 +325,31 @@ pub(super) enum CompositeTarget {
     },
 }
 
+pub(super) struct UiLayerCompositeInput<'a> {
+    pub pipeline_res: &'a UiPipelineRes,
+    pub gpu_buffers: &'a UiGpuBuffers,
+    pub clips: &'a crate::ClipTree,
+    pub target: &'a str,
+    pub plans: &'a [UiLayerPlan],
+    pub base: &'a [f32; 16],
+    pub attachment: CompositeTarget,
+}
+
 pub(super) fn composite_ui_layer(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     res: &acacia_render::context::RenderResources<'_>,
-    pipeline_res: &UiPipelineRes,
-    gpu_buffers: &UiGpuBuffers,
-    clips: &crate::ClipTree,
-    target: &str,
-    plans: &[UiLayerPlan],
     child: UiLayerId,
-    base: &[f32; 16],
-    attachment: CompositeTarget,
+    input: UiLayerCompositeInput<'_>,
 ) {
+    let UiLayerCompositeInput {
+        pipeline_res,
+        gpu_buffers,
+        clips,
+        target,
+        plans,
+        base,
+        attachment,
+    } = input;
     let Some((_, plan)) = ui_layer_plan(plans, child) else {
         return;
     };

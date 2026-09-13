@@ -98,8 +98,10 @@ fn a_block_written_at_several_offsets_says_the_same_thing_at_each() {
 
 #[test]
 fn a_property_first_written_part_way_through_starts_from_the_underlying_value() {
-    let mut base = ComputedStyle::default();
-    base.opacity = 0.2;
+    let base = ComputedStyle {
+        opacity: 0.2,
+        ..ComputedStyle::default()
+    };
     let timeline = compiled("@keyframes half { 50% { opacity: 0.5; } }", &base);
     assert_eq!(
         floats(&timeline, "opacity"),
@@ -126,8 +128,10 @@ fn a_property_the_cascade_cannot_hand_over_gets_no_ends_supplied() {
 
 #[test]
 fn a_keyframe_value_is_worth_what_it_would_have_been_on_the_element() {
-    let mut base = ComputedStyle::default();
-    base.width = LengthPercentageAuto::Px(10.0);
+    let base = ComputedStyle {
+        width: LengthPercentageAuto::Px(10.0),
+        ..ComputedStyle::default()
+    };
     let rule = rule("@keyframes grow { to { width: 10em; } }");
     let context = units::Context {
         font_size: 20.0,
@@ -248,8 +252,10 @@ fn the_timing_the_element_declares_is_the_timeline_it_gets() {
 
 #[test]
 fn what_a_compiled_rule_writes_is_read_by_the_one_sampler() {
-    let mut base = ComputedStyle::default();
-    base.opacity = 0.25;
+    let base = ComputedStyle {
+        opacity: 0.25,
+        ..ComputedStyle::default()
+    };
     let timeline = compiled("@keyframes half { 50% { opacity: 0.75; } }", &base);
     let mut style = base.clone();
     for (segment, elapsed_secs) in timeline.segments_at(0.25) {
@@ -267,8 +273,10 @@ fn what_a_compiled_rule_writes_is_read_by_the_one_sampler() {
 
 #[test]
 fn an_element_that_names_nothing_runs_nothing() {
-    let mut style = ComputedStyle::default();
-    style.animation_duration = vec![2.0];
+    let style = ComputedStyle {
+        animation_duration: vec![2.0],
+        ..ComputedStyle::default()
+    };
     assert!(
         animations(&style).all(|declared| declared.name.is_none()),
         "a duration is not an animation"
@@ -277,11 +285,13 @@ fn an_element_that_names_nothing_runs_nothing() {
 
 #[test]
 fn the_lists_pair_up_by_index_and_the_short_ones_cycle() {
-    let mut style = ComputedStyle::default();
-    style.animation_name = vec![Some("a".to_owned()), Some("b".to_owned()), None];
-    style.animation_duration = vec![1.0, 2.0];
-    style.animation_delay = vec![0.5];
-    style.animation_direction = vec![PlaybackDirection::Reverse];
+    let style = ComputedStyle {
+        animation_name: vec![Some("a".to_owned()), Some("b".to_owned()), None],
+        animation_duration: vec![1.0, 2.0],
+        animation_delay: vec![0.5],
+        animation_direction: vec![PlaybackDirection::Reverse],
+        ..ComputedStyle::default()
+    };
     let declared: Vec<Animation<'_>> = animations(&style).collect();
     assert_eq!(
         declared.len(),
@@ -314,10 +324,12 @@ fn the_lists_pair_up_by_index_and_the_short_ones_cycle() {
 
 #[test]
 fn an_empty_list_is_worth_the_value_css_starts_it_at() {
-    let mut style = ComputedStyle::default();
-    style.animation_name = vec![Some("a".to_owned())];
-    style.animation_duration = Vec::new();
-    style.animation_timing_function = Vec::new();
+    let style = ComputedStyle {
+        animation_name: vec![Some("a".to_owned())],
+        animation_duration: Vec::new(),
+        animation_timing_function: Vec::new(),
+        ..ComputedStyle::default()
+    };
     let declared: Vec<Animation<'_>> = animations(&style).collect();
     assert_eq!(declared[0].duration_secs, 0.0);
     assert_eq!(declared[0].timing_function, TimingFunction::Ease);

@@ -48,8 +48,7 @@ fn declaration_differential_the_two_producers_emit_equivalent_declarations() {
     let builtin = producer
         .startup_declarations(None)
         .expect("load the managed editor's declarations without any plugin");
-    let with_fixture = producer
-        .startup_declarations(Some(&assembly))
+    let with_fixture = load_startup_declarations(Some(&assembly))
         .expect("load the managed editor's declarations with the C# fixture plugin");
     let added = added_declarations(&with_fixture, &builtin);
 

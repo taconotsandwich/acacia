@@ -53,7 +53,6 @@ acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
-acacia-render = { path = "../acacia-render", features = ["profiler-gpu"], optional = true }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-project = { path = "../acacia-project" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
@@ -338,7 +337,6 @@ editor-package-acacia-post = [
 editor-package-acacia-rendering = [
     "dep:acacia-gizmos",
     "dep:acacia-gpu",
-    "dep:acacia-render",
     "dep:acacia-shader-aot",
     "dep:wgpu",
     "slint/renderer-skia",

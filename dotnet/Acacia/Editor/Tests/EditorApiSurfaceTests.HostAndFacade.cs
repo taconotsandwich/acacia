@@ -361,7 +361,9 @@ public sealed partial class EditorApiSurfaceTests
             var bridgeException = exception as EditorBridgeUnavailableException
                 ?? (exception as TargetInvocationException)?.InnerException as EditorBridgeUnavailableException;
 
-            Assert.NotNull(bridgeException);
+            Assert.True(
+                bridgeException is not null,
+                $"Expected a missing bridge for {member.Name}; actual: {exception?.ToString() ?? "no exception"}");
         }
     }
 
@@ -427,6 +429,9 @@ public sealed partial class EditorApiSurfaceTests
         return method.IsSpecialName
             || method.ContainsGenericParameters
             || method.GetCustomAttribute<UnmanagedCallersOnlyAttribute>() is not null
+            // This bootstrap factory installs a bridge. Its callback and scope
+            // contract is exercised by TestEditorTransportTests.
+            || method.DeclaringType == typeof(ProjectTestEditorHost)
             || method.DeclaringType?.Namespace == "Acacia.Editor.Persistence"
             || method.Name == nameof(EditorReflection.IsInspectableComponent);
     }

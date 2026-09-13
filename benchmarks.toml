@@ -1,6 +1,16 @@
 schema_version = 1
 capabilities = ["gpu"]
 
+[[manual_experiments]]
+package = "acacia-loader"
+bench = "eviction"
+rationale = "acacia-loader eviction is a manual Criterion experiment comparing LRU timings across fixed pool sizes with construction and teardown boundaries specific to each operation; it does not use the canonical sample workload."
+
+[[manual_experiments]]
+package = "acacia-loader"
+bench = "eviction_allocations"
+rationale = "acacia-loader eviction_allocations is a manual allocation experiment reporting JSON measurements from an instrumented allocator separately from eviction timings; it does not use the canonical sample workload."
+
 [[targets]]
 id = "ecs-core"
 owner = "core"

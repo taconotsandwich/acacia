@@ -227,7 +227,7 @@ pub(crate) fn push_compiled_node(
     id: CompiledNodeId,
     parent: Option<u32>,
     nodes: &mut Vec<DomNode>,
-    mounted: &mut Vec<Option<u32>>,
+    mounted: &mut [Option<u32>],
 ) -> u32 {
     let root = nodes.len() as u32;
     let mut pending = vec![(id, parent)];

@@ -1,0 +1,5 @@
+error: Unexpected type `bool`
+ --> tests/fixtures/node_component/fail/malformed_field.rs:6:29
+  |
+6 |     #[node_component(skip = true)]
+  |                             ^^^^

@@ -1,6 +1,8 @@
 use super::*;
 use alloc::vec;
 
+mod contracts;
+
 #[test]
 fn primitive_round_trip() {
     let mut buf = Vec::new();

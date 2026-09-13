@@ -10,7 +10,7 @@ use crate::{TestBuildRequest, TestImage, TestRuntime, TestTarget};
 use acacia_project::{
     manifest::ProjectManifest,
     native_plugins::{
-        play_image::{ProjectImageBuild, ScriptImageMode},
+        play_image::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode},
         resolve_native_plugins,
     },
 };
@@ -95,11 +95,13 @@ pub fn project_image(
     let build = ProjectImageBuild::generate(
         project,
         &plugins,
-        None,
-        false,
-        false,
-        ScriptImageMode::Play,
-        true,
+        ProjectImageBuildOptions {
+            target: None,
+            release: false,
+            server: false,
+            mode: ScriptImageMode::Play,
+            tests: true,
+        },
         Some(deadline),
         &should_cancel,
     )

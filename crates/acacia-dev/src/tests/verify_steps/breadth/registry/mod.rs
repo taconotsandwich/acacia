@@ -58,7 +58,10 @@ fn target(
 }
 
 fn library_package(name: &str) -> InventoryPackage {
-    package(&["default"], vec![target(name, InventoryKind::Library, &[], true)])
+    package(
+        &["default"],
+        vec![target(name, InventoryKind::Library, &[], true)],
+    )
 }
 
 fn packages(names: &[&str]) -> BTreeSet<String> {
@@ -69,8 +72,30 @@ fn packages(names: &[&str]) -> BTreeSet<String> {
 fn policy_contains_only_the_three_exception_shapes() {
     let root = crate::workspace_root().unwrap();
     let catalog = policy::load(&root).unwrap();
-    assert_eq!(catalog.explicit.len(), 35);
+    assert_eq!(catalog.explicit.len(), 37);
     assert_eq!(catalog.variants.len(), 9);
+    let fresh_ids = catalog
+        .explicit
+        .iter()
+        .find(|entry| entry.step_id == "breadth.acacia-core.fresh-ids")
+        .unwrap();
+    assert_eq!(fresh_ids.package, "acacia-core");
+    assert_eq!(
+        fresh_ids.args,
+        [
+            "test",
+            "-p",
+            "acacia-core",
+            "--no-default-features",
+            "--test",
+            "fresh_ids"
+        ]
+    );
+    assert_eq!(fresh_ids.targets.len(), 1);
+    assert_eq!(
+        fresh_ids.targets[0].target,
+        CargoTestTarget::IntegrationTest("fresh_ids")
+    );
     assert!(catalog
         .explicit
         .iter()
@@ -195,14 +220,9 @@ fn wide_feature_configuration_controls_discovered_targets() {
     let configured = policy_fixture(
         "default\t-\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|gated\t-\t900\tnone\tnone\n",
     );
-    let configured_steps = generate_steps(
-        &inventory,
-        &policy::parse(configured).unwrap(),
-        &breadth,
-    )
-    .unwrap();
-    let EvidencePolicy::LibtestTarget(configured_target) =
-        &configured_steps[0].evidence_policy
+    let configured_steps =
+        generate_steps(&inventory, &policy::parse(configured).unwrap(), &breadth).unwrap();
+    let EvidencePolicy::LibtestTarget(configured_target) = &configured_steps[0].evidence_policy
     else {
         panic!("configured step must use libtest evidence");
     };
@@ -231,12 +251,7 @@ fn variant_policy_replaces_the_default_step_and_derives_its_suites() {
         "variant\tbreadth.acacia-alpha.full\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|gated\t-\t600\tnone\tnone\n",
     ))
     .unwrap();
-    let steps = generate_steps(
-        &inventory,
-        &catalog,
-        &packages(&["acacia-alpha"]),
-    )
-    .unwrap();
+    let steps = generate_steps(&inventory, &catalog, &packages(&["acacia-alpha"])).unwrap();
 
     assert_eq!(steps.len(), 1);
     assert_eq!(steps[0].id.as_str(), "breadth.acacia-alpha.full");

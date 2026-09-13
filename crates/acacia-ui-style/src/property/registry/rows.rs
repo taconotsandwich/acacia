@@ -140,7 +140,7 @@ macro_rules! animation_fn {
             },
             write: |style: &mut $crate::computed::ComputedStyle, value| {
                 style.$($field).+ =
-                    $crate::animation::Animatable::from_animatable(style.$($field).+, value);
+                    $crate::animation::Animatable::with_animatable(style.$($field).+, value);
             },
         })
     };

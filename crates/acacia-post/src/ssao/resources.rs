@@ -172,37 +172,6 @@ impl SsaoPipelines {
     }
 }
 
-/// GPU-side uniform layout matching `SsaoParams` in `ssao.wgsl`.
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct SsaoParamsGpu {
-    inv_proj: [f32; 16],
-    proj: [f32; 16],
-    // GBuffer normals are written in world space (see shaders/pbr/gbuffer.wgsl);
-    // the SSAO shader needs the view matrix to transform them into the
-    // view-space frame used by the hemisphere kernel dot product.
-    view: [f32; 16],
-    radius: f32,
-    bias: f32,
-    sample_count: u32,
-    _pad0: u32,
-    viewport_size: [f32; 2],
-    _padding: [f32; 2],
-}
-
-/// GPU-side uniform layout matching `SsaoTemporalParams` in `ssao_temporal.wgsl`.
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct SsaoTemporalParamsGpu {
-    view_proj: [f32; 16],
-    inv_view_proj: [f32; 16],
-    prev_view_proj: [f32; 16],
-    inv_prev_view_proj: [f32; 16],
-    viewport_size: [f32; 2],
-    history_weight: f32,
-    depth_reject: f32,
-}
-
 fn active_camera_projection(world: &World) -> (Mat4, Mat4, Mat4) {
     let mut selected: Option<(i32, Mat4, Mat4)> = None;
     world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {

@@ -2,6 +2,7 @@ use super::*;
 use crate::build::native_plugins::{
     acquire_native_plugin_build_lock, native_plugin_dylib_output_path,
 };
+use std::path::PathBuf;
 
 #[test]
 fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
@@ -17,7 +18,7 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
     for layout in ["workspace", "config", "absolute-env", "relative-env"] {
         let directory = tempfile::tempdir().unwrap();
         let context = build_context(directory.path());
-        let workspace = directory.path().join("workspace");
+        let workspace = directory.path().join("遊戲 workspace");
         let plugin = workspace.join("plugin");
         let cargo_home = directory.path().join("cargo-home");
         std::fs::create_dir_all(plugin.join("src")).unwrap();
@@ -37,20 +38,20 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
         if layout != "workspace" {
             std::fs::write(
                 plugin.join(".cargo/config.toml"),
-                "[build]\ntarget-dir = \"config-output\"\n",
+                "[build]\ntarget-dir = \"設定 output\"\n",
             )
             .unwrap();
         }
         let environment_target = match layout {
-            "absolute-env" => Some(directory.path().join("absolute-output")),
-            "relative-env" => Some(PathBuf::from("relative-output")),
+            "absolute-env" => Some(directory.path().join("絕對 output")),
+            "relative-env" => Some(PathBuf::from("相對 output")),
             _ => None,
         };
         let expected = match layout {
             "workspace" => workspace.join("target"),
-            "config" => plugin.join("config-output"),
-            "absolute-env" => directory.path().join("absolute-output"),
-            "relative-env" => plugin.join("relative-output"),
+            "config" => plugin.join("設定 output"),
+            "absolute-env" => directory.path().join("絕對 output"),
+            "relative-env" => plugin.join("相對 output"),
             _ => unreachable!(),
         };
         let configure = |command: &mut Command| {
@@ -64,25 +65,31 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
         };
         let manifest =
             toml::from_str(&std::fs::read_to_string(plugin.join("Cargo.toml")).unwrap()).unwrap();
-        let mut metadata_command = plugin_metadata_command(&plugin, &manifest, triple, false);
+        let plugin = cargo_path(&plugin).unwrap();
+        let mut metadata_command = plugin_metadata_command(plugin, &manifest, triple, false);
         configure(&mut metadata_command);
         let target_directory = plugin_target_directory_from_command(
             &context,
-            &plugin,
+            plugin,
             "artifact-probe",
             &mut metadata_command,
         )
         .unwrap();
-        assert_eq!(target_directory, expected, "layout {layout}");
-
-        let _lock = acquire_native_plugin_build_lock(&target_directory, triple, "debug").unwrap();
+        let _lock =
+            acquire_native_plugin_build_lock(target_directory.as_std_path(), triple, "debug")
+                .unwrap();
+        assert_eq!(
+            target_directory.canonicalize().unwrap(),
+            expected.canonicalize().unwrap(),
+            "layout {layout}"
+        );
         assert!(expected
             .join(format!(".acacia-native-plugin-{triple}-debug.lock"))
             .is_file());
         let mut build = cargo_command();
         build
             .args(["build", "--offline", "--target", triple])
-            .current_dir(&plugin);
+            .current_dir(plugin);
         configure(&mut build);
         let result = build.output().unwrap();
         assert!(
@@ -98,11 +105,7 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
             "debug",
         )
         .unwrap();
-        assert!(
-            artifact.is_file(),
-            "layout {layout}: {}",
-            artifact.display()
-        );
+        assert!(artifact.is_file(), "layout {layout}: {artifact}");
         assert!(!plugin.join("target").exists(), "layout {layout}");
     }
 }

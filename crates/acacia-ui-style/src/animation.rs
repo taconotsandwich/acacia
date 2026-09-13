@@ -52,7 +52,7 @@ pub trait Animatable: Copy {
     /// This value as something interpolation can move, when it has one.
     fn to_animatable(self) -> Option<AnimatableValue>;
     /// This value replaced by an interpolated one of the matching kind.
-    fn from_animatable(self, value: &AnimatableValue) -> Self;
+    fn with_animatable(self, value: &AnimatableValue) -> Self;
 }
 
 impl Animatable for f32 {
@@ -60,7 +60,7 @@ impl Animatable for f32 {
         Some(AnimatableValue::Float(self))
     }
 
-    fn from_animatable(self, value: &AnimatableValue) -> Self {
+    fn with_animatable(self, value: &AnimatableValue) -> Self {
         match value {
             AnimatableValue::Float(v) => *v,
             AnimatableValue::Color(_) => self,
@@ -73,7 +73,7 @@ impl Animatable for Color {
         Some(AnimatableValue::Color(self))
     }
 
-    fn from_animatable(self, value: &AnimatableValue) -> Self {
+    fn with_animatable(self, value: &AnimatableValue) -> Self {
         match value {
             AnimatableValue::Color(v) => *v,
             AnimatableValue::Float(_) => self,
@@ -89,7 +89,7 @@ impl Animatable for LengthPercentage {
         }
     }
 
-    fn from_animatable(self, value: &AnimatableValue) -> Self {
+    fn with_animatable(self, value: &AnimatableValue) -> Self {
         match value {
             AnimatableValue::Float(v) => Self::Px(*v),
             AnimatableValue::Color(_) => self,
@@ -105,7 +105,7 @@ impl Animatable for LengthPercentageAuto {
         }
     }
 
-    fn from_animatable(self, value: &AnimatableValue) -> Self {
+    fn with_animatable(self, value: &AnimatableValue) -> Self {
         match value {
             AnimatableValue::Float(v) => Self::Px(*v),
             AnimatableValue::Color(_) => self,
@@ -233,10 +233,11 @@ impl Segment {
     ///
     /// A segment with no duration is over the instant it starts.
     pub fn progress(&self, elapsed_secs: f32) -> f32 {
-        if !(self.duration_secs > 0.0) {
-            return 1.0;
+        if self.duration_secs > 0.0 {
+            (elapsed_secs / self.duration_secs).clamp(0.0, 1.0)
+        } else {
+            1.0
         }
-        (elapsed_secs / self.duration_secs).clamp(0.0, 1.0)
     }
 
     /// The value the segment holds `elapsed_secs` after it started.

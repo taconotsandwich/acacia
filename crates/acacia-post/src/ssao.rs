@@ -25,6 +25,7 @@ use glam::Mat4;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::ssao_temporal::{SsaoTemporalState, DISOCCLUSION_TOLERANCE};
+use crate::uniforms::{SsaoParamsGpu, SsaoTemporalParamsGpu};
 use crate::SsaoConfig;
 
 include!("ssao/resources.rs");
@@ -194,19 +195,18 @@ impl RenderFeature for SsaoFeature {
 
                 // Create the uniform buffer from the feature's explicit SSAO settings.
                 let params = SsaoParamsGpu {
-                    inv_proj: inv_proj.to_cols_array(),
-                    proj: proj.to_cols_array(),
-                    view: view.to_cols_array(),
+                    inv_proj,
+                    proj,
+                    view,
                     radius,
                     bias,
                     sample_count,
-                    _pad0: 0,
-                    viewport_size: [vp_width as f32, vp_height as f32],
-                    _padding: [0.0; 2],
+                    viewport_size: [vp_width as f32, vp_height as f32].into(),
+                    _padding: glam::Vec2::ZERO,
                 };
                 let Ok(uniform_buffer) = device.create_buffer_init(&BufferInitDescriptor {
                     label: Some("ssao_params_buf"),
-                    contents: bytemuck::bytes_of(&params),
+                    contents: &params.encode(),
                     usage: acacia_gpu::BufferUsages::UNIFORM | acacia_gpu::BufferUsages::COPY_DST,
                 }) else {
                     return;
@@ -321,17 +321,17 @@ impl RenderFeature for SsaoFeature {
                     let inv_prev_view_proj = prev_view_proj.inverse();
 
                     let params = SsaoTemporalParamsGpu {
-                        view_proj: view_proj.to_cols_array(),
-                        inv_view_proj: inv_view_proj.to_cols_array(),
-                        prev_view_proj: prev_view_proj.to_cols_array(),
-                        inv_prev_view_proj: inv_prev_view_proj.to_cols_array(),
-                        viewport_size: [vp_width as f32, vp_height as f32],
+                        view_proj,
+                        inv_view_proj,
+                        prev_view_proj,
+                        inv_prev_view_proj,
+                        viewport_size: [vp_width as f32, vp_height as f32].into(),
                         history_weight,
                         depth_reject: DISOCCLUSION_TOLERANCE,
                     };
                     let Ok(uniform_buffer) = device.create_buffer_init(&BufferInitDescriptor {
                         label: Some("ssao_temporal_params_buf"),
-                        contents: bytemuck::bytes_of(&params),
+                        contents: &params.encode(),
                         usage: acacia_gpu::BufferUsages::UNIFORM
                             | acacia_gpu::BufferUsages::COPY_DST,
                     }) else {

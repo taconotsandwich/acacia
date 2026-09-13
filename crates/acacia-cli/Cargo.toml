@@ -30,6 +30,9 @@ thiserror.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
+assert_cmd.workspace = true
+predicates.workspace = true
 tempfile.workspace = true
 
 [target.'cfg(unix)'.dev-dependencies]

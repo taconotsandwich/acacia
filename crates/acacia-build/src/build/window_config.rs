@@ -15,7 +15,8 @@ pub(super) fn window_cargo_features(features: &BuildFeaturesSection) -> Vec<Stri
         ),
     ]
     .into_iter()
-    .filter_map(|(enabled, name)| enabled.then(|| name.to_string()))
+    .filter(|(enabled, _)| *enabled)
+    .map(|(_, name)| name.to_string())
     .collect()
 }
 

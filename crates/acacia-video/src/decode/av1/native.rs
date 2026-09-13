@@ -14,6 +14,8 @@ use rav1d::src::lib::{
 
 // These entry points belong to this Rust decoder. ELF consumers such as
 // libavcodec must resolve their dav1d calls through their own libdav1d ABI.
+// The assembly also addresses private Rust tables directly; they must
+// resolve locally when this decoder is linked into a shared library.
 #[cfg(target_os = "linux")]
 core::arch::global_asm!(
     ".hidden dav1d_version, dav1d_version_api, dav1d_default_settings",
@@ -23,6 +25,9 @@ core::arch::global_asm!(
     ".hidden dav1d_get_decode_error_data_props, dav1d_picture_unref",
     ".hidden dav1d_data_create, dav1d_data_wrap, dav1d_data_wrap_user_data",
     ".hidden dav1d_data_unref, dav1d_data_props_unref, dav1d_set_cpu_flags_mask",
+    ".hidden dav1d_dr_intra_derivative, dav1d_filter_intra_taps, dav1d_gaussian_sequence",
+    ".hidden dav1d_mc_subpel_filters, dav1d_mc_warp_filter, dav1d_resize_filter",
+    ".hidden dav1d_sgr_x_by_x",
 );
 
 pub(super) struct NativeDecoder {

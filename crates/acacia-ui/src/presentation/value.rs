@@ -145,7 +145,7 @@ pub fn set_presentation_enabled(
 /// driving the same facet writes it the one way this surface does rather than
 /// restating what disabling an element means.
 pub(crate) fn set_enabled_at(state: &mut MountedUiInstance, node: u32, enabled: bool) -> bool {
-    if !state.is_disabled(node) == enabled {
+    if state.is_disabled(node) != enabled {
         return false;
     }
     state.set_value_at(node, "disabled", if enabled { "false" } else { "true" });

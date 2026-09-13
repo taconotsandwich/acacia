@@ -1,0 +1,30 @@
+#[test]
+fn scripting_diagnostics() {
+    let cases = trybuild::TestCases::new();
+    cases.pass("tests/fixtures/scripting/pass/authored_fields.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/data_arguments.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/data_generics.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/data_missing_default.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/data_nested_vec.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/data_unsupported_element.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/data_unsupported_field.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/events_trait_bound.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/field_arguments.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/field_on_struct.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/field_reserved_name.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/field_unnamed.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/field_value.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/resource_trait_bound.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_conflicting_orders.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_empty_access.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_generics.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_invalid_order.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_missing_default.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_nested_vec.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_unknown_argument.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_unknown_axis.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_unsupported_element.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_unsupported_field.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/unresolved_event_read.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/unresolved_resource_read.rs");
+}

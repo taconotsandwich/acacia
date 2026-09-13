@@ -44,6 +44,7 @@ pub(crate) struct VulkanDevice {
     pub(super) query_sets: Mutex<Table<Arc<NativeQuerySet>>>,
     adapter: AdapterInfo,
     enabled_features: GraphicsFeatures,
+    timestamp_valid_bits: u32,
     pub(super) shader_environment: ShaderEnvironment,
     // This field is last, and every native child also retains it. The logical
     // device therefore cannot be destroyed before any child or allocation.
@@ -52,12 +53,11 @@ pub(crate) struct VulkanDevice {
 
 pub(super) struct DeviceOwner {
     device: ash::Device,
+    allocator: Option<vk_mem::Allocator>,
     physical_device: vk::PhysicalDevice,
     api_version: u32,
     memory_properties: vk::PhysicalDeviceMemoryProperties,
     physical_limits: vk::PhysicalDeviceLimits,
-    max_memory_allocation_count: u32,
-    live_memory_allocations: AtomicU32,
     max_sampler_allocation_count: u32,
     live_sampler_allocations: AtomicU32,
     independent_blend: bool,
@@ -211,6 +211,24 @@ impl VulkanDevice {
                 .create_device(physical_device, &create_info, None)
         }
         .map_err(|error| VulkanError::from_vk("failed to create a Vulkan device", error))?;
+        let mut allocator_info =
+            vk_mem::AllocatorCreateInfo::new(instance.raw(), &device, physical_device);
+        allocator_info.vulkan_api_version = api_version;
+        // No optional VMA extension flags: the logical device enables neither memory budget,
+        // memory priority, device-coherent memory, nor buffer device addresses. Core allocation
+        // entry points are selected from the same effective API version as device creation.
+        // SAFETY: owner retains the instance/device until after allocator destruction.
+        let allocator = match unsafe { vk_mem::Allocator::new(allocator_info) } {
+            Ok(allocator) => allocator,
+            Err(error) => {
+                // SAFETY: no children were created and VMA cleaned up its failed initialization.
+                unsafe { device.destroy_device(None) };
+                return Err(VulkanError::from_vk(
+                    "failed to create Vulkan allocator",
+                    error,
+                ));
+            }
+        };
         // SAFETY: queue index zero was requested from this family during device creation, and the
         // returned queue remains owned by the logical device.
         let queue = unsafe { device.get_device_queue(queue_family_index, 0) };
@@ -223,12 +241,11 @@ impl VulkanDevice {
 
         let owner = Arc::new(DeviceOwner {
             device,
+            allocator: Some(allocator),
             physical_device,
             api_version,
             memory_properties,
             physical_limits: properties.limits,
-            max_memory_allocation_count: properties.limits.max_memory_allocation_count,
-            live_memory_allocations: AtomicU32::new(0),
             max_sampler_allocation_count: properties.limits.max_sampler_allocation_count,
             live_sampler_allocations: AtomicU32::new(0),
             independent_blend: physical_features.independent_blend != vk::FALSE,
@@ -262,6 +279,8 @@ impl VulkanDevice {
             query_sets: Mutex::new(Table::new(ObjectKind::QuerySet, 10)),
             adapter: project_adapter_info(adapter, selected_features),
             enabled_features: selected_features,
+            timestamp_valid_bits: queue_properties[queue_family_index as usize]
+                .timestamp_valid_bits,
             shader_environment,
             owner,
         })
@@ -275,6 +294,10 @@ impl VulkanDevice {
         self.enabled_features
     }
 
+    pub(super) fn timestamp_valid_bits(&self) -> u32 {
+        self.timestamp_valid_bits
+    }
+
     pub(super) fn serialized<T>(&self, operation: impl FnOnce() -> T) -> T {
         let _guard = lock(&self.api_gate);
         operation()
@@ -284,6 +307,22 @@ impl VulkanDevice {
 impl DeviceOwner {
     pub(super) fn raw(&self) -> &ash::Device {
         &self.device
+    }
+
+    pub(super) fn allocator(&self) -> &vk_mem::Allocator {
+        self.allocator
+            .as_ref()
+            .expect("allocator outlives every child")
+    }
+
+    pub(super) fn memory_statistics(&self) -> Result<MemoryStatistics, vk::Result> {
+        let statistics = self.allocator().calculate_statistics()?.total.statistics;
+        Ok(MemoryStatistics {
+            blocks: statistics.blockCount,
+            allocations: statistics.allocationCount,
+            block_bytes: statistics.blockBytes,
+            allocation_bytes: statistics.allocationBytes,
+        })
     }
 
     pub(super) fn memory_properties(&self) -> &vk::PhysicalDeviceMemoryProperties {
@@ -372,39 +411,12 @@ impl DeviceOwner {
         self.depth_bias_clamp
     }
 
-    pub(super) fn reserve_memory_allocation(&self) -> RhiResult<()> {
-        if !try_reserve_memory_allocation(
-            &self.live_memory_allocations,
-            self.max_memory_allocation_count,
-        ) {
-            return Err(RhiError::ResourceExhausted {
-                reason: format!(
-                    "Vulkan maxMemoryAllocationCount {} is exhausted",
-                    self.max_memory_allocation_count
-                ),
-            });
-        }
-        Ok(())
-    }
-
-    pub(super) fn release_memory_allocation(&self) {
-        let released = try_release_memory_allocation(&self.live_memory_allocations);
-        debug_assert!(released, "Vulkan memory allocation counter underflow");
-    }
-
-    pub(super) fn free_memory(&self, memory: vk::DeviceMemory) {
-        // SAFETY: callers transfer only live VkDeviceMemory allocated by this owner and release
-        // each allocation exactly once.
-        unsafe { self.device.free_memory(memory, None) };
-        self.release_memory_allocation();
-    }
-
     pub(super) fn sampler_anisotropy(&self) -> bool {
         self.sampler_anisotropy
     }
 
     pub(super) fn reserve_sampler(&self) -> RhiResult<()> {
-        if !try_reserve_memory_allocation(
+        if !try_reserve_sampler(
             &self.live_sampler_allocations,
             self.max_sampler_allocation_count,
         ) {
@@ -419,7 +431,7 @@ impl DeviceOwner {
     }
 
     pub(super) fn release_sampler(&self) {
-        let released = try_release_memory_allocation(&self.live_sampler_allocations);
+        let released = try_release_sampler(&self.live_sampler_allocations);
         debug_assert!(released, "Vulkan sampler allocation counter underflow");
     }
 
@@ -428,14 +440,22 @@ impl DeviceOwner {
     }
 }
 
-fn try_reserve_memory_allocation(live: &AtomicU32, maximum: u32) -> bool {
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct MemoryStatistics {
+    pub blocks: u32,
+    pub allocations: u32,
+    pub block_bytes: u64,
+    pub allocation_bytes: u64,
+}
+
+fn try_reserve_sampler(live: &AtomicU32, maximum: u32) -> bool {
     live.fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
         (current < maximum).then_some(current + 1)
     })
     .is_ok()
 }
 
-fn try_release_memory_allocation(live: &AtomicU32) -> bool {
+fn try_release_sampler(live: &AtomicU32) -> bool {
     live.fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
         current.checked_sub(1)
     })
@@ -457,8 +477,14 @@ impl Drop for VulkanDevice {
 
 impl Drop for DeviceOwner {
     fn drop(&mut self) {
-        debug_assert_eq!(self.live_memory_allocations.load(Ordering::Acquire), 0);
+        debug_assert_eq!(
+            self.memory_statistics().map(|stats| stats.allocations),
+            Ok(0)
+        );
         debug_assert_eq!(self.live_sampler_allocations.load(Ordering::Acquire), 0);
+        // VMA owns cached VkDeviceMemory blocks even after its last allocation was freed.
+        // Rust drops fields after this body, so explicitly drop VMA before vkDestroyDevice.
+        drop(self.allocator.take());
         // SAFETY: the VulkanDevice waited idle before its table fields dropped, and every child
         // retains this owner, so the final Arc is released only after all children are destroyed.
         unsafe { self.device.destroy_device(None) };
@@ -474,3 +500,7 @@ pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[cfg(test)]
 #[path = "../tests/vulkan/device/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/vulkan/device/allocation.rs"]
+mod allocation_tests;

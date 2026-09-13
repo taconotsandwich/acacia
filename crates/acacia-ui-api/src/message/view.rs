@@ -116,7 +116,7 @@ impl<'a> UiMessage<'a> {
             }
             return Ok(&[]);
         }
-        if offset % align != 0 {
+        if !offset.is_multiple_of(align) {
             return Err(AbiError::Misaligned {
                 what,
                 offset,

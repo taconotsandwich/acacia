@@ -1,7 +1,9 @@
 #![cfg(feature = "std")]
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::{Arc, Mutex, Weak};
+use alloc::sync::{Arc, Weak};
+use core::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
+use std::sync::Mutex;
 
 use acacia_ecs::{Entity, Resource, World, WorldAccess};
 use acacia_scripting_core::time::TimeResource;

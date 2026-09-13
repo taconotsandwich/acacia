@@ -1,10 +1,13 @@
 use std::path::{Path, PathBuf};
 
-pub(super) fn rust_files(root: &Path) -> Result<Vec<PathBuf>, String> {
+pub(super) fn workspace_files<const N: usize>(
+    root: &Path,
+    patterns: [&str; N],
+) -> Result<Vec<PathBuf>, String> {
     let files = crate::git_source_files::enumerate(
         root,
-        ["*.rs"],
-        "list Rust source files",
+        patterns,
+        "list workspace files",
         "git returned a non-UTF-8 workspace path",
         |command| command.output(),
         |relative| {

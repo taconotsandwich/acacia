@@ -415,7 +415,7 @@ fn finish_pinch(
 /// caller can scroll the box the movement belongs to.
 fn update_pan(
     state: &MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionStream>,
     frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
 ) -> Option<(u32, [f32; 2])> {
@@ -439,7 +439,7 @@ fn update_pan(
         return None;
     }
     publish(
-        stream.as_deref_mut(),
+        stream,
         frame,
         state,
         pan.node,

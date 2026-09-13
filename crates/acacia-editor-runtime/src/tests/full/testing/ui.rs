@@ -67,8 +67,8 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
         acacia_test::UiTestAction::ExpectChecked { value: true },
     )
     .unwrap_err();
-    assert_eq!(failure.expected, Some(serde_json::json!(true)));
-    assert_eq!(failure.actual, Some(serde_json::json!(false)));
+    assert_eq!(failure.expected.as_deref(), Some(&serde_json::json!(true)));
+    assert_eq!(failure.actual.as_deref(), Some(&serde_json::json!(false)));
     perform(&mut backend, acacia_test::UiTestAction::Click).unwrap();
     {
         let play = backend.session.as_mut().unwrap();

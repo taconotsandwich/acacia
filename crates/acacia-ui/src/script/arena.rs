@@ -74,7 +74,7 @@ impl UiMessageArena {
 
 /// The text `reference` names in `arena`, or `None` when it names bytes the
 /// arena does not hold or bytes that are not UTF-8.
-pub fn arena_str<'a>(arena: &'a [u8], reference: UiStringRef) -> Option<&'a str> {
+pub fn arena_str(arena: &[u8], reference: UiStringRef) -> Option<&str> {
     if reference.is_empty() {
         return Some("");
     }
