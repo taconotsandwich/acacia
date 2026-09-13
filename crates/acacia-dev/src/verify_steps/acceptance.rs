@@ -125,11 +125,12 @@ fn acceptance_wasm_bindgen_step() -> Step {
 }
 
 fn acceptance_feature_contract_step() -> Step {
-    libtest_step(
+    nextest_step(
         "acceptance.feature-contract",
         "acceptance feature contract tests",
         vec![
-            "test",
+            "nextest",
+            "run",
             "-p",
             "acacia-acceptance",
             "--test",

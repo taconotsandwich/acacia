@@ -79,6 +79,7 @@ const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
     ("crates/acacia-gpu/src/tests/buffer_pool/mod.rs", "gpu.acacia-gpu-library"),
     ("crates/acacia-gpu/src/tests/buffer_store/mod.rs", "gpu.acacia-gpu-library"),
     ("crates/acacia-gpu/src/tests/compute_buffer/mod.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/src/tests/compute_shader/dispatch.rs", "gpu.acacia-gpu-library"),
     ("crates/acacia-gpu/src/tests/compute_shader/registry.rs", "gpu.acacia-gpu-library"),
     ("crates/acacia-gpu/src/tests/frame_upload_batch/mod.rs", "gpu.acacia-gpu-library"),
     ("crates/acacia-gpu/src/tests/plugin/mod.rs", "gpu.acacia-gpu-library"),
@@ -123,11 +124,6 @@ const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
     ("crates/acacia-winit/src/tests/capture/mod.rs", "gpu.window-frame-capture"),
 ];
 
-const MAC_GPU_SOURCE_EXCLUSIONS: &[(&str, &str)] = &[(
-    "crates/acacia-gpu/src/tests/compute_shader/dispatch.rs",
-    "wgpu compute dispatch is not selected on the macOS backend",
-)];
-
 #[test]
 fn gpu_probe_test_source_inventory_is_derived_and_exact() {
     let root = gpu_workspace_root();
@@ -151,13 +147,12 @@ fn gpu_probe_test_source_inventory_is_derived_and_exact() {
 
     assert_eq!(
         discovered, expected,
-        "real-GPU test source inventory drifted; add required-mode execution or a precise \
-         platform exclusion in the same change"
+        "real-GPU test source inventory drifted; add required-mode execution in the same change"
     );
 }
 
 #[test]
-fn every_discovered_gpu_source_has_one_required_step_or_precise_mac_exclusion() {
+fn every_discovered_gpu_source_has_one_required_step() {
     let expected = GPU_PROBE_TEST_SOURCE_INVENTORY
         .iter()
         .copied()
@@ -165,7 +160,6 @@ fn every_discovered_gpu_source_has_one_required_step_or_precise_mac_exclusion() 
     let dispositions = MAC_GPU_SOURCE_BINDINGS
         .iter()
         .map(|(source, _)| *source)
-        .chain(MAC_GPU_SOURCE_EXCLUSIONS.iter().map(|(source, _)| *source))
         .collect::<Vec<_>>();
     let bound = dispositions
         .iter()
@@ -178,7 +172,7 @@ fn every_discovered_gpu_source_has_one_required_step_or_precise_mac_exclusion() 
     );
     assert_eq!(
         bound, expected,
-        "every discovered GPU source needs exactly one mac-gate disposition"
+        "every discovered GPU source needs exactly one required mac-gate step"
     );
 
     let steps = gpu_steps();
@@ -207,15 +201,6 @@ fn every_discovered_gpu_source_has_one_required_step_or_precise_mac_exclusion() 
         assert!(suite.applies_to_current_host(), "{source} maps to {id}");
         assert!(step.no_cache, "{source} maps to cached evidence in {id}");
     }
-
-    assert_eq!(
-        MAC_GPU_SOURCE_EXCLUSIONS,
-        &[(
-            "crates/acacia-gpu/src/tests/compute_shader/dispatch.rs",
-            "wgpu compute dispatch is not selected on the macOS backend",
-        )]
-    );
-    assert_compute_dispatch_probes_are_all_excluded_on_mac(MAC_GPU_SOURCE_EXCLUSIONS[0].0);
 }
 
 fn gpu_workspace_root() -> std::path::PathBuf {
@@ -224,27 +209,6 @@ fn gpu_workspace_root() -> std::path::PathBuf {
         .and_then(std::path::Path::parent)
         .expect("workspace root")
         .to_path_buf()
-}
-
-fn assert_compute_dispatch_probes_are_all_excluded_on_mac(relative_path: &str) {
-    let source = std::fs::read_to_string(gpu_workspace_root().join(relative_path))
-        .unwrap_or_else(|error| panic!("read {relative_path}: {error}"));
-    let syntax =
-        syn::parse_file(&source).unwrap_or_else(|error| panic!("parse {relative_path}: {error}"));
-    let mut probes = MacExcludedProbeVisitor {
-        directly_probing_tests: Vec::new(),
-    };
-    syn::visit::Visit::visit_file(&mut probes, &syntax);
-    assert_eq!(
-        probes.directly_probing_tests,
-        vec![
-            "execute_dispatch_binds_runtime_texture",
-            "multi_kernel_dispatch_only_requires_used_bindings",
-            "multi_kernel_binding_filter_follows_helper_calls",
-            "execute_dispatch_uploads_buffers_and_creates_pipeline",
-        ],
-        "the reviewed non-mac compute-dispatch exclusion drifted"
-    );
 }
 
 fn collect_rust_sources(directory: &std::path::Path, output: &mut Vec<std::path::PathBuf>) {
@@ -438,42 +402,6 @@ impl<'ast> syn::visit::Visit<'ast> for GpuProbeTestVisitor {
         });
         syn::visit::visit_item_fn(self, function);
     }
-}
-
-struct MacExcludedProbeVisitor {
-    directly_probing_tests: Vec<String>,
-}
-
-impl<'ast> syn::visit::Visit<'ast> for MacExcludedProbeVisitor {
-    fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
-        let is_test = function
-            .attrs
-            .iter()
-            .any(|attribute| attribute.path().is_ident("test"));
-        if is_test {
-            let mut calls = GpuProbeCallVisitor::default();
-            syn::visit::Visit::visit_block(&mut calls, &function.block);
-            if calls.direct_probe {
-                assert!(
-                    excludes_macos(&function.attrs),
-                    "{} is a compute-dispatch GPU probe without a macOS exclusion",
-                    function.sig.ident
-                );
-                self.directly_probing_tests
-                    .push(function.sig.ident.to_string());
-            }
-        }
-        syn::visit::visit_item_fn(self, function);
-    }
-}
-
-fn excludes_macos(attributes: &[syn::Attribute]) -> bool {
-    attributes.iter().any(|attribute| {
-        let syn::Meta::List(meta) = &attribute.meta else {
-            return false;
-        };
-        attribute.path().is_ident("cfg") && meta.tokens.to_string() == "not (target_os = \"macos\")"
-    })
 }
 
 #[derive(Default)]

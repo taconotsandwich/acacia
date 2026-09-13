@@ -47,10 +47,10 @@ fn quality_toolchain_pin_step() -> Step {
 }
 
 fn quality_dependency_contract_step() -> Step {
-    libtest_step(
+    nextest_step(
         "quality.dependency-contract",
         "workspace dependency boundary contract",
-        vec!["test", "-p", "acacia-dev", "--test", "dependency_contract"],
+        vec!["nextest", "run", "-p", "acacia-dev", "--test", "dependency_contract"],
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-dev",
@@ -62,11 +62,12 @@ fn quality_dependency_contract_step() -> Step {
 }
 
 fn quality_managed_abi_contract_step() -> Step {
-    libtest_step(
+    nextest_step(
         "quality.managed-abi-contract",
         "managed ABI generated-artifact parity",
         vec![
-            "test",
+            "nextest",
+            "run",
             "-p",
             "acacia-bindgen",
             "--test",
@@ -85,8 +86,8 @@ fn quality_runtime_clean_warnings_step() -> Step {
     Step::command(
         "quality.warnings-runtime-clean",
         "runtime and game package warnings",
-        "cargo",
-        crate::warnings::runtime_clean_clippy_args(),
+        "just",
+        vec!["warnings-runtime"],
     )
     .no_cache()
     .with_timeout(Duration::from_secs(1_800))
@@ -96,8 +97,8 @@ fn quality_editor_warnings_step() -> Step {
     Step::command(
         "quality.warnings-editor",
         "editor warnings",
-        "cargo",
-        crate::warnings::editor_clippy_args(),
+        "just",
+        vec!["warnings-editor"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
@@ -108,8 +109,8 @@ fn quality_machete_step() -> Step {
     Step::command(
         "quality.cargo-machete",
         "cargo-machete unused-dependency gate",
-        "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "check", "machete"],
+        "just",
+        vec!["machete"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
@@ -135,8 +136,8 @@ fn quality_deny_step() -> Step {
     Step::command(
         "quality.cargo-deny",
         "cargo-deny supply-chain policy",
-        "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "check", "deny"],
+        "just",
+        vec!["deny"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
@@ -150,8 +151,8 @@ fn quality_coverage_floor_step() -> Step {
     Step::command(
         "quality.coverage-floor",
         "ratcheted workspace line-coverage floor",
-        "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "coverage", "--check"],
+        "just",
+        vec!["coverage-check"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)

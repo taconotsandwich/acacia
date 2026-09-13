@@ -29,6 +29,7 @@ test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
 ";
 fn target() -> LibtestTarget {
     LibtestTarget {
+        runner: crate::verify::evidence::LibtestRunner::Cargo,
         packages: vec!["fixture"],
         selection: LibtestSelection::new(None, false, false),
         required_suites: vec![LibtestSuite::new("fixture", CargoTestTarget::Lib)],

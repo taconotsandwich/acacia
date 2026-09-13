@@ -20,6 +20,7 @@ fi
 : "${ACACIA_IMAGE_RUST:=}" "${ACACIA_IMAGE_RUST_TARGETS:=}" "${ACACIA_IMAGE_DOTNET:=}"
 : "${ACACIA_IMAGE_CARGO_DENY:=}" "${ACACIA_IMAGE_CARGO_MACHETE:=}"
 : "${ACACIA_IMAGE_CARGO_HACK:=}"
+: "${ACACIA_IMAGE_CARGO_NEXTEST:=}"
 
 failures=0
 
@@ -87,6 +88,7 @@ check just "" just --version
 check cargo-deny "$ACACIA_IMAGE_CARGO_DENY" cargo deny --version
 check cargo-machete "$ACACIA_IMAGE_CARGO_MACHETE" cargo machete --version
 check cargo-hack "" bash -c 'test "$(cargo hack --version)" = "cargo-hack $1"' -- "$ACACIA_IMAGE_CARGO_HACK"
+check cargo-nextest "cargo-nextest $ACACIA_IMAGE_CARGO_NEXTEST " cargo nextest --version
 check mold "" ld.mold --version
 check clang "" clang --version
 check cmake "" cmake --version

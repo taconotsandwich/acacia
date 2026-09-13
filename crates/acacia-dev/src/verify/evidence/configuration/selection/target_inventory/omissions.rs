@@ -113,7 +113,7 @@ pub(super) fn target_omissions(inventory: &CargoInventory, steps: &[Step]) -> Ve
     let mut covered = BTreeSet::new();
     for step in steps {
         if step.program != "cargo"
-            || step.args.first().copied() != Some("test")
+            || !crate::verify::evidence::is_test_command(step.program, &step.args)
             || (libtest_target(&step.evidence_policy).is_none()
                 && !is_custom_harness(&step.evidence_policy))
         {

@@ -30,6 +30,7 @@ const DEFAULT_STEP_TIMEOUT: Duration = Duration::from_secs(12 * 60 + 20);
 mod completion;
 mod configuration;
 mod environment;
+mod nextest;
 mod review;
 mod scheduling;
 pub(crate) use scheduling::StepResource;
@@ -410,17 +411,28 @@ impl Step {
         let log_paths = config
             .log_dir
             .map(|log_dir| step_log_paths(log_dir, config.index, self.id.as_str()));
-        let mut command = Command::new(self.program);
-        command.current_dir(root);
-        command.args(self.args.iter().map(OsStr::new));
-        for key in &self.removed_env {
-            command.env_remove(key);
-        }
-        for (key, value) in &self.env {
-            command.env(key, value);
-        }
-        for (key, relative_path) in &self.workspace_env {
-            command.env(key, resolve_workspace_path(root, relative_path)?);
+        let mut command = self.create_command(root)?;
+        let nextest = if self.evidence_policy.uses_nextest() {
+            match nextest::NextestRun::prepare(self, root, config, started) {
+                Ok(run) => Some(run),
+                Err(_) if started.elapsed() >= config.timeout => {
+                    return Ok(self.report(
+                        started.elapsed(),
+                        StepOutcome::TimedOut(config.timeout),
+                        None,
+                        None,
+                        None,
+                    ));
+                }
+                Err(error) => return Err(error),
+            }
+        } else {
+            None
+        };
+        if let Some(run) = &nextest {
+            run.configure(&mut command, self, "run");
+        } else {
+            command.args(self.args.iter().map(OsStr::new));
         }
         let mut log_files = match &log_paths {
             Some((stdout_log, stderr_log)) => Some(StepLogFiles::create(stdout_log, stderr_log)?),
@@ -518,8 +530,17 @@ impl Step {
             status.success(),
             process_failure.as_deref(),
             log_files.as_mut(),
-            &required_before,
+            completion::ArtifactInputs {
+                required_before: &required_before,
+                nextest: nextest.as_ref(),
+            },
         );
+        let evidence = evidence.map(|detail| match &nextest {
+            Some(run) if config.log_dir.is_some() => {
+                format!("{detail}; reports={}", run.directory().display())
+            }
+            _ => detail,
+        });
         Ok(self.report(
             started.elapsed(),
             outcome,
@@ -527,6 +548,21 @@ impl Step {
             log_paths.as_ref().map(|(_, stderr)| stderr.clone()),
             evidence,
         ))
+    }
+
+    fn create_command(&self, root: &Path) -> Result<Command, String> {
+        let mut command = Command::new(self.program);
+        command.current_dir(root);
+        for key in &self.removed_env {
+            command.env_remove(key);
+        }
+        for (key, value) in &self.env {
+            command.env(key, value);
+        }
+        for (key, relative_path) in &self.workspace_env {
+            command.env(key, resolve_workspace_path(root, relative_path)?);
+        }
+        Ok(command)
     }
 
     fn report(

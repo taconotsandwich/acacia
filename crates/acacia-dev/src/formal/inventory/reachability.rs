@@ -140,7 +140,7 @@ pub(crate) fn exact_cargo_package(args: &[&str]) -> Result<Option<String>, Strin
 
 fn selection_command(command: &str) -> Option<CargoSelectionCommand> {
     match command {
-        "test" => Some(CargoSelectionCommand::Test),
+        "test" | "nextest" => Some(CargoSelectionCommand::Test),
         "check" => Some(CargoSelectionCommand::Check),
         "build" => Some(CargoSelectionCommand::Build),
         "clippy" => Some(CargoSelectionCommand::Clippy),

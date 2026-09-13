@@ -489,10 +489,10 @@ fn dev_filtered_bin_suites() -> Vec<LibtestSuite> {
 
 pub(crate) fn window_steps() -> Vec<Step> {
     vec![
-        libtest_step(
+        nextest_step(
             "fast.window-library",
             "window backend library tests",
-            vec!["test", "-p", "acacia-winit", "--lib"],
+            vec!["nextest", "run", "-p", "acacia-winit", "--lib"],
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new("acacia-winit", CargoTestTarget::Lib)],
         )

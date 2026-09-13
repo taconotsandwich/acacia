@@ -67,7 +67,7 @@ fn acacia_cli_activates_editor(step: &Step) -> bool {
 }
 
 fn step_reaches_reviewed_unix_editor_closure(step: &Step) -> bool {
-    crate::warnings::EDITOR_PACKAGES
+    crate::warnings::editor_packages()
         .iter()
         .any(|package| cargo_step_selects_package(step, package))
         || acacia_cli_activates_editor(step)

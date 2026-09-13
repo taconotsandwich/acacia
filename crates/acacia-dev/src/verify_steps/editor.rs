@@ -176,11 +176,12 @@ pub(crate) fn replay_steps() -> Vec<Step> {
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(180)),
-        libtest_step(
+        nextest_step(
             "replay.route-registry-contract",
             "editor route registry contract tests",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-editor-protocol",
                 "--test",
@@ -193,11 +194,12 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             ],
         )
         .with_timeout(Duration::from_secs(180)),
-        libtest_step(
+        nextest_step(
             "replay.route-registry-architecture",
             "editor route registry architecture tests",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-editor-protocol",
                 "--test",
@@ -332,11 +334,12 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(180))
         .no_cache(),
-        libtest_step(
+        nextest_step(
             "viewport.reload-model",
             "editor shell viewport reload model",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-editor-shell",
                 "--test",
@@ -357,11 +360,12 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(600))
         .no_cache(),
-        libtest_step(
+        nextest_step(
             "viewport.command-surface",
             "editor shell viewport command surface",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-editor-shell",
                 "--test",

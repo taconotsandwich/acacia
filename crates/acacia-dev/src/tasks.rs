@@ -24,23 +24,9 @@ pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
             )
         },
         "complexity" => crate::complexity::complexity,
-        "deny" => crate::deny::deny,
-        "k8s" => |args| {
-            simple(
-                "check k8s",
-                "Check Kubernetes lifecycle on a Linux x86_64 host.",
-                args,
-                || {
-                    let root = crate::workspace_root()?;
-                    crate::run_status(&root, "containers/kubernetes/conformance", &[])
-                },
-            )
-        },
         "line-cap" => crate::line_cap::line_cap,
-        "machete" => crate::machete::machete,
         "nativeaot" => crate::nativeaot_link::nativeaot_link,
         "toolchain" => crate::toolchain::check,
-        "warnings" => crate::warnings::warnings,
         _ => return verify::check(args),
     };
     args.remove(0);
@@ -57,10 +43,8 @@ fn gate_description(command: &str) -> Option<&'static str> {
     match command {
         "complexity" => Some("Check function complexity against the workspace ceiling."),
         "line-cap" => Some("Check the 640-line source limit and recorded exceptions."),
-        "machete" => Some("Check for unused Cargo dependencies."),
         "nativeaot" => Some("Compile and link the managed engine through NativeAOT."),
         "toolchain" => Some("Verify active Rust and .NET toolchains match repository pins."),
-        "warnings" => Some("Run the workspace Clippy warnings gate."),
         _ => None,
     }
 }

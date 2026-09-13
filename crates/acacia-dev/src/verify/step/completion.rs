@@ -8,14 +8,23 @@ use super::super::{
 };
 use super::{review, Step};
 
+pub(super) struct ArtifactInputs<'a> {
+    pub(super) required_before: &'a BTreeMap<String, String>,
+    pub(super) nextest: Option<&'a super::nextest::NextestRun>,
+}
+
 pub(super) fn assess(
     step: &Step,
     root: &Path,
     process_success: bool,
     process_failure: Option<&str>,
     log_files: Option<&mut StepLogFiles>,
-    required_before: &BTreeMap<String, String>,
+    inputs: ArtifactInputs<'_>,
 ) -> (StepOutcome, Option<String>) {
+    let ArtifactInputs {
+        required_before,
+        nextest,
+    } = inputs;
     if !process_success && !step.evidence_policy.inspects_failed_process() {
         return (
             StepOutcome::Failed(process_failure.unwrap_or("process failed").to_owned()),
@@ -37,15 +46,21 @@ pub(super) fn assess(
             format!("declared artifact was not produced: {reason}"),
         );
     }
-    let artifacts = match read_evidence_artifacts(root, &step.evidence_artifacts) {
-        Ok(artifacts) => artifacts,
-        Err(reason) => {
-            return failed(
-                process_failure,
-                format!("declared artifact was not produced: {reason}"),
-            )
-        }
-    };
+    let artifacts =
+        match read_evidence_artifacts(root, &step.evidence_artifacts).and_then(|mut artifacts| {
+            if let Some(run) = nextest {
+                artifacts.extend(run.artifacts()?);
+            }
+            Ok(artifacts)
+        }) {
+            Ok(artifacts) => artifacts,
+            Err(reason) => {
+                return failed(
+                    process_failure,
+                    format!("declared artifact was not produced: {reason}"),
+                )
+            }
+        };
     let logs = read_logs(log_files);
     match logs {
         Err(reason) => failed(

@@ -121,7 +121,8 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
     assert_eq!(
         contract.args,
         vec![
-            "test",
+            "nextest",
+            "run",
             "-p",
             "acacia-acceptance",
             "--test",

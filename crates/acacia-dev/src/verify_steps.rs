@@ -21,6 +21,17 @@ fn libtest_step(
         .with_evidence(EvidencePolicy::libtest(selection, required_suites))
 }
 
+fn nextest_step(
+    id: &'static str,
+    name: &'static str,
+    args: Vec<&'static str>,
+    selection: LibtestSelection,
+    required_suites: Vec<LibtestSuite>,
+) -> Step {
+    Step::command(id, name, "cargo", args)
+        .with_evidence(EvidencePolicy::nextest(selection, required_suites))
+}
+
 fn dotnet_test_step(
     id: &'static str,
     name: &'static str,

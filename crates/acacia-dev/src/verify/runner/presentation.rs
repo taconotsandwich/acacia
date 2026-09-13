@@ -39,7 +39,7 @@ pub(crate) fn format_check_help() -> String {
         "Usage: just check [tier] [options]\n\nDefault tier: fast\n\nOptions:\n  --only <text>      Include matching step IDs\n  --skip <text>      Exclude matching step IDs\n  --timeout <secs>   Override every step timeout\n  --jobs <count>     Cap on concurrently running steps (default: automatic)\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --all              Re-run every step and refresh the cache\n  --no-cache         Ignore the same-tree resume cache\n  --no-prewarm       Skip the compile prewarm phase\n  --log-dir <path>   Store logs in a custom directory\n  -h, --help         Show this help\n\n",
     );
     output.push_str(&format_tier_names());
-    output.push_str("\nIndividual checks:\n  bindgen, complexity, deny, k8s, line-cap, machete, nativeaot, toolchain, warnings\n\nDiscovery:\n  just check tiers       List tiers and step counts\n  just check actions     List actions; accepts --coverage and --json\n\nUse just check <name> --help for an individual check.\n");
+    output.push_str("\nIndividual checks:\n  bindgen, complexity, line-cap, nativeaot, toolchain\n\nMaintenance recipes:\n  just fmt, just deny, just machete, just k8s, just warnings\n\nDiscovery:\n  just check tiers       List tiers and step counts\n  just check actions     List actions; accepts --coverage and --json\n\nUse just check <name> --help for an individual check.\n");
     output
 }
 
