@@ -2,10 +2,24 @@ use super::*;
 use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
 };
-#[cfg(not(target_os = "macos"))]
-use acacia_rhi::{ShaderAbi, ShaderAbiEntry, ShaderStages};
-#[cfg(not(target_os = "macos"))]
-use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi};
+mod fixtures;
+mod sources;
+
+struct BakedFixture {
+    name: &'static str,
+    package_digest: [u8; 32],
+    interface_digest: [u8; 32],
+    entries: &'static [(&'static str, u64, u64)],
+    artifacts: &'static [BakedArtifact],
+}
+
+struct BakedArtifact {
+    backend: u64,
+    format: u64,
+    artifact_digest: [u8; 32],
+    payload: std::ops::Range<usize>,
+    backend_abi: std::ops::Range<usize>,
+}
 
 #[allow(clippy::too_many_arguments)]
 fn baked_compute_package(
@@ -17,61 +31,41 @@ fn baked_compute_package(
     textures: Vec<ComputeTextureLayout>,
     uniform_size: usize,
 ) -> ComputeShaderPackage {
-    let interface_digest = [3; 32];
-    let entries = kernels
+    let name = sources::FIXTURES
         .iter()
-        .enumerate()
-        .map(|(index, kernel)| crate::api::ShaderEntryPoint {
-            stage: ShaderStage::Compute,
-            name: kernel.name.clone(),
-            id: ShaderEntryPointId::new(91, index as u64 + 1).unwrap(),
-        })
-        .collect::<Vec<_>>();
-    #[cfg(not(target_os = "macos"))]
-    let artifact = {
-        let abi = WgpuBackendAbi {
-            shader: ShaderAbi {
-                interface_digest,
-                entry_points: entries
-                    .iter()
-                    .map(|entry| ShaderAbiEntry {
-                        id: entry.id,
-                        stage: entry.stage,
-                        emitted_symbol: entry.name.clone(),
-                        extension: (),
-                    })
-                    .collect(),
-            },
-            overrides: Vec::new(),
-            immediate_data_size: 0,
-            immediate_stages: ShaderStages::empty(),
-        };
-        ShaderDescriptor {
-            label: Some("baked compute test".to_string()),
-            package_digest: [1; 32],
-            artifact_digest: [2; 32],
-            interface_digest,
-            artifact: ShaderArtifact {
-                backend: BackendId::WGPU,
-                format: ArtifactFormatId::WGPU_WGSL,
-                payload: source.as_bytes().into(),
-                backend_abi: encode_wgpu_backend_abi(&abi).unwrap().into(),
-            },
-        }
-    };
-    #[cfg(target_os = "macos")]
+        .find_map(|&(name, wgsl)| (wgsl == source).then_some(name))
+        .expect("compute source must have a baked fixture");
+    let fixture = fixtures::FIXTURES
+        .iter()
+        .find(|fixture| fixture.name == name)
+        .expect("compute fixture must be generated");
+    let backend = crate::linked_backend().unwrap();
+    let baked = fixture
+        .artifacts
+        .iter()
+        .find(|artifact| artifact.backend == backend.id.get())
+        .expect("compute fixture must contain the linked backend");
     let artifact = ShaderDescriptor {
-        label: Some("baked compute metadata test".to_string()),
-        package_digest: [1; 32],
-        artifact_digest: [2; 32],
-        interface_digest,
+        label: Some(name.to_string()),
+        package_digest: fixture.package_digest,
+        artifact_digest: baked.artifact_digest,
+        interface_digest: fixture.interface_digest,
         artifact: ShaderArtifact {
-            backend: BackendId::METAL,
-            format: ArtifactFormatId::METAL_LIBRARY,
-            payload: source.as_bytes().into(),
-            backend_abi: Vec::<u8>::new().into(),
+            backend: BackendId::new(baked.backend).unwrap(),
+            format: ArtifactFormatId::new(baked.format).unwrap(),
+            payload: (&fixtures::BYTES[baked.payload.clone()]).into(),
+            backend_abi: (&fixtures::BYTES[baked.backend_abi.clone()]).into(),
         },
     };
+    let entries = fixture
+        .entries
+        .iter()
+        .map(|&(name, namespace, local)| crate::api::ShaderEntryPoint {
+            stage: ShaderStage::Compute,
+            name: name.to_string(),
+            id: ShaderEntryPointId::new(namespace, local).unwrap(),
+        })
+        .collect();
     let shader = ShaderArtifactPackage::new(vec![artifact], entries, Vec::new()).unwrap();
     ComputeShaderPackage::new(
         shader,
