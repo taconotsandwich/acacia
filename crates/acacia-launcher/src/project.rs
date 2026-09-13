@@ -235,27 +235,9 @@ pub fn create_project_from_template(
 }
 
 pub fn slug_from_project_name(name: &str) -> Result<String, LauncherError> {
-    let mut slug = String::new();
-    let mut previous_dash = false;
-    for ch in name.trim().chars() {
-        if ch.is_ascii_alphanumeric() {
-            slug.push(ch.to_ascii_lowercase());
-            previous_dash = false;
-        } else if (ch == '-' || ch == '_' || ch.is_whitespace())
-            && !previous_dash
-            && !slug.is_empty()
-        {
-            slug.push('-');
-            previous_dash = true;
-        }
-    }
-    while slug.ends_with('-') {
-        slug.pop();
-    }
-    if slug.is_empty() {
-        return Err(LauncherError::InvalidProjectName);
-    }
-    Ok(slug)
+    let name = name.trim();
+    acacia_project::manifest::validate_project_name(name)?;
+    Ok(name.to_string())
 }
 
 pub fn register_project(

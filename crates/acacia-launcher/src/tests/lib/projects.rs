@@ -58,6 +58,19 @@ fn launcher_settings_and_state_use_explicit_snake_case_schema_names() {
 }
 
 #[test]
+fn invalid_project_name_is_rejected_before_creating_a_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap();
+    config.project_root = temp.path().join("projects");
+    for name in ["My Game", "my_game", "my--game", "-game", "game-"] {
+        let error = create_project_with_git(&store, &mut config, name, &[], true).unwrap_err();
+        assert!(matches!(error, LauncherError::InvalidProjectName(_)));
+        assert!(!config.project_root.exists());
+    }
+}
+
+#[test]
 fn create_project_scaffolds_real_manifest_and_tracks_recent() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
@@ -67,7 +80,7 @@ fn create_project_scaffolds_real_manifest_and_tracks_recent() {
     let info = create_project_with_git(
         &store,
         &mut config,
-        "Card Grid",
+        "card-grid",
         &profile_packages("2d"),
         true,
     )
@@ -90,8 +103,8 @@ fn create_project_rejects_duplicate_slug() {
     let mut config = store.load_config().unwrap();
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
-    create_project_with_git(&store, &mut config, "Sample", &profile_packages("3d"), true).unwrap();
-    let err = create_project_with_git(&store, &mut config, "Sample", &profile_packages("3d"), true)
+    create_project_with_git(&store, &mut config, "sample", &profile_packages("3d"), true).unwrap();
+    let err = create_project_with_git(&store, &mut config, "sample", &profile_packages("3d"), true)
         .unwrap_err();
 
     assert!(matches!(err, LauncherError::ProjectAlreadyExists(_)));
@@ -141,7 +154,7 @@ fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli(
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
     let info =
-        create_project_from_template(&store, &mut config, "Preset 2D", "2d-minimal").unwrap();
+        create_project_from_template(&store, &mut config, "preset-2d", "2d-minimal").unwrap();
 
     assert!(info
         .engine_packages
@@ -208,7 +221,7 @@ fn create_project_with_selected_packages_writes_requested_manifest_packages() {
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
     let selected = packages(&["acacia-rendering2d", "acacia-ui", "acacia-platform-macos"]);
     let info =
-        create_project_with_git(&store, &mut config, "Package Choice", &selected, true).unwrap();
+        create_project_with_git(&store, &mut config, "package-choice", &selected, true).unwrap();
 
     let manifest = ProjectManifest::load(&info.path).unwrap();
     assert_eq!(manifest.engine.packages.enabled, selected);
@@ -230,7 +243,7 @@ fn create_project_rejects_required_package_selection() {
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
     let selected = packages(&["acacia-core"]);
 
-    let err = create_project_with_git(&store, &mut config, "Package Reject", &selected, true)
+    let err = create_project_with_git(&store, &mut config, "package-reject", &selected, true)
         .unwrap_err();
 
     assert!(matches!(err, LauncherError::ProjectCreate(_)));
@@ -247,7 +260,7 @@ fn scan_merges_project_root_and_external_known_projects() {
     create_project_with_git(
         &store,
         &mut config,
-        "Root Project",
+        "root-project",
         &profile_packages("3d"),
         true,
     )

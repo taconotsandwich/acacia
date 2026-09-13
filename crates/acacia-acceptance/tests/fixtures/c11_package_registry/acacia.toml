@@ -1,5 +1,5 @@
 [project]
-name = "C11PackageRegistryProbe"
+name = "c11-package-registry-probe"
 version = "0.1.0"
 
 [engine]

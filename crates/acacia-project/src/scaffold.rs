@@ -24,6 +24,9 @@ use templates::*;
 #[derive(Debug, thiserror::Error)]
 pub enum ProjectError {
     #[error(transparent)]
+    InvalidProjectName(#[from] crate::manifest::InvalidProjectName),
+
+    #[error(transparent)]
     Io(#[from] std::io::Error),
 
     #[error("{0}")]
@@ -50,10 +53,10 @@ pub struct EnginePaths {
 ///
 /// The name is split on every non-alphanumeric boundary and pascal-cased, then
 /// the result is guaranteed to be a legal C# identifier: an empty result, or one
-/// that would begin with anything other than an ASCII letter or `_`, is prefixed
-/// with `_`. A project may legally be named with a leading digit (e.g.
+/// that would begin with anything other than an ASCII letter, is prefixed
+/// with `Project`. A project may legally be named with a leading digit (e.g.
 /// `3d-minimal`), but a C# namespace may not begin with one, so `3d-minimal`
-/// becomes `_3dMinimal` rather than the invalid `3dMinimal`.
+/// becomes `Project3dMinimal`.
 ///
 /// This is the single derivation for the scripts-build pipeline: the scaffolded
 /// `RootNamespace`, `.csproj`/`.sln` stems and `SampleBehaviour.cs`, and
@@ -73,8 +76,8 @@ pub fn csharp_project_namespace(name: &str) -> String {
         }
     }
     match out.chars().next() {
-        Some(first) if first.is_ascii_alphabetic() || first == '_' => out,
-        _ => format!("_{out}"),
+        Some(first) if first.is_ascii_alphabetic() => out,
+        _ => format!("Project{out}"),
     }
 }
 
@@ -180,6 +183,7 @@ fn create_project_from_sample(
     skip_git_init: bool,
     engine_paths: Option<&EnginePaths>,
 ) -> Result<(), ProjectError> {
+    crate::manifest::validate_project_name(name)?;
     if project_dir.exists() {
         if !force {
             return Err(ProjectError::Other(format!(

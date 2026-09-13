@@ -271,16 +271,15 @@ fn ensure_sln_finds_existing() {
 #[test]
 fn csharp_project_namespace_sanitizes_identifiers() {
     // A digit-leading name is a legal project but an illegal C# namespace, so it
-    // gains an underscore prefix instead of producing `namespace 3dMinimal`.
-    assert_eq!(csharp_project_namespace("3d-minimal"), "_3dMinimal");
+    // gains a letter prefix to keep the derived name in PascalCase.
+    assert_eq!(csharp_project_namespace("3d-minimal"), "Project3dMinimal");
     // A normal kebab name pascal-cases through unchanged.
     assert_eq!(csharp_project_namespace("my-game"), "MyGame");
     assert_eq!(csharp_project_namespace("audio-bus-test"), "AudioBusTest");
     // Empty / all-separator input still yields a valid (minimal) identifier.
-    assert_eq!(csharp_project_namespace(""), "_");
-    assert_eq!(csharp_project_namespace("---"), "_");
-    // A name that reduces to a bare underscore stays a valid identifier.
-    assert_eq!(csharp_project_namespace("_"), "_");
+    assert_eq!(csharp_project_namespace(""), "Project");
+    assert_eq!(csharp_project_namespace("---"), "Project");
+    assert_eq!(csharp_project_namespace("_"), "Project");
 
     // Whatever the input, the first character is always a legal identifier start.
     for name in ["3d-minimal", "", "9lives", "_", "1a-2b", "über"] {
@@ -290,8 +289,8 @@ fn csharp_project_namespace_sanitizes_identifiers() {
             .next()
             .expect("derived namespace must be non-empty");
         assert!(
-            first == '_' || first.is_ascii_alphabetic(),
-            "namespace {namespace:?} for {name:?} must start with a letter or underscore"
+            first.is_ascii_alphabetic(),
+            "namespace {namespace:?} for {name:?} must start with a letter"
         );
     }
 }
@@ -303,18 +302,18 @@ fn ensure_csproj_sanitizes_digit_leading_project_name() {
     std::fs::create_dir_all(&project_path).unwrap();
 
     let path = ensure_csproj(&project_path, "3d-minimal").unwrap();
-    assert_eq!(path.file_name().unwrap(), "_3dMinimal.csproj");
+    assert_eq!(path.file_name().unwrap(), "Project3dMinimal.csproj");
 
     let csproj = std::fs::read_to_string(&path).unwrap();
     assert!(
-        csproj.contains("<RootNamespace>_3dMinimal</RootNamespace>"),
+        csproj.contains("<RootNamespace>Project3dMinimal</RootNamespace>"),
         "digit-leading name must produce a valid C# RootNamespace: {csproj}"
     );
 
     let cs =
         std::fs::read_to_string(project_path.join("assets/scripts/csharp/SampleBehaviour.cs")).unwrap();
     assert!(
-        cs.contains("namespace _3dMinimal.Scripts;"),
+        cs.contains("namespace Project3dMinimal.Scripts;"),
         "generated namespace must be a valid C# identifier: {cs}"
     );
 }

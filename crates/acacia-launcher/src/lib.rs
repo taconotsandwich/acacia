@@ -31,8 +31,8 @@ pub enum LauncherError {
     #[error("project root must not be empty")]
     EmptyProjectRoot,
 
-    #[error("project name must contain at least one letter or number")]
-    InvalidProjectName,
+    #[error(transparent)]
+    InvalidProjectName(#[from] acacia_project::manifest::InvalidProjectName),
 
     #[error("project already exists at {0}")]
     ProjectAlreadyExists(String),

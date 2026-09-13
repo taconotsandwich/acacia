@@ -1,5 +1,5 @@
 [project]
-name = "falling_body"
+name = "falling-body"
 version = "0.1.0"
 
 [engine]

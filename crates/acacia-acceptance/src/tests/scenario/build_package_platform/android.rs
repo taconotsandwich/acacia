@@ -17,10 +17,10 @@ use super::{
 const BUILD_ROOT: &str = "builds/aarch64-linux-android/release";
 const LINKED_ROOT: &str = "builds/aarch64-linux-android/release/linked";
 const BUNDLE_ROOT: &str = "builds/aarch64-linux-android/release/bundle";
-const PROJECT_ROOT: &str = "builds/aarch64-linux-android/release/bundle/C11PlatformProbe-android";
+const PROJECT_ROOT: &str = "builds/aarch64-linux-android/release/bundle/c11-platform-probe-android";
 const MAIN_ROOT: &str = concat!(
     "builds/aarch64-linux-android/release/bundle/",
-    "C11PlatformProbe-android/app/src/main"
+    "c11-platform-probe-android/app/src/main"
 );
 const EXPECTED_LINKED_FILES: [&str; 5] = [
     "data/catalog.bin",
@@ -514,7 +514,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "C11PlatformProbe"
+rootProject.name = "c11-platform-probe"
 include ":app"
 "#
 }
@@ -551,7 +551,7 @@ fn reviewed_android_manifest() -> &'static str {
     <application
         android:allowBackup="false"
         android:hasCode="false"
-        android:label="C11PlatformProbe">
+        android:label="c11-platform-probe">
         <activity
             android:name="android.app.NativeActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"

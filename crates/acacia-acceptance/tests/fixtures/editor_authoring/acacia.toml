@@ -1,5 +1,5 @@
 [project]
-name = "editor_authoring"
+name = "editor-authoring"
 version = "0.1.0"
 
 [engine]

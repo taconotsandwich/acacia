@@ -280,16 +280,15 @@ pub(super) fn package_action(package: &ProjectPackageInfo) -> &'static str {
     }
 }
 
-/// Preview the folder + acacia.toml `name` the project will actually get: the
-/// display name typed in the wizard is silently slugified for both, and
-/// otherwise never shown anywhere before Create is pressed.
+/// Preview the canonical project name and folder, or explain an invalid name
+/// before the user tries to create the project.
 pub(super) fn preview_project_path(state: &LauncherUiState, name: &str) -> String {
     match slug_from_project_name(name) {
         Ok(slug) => format!(
             "Will be created as \"{slug}\" at {}",
             state.config.project_root.join(&slug).display()
         ),
-        Err(_) => String::new(),
+        Err(error) => error.to_string(),
     }
 }
 

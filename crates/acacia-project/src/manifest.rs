@@ -18,6 +18,9 @@ pub use graphics_config::{
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
+    #[error(transparent)]
+    InvalidProjectName(#[from] InvalidProjectName),
+
     #[error("failed to parse acacia.toml: {0}")]
     Parse(#[from] toml::de::Error),
 
@@ -48,6 +51,23 @@ pub enum ManifestError {
 
     #[error("{0}")]
     EnginePackages(#[from] EnginePackageError),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("project name must use lowercase letters and digits separated by single hyphens, like 'project-name'")]
+pub struct InvalidProjectName;
+
+pub fn validate_project_name(name: &str) -> Result<(), InvalidProjectName> {
+    if name.split('-').all(|part| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+    }) {
+        Ok(())
+    } else {
+        Err(InvalidProjectName)
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -394,6 +414,7 @@ impl ProjectManifest {
             return Err(ManifestError::MissingEnginePackages);
         }
         let mut manifest: Self = raw.try_into()?;
+        validate_project_name(&manifest.project.name)?;
         manifest.validate_bundle_paths()?;
         manifest.resolve_engine_packages()?;
         Ok(manifest)

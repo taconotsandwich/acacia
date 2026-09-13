@@ -6,7 +6,7 @@ pub(super) fn index(cache_token: &str) -> String {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <link rel="icon" href="data:,">
-  <title>C11PlatformProbe</title>
+  <title>c11-platform-probe</title>
   <style>
     html, body {{
       margin: 0;

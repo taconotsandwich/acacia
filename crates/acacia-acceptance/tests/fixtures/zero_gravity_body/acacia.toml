@@ -1,5 +1,5 @@
 [project]
-name = "zero_gravity_body"
+name = "zero-gravity-body"
 version = "0.1.0"
 
 [engine]

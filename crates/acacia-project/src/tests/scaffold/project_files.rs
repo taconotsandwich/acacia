@@ -263,6 +263,25 @@ fn force_flag_allows_overwrite() {
 }
 
 #[test]
+fn invalid_project_name_preserves_existing_files_even_with_force() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("keep.txt");
+    std::fs::write(&marker, "existing project").unwrap();
+    let error = create_project(
+        dir.path(),
+        "Invalid Name",
+        ScaffoldOptions {
+            force: true,
+            skip_git_init: true,
+            ..Default::default()
+        },
+    )
+    .unwrap_err();
+    assert!(matches!(error, ProjectError::InvalidProjectName(_)));
+    assert_eq!(std::fs::read_to_string(marker).unwrap(), "existing project");
+}
+
+#[test]
 #[cfg(unix)]
 fn pre_commit_is_executable() {
     use std::os::unix::fs::PermissionsExt;
