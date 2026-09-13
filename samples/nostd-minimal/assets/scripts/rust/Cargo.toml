@@ -1,0 +1,18 @@
+[package]
+name = "game-scripts"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[features]
+default = ["std"]
+std = ["acacia-script-rs/std"]
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+acacia-boot = { path = "../../../../../crates/acacia-boot", default-features = false }
+acacia-script-rs = { path = "../../../../../crates/acacia-script-rs", default-features = false, features = ["plugin"] }

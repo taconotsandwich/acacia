@@ -1,7 +1,7 @@
 #[test]
 fn browser_targets_use_absolute_generated_paths() {
     let dir = tempfile::tempdir().unwrap();
-    let scripts_dir = dir.path().join("assets/scripts");
+    let scripts_dir = dir.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let csproj = scripts_dir.join("GameAssembly.csproj");
     std::fs::write(&csproj, "<Project />").unwrap();
@@ -37,7 +37,7 @@ fn browser_targets_scope_entry_only_app_properties_to_the_entry() {
     // undefine the exe-only properties for referenced projects so libraries build
     // as libraries rather than failing with "no Main".
     let dir = tempfile::tempdir().unwrap();
-    let scripts_dir = dir.path().join("assets/scripts");
+    let scripts_dir = dir.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let csproj = scripts_dir.join("GameAssembly.csproj");
     std::fs::write(&csproj, "<Project />").unwrap();
@@ -77,7 +77,7 @@ fn browser_targets_scope_entry_only_app_properties_to_the_entry() {
 #[test]
 fn coreclr_source_generator_project_reference_removes_game_global_properties() {
     let dir = tempfile::tempdir().unwrap();
-    let scripts_dir = dir.path().join("assets/scripts");
+    let scripts_dir = dir.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let csproj = scripts_dir.join("GameAssembly.csproj");
     std::fs::write(&csproj, "<Project />").unwrap();
@@ -122,7 +122,7 @@ fn coreclr_source_generator_project_reference_removes_game_global_properties() {
 #[test]
 fn coreclr_source_generator_restore_is_isolated_from_entry_restore() {
     let dir = tempfile::tempdir().unwrap();
-    let scripts_dir = dir.path().join("assets/scripts");
+    let scripts_dir = dir.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let csproj = scripts_dir.join("GameAssembly.csproj");
     std::fs::write(&csproj, "<Project />").unwrap();
@@ -175,7 +175,7 @@ fn coreclr_injection_rejects_user_targets_even_when_they_copy_the_generated_comm
     // there would silently displace the analyzer. Generated-looking text is not
     // proof of ownership, so every pre-existing file must be preserved.
     let dir = tempfile::tempdir().unwrap();
-    let scripts_dir = dir.path().join("assets/scripts");
+    let scripts_dir = dir.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let csproj = scripts_dir.join("GameAssembly.csproj");
     std::fs::write(&csproj, "<Project />").unwrap();
@@ -209,7 +209,7 @@ fn coreclr_injection_rejects_user_targets_even_when_they_copy_the_generated_comm
 #[test]
 fn coreclr_injection_recovers_owned_targets_after_interruption() {
     let dir = tempfile::tempdir().unwrap();
-    let scripts_dir = dir.path().join("assets/scripts");
+    let scripts_dir = dir.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let csproj = scripts_dir.join("GameAssembly.csproj");
     std::fs::write(&csproj, "<Project />").unwrap();
@@ -263,7 +263,7 @@ fn coreclr_publish_size_knobs_are_gated_overridable_and_default_to_readytorun() 
     // stays on by default via the AcaciaPublishReadyToRun mapping (no forced
     // -p:PublishReadyToRun global, which would make the opt-out impossible).
     let dir = tempfile::tempdir().unwrap();
-    let scripts_dir = dir.path().join("assets/scripts");
+    let scripts_dir = dir.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let csproj = scripts_dir.join("GameAssembly.csproj");
     std::fs::write(&csproj, "<Project />").unwrap();
@@ -326,7 +326,7 @@ fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("acacia.toml"), "[project]\nname = \"browser-cache\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n").unwrap();
     let context = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Web).unwrap();
-    let scripts_dir = dir.path().join("assets/scripts");
+    let scripts_dir = dir.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let csproj = scripts_dir.join("GameAssembly.csproj");
     std::fs::write(&csproj, "<Project />").unwrap();

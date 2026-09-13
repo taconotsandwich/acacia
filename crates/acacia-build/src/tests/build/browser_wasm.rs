@@ -42,7 +42,7 @@ fn browser_relinked_staging_and_cleanup_follow_the_selected_build_cache() {
         let other_configuration =
             selected_cache.join("obj/Game/Release/net10.0/browser-wasm/wasm/for-publish");
         write_native_assets(&other_configuration, "release");
-        let scripts = directory.path().join("assets/scripts");
+        let scripts = directory.path().join("assets/scripts/csharp");
         let local_native = scripts.join("obj/Debug/net10.0/browser-wasm/wasm/for-publish");
         write_native_assets(&local_native, "local");
         let output = directory.path().join("staged");

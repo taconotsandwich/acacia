@@ -6,7 +6,7 @@ fn plugin() -> EmbeddedNativePlugin {
     EmbeddedNativePlugin {
         key: "scripts".to_string(),
         package_name: "game-scripts".to_string(),
-        crate_dir: PathBuf::from("/project/game-scripts"),
+        crate_dir: PathBuf::from("/project/assets/scripts/rust"),
         server_feature: false,
         tests_feature: false,
     }
@@ -125,7 +125,7 @@ fn desktop_shell_cargo_toml_links_boot_and_plugin_without_the_std_runtime() {
         "acacia-boot = { path = \"/engine/crates/acacia-boot\", default-features = false, features = [\"desktop\", \"tracing-max-off\"] }"
     ));
     assert!(manifest
-        .contains("project_plugin_0 = { path = \"/project/game-scripts\", package = \"game-scripts\", default-features = false }"));
+        .contains("project_plugin_0 = { path = \"/project/assets/scripts/rust\", package = \"game-scripts\", default-features = false }"));
     assert!(!manifest.contains("acacia-runtime ="));
     assert!(!manifest.contains("build ="));
 }
@@ -164,7 +164,7 @@ fn bare_cargo_toml_declares_staticlib_and_linkcheck() {
         "acacia-boot = { path = \"/engine/crates/acacia-boot\", default-features = false, features = [\"bare\", \"tracing-max-off\"] }"
     ));
     assert!(manifest
-        .contains("project_plugin_0 = { path = \"/project/game-scripts\", package = \"game-scripts\", default-features = false }"));
+        .contains("project_plugin_0 = { path = \"/project/assets/scripts/rust\", package = \"game-scripts\", default-features = false }"));
 }
 
 #[test]

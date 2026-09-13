@@ -97,7 +97,7 @@ fn template_rust_minimal_scaffolds_a_buildable_plugin_crate() {
     assert!(project_name.join("assets/worlds/main.acacia").exists());
 
     let crate_manifest = toml::from_str::<toml::Value>(
-        &std::fs::read_to_string(project_name.join("game-scripts/Cargo.toml")).unwrap(),
+        &std::fs::read_to_string(project_name.join("assets/scripts/rust/Cargo.toml")).unwrap(),
     )
     .unwrap();
     let dependency_path = crate_manifest["dependencies"]["acacia-script-rs"]["path"]

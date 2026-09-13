@@ -44,7 +44,7 @@ fn paths_map_to_canonical_asset_types() {
         "acacia.asset.data"
     );
     assert_eq!(
-        asset_type_for_path("assets/scripts/Player.cs"),
+        asset_type_for_path("assets/scripts/csharp/Player.cs"),
         "acacia.asset.script"
     );
     assert_eq!(

@@ -149,7 +149,7 @@ pub(in crate::project) fn resolve_entry_game_csproj(
     manifest: &ProjectManifest,
 ) -> Option<PathBuf> {
     scaffold::resolve_entry_csproj(
-        &project_dir.join("assets/scripts"),
+        &project_dir.join("assets/scripts/csharp"),
         manifest.scripting.entry_assembly.as_deref(),
     )
     .ok()

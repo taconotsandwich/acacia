@@ -14,7 +14,7 @@ fn packages_without_scripting() -> acacia_engine_packages::ResolvedEnginePackage
 #[test]
 fn enabled_with_sources_is_the_normal_managed_path() {
     let decision =
-        validate_scripting_package(&packages_with_scripting(), true, Path::new("assets/scripts"))
+        validate_scripting_package(&packages_with_scripting(), true, Path::new("assets/scripts/csharp"))
             .expect("enabled + present must be allowed");
     assert_eq!(decision, ScriptingValidation::Proceed);
 }
@@ -24,7 +24,7 @@ fn disabled_without_sources_is_the_pure_rust_path() {
     let decision = validate_scripting_package(
         &packages_without_scripting(),
         false,
-        Path::new("assets/scripts"),
+        Path::new("assets/scripts/csharp"),
     )
     .expect("disabled + absent must be allowed");
     assert_eq!(decision, ScriptingValidation::Proceed);
@@ -35,7 +35,7 @@ fn enabled_without_sources_hints_the_host_is_strippable() {
     let decision = validate_scripting_package(
         &packages_with_scripting(),
         false,
-        Path::new("assets/scripts"),
+        Path::new("assets/scripts/csharp"),
     )
     .expect("enabled + absent must be allowed");
     assert_eq!(decision, ScriptingValidation::HintHostStrippable);
@@ -46,7 +46,7 @@ fn disabled_with_sources_is_a_hard_error_naming_both_facts_and_fixes() {
     let err = validate_scripting_package(
         &packages_without_scripting(),
         true,
-        Path::new("game/assets/scripts"),
+        Path::new("game/assets/scripts/csharp"),
     )
     .expect_err("disabled + present must fail");
     let message = err.to_string();
@@ -54,7 +54,7 @@ fn disabled_with_sources_is_a_hard_error_naming_both_facts_and_fixes() {
     assert!(message.contains("acacia-script-cs"), "{message}");
     assert!(message.contains("disabled"), "{message}");
     // Fact 2: C# sources are present, and where.
-    assert!(message.contains("game/assets/scripts"), "{message}");
+    assert!(message.contains("game/assets/scripts/csharp"), "{message}");
     // Fix A: re-enable the package.
     assert!(message.contains("[engine.packages]"), "{message}");
     // Fix B: remove the sources.

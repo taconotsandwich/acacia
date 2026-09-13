@@ -253,7 +253,7 @@ fn finalize_sample_project(
                     .resolve_engine_packages()
                     .map_err(|err| ProjectError::Other(err.to_string()))?;
                 let entry_csproj = resolve_entry_csproj(
-                    &project_dir.join("assets/scripts"),
+                    &project_dir.join("assets/scripts/csharp"),
                     manifest.scripting.entry_assembly.as_deref(),
                 )
                 .ok();
@@ -329,7 +329,7 @@ fn rewrite_manifest_packages(
 }
 
 fn project_has_csharp(project_dir: &Path) -> Result<bool, ProjectError> {
-    let scripts_dir = project_dir.join("assets/scripts");
+    let scripts_dir = project_dir.join("assets/scripts/csharp");
     if !scripts_dir.is_dir() {
         return Ok(false);
     }
@@ -416,7 +416,7 @@ fn create_project_package_driven(
     std::fs::create_dir_all(project_dir.join("settings/user"))?;
     std::fs::create_dir_all(project_dir.join("settings/player"))?;
     if scaffold_csharp {
-        std::fs::create_dir_all(project_dir.join("assets/scripts"))?;
+        std::fs::create_dir_all(project_dir.join("assets/scripts/csharp"))?;
     }
 
     rewrite_manifest_packages(
@@ -432,11 +432,11 @@ fn create_project_package_driven(
         let namespace = csharp_project_namespace(name);
         write_dotnet_global_json(project_dir)?;
         std::fs::write(
-            project_dir.join(format!("assets/scripts/{}.csproj", namespace)),
+            project_dir.join(format!("assets/scripts/csharp/{}.csproj", namespace)),
             DEFAULT_CSPROJ.replace("{namespace}", &namespace),
         )?;
         std::fs::write(
-            project_dir.join("assets/scripts/SampleBehaviour.cs"),
+            project_dir.join("assets/scripts/csharp/SampleBehaviour.cs"),
             DEFAULT_SAMPLE_BEHAVIOUR.replace("{namespace}", &namespace),
         )?;
 
@@ -447,7 +447,7 @@ fn create_project_package_driven(
         let sln_name = format!("{}.sln", namespace);
         std::fs::write(project_dir.join(&sln_name), sln_content)?;
 
-        let entry_csproj = project_dir.join(format!("assets/scripts/{}.csproj", namespace));
+        let entry_csproj = project_dir.join(format!("assets/scripts/csharp/{}.csproj", namespace));
         match engine_paths {
             Some(paths) => generate_directory_build_props(
                 project_dir,

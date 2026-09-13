@@ -62,7 +62,7 @@ pub(super) fn wire_core_asset_create_actions(surface: ActionSurface<'_>, context
             };
             let assets = context.session().borrow().snapshot().assets;
             let name = unique_asset_stem(&assets, "scripts", "NewScript");
-            let path = format!("assets/scripts/{name}.cs");
+            let path = format!("assets/scripts/csharp/{name}.cs");
             let result = run_command(&context, &window, {
                 let path = path.clone();
                 move |session| {

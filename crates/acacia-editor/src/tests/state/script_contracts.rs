@@ -39,7 +39,7 @@ fn attach_script_rejects_invalid_names() {
         "script-1",
         "PlayerController.cs",
         "acacia.asset.script",
-        "assets/scripts/PlayerController.cs",
+        "assets/scripts/csharp/PlayerController.cs",
     )]);
     state.select_node(&node_id);
 

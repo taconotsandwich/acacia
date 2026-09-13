@@ -12,4 +12,4 @@ enabled = ["acacia-script-rs"]
 startup_world = "assets/worlds/main.acacia"
 
 [native_plugins]
-game-scripts = { path = "game-scripts", importers = false }
+game-scripts = { path = "assets/scripts/rust", importers = false }

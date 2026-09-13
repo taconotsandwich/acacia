@@ -105,13 +105,13 @@ fn template_2d_skips_csharp_scaffolding() {
 
     assert!(
         !project_path
-            .join("assets/scripts/Template2dNoCs.csproj")
+            .join("assets/scripts/csharp/Template2dNoCs.csproj")
             .exists(),
         "2D template must not emit a .csproj"
     );
     assert!(
         !project_path
-            .join("assets/scripts/SampleBehaviour.cs")
+            .join("assets/scripts/csharp/SampleBehaviour.cs")
             .exists(),
         "2D template must not emit SampleBehaviour.cs"
     );
@@ -175,7 +175,7 @@ fn template_core_has_no_optional_packages_or_scripts() {
 
     let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
     assert!(manifest.engine.packages.enabled.is_empty());
-    assert!(!project_path.join("assets/scripts").exists());
+    assert!(!project_path.join("assets/scripts/csharp").exists());
     assert!(!project_path.join("assets/rendering").exists());
     let world = std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
     assert!(!world.contains("[node.components.Camera"));
@@ -237,7 +237,7 @@ fn package_driven_empty_scaffold_extends_the_core_sample() {
     );
     assert!(!project_path.join("assets/materials").exists());
     assert!(!project_path.join("assets/rendering").exists());
-    assert!(!project_path.join("assets/scripts").exists());
+    assert!(!project_path.join("assets/scripts/csharp").exists());
     assert!(!project_path
         .join("settings/project/render_pipeline.acaciadata")
         .exists());

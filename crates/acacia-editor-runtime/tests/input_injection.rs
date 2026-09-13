@@ -155,9 +155,9 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
     let project = std::env::temp_dir().join(format!("acacia-input-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);
     copy_scaffold_project(&project);
-    std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
+    std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
     std::fs::write(
-        project.join("assets/scripts/InputProbe.cs"),
+        project.join("assets/scripts/csharp/InputProbe.cs"),
         include_str!("fixtures/InputProbe.cs"),
     )
     .unwrap();

@@ -95,7 +95,7 @@ route_group! {
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Build(BuildRoute::BuildCreateScript)),
         description: "Create a new C# script asset (AcaciaScript subclass) from the project template.",
         arguments: [
-            ("name", "string", true, "Script class name (a valid C# identifier; the `.cs` file is created under assets/scripts)."),
+            ("name", "string", true, "Script class name (a valid C# identifier; the `.cs` file is created under assets/scripts/csharp)."),
         ],
         result: "command result",
         requirements: [crate::routes::RouteRequirement::OpenProject],

@@ -143,15 +143,15 @@ pub fn create_project(project: &Path) {
             include_str!("../managed_project/counter.acacia"),
         ),
         (
-            "assets/scripts/ManagedTestProject.csproj",
+            "assets/scripts/csharp/ManagedTestProject.csproj",
             include_str!("../managed_project/ManagedTestProject.csproj"),
         ),
         (
-            "assets/scripts/GameplayCounter.cs",
+            "assets/scripts/csharp/GameplayCounter.cs",
             include_str!("../managed_project/GameplayCounter.cs"),
         ),
         (
-            "assets/scripts/tests/ManagedCases.cs",
+            "assets/scripts/csharp/Tests/ManagedCases.cs",
             include_str!("../managed_project/ManagedCases.cs"),
         ),
     ];
@@ -161,7 +161,7 @@ pub fn create_project(project: &Path) {
         std::fs::write(path, source).unwrap();
     }
     let marker_directory = serde_json::to_string(&project.to_string_lossy()).unwrap();
-    std::fs::write(project.join("assets/scripts/QualificationMarkers.cs"), format!(
+    std::fs::write(project.join("assets/scripts/csharp/QualificationMarkers.cs"), format!(
         "internal static class QualificationMarkers {{ public static void Write(string name, string value) {{ if (!System.OperatingSystem.IsBrowser() && !System.OperatingSystem.IsAndroid() && !System.OperatingSystem.IsIOS()) System.IO.File.WriteAllText(System.IO.Path.Combine({marker_directory}, name), value); }} }}"
     )).unwrap();
     for name in ["fixture-ran.txt", "gameplay-ran.txt"] {

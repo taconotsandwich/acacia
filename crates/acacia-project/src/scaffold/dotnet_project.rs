@@ -452,7 +452,7 @@ pub fn generate_directory_build_props(
   <!-- Props load before SDK Compile globs. The test-build wrapper opts in
        before importing this file, leaving normal builds free of test sources. -->
   <PropertyGroup Condition="'$(AcaciaTestAssembly)' != 'true'">
-    <DefaultItemExcludes>$(DefaultItemExcludes);$(MSBuildThisFileDirectory)assets/scripts/tests/**/*.cs</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);$(MSBuildThisFileDirectory)assets/scripts/csharp/Tests/**/*.cs</DefaultItemExcludes>
   </PropertyGroup>
   <!-- Redirect IL build outputs into caches/builds so the project tree stays
        clean for normal C# tooling (IDE, `dotnet build`, metadata reload).
@@ -483,10 +483,10 @@ pub fn generate_directory_build_props(
     Ok(())
 }
 
-/// Ensure a project-named `.csproj` exists in `assets/scripts/`. Creates it from
+/// Ensure a project-named `.csproj` exists in `assets/scripts/csharp/`. Creates it from
 /// the default template if missing. Returns the path to the `.csproj`.
 pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectError> {
-    let scripts_dir = project_dir.join("assets/scripts");
+    let scripts_dir = project_dir.join("assets/scripts/csharp");
     let namespace = csharp_project_namespace(name);
     let csproj_path = scripts_dir.join(format!("{}.csproj", namespace));
     write_dotnet_global_json(project_dir)?;

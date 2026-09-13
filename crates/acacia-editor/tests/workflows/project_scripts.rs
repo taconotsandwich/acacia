@@ -23,12 +23,12 @@ fn project_script_attach_save_reopen_workflow() {
     let root = &reopened.snapshot().nodes[0];
 
     assert!(project_dir
-        .join("assets/scripts/PlayerController.cs")
+        .join("assets/scripts/csharp/PlayerController.cs")
         .exists());
     assert!(root.scripts.contains_key("Game.PlayerController"));
     assert!(reopened
         .snapshot()
         .assets
         .iter()
-        .any(|asset| asset.path == "assets/scripts/PlayerController.cs"));
+        .any(|asset| asset.path == "assets/scripts/csharp/PlayerController.cs"));
 }

@@ -127,9 +127,9 @@ fn runtime_window_input_and_asset_server_apis() {
     let project = std::env::temp_dir().join(format!("acacia-runtime-api-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);
     copy_scaffold_project(&project);
-    std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
+    std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
     std::fs::write(
-        project.join("assets/scripts/RuntimeApiProbe.cs"),
+        project.join("assets/scripts/csharp/RuntimeApiProbe.cs"),
         include_str!("fixtures/RuntimeApiProbe.cs"),
     )
     .unwrap();

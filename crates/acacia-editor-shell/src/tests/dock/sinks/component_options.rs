@@ -9,7 +9,7 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
         "script-asset",
         "Fake.cs",
         "Script",
-        "assets/scripts/Fake.cs",
+        "assets/scripts/csharp/Fake.cs",
     )]);
     state.set_script_behavior_manifest(
         vec![ScriptBehaviorEntry {

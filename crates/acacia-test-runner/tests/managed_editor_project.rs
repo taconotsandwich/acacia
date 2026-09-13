@@ -39,7 +39,7 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
     )
     .unwrap();
     fs::write(
-        project.join("assets/scripts/tests/ManagedCases.cs"),
+        project.join("assets/scripts/csharp/Tests/ManagedCases.cs"),
         include_str!("managed_editor_project/ManagedEditorCases.cs"),
     )
     .unwrap();

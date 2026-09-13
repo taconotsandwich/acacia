@@ -10,12 +10,12 @@ use super::script_manifest_output_path;
 fn script_manifest_lands_under_the_plugin_target_directory() {
     assert_eq!(
         script_manifest_output_path(
-            Path::new("/project/game-scripts"),
+            Path::new("/project/assets/scripts/rust"),
             "x86_64-unknown-linux-gnu",
             "debug",
         ),
         PathBuf::from(
-            "/project/game-scripts/target/acacia-script-inspect/x86_64-unknown-linux-gnu/debug/scripts.json"
+            "/project/assets/scripts/rust/target/acacia-script-inspect/x86_64-unknown-linux-gnu/debug/scripts.json"
         )
     );
 }

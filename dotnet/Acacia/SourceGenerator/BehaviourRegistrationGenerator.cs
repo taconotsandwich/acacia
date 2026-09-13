@@ -86,7 +86,7 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor OutsideRootGameAssemblyRule = new DiagnosticDescriptor(
             id: "ACACIA006",
             title: "Referenced game assembly was not woven by Acacia",
-            messageFormat: "Referenced assembly '{0}' contains AcaciaScript subclasses but was not built as an Acacia game assembly, so its scripts cannot register. Build it through a ProjectReference inside the project's assets/scripts so it is woven (it needs AcaciaGameAssembly), or remove the reference.",
+            messageFormat: "Referenced assembly '{0}' contains AcaciaScript subclasses but was not built as an Acacia game assembly, so its scripts cannot register. Build it through a ProjectReference inside the project's assets/scripts/csharp so it is woven (it needs AcaciaGameAssembly), or remove the reference.",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);

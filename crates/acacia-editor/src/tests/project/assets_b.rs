@@ -336,7 +336,7 @@ fn open_project_with_authored_scripts_reports_manifest_as_warning() {
         scaffold::ScaffoldOptions::default(),
     )
     .unwrap();
-    let script_path = project_dir.join("assets/scripts/SampleBehaviour.cs");
+    let script_path = project_dir.join("assets/scripts/csharp/SampleBehaviour.cs");
     std::fs::create_dir_all(script_path.parent().unwrap()).unwrap();
     std::fs::write(&script_path, "public sealed class SampleBehaviour {}\n").unwrap();
 
@@ -492,13 +492,13 @@ fn create_default_template_skips_csharp_scripts() {
 
     assert!(
         !project_dir
-            .join("assets/scripts/DefaultGame.csproj")
+            .join("assets/scripts/csharp/DefaultGame.csproj")
             .exists(),
         "3d-minimal must not scaffold a .csproj"
     );
     assert!(
         !project_dir
-            .join("assets/scripts/SampleBehaviour.cs")
+            .join("assets/scripts/csharp/SampleBehaviour.cs")
             .exists(),
         "3d-minimal must not scaffold SampleBehaviour.cs"
     );
@@ -513,12 +513,12 @@ fn create_2d_template_skips_csharp_scripts() {
     create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string())).unwrap();
 
     assert!(
-        !project_dir.join("assets/scripts/TwoDGame.csproj").exists(),
+        !project_dir.join("assets/scripts/csharp/TwoDGame.csproj").exists(),
         "2D template must not scaffold a .csproj"
     );
     assert!(
         !project_dir
-            .join("assets/scripts/SampleBehaviour.cs")
+            .join("assets/scripts/csharp/SampleBehaviour.cs")
             .exists(),
         "2D template must not scaffold SampleBehaviour.cs"
     );

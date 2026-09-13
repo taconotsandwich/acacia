@@ -23,7 +23,7 @@ pub fn create_project_script_asset(
     write_directory_build_props_if_available(&project_dir)?;
     let namespace = project_script_namespace(&manifest.project.name);
     let script_path = project_dir
-        .join("assets/scripts")
+        .join("assets/scripts/csharp")
         .join(format!("{class_name}.cs"));
     if script_path.exists() {
         return Err(EditorProjectError::ScriptExists(
@@ -32,9 +32,11 @@ pub fn create_project_script_asset(
     }
 
     std::fs::write(&script_path, script_template(&namespace, &class_name))?;
-    if let Err(err) =
-        register_project_asset(service, state, &format!("assets/scripts/{class_name}.cs"))
-    {
+    if let Err(err) = register_project_asset(
+        service,
+        state,
+        &format!("assets/scripts/csharp/{class_name}.cs"),
+    ) {
         let _ = std::fs::remove_file(&script_path);
         return Err(err);
     }

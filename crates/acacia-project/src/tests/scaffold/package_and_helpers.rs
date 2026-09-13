@@ -46,7 +46,7 @@ fn package_driven_scaffold_with_render3d_packages_writes_camera3d_world() {
     let world = std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
     assert!(world.contains("[node.components.Camera3D]"));
     assert!(world.contains("[node.components.DirectionalLight3D]"));
-    assert!(!project_path.join("assets/scripts").exists());
+    assert!(!project_path.join("assets/scripts/csharp").exists());
     let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
     assert!(!manifest.contains("[scripting]"));
 }
@@ -154,7 +154,7 @@ fn ensure_csproj_creates_when_missing() {
 
     // SampleBehaviour.cs should also be created
     assert!(project_path
-        .join("assets/scripts/SampleBehaviour.cs")
+        .join("assets/scripts/csharp/SampleBehaviour.cs")
         .exists());
     assert_eq!(
         std::fs::read(project_path.join("global.json")).unwrap(),
@@ -166,7 +166,7 @@ fn ensure_csproj_creates_when_missing() {
 fn ensure_csproj_noop_when_exists() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("ensure-noop");
-    let scripts_dir = project_path.join("assets/scripts");
+    let scripts_dir = project_path.join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
 
     let csproj_path = scripts_dir.join("MyGame.csproj");
@@ -312,7 +312,7 @@ fn ensure_csproj_sanitizes_digit_leading_project_name() {
     );
 
     let cs =
-        std::fs::read_to_string(project_path.join("assets/scripts/SampleBehaviour.cs")).unwrap();
+        std::fs::read_to_string(project_path.join("assets/scripts/csharp/SampleBehaviour.cs")).unwrap();
     assert!(
         cs.contains("namespace _3dMinimal.Scripts;"),
         "generated namespace must be a valid C# identifier: {cs}"

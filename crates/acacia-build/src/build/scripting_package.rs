@@ -56,7 +56,7 @@ pub(super) fn validate_scripting_package(
 
 /// Directory the C# compile step scans for the entry `.csproj`.
 fn scripts_dir(ctx: &BuildContext) -> PathBuf {
-    ctx.asset_dir.join("scripts")
+    ctx.asset_dir.join("scripts/csharp")
 }
 
 /// Whether the project ships C# script sources, using the *same* discovery the

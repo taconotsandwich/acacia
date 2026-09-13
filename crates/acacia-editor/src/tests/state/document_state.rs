@@ -89,7 +89,7 @@ fn dirty_state_tracks_assets_settings_and_scripts_independently() {
         "asset-2",
         "player.cs",
         "acacia.asset.script",
-        "assets/scripts/player.cs",
+        "assets/scripts/csharp/player.cs",
     )]);
     let snapshot = state.snapshot();
     assert!(snapshot.is_asset_registry_dirty);

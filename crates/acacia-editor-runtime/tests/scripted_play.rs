@@ -83,10 +83,10 @@ fn coreclr_script_executes_and_mutates_transform() {
     let project = std::env::temp_dir().join(format!("acacia-rt-script-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);
     copy_scaffold_project(&project);
-    std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
+    std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
 
     std::fs::write(
-        project.join("assets/scripts/TransformMover.cs"),
+        project.join("assets/scripts/csharp/TransformMover.cs"),
         r#"using Acacia.Engine;
 
 public sealed partial class TransformMover : AcaciaScript3D, IUpdate

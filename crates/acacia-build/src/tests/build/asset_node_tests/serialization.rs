@@ -323,7 +323,7 @@ fn pack_rejects_unsupported_field_map_version() {
     const UNSUPPORTED_VERSION: u16 = u16::MAX;
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
-    std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/scripts/csharp")).unwrap();
     std::fs::write(
         project_dir.join("acacia.toml"),
         r#"[project]
@@ -336,7 +336,7 @@ enabled = []
     )
     .unwrap();
     std::fs::write(
-        project_dir.join("assets/scripts/Game.csproj"),
+        project_dir.join("assets/scripts/csharp/Game.csproj"),
         "<Project />",
     )
     .unwrap();
@@ -367,7 +367,7 @@ enabled = []
 fn pack_preserves_zero_field_behavior_metadata() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
-    std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/scripts/csharp")).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
         project_dir.join("acacia.toml"),
@@ -381,7 +381,7 @@ enabled = []
     )
     .unwrap();
     std::fs::write(
-        project_dir.join("assets/scripts/Game.csproj"),
+        project_dir.join("assets/scripts/csharp/Game.csproj"),
         "<Project />",
     )
     .unwrap();

@@ -90,7 +90,7 @@ fn default_template_copies_only_the_3d_minimal_project() {
         "the tracked import baseline must stay committable in full"
     );
     assert!(!project_path.join("assets/materials").exists());
-    assert!(!project_path.join("assets/scripts").exists());
+    assert!(!project_path.join("assets/scripts/csharp").exists());
     assert!(!project_path.join("settings/player").exists());
 }
 
@@ -413,13 +413,13 @@ fn explicit_csharp_package_creates_csharp_project() {
         "package selection must preserve the canonical 3D world"
     );
 
-    assert!(project_path.join("assets/scripts/MyGame.csproj").exists());
+    assert!(project_path.join("assets/scripts/csharp/MyGame.csproj").exists());
     assert!(project_path
-        .join("assets/scripts/SampleBehaviour.cs")
+        .join("assets/scripts/csharp/SampleBehaviour.cs")
         .exists());
 
     let csproj =
-        std::fs::read_to_string(project_path.join("assets/scripts/MyGame.csproj")).unwrap();
+        std::fs::read_to_string(project_path.join("assets/scripts/csharp/MyGame.csproj")).unwrap();
     assert!(csproj.contains("<RootNamespace>MyGame</RootNamespace>"));
     assert!(
         !csproj.contains("engine.props"),
@@ -427,7 +427,7 @@ fn explicit_csharp_package_creates_csharp_project() {
     );
 
     let cs =
-        std::fs::read_to_string(project_path.join("assets/scripts/SampleBehaviour.cs")).unwrap();
+        std::fs::read_to_string(project_path.join("assets/scripts/csharp/SampleBehaviour.cs")).unwrap();
     assert!(cs.contains("namespace MyGame.Scripts;"));
     assert!(cs.contains("class SampleBehaviour"));
 }
