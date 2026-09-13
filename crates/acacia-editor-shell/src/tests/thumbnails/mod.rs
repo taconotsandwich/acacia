@@ -94,6 +94,7 @@ fn is_video_asset_matches_kind_and_container_extensions() {
 
 /// A single-frame GIF, larger than the thumbnail box, so the poster decode
 /// downscales to a deterministic non-square (and thus non-placeholder) size.
+#[cfg(feature = "editor-package-acacia-video")]
 fn poster_gif() -> Vec<u8> {
     use image::codecs::gif::{GifEncoder, Repeat};
     use image::{Delay, Frame, Rgba, RgbaImage};

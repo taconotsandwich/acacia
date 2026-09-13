@@ -8,6 +8,7 @@ use acacia_core::AssetId;
 use acacia_editor::state::AssetEntry;
 use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportBatchCancellation, ImportOutcome};
 
+#[cfg(feature = "editor-package-acacia-import-aseprite")]
 use super::test_support::fixture_project_import_service;
 
 fn exts(list: &[&str]) -> HashSet<String> {

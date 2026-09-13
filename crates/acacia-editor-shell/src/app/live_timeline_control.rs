@@ -138,8 +138,3 @@ pub(super) fn live_timeline_scrub(
 ) -> EditorHostResponse {
     live_error_response("Timeline scrub preview is unavailable: acacia-timeline is not enabled.")
 }
-
-#[cfg(not(feature = "editor-package-acacia-timeline"))]
-pub(super) fn abort_live_timeline_scrub(_window: &MainWindow, _actions: &ActionContext) -> bool {
-    false
-}

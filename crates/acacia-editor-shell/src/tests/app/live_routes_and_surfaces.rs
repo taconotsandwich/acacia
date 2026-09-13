@@ -213,6 +213,7 @@ fn live_control_decoder_rejects_incomplete_and_old_envelopes() {
 }
 
 #[test]
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_scrub_state_releases_ownership_exactly_once() {
     let mut state = super::super::render_coordinator::TimelineScrubState::default();
     assert!(!state.is_active());
