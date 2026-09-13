@@ -457,6 +457,9 @@ pub fn generate_directory_build_props(
   <PropertyGroup>
     <BaseOutputPath>{script_bin_path}/$(MSBuildProjectName)</BaseOutputPath>
     <BaseIntermediateOutputPath>{script_obj_path}/$(MSBuildProjectName)</BaseIntermediateOutputPath>
+    <!-- SDK exclusions follow the redirected paths; keep conventional output
+         trees excluded, including those under nested script projects. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="AcaciaGameAssembly" />

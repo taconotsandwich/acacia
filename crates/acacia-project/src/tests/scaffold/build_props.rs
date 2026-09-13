@@ -1,4 +1,145 @@
 #[test]
+fn redirected_outputs_exclude_conventional_bin_and_obj_compile_items() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_path = dir.path().join("managed output exclusions");
+    let scripts = project_path.join("assets/scripts");
+    let entry = scripts.join("Game.csproj");
+    let library = scripts.join("Core/Moment.Core.csproj");
+    for csproj in [&entry, &library] {
+        std::fs::create_dir_all(csproj.parent().unwrap()).unwrap();
+        std::fs::write(
+            csproj,
+            r#"<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+</Project>"#,
+        )
+        .unwrap();
+    }
+    let authored = [
+        "Game.cs",
+        "Properties/AssemblyInfo.cs",
+        "Core/Core.cs",
+        "Core/Properties/AssemblyInfo.cs",
+        "binary/Keep.cs",
+        "objects/Keep.cs",
+    ];
+    let generated = [
+        "obj/Debug/net10.0/.NETCoreApp,Version=v10.0.AssemblyAttributes.cs",
+        "obj/Debug/net10.0/Game.AssemblyInfo.cs",
+        "bin/Debug/net10.0/Generated.cs",
+        "Core/obj/Debug/net10.0/.NETCoreApp,Version=v10.0.AssemblyAttributes.cs",
+        "Core/obj/Debug/net10.0/Moment.Core.AssemblyInfo.cs",
+        "Core/bin/Release/net10.0/Generated.cs",
+    ];
+    for source in authored.iter().chain(&generated).chain(&[
+        "Excluded.cs",
+        "Core/Excluded.cs",
+        "tests/GameTests.cs",
+    ]) {
+        let path = scripts.join(source);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(
+            path,
+            "[assembly: System.Reflection.AssemblyMetadata(\"fixture\", \"kept\")]\n",
+        )
+        .unwrap();
+    }
+    let paths = EnginePaths {
+        engine_dll: dir.path().join("Acacia.Engine.dll"),
+        source_generator_dll: None,
+        weaver_dll: None,
+    };
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-script-cs"]).unwrap();
+    generate_directory_build_props(&project_path, &paths, &packages, Some(&entry), &[]).unwrap();
+    // Seed an existing exclusion before the generated props, as a build wrapper can.
+    let wrapper = project_path.join("Evaluation.props");
+    std::fs::write(
+        &wrapper,
+        r#"<Project>
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/Excluded.cs</DefaultItemExcludes>
+  </PropertyGroup>
+  <Import Project="Directory.Build.props" />
+</Project>"#,
+    )
+    .unwrap();
+
+    for csproj in [&library, &entry] {
+        for test_assembly in [false, true] {
+            let output = std::process::Command::new("dotnet")
+                .current_dir(&project_path)
+                .args(["msbuild", "-nologo", "-maxCpuCount:1", "-nodeReuse:false"])
+                .arg(csproj)
+                .arg("-getItem:Compile")
+                .arg("-getProperty:BaseOutputPath,BaseIntermediateOutputPath,GenerateAssemblyInfo,GenerateTargetFrameworkAttribute")
+                .arg(format!("-p:DirectoryBuildPropsPath={}", wrapper.display()))
+                .arg(format!("-p:AcaciaTestAssembly={test_assembly}"))
+                .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+                .env("DOTNET_NOLOGO", "1")
+                .output()
+                .expect("evaluate generated build props with the .NET SDK");
+            assert!(
+                output.status.success(),
+                "MSBuild evaluation failed for {} (test={test_assembly}):\n{}\n{}",
+                csproj.display(),
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let evaluated: serde_json::Value = serde_json::from_slice(&output.stdout)
+                .expect("MSBuild Compile items and properties as JSON");
+            let mut compile = evaluated["Items"]["Compile"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|item| item["Identity"].as_str().unwrap().replace('\\', "/"))
+                .collect::<Vec<_>>();
+            let mut expected = if csproj == &entry {
+                authored
+                    .iter()
+                    .map(|path| path.to_string())
+                    .collect::<Vec<_>>()
+            } else {
+                vec![
+                    "Core.cs".to_string(),
+                    "Properties/AssemblyInfo.cs".to_string(),
+                ]
+            };
+            if test_assembly && csproj == &entry {
+                expected.push("tests/GameTests.cs".to_string());
+            }
+            compile.sort();
+            expected.sort();
+            assert_eq!(
+                compile,
+                expected,
+                "Compile items for {} (test={test_assembly})",
+                csproj.display()
+            );
+            let properties = &evaluated["Properties"];
+            for (property, directory) in [
+                ("BaseOutputPath", "bin"),
+                ("BaseIntermediateOutputPath", "obj"),
+            ] {
+                let actual = PathBuf::from(properties[property].as_str().unwrap());
+                let expected = acacia_paths::project_cache_dir(&project_path)
+                    .join("scripts")
+                    .join(directory)
+                    .join(csproj.file_stem().unwrap());
+                assert_eq!(actual, expected, "{property}");
+            }
+            for property in ["GenerateAssemblyInfo", "GenerateTargetFrameworkAttribute"] {
+                assert_eq!(properties[property], "true", "{property}");
+            }
+        }
+    }
+    for source in generated {
+        assert!(scripts.join(source).is_file(), "preserve existing {source}");
+    }
+}
+
+#[test]
 fn generates_directory_build_props_when_paths_provided() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("props-test");
