@@ -294,14 +294,14 @@ gpu-material-unlit-vertex-override:
 gpu-light2d-plugin:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-light2d --test integration plugin::light2d_plugin_bootstraps_gpu_resources_when_device_present -- --exact
 
-# editor shell model-thumbnail GPU contracts
+# editor host model-thumbnail GPU contracts
 [group("gpu"), group("unix-desktop")]
-[metadata("id=gpu.shell-model-thumbnails", "timeout=1200", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.host-model-thumbnails", "timeout=1200", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-gpu-shell-model-thumbnails:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --bin acacia-editor-shell --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui,editor-package-acacia-video app::background_work::model_thumbnails::tests::gpu_tests:: --
+gpu-host-model-thumbnails:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --lib --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui,editor-package-acacia-video model_thumbnails::tests::gpu_tests:: --
 
 # scripting FFI GPU readback contract
 [group("gpu"), group("general")]

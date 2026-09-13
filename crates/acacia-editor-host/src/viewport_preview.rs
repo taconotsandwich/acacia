@@ -1,6 +1,8 @@
+use acacia_editor::authoring_source::node_asset_source_path;
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor::authoring_source::project_source_file;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor::authoring_source::ui_document_source_path;
-use acacia_editor::authoring_source::{node_asset_source_path, project_source_file};
 
 use acacia_core::AssetId;
 use acacia_editor::session::EditorSession;
