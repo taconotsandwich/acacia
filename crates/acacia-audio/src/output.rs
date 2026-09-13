@@ -437,14 +437,6 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
             format!("default audio output device probe could not open and start: {err}")
         })?;
     let clock = &resources.clock;
-    if clock.sample_rate() != AUDIO_OUTPUT_PROBE_SAMPLE_RATE {
-        drop(stream);
-        return Err(format!(
-            "default audio output device does not support the required {} Hz probe rate (opened at {} Hz)",
-            AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
-            clock.sample_rate()
-        ));
-    }
     let initial_samples = clock.current_samples();
     let deadline = Instant::now() + AUDIO_OUTPUT_PROBE_TIMEOUT;
 
