@@ -85,8 +85,8 @@ fn quality_runtime_clean_warnings_step() -> Step {
     Step::command(
         "quality.warnings-runtime-clean",
         "runtime and game package warnings",
-        "cargo",
-        crate::warnings::runtime_clean_clippy_args(),
+        "just",
+        vec!["warnings-runtime"],
     )
     .no_cache()
     .with_timeout(Duration::from_secs(1_800))
@@ -96,8 +96,8 @@ fn quality_editor_warnings_step() -> Step {
     Step::command(
         "quality.warnings-editor",
         "editor warnings",
-        "cargo",
-        crate::warnings::editor_clippy_args(),
+        "just",
+        vec!["warnings-editor"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
@@ -108,8 +108,8 @@ fn quality_machete_step() -> Step {
     Step::command(
         "quality.cargo-machete",
         "cargo-machete unused-dependency gate",
-        "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "check", "machete"],
+        "just",
+        vec!["machete"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
@@ -135,8 +135,8 @@ fn quality_deny_step() -> Step {
     Step::command(
         "quality.cargo-deny",
         "cargo-deny supply-chain policy",
-        "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "check", "deny"],
+        "just",
+        vec!["deny"],
     )
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)

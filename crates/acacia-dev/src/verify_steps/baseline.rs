@@ -80,7 +80,7 @@ pub(crate) fn windows_steps() -> Vec<Step> {
 
 pub(crate) fn fast_steps() -> Vec<Step> {
     let mut steps = vec![
-        Step::command("fast.rustfmt", "rustfmt check", "cargo", vec!["fmt", "--check"])
+        Step::command("fast.rustfmt", "rustfmt check", "just", vec!["fmt"])
             .no_cache()
             .with_timeout(Duration::from_secs(120)),
         Step::command(
@@ -130,14 +130,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         Step::command(
             "fast.game-cli-clippy",
             "game CLI baseline clippy",
-            "cargo",
-            vec![
-                "clippy",
-                "--no-deps",
-                "-p",
-                "acacia-cli",
-                "--all-targets",
-            ],
+            "just",
+            vec!["clippy-game"],
         )
         .no_cache()
         // Clippy builds under the shared artifact-directory lock alongside
@@ -146,14 +140,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         Step::command(
             "fast.dev-cli-clippy",
             "dev tooling baseline clippy",
-            "cargo",
-            vec![
-                "clippy",
-                "--no-deps",
-                "-p",
-                "acacia-dev",
-                "--all-targets",
-            ],
+            "just",
+            vec!["clippy-dev"],
         )
         .no_cache()
         .requiring_host(HostPlatform::UnixDesktop)
@@ -161,18 +149,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         Step::command(
             "fast.editor-clippy",
             "editor baseline clippy",
-            "cargo",
-            vec![
-                "clippy",
-                "--no-deps",
-                "-p",
-                "acacia-editor",
-                "-p",
-                "acacia-editor-runtime",
-                "-p",
-                "acacia-editor-mcp",
-                "--all-targets",
-            ],
+            "just",
+            vec!["clippy-editor"],
         )
         .no_cache()
         .requiring_host(HostPlatform::UnixDesktop)

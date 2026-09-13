@@ -1,0 +1,267 @@
+# Commands shared by direct invocation and verifier maintenance steps.
+fmt:
+    @cargo fmt --check
+
+# Run the dependency policy checker; arguments go to cargo-deny.
+deny *args:
+    @env -u CARGO_PKG_NAME cargo deny check "$@"
+
+# Find unused Cargo dependencies.
+machete:
+    @env -u CARGO_PKG_NAME cargo machete
+
+# Check the Kubernetes lifecycle on the configured Linux host.
+k8s:
+    @containers/kubernetes/conformance
+
+clippy-game:
+    @cargo clippy --no-deps -p acacia-cli --all-targets
+
+clippy-dev:
+    @cargo clippy --no-deps -p acacia-dev --all-targets
+
+clippy-editor:
+    @cargo clippy --no-deps -p acacia-editor -p acacia-editor-runtime -p acacia-editor-mcp --all-targets
+
+warnings-runtime:
+    @cargo clippy \
+        -p acacia \
+        -p acacia-acceptance-native-script-probe \
+        -p acacia-animation2d \
+        -p acacia-animation3d \
+        -p acacia-api-desc \
+        -p acacia-api-manifest \
+        -p acacia-app \
+        -p acacia-aseprite \
+        -p acacia-asset \
+        -p acacia-audio \
+        -p acacia-behavior \
+        -p acacia-benchmark-support \
+        -p acacia-binary \
+        -p acacia-bindgen \
+        -p acacia-boot \
+        -p acacia-boot-linkcheck \
+        -p acacia-build \
+        -p acacia-cli \
+        -p acacia-cloth \
+        -p acacia-collections \
+        -p acacia-console \
+        -p acacia-core \
+        -p acacia-derive \
+        -p acacia-dev-bundle \
+        -p acacia-dylib \
+        -p acacia-ecs \
+        -p acacia-fs \
+        -p acacia-editor-manifest \
+        -p acacia-editor-play \
+        -p acacia-editor-protocol \
+        -p acacia-editor-test-support \
+        -p acacia-engine-identity \
+        -p acacia-engine-packages \
+        -p acacia-fbx \
+        -p acacia-gizmos \
+        -p acacia-gltf \
+        -p acacia-gpu \
+        -p acacia-gpu-test-support \
+        -p acacia-graph \
+        -p acacia-graph-view \
+        -p acacia-graph-view-build \
+        -p acacia-graph-view-ui \
+        -p acacia-http \
+        -p acacia-http-cdylib \
+        -p acacia-image \
+        -p acacia-import \
+        -p acacia-import-cli \
+        -p acacia-import-protocol \
+        -p acacia-import-support \
+        -p acacia-import-test-support \
+        -p acacia-input \
+        -p acacia-input-core \
+        -p acacia-light2d \
+        -p acacia-light3d \
+        -p acacia-line \
+        -p acacia-loader \
+        -p acacia-material \
+        -p acacia-mesh \
+        -p acacia-model-import \
+        -p acacia-navigation-core \
+        -p acacia-navigation2d \
+        -p acacia-navigation3d \
+        -p acacia-net \
+        -p acacia-net-cdylib \
+        -p acacia-net-derive \
+        -p acacia-node \
+        -p acacia-obj \
+        -p acacia-paths \
+        -p acacia-physics2d \
+        -p acacia-physics2d-rapier \
+        -p acacia-physics3d \
+        -p acacia-physics3d-rapier \
+        -p acacia-pkg \
+        -p acacia-post \
+        -p acacia-process-supervisor \
+        -p acacia-profiler \
+        -p acacia-project \
+        -p acacia-reflect \
+        -p acacia-render \
+        -p acacia-render2d \
+        -p acacia-render3d \
+        -p acacia-rhi \
+        -p acacia-rhi-ash \
+        -p acacia-rhi-metal \
+        -p acacia-rhi-wgpu \
+        -p acacia-run \
+        -p acacia-runtime \
+        -p acacia-runtime-cdylib \
+        -p acacia-script-cs \
+        -p acacia-script-manifest \
+        -p acacia-script-rs \
+        -p acacia-script-rs-derive \
+        -p acacia-scripting-build \
+        -p acacia-scripting-core \
+        -p acacia-scripting-ffi \
+        -p acacia-shader \
+        -p acacia-shader-aot \
+        -p acacia-storage \
+        -p acacia-terrain \
+        -p acacia-terrain-import \
+        -p acacia-test \
+        -p acacia-test-derive \
+        -p acacia-test-host \
+        -p acacia-test-runner \
+        -p acacia-tilemap \
+        -p acacia-tween \
+        -p acacia-ufbx \
+        -p acacia-ui \
+        -p acacia-ui-api \
+        -p acacia-ui-compiler \
+        -p acacia-ui-controls \
+        -p acacia-ui-core \
+        -p acacia-ui-layout \
+        -p acacia-ui-paint \
+        -p acacia-ui-style \
+        -p acacia-ui-text \
+        -p acacia-validation \
+        -p acacia-vfx \
+        -p acacia-video \
+        -p acacia-video-ffmpeg \
+        -p acacia-video-fixtures \
+        -p acacia-video-videotoolbox \
+        -p acacia-video-vulkan \
+        -p acacia-wgsl-minify \
+        -p acacia-window \
+        -p acacia-winit \
+        -p acacia-world-hydrate \
+        --all-targets --locked \
+        --features acacia-animation2d/render \
+        --features acacia-audio/dimension-2d \
+        --features acacia-audio/dimension-3d \
+        --features acacia-audio/ffi \
+        --features acacia-boot-linkcheck/bare \
+        --features acacia-boot-linkcheck/desktop \
+        --features acacia-cloth/ffi \
+        --features acacia-dylib/loader \
+        --features acacia-ecs/dimension-2d \
+        --features acacia-ecs/dimension-3d \
+        --features acacia-import/acacia-animation3d \
+        --features acacia-import/acacia-graph \
+        --features acacia-import/acacia-import-fbx \
+        --features acacia-import/acacia-import-gltf \
+        --features acacia-import/acacia-rendering \
+        --features acacia-import/acacia-rendering2d \
+        --features acacia-import/import-worker \
+        --features acacia-import/import-worker-fixtures \
+        --features acacia-input/authoring \
+        --features acacia-light2d/shader-authoring \
+        --features acacia-light3d/shader-authoring \
+        --features acacia-line/ffi \
+        --features acacia-line/shader-authoring \
+        --features acacia-loader/authoring \
+        --features acacia-loader/std \
+        --features acacia-material/shader-authoring \
+        --features acacia-model-import/animation \
+        --features acacia-model-import/mesh \
+        --features acacia-navigation-core/ffi \
+        --features acacia-navigation2d/ffi \
+        --features acacia-net/authority \
+        --features acacia-net/insecure-skip-verify \
+        --features acacia-net/replication \
+        --features acacia-node/authoring \
+        --features acacia-node/dimension-2d \
+        --features acacia-node/scripting \
+        --features acacia-node/std \
+        --features acacia-physics2d/ffi \
+        --features acacia-physics3d/ffi \
+        --features acacia-post/post3d \
+        --features acacia-post/shader-authoring \
+        --features acacia-render/shader-authoring \
+        --features acacia-render2d/ffi \
+        --features acacia-render2d/lighting-2d \
+        --features acacia-render2d/render \
+        --features acacia-render2d/shader-authoring \
+        --features acacia-render3d/shader-authoring \
+        --features acacia-script-rs/plugin \
+        --features acacia-script-rs/std \
+        --features acacia-scripting-core/dimension-2d \
+        --features acacia-scripting-core/dimension-3d \
+        --features acacia-scripting-core/managed \
+        --features acacia-shader/authoring \
+        --features acacia-shader/compute \
+        --features acacia-shader/graph-authoring \
+        --features acacia-terrain/authoring \
+        --features acacia-terrain/ffi \
+        --features acacia-terrain/physics-3d \
+        --features acacia-terrain/runtime-render \
+        --features acacia-terrain/shader-authoring \
+        --features acacia-terrain/source \
+        --features acacia-test-runner/build \
+        --features acacia-tilemap/ffi \
+        --features acacia-tilemap/physics-2d \
+        --features acacia-tilemap/render \
+        --features acacia-tilemap/shader-authoring \
+        --features acacia-tween/dimension-3d \
+        --features acacia-tween/ffi \
+        --features acacia-tween/profiler \
+        --features acacia-ui-paint/shader-authoring \
+        --features acacia-video-fixtures/generator \
+        --features acacia/acacia-audio \
+        --features acacia/acacia-input \
+        --features acacia/acacia-physics2d \
+        --features acacia/acacia-physics3d \
+        --features acacia/acacia-rendering3d \
+        -- -D warnings
+
+warnings-editor:
+    @cargo clippy \
+        -p acacia-acceptance \
+        -p acacia-dev \
+        -p acacia-editor \
+        -p acacia-editor-cdylib \
+        -p acacia-editor-cli \
+        -p acacia-editor-host \
+        -p acacia-editor-mcp \
+        -p acacia-editor-runtime \
+        -p acacia-editor-shell \
+        -p acacia-editor-theme \
+        -p acacia-launcher \
+        -p acacia-play-child \
+        --all-targets --locked \
+        --features acacia-editor-runtime/editor-package-acacia-rendering \
+        --features acacia-editor-runtime/editor-package-acacia-video \
+        --features acacia-editor-shell/editor-package-acacia-editor \
+        --features acacia-editor-shell/editor-package-acacia-rendering \
+        --features acacia-editor-shell/editor-package-acacia-rendering2d \
+        --features acacia-editor-shell/editor-package-acacia-rendering3d \
+        --features acacia-editor-shell/editor-package-acacia-ui \
+        --features acacia-editor/editor-package-acacia-animation3d \
+        --features acacia-editor/editor-package-acacia-navigation3d \
+        --features acacia-editor/editor-package-acacia-rendering3d \
+        --features acacia-editor/editor-package-acacia-timeline \
+        --features acacia-editor/editor-package-acacia-ui \
+        --features acacia-editor/import-worker-fixtures \
+        --features acacia-play-child/play-backend \
+        -- -D warnings
+
+# Lint every package supported by this host.
+warnings: warnings-runtime
+    @case "$(rustc -vV)" in *"host: aarch64-apple-darwin"*|*"host: x86_64-unknown-linux-gnu"*) just warnings-editor ;; esac

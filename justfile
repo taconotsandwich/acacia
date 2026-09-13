@@ -1,5 +1,7 @@
 set positional-arguments
 
+import ".config/just/maintenance.just"
+
 # Show tasks. Every task has a default; use `just <task> --help` for options.
 [private]
 default:

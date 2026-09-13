@@ -12,13 +12,9 @@ fn command_help_works_without_a_workspace_or_external_tools() {
         vec!["check", "tiers"],
         vec!["check", "bindgen"],
         vec!["check", "complexity"],
-        vec!["check", "deny"],
-        vec!["check", "k8s"],
         vec!["check", "line-cap"],
-        vec!["check", "machete"],
         vec!["check", "nativeaot"],
         vec!["check", "toolchain"],
-        vec!["check", "warnings"],
         vec!["plan"],
         vec!["inspect"],
         vec!["inspect", "core"],
@@ -82,12 +78,9 @@ fn individual_checks_reject_extra_arguments_before_starting_tools() {
     for arguments in [
         vec!["check", "bindgen"],
         vec!["check", "complexity"],
-        vec!["check", "k8s"],
         vec!["check", "line-cap"],
-        vec!["check", "machete"],
         vec!["check", "nativeaot"],
         vec!["check", "toolchain"],
-        vec!["check", "warnings"],
         vec!["bench", "check"],
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev"))

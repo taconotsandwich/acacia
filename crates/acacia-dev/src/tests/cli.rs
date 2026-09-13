@@ -410,8 +410,9 @@ fn fast_tier_is_a_baseline_repository_gate() {
         .find(|step| step.name == "game CLI baseline clippy")
         .expect("fast verification must lint the cross-platform game CLI");
     assert_eq!(game_cli_clippy.kind, StepKind::Command);
-    assert!(game_cli_clippy.args.contains(&"acacia-cli"));
-    assert!(!game_cli_clippy.args.contains(&"acacia-dev"));
+    let game_args = crate::warnings::arguments(game_cli_clippy.args[0]);
+    assert!(game_args.iter().any(|arg| arg == "acacia-cli"));
+    assert!(!game_args.iter().any(|arg| arg == "acacia-dev"));
     let dev_clippy = steps
         .iter()
         .find(|step| step.name == "dev tooling baseline clippy")
@@ -420,8 +421,9 @@ fn fast_tier_is_a_baseline_repository_gate() {
         dev_clippy.kind,
         StepKind::HostRequired(HostPlatform::UnixDesktop)
     );
-    assert!(dev_clippy.args.contains(&"acacia-dev"));
-    assert!(!dev_clippy.args.contains(&"acacia-cli"));
+    let dev_args = crate::warnings::arguments(dev_clippy.args[0]);
+    assert!(dev_args.iter().any(|arg| arg == "acacia-dev"));
+    assert!(!dev_args.iter().any(|arg| arg == "acacia-cli"));
     assert!(steps
         .iter()
         .any(|step| step.name == "editor crate unit and integration tests"));

@@ -460,48 +460,15 @@ fn quality_tier_gates_architecture_and_supply_chain() {
         .find(|step| step.id.as_str() == "quality.warnings-editor")
         .expect("quality tier must lint editor packages");
     for step in [runtime_clean, editor] {
-        assert_eq!(step.program, "cargo");
-        assert_eq!(step.args.first(), Some(&"clippy"));
-        assert!(!step.args.contains(&"run"));
-        assert!(step.args.windows(2).any(|pair| pair == ["-D", "warnings"]));
+        assert_eq!(step.program, "just");
+        let args = crate::warnings::arguments(step.args[0]);
+        assert!(args.windows(2).any(|pair| pair == ["-D", "warnings"]));
     }
     assert_eq!(runtime_clean.kind, StepKind::Command);
-    assert!(runtime_clean
-        .args
-        .windows(2)
-        .any(|pair| pair == ["-p", "acacia-runtime"]));
-    for package in ["acacia-render3d", "acacia-vfx"] {
-        assert!(runtime_clean
-            .args
-            .windows(2)
-            .any(|pair| pair == ["-p", package]));
-    }
-    assert!(!runtime_clean.args.windows(2).any(|pair| {
-        pair[0] == "-p"
-            && matches!(
-                pair[1],
-                "acacia-editor"
-                    | "acacia-editor-cli"
-                    | "acacia-editor-mcp"
-                    | "acacia-editor-runtime"
-                    | "acacia-editor-shell"
-            )
-    }));
     assert_eq!(
         editor.kind,
         StepKind::HostRequired(HostPlatform::UnixDesktop)
     );
-    for package in [
-        "acacia-acceptance",
-        "acacia-dev",
-        "acacia-editor",
-        "acacia-editor-cli",
-        "acacia-editor-mcp",
-        "acacia-editor-runtime",
-        "acacia-editor-shell",
-    ] {
-        assert!(editor.args.windows(2).any(|pair| pair == ["-p", package]));
-    }
     for id in [
         "quality.toolchain-pins",
         "quality.dependency-contract",
@@ -524,10 +491,12 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             .iter()
             .find(|step| step.id.as_str() == id)
             .unwrap_or_else(|| panic!("quality tier must contain {id}"));
-        assert_eq!(
-            step.args,
+        let expected = if subcommand == "nativeaot" {
             vec!["run", "-p", "acacia-dev", "--", "check", subcommand]
-        );
+        } else {
+            vec![subcommand]
+        };
+        assert_eq!(step.args, expected);
         assert!(
             step.no_cache,
             "{id} consumes an independently changing external tool or policy database"

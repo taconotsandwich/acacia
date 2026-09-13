@@ -26,7 +26,8 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
     let actual_lint_ids = steps
         .iter()
         .filter(|step| {
-            step.program == "cargo"
+            (step.program == "just" && matches!(step.args.first().copied(), Some("fmt" | "clippy-game" | "clippy-dev" | "clippy-editor" | "warnings-runtime" | "warnings-editor")))
+                || step.program == "cargo"
                 && crate::verify::cargo_command(&step.args)
                     .is_some_and(|(command, _)| matches!(command, "fmt" | "clippy"))
         })
@@ -42,7 +43,6 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
             .iter()
             .find(|step| step.id.as_str() == id)
             .unwrap_or_else(|| panic!("missing tool-sensitive gate {id}"));
-        assert_eq!(step.program, "cargo", "{id}");
         assert!(step.no_cache, "{id} must execute on every verifier run");
         assert!(!step.cache_eligible(), "{id} must reject historical passes");
     }

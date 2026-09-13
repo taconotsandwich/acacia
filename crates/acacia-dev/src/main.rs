@@ -1,11 +1,12 @@
 use std::{
     env,
     path::{Path, PathBuf},
-    process::{Command, ExitCode, Stdio},
+    process::{Command, ExitCode},
 };
 #[cfg(test)]
 use std::{
     ffi::OsStr,
+    process::Stdio,
     time::{Duration, Instant},
 };
 
@@ -17,7 +18,6 @@ mod cargo_hack;
 mod complexity;
 mod copyleft;
 mod coverage;
-mod deny;
 #[cfg(test)]
 #[path = "tests/dependency_contract/mod.rs"]
 mod dependency_contract;
@@ -28,7 +28,6 @@ mod git_source_files;
 mod import_artifacts;
 mod inspect;
 mod line_cap;
-mod machete;
 mod managed_artifacts;
 mod managed_contract;
 mod miri;
@@ -46,6 +45,8 @@ mod toolchain;
 mod ui_session;
 mod unsafe_budget;
 mod verify;
+#[cfg(test)]
+#[path = "tests/warnings/mod.rs"]
 mod warnings;
 
 #[cfg(test)]
@@ -175,29 +176,10 @@ fn require_tool_in_path(tool: &str) -> Result<(), String> {
     Err(format!("{tool} is required"))
 }
 
-fn require_cargo_subcommand(subcommand: &str, install_hint: &str) -> Result<(), String> {
-    let unavailable = cargo_subcommand_unavailable_message(subcommand, install_hint);
-    let status = cargo_subcommand_command(subcommand)
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|err| format!("{unavailable}; failed to start cargo: {err}"))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(unavailable)
-    }
-}
-
 fn cargo_subcommand_command(subcommand: &str) -> Command {
     let mut command = Command::new("cargo");
     command.env_remove("CARGO_PKG_NAME").arg(subcommand);
     command
-}
-
-fn cargo_subcommand_unavailable_message(subcommand: &str, install_hint: &str) -> String {
-    format!("cargo {subcommand} is required; install it with `{install_hint}`")
 }
 
 fn run_status(root: &Path, program: &str, args: &[String]) -> Result<(), String> {
