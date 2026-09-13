@@ -23,7 +23,10 @@ pub use declarations::{
 };
 
 pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
-pub use project::{apply_startup_inspector_editors, load_project_startup_declarations};
+pub use project::{
+    apply_startup_inspector_editors, load_project_editor_declarations,
+    load_project_startup_declarations, reload_project_editor_declarations,
+};
 pub use rust_producer::RustDeclarationProducer;
 
 use bootstrap::{resolve_callback, StartupShutdownFn, StartupStringFn};

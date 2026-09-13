@@ -12,6 +12,8 @@ pub mod import_watcher;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod play_runtime;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_init;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_packages;
@@ -22,6 +24,8 @@ pub mod project_window;
     any(test, feature = "route-samples")
 ))]
 pub mod route_samples;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod script_build;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod session_thread;
 #[cfg(feature = "editor-package-acacia-editor")]

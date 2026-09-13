@@ -70,7 +70,7 @@ fn remove_toast_drops_only_the_matching_id_and_tolerates_a_missing_one() {
 /// call site (finding: `Warn` must be wired, not left `#[allow(dead_code)]`).
 /// The toast must only fire once the build itself succeeded, using the
 /// `descriptor_warning` captured before `outcome` moves into
-/// `apply_script_build_result_with_live_reload`.
+/// `apply_script_build_result`.
 #[test]
 fn build_completion_raises_a_warn_toast_for_a_descriptor_warning_on_success() {
     let builds_src = include_str!("../../app/background_work/builds.rs");
@@ -78,7 +78,7 @@ fn build_completion_raises_a_warn_toast_for_a_descriptor_warning_on_success() {
     assert!(
         builds_src.contains("let warning = outcome.descriptor_warning.clone();"),
         "the descriptor warning must be captured before `outcome` moves into \
-         apply_script_build_result_with_live_reload"
+         apply_script_build_result"
     );
 
     let success_arm_start = builds_src

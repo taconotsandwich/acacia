@@ -166,6 +166,7 @@ test-support = ["dep:acacia-gpu-test-support"]
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
+acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

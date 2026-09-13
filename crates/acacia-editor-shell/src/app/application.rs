@@ -1,3 +1,4 @@
+use acacia_editor_host::managed_editor::load_project_editor_declarations;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -30,8 +31,7 @@ use super::gpu_context::EditorGpuContext;
 use super::live_control::LiveDispatcher;
 use super::live_endpoint::LiveEndpoint;
 use super::managed_declarations::{
-    load_project_editor_declarations, managed_menu_entries, managed_window_panels,
-    node_create_menu_entries,
+    managed_menu_entries, managed_window_panels, node_create_menu_entries,
 };
 use super::play_actions::presentation::PlayPresentation;
 use super::play_session::sync_play_session_state;

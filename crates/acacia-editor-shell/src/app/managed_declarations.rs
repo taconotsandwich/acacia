@@ -4,7 +4,6 @@ use std::rc::Rc;
 
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
-use acacia_editor_manifest::build_builtin_manifest;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::dock::{self, bind::ManagedPanelDescriptor};
@@ -13,28 +12,6 @@ use crate::{EditorBridge, MainWindow, ManagedMenuEntry, NodeCreateMenuEntry};
 
 use super::console::push_console_entry_synced;
 use super::floating_windows::FloatingWindows;
-
-pub(super) fn load_project_editor_declarations(
-    project_root: &Path,
-    extra_plugin_assembly: Option<&Path>,
-) -> Result<ManagedEditorDeclarations, managed_editor::ManagedEditorLoadError> {
-    let assembly = match extra_plugin_assembly {
-        Some(path) => Some(path.to_path_buf()),
-        None => acacia_editor::project::built_script_assembly(project_root)
-            .map_err(|error| managed_editor::ManagedEditorLoadError::Project(error.to_string()))?,
-    };
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    ))]
-    let managed = Some(managed_editor::default_declaration_producer());
-    #[cfg(not(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    )))]
-    let managed = None;
-    managed_editor::load_project_startup_declarations(project_root, managed, assembly.as_deref())
-}
 
 /// Replace the full startup declaration set after either script build succeeds.
 /// A failed load leaves the current set and its inspector registrations intact.
@@ -45,24 +22,13 @@ pub(super) fn reload_editor_declarations_after_build(
     floating_windows: &FloatingWindows,
     script_assembly_path: Option<&Path>,
 ) {
-    let project_root = std::path::PathBuf::from(session.borrow().project_path());
-    let loaded: Result<_, managed_editor::ManagedEditorLoadError> = (|| {
-        let manifest = match session.borrow().component_manifest().cloned() {
-            Some(manifest) => manifest,
-            None => build_builtin_manifest().map_err(|error| {
-                managed_editor::ManagedEditorLoadError::Project(error.to_string())
-            })?,
-        };
-        let declarations = load_project_editor_declarations(&project_root, script_assembly_path)?;
-        Ok((declarations, manifest))
-    })();
+    let loaded = managed_editor::reload_project_editor_declarations(
+        &mut session.borrow_mut(),
+        &mut managed_editor.borrow_mut(),
+        script_assembly_path,
+    );
     match loaded {
-        Ok((declarations, manifest)) => {
-            managed_editor::apply_startup_inspector_editors(
-                &mut session.borrow_mut(),
-                &declarations,
-            );
-            *managed_editor.borrow_mut() = declarations;
+        Ok(manifest) => {
             let declarations = managed_editor.borrow();
             let entries = node_create_menu_entries(&declarations, &manifest);
             let menus = managed_menu_entries(&declarations);

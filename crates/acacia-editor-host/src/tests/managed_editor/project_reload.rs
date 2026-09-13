@@ -164,3 +164,26 @@ fn invalid_artifact_does_not_replace_loaded_inspector_declarations() {
     assert!(producer.startup_declarations(None, &|_| Ok(())).is_err());
     assert_eq!(session.inspector_editors(), inspectors);
 }
+
+#[test]
+fn failed_project_reload_preserves_the_active_document_and_registrations() {
+    let project = fixture();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project(
+        "declarations",
+        project.path().display().to_string(),
+        "ready",
+    );
+    let mut session = acacia_editor::session::EditorSession::from_state(state);
+    let mut current = rust_fixture::declarations();
+    apply_startup_inspector_editors(&mut session, &current);
+    let before = current.clone();
+    let inspectors = session.inspector_editors();
+    let root = image_root(project.path());
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("current.json"), "invalid publication").unwrap();
+
+    assert!(reload_project_editor_declarations(&mut session, &mut current, None).is_err());
+    assert_eq!(current, before);
+    assert_eq!(session.inspector_editors(), inspectors);
+}

@@ -13,10 +13,11 @@ use super::super::floating_windows::FloatingWindows;
 use super::super::game_view_metrics::{
     game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
-use super::super::play_runtime::{enter_play, exit_play, PlayActionError};
+use super::super::play_runtime::{enter_play, exit_play};
 use super::super::play_session::sync_play_session_state;
 use super::super::viewport_surfaces::{game_view_size_from_surfaces, viewport_size_from_surfaces};
 use super::super::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
+use acacia_editor_host::play_runtime::PlayActionError;
 
 /// Projects the session-owned play lifecycle onto the visible editor surfaces.
 ///
@@ -141,6 +142,35 @@ impl PlayPresentation {
         let result = exit_play(window, floating_windows, &self.session, &self.render)?;
         self.render.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
         Ok(result)
+    }
+
+    pub(in crate::app) fn apply_script_build_result(
+        &self,
+        window: &MainWindow,
+        floating_windows: &FloatingWindows,
+        outcome: acacia_editor::project::BuildOutcome,
+    ) -> EditorCommandResult {
+        let result = acacia_editor_host::script_build::apply_script_build(
+            &mut self.session.borrow_mut(),
+            outcome,
+            |session| {
+                let result = acacia_editor_host::play_runtime::exit_play(
+                    session,
+                    || self.render.clear_timeline_scrub(),
+                    |world| self.render.restore_play_world(world),
+                );
+                if result.is_ok() {
+                    self.render.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
+                }
+                result
+            },
+        );
+        sync_play_session_state(
+            window,
+            floating_windows,
+            self.session.borrow().play_session_state(),
+        );
+        result
     }
 
     /// Pause through the canonical session command and project the new chrome.

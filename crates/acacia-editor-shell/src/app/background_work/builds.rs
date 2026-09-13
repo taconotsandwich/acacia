@@ -5,8 +5,8 @@ use std::rc::Rc;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandStatus, EditorJobId, EditorRefreshHint, EditorSession,
 };
-use acacia_editor::state::ConsoleEntry;
 use acacia_editor_host::builds::{BuildEvent, BuildService, ScriptBuildStart};
+use acacia_editor_host::script_build::refresh_native_scripts;
 use slint::{ComponentHandle, SharedString};
 
 use super::super::console::push_console_error;
@@ -14,7 +14,6 @@ use super::super::floating_windows::FloatingWindows;
 use super::super::managed_declarations::reload_editor_declarations_after_build;
 use super::super::play_actions::presentation::PlayPresentation;
 use super::super::project_capabilities::build_target_for_project;
-use super::super::script_build::apply_script_build_result_with_live_reload;
 use super::super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
 use super::super::toast::{ToastKind, ToastQueue};
 use crate::managed_editor::ManagedEditorDeclarations;
@@ -164,13 +163,17 @@ impl BuildWork {
                 BuildEvent::ScriptsBuilt { job_id, outcome } => {
                     let assembly = outcome.script_assembly_path.clone();
                     let warning = outcome.descriptor_warning.clone();
-                    let result = apply_script_build_result_with_live_reload(
+                    let result = tick.play_presentation.apply_script_build_result(
+                        tick.window,
+                        tick.floating_windows,
+                        outcome,
+                    );
+                    sync_hints(
                         tick.window,
                         tick.session,
-                        tick.play_presentation,
                         tick.floating_windows,
                         tick.thumbnails,
-                        outcome,
+                        &result.refresh_hints,
                     );
                     if result.status == EditorCommandStatus::Failed {
                         tick.session.borrow_mut().fail_job(
@@ -205,7 +208,10 @@ impl BuildWork {
                         None,
                     );
                     let project_dir = tick.session.borrow().project_path().to_owned();
-                    let hints = refresh_native_scripts(tick.session, Path::new(&project_dir));
+                    let hints = refresh_native_scripts(
+                        &mut tick.session.borrow_mut(),
+                        Path::new(&project_dir),
+                    );
                     sync_hints(
                         tick.window,
                         tick.session,
@@ -283,23 +289,6 @@ impl BuildWork {
         self.deferred_play = None;
         self.follow_up_script_build = None;
     }
-}
-
-fn refresh_native_scripts(
-    session: &Rc<RefCell<EditorSession>>,
-    project_dir: &Path,
-) -> Vec<EditorRefreshHint> {
-    if let Err(error) = acacia_editor_manifest::refresh_native_script_manifest(project_dir) {
-        session.borrow_mut().push_console_entry(ConsoleEntry::warn(
-            format!("Rust script manifest refresh failed: {error}"),
-            "scripting",
-        ));
-        return vec![EditorRefreshHint::Console];
-    }
-    session
-        .borrow_mut()
-        .reload_native_script_behaviors()
-        .refresh_hints
 }
 
 fn sync_hints(

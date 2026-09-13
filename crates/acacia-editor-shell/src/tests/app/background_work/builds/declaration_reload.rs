@@ -16,11 +16,11 @@ use slint::platform::{Platform, WindowAdapter};
 use slint::Model;
 use std::path::PathBuf;
 
-use crate::app::managed_declarations::load_project_editor_declarations;
 use crate::app::render_coordinator::{RenderCoordinator, VisibleRenderers};
 use crate::dock::bind::DockState;
 use crate::viewport_contract::ViewportRenderer;
 use crate::FloatingPanelWindow;
+use acacia_editor_host::managed_editor::load_project_editor_declarations;
 
 const PLUGIN: &str = include_str!("declaration_plugin.rs");
 static RELOAD_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

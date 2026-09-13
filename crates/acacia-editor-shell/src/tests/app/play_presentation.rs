@@ -51,14 +51,13 @@ fn ui_and_live_play_paths_share_one_preconstructed_presentation() {
     let presentation = include_str!("../../app/play_actions/presentation.rs");
     let live = include_str!("../../app/live_game_view_control.rs");
     let builds = include_str!("../../app/background_work/builds.rs");
-    let script_build = include_str!("../../app/script_build.rs");
 
     assert!(coordinator.contains("actions: &ActionContext"));
     assert!(action_context.contains("play_presentation: PlayPresentation,"));
     assert!(action_context.contains("fn play_presentation(&self) -> &PlayPresentation"));
     assert_eq!(application.matches("PlayPresentation::new(").count(), 1);
     assert!(!coordinator.contains("PlayPresentation::new("));
-    for source in [live, builds, script_build] {
+    for source in [live, builds] {
         assert!(source.contains("PlayPresentation"));
     }
     for source in [controls, session] {
@@ -105,7 +104,6 @@ fn ui_and_live_play_paths_share_one_preconstructed_presentation() {
 
     assert_play_runtime_calls_are_coordinated();
     assert!(builds.contains(".enter(tick.window, tick.floating_windows)"));
-    assert!(script_build.contains("play_presentation.exit(window, floating_windows)"));
 }
 
 #[test]
@@ -116,6 +114,7 @@ fn host_capable_play_methods_return_canonical_command_results() {
     assert!(presentation.contains("Result<EditorCommandResult, String>"));
     assert!(presentation.contains("matching `EditorApplication.StepFrame` exactly"));
     assert!(runtime.contains(") -> Result<EditorCommandResult, String> {"));
-    assert!(runtime.contains("let command = session.enter_play_mode()?;"));
-    assert!(runtime.contains("let command = session.borrow_mut().exit_play_mode()?;"));
+    let host = include_str!("../../../../acacia-editor-host/src/play_runtime.rs");
+    assert!(host.contains("let command = session.enter_play_mode()?;"));
+    assert!(host.contains("let command = session.exit_play_mode()?;"));
 }
