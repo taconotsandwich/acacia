@@ -109,9 +109,19 @@ impl SourceSnapshot {
         let destination = self.source.join(relative);
         fs::create_dir_all(destination.parent().expect("source file has a parent"))
             .map_err(|error| format!("create snapshot directory: {error}"))?;
+        let modified = fs::metadata(&path)
+            .and_then(|metadata| metadata.modified())
+            .map_err(|error| format!("read modification time for {}: {error}", path.display()))?;
         // Copy bytes, never hard-link manifests that cargo-hack will rewrite.
         fs::copy(&path, &destination)
             .map_err(|error| format!("copy {}: {error}", path.display()))?;
+        // Cargo compares source mtimes with its cached build. A new snapshot
+        // must not make unchanged inputs appear newer than that build.
+        fs::File::open(&destination)
+            .and_then(|file| file.set_modified(modified))
+            .map_err(|error| {
+                format!("preserve modification time for {}: {error}", path.display())
+            })?;
         Ok(())
     }
 

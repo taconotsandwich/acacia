@@ -120,6 +120,10 @@ fn actual_no_dev_deps_exposes_a_masked_library_error_without_touching_the_caller
 #[test]
 fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_directory() {
     let root = fixture(false);
+    let dependency_source = root.path().join("dependency/src/lib.rs");
+    let mut permissions = fs::metadata(&dependency_source).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&dependency_source, permissions).unwrap();
     let manifest = fs::read_to_string(root.path().join("subject/Cargo.toml")).unwrap();
     write(
         root.path(),
