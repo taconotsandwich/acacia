@@ -26,7 +26,10 @@ fn create_path_and_options_parse_to_the_same_command() {
         .with_argument("path", "/work/games/forest".into())
         .with_argument(
             "options",
-            EditorHostValue::Object(BTreeMap::from([("templateId".to_string(), "sample-core".into())])),
+            EditorHostValue::Object(BTreeMap::from([(
+                "templateId".to_string(),
+                "sample-core".into(),
+            )])),
         );
     let composed = create_request().with_argument(
         "options",

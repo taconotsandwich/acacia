@@ -51,7 +51,8 @@ fn help_flags_do_not_start_inspection() {
         assert!(options.help);
         assert_eq!(options.selection, "all");
         let options =
-            crate::SelectionOptions::parse("inspect", &["sample-core".into(), flag.into()]).unwrap();
+            crate::SelectionOptions::parse("inspect", &["sample-core".into(), flag.into()])
+                .unwrap();
         assert!(options.help);
         assert_eq!(options.selection, "sample-core");
     }

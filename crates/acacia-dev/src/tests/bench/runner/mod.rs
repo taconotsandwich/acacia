@@ -16,13 +16,22 @@ fn target_environment_contains_only_declared_samples() {
         cases: vec!["core.case".to_string()],
     };
     let available = BTreeMap::from([
-        ("sample-core".to_string(), "/samples/sample-core".to_string()),
-        ("sample-3d-minimal".to_string(), "/samples/sample-3d-minimal".to_string()),
+        (
+            "sample-core".to_string(),
+            "/samples/sample-core".to_string(),
+        ),
+        (
+            "sample-3d-minimal".to_string(),
+            "/samples/sample-3d-minimal".to_string(),
+        ),
     ]);
     let json = target_sample_json(&target, &available).unwrap();
     let values: BTreeMap<String, String> = serde_json::from_str(&json).unwrap();
     assert_eq!(
         values,
-        BTreeMap::from([("sample-core".to_string(), "/samples/sample-core".to_string())])
+        BTreeMap::from([(
+            "sample-core".to_string(),
+            "/samples/sample-core".to_string()
+        )])
     );
 }

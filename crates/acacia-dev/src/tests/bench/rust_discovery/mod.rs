@@ -62,9 +62,15 @@ fn discovers_exact_required_and_consumed_samples() {
             }
         "#;
     let contract = discover_sample_contract(&parsed(source)).unwrap();
-    assert_eq!(contract.required, ["sample-2d-minimal", "sample-3d-minimal"]);
+    assert_eq!(
+        contract.required,
+        ["sample-2d-minimal", "sample-3d-minimal"]
+    );
     assert_eq!(
         contract.consumed,
-        BTreeSet::from(["sample-2d-minimal".to_string(), "sample-3d-minimal".to_string()])
+        BTreeSet::from([
+            "sample-2d-minimal".to_string(),
+            "sample-3d-minimal".to_string()
+        ])
     );
 }

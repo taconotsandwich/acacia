@@ -112,7 +112,10 @@ fn create_project_rejects_duplicate_slug() {
 
 #[test]
 fn template_presets_resolve_to_project_package_sets() {
-    assert_eq!(packages_for_template("sample-core").unwrap(), Vec::<String>::new());
+    assert_eq!(
+        packages_for_template("sample-core").unwrap(),
+        Vec::<String>::new()
+    );
     assert_eq!(
         packages_for_template("sample-2d-minimal").unwrap(),
         ["acacia-rendering2d"]
@@ -153,8 +156,8 @@ fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli(
     let mut config = store.load_config().unwrap();
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
-    let info =
-        create_project_from_template(&store, &mut config, "preset-2d", "sample-2d-minimal").unwrap();
+    let info = create_project_from_template(&store, &mut config, "preset-2d", "sample-2d-minimal")
+        .unwrap();
 
     assert!(info
         .engine_packages

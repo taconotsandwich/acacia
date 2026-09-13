@@ -72,7 +72,10 @@ fn committed_targets_use_the_canonical_sample_contract() {
         ("scripting-rs-dispatch", vec!["sample-core"]),
         ("terrain-hot-paths", vec!["sample-3d-minimal"]),
         ("tilemap-collision", vec!["sample-2d-minimal"]),
-        ("transform-scale", vec!["sample-2d-minimal", "sample-3d-minimal"]),
+        (
+            "transform-scale",
+            vec!["sample-2d-minimal", "sample-3d-minimal"],
+        ),
     ]);
     for (id, samples) in expected {
         assert_eq!(registry.targets[id].samples, samples, "{id}");

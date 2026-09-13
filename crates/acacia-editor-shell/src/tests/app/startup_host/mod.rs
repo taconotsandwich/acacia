@@ -67,7 +67,8 @@ fn packaged_default_uses_canonical_executable_for_install_symlink() {
     let workspace_default = Path::new("/workspace/samples/sample-3d-minimal");
     let install_symlink = Path::new("/usr/local/bin/acacia-editor-shell");
     let canonical_executable = Path::new("/usr/local/share/acacia/bin/acacia-editor-shell");
-    let canonical_project = PathBuf::from("/usr/local/share/acacia/resources/samples/sample-3d-minimal");
+    let canonical_project =
+        PathBuf::from("/usr/local/share/acacia/resources/samples/sample-3d-minimal");
 
     assert_eq!(
         resolve_default_project_path(

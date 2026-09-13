@@ -76,9 +76,11 @@ fn link_chain(world: &mut World, entities: &[Entity]) {
 }
 
 fn benchmark_suite(c: &mut Criterion) {
-    let samples =
-        acacia_benchmark_support::BenchmarkSamples::require(&["sample-2d-minimal", "sample-3d-minimal"])
-            .expect("minimal transform samples must be valid before benchmarks run");
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&[
+        "sample-2d-minimal",
+        "sample-3d-minimal",
+    ])
+    .expect("minimal transform samples must be valid before benchmarks run");
     let offset_2d = (samples.workload_seed("sample-2d-minimal").unwrap() % 31) as f32 / 31.0;
     let offset_3d = (samples.workload_seed("sample-3d-minimal").unwrap() % 31) as f32 / 31.0;
     let mut group = c.benchmark_group("transform_deep_chain_8192");
