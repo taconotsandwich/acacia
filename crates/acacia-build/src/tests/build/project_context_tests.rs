@@ -25,7 +25,7 @@ enabled = []
     assert_eq!(ctx.manifest.project.name, "test-game");
     assert_eq!(
         ctx.build_dir,
-        canonical.join("build/x86_64-unknown-linux-gnu/dev")
+        canonical.join("builds/x86_64-unknown-linux-gnu/dev")
     );
     assert_eq!(ctx.cache_dir, acacia_paths::project_cache_dir(&canonical));
     assert_eq!(ctx.asset_dir, canonical.join("assets"));
@@ -63,7 +63,7 @@ target = "aarch64-unknown-none"
     );
     assert_eq!(
         ctx.build_dir,
-        dir.path().canonicalize().unwrap().join("build/bare/handheld")
+        dir.path().canonicalize().unwrap().join("builds/bare/handheld")
     );
     assert_eq!(ctx.import_target().unwrap().platform(), "bare");
     assert_eq!(ctx.linked_executable_path(), None);
@@ -118,7 +118,7 @@ target = "thumbv7em-none-eabihf"
     .unwrap();
     assert_eq!(ctx.rust_target(), "thumbv7em-none-eabihf");
     assert_eq!(ctx.architecture(), "thumbv7em");
-    assert!(ctx.build_dir.ends_with("build/bare/sensor"));
+    assert!(ctx.build_dir.ends_with("builds/bare/sensor"));
 }
 
 #[test]

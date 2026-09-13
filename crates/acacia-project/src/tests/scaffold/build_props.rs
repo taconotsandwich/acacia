@@ -189,7 +189,7 @@ fn generates_directory_build_props_when_paths_provided() {
     // no items when their trees are empty.
     for generator_input in [
         "assets/**/*.acaciadata",
-        ".acacia/bindings/morphs/**/*.acaciadata",
+        "caches/bindings/morphs/**/*.acaciadata",
     ] {
         assert!(
             content.contains(&format!(

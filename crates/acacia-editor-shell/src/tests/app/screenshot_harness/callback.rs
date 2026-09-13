@@ -337,7 +337,8 @@ fn headless_stale_script_prompt_gates_play_entry() {
 
     let temp = tempfile::tempdir().expect("create rebuild prompt project root");
     let project_dir = temp.path().join("script-prompt-project");
-    std::fs::create_dir_all(project_dir.join("assets/scripts")).expect("create script source tree");
+    std::fs::create_dir_all(project_dir.join("assets/scripts/csharp"))
+        .expect("create script source tree");
 
     let bridge = ui.global::<EditorBridge>();
     let actions = ui.global::<crate::EditorActions>();
@@ -351,7 +352,8 @@ fn headless_stale_script_prompt_gates_play_entry() {
     );
     assert!(!bridge.get_script_rebuild_dialog_open());
 
-    std::fs::write(project_dir.join("assets/scripts/Player.cs"), "").expect("write script source");
+    std::fs::write(project_dir.join("assets/scripts/csharp/Player.cs"), "")
+        .expect("write script source");
     let pending = prompt_play_rebuild_if_needed(&ui, check_play_builds(&project_dir));
     assert!(
         pending.scripts && !pending.native_plugins,

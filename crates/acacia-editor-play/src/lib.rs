@@ -278,7 +278,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError>;
 
     /// Begin play on `world`, loading it into a fresh live world rooted at
-    /// `project_root` (used to resolve assets/scripts) and running entry
+    /// `project_root` (used to resolve assets/scripts/csharp) and running entry
     /// lifecycle. Returns initial logs. Errors if a session is already active.
     fn enter(&mut self, world: &NodeFile, project_root: &Path)
         -> Result<PlayStepResult, PlayError>;

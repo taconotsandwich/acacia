@@ -4,7 +4,7 @@ use std::process::Command;
 use crate::error::PkgError;
 use crate::git_cache::{git_in_bare, GitCache};
 
-/// Manages per-project read-only checkouts in `.acacia/packages/{name}/`.
+/// Manages per-project read-only checkouts in `caches/packages/{name}/`.
 pub struct Checkout {
     packages_dir: PathBuf,
 }

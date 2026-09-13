@@ -217,9 +217,9 @@ fn bench_mixed_native_dispatch(c: &mut Criterion, sample_seed: u64) {
 }
 
 fn benchmark_suite(c: &mut Criterion) {
-    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["core"])
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before scripting benchmarks run");
-    let sample_seed = samples.workload_seed("core").unwrap();
+    let sample_seed = samples.workload_seed("sample-core").unwrap();
     bench_native_dispatch_index(c, sample_seed);
     bench_mixed_native_dispatch(c, sample_seed);
 }

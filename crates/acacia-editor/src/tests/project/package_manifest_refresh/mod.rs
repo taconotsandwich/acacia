@@ -92,7 +92,7 @@ fn begin_refresh(project: &Path, candidate_manifest: &[u8]) -> PackageManifestRe
 }
 
 pub(super) fn assert_writer_lease_is_held(project: &Path) -> File {
-    let lock_path = project.join(".acacia/imports/.writer.lock");
+    let lock_path = project.join("caches/imports/.writer.lock");
     let probe = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
@@ -436,7 +436,7 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
     let writer_lease = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
-        .open(project.path().join(".acacia/imports/.writer.lock"))
+        .open(project.path().join("caches/imports/.writer.lock"))
         .expect("open writer lock directly");
     writer_lease.try_lock().expect("hold writer lock directly");
 

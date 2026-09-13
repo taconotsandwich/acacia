@@ -82,7 +82,7 @@ fn default_template_copies_only_the_3d_minimal_project() {
     }
     let ignore = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
     assert!(
-        ignore.lines().any(|line| line == "/.acacia/"),
+        ignore.lines().any(|line| line == "/caches/"),
         "scaffold must ignore the one tree every import byproduct lands in"
     );
     assert!(
@@ -90,7 +90,7 @@ fn default_template_copies_only_the_3d_minimal_project() {
         "the tracked import baseline must stay committable in full"
     );
     assert!(!project_path.join("assets/materials").exists());
-    assert!(!project_path.join("assets/scripts").exists());
+    assert!(!project_path.join("assets/scripts/csharp").exists());
     assert!(!project_path.join("settings/player").exists());
 }
 
@@ -263,6 +263,25 @@ fn force_flag_allows_overwrite() {
 }
 
 #[test]
+fn invalid_project_name_preserves_existing_files_even_with_force() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("keep.txt");
+    std::fs::write(&marker, "existing project").unwrap();
+    let error = create_project(
+        dir.path(),
+        "Invalid Name",
+        ScaffoldOptions {
+            force: true,
+            skip_git_init: true,
+            ..Default::default()
+        },
+    )
+    .unwrap_err();
+    assert!(matches!(error, ProjectError::InvalidProjectName(_)));
+    assert_eq!(std::fs::read_to_string(marker).unwrap(), "existing project");
+}
+
+#[test]
 #[cfg(unix)]
 fn pre_commit_is_executable() {
     use std::os::unix::fs::PermissionsExt;
@@ -405,7 +424,7 @@ fn explicit_csharp_package_creates_csharp_project() {
     assert_eq!(
         std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap(),
         std::fs::read_to_string(
-            sample_project_path("3d-minimal")
+            sample_project_path("sample-3d-minimal")
                 .unwrap()
                 .join("assets/worlds/main.acacia")
         )
@@ -413,13 +432,13 @@ fn explicit_csharp_package_creates_csharp_project() {
         "package selection must preserve the canonical 3D world"
     );
 
-    assert!(project_path.join("assets/scripts/MyGame.csproj").exists());
+    assert!(project_path.join("assets/scripts/csharp/MyGame.csproj").exists());
     assert!(project_path
-        .join("assets/scripts/SampleBehaviour.cs")
+        .join("assets/scripts/csharp/SampleBehaviour.cs")
         .exists());
 
     let csproj =
-        std::fs::read_to_string(project_path.join("assets/scripts/MyGame.csproj")).unwrap();
+        std::fs::read_to_string(project_path.join("assets/scripts/csharp/MyGame.csproj")).unwrap();
     assert!(csproj.contains("<RootNamespace>MyGame</RootNamespace>"));
     assert!(
         !csproj.contains("engine.props"),
@@ -427,7 +446,7 @@ fn explicit_csharp_package_creates_csharp_project() {
     );
 
     let cs =
-        std::fs::read_to_string(project_path.join("assets/scripts/SampleBehaviour.cs")).unwrap();
+        std::fs::read_to_string(project_path.join("assets/scripts/csharp/SampleBehaviour.cs")).unwrap();
     assert!(cs.contains("namespace MyGame.Scripts;"));
     assert!(cs.contains("class SampleBehaviour"));
 }

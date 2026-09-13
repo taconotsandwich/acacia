@@ -127,7 +127,7 @@ fn editor_resolves_existing_package_script_projects_for_the_entry_graph() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path().join("project");
     let package_dir = dir.path().join("pixel-fx");
-    std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/scripts/csharp")).unwrap();
     std::fs::create_dir_all(package_dir.join("dotnet/PixelFx")).unwrap();
     std::fs::write(
         project_dir.join("acacia.toml"),

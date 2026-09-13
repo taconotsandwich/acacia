@@ -82,7 +82,7 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
     .unwrap();
     assert_eq!(fixtures.len(), 39);
     assert_eq!(fixtures["runtime-play-reset-001"].name, "falling_body");
-    assert_eq!(fixtures["runtime-play-lifecycle-001"].name, "core");
+    assert_eq!(fixtures["runtime-play-lifecycle-001"].name, "sample-core");
     assert_eq!(
         fixtures["import-supported-gltf-001"].name,
         "c9_import_workflows"
@@ -109,12 +109,12 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
         .files
         .iter()
         .any(|file| {
-            file.relative_path == "managed-project/assets/scripts/ManagedSdkFixture.csproj"
+            file.relative_path == "managed-project/assets/scripts/csharp/ManagedSdkFixture.csproj"
         }));
     assert!(fixtures["managed-sdk-provision-001"]
         .files
         .iter()
-        .any(|file| file.relative_path == "managed-project/assets/scripts/FixtureEntry.cs"));
+        .any(|file| file.relative_path == "managed-project/assets/scripts/csharp/FixtureEntry.cs"));
     for target in targets {
         let partition = ExecutionPartition::from_reviewed(&reviewed, target).unwrap();
         assert_eq!(partition.target(), target);

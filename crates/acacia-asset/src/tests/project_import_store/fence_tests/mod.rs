@@ -22,7 +22,7 @@ const WAIT_TIMEOUT: Duration = Duration::from_secs(10);
 #[test]
 fn opening_an_absent_store_does_not_create_import_directories_or_locks() {
     let project = tempfile::tempdir().expect("project");
-    let imports = project.path().join(".acacia/imports");
+    let imports = project.path().join("caches/imports");
 
     let store = ProjectImportStore::open(project.path()).expect("open absent store");
 
@@ -257,7 +257,7 @@ fn writer_lock_symlink_fails_closed_without_touching_its_target() {
     use std::os::unix::fs::symlink;
 
     let project = tempfile::tempdir().expect("project");
-    let imports = project.path().join(".acacia/imports");
+    let imports = project.path().join("caches/imports");
     std::fs::create_dir_all(&imports).expect("create import root");
     let outside = project.path().join("outside-lock-target");
     std::fs::write(&outside, b"outside-lock-sentinel").expect("write lock target");
@@ -281,11 +281,8 @@ fn recovery_marker_symlink_fails_closed_without_touching_its_target() {
     drop(ProjectImportStore::begin_write(project.path()).expect("create import store"));
     let outside = project.path().join("outside-marker-target");
     std::fs::write(&outside, b"outside-marker-sentinel").expect("write marker target");
-    symlink(
-        &outside,
-        project.path().join(".acacia/imports/.write-fence"),
-    )
-    .expect("link recovery marker");
+    symlink(&outside, project.path().join("caches/imports/.write-fence"))
+        .expect("link recovery marker");
 
     assert!(ProjectImportStore::open(project.path()).is_err());
     assert!(ProjectImportStore::begin_write(project.path()).is_err());

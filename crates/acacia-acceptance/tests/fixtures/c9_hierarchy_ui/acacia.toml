@@ -1,5 +1,5 @@
 [project]
-name = "c9_hierarchy_ui"
+name = "c9-hierarchy-ui"
 version = "0.1.0"
 
 [engine]

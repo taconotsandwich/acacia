@@ -30,6 +30,6 @@ enabled = []
         Err(EditorProjectError::EnginePackageDisabled("acacia-script-cs"))
     ));
     assert!(!project_dir.join("global.json").exists());
-    assert!(!project_dir.join("assets/scripts").exists());
+    assert!(!project_dir.join("assets/scripts/csharp").exists());
     assert!(!acacia_paths::project_cache_dir(&project_dir).exists());
 }

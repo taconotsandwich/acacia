@@ -18,10 +18,10 @@ public class FfiBoundaryBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        BenchmarkFixture sample = BenchmarkSamples.Require("core");
-        ulong sampleSeed = sample.WorkloadSeed("core");
+        BenchmarkFixture sample = BenchmarkSamples.Require("sample-core");
+        ulong sampleSeed = sample.WorkloadSeed("sample-core");
         _disabledResult = (sampleSeed & 1UL) != 0;
-        _profileCategory = sample.WorkloadTag("core");
+        _profileCategory = sample.WorkloadTag("sample-core");
         _entity = new Entity
         {
             Bits = 0x0000000100001000UL + (sampleSeed & 0x0fffUL),

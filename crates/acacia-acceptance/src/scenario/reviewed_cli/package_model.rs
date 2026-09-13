@@ -36,7 +36,7 @@ pub(in crate::scenario) fn write_project_manifest(
     fs::write(
         root.join("acacia.toml"),
         format!(
-            "[project]\nname = \"C11PackageCliProbe\"\nversion = \"0.1.0\"\n\n\
+            "[project]\nname = \"c11-package-cli-probe\"\nversion = \"0.1.0\"\n\n\
              [engine]\nversion = \"0.1.0\"\n\n\
              [engine.packages]\nenabled = []\n\n\
              [packages]\n{packages}"

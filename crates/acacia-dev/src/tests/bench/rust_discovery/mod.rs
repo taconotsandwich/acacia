@@ -54,17 +54,17 @@ fn rejects_direct_or_duplicate_registration() {
 fn discovers_exact_required_and_consumed_samples() {
     let source = r#"
             fn bench() {
-                let samples = BenchmarkSamples::require(&["2d-minimal", "3d-minimal"])
+                let samples = BenchmarkSamples::require(&["sample-2d-minimal", "sample-3d-minimal"])
                     .unwrap();
-                let seed_2d = samples.workload_seed("2d-minimal").unwrap();
-                let seed_3d = samples.workload_seed("3d-minimal").unwrap();
+                let seed_2d = samples.workload_seed("sample-2d-minimal").unwrap();
+                let seed_3d = samples.workload_seed("sample-3d-minimal").unwrap();
                 run(seed_2d, seed_3d);
             }
         "#;
     let contract = discover_sample_contract(&parsed(source)).unwrap();
-    assert_eq!(contract.required, ["2d-minimal", "3d-minimal"]);
+    assert_eq!(contract.required, ["sample-2d-minimal", "sample-3d-minimal"]);
     assert_eq!(
         contract.consumed,
-        BTreeSet::from(["2d-minimal".to_string(), "3d-minimal".to_string()])
+        BTreeSet::from(["sample-2d-minimal".to_string(), "sample-3d-minimal".to_string()])
     );
 }

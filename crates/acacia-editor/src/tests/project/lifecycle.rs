@@ -495,10 +495,10 @@ fn opening_a_checkout_that_ships_only_the_baseline_imports_it_for_this_machine()
     acacia_asset::ProjectImportStore::publish_baseline(&project_dir).unwrap();
     // What a collaborator's clone holds. The baseline is the asset-id map plus
     // the manifests describing it; objects, staging, the writer lock and the
-    // write fence are rebuildable per machine, live only under `.acacia/`, and
+    // write fence are rebuildable per machine, live only under `caches/`, and
     // are never tracked. So the manifests here are real and every output they
     // name is absent.
-    std::fs::remove_dir_all(project_dir.join(".acacia")).unwrap();
+    std::fs::remove_dir_all(project_dir.join("caches")).unwrap();
 
     let target = acacia_asset::ImportTarget::default();
     let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
@@ -555,7 +555,7 @@ fn opening_a_project_whose_registry_names_a_disabled_package_importer_reports_it
     .unwrap();
     std::fs::write(project_dir.join("assets/hero.png"), b"hero").unwrap();
 
-    // Stand in for a template like `nostd-minimal`: the registry binds an
+    // Stand in for a template like `sample-nostd-minimal`: the registry binds an
     // importer only an engine package this project does not enable provides,
     // so nothing in the project's catalog owns `.png`. `acacia new` copies a
     // sample tree verbatim, so a user can be handed exactly this.

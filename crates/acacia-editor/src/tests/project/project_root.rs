@@ -88,7 +88,7 @@ fn open_removes_the_audio_bus_source_a_player_build_used_to_write() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
     create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let generated = project_dir.join("assets/scripts/ProjectAudioBuses.g.cs");
+    let generated = project_dir.join("assets/scripts/csharp/ProjectAudioBuses.g.cs");
     std::fs::create_dir_all(generated.parent().unwrap()).unwrap();
     std::fs::write(
         &generated,
@@ -118,7 +118,7 @@ fn open_keeps_a_hand_written_audio_bus_source() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
     create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let authored = project_dir.join("assets/scripts/ProjectAudioBuses.g.cs");
+    let authored = project_dir.join("assets/scripts/csharp/ProjectAudioBuses.g.cs");
     std::fs::create_dir_all(authored.parent().unwrap()).unwrap();
     let contents = "// Hand-written; keeps the name for compatibility.\nnamespace Sample;\n";
     std::fs::write(&authored, contents).unwrap();

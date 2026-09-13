@@ -37,7 +37,7 @@ fn backend_conformance() {
     build_product(&workspace, &project, false, &cargo_lock);
     build_product(&workspace, &project, true, &cargo_lock);
 
-    let client_build = project.join("build/x86_64-unknown-linux-gnu/dev");
+    let client_build = project.join("builds/x86_64-unknown-linux-gnu/dev");
     let server_build = client_build.join("server");
     let client = client_build.join("linked/backend-conformance");
     let server = server_build.join("linked/backend-conformanceServer");

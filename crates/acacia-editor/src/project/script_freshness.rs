@@ -8,28 +8,32 @@ use super::scripts::{BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR};
 ///
 /// `assets` holds the C# `run_build_scripts_blocking` compiles and the
 /// `.acaciadata` descriptors the Roslyn generators turn into more C#;
-/// `.acacia/bindings` holds the descriptors the engine writes for those same
+/// `caches/bindings` holds the descriptors the engine writes for those same
 /// generators; `settings/project/audio_mixer.toml` is the audio-bus generator's
 /// only input. Together they are what `Directory.Build.props` hands the
 /// compiler, so nothing outside them can change what a rebuild produces.
 const SCRIPT_SOURCE_ROOTS: [&str; 3] = [
     "assets",
-    ".acacia/bindings",
+    "caches/bindings",
     "settings/project/audio_mixer.toml",
 ];
 
 /// Extensions that feed the script build. `.cs` is the compiled source; the
 /// `.csproj` selects which sources and references the build uses; `.acaciadata`
-/// and `.toml` are the generator descriptors, which reach the compiler as
-/// `<AdditionalFiles>` and become compiled C# of their own. Editing any of them
-/// invalidates the output just as a source edit does.
-const SCRIPT_SOURCE_EXTENSIONS: [&str; 4] = ["cs", "csproj", "acaciadata", "toml"];
+/// descriptors reach the compiler as `<AdditionalFiles>`. The audio mixer is
+/// the only TOML input; Rust Cargo manifests do not feed the managed build.
+const SCRIPT_SOURCE_EXTENSIONS: [&str; 3] = ["cs", "csproj", "acaciadata"];
 
 /// Directory names skipped while scanning for sources. `Directory.Build.props`
-/// redirects MSBuild's bin/obj into `.acacia/cache`, but a project that was ever
+/// redirects MSBuild's bin/obj into `caches/builds`, but a project that was ever
 /// compiled by bare `dotnet` tooling can still carry them here, and their
 /// generated `.cs` files are build products, not authored sources.
-const BUILD_INTERMEDIATE_DIRS: [&str; 2] = ["bin", "obj"];
+const BUILD_INTERMEDIATE_DIRS: [&str; 4] = [
+    "bin",
+    "obj",
+    "target",
+    acacia_paths::PROJECT_MACHINE_LOCAL_DIR,
+];
 
 /// Where the editor's compiled script output stands against the project's C#
 /// sources, as measured against the artifacts a script build actually writes.
@@ -37,7 +41,7 @@ const BUILD_INTERMEDIATE_DIRS: [&str; 2] = ["bin", "obj"];
 /// The build ends by running `Acacia.Weaver --metadata`, which writes
 /// `behavior_manifest.json` into the script output directory; that file's
 /// modification time is therefore the timestamp of the last script build that
-/// completed successfully. Anything newer under `assets/scripts` has not been
+/// completed successfully. Anything newer under `assets/scripts/csharp` has not been
 /// compiled into the output the editor and the play backend load.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ScriptBuildState {
@@ -73,7 +77,7 @@ pub fn built_script_assembly(
 ) -> Result<Option<PathBuf>, super::EditorProjectError> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project_dir)?;
     let csproj = match acacia_project::scaffold::resolve_entry_csproj(
-        &project_dir.join("assets/scripts"),
+        &project_dir.join("assets/scripts/csharp"),
         manifest.scripting.entry_assembly.as_deref(),
     ) {
         Ok(path) => path,
@@ -170,6 +174,7 @@ fn is_script_source(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| SCRIPT_SOURCE_EXTENSIONS.contains(&extension))
+        || path.ends_with(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG)
 }
 
 fn modified_time(path: &Path) -> Option<SystemTime> {

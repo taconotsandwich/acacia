@@ -39,7 +39,7 @@ fn native_cases_execute_on_mobile_player_with_packed_assets() {
 fn qualify_player(target: TestTarget, device: Option<String>) {
     let directory = project_support::QualificationDirectory::new(
         "ACACIA_PLAYER_TEST_PROJECT",
-        "PlayerConformance",
+        "player-conformance",
     );
     let project = &directory.project;
     write_project(project, target);
@@ -123,7 +123,7 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
         TestTarget::Web => unreachable!(),
     };
     let built = project
-        .join("build/tests")
+        .join("builds/tests")
         .join(target.as_str())
         .join("debug");
     assert!(built.join("data/runtime.bin").is_file());
@@ -154,7 +154,7 @@ fn write_project(project: &Path, target: TestTarget) {
         project.join("acacia.toml"),
         format!(
             r#"[project]
-name = "PlayerConformance"
+name = "player-conformance"
 [engine]
 version = "0.1.0"
 [engine.packages]

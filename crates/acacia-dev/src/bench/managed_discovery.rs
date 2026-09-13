@@ -4,7 +4,15 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const IGNORED_DIRECTORIES: [&str; 5] = [".git", "bin", "node_modules", "obj", "target"];
+const IGNORED_DIRECTORIES: [&str; 7] = [
+    ".git",
+    "bin",
+    "builds",
+    "caches",
+    "node_modules",
+    "obj",
+    "target",
+];
 
 #[derive(Debug)]
 pub(super) struct ManagedTargetContract {

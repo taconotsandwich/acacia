@@ -10,8 +10,8 @@ public class ManagedScriptDispatchBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        BenchmarkFixture sample = BenchmarkSamples.Require("core");
-        ulong sampleSeed = sample.WorkloadSeed("core");
+        BenchmarkFixture sample = BenchmarkSamples.Require("sample-core");
+        ulong sampleSeed = sample.WorkloadSeed("sample-core");
         ScriptOwnerCache.EvictAll();
         _small = DispatchFixture.Create(1_024, sampleSeed);
         _large = DispatchFixture.Create(8_192, sampleSeed);

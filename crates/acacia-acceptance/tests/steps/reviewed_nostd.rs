@@ -3,7 +3,7 @@ use cucumber::{given, then, when};
 
 use super::require_reviewed_step;
 
-#[given("an isolated project from the nostd-minimal template")]
+#[given("an isolated project from the sample-nostd-minimal template")]
 fn isolated_nostd_project(world: &mut AcceptanceWorld) {
     require_reviewed_step(world.prepare_reviewed_nostd());
 }

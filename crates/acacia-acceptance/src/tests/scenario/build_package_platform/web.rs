@@ -14,11 +14,11 @@ use super::{
     web_expected,
 };
 
-const BUILD_ROOT: &str = "build/web/release";
-const LINKED_ROOT: &str = "build/web/release/linked";
-const BUNDLE_ROOT: &str = "build/web/release/bundle";
+const BUILD_ROOT: &str = "builds/web/release";
+const LINKED_ROOT: &str = "builds/web/release/linked";
+const BUNDLE_ROOT: &str = "builds/web/release/bundle";
 const PUBLIC_SENTINEL_SOURCE: &str = "web/c11-public-sentinel.txt";
-const PUBLIC_SENTINEL_BUNDLE: &str = "build/web/release/bundle/c11-public-sentinel.txt";
+const PUBLIC_SENTINEL_BUNDLE: &str = "builds/web/release/bundle/c11-public-sentinel.txt";
 const PUBLIC_SENTINEL_BYTES: &[u8] = b"c11-public-sentinel-v1\n";
 const EXPECTED_LINKED_FILES: [&str; 6] = [
     "data/catalog.bin",

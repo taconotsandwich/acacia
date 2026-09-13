@@ -19,9 +19,9 @@ fn synthetic_skinning() -> (Vec<Mat4>, Vec<SkinInfluence>) {
 }
 
 fn benchmark_suite(c: &mut Criterion) {
-    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["3d-minimal"])
-        .expect("3d-minimal sample must be valid before Render3D benchmarks run");
-    black_box(samples.workload_seed("3d-minimal").unwrap());
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-3d-minimal"])
+        .expect("sample-3d-minimal sample must be valid before Render3D benchmarks run");
+    black_box(samples.workload_seed("sample-3d-minimal").unwrap());
     let (matrices, influences) = synthetic_skinning();
     let mut renderer = SkinnedMeshRenderer3D::default();
     renderer.set_skinning(matrices.clone(), influences.clone());

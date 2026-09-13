@@ -20,20 +20,20 @@ fn error_message(request: EditorHostRequest) -> String {
 fn create_path_and_options_parse_to_the_same_command() {
     let expected = LauncherProjectCommand::Create {
         path: PathBuf::from("/work/games/forest"),
-        template_id: Some("core".to_string()),
+        template_id: Some("sample-core".to_string()),
     };
     let direct = create_request()
         .with_argument("path", "/work/games/forest".into())
         .with_argument(
             "options",
-            EditorHostValue::Object(BTreeMap::from([("templateId".to_string(), "core".into())])),
+            EditorHostValue::Object(BTreeMap::from([("templateId".to_string(), "sample-core".into())])),
         );
     let composed = create_request().with_argument(
         "options",
         EditorHostValue::Object(BTreeMap::from([
             ("name".to_string(), "forest".into()),
             ("location".to_string(), "/work/games".into()),
-            ("templateId".to_string(), "core".into()),
+            ("templateId".to_string(), "sample-core".into()),
         ])),
     );
 

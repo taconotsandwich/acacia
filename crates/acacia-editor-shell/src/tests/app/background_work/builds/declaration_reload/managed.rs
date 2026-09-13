@@ -10,7 +10,7 @@ fn project(marker: &Path) -> tempfile::TempDir {
          [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();
-    let scripts = project.path().join("assets/scripts");
+    let scripts = project.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts).unwrap();
     let editor = PathBuf::from(
         std::env::var_os("ACACIA_EDITOR_DOTNET_DIR")
@@ -55,7 +55,7 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     let markers = tempfile::tempdir().unwrap();
     let marker = markers.path().join("invocation.txt");
     let project = project(&marker);
-    let source_path = project.path().join("assets/scripts/ReloadPlugin.cs");
+    let source_path = project.path().join("assets/scripts/csharp/ReloadPlugin.cs");
     let mut shell = Shell::new(project.path());
 
     assert_eq!(

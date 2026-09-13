@@ -39,7 +39,7 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
     )
     .unwrap();
     fs::write(
-        project.join("assets/scripts/tests/ManagedCases.cs"),
+        project.join("assets/scripts/csharp/Tests/ManagedCases.cs"),
         include_str!("managed_editor_project/ManagedEditorCases.cs"),
     )
     .unwrap();
@@ -47,7 +47,7 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
     fs::create_dir_all(fixture.join("assets/worlds")).unwrap();
     fs::write(
         fixture.join("acacia.toml"),
-        "[project]\nname = \"EditorFixture\"\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[build]\nstartup_world = \"assets/worlds/editor.acacia\"\n",
+        "[project]\nname = \"editor-fixture\"\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[build]\nstartup_world = \"assets/worlds/editor.acacia\"\n",
     )
     .unwrap();
     let world = fixture.join("assets/worlds/editor.acacia");

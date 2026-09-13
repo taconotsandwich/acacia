@@ -8,7 +8,7 @@ const EDITOR_LIFECYCLE_PACKAGE: &str = "acacia-test-import-editor-lifecycle";
 const MULTI_OUTPUT_PACKAGE: &str = "acacia-test-import-multi-output";
 
 fn assert_writer_lease_is_held(project: &Path) -> File {
-    let lock_path = project.join(".acacia/imports/.writer.lock");
+    let lock_path = project.join("caches/imports/.writer.lock");
     let probe = std::fs::OpenOptions::new()
         .read(true)
         .write(true)

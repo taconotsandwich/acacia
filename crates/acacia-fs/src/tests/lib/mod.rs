@@ -179,13 +179,13 @@ fn skip_dirs_prunes_matching_directories_at_any_depth() -> io::Result<()> {
     let root = root.path();
     write_file(&root.join("keep.cs"), b"keep")?;
     write_file(
-        &root.join(".acacia/cache/obj/generated.cs"),
+        &root.join("caches/builds/obj/generated.cs"),
         b"build output",
     )?;
-    write_file(&root.join("nested/.acacia/deep.cs"), b"build output")?;
+    write_file(&root.join("nested/caches/deep.cs"), b"build output")?;
     write_file(&root.join("nested/kept.cs"), b"keep")?;
 
-    let options = WalkOptions::default().skip_dirs(&[".acacia"]);
+    let options = WalkOptions::default().skip_dirs(&["caches"]);
     assert_eq!(
         walk_files(root, options)?,
         vec![root.join("keep.cs"), root.join("nested/kept.cs")],

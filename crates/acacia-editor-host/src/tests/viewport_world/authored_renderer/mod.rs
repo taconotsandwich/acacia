@@ -115,7 +115,7 @@ fn editor_default_3d_renderer_document_compiles() {
             "fields": fields,
         }],
     });
-    let scripts_dir = project_dir.join("build/editor/debug/scripts-native");
+    let scripts_dir = project_dir.join("builds/editor/debug/scripts-native");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::write(
         scripts_dir.join(acacia_editor::data_fields::DATA_MANIFEST_FILE),

@@ -30,7 +30,7 @@ pub fn compile_managed_project_tests(
     context.process_cancellation = Some(std::sync::Arc::clone(canceled));
     context.process_deadline = Some(deadline);
     context.test_host = Some(TestBuildHost::App);
-    context.build_dir = context.project_dir.join("build/editor/debug");
+    context.build_dir = context.project_dir.join("builds/editor/debug");
     super::validate_scripting_package_for_build(&context)?;
     super::step_resolve_packages(&mut context)?;
     check()?;

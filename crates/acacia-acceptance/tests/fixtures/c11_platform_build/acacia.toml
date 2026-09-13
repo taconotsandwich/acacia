@@ -1,5 +1,5 @@
 [project]
-name = "C11PlatformProbe"
+name = "c11-platform-probe"
 version = "0.1.0"
 
 [engine]

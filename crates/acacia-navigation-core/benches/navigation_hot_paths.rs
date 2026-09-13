@@ -339,9 +339,9 @@ fn benchmark_suite(c: &mut Criterion) {
     if !std::env::args().any(|argument| argument == "--bench") {
         return;
     }
-    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["3d-minimal"])
-        .expect("3d-minimal sample must be valid before navigation benchmarks run");
-    let sample_seed = samples.workload_seed("3d-minimal").unwrap();
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-3d-minimal"])
+        .expect("sample-3d-minimal sample must be valid before navigation benchmarks run");
+    let sample_seed = samples.workload_seed("sample-3d-minimal").unwrap();
     let sample_offset = (sample_seed % 31) as f32 / 100.0;
     let mut group = c.benchmark_group("navigation");
     criterion_parameterized_cases!(

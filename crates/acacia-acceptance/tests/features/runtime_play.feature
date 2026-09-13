@@ -6,7 +6,7 @@ Feature: Runtime play sessions
   @automation:automated @timestep:1/60 @randomness:none
   @environment:headless @adapter:runtime-play
   Scenario: The shared core sample matches its reviewed frame-five projection
-    Given the shared sample project core
+    Given the shared sample project sample-core
     And the reviewed core projection for this fixture contains world main with exactly the root node Root
     When I run the project for 5 fixed frames through the runtime-play adapter
     Then the observed world and root-node projection exactly matches the reviewed core projection

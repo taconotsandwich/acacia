@@ -7,7 +7,7 @@ use super::tests::{add_output, target};
 use super::*;
 use crate::{ImportRole, Sha256Digest};
 
-const LIVE_ROOT: &str = ".acacia/imports";
+const LIVE_ROOT: &str = "caches/imports";
 const BASELINE_ROOT: &str = "imports";
 
 /// A project whose only import tree is the tracked baseline, as a fresh clone
@@ -25,7 +25,7 @@ impl BaselineProject {
     fn create() -> Self {
         let fixture = Self::publish_first_import();
         std::fs::remove_dir_all(fixture.live()).expect("remove live store");
-        std::fs::remove_dir(fixture.path().join(".acacia")).expect("remove machine-local root");
+        std::fs::remove_dir(fixture.path().join("caches")).expect("remove machine-local root");
         fixture
     }
 
@@ -147,7 +147,7 @@ impl BaselineProject {
 #[test]
 fn a_baseline_only_tree_opens_and_resolves_its_entries() {
     let fixture = BaselineProject::create();
-    assert!(!fixture.path().join(".acacia").exists());
+    assert!(!fixture.path().join("caches").exists());
 
     let store = ProjectImportStore::open(fixture.path()).expect("open baseline-only tree");
 
@@ -421,7 +421,7 @@ fn a_published_baseline_is_all_a_checkout_needs() {
     let (second_id, live_generation) = fixture.import_second_asset();
 
     ProjectImportStore::publish_baseline(fixture.path()).expect("publish the baseline");
-    std::fs::remove_dir_all(fixture.path().join(".acacia")).expect("remove the machine-local tree");
+    std::fs::remove_dir_all(fixture.path().join("caches")).expect("remove the machine-local tree");
 
     let store = ProjectImportStore::open(fixture.path()).expect("open the published baseline");
     assert_eq!(store.generation_sha256(), Some(&live_generation));

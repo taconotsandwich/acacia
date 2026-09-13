@@ -62,7 +62,7 @@ fn store_tree(project: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
 #[test]
 fn unreachable_generation_without_head_is_never_adopted() {
     let project = tempfile::tempdir().expect("project");
-    let root = project.path().join(".acacia/imports");
+    let root = project.path().join("caches/imports");
     std::fs::create_dir_all(root.join("generations/unreachable")).expect("orphan generation");
     let store = ProjectImportStore::open(project.path()).expect("open fresh");
     assert!(store.generation_sha256().is_none());
@@ -122,7 +122,7 @@ fn corrupt_generation_member_and_dangling_head_fail_closed() {
     assert!(ProjectImportStore::open(project.path()).is_err());
 
     let dangling = tempfile::tempdir().expect("dangling project");
-    let root = dangling.path().join(".acacia/imports");
+    let root = dangling.path().join("caches/imports");
     std::fs::create_dir_all(root.join("generations")).expect("generations");
     let digest = Sha256Digest::parse(&"a".repeat(64)).expect("digest");
     std::fs::write(
@@ -310,10 +310,10 @@ fn object_symlink_is_rejected_by_store_open() {
 #[test]
 fn controlled_dangling_symlink_is_not_treated_as_absent() {
     let project = tempfile::tempdir().expect("project");
-    std::fs::create_dir(project.path().join(".acacia")).expect("machine-local directory");
+    std::fs::create_dir(project.path().join("caches")).expect("machine-local directory");
     std::os::unix::fs::symlink(
         project.path().join("missing"),
-        project.path().join(".acacia/imports"),
+        project.path().join("caches/imports"),
     )
     .expect("dangling store symlink");
     assert!(ProjectImportStore::open(project.path()).is_err());

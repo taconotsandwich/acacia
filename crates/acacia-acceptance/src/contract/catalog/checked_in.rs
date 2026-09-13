@@ -163,7 +163,7 @@ pub(super) fn entry(spec: ScenarioSpec<'_>) -> ScenarioCatalogEntry {
 fn reviewed_input(scenario: &str) -> ScenarioInputAuthority {
     match scenario {
         "runtime-play-smoke-001" | "runtime-play-lifecycle-001" => {
-            ScenarioInputAuthority::project(FixtureSourceKind::Shared, "core")
+            ScenarioInputAuthority::project(FixtureSourceKind::Shared, "sample-core")
         }
         "runtime-play-reset-001" | "runtime-physics-frame-partition-001" => {
             ScenarioInputAuthority::project(FixtureSourceKind::Local, "falling_body")

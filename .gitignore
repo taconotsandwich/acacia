@@ -20,7 +20,7 @@
 # cache, the package checkouts -- lives under one directory, so one rule covers
 # all of it. A project's <project>/imports/ stays tracked: it is the read-only
 # asset-id baseline a checkout ships, and nothing at runtime writes to it.
-.acacia/
+caches/
 
 # Generated
 /images/
@@ -39,13 +39,9 @@ crates/acacia-vfx/tests/artifacts/
 # "Do not check into version control".
 Directory.Build.props
 
-# The backend-conformance fixture is a real project the conformance steps open
-# and build in place, so it grows two import caches and a platform build tree.
-# Scoped rather than global: samples/ tracks its own .acacia/, and build/ names
-# real source directories.
-crates/acacia-dev/tests/fixtures/backend-conformance/.acacia/
-crates/acacia-dev/tests/fixtures/backend-conformance/.acacia-cache/
-crates/acacia-dev/tests/fixtures/backend-conformance/build/
+# The backend-conformance fixture builds in place. Scope its build-output rule
+# because other build/ directories contain source code.
+crates/acacia-dev/tests/fixtures/backend-conformance/builds/
 
 # Patch / merge artifacts
 *.rej

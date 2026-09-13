@@ -2,7 +2,7 @@
 #[test]
 fn coreclr_injection_preserves_symlinked_receipt_target() {
     let dir = tempfile::tempdir().unwrap();
-    let state = dir.path().join(".acacia");
+    let state = dir.path().join("caches");
     std::fs::create_dir(&state).unwrap();
     let user_file = dir.path().join("user.txt");
     let user_contents = b"user data, not a build receipt";
@@ -25,12 +25,12 @@ fn coreclr_injection_preserves_symlinked_state_directory_contents() {
     let receipt = user_directory.path().join("managed-targets.lock");
     let user_contents = b"user data in another directory";
     std::fs::write(&receipt, user_contents).unwrap();
-    std::os::unix::fs::symlink(user_directory.path(), dir.path().join(".acacia")).unwrap();
+    std::os::unix::fs::symlink(user_directory.path(), dir.path().join("caches")).unwrap();
 
     assert!(inject_source_generator_targets(&dir.path().join("Game.csproj")).is_err());
 
     assert_eq!(std::fs::read(&receipt).unwrap(), user_contents);
-    assert!(std::fs::symlink_metadata(dir.path().join(".acacia"))
+    assert!(std::fs::symlink_metadata(dir.path().join("caches"))
         .unwrap()
         .is_symlink());
     assert!(!dir.path().join("Directory.Build.targets").exists());
@@ -39,7 +39,7 @@ fn coreclr_injection_preserves_symlinked_state_directory_contents() {
 #[test]
 fn coreclr_injection_preserves_hardlinked_receipt_target() {
     let dir = tempfile::tempdir().unwrap();
-    let state = dir.path().join(".acacia");
+    let state = dir.path().join("caches");
     std::fs::create_dir(&state).unwrap();
     let user_file = dir.path().join("user.txt");
     let user_contents = b"user data with a second name";

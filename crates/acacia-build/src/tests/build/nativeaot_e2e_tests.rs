@@ -116,7 +116,7 @@ fn desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig() 
     // keyed by TargetPlatform::as_str, which equals the rust target triple for
     // desktop hosts).
     let scripts_dir = project_dir
-        .join("build")
+        .join("builds")
         .join(host.as_str())
         .join(BuildProfile::Release.cargo_profile())
         .join("linked")

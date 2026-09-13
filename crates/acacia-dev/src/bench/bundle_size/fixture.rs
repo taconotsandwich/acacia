@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 use std::path::PathBuf;
 
 pub(super) const PROJECT_NAME: &str = "metal-2d-rust-z";
-pub(super) const SCAFFOLD_TEMPLATE: &str = "2d-minimal";
+pub(super) const SCAFFOLD_TEMPLATE: &str = "sample-2d-minimal";
 pub(super) const SCRIPT_TYPE: &str = "acacia_bundle_probe::BundleProbe";
 
 const PLUGIN_KEY: &str = "bundle_probe";

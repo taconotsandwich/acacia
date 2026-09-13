@@ -83,7 +83,7 @@ pub(super) fn scaffold(
     command
         .arg("new")
         .arg(&project)
-        .args(["--template", "nostd-minimal", "--no-git"]);
+        .args(["--template", "sample-nostd-minimal", "--no-git"]);
     let output = run_cli_with_timeout(
         scope,
         "nostd-scaffold-cli",
@@ -183,7 +183,7 @@ fn inspect_desktop(scope: &mut ScenarioScope, project: &Path) -> Result<NostdObs
 }
 
 fn desktop_linked_dir(project: &Path) -> Result<PathBuf, String> {
-    let build = project.join("build");
+    let build = project.join("builds");
     let entries = fs::read_dir(&build)
         .map_err(|error| format!("inspect desktop build root {}: {error}", build.display()))?;
     let mut matches = Vec::new();
@@ -206,7 +206,7 @@ fn desktop_linked_dir(project: &Path) -> Result<PathBuf, String> {
 }
 
 fn inspect_bare(scope: &mut ScenarioScope, project: &Path) -> Result<NostdObservation, String> {
-    let linked = project.join("build/bare/handheld/linked");
+    let linked = project.join("builds/bare/handheld/linked");
     let tree = tree_projection(
         &linked,
         &[

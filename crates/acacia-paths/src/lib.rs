@@ -14,14 +14,13 @@ const APPLICATION_DIRECTORY: &str = "acacia";
 /// Directory inside a project holding everything a checkout must not carry.
 /// Every machine-local store lives under it -- the import store, the build
 /// cache, the package checkouts -- so a project needs one ignore rule rather
-/// than one per byproduct, and the tracked payload at the project root gains no
-/// dot-prefixed siblings that merely look like it.
-pub const PROJECT_MACHINE_LOCAL_DIR: &str = ".acacia";
+/// than one per byproduct. The visible root makes generated state easy to inspect.
+pub const PROJECT_MACHINE_LOCAL_DIR: &str = "caches";
 
 /// Name of the build cache inside [`PROJECT_MACHINE_LOCAL_DIR`].
-pub const PROJECT_CACHE_DIR: &str = "cache";
+pub const PROJECT_CACHE_DIR: &str = "builds";
 
-/// A project's build cache root: `<project_root>/.acacia/cache`.
+/// A project's build cache root: `<project_root>/caches/builds`.
 ///
 /// Everything below it is something a build can write again -- the C# `bin`
 /// and `obj` redirects, the server build tree, downloaded tooling, script
@@ -36,7 +35,7 @@ pub fn project_cache_dir(project_root: &Path) -> PathBuf {
 /// Name of the package checkout root inside [`PROJECT_MACHINE_LOCAL_DIR`].
 pub const PROJECT_PACKAGES_DIR: &str = "packages";
 
-/// A project's package checkout root: `<project_root>/.acacia/packages`.
+/// A project's package checkout root: `<project_root>/caches/packages`.
 ///
 /// Each entry below it is one package extracted read-only at the commit
 /// `packages.lock` names, so the whole tree is reproducible from the lockfile
@@ -50,7 +49,7 @@ pub fn project_packages_dir(project_root: &Path) -> PathBuf {
 /// Name of the generated-binding root inside [`PROJECT_MACHINE_LOCAL_DIR`].
 pub const PROJECT_BINDINGS_DIR: &str = "bindings";
 
-/// A project's generated-binding root: `<project_root>/.acacia/bindings`.
+/// A project's generated-binding root: `<project_root>/caches/bindings`.
 ///
 /// Descriptors published here are the input of the managed source generators,
 /// fed to the compiler as `AdditionalFiles`. They are deliberately *not* under

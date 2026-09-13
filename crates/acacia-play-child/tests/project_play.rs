@@ -170,9 +170,9 @@ fn managed_and_native_scripts_run_in_one_session() {
         "enabled = [\"acacia-script-rs\", \"acacia-script-cs\"]",
     );
     std::fs::write(manifest_path, manifest).unwrap();
-    std::fs::create_dir_all(root.join("assets/scripts")).unwrap();
+    std::fs::create_dir_all(root.join("assets/scripts/csharp")).unwrap();
     std::fs::write(
-        root.join("assets/scripts/ManagedMover.cs"),
+        root.join("assets/scripts/csharp/ManagedMover.cs"),
         r#"
 using Acacia.Engine;
 public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {

@@ -16,7 +16,7 @@ fn normal_close_subprocess_releases_ui_thread_locals_without_aborting() {
     }
 
     let temp = tempfile::tempdir().unwrap();
-    let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/3d-minimal");
+    let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/sample-3d-minimal");
     let socket = temp.path().join("editor.sock");
     let mut child = Command::new(env!("CARGO_BIN_EXE_acacia-editor-shell"))
         .arg(project)

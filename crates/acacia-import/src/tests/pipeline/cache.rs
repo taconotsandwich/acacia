@@ -362,7 +362,7 @@ fn configured_cache_store_failure_after_worker_has_no_publication_or_retry() {
     let snapshot =
         acacia_asset::ProjectImportStore::open(&project_root).expect("open rejected import store");
     assert!(snapshot.generation_sha256().is_none());
-    assert!(!project_root.join(".acacia/imports/objects/sha256").exists());
+    assert!(!project_root.join("caches/imports/objects/sha256").exists());
 
     fs::remove_dir_all(&project_root).ok();
 }

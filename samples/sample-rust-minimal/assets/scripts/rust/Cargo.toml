@@ -10,4 +10,4 @@ publish = false
 crate-type = ["rlib"]
 
 [dependencies]
-acacia-script-rs = { path = "../../../crates/acacia-script-rs" }
+acacia-script-rs = { path = "../../../../../crates/acacia-script-rs" }

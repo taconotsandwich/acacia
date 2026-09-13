@@ -158,28 +158,28 @@ fn refresh_project_assets_skips_generated_and_hidden_source_dirs() {
     let mut state = EditorState::default();
 
     let (_, service) =
-        create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string()))
+        create_project_into_state(&mut state, &project_dir, Some("sample-2d-minimal".to_string()))
             .unwrap();
-    std::fs::create_dir_all(project_dir.join("assets/scripts/obj")).unwrap();
-    std::fs::create_dir_all(project_dir.join("assets/scripts/bin")).unwrap();
-    std::fs::create_dir_all(project_dir.join("assets/scripts/.cache")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/scripts/csharp/obj")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/scripts/csharp/bin")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/scripts/csharp/.cache")).unwrap();
     std::fs::write(
-        project_dir.join("assets/scripts/Visible.cs"),
+        project_dir.join("assets/scripts/csharp/Visible.cs"),
         "class Visible {}",
     )
     .unwrap();
     std::fs::write(
-        project_dir.join("assets/scripts/obj/Generated.cs"),
+        project_dir.join("assets/scripts/csharp/obj/Generated.cs"),
         "class Generated {}",
     )
     .unwrap();
     std::fs::write(
-        project_dir.join("assets/scripts/bin/Built.cs"),
+        project_dir.join("assets/scripts/csharp/bin/Built.cs"),
         "class Built {}",
     )
     .unwrap();
     std::fs::write(
-        project_dir.join("assets/scripts/.cache/Hidden.cs"),
+        project_dir.join("assets/scripts/csharp/.cache/Hidden.cs"),
         "class Hidden {}",
     )
     .unwrap();
@@ -192,10 +192,10 @@ fn refresh_project_assets_skips_generated_and_hidden_source_dirs() {
         .into_iter()
         .map(|asset| asset.path)
         .collect::<Vec<_>>();
-    assert!(asset_paths.contains(&"assets/scripts/Visible.cs".to_string()));
-    assert!(!asset_paths.contains(&"assets/scripts/obj/Generated.cs".to_string()));
-    assert!(!asset_paths.contains(&"assets/scripts/bin/Built.cs".to_string()));
-    assert!(!asset_paths.contains(&"assets/scripts/.cache/Hidden.cs".to_string()));
+    assert!(asset_paths.contains(&"assets/scripts/csharp/Visible.cs".to_string()));
+    assert!(!asset_paths.contains(&"assets/scripts/csharp/obj/Generated.cs".to_string()));
+    assert!(!asset_paths.contains(&"assets/scripts/csharp/bin/Built.cs".to_string()));
+    assert!(!asset_paths.contains(&"assets/scripts/csharp/.cache/Hidden.cs".to_string()));
 }
 
 #[test]

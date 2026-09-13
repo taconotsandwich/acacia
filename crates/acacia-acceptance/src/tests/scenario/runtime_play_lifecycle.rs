@@ -10,7 +10,7 @@ use crate::{
 };
 
 const FRAME_COUNT: u32 = 3;
-const FIXTURE_NAME: &str = "core";
+const FIXTURE_NAME: &str = "sample-core";
 const WORLD_PATH: &str = "assets/worlds/main.acacia";
 const EXPECTED_RUNTIME_WORLD: &str = r#"
 [node_file]

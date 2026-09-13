@@ -239,10 +239,10 @@ fn bench_bulk_tile_data(c: &mut Criterion) {
 }
 
 fn benchmark_suite(c: &mut Criterion) {
-    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["2d-minimal"])
-        .expect("2d-minimal sample must be valid before tilemap benchmarks run");
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-2d-minimal"])
+        .expect("sample-2d-minimal sample must be valid before tilemap benchmarks run");
     SAMPLE_SEED
-        .set(samples.workload_seed("2d-minimal").unwrap())
+        .set(samples.workload_seed("sample-2d-minimal").unwrap())
         .expect("benchmark sample seed is initialized once");
     bench_initial_generation(c);
     bench_unchanged_tick(c);

@@ -88,7 +88,7 @@ fn create_project_script_asset_creates_file_and_registry_entry() {
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     enable_test_engine_package(&project_dir, "acacia-script-cs");
     create_project_script_asset(&service, &mut state, "PlayerController").unwrap();
-    let script_path = project_dir.join("assets/scripts/PlayerController.cs");
+    let script_path = project_dir.join("assets/scripts/csharp/PlayerController.cs");
 
     assert!(script_path.exists());
     assert!(std::fs::read_to_string(&script_path)
@@ -98,7 +98,7 @@ fn create_project_script_asset_creates_file_and_registry_entry() {
         .snapshot()
         .assets
         .iter()
-        .any(|asset| asset.path == "assets/scripts/PlayerController.cs"));
+        .any(|asset| asset.path == "assets/scripts/csharp/PlayerController.cs"));
     assert!(state.snapshot().are_scripts_dirty);
 }
 
@@ -116,7 +116,7 @@ fn create_project_script_asset_rejects_rust_only_project_before_scaffolding() {
         Err(EditorProjectError::EnginePackageDisabled("acacia-script-cs"))
     ));
     assert!(!project_dir.join("global.json").exists());
-    assert!(!project_dir.join("assets/scripts").exists());
+    assert!(!project_dir.join("assets/scripts/csharp").exists());
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn create_project_script_asset_rejects_repeated_extension() {
         result,
         Err(EditorProjectError::InvalidScriptName(_))
     ));
-    assert!(!project_dir.join("assets/scripts/Player.cs").exists());
+    assert!(!project_dir.join("assets/scripts/csharp/Player.cs").exists());
 }
 
 #[test]
@@ -163,7 +163,7 @@ fn create_project_script_asset_rejects_csharp_keywords() {
         result,
         Err(EditorProjectError::InvalidScriptName(_))
     ));
-    assert!(!project_dir.join("assets/scripts/class.cs").exists());
+    assert!(!project_dir.join("assets/scripts/csharp/class.cs").exists());
 }
 
 #[test]

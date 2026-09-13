@@ -17,7 +17,7 @@ mod project_support;
 fn authored_native_project_discovers_and_executes_in_the_production_worker() {
     let directory = project_support::QualificationDirectory::new(
         "ACACIA_NATIVE_TEST_PROJECT",
-        "NativeConformance",
+        "native-conformance",
     );
     let project = directory.project.as_path();
     write_project(project);
@@ -155,7 +155,7 @@ fn write_project(project: &Path) {
     fs::write(
         project.join("acacia.toml"),
         r#"[project]
-name = "NativeConformance"
+name = "native-conformance"
 [engine]
 version = "0.1.0"
 [engine.packages]

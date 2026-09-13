@@ -9,8 +9,8 @@ use crate::editor::tests::{copy_dir_all, sample_project_copy, session_driver};
 
 #[test]
 fn opened_project_edit_save_play_and_replay_agree_across_threading_modes() {
-    let (threaded_temp, threaded_project) = sample_project_copy("core");
-    let (direct_temp, direct_project) = sample_project_copy("core");
+    let (threaded_temp, threaded_project) = sample_project_copy("sample-core");
+    let (direct_temp, direct_project) = sample_project_copy("sample-core");
     let replay_seed = tempfile::tempdir().unwrap();
     copy_dir_all(&threaded_project, replay_seed.path());
     let manifest = component_manifest_for_project(None).unwrap();

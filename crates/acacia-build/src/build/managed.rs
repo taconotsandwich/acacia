@@ -57,7 +57,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         ctx.build_dir.join("scripts-native")
     };
 
-    let scripts_dir = ctx.asset_dir.join("scripts");
+    let scripts_dir = ctx.asset_dir.join("scripts/csharp");
     // Resolve the single ENTRY game csproj. Multiple csprojs (entry + library
     // ProjectReferences) require `[scripting].entry_assembly` in acacia.toml; a
     // loud error is raised rather than a silent first-match. Canonicalize the
@@ -117,7 +117,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
             )?;
             eprintln!("  browser-wasm script build complete");
         } else {
-            eprintln!("  no .csproj found in assets/scripts/, skipping");
+            eprintln!("  no .csproj found in assets/scripts/csharp/, skipping");
             reset_empty_script_output(&output_dir)?;
         }
         return Ok(ManagedBuildOutput {
@@ -130,11 +130,11 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     let Some(csproj) = csproj else {
         if !package_script_projects.is_empty() {
             return Err(CliError::Other(
-                "package script exports require one entry C# project under assets/scripts so the runtime has a single managed bootstrap"
+                "package script exports require one entry C# project under assets/scripts/csharp so the runtime has a single managed bootstrap"
                     .to_string(),
             ));
         }
-        eprintln!("  no .csproj found in assets/scripts/, skipping");
+        eprintln!("  no .csproj found in assets/scripts/csharp/, skipping");
         reset_empty_script_output(&output_dir)?;
         return Ok(ManagedBuildOutput {
             scripts_dir: output_dir,

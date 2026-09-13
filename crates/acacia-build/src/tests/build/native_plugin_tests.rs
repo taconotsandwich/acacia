@@ -366,7 +366,7 @@ fn a_plugin_anchored_to_another_checkout_names_both_checkouts() {
     let dir = tempfile::tempdir().unwrap();
     let other = dir.path().join("other-acacia");
     std::fs::create_dir_all(other.join("crates/acacia-script-rs")).unwrap();
-    let plugin = dir.path().join("game-scripts");
+    let plugin = dir.path().join("assets/scripts/rust");
     std::fs::create_dir_all(&plugin).unwrap();
     plugin_manifest_with_dependencies(
         &plugin,
@@ -409,7 +409,7 @@ fn a_path_dependency_that_is_not_an_engine_crate_is_ignored() {
     let dir = tempfile::tempdir().unwrap();
     let vendored = dir.path().join("vendor/crates/quest-pathfinding");
     std::fs::create_dir_all(&vendored).unwrap();
-    let plugin = dir.path().join("game-scripts");
+    let plugin = dir.path().join("assets/scripts/rust");
     std::fs::create_dir_all(&plugin).unwrap();
     plugin_manifest_with_dependencies(
         &plugin,

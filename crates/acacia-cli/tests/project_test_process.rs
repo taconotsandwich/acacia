@@ -108,7 +108,7 @@ impl Fixture {
         fs::write(
             project.join("acacia.toml"),
             r#"[project]
-name = "CliCancellationQualification"
+name = "cli-cancellation-qualification"
 [engine]
 version = "0.1.0"
 [engine.packages]

@@ -134,7 +134,7 @@ enum Commands {
         #[arg(long)]
         force: bool,
 
-        #[arg(long, default_value = "3d-minimal", help = template_help())]
+        #[arg(long, default_value = "sample-3d-minimal", help = template_help())]
         template: String,
 
         /// Skip the `git init` step the scaffold runs by default.
@@ -183,7 +183,7 @@ enum Commands {
 
     /// Import every asset in `<project>/assets` for the exact target.
     /// Publishes the registry, target manifests, and artifacts as one project
-    /// import-store generation under `<project>/.acacia/imports/`.
+    /// import-store generation under `<project>/caches/imports/`.
     #[cfg(feature = "import")]
     Import {
         /// Path to the project directory (must contain an `assets/` folder).

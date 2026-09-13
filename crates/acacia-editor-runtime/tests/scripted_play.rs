@@ -37,7 +37,7 @@ fn copy_dir_all(src: &Path, dst: &Path) {
 }
 
 fn copy_scaffold_project(dst: &Path) {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/3d-minimal");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/sample-3d-minimal");
     copy_dir_all(&fixture, dst);
     managed_project_support::enable_csharp_scripting(dst);
 }
@@ -83,10 +83,10 @@ fn coreclr_script_executes_and_mutates_transform() {
     let project = std::env::temp_dir().join(format!("acacia-rt-script-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);
     copy_scaffold_project(&project);
-    std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
+    std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
 
     std::fs::write(
-        project.join("assets/scripts/TransformMover.cs"),
+        project.join("assets/scripts/csharp/TransformMover.cs"),
         r#"using Acacia.Engine;
 
 public sealed partial class TransformMover : AcaciaScript3D, IUpdate

@@ -24,6 +24,22 @@ fn repository_discovery_rejects_unregistered_sources_projects_and_cases() {
     )];
     validate_managed_discovery(root.path(), &projects, &contracts).unwrap();
 
+    for directory in ["caches/archive", "builds/export"] {
+        let generated_directory = root.path().join(directory);
+        fs::create_dir_all(&generated_directory).unwrap();
+        fs::copy(
+            registered_directory.join("Registered.csproj"),
+            generated_directory.join("Registered.csproj"),
+        )
+        .unwrap();
+        fs::copy(
+            registered_directory.join("Registered.cs"),
+            generated_directory.join("Registered.cs"),
+        )
+        .unwrap();
+    }
+    validate_managed_discovery(root.path(), &projects, &contracts).unwrap();
+
     let linked_worktree = root.path().join("linked-worktree");
     fs::create_dir_all(&linked_worktree).unwrap();
     fs::write(linked_worktree.join(".git"), "gitdir: elsewhere").unwrap();
@@ -72,7 +88,7 @@ fn managed_cases_reject_hidden_parameter_expansion() {
                 public int Count { get; set; }
 
                 [Benchmark(Description = "core.parameter")]
-                public void Run() => BenchmarkSamples.Require("core");
+                public void Run() => BenchmarkSamples.Require("sample-core");
             }
         "#;
     let error = benchmark_cases(source).unwrap_err();
@@ -82,18 +98,22 @@ fn managed_cases_reject_hidden_parameter_expansion() {
 #[test]
 fn managed_sample_contract_requires_exact_retained_seed_inputs() {
     let source = benchmark_source("ManagedBenchmarks", "core.managed");
-    assert_eq!(required_samples(&source).unwrap(), ["core"]);
-    assert_eq!(workload_samples(&source).unwrap(), ["core"]);
+    assert_eq!(required_samples(&source).unwrap(), ["sample-core"]);
+    assert_eq!(workload_samples(&source).unwrap(), ["sample-core"]);
 
-    let wrong = source.replacen("WorkloadSeed(\"core\")", "WorkloadSeed(\"3d-minimal\")", 1);
+    let wrong = source.replacen(
+        "WorkloadSeed(\"sample-core\")",
+        "WorkloadSeed(\"sample-3d-minimal\")",
+        1,
+    );
     assert_ne!(
         required_samples(&wrong).unwrap(),
         workload_samples(&wrong).unwrap()
     );
 
     let discarded = source.replacen(
-        "BenchmarkFixture fixture = BenchmarkSamples.Require(\"core\")",
-        "_ = BenchmarkSamples.Require(\"core\")",
+        "BenchmarkFixture fixture = BenchmarkSamples.Require(\"sample-core\")",
+        "_ = BenchmarkSamples.Require(\"sample-core\")",
         1,
     );
     assert!(required_samples(&discarded).is_err());
@@ -104,12 +124,12 @@ fn contract(target: &str, class: &str, case: &str) -> ManagedTargetContract {
         id: target.to_string(),
         classes: BTreeSet::from([class.to_string()]),
         cases: BTreeSet::from([case.to_string()]),
-        samples: vec!["core".to_string()],
+        samples: vec!["sample-core".to_string()],
     }
 }
 
 fn benchmark_source(class: &str, case: &str) -> String {
     format!(
-            "public sealed class {class}\n{{\n    private ulong _seed;\n    public void Setup() {{ BenchmarkFixture fixture = BenchmarkSamples.Require(\"core\"); _seed = fixture.WorkloadSeed(\"core\"); }}\n    [Benchmark(Description = \"{case}\")]\n    public ulong Run() => _seed;\n}}\n"
+            "public sealed class {class}\n{{\n    private ulong _seed;\n    public void Setup() {{ BenchmarkFixture fixture = BenchmarkSamples.Require(\"sample-core\"); _seed = fixture.WorkloadSeed(\"sample-core\"); }}\n    [Benchmark(Description = \"{case}\")]\n    public ulong Run() => _seed;\n}}\n"
         )
 }

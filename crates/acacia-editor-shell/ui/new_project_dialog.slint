@@ -63,7 +63,7 @@ export component NewProjectDialog inherits Rectangle {
                     font-family: Theme.ui-font;
                 }
                 FlatField {
-                    placeholder: "MyGame";
+                    placeholder: "project-name";
                     text: EditorBridge.new-project-name;
                     commit-on-blur: false;
                     edited(value) => {

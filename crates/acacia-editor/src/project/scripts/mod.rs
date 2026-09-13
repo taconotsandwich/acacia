@@ -25,7 +25,7 @@ pub(super) use field_descriptors::{
     load_script_field_descriptors, parse_script_field_descriptors, DescriptorManifestStatus,
 };
 
-pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
+pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "builds/editor/debug/scripts-native";
 pub(super) const BEHAVIOR_MANIFEST_FILE: &str = "behavior_manifest.json";
 /// The managed C# data-asset manifest, written by `Acacia.Weaver --metadata`
 /// from the source generator's baked data schema.

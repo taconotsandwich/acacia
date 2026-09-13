@@ -12,11 +12,11 @@ pub use counting_alloc::{allocations_during, ThreadCountingAllocator};
 
 const ENVIRONMENT: &str = "ACACIA_BENCH_SAMPLES";
 const SAMPLE_IDS: [&str; 5] = [
-    "core",
-    "2d-minimal",
-    "3d-minimal",
-    "rust-minimal",
-    "nostd-minimal",
+    "sample-core",
+    "sample-2d-minimal",
+    "sample-3d-minimal",
+    "sample-rust-minimal",
+    "sample-nostd-minimal",
 ];
 const NODE_FILE_FORMAT: i64 = 1;
 

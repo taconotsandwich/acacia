@@ -7,7 +7,7 @@ fn template_2d_writes_engine_packages() {
         &project_path,
         "template-2d",
         ScaffoldOptions {
-            template_id: "2d-minimal".to_string(),
+            template_id: "sample-2d-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -31,7 +31,7 @@ fn template_2d_world_has_camera2d_node() {
         &project_path,
         "template-2d-world",
         ScaffoldOptions {
-            template_id: "2d-minimal".to_string(),
+            template_id: "sample-2d-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -61,7 +61,7 @@ fn template_default_world_has_camera3d_node() {
         &project_path,
         "template-default-world",
         ScaffoldOptions {
-            template_id: "3d-minimal".to_string(),
+            template_id: "sample-3d-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -96,7 +96,7 @@ fn template_2d_skips_csharp_scaffolding() {
         &project_path,
         "template-2d-no-cs",
         ScaffoldOptions {
-            template_id: "2d-minimal".to_string(),
+            template_id: "sample-2d-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -105,13 +105,13 @@ fn template_2d_skips_csharp_scaffolding() {
 
     assert!(
         !project_path
-            .join("assets/scripts/Template2dNoCs.csproj")
+            .join("assets/scripts/csharp/Template2dNoCs.csproj")
             .exists(),
         "2D template must not emit a .csproj"
     );
     assert!(
         !project_path
-            .join("assets/scripts/SampleBehaviour.cs")
+            .join("assets/scripts/csharp/SampleBehaviour.cs")
             .exists(),
         "2D template must not emit SampleBehaviour.cs"
     );
@@ -140,7 +140,7 @@ fn template_2d_manifest_parses_with_engine_packages() {
         &project_path,
         "template-2d-parse",
         ScaffoldOptions {
-            template_id: "2d-minimal".to_string(),
+            template_id: "sample-2d-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -166,7 +166,7 @@ fn template_core_has_no_optional_packages_or_scripts() {
         &project_path,
         "template-core",
         ScaffoldOptions {
-            template_id: "core".to_string(),
+            template_id: "sample-core".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -175,7 +175,7 @@ fn template_core_has_no_optional_packages_or_scripts() {
 
     let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
     assert!(manifest.engine.packages.enabled.is_empty());
-    assert!(!project_path.join("assets/scripts").exists());
+    assert!(!project_path.join("assets/scripts/csharp").exists());
     assert!(!project_path.join("assets/rendering").exists());
     let world = std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
     assert!(!world.contains("[node.components.Camera"));
@@ -228,7 +228,7 @@ fn package_driven_empty_scaffold_extends_the_core_sample() {
     assert_eq!(
         world,
         std::fs::read_to_string(
-            sample_project_path("core")
+            sample_project_path("sample-core")
                 .unwrap()
                 .join("assets/worlds/main.acacia")
         )
@@ -237,7 +237,7 @@ fn package_driven_empty_scaffold_extends_the_core_sample() {
     );
     assert!(!project_path.join("assets/materials").exists());
     assert!(!project_path.join("assets/rendering").exists());
-    assert!(!project_path.join("assets/scripts").exists());
+    assert!(!project_path.join("assets/scripts/csharp").exists());
     assert!(!project_path
         .join("settings/project/render_pipeline.acaciadata")
         .exists());
@@ -291,7 +291,7 @@ fn package_driven_scaffold_writes_selected_packages_and_camera2d_world() {
     assert_eq!(
         world,
         std::fs::read_to_string(
-            sample_project_path("2d-minimal")
+            sample_project_path("sample-2d-minimal")
                 .unwrap()
                 .join("assets/worlds/main.acacia")
         )
@@ -305,8 +305,8 @@ fn package_driven_scaffold_uses_transitive_renderer_sample() {
     let dir = tempfile::tempdir().unwrap();
 
     for (package, sample_id) in [
-        ("acacia-lighting2d", "2d-minimal"),
-        ("acacia-particles3d", "3d-minimal"),
+        ("acacia-lighting2d", "sample-2d-minimal"),
+        ("acacia-particles3d", "sample-3d-minimal"),
     ] {
         let project_path = dir.path().join(package);
         create_project_with_packages(

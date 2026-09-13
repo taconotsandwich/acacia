@@ -14,7 +14,7 @@ fn project() -> tempfile::TempDir {
 #[test]
 fn native_only_test_build_clears_stale_managed_payload_without_a_managed_project() {
     let directory = project();
-    let output = directory.path().join("build/editor/debug/scripts-native");
+    let output = directory.path().join("builds/editor/debug/scripts-native");
     std::fs::create_dir_all(&output).unwrap();
     std::fs::write(output.join("Acacia.Testing.dll"), "old test SDK").unwrap();
     std::fs::write(output.join("Game.dll"), "old gameplay assembly").unwrap();
@@ -44,7 +44,7 @@ fn cancellation_preserves_the_previous_managed_payload_before_setup() {
         ),
     ] {
         let directory = project();
-        let output = directory.path().join("build/editor/debug/scripts-native");
+        let output = directory.path().join("builds/editor/debug/scripts-native");
         std::fs::create_dir_all(&output).unwrap();
         let previous = output.join("Game.dll");
         std::fs::write(&previous, "previous complete assembly").unwrap();

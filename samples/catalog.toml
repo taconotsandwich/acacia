@@ -1,27 +1,27 @@
 schema = 1
-default = "3d-minimal"
+default = "sample-3d-minimal"
 
 [[samples]]
-id = "3d-minimal"
+id = "sample-3d-minimal"
 label = "3D Minimal"
 order = 0
 
 [[samples]]
-id = "2d-minimal"
+id = "sample-2d-minimal"
 label = "2D Minimal"
 order = 1
 
 [[samples]]
-id = "core"
+id = "sample-core"
 label = "Core"
 order = 2
 
 [[samples]]
-id = "rust-minimal"
+id = "sample-rust-minimal"
 label = "Rust Minimal"
 order = 3
 
 [[samples]]
-id = "nostd-minimal"
+id = "sample-nostd-minimal"
 label = "No-Std Minimal"
 order = 4

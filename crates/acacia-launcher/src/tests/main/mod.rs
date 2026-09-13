@@ -27,18 +27,20 @@ fn preview_project_path_shows_the_slug_create_project_will_actually_use() {
     let root = temp.path().join("projects");
     let state = test_state(root.clone());
 
-    let preview = preview_project_path(&state, "Dogfood Quest");
+    let preview = preview_project_path(&state, "dogfood-quest");
 
     assert!(preview.contains("dogfood-quest"));
     assert!(preview.contains(&root.join("dogfood-quest").display().to_string()));
 }
 
 #[test]
-fn preview_project_path_is_blank_for_a_name_with_no_letters_or_digits() {
+fn preview_project_path_explains_invalid_project_names() {
     let temp = tempfile::tempdir().unwrap();
     let state = test_state(temp.path().join("projects"));
 
-    assert_eq!(preview_project_path(&state, "!!!"), "");
+    for name in ["!!!", "My Game", "my_game", "game--name"] {
+        assert!(preview_project_path(&state, name).contains("lowercase letters"));
+    }
 }
 
 #[test]

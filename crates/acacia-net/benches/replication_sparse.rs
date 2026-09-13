@@ -91,9 +91,9 @@ fn pump_until(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn bench_large_sparse_replication(c: &mut Criterion) {
-    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["core"])
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before network benchmarks run");
-    let sample_seed = samples.workload_seed("core").unwrap();
+    let sample_seed = samples.workload_seed("sample-core").unwrap();
     const ENTITY_COUNT: usize = 16_384;
     const CHANGED_PER_TICK: usize = 32;
 

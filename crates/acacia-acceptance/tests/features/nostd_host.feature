@@ -7,7 +7,7 @@ Feature: No-std host packaging
   @environment:headless @adapter:cli-process
   @capability:native-ffi @capability:complete-descendant-containment
   Scenario: A no-std desktop release stages only the content image and runs to a clean exit
-    Given an isolated project from the nostd-minimal template
+    Given an isolated project from the sample-nostd-minimal template
     When the build CLI builds its release with the manifest-default host profile
     Then the linked tree is exactly the acacia-runtime executable and data/content.image
     And the executable run with --ticks 60 exits 0

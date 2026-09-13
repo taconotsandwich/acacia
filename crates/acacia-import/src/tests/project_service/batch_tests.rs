@@ -580,7 +580,7 @@ fn fixture_service_with_packages(
 }
 
 fn generation_count(project_root: &Path) -> usize {
-    std::fs::read_dir(project_root.join(".acacia/imports/generations"))
+    std::fs::read_dir(project_root.join("caches/imports/generations"))
         .expect("read generation directory")
         .count()
 }

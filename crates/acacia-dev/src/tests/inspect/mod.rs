@@ -16,11 +16,11 @@ const SLEEP_ENV: &str = "ACACIA_INSPECT_TEST_SLEEP";
 
 fn presets() -> Vec<TemplatePreset> {
     [
-        "3d-minimal",
-        "2d-minimal",
-        "core",
-        "rust-minimal",
-        "nostd-minimal",
+        "sample-3d-minimal",
+        "sample-2d-minimal",
+        "sample-core",
+        "sample-rust-minimal",
+        "sample-nostd-minimal",
     ]
     .into_iter()
     .map(|id| TemplatePreset {
@@ -35,11 +35,11 @@ fn all_selects_catalog_order() {
     assert_eq!(
         select_ids("all", &presets()).unwrap(),
         [
-            "3d-minimal",
-            "2d-minimal",
-            "core",
-            "rust-minimal",
-            "nostd-minimal"
+            "sample-3d-minimal",
+            "sample-2d-minimal",
+            "sample-core",
+            "sample-rust-minimal",
+            "sample-nostd-minimal"
         ]
     );
 }
@@ -51,9 +51,9 @@ fn help_flags_do_not_start_inspection() {
         assert!(options.help);
         assert_eq!(options.selection, "all");
         let options =
-            crate::SelectionOptions::parse("inspect", &["core".into(), flag.into()]).unwrap();
+            crate::SelectionOptions::parse("inspect", &["sample-core".into(), flag.into()]).unwrap();
         assert!(options.help);
-        assert_eq!(options.selection, "core");
+        assert_eq!(options.selection, "sample-core");
     }
 }
 
@@ -66,12 +66,12 @@ fn old_sample_names_are_rejected() {
 
 #[test]
 fn inspection_project_does_not_alias_canonical_sample() {
-    let source = acacia_project::scaffold::sample_project_path("core").unwrap();
+    let source = acacia_project::scaffold::sample_project_path("sample-core").unwrap();
     let source_store = acacia_asset::ProjectImportStore::open(&source).unwrap();
     let source_generation = source_store.generation_sha256().unwrap().to_owned();
     let source_registry = source_store.registry().to_toml().unwrap();
     let (_staging, project) =
-        stage_inspection_project("core", GraphicsSoftwareAdapterPolicy::Forbid).unwrap();
+        stage_inspection_project("sample-core", GraphicsSoftwareAdapterPolicy::Forbid).unwrap();
 
     assert_ne!(
         std::fs::canonicalize(&source).unwrap(),

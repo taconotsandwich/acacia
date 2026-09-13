@@ -46,7 +46,7 @@ fn zero_gravity_projection(world: &mut acacia_acceptance::AcceptanceWorld) {
     ));
 }
 
-#[cucumber::given("the shared sample project core")]
+#[cucumber::given("the shared sample project sample-core")]
 fn shared_core_sample(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.prepare_reviewed_runtime_given());
 }

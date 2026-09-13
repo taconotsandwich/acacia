@@ -40,7 +40,7 @@ fn qualify_player(runtime: TestRuntime, environment: &str) {
 
     let target = acacia_build::TargetPlatform::detect_host();
     let built = project
-        .join("build/tests")
+        .join("builds/tests")
         .join(target.as_str())
         .join("release");
     assert!(built.join("data/runtime.bin").is_file());

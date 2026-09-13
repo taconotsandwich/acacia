@@ -173,15 +173,15 @@ fn machine_local_roots_are_distinct_siblings() {
 
     assert_eq!(
         project_bindings_dir(project_root),
-        Path::new("/projects/hero/.acacia/bindings")
+        Path::new("/projects/hero/caches/bindings")
     );
     assert_eq!(
         project_cache_dir(project_root),
-        Path::new("/projects/hero/.acacia/cache")
+        Path::new("/projects/hero/caches/builds")
     );
     assert_eq!(
         project_packages_dir(project_root),
-        Path::new("/projects/hero/.acacia/packages")
+        Path::new("/projects/hero/caches/packages")
     );
     assert_ne!(
         project_bindings_dir(project_root),

@@ -60,7 +60,7 @@ fn launcher_service_create_project_threads_template() {
 
     let default_result = service.create_project(&default_project, None).unwrap();
     let two_d_result = service
-        .create_project(&two_d_project, Some("2d-minimal".to_string()))
+        .create_project(&two_d_project, Some("sample-2d-minimal".to_string()))
         .unwrap();
 
     // Both creations are recorded in recents (most-recent first).
@@ -77,10 +77,10 @@ fn launcher_service_create_project_threads_template() {
     assert!(default_world.contains("dimension = \"3d\""));
     assert!(two_d_world.contains("dimension = \"2d\""));
     assert!(!default_project
-        .join("assets/scripts/DefaultGame.csproj")
+        .join("assets/scripts/csharp/DefaultGame.csproj")
         .exists());
     assert!(!two_d_project
-        .join("assets/scripts/TwoDGame.csproj")
+        .join("assets/scripts/csharp/TwoDGame.csproj")
         .exists());
 }
 

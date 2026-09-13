@@ -4,7 +4,7 @@ use crate::session::{EditorJobKind, EditorJobOperation, EditorJobRequest, Editor
 use std::fs::File;
 
 fn assert_writer_lease_is_held(project: &Path) -> File {
-    let lock_path = project.join(".acacia/imports/.writer.lock");
+    let lock_path = project.join("caches/imports/.writer.lock");
     let probe = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
@@ -239,7 +239,7 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
     let manifest_before =
         std::fs::read(project_dir.join("acacia.toml")).expect("committed manifest");
     drop(assert_writer_lease_is_held(&project_dir));
-    let head_path = project_dir.join(".acacia/imports/assets.registry");
+    let head_path = project_dir.join("caches/imports/assets.registry");
     let head_before = std::fs::read(&head_path).expect("committed raw HEAD");
     let snapshot_before = host.session.snapshot();
 
@@ -394,7 +394,7 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
     );
     assert!(writer_host.session.package_refresh_recovery_pending());
     drop(assert_writer_lease_is_held(&project_dir));
-    let head_path = project_dir.join(".acacia/imports/assets.registry");
+    let head_path = project_dir.join("caches/imports/assets.registry");
     let committed_head = std::fs::read(&head_path).expect("committed raw HEAD");
     assert!(writer_host
         .session

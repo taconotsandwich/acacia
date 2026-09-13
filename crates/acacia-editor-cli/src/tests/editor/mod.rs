@@ -31,7 +31,7 @@ pub(crate) fn sample_project_copy(sample: &str) -> (tempfile::TempDir, PathBuf) 
 }
 
 fn scaffold_project_copy() -> (tempfile::TempDir, PathBuf) {
-    sample_project_copy("3d-minimal")
+    sample_project_copy("sample-3d-minimal")
 }
 
 fn enable_new_subsystem_packages(project: &Path) {
@@ -40,7 +40,7 @@ fn enable_new_subsystem_packages(project: &Path) {
     let render3d_entry = "  \"acacia-rendering3d\",\n";
     assert!(
         manifest.contains(render3d_entry),
-        "3d-minimal fixture no longer enables acacia-rendering3d"
+        "sample-3d-minimal fixture no longer enables acacia-rendering3d"
     );
     let enabled = format!(
         "{render3d_entry}  \"acacia-terrain3d\",\n  \"acacia-navigation3d\",\n  \"acacia-particles3d\",\n"

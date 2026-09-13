@@ -1,5 +1,5 @@
 [project]
-name = "rust-minimal"
+name = "sample-rust-minimal"
 version = "0.1.0"
 
 [engine]
@@ -12,4 +12,4 @@ enabled = ["acacia-script-rs"]
 startup_world = "assets/worlds/main.acacia"
 
 [native_plugins]
-game-scripts = { path = "game-scripts", importers = false }
+game-scripts = { path = "assets/scripts/rust", importers = false }

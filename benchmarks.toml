@@ -17,7 +17,7 @@ owner = "core"
 runner = "cargo-criterion"
 package = "acacia-ecs"
 bench = "ecs_bench"
-samples = ["core"]
+samples = ["sample-core"]
 cases = [
   "ecs.iterate-10k-position-velocity",
   "ecs.change-readers.0",
@@ -54,7 +54,7 @@ runner = "cargo-criterion"
 package = "acacia-ecs"
 bench = "schedule_bench"
 features = ["parallel"]
-samples = ["core"]
+samples = ["sample-core"]
 cases = [
   "ecs.phase-executor.declared.1",
   "ecs.phase-executor.declared.4",
@@ -78,7 +78,7 @@ runner = "cargo-criterion"
 package = "acacia-ecs"
 bench = "transform_scale"
 features = ["dimension-2d", "dimension-3d"]
-samples = ["2d-minimal", "3d-minimal"]
+samples = ["sample-2d-minimal", "sample-3d-minimal"]
 cases = [
   "transform.deep-chain-8192.2d",
   "transform.deep-chain-8192.3d",
@@ -90,7 +90,7 @@ owner = "core"
 runner = "cargo-criterion"
 package = "acacia-navigation-core"
 bench = "navigation_hot_paths"
-samples = ["3d-minimal"]
+samples = ["sample-3d-minimal"]
 cases = [
   "navigation.rvo-step.100-agents",
   "navigation.rvo-step.1000-agents",
@@ -109,7 +109,7 @@ owner = "core"
 runner = "cargo-criterion"
 package = "acacia-gpu"
 bench = "gpu_hot_paths"
-samples = ["3d-minimal"]
+samples = ["sample-3d-minimal"]
 capabilities = ["gpu"]
 cases = [
   "gpu.render-clear-loop",
@@ -126,7 +126,7 @@ owner = "core"
 runner = "cargo-criterion"
 package = "acacia-render3d"
 bench = "frame_preparation"
-samples = ["3d-minimal"]
+samples = ["sample-3d-minimal"]
 cases = [
   "render3d.skinning.static-inputs.16384",
   "render3d.skinning.input-update.16384",
@@ -139,7 +139,7 @@ owner = "core"
 runner = "cargo-criterion"
 package = "acacia-pkg"
 bench = "resolver_cycles"
-samples = ["core"]
+samples = ["sample-core"]
 cases = ["package-resolver.cycle-detection"]
 
 [[targets]]
@@ -148,7 +148,7 @@ owner = "network"
 runner = "cargo-criterion"
 package = "acacia-net"
 bench = "replication_sparse"
-samples = ["core"]
+samples = ["sample-core"]
 cases = ["network.replication-sparse.16k-entities-32-changed"]
 
 [[targets]]
@@ -157,7 +157,7 @@ owner = "network"
 runner = "cargo-criterion"
 package = "acacia-net"
 bench = "replication_delta_dense"
-samples = ["core"]
+samples = ["sample-core"]
 cases = ["network.replication-delta-encode.16k-dense"]
 
 [[targets]]
@@ -166,7 +166,7 @@ owner = "network"
 runner = "cargo-criterion"
 package = "acacia-net"
 bench = "authority_validation"
-samples = ["core"]
+samples = ["sample-core"]
 cases = ["network.authority-validation.16k-owned"]
 
 [[targets]]
@@ -175,7 +175,7 @@ owner = "network"
 runner = "dotnet-bdn"
 project = "dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj"
 filter = "*JoinTicketReplayCacheBenchmarks*"
-samples = ["core"]
+samples = ["sample-core"]
 cases = [
   "network.replay-cache.fill",
   "network.replay-cache.replacement",
@@ -187,7 +187,7 @@ owner = "scripting-cs"
 runner = "dotnet-bdn"
 project = "dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj"
 filter = "*FfiBoundaryBenchmarks*|*ManagedScriptDispatchBenchmarks*|*UiCommandEncodingBenchmarks*"
-samples = ["core"]
+samples = ["sample-core"]
 cases = [
   "scripting-cs.profiler.disabled-guard",
   "scripting-cs.profiler.record-and-capture",
@@ -208,7 +208,7 @@ owner = "scripting-rs"
 runner = "cargo-criterion"
 package = "acacia-scripting-core"
 bench = "script_command_queue"
-samples = ["core"]
+samples = ["sample-core"]
 cases = [
   "scripting-rs.command-queue.transform-1024",
   "scripting-rs.marker.direct-scalar.32",
@@ -240,7 +240,7 @@ owner = "scripting-rs"
 runner = "cargo-criterion"
 package = "acacia-scripting-ffi"
 bench = "dispatch_index"
-samples = ["core"]
+samples = ["sample-core"]
 cases = [
   "scripting-rs.dispatch.native-update.128",
   "scripting-rs.dispatch.native-update.1024",
@@ -257,7 +257,7 @@ runner = "cargo-criterion"
 package = "acacia-tilemap"
 bench = "collision_regeneration"
 features = ["physics-2d"]
-samples = ["2d-minimal"]
+samples = ["sample-2d-minimal"]
 cases = [
   "tilemap.collider.initial.32",
   "tilemap.collider.initial.128",
@@ -280,7 +280,7 @@ runner = "cargo-criterion"
 package = "acacia-terrain"
 bench = "terrain_hot_paths"
 features = ["runtime"]
-samples = ["3d-minimal"]
+samples = ["sample-3d-minimal"]
 cases = [
   "terrain.sample-height-bilinear.1025",
   "terrain.sample-height-holes.1025",

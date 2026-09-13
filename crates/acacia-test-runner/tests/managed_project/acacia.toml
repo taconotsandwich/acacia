@@ -1,5 +1,5 @@
 [project]
-name = "ManagedTestProject"
+name = "managed-test-project"
 version = "0.1.0"
 
 [engine]

@@ -7,14 +7,14 @@ fn template_rust_minimal_absolutizes_plugin_dependency_paths() {
         &project_path,
         "template-rust",
         ScaffoldOptions {
-            template_id: "rust-minimal".to_string(),
+            template_id: "sample-rust-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
     )
     .unwrap();
 
-    let crate_manifest_path = project_path.join("game-scripts/Cargo.toml");
+    let crate_manifest_path = project_path.join("assets/scripts/rust/Cargo.toml");
     assert!(
         crate_manifest_path.is_file(),
         "the Rust template must scaffold its plugin crate"
@@ -40,11 +40,11 @@ fn template_rust_minimal_absolutizes_plugin_dependency_paths() {
 
     let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
     let plugin = &manifest.native_plugins["game-scripts"];
-    assert_eq!(plugin.path, "game-scripts");
+    assert_eq!(plugin.path, "assets/scripts/rust");
     assert!(!plugin.importers);
 
     assert!(
-        !project_path.join("game-scripts/target").exists(),
+        !project_path.join("assets/scripts/rust/target").exists(),
         "the scaffold must not copy a plugin crate's build directory"
     );
     assert!(!project_path.join("global.json").exists());
@@ -64,7 +64,7 @@ fn template_rust_minimal_plugin_links_into_the_embedded_host() {
         &project_path,
         "template-rust-crate-type",
         ScaffoldOptions {
-            template_id: "rust-minimal".to_string(),
+            template_id: "sample-rust-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -72,7 +72,7 @@ fn template_rust_minimal_plugin_links_into_the_embedded_host() {
     .unwrap();
 
     let crate_manifest = toml::from_str::<toml::Value>(
-        &std::fs::read_to_string(project_path.join("game-scripts/Cargo.toml")).unwrap(),
+        &std::fs::read_to_string(project_path.join("assets/scripts/rust/Cargo.toml")).unwrap(),
     )
     .unwrap();
     let crate_types = crate_manifest["lib"]["crate-type"]
@@ -94,7 +94,7 @@ fn template_nostd_minimal_scaffolds_a_no_std_plugin_crate() {
         &project_path,
         "template-nostd",
         ScaffoldOptions {
-            template_id: "nostd-minimal".to_string(),
+            template_id: "sample-nostd-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -109,7 +109,7 @@ fn template_nostd_minimal_scaffolds_a_no_std_plugin_crate() {
     assert_eq!(host.heap_bytes, Some(8 * 1024 * 1024));
 
     let crate_manifest = toml::from_str::<toml::Value>(
-        &std::fs::read_to_string(project_path.join("game-scripts/Cargo.toml")).unwrap(),
+        &std::fs::read_to_string(project_path.join("assets/scripts/rust/Cargo.toml")).unwrap(),
     )
     .unwrap();
     assert_eq!(
@@ -129,7 +129,7 @@ fn template_nostd_minimal_scaffolds_a_no_std_plugin_crate() {
         ["plugin"]
     );
 
-    let source = std::fs::read_to_string(project_path.join("game-scripts/src/lib.rs")).unwrap();
+    let source = std::fs::read_to_string(project_path.join("assets/scripts/rust/src/lib.rs")).unwrap();
     assert!(source.contains("#![cfg_attr(not(feature = \"std\"), no_std)]"));
     assert!(source.contains("request_with_code(0)"));
     assert!(!source.contains("println!"));
@@ -153,25 +153,25 @@ fn package_driven_script_rs_scaffold_keeps_the_plugin_crate() {
 
     let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
     assert_eq!(manifest.engine.packages.enabled, vec!["acacia-script-rs"]);
-    assert_eq!(manifest.native_plugins["game-scripts"].path, "game-scripts");
-    assert!(project_path.join("game-scripts/src/lib.rs").is_file());
-    assert!(!project_path.join("assets/scripts").exists());
+    assert_eq!(manifest.native_plugins["game-scripts"].path, "assets/scripts/rust");
+    assert!(project_path.join("assets/scripts/rust/src/lib.rs").is_file());
+    assert!(collect_csprojs(&project_path.join("assets/scripts/csharp")).is_empty());
     assert!(!project_path.join("global.json").exists());
 }
 
 #[test]
 fn rust_scripting_selects_the_rust_sample_over_a_renderer() {
     let script_rs = resolve_engine_packages(["acacia-script-rs"]).unwrap();
-    assert_eq!(sample_id_for_packages(&script_rs), "rust-minimal");
+    assert_eq!(sample_id_for_packages(&script_rs), "sample-rust-minimal");
 
     let with_renderer =
         resolve_engine_packages(["acacia-script-rs", "acacia-rendering3d"]).unwrap();
-    assert_eq!(sample_id_for_packages(&with_renderer), "rust-minimal");
+    assert_eq!(sample_id_for_packages(&with_renderer), "sample-rust-minimal");
 }
 
 fn scaffold_script_dependency(project_path: &Path) -> toml::Value {
     let crate_manifest = toml::from_str::<toml::Value>(
-        &std::fs::read_to_string(project_path.join("game-scripts/Cargo.toml")).unwrap(),
+        &std::fs::read_to_string(project_path.join("assets/scripts/rust/Cargo.toml")).unwrap(),
     )
     .unwrap();
     crate_manifest["dependencies"]["acacia-script-rs"].clone()
@@ -313,7 +313,7 @@ fn reapplying_the_dimensions_replaces_the_array_instead_of_growing_it() {
 #[test]
 fn dimension_features_preserve_the_plugin_feature() {
     let dir = tempfile::tempdir().unwrap();
-    let crate_dir = dir.path().join("game-scripts");
+    let crate_dir = dir.path().join("assets/scripts/rust");
     std::fs::create_dir_all(&crate_dir).unwrap();
     std::fs::write(
         crate_dir.join("Cargo.toml"),

@@ -426,7 +426,7 @@ fn load_build_field_map(ctx: &BuildContext) -> Result<Option<FieldMapResource>, 
     let field_map_path = output_dir.join("field_map.bin");
     let behavior_path = output_dir.join("behavior_manifest.json");
     let has_entry_project = match resolve_entry_csproj(
-        &ctx.asset_dir.join("scripts"),
+        &ctx.asset_dir.join("scripts/csharp"),
         ctx.manifest.scripting.entry_assembly.as_deref(),
     ) {
         Ok(_) => true,

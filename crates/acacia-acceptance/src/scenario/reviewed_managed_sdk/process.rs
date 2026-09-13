@@ -140,7 +140,7 @@ fn scaffold_rust_project(
         .arg("new")
         .arg(&project)
         .arg("--template")
-        .arg("nostd-minimal")
+        .arg("sample-nostd-minimal")
         .arg("--no-git");
     run_cli(
         scope,

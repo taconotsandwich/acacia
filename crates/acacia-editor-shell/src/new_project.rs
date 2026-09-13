@@ -7,11 +7,6 @@
 
 use std::path::{Path, PathBuf};
 
-/// Filesystem-illegal characters that must not appear in a project name. The set
-/// covers the union of Windows/macOS/Linux reserved characters plus the path
-/// separators (a name is a single directory component, never a path).
-const ILLEGAL_NAME_CHARS: &[char] = &['/', '\\', ':', '*', '?', '"', '<', '>', '|', '\0'];
-
 /// A validated New Project request, ready to hand to the launcher's scaffolder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValidatedNewProject {
@@ -26,12 +21,9 @@ pub struct ValidatedNewProject {
 /// human-readable error string (shown inline in the dialog) on failure.
 ///
 /// Rules, in order:
-/// 1. The trimmed name is non-empty and contains at least one alphanumeric
-///    character (the scaffold derives a PascalCase C# namespace from it; an
-///    all-symbol name would produce an empty namespace).
-/// 2. The name contains no filesystem-illegal characters.
-/// 3. A parent location is chosen, exists, and is a directory.
-/// 4. The target `parent/name` does not already exist.
+/// 1. The trimmed name follows the shared project-name convention.
+/// 2. A parent location is chosen, exists, and is a directory.
+/// 3. The target `parent/name` does not already exist.
 pub fn validate_new_project(
     name: &str,
     parent_location: &str,
@@ -40,17 +32,7 @@ pub fn validate_new_project(
     if trimmed.is_empty() {
         return Err("Enter a project name.".to_string());
     }
-    if !trimmed.chars().any(|c| c.is_alphanumeric()) {
-        return Err("Project name must contain at least one letter or number.".to_string());
-    }
-    if let Some(bad) = trimmed.chars().find(|c| ILLEGAL_NAME_CHARS.contains(c)) {
-        let shown = if bad == '\0' {
-            "NUL".to_string()
-        } else {
-            bad.to_string()
-        };
-        return Err(format!("Project name cannot contain '{shown}'."));
-    }
+    acacia_project::manifest::validate_project_name(trimmed).map_err(|err| err.to_string())?;
 
     let parent_trimmed = parent_location.trim();
     if parent_trimmed.is_empty() {

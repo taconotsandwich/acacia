@@ -40,7 +40,7 @@ pub(super) struct RuntimeGraphProof {
 }
 
 pub(super) fn measure(project_dir: &Path) -> Result<BundleMeasurement, String> {
-    let app = find_app_bundle(&project_dir.join("build"), PROJECT_NAME)?;
+    let app = find_app_bundle(&project_dir.join("builds"), PROJECT_NAME)?;
     let files = regular_files(&app)?;
     validate_rust_only_bundle(&files)?;
     let total_bytes = files.iter().map(|file| file.bytes).sum();
@@ -56,7 +56,7 @@ pub(super) fn measure(project_dir: &Path) -> Result<BundleMeasurement, String> {
             )
         })?;
     let target = host_target()?;
-    let release_dir = project_dir.join("build").join(&target).join("release");
+    let release_dir = project_dir.join("builds").join(&target).join("release");
     let shader = measure_shader_library(&release_dir.join("shaders.acsl"))?;
     let runtime_graph = verify_runtime_graph(project_dir, target, &release_dir)?;
     let report_dir = project_dir.join("measurements");

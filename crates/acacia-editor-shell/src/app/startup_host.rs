@@ -182,14 +182,14 @@ fn packaged_default_project_path(current_exe: &Path) -> Option<PathBuf> {
     let executable_dir = current_exe.parent()?;
 
     if let Some(contents_dir) = bundled_macos_contents_dir_from_executable(current_exe) {
-        return Some(contents_dir.join("Resources/samples/3d-minimal"));
+        return Some(contents_dir.join("Resources/samples/sample-3d-minimal"));
     }
 
     if executable_dir.file_name() == Some(std::ffi::OsStr::new("bin")) {
         return Some(
             executable_dir
                 .parent()?
-                .join("resources/samples/3d-minimal"),
+                .join("resources/samples/sample-3d-minimal"),
         );
     }
 
@@ -197,7 +197,7 @@ fn packaged_default_project_path(current_exe: &Path) -> Option<PathBuf> {
 }
 
 fn workspace_default_project_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../samples/3d-minimal")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../samples/sample-3d-minimal")
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ pub(super) fn package_aware_manifest(project_root: &Path) -> Result<DescriptorMa
 pub(super) fn reject_after_staged_registry_refresh(
     project_root: &Path,
 ) -> Result<DescriptorManifest, String> {
-    let staging = project_root.join(".acacia/imports/staging");
+    let staging = project_root.join("caches/imports/staging");
     let staged_writes = std::fs::read_dir(&staging)
         .map_err(|error| format!("candidate registry write was not staged: {error}"))?
         .collect::<Result<Vec<_>, _>>()

@@ -59,7 +59,7 @@ pub fn build_packaged_project_tests(
     context.process_deadline = Some(deadline);
     context.build_dir = context
         .project_dir
-        .join("build/tests")
+        .join("builds/tests")
         .join(target.as_str())
         .join(match profile {
             BuildProfile::Dev => "debug",

@@ -6,7 +6,7 @@ fn plugin() -> EmbeddedNativePlugin {
     EmbeddedNativePlugin {
         key: "scripts".to_string(),
         package_name: "game-scripts".to_string(),
-        crate_dir: PathBuf::from("/project/game-scripts"),
+        crate_dir: PathBuf::from("/project/assets/scripts/rust"),
         server_feature: false,
         tests_feature: false,
     }
@@ -54,7 +54,7 @@ fn desktop_heap_bytes_note_only_applies_to_explicit_desktop_heap_sizes() {
 
 #[test]
 fn desktop_release_build_std_layout_uses_an_explicit_target() {
-    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let host_target_dir = Path::new("/project/builds/runtime-host/target");
     let target_triple = "aarch64-apple-darwin";
     let release = BuildReleaseSection {
         build_std: true,
@@ -76,7 +76,7 @@ fn desktop_release_build_std_layout_uses_an_explicit_target() {
 
 #[test]
 fn desktop_release_without_build_std_uses_the_host_default_layout() {
-    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let host_target_dir = Path::new("/project/builds/runtime-host/target");
     let target_triple = "aarch64-apple-darwin";
     let release = BuildReleaseSection::default();
     let layout = embedded_host_cargo_layout(
@@ -92,7 +92,7 @@ fn desktop_release_without_build_std_uses_the_host_default_layout() {
 
 #[test]
 fn bare_layout_uses_an_explicit_target_regardless_of_build_std() {
-    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let host_target_dir = Path::new("/project/builds/runtime-host/target");
     let target_triple = "aarch64-unknown-none";
 
     for build_std in [false, true] {
@@ -125,7 +125,7 @@ fn desktop_shell_cargo_toml_links_boot_and_plugin_without_the_std_runtime() {
         "acacia-boot = { path = \"/engine/crates/acacia-boot\", default-features = false, features = [\"desktop\", \"tracing-max-off\"] }"
     ));
     assert!(manifest
-        .contains("project_plugin_0 = { path = \"/project/game-scripts\", package = \"game-scripts\", default-features = false }"));
+        .contains("project_plugin_0 = { path = \"/project/assets/scripts/rust\", package = \"game-scripts\", default-features = false }"));
     assert!(!manifest.contains("acacia-runtime ="));
     assert!(!manifest.contains("build ="));
 }
@@ -164,7 +164,7 @@ fn bare_cargo_toml_declares_staticlib_and_linkcheck() {
         "acacia-boot = { path = \"/engine/crates/acacia-boot\", default-features = false, features = [\"bare\", \"tracing-max-off\"] }"
     ));
     assert!(manifest
-        .contains("project_plugin_0 = { path = \"/project/game-scripts\", package = \"game-scripts\", default-features = false }"));
+        .contains("project_plugin_0 = { path = \"/project/assets/scripts/rust\", package = \"game-scripts\", default-features = false }"));
 }
 
 #[test]

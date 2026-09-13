@@ -70,15 +70,15 @@ fn publication_delta_accepts_only_the_exact_reviewed_roots() {
     let after = snapshot([
         ("acacia.toml", file(b"same")),
         ("packages.lock", file(b"version = 1\n")),
-        (".acacia", ProjectTreeEntry::Directory),
-        (".acacia/packages", ProjectTreeEntry::Directory),
-        (".acacia/packages/alpha", ProjectTreeEntry::Directory),
-        (".acacia/packages/alpha/package.toml", file(b"[package]\n")),
+        ("caches", ProjectTreeEntry::Directory),
+        ("caches/packages", ProjectTreeEntry::Directory),
+        ("caches/packages/alpha", ProjectTreeEntry::Directory),
+        ("caches/packages/alpha/package.toml", file(b"[package]\n")),
     ]);
     assert_eq!(
-        validate_publication_delta(&before, &after, &[".acacia", "packages.lock"])
+        validate_publication_delta(&before, &after, &["caches", "packages.lock"])
             .expect("reviewed roots must be accepted"),
-        BTreeSet::from([".acacia".to_owned(), "packages.lock".to_owned()])
+        BTreeSet::from(["caches".to_owned(), "packages.lock".to_owned()])
     );
 }
 

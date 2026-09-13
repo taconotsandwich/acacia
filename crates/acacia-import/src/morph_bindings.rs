@@ -11,16 +11,16 @@
 //!
 //! Two obvious directories are wrong. Under `assets/` the asset watcher would
 //! see each descriptor as a new source file and import it straight back, and
-//! under `.acacia/cache/` a `dotnet clean` would delete the generator's own
+//! under `caches/builds/` a `dotnet clean` would delete the generator's own
 //! input and leave the managed build broken until the next import. The
-//! `.acacia/bindings` root exists for exactly this: machine-local, never
+//! `caches/bindings` root exists for exactly this: machine-local, never
 //! tracked, and nothing else's to wipe.
 //!
 //! # Reconciliation, not accumulation
 //!
 //! The published tree is derived state, so it is rebuilt from the committed
 //! manifest every time rather than patched from whatever the last batch
-//! happened to change. A project whose `.acacia/` was deleted heals on its next
+//! happened to change. A project whose `caches/` was deleted heals on its next
 //! import, and a model that stopped having morphs -- or was deleted outright --
 //! loses its descriptor even though no import ever reported a change for it.
 
@@ -48,7 +48,7 @@ const MORPH_BINDINGS_DIR: &str = "morphs";
 const DESCRIPTOR_EXTENSION: &str = "acaciadata";
 
 /// Where morph binding descriptors are published:
-/// `<project_root>/.acacia/bindings/morphs`.
+/// `<project_root>/caches/bindings/morphs`.
 pub(crate) fn morph_bindings_dir(project_root: &Path) -> PathBuf {
     acacia_paths::project_bindings_dir(project_root).join(MORPH_BINDINGS_DIR)
 }

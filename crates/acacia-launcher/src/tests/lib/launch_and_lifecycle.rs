@@ -206,7 +206,7 @@ fn delete_project_uses_trash_and_removes_records() {
     let info = create_project_with_git(
         &store,
         &mut config,
-        "Delete Me",
+        "delete-me",
         &profile_packages("3d"),
         true,
     )
@@ -229,7 +229,7 @@ fn unregister_project_removes_records_without_trashing() {
     let info = create_project_with_git(
         &store,
         &mut config,
-        "Unregister Me",
+        "unregister-me",
         &profile_packages("3d"),
         true,
     )
@@ -249,7 +249,7 @@ fn unregister_project_rejects_a_project_with_a_running_session() {
     let mut config = store.load_config().unwrap();
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
     let info =
-        create_project_with_git(&store, &mut config, "In Use", &profile_packages("3d"), true)
+        create_project_with_git(&store, &mut config, "in-use", &profile_packages("3d"), true)
             .unwrap();
     config.active_sessions.push(EditorSession {
         project_path: info.path.clone(),

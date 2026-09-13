@@ -96,7 +96,7 @@ pack_compression = "{compression}"
             "Web Release failed: {}",
             std::fs::read_to_string(log_path).unwrap()
         );
-        let build = self.dir.path().join("build/web/release");
+        let build = self.dir.path().join("builds/web/release");
         assert!(build.join("bundle/index.html").is_file());
         assert!(build.join("bundle/_headers").is_file());
         let receipt: toml::Value =
@@ -119,7 +119,7 @@ pack_compression = "{compression}"
 
     fn load(&self, catalog: &BinaryCatalog) -> std::collections::HashMap<AssetId, Vec<u8>> {
         use acacia_loader::{AssetProvider, LocalProvider, PackedMemoryProvider};
-        let data = self.dir.path().join("build/web/release/data");
+        let data = self.dir.path().join("builds/web/release/data");
         let local = LocalProvider::new(&data);
         let mut memory = PackedMemoryProvider::new();
         for entry in catalog.all_entries() {

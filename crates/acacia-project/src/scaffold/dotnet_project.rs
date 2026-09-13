@@ -87,7 +87,8 @@ pub fn csproj_assembly_name(csproj: &Path) -> String {
 }
 
 /// Recursively collect every `.csproj` under `dir`, skipping build-output and
-/// hidden directories (`bin`, `obj`, and any starting with `.`). Deterministic:
+/// hidden directories (`bin`, `obj`, `target`, `caches`, and any starting with `.`).
+/// Deterministic:
 /// the result is sorted by path.
 pub fn collect_csprojs(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
@@ -106,7 +107,12 @@ fn collect_csprojs_inner(dir: &Path, out: &mut Vec<PathBuf>) {
             let skip = path
                 .file_name()
                 .and_then(|n| n.to_str())
-                .map(|n| n == "bin" || n == "obj" || n.starts_with('.'))
+                .map(|n| {
+                    matches!(
+                        n,
+                        "bin" | "obj" | "target" | acacia_paths::PROJECT_MACHINE_LOCAL_DIR
+                    ) || n.starts_with('.')
+                })
                 .unwrap_or(false);
             if !skip {
                 collect_csprojs_inner(&path, out);
@@ -446,9 +452,9 @@ pub fn generate_directory_build_props(
   <!-- Props load before SDK Compile globs. The test-build wrapper opts in
        before importing this file, leaving normal builds free of test sources. -->
   <PropertyGroup Condition="'$(AcaciaTestAssembly)' != 'true'">
-    <DefaultItemExcludes>$(DefaultItemExcludes);$(MSBuildThisFileDirectory)assets/scripts/tests/**/*.cs</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);$(MSBuildThisFileDirectory)assets/scripts/csharp/Tests/**/*.cs</DefaultItemExcludes>
   </PropertyGroup>
-  <!-- Redirect IL build outputs into .acacia/cache so the project tree stays
+  <!-- Redirect IL build outputs into caches/builds so the project tree stays
        clean for normal C# tooling (IDE, `dotnet build`, metadata reload).
        The `$(MSBuildProjectName)` subfolder keeps the entry and every library
        ProjectReference in separate obj/bin trees: they all import this one props,
@@ -480,10 +486,10 @@ pub fn generate_directory_build_props(
     Ok(())
 }
 
-/// Ensure a project-named `.csproj` exists in `assets/scripts/`. Creates it from
+/// Ensure a project-named `.csproj` exists in `assets/scripts/csharp/`. Creates it from
 /// the default template if missing. Returns the path to the `.csproj`.
 pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectError> {
-    let scripts_dir = project_dir.join("assets/scripts");
+    let scripts_dir = project_dir.join("assets/scripts/csharp");
     let namespace = csharp_project_namespace(name);
     let csproj_path = scripts_dir.join(format!("{}.csproj", namespace));
     write_dotnet_global_json(project_dir)?;

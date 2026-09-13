@@ -36,7 +36,7 @@ fn authored_managed_tests_use_the_live_project_and_stay_out_of_shipping_builds()
 fn qualify_shipping_exclusion(project: &Path) {
     let nested_tests = tempfile::Builder::new()
         .prefix("shipping-guard-")
-        .tempdir_in(project.join("assets/scripts/tests"))
+        .tempdir_in(project.join("assets/scripts/csharp/Tests"))
         .unwrap();
     std::fs::write(
         nested_tests.path().join("ShippingGuard.cs"),
@@ -53,7 +53,7 @@ fn qualify_shipping_exclusion(project: &Path) {
     };
     let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&control)
         .expect("resolve pinned dotnet SDK");
-    let checks = project.join(".acacia/qualification-checks");
+    let checks = project.join("caches/qualification-checks");
     let shipping = checks.join("normal-scripts");
     if shipping.exists() {
         std::fs::remove_dir_all(&shipping).unwrap();
@@ -62,7 +62,7 @@ fn qualify_shipping_exclusion(project: &Path) {
     command
         .args([
             "build",
-            "assets/scripts/ManagedTestProject.csproj",
+            "assets/scripts/csharp/ManagedTestProject.csproj",
             "--disable-build-servers",
             "--no-incremental",
             "--nologo",

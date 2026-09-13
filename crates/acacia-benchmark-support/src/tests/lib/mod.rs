@@ -49,18 +49,21 @@ fn case_macros_register_every_literal_id() {
 
 #[test]
 fn rejects_relative_or_unknown_sample_paths() {
-    assert!(validate_sample("core", Path::new("samples/core")).is_err());
+    assert!(validate_sample("sample-core", Path::new("samples/sample-core")).is_err());
     let values = BTreeMap::from([("unknown".to_string(), "/tmp/unknown".to_string())]);
-    assert!(validate_keys(&values, &["core"]).is_err());
+    assert!(validate_keys(&values, &["sample-core"]).is_err());
 }
 
 #[test]
 fn requires_the_target_sample_set_exactly() {
     let values = BTreeMap::from([
-        ("core".to_string(), "/tmp/core".to_string()),
-        ("3d-minimal".to_string(), "/tmp/3d-minimal".to_string()),
+        ("sample-core".to_string(), "/tmp/sample-core".to_string()),
+        (
+            "sample-3d-minimal".to_string(),
+            "/tmp/sample-3d-minimal".to_string(),
+        ),
     ]);
-    assert!(validate_keys(&values, &["core", "3d-minimal"]).is_ok());
-    assert!(validate_keys(&values, &["core"]).is_err());
-    assert!(validate_requested_ids(&["core", "core"]).is_err());
+    assert!(validate_keys(&values, &["sample-core", "sample-3d-minimal"]).is_ok());
+    assert!(validate_keys(&values, &["sample-core"]).is_err());
+    assert!(validate_requested_ids(&["sample-core", "sample-core"]).is_err());
 }

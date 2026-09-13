@@ -1,5 +1,5 @@
 [project]
-name = "nostd-minimal"
+name = "sample-nostd-minimal"
 version = "0.1.0"
 
 [engine]
@@ -20,4 +20,4 @@ target = "aarch64-unknown-none"
 heap_bytes = 8388608
 
 [native_plugins]
-game-scripts = { path = "game-scripts", importers = false }
+game-scripts = { path = "assets/scripts/rust", importers = false }

@@ -79,7 +79,7 @@ fn capture_camera_frames(two_dimensional: bool) {
     // Replace shared inputs in place so another flavor can reset the same project.
     for (relative, source) in [
         (
-            "assets/scripts/tests/ManagedCases.cs",
+            "assets/scripts/csharp/Tests/ManagedCases.cs",
             include_str!("managed_web_project/ManagedCaptureCase.cs"),
         ),
         (

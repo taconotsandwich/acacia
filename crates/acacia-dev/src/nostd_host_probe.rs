@@ -62,8 +62,8 @@ fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
             .current_dir(&out)
             .arg("new")
             .arg(PROJECT_DIR)
-            .args(["--template", "nostd-minimal", "--no-git"]),
-        "scaffold nostd-minimal project",
+            .args(["--template", "sample-nostd-minimal", "--no-git"]),
+        "scaffold sample-nostd-minimal project",
     )?;
 
     if host == ProbeHost::Bare {
@@ -75,7 +75,7 @@ fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
             .current_dir(&project)
             .env_remove("CARGO_BUILD_TARGET")
             .args(probe_build_args(host)),
-        "build nostd-minimal project",
+        "build sample-nostd-minimal project",
     )?;
 
     let artifacts = match host {
@@ -242,7 +242,7 @@ fn stage_desktop_artifacts(project: &Path, staged: &Path) -> Result<Vec<PathBuf>
 }
 
 fn desktop_linked_dir(project: &Path) -> Result<PathBuf, String> {
-    let build = project.join("build");
+    let build = project.join("builds");
     let entries =
         fs::read_dir(&build).map_err(|error| format!("read {}: {error}", build.display()))?;
     let mut matches = Vec::new();
@@ -264,7 +264,9 @@ fn desktop_linked_dir(project: &Path) -> Result<PathBuf, String> {
 }
 
 fn stage_bare_artifacts(project: &Path, staged: &Path) -> Result<Vec<PathBuf>, String> {
-    let bundle = project.join("build/bare/handheld/bundle").join(PROJECT_DIR);
+    let bundle = project
+        .join("builds/bare/handheld/bundle")
+        .join(PROJECT_DIR);
     let names = [
         "acacia-runtime-linkcheck",
         "libacacia_host.a",

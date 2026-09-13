@@ -1,5 +1,5 @@
 [project]
-name = "managed_runtime"
+name = "managed-runtime"
 version = "0.1.0"
 
 [engine]

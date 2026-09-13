@@ -508,8 +508,8 @@ fn open_rust_only_project_lists_native_behaviors_and_keeps_picker_available() {
     )
     .unwrap();
     assert!(
-        !project_dir.join("assets/scripts").exists(),
-        "3d-minimal must begin without managed scripts"
+        !project_dir.join("assets/scripts/csharp").exists(),
+        "sample-3d-minimal must begin without managed scripts"
     );
     let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     std::fs::create_dir_all(&scripts_dir).unwrap();

@@ -237,7 +237,7 @@ pub fn run_build_scripts_blocking(
     // brand-new project has no csproj yet, so `NoCsproj` falls back to scaffolding
     // the default project-named entry. An ambiguous multi-project layout without
     // the setting is a loud, distinct error (not a silent first-match).
-    let scripts_dir = project_dir.join("assets/scripts");
+    let scripts_dir = project_dir.join("assets/scripts/csharp");
     let csproj = match scaffold::resolve_entry_csproj(
         &scripts_dir,
         manifest.scripting.entry_assembly.as_deref(),
