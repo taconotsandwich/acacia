@@ -307,7 +307,7 @@ fn app_viewport_types_flow_through_viewport_contract() {
     );
     assert!(
         contract_src.contains(
-            "pub use acacia_editor_host::viewport_contract::{\n    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportViewMode,\n};"
+            "pub use acacia_editor_host::viewport_contract::{TransformValues, ViewportViewMode};"
         )
             && contract_src.contains("ViewportRenderer")
             && contract_src

@@ -169,10 +169,10 @@ fn ui_document_asset_preview_is_ui_package_gated() {
     let app_src = include_str!("../../app.rs");
 
     for token in [
-        "#[cfg(feature = \"editor-package-acacia-ui\")]\npub(super) fn is_ui_document_preview_asset",
-        "#[cfg(not(feature = \"editor-package-acacia-ui\"))]\npub(super) fn is_ui_document_preview_asset",
+        "#[cfg(feature = \"editor-package-acacia-ui\")]\npub fn is_ui_document_preview_asset",
+        "#[cfg(not(feature = \"editor-package-acacia-ui\"))]\npub fn is_ui_document_preview_asset",
         "#[cfg(feature = \"editor-package-acacia-ui\")]\nfn ui_document_preview_surface_world",
-        "#[cfg(feature = \"editor-package-acacia-ui\")]\n#[cfg_attr(not(test), allow(dead_code))]\npub(in crate::app) fn ui_document_preview_world",
+        "#[cfg(feature = \"editor-package-acacia-ui\")]\n#[cfg_attr(not(test), allow(dead_code))]\npub fn ui_document_preview_world",
         "#[cfg(feature = \"editor-package-acacia-ui\")]\n    UiDocument",
     ] {
         assert!(
@@ -358,7 +358,8 @@ fn ui_document_preview_world_builds_camera_and_world_modes_with_required_refs() 
 #[test]
 fn ui_document_selection_preserves_asset_preview_content_and_transform() {
     let asset_preview_src = include_str!("../../../ui/panels/asset_preview.slint");
-    let viewport_preview_src = include_str!("../../app/viewport_preview.rs");
+    let viewport_preview_src =
+        include_str!("../../../../acacia-editor-host/src/viewport_preview.rs");
 
     let preview_key_line = asset_preview_src
         .lines()
@@ -372,10 +373,10 @@ fn ui_document_selection_preserves_asset_preview_content_and_transform() {
     );
 
     let sync_start = viewport_preview_src
-        .find("pub(super) fn sync_asset_preview(")
+        .find("pub fn sync_asset_preview(")
         .expect("asset preview sync must exist");
     let sync_end = viewport_preview_src[sync_start..]
-        .find("pub(super) fn asset_preview_uses_runtime_surface")
+        .find("pub fn asset_preview_uses_runtime_surface")
         .expect("asset preview sync should end before runtime-surface helpers")
         + sync_start;
     let sync = &viewport_preview_src[sync_start..sync_end];
