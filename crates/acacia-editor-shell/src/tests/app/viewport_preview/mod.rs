@@ -3,6 +3,8 @@ use super::super::viewport_preview_key::{
     viewport_source_stamp, ViewportPreviewKey, ViewportSourceStamp,
 };
 use super::*;
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+use std::path::Path;
 
 #[test]
 fn missing_world_document_leaves_authoring_preview_idle() {

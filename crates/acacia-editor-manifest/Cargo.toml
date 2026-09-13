@@ -199,3 +199,6 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true
 acacia-script-manifest = { path = "../acacia-script-manifest" }
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

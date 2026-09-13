@@ -839,6 +839,7 @@ dependencies = [
  "acacia-vfx",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
