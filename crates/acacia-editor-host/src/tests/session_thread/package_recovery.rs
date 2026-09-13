@@ -19,7 +19,7 @@ fn package_requests_recover_interrupted_refreshes_on_the_session_thread() {
     let original = fs::read(&manifest).unwrap();
     let mut candidate = original.clone();
     candidate.extend_from_slice(b"\n\n");
-    let journal = project.join(".acacia/cache/package-refresh");
+    let journal = project.join("caches/builds/package-refresh");
     let mut fence = ProjectImportStore::acquire_write_fence(&project).unwrap();
     let head = fence
         .open()

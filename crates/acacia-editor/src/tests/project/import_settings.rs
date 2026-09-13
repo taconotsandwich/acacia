@@ -23,7 +23,7 @@ fn importer_setting_leaf_count(setting_type: &acacia_asset::ImporterSettingType)
 }
 
 fn import_generation_count(project_dir: &Path) -> usize {
-    std::fs::read_dir(project_dir.join(".acacia/imports/generations"))
+    std::fs::read_dir(project_dir.join("caches/imports/generations"))
         .unwrap()
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_ok_and(|file_type| file_type.is_dir()))

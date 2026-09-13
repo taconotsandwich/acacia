@@ -98,7 +98,7 @@ fn assert_object_exists(write: &ProjectImportWrite, digest: &Sha256Digest) {
 }
 
 fn generation_count(project: &Path) -> usize {
-    std::fs::read_dir(project.join(".acacia/imports/generations"))
+    std::fs::read_dir(project.join("caches/imports/generations"))
         .expect("generation directory")
         .count()
 }
@@ -232,7 +232,7 @@ fn malformed_retained_generation_prevents_any_object_deletion() {
     std::fs::create_dir(
         project
             .path()
-            .join(".acacia/imports/generations")
+            .join("caches/imports/generations")
             .join(malformed_digest.as_str()),
     )
     .expect("malformed retained generation");
@@ -262,7 +262,7 @@ fn malformed_object_layout_prevents_any_object_deletion() {
     };
     let misplaced = project
         .path()
-        .join(".acacia/imports/objects/sha256")
+        .join("caches/imports/objects/sha256")
         .join(wrong_prefix)
         .join(misplaced_digest.as_str());
     std::fs::create_dir_all(misplaced.parent().expect("prefix")).expect("wrong prefix");
@@ -302,7 +302,7 @@ fn symlinked_digest_prefix_prevents_deletion_and_preserves_outside_bytes() {
     std::fs::write(&outside_file, b"outside").expect("outside bytes");
     let prefix_link = project
         .path()
-        .join(".acacia/imports/objects/sha256")
+        .join("caches/imports/objects/sha256")
         .join(linked_prefix);
     std::os::unix::fs::symlink(outside.path(), &prefix_link).expect("prefix symlink");
     let mut collector = ProjectImportStore::begin_write(project.path()).expect("collector");

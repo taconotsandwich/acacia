@@ -31,7 +31,7 @@ pub(super) fn run_android(
     // 2. Locate the emitted Gradle project. Mirrors `BuildContext::new` +
     //    `bundle_android`: build/<target>/<profile>/bundle/<name>-android.
     let gradle_project = project_dir
-        .join("build")
+        .join("builds")
         .join(TargetPlatform::Android.as_str())
         .join(profile.cargo_profile())
         .join("bundle")

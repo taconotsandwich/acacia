@@ -208,15 +208,15 @@ fn generated_profile_must_be_z_with_default_unwind() {
 #[test]
 fn app_bundle_discovery_requires_exactly_one_result() {
     let dir = tempfile::tempdir().unwrap();
-    let first = dir.path().join("build/a/metal-2d-rust-z.app");
+    let first = dir.path().join("builds/a/metal-2d-rust-z.app");
     fs::create_dir_all(&first).unwrap();
     assert_eq!(
-        find_app_bundle(&dir.path().join("build"), PROJECT_NAME).unwrap(),
+        find_app_bundle(&dir.path().join("builds"), PROJECT_NAME).unwrap(),
         first
     );
-    let second = dir.path().join("build/b/metal-2d-rust-z.app");
+    let second = dir.path().join("builds/b/metal-2d-rust-z.app");
     fs::create_dir_all(second).unwrap();
-    assert!(find_app_bundle(&dir.path().join("build"), PROJECT_NAME).is_err());
+    assert!(find_app_bundle(&dir.path().join("builds"), PROJECT_NAME).is_err());
 }
 
 /// A one variant library carrying a single backend artifact, built through the

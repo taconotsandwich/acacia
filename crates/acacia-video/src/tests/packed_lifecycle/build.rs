@@ -122,7 +122,7 @@ pub(super) fn build_current_package() -> BuiltPackage {
     fs::remove_file(&source)
         .unwrap_or_else(|error| panic!("remove staged source {}: {error}", source.display()));
     let build_dir = project
-        .join("build")
+        .join("builds")
         .join(platform.rust_target())
         .join("dev");
     let data_dir = platform.bundle_data_dir(&build_dir);

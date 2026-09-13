@@ -155,7 +155,7 @@ fn copy_project(source: &Path, destination: &Path) -> Result<(), TestFailure> {
         let name = entry.file_name();
         if matches!(
             name.to_str(),
-            Some(".git" | ".acacia" | ".cache" | "target" | "build" | "bin" | "obj")
+            Some(".git" | "caches" | ".cache" | "target" | "builds" | "bin" | "obj")
         ) {
             continue;
         }

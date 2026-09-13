@@ -84,7 +84,7 @@ fn publish_record(
 }
 
 fn object_count(project: &Path) -> usize {
-    let root = project.join(".acacia/imports/objects/sha256");
+    let root = project.join("caches/imports/objects/sha256");
     std::fs::read_dir(root)
         .expect("digest prefixes")
         .map(|prefix| {
@@ -98,7 +98,7 @@ fn object_count(project: &Path) -> usize {
 #[test]
 fn current_object_algorithm_layout_accepts_empty_creation_window() {
     let project = tempfile::tempdir().expect("project");
-    let objects = project.path().join(".acacia/imports/objects");
+    let objects = project.path().join("caches/imports/objects");
     std::fs::create_dir_all(&objects).expect("empty objects directory");
     ProjectImportStore::open(project.path()).expect("empty creation window");
     std::fs::create_dir(objects.join("sha256")).expect("SHA-256 directory");
@@ -108,7 +108,7 @@ fn current_object_algorithm_layout_accepts_empty_creation_window() {
 #[test]
 fn unknown_object_algorithm_entry_is_rejected() {
     let project = tempfile::tempdir().expect("project");
-    std::fs::create_dir_all(project.path().join(".acacia/imports/objects/md5"))
+    std::fs::create_dir_all(project.path().join("caches/imports/objects/md5"))
         .expect("unknown algorithm directory");
     assert!(ProjectImportStore::open(project.path()).is_err());
 }
@@ -118,7 +118,7 @@ fn unknown_object_algorithm_entry_is_rejected() {
 fn symlinked_sha256_algorithm_directory_is_rejected() {
     let project = tempfile::tempdir().expect("project");
     let outside = tempfile::tempdir().expect("outside");
-    let objects = project.path().join(".acacia/imports/objects");
+    let objects = project.path().join("caches/imports/objects");
     std::fs::create_dir_all(&objects).expect("objects directory");
     std::os::unix::fs::symlink(outside.path(), objects.join("sha256")).expect("SHA-256 symlink");
     assert!(ProjectImportStore::open(project.path()).is_err());
@@ -270,7 +270,7 @@ fn concurrent_same_digest_savepoints_dedupe_without_sharing_coordinator_copies()
     assert_eq!(object_count(project.path()), 1);
     let coordinator_copies = project
         .path()
-        .join(".acacia/imports/staging")
+        .join("caches/imports/staging")
         .join(write.transaction_id())
         .join("objects");
     assert_eq!(

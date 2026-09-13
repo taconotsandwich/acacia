@@ -74,7 +74,7 @@ fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
 }
 
 fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name: &str) {
-    let manifest_dir = project_dir.join("build/editor/debug/scripts-native");
+    let manifest_dir = project_dir.join("builds/editor/debug/scripts-native");
     std::fs::create_dir_all(&manifest_dir).unwrap();
     let type_id = xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0);
     let field_map_entry = seal_script_layout_fingerprint(FieldBlobEntry {

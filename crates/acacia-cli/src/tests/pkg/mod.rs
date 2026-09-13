@@ -175,8 +175,8 @@ fn scaffold_gitignore_includes_packages() {
 
     let content = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
     assert!(
-        content.contains(".acacia/"),
-        "gitignore should include .acacia/, which covers the package checkouts"
+        content.contains("caches/"),
+        "gitignore should include caches/, which covers the package checkouts"
     );
     assert!(!content.contains("acacia.local.toml"));
 }

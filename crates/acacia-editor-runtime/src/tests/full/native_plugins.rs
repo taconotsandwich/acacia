@@ -2,11 +2,11 @@ use super::*;
 
 /// Where the editor reads a project's Rust behaviours from.
 fn native_manifest_path(project: &Path) -> std::path::PathBuf {
-    project.join("build/editor/debug/scripts-native/native_behavior_manifest.json")
+    project.join("builds/editor/debug/scripts-native/native_behavior_manifest.json")
 }
 
 fn native_data_manifest_path(project: &Path) -> std::path::PathBuf {
-    project.join("build/editor/debug/scripts-native/native_data_manifest.json")
+    project.join("builds/editor/debug/scripts-native/native_data_manifest.json")
 }
 
 fn read_native_manifest(project: &Path) -> serde_json::Value {
@@ -561,7 +561,7 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     data.register_records(&records).unwrap();
 
     let project = tempfile::tempdir().unwrap();
-    let scripts_dir = project.path().join("build/editor/debug/scripts-native");
+    let scripts_dir = project.path().join("builds/editor/debug/scripts-native");
     native_play::write_registries(None, Some(&data), &scripts_dir).unwrap();
 
     let written = read_native_data_manifest(project.path());

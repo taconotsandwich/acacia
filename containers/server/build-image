@@ -146,7 +146,7 @@ else
     finish
 fi
 
-bundle_dir="$project_dir/build/x86_64-unknown-linux-gnu/release/server/bundle/${project_name}Server"
+bundle_dir="$project_dir/builds/x86_64-unknown-linux-gnu/release/server/bundle/${project_name}Server"
 if [[ ! -d "$bundle_dir" ]]; then
     fail bundle "expected bundle directory does not exist: $bundle_dir"
     finish

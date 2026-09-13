@@ -10,7 +10,7 @@ fn write_bundle_manifest(project_dir: &Path, bundle_toml: &str) {
 
 fn fake_linked_executable(project_dir: &Path, target_dir: &str, name: &str) -> PathBuf {
     let linked = project_dir
-        .join("build")
+        .join("builds")
         .join(target_dir)
         .join("dev/linked");
     std::fs::create_dir_all(&linked).unwrap();
@@ -454,7 +454,7 @@ entitlements = "App.entitlements"
 "#,
     );
 
-    let linked = temp.path().join("build/aarch64-apple-darwin/dev/linked");
+    let linked = temp.path().join("builds/aarch64-apple-darwin/dev/linked");
     std::fs::create_dir_all(linked.join("data")).unwrap();
     std::fs::copy(&executable, linked.join("TestGame")).unwrap();
     std::fs::write(linked.join("data/catalog.bin"), "catalog").unwrap();

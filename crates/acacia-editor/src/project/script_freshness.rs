@@ -8,13 +8,13 @@ use super::scripts::{BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR};
 ///
 /// `assets` holds the C# `run_build_scripts_blocking` compiles and the
 /// `.acaciadata` descriptors the Roslyn generators turn into more C#;
-/// `.acacia/bindings` holds the descriptors the engine writes for those same
+/// `caches/bindings` holds the descriptors the engine writes for those same
 /// generators; `settings/project/audio_mixer.toml` is the audio-bus generator's
 /// only input. Together they are what `Directory.Build.props` hands the
 /// compiler, so nothing outside them can change what a rebuild produces.
 const SCRIPT_SOURCE_ROOTS: [&str; 3] = [
     "assets",
-    ".acacia/bindings",
+    "caches/bindings",
     "settings/project/audio_mixer.toml",
 ];
 
@@ -26,10 +26,15 @@ const SCRIPT_SOURCE_ROOTS: [&str; 3] = [
 const SCRIPT_SOURCE_EXTENSIONS: [&str; 4] = ["cs", "csproj", "acaciadata", "toml"];
 
 /// Directory names skipped while scanning for sources. `Directory.Build.props`
-/// redirects MSBuild's bin/obj into `.acacia/cache`, but a project that was ever
+/// redirects MSBuild's bin/obj into `caches/builds`, but a project that was ever
 /// compiled by bare `dotnet` tooling can still carry them here, and their
 /// generated `.cs` files are build products, not authored sources.
-const BUILD_INTERMEDIATE_DIRS: [&str; 2] = ["bin", "obj"];
+const BUILD_INTERMEDIATE_DIRS: [&str; 4] = [
+    "bin",
+    "obj",
+    "target",
+    acacia_paths::PROJECT_MACHINE_LOCAL_DIR,
+];
 
 /// Where the editor's compiled script output stands against the project's C#
 /// sources, as measured against the artifacts a script build actually writes.

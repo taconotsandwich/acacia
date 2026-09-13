@@ -67,7 +67,7 @@ use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession,
 
 /// Build output directory the editor's `BuildScripts` route writes to, relative
 /// to the project root.
-const SCRIPTS_DIR: &str = "build/editor/debug/scripts-native";
+const SCRIPTS_DIR: &str = "builds/editor/debug/scripts-native";
 const DEFAULT_PLAY_VIEWPORT_WIDTH: u32 = 1280;
 const DEFAULT_PLAY_VIEWPORT_HEIGHT: u32 = 720;
 

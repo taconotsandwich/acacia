@@ -99,6 +99,6 @@ fn project_preparation_retains_cancellation_before_loading_the_manifest() {
         let process = failure.into_process().unwrap();
         assert_eq!(process.kind, expected);
         assert!(process.cleanup_complete);
-        assert!(!project.path().join(".acacia").exists());
+        assert!(!project.path().join("caches").exists());
     }
 }

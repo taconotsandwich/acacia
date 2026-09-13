@@ -184,7 +184,7 @@ pub(super) fn execute(
     };
     let observed_lockfile = read_lockfile(&workspace_root);
     let integrity_failures = preparation.validate(&workspace_root);
-    let build_artifact_count = u64::from(path_entry_exists(&workspace_root.join("build"))?);
+    let build_artifact_count = u64::from(path_entry_exists(&workspace_root.join("builds"))?);
 
     Ok(PackageObservation {
         case,

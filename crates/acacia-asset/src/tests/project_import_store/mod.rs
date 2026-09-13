@@ -173,7 +173,7 @@ fn immutable_open_validates_store_without_creating_writer_lock() {
         .generation_sha256()
         .expect("generation")
         .to_owned();
-    let lock = project.path().join(".acacia/imports/.writer.lock");
+    let lock = project.path().join("caches/imports/.writer.lock");
     std::fs::remove_file(&lock).expect("remove writer lock");
 
     let opened = ProjectImportStore::open_immutable(project.path()).expect("open immutable");
@@ -339,7 +339,7 @@ fn prepared_savepoint_and_transaction_drop_remove_staging() {
     let write = ProjectImportStore::begin_write(project.path()).expect("begin");
     let transaction_root = project
         .path()
-        .join(".acacia/imports/staging")
+        .join("caches/imports/staging")
         .join(write.transaction_id());
     let savepoint = write.begin_savepoint().expect("savepoint");
     let savepoint_root = savepoint

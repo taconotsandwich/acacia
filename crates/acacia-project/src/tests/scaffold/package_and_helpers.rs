@@ -135,8 +135,8 @@ fn gitignore_excludes_cache_and_build_and_directory_build_props() {
     create_project(&project_path, "ignore-test", ScaffoldOptions::default()).unwrap();
 
     let content = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
-    assert!(content.contains(".acacia/"));
-    assert!(content.contains("build/"));
+    assert!(content.contains("caches/"));
+    assert!(content.contains("builds/"));
     assert!(content.contains("Directory.Build.props"));
 }
 

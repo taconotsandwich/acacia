@@ -14,12 +14,12 @@ use super::{
     process::{build_and_publish, run_platform_build_scenario},
 };
 
-const BUILD_ROOT: &str = "build/aarch64-linux-android/release";
-const LINKED_ROOT: &str = "build/aarch64-linux-android/release/linked";
-const BUNDLE_ROOT: &str = "build/aarch64-linux-android/release/bundle";
-const PROJECT_ROOT: &str = "build/aarch64-linux-android/release/bundle/C11PlatformProbe-android";
+const BUILD_ROOT: &str = "builds/aarch64-linux-android/release";
+const LINKED_ROOT: &str = "builds/aarch64-linux-android/release/linked";
+const BUNDLE_ROOT: &str = "builds/aarch64-linux-android/release/bundle";
+const PROJECT_ROOT: &str = "builds/aarch64-linux-android/release/bundle/C11PlatformProbe-android";
 const MAIN_ROOT: &str = concat!(
-    "build/aarch64-linux-android/release/bundle/",
+    "builds/aarch64-linux-android/release/bundle/",
     "C11PlatformProbe-android/app/src/main"
 );
 const EXPECTED_LINKED_FILES: [&str; 5] = [

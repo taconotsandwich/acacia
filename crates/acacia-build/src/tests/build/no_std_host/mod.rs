@@ -54,7 +54,7 @@ fn desktop_heap_bytes_note_only_applies_to_explicit_desktop_heap_sizes() {
 
 #[test]
 fn desktop_release_build_std_layout_uses_an_explicit_target() {
-    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let host_target_dir = Path::new("/project/builds/runtime-host/target");
     let target_triple = "aarch64-apple-darwin";
     let release = BuildReleaseSection {
         build_std: true,
@@ -76,7 +76,7 @@ fn desktop_release_build_std_layout_uses_an_explicit_target() {
 
 #[test]
 fn desktop_release_without_build_std_uses_the_host_default_layout() {
-    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let host_target_dir = Path::new("/project/builds/runtime-host/target");
     let target_triple = "aarch64-apple-darwin";
     let release = BuildReleaseSection::default();
     let layout = embedded_host_cargo_layout(
@@ -92,7 +92,7 @@ fn desktop_release_without_build_std_uses_the_host_default_layout() {
 
 #[test]
 fn bare_layout_uses_an_explicit_target_regardless_of_build_std() {
-    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let host_target_dir = Path::new("/project/builds/runtime-host/target");
     let target_triple = "aarch64-unknown-none";
 
     for build_std in [false, true] {

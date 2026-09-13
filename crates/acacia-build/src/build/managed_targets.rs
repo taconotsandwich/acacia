@@ -28,7 +28,7 @@ impl InjectedTargets {
 
     pub(super) fn create(path: PathBuf, body: &[u8]) -> Result<Self, CliError> {
         let parent = path.parent().expect("targets path has a scripts directory");
-        let state = parent.join(".acacia");
+        let state = parent.join(acacia_paths::PROJECT_MACHINE_LOCAL_DIR);
         match std::fs::create_dir(&state) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}

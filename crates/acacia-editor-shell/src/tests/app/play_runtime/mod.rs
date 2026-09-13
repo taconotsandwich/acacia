@@ -27,7 +27,7 @@ fn enter_play_refusals_route_to_their_own_recovery() {
 
     let unbuilt_scripts = PlayError::backend(format!(
         "world contains authored scripts but compiled scripts are not available at {}; run Build Scripts before entering play",
-        "/game/build/editor/debug/scripts"
+        "/game/builds/editor/debug/scripts"
     ));
     assert!(!play_error_requires_native_plugin_build(&unbuilt_scripts));
 

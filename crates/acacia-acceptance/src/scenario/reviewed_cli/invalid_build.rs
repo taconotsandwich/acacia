@@ -95,7 +95,7 @@ fn execute_request(
     args: &[&str],
     parse_wrapper_allowed: bool,
 ) -> Result<InvalidBuildObservation, String> {
-    let output_root = workspace_root.join("build");
+    let output_root = workspace_root.join("builds");
     let before_project = capture_tree(workspace_root, workspace_root)?;
     let before_output = capture_output(workspace_root, &output_root)?;
 

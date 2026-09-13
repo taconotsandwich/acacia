@@ -290,14 +290,14 @@ pub(super) fn configure_viewport_project_assets(
         }
         None => Err(format!(
             "no built runtime asset data found under {}; imported 2D assets will not resolve until the project is built",
-            project_root.join("build").display()
+            project_root.join("builds").display()
         )),
     }
 }
 
 fn project_runtime_data_dir(project_root: &Path) -> Option<PathBuf> {
     let triple = host_target_triple()?;
-    let build_root = project_root.join("build").join(triple);
+    let build_root = project_root.join("builds").join(triple);
     [build_root.join("dev/data"), build_root.join("release/data")]
         .into_iter()
         .find(|dir| dir.join("catalog.bin").exists())

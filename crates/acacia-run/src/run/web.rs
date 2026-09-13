@@ -26,7 +26,7 @@ pub(super) fn run_web(
     .map_err(CliError::from)?;
 
     let bundle_dir = project_dir
-        .join("build")
+        .join("builds")
         .join(TargetPlatform::Web.as_str())
         .join(profile.cargo_profile())
         .join("bundle");

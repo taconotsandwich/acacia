@@ -1,4 +1,4 @@
-/.acacia/
-/build/
+/caches/
+/builds/
 /game-scripts/target/
 /target/

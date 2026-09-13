@@ -53,7 +53,7 @@ fn qualify_shipping_exclusion(project: &Path) {
     };
     let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&control)
         .expect("resolve pinned dotnet SDK");
-    let checks = project.join(".acacia/qualification-checks");
+    let checks = project.join("caches/qualification-checks");
     let shipping = checks.join("normal-scripts");
     if shipping.exists() {
         std::fs::remove_dir_all(&shipping).unwrap();

@@ -218,7 +218,7 @@ fn load_project_bundle_declarations(
 }
 
 fn linux_platform_token(project_dir: &Path, executable: &Path) -> &'static str {
-    let build_dir = project_dir.join("build");
+    let build_dir = project_dir.join("builds");
     let target_dir = executable
         .strip_prefix(build_dir)
         .ok()

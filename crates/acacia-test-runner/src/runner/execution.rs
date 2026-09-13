@@ -92,7 +92,7 @@ impl TestRunner {
             let root = request
                 .artifact_root
                 .clone()
-                .unwrap_or_else(|| project.join(".acacia/test-results"))
+                .unwrap_or_else(|| project.join("caches/test-results"))
                 .join(&run_id);
             std::fs::create_dir_all(&root).map_err(infrastructure)?;
             let root = root.canonicalize().map_err(infrastructure)?;

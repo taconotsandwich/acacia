@@ -32,7 +32,7 @@ fn transform_rejection_does_not_publish_or_strand_the_write_fence() {
     .expect("transform rejection must fail");
 
     assert!(error.contains("injected manifest transform rejection"));
-    assert!(!project.path().join(".acacia/imports/.write-fence").exists());
+    assert!(!project.path().join("caches/imports/.write-fence").exists());
     assert!(!journal_directory(project.path()).exists());
     ProjectImportStore::begin_write(project.path())
         .expect("transform rejection must release ordinary writers");
@@ -50,7 +50,7 @@ fn pre_wal_io_failure_removes_staging_and_clears_the_write_fence() {
     .expect("pre-WAL fault must fail");
 
     assert!(error.contains("injected failure after staging the original package manifest"));
-    assert!(!project.path().join(".acacia/imports/.write-fence").exists());
+    assert!(!project.path().join("caches/imports/.write-fence").exists());
     assert!(!staging_directory(project.path()).exists());
     assert!(!journal_directory(project.path()).exists());
     assert!(ProjectImportStore::open(project.path()).is_ok());

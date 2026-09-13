@@ -342,7 +342,7 @@ fn descriptor_error_count(session: &EditorSession) -> usize {
 
 /// Write the native behaviour manifest where the editor reads it from.
 fn write_native_manifest(project_dir: &std::path::Path, json: &str) {
-    let scripts_dir = project_dir.join("build/editor/debug/scripts-native");
+    let scripts_dir = project_dir.join("builds/editor/debug/scripts-native");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::write(scripts_dir.join("native_behavior_manifest.json"), json).unwrap();
 }

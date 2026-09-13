@@ -3,7 +3,7 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::{AssetRegistryError, Sha256Digest};
 
-pub(super) const MACHINE_LOCAL_DIR: &str = ".acacia";
+pub(super) const MACHINE_LOCAL_DIR: &str = "caches";
 pub(super) const STORE_DIR: &str = "imports";
 pub(super) const HEAD_FILE: &str = "assets.registry";
 pub(super) const LOCK_FILE: &str = ".writer.lock";

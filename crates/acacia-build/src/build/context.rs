@@ -177,10 +177,10 @@ impl BuildContext {
             let (profile_name, _) = host_selection
                 .profile()
                 .expect("a resolved bare target always has a selected host profile");
-            project_dir.join("build").join("bare").join(profile_name)
+            project_dir.join("builds").join("bare").join(profile_name)
         } else {
             project_dir
-                .join("build")
+                .join("builds")
                 .join(target.as_str())
                 .join(profile.cargo_profile())
         };

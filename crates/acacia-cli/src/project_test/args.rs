@@ -105,7 +105,7 @@ pub struct RunArgs {
     /// Override the authored presentation mode.
     #[arg(long, value_parser = parse_presentation)]
     pub presentation: Option<TestPresentation>,
-    /// Artifact directory. Defaults to .acacia/test-results/<run-id> in the project.
+    /// Artifact directory. Defaults to caches/test-results/<run-id> in the project.
     #[arg(long)]
     pub artifact_root: Option<PathBuf>,
     /// Output progress and a summary, a final JSON report, or streamed JSON events.

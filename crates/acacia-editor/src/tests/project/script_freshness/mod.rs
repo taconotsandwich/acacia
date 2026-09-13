@@ -102,7 +102,7 @@ fn a_source_newer_than_the_build_manifest_is_stale() {
 fn a_generator_descriptor_newer_than_the_build_manifest_is_stale() {
     for descriptor in [
         "assets/materials/CharacterSurface.acaciadata",
-        ".acacia/bindings/morphs/Face.acaciadata",
+        "caches/bindings/morphs/Face.acaciadata",
         "settings/project/audio_mixer.toml",
     ] {
         let temp = tempfile::tempdir().expect("create project root");

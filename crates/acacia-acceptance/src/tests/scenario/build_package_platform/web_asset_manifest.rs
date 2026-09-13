@@ -11,12 +11,12 @@ use super::{
     inventory::{file, read_file, strict_relative_path},
 };
 
-const BUNDLE_ROOT: &str = "build/web/release/bundle";
+const BUNDLE_ROOT: &str = "builds/web/release/bundle";
 const MANIFEST_SCHEMA: &str = "acacia-web-asset-manifest";
 const MANIFEST_VERSION: u32 = 1;
 const MAX_WEB_ASSET_MANIFEST_BYTES: usize = 16 * 1024 * 1024;
 const MAX_WEB_ASSET_MANIFEST_ENTRIES: usize = 65_536;
-pub(super) const WEB_ASSET_MANIFEST_BUNDLE: &str = "build/web/release/bundle/asset-manifest.json";
+pub(super) const WEB_ASSET_MANIFEST_BUNDLE: &str = "builds/web/release/bundle/asset-manifest.json";
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]

@@ -117,7 +117,7 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
 
 #[test]
 fn embedded_host_layout_tracks_the_build_std_target_requirement() {
-    let host_target_dir = Path::new("/project/build/runtime-host/target");
+    let host_target_dir = Path::new("/project/builds/runtime-host/target");
     let target_triple = "aarch64-apple-darwin";
     let release = BuildReleaseSection::default();
     let uses_host_default_layout =

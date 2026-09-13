@@ -96,7 +96,7 @@ fn retired_journal_with_failed_fence_clear_retries_without_replaying_commit() {
         None
     );
 
-    let marker = project.path().join(".acacia/imports/.write-fence");
+    let marker = project.path().join("caches/imports/.write-fence");
     std::fs::remove_file(&marker).expect("remove marker for clear failure fixture");
     std::fs::create_dir(&marker).expect("replace marker with directory");
     let pending = match refresh.finish_with_import_lease(import_lease) {

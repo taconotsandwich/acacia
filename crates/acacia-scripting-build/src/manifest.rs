@@ -22,7 +22,7 @@ struct ManifestData {
 
 impl CSharpManifest {
     /// Create a manifest for the given project directory.
-    /// The cache is stored at `{project_dir}/.acacia/cache/csharp-manifest.json`.
+    /// The cache is stored at `{project_dir}/caches/builds/csharp-manifest.json`.
     pub fn new(project_dir: &Path) -> Self {
         let cache_path = acacia_paths::project_cache_dir(project_dir).join("csharp-manifest.json");
         Self {

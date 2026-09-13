@@ -82,7 +82,7 @@ fn default_template_copies_only_the_3d_minimal_project() {
     }
     let ignore = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
     assert!(
-        ignore.lines().any(|line| line == "/.acacia/"),
+        ignore.lines().any(|line| line == "/caches/"),
         "scaffold must ignore the one tree every import byproduct lands in"
     );
     assert!(

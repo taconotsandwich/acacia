@@ -22,7 +22,7 @@ fn fresh_write_collects_orphan_object_and_preserves_retained_output() {
     let orphan_bytes = b"unreferenced object";
     let orphan_sha256 = acacia_asset::hash_bytes(orphan_bytes);
     let orphan_path = project_root
-        .join(".acacia/imports/objects/sha256")
+        .join("caches/imports/objects/sha256")
         .join(&orphan_sha256.as_str()[..2])
         .join(orphan_sha256.as_str());
     fs::create_dir_all(orphan_path.parent().expect("orphan object prefix"))

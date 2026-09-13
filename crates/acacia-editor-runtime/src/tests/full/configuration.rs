@@ -64,7 +64,7 @@ fn enter_configures_global_editor_persistence() {
     manager.write_save(0, data, Default::default()).unwrap();
 
     assert!(expected_save.exists());
-    assert!(!project.path().join(".acacia/play-user-data").exists());
+    assert!(!project.path().join("caches/play-user-data").exists());
 }
 
 #[cfg(feature = "editor-package-acacia-persistence")]

@@ -123,7 +123,7 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
         TestTarget::Web => unreachable!(),
     };
     let built = project
-        .join("build/tests")
+        .join("builds/tests")
         .join(target.as_str())
         .join("debug");
     assert!(built.join("data/runtime.bin").is_file());

@@ -33,7 +33,7 @@ pub(super) fn run_ios_simulator(
     let app_name = manifest.project.name.clone();
     let bundle_id = format!("com.acacia.{}", sanitize_identifier(&app_name));
     let ios_project = project_dir
-        .join("build")
+        .join("builds")
         .join(TargetPlatform::IosSimulator.as_str())
         .join(profile.cargo_profile())
         .join("bundle")
