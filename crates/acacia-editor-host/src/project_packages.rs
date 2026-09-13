@@ -7,7 +7,7 @@ use acacia_engine_packages::{
 use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_project::manifest::ProjectManifest;
 
-pub(super) fn validate_startup_editor_package_support(project_root: &Path) -> Result<(), String> {
+pub fn validate_startup_editor_package_support(project_root: &Path) -> Result<(), String> {
     let Some(manifest) = startup_editor_package_manifest()? else {
         return Ok(());
     };
@@ -61,7 +61,7 @@ fn startup_editor_package_manifest_candidates(executable: &Path) -> Vec<PathBuf>
     candidates
 }
 
-pub(super) fn missing_editor_packages_for_project(
+pub fn missing_editor_packages_for_project(
     manifest: &EditorPackageBuildManifest,
     project_root: &Path,
 ) -> Result<Vec<String>, String> {

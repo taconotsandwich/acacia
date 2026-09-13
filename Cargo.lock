@@ -750,6 +750,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-editor",
+ "acacia-editor-manifest",
  "acacia-editor-protocol",
  "acacia-engine-packages",
  "acacia-gizmos",
@@ -766,6 +767,7 @@ dependencies = [
  "acacia-navigation2d",
  "acacia-navigation3d",
  "acacia-node",
+ "acacia-paths",
  "acacia-physics2d-rapier",
  "acacia-play-child",
  "acacia-post",
@@ -829,10 +831,12 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-script-manifest",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",
  "acacia-vfx",
+ "serde",
  "serde_json",
 ]
 

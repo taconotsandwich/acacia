@@ -5,7 +5,10 @@ use std::path::Path;
 use acacia_project::native_plugins::play_image::ProjectPlayImage;
 use acacia_script_manifest::{ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA};
 
-use super::{native_manifest, project_config, SCRIPTS_DIR};
+use super::native_manifest;
+use acacia_project::manifest::{ManifestError, ProjectManifest};
+
+const SCRIPTS_DIR: &str = "builds/editor/debug/scripts-native";
 
 /// What a [`refresh_native_script_manifest`] call did.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -29,8 +32,22 @@ pub enum NativeScriptManifestRefresh {
 pub fn refresh_native_script_manifest(
     project_root: &Path,
 ) -> Result<NativeScriptManifestRefresh, String> {
-    let plugins =
-        project_config::resolve_native_plugins(project_root).map_err(|error| error.to_string())?;
+    let manifest = match ProjectManifest::load(project_root) {
+        Ok(manifest) => manifest,
+        Err(ManifestError::NotFound(_)) => ProjectManifest::default(),
+        Err(error) => {
+            return Err(format!(
+                "failed to load project manifest for native script metadata: {error}"
+            ))
+        }
+    };
+    let plugins = acacia_project::native_plugins::resolve_native_plugins(
+        project_root,
+        &manifest,
+        None,
+        &|| false,
+    )
+    .map_err(|error| format!("failed to resolve native plugins for script metadata: {error}"))?;
     let scripts_dir = project_root.join(SCRIPTS_DIR);
     if plugins.is_empty() {
         remove_stale_manifest(&scripts_dir)?;

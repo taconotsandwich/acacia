@@ -196,4 +196,6 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, optiona
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
+acacia-script-manifest = { path = "../acacia-script-manifest" }
+serde.workspace = true
 serde_json.workspace = true

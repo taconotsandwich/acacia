@@ -15,6 +15,7 @@ pub mod material_fields;
 pub mod panels;
 pub mod play;
 pub mod project;
+pub mod project_capabilities;
 pub mod protocol;
 pub mod recent;
 pub mod session;

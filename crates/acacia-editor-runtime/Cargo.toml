@@ -183,6 +183,7 @@ editor-package-acacia-collections = [
     "acacia-editor-host?/editor-package-acacia-collections",
 ]
 editor-package-acacia-editor = [
+    "dep:acacia-editor-manifest",
     "acacia-runtime/editor-host",
     "acacia-editor?/editor-package-acacia-editor",
     "acacia-editor-manifest?/editor-package-acacia-editor",
@@ -321,7 +322,7 @@ editor-package-acacia-animation2d = [
 # longer runs project scripts in its own process: play mode belongs to the play
 # child, which links the plugin into its own image. The editor still lists a
 # project's Rust scripts, from the JSON manifests each plugin published, which
-# is what `native_refresh` reads and needs none of this.
+# is read by acacia-editor-manifest and needs none of this.
 native-play = ["dep:acacia-script-rs", "acacia-runtime/scripting-rs"]
 project-tests = ["native-play", "dep:acacia-test", "dep:acacia-test-host", "dep:acacia-editor", "dep:acacia-editor-host", "dep:acacia-editor-manifest", "dep:acacia-editor-protocol", "dep:tempfile", "acacia-runtime/project-tests"]
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]

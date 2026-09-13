@@ -1,4 +1,5 @@
 use super::*;
+use acacia_editor_manifest::{refresh_native_script_manifest, NativeScriptManifestRefresh};
 
 /// Where the editor reads a project's Rust behaviours from.
 fn native_manifest_path(project: &Path) -> std::path::PathBuf {

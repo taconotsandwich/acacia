@@ -44,11 +44,9 @@ mod clock;
 mod imported_assets;
 mod input;
 mod logs;
-mod native_manifest;
 // In-process plugin loading: the only path that needs the script ABI.
 #[cfg(feature = "native-play")]
 mod native_play;
-mod native_refresh;
 mod navmesh;
 mod offscreen_render;
 mod project_config;
@@ -63,7 +61,6 @@ mod viewport;
 mod world_node;
 
 pub use clock::ControlledClock;
-pub use native_refresh::{refresh_native_script_manifest, NativeScriptManifestRefresh};
 use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
 
 /// Build output directory the editor's `BuildScripts` route writes to, relative

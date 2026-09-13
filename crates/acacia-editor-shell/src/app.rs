@@ -71,7 +71,6 @@ mod profiler_actions;
 mod project_actions;
 mod project_capabilities;
 mod project_paths;
-mod project_settings;
 mod recent_projects;
 mod refresh;
 mod render_coordinator;
@@ -82,7 +81,6 @@ mod shell_actions;
 mod smoke_checks;
 mod smoke_mode;
 mod startup_host;
-mod startup_packages;
 mod startup_report;
 mod surface_projection;
 mod surface_sync;
@@ -132,10 +130,7 @@ use self::play_session::play_can_step_one_state;
 use self::play_session::{play_should_step_state, viewport_should_consume_play_snapshot};
 #[cfg(test)]
 use self::project_capabilities::{
-    build_target_for_project, editor_package_capabilities_for_project,
-    enabled_build_targets_for_project, host_target_index, host_target_token,
-    render_authoring_capabilities_for_project, sync_build_targets_for_project,
-    EditorPackageCapabilities,
+    build_target_for_project, host_target_index, host_target_token, sync_build_targets_for_project,
 };
 #[cfg(test)]
 use self::project_paths::{node_asset_stem, unique_asset_stem};
@@ -144,12 +139,8 @@ use self::project_paths::{
     project_path_matches_current, project_relative_path, save_world_as_filename_seed,
     unique_folder_name, world_open_argument,
 };
-#[cfg(test)]
-use self::project_settings::project_settings_categories;
 use self::refresh::apply_refresh;
 use self::render_coordinator::RenderCoordinator;
-#[cfg(test)]
-use self::startup_packages::missing_editor_packages_for_project;
 use self::startup_report::{report_startup_failed, report_startup_ready};
 #[cfg(test)]
 use self::template_presets::{default_new_project_template_id, template_preset_rows};
@@ -160,6 +151,10 @@ use self::viewport_play_input::{play_key_name, play_text_input};
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use self::viewport_preview::ui_document_preview_world;
 use self::viewport_startup::summarize;
+#[cfg(test)]
+use acacia_editor_host::project_init::project_settings_categories;
+#[cfg(test)]
+use acacia_editor_host::project_packages::missing_editor_packages_for_project;
 #[cfg(test)]
 use acacia_editor_protocol::routes::{LiveArguments, PlayAction, TimelineScrubAction};
 
@@ -190,3 +185,9 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/app/screenshot_harness/mod.rs"]
 mod screenshot_harness;
+
+#[cfg(test)]
+use acacia_editor::project_capabilities::{
+    editor_package_capabilities_for_project, enabled_build_targets_for_project,
+    render_authoring_capabilities_for_project, EditorPackageCapabilities,
+};

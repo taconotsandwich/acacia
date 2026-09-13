@@ -57,7 +57,7 @@ runtime_features = []
 editor_features = ["editor-package-acacia-editor"]
 editor_runtime_features = ["editor-package-acacia-editor"]
 editor_shell_features = ["editor-package-acacia-editor"]
-editor_runtime_feature_entries = ["acacia-runtime/editor-host", "acacia-editor?/editor-package-acacia-editor", "acacia-editor-manifest?/editor-package-acacia-editor", "acacia-editor-host?/editor-package-acacia-editor"]
+editor_runtime_feature_entries = ["dep:acacia-editor-manifest", "acacia-runtime/editor-host", "acacia-editor?/editor-package-acacia-editor", "acacia-editor-manifest?/editor-package-acacia-editor", "acacia-editor-host?/editor-package-acacia-editor"]
 editor_shell_feature_entries = ["dep:acacia-editor", "dep:acacia-import", "acacia-editor-host/editor-package-acacia-editor", "acacia-editor-manifest/editor-package-acacia-editor", "acacia-editor-runtime/editor-package-acacia-editor"]
 
 [[packages]]

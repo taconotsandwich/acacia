@@ -36,7 +36,7 @@ use super::managed_declarations::{
 use super::play_actions::presentation::PlayPresentation;
 use super::play_session::sync_play_session_state;
 use super::project_capabilities::{
-    panel_availability_for_project, sync_package_capabilities_for_project,
+    initial_panel_availability, sync_package_capabilities_for_project,
 };
 use super::project_paths::loaded_project_root;
 use super::recent_projects::refresh_recent_project_rows;
@@ -45,7 +45,6 @@ use super::render_timer::start_viewport_timer;
 use super::shell_actions::wire_main_window_close_guard;
 use super::smoke_mode::run_smoke_mode;
 use super::startup_host::{build_startup_editor, startup_project_path};
-use super::startup_packages::validate_startup_editor_package_support;
 use super::surface_sync::sync_all_surfaces;
 use super::template_presets::seed_new_project_template_presets;
 use super::ui_resources::UiResources;
@@ -54,6 +53,8 @@ use super::viewport_input::ViewportInput;
 use super::viewport_startup::create_startup_renderers;
 use super::wheel_scroll::install_wheel_scroll_hook;
 use super::window_lifecycle::request_startup_maximize;
+
+use acacia_editor_host::project_packages::validate_startup_editor_package_support;
 
 enum ApplicationState {
     Smoke {
@@ -213,8 +214,7 @@ impl EditorApplication {
         let dock = Rc::new(RefCell::new(dock_state));
         {
             let mut dock_state = dock.borrow_mut();
-            dock_state
-                .set_panel_availability(panel_availability_for_project(project_root.as_ref()));
+            dock_state.set_panel_availability(initial_panel_availability(project_root.as_ref()));
             dock_state.set_managed_panels(managed_window_panels(&managed_editor.borrow()));
         }
 
@@ -259,8 +259,7 @@ impl EditorApplication {
         {
             let mut dock_state = actions.dock().borrow_mut();
             if let Some(open_project_root) = loaded_project_root(actions.session()) {
-                dock_state
-                    .set_panel_availability(panel_availability_for_project(&open_project_root));
+                dock_state.set_panel_availability(initial_panel_availability(&open_project_root));
                 dock_state.bind_project(open_project_root);
             }
             dock_state.set_area(INITIAL_DOCK_W, INITIAL_DOCK_H);

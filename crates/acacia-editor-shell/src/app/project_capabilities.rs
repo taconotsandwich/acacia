@@ -1,26 +1,15 @@
 use std::path::Path;
 
-use acacia_editor::panels::PanelAvailability;
-use acacia_editor::state::NodeDimension;
-use acacia_engine_packages::{
-    enabled_platform_build_targets, platform_build_target, PlatformBuildTargetSpec,
-    ResolvedEnginePackages, PLATFORM_BUILD_PACKAGE,
+use acacia_editor::project_capabilities::{
+    editor_package_capabilities_for_project, enabled_build_targets_for_project,
+    navigation_overlay_capability_for_project, render_authoring_capabilities_for_project,
 };
-use acacia_project::manifest::ProjectManifest;
+use acacia_editor::state::NodeDimension;
+use acacia_engine_packages::{platform_build_target, PlatformBuildTargetSpec};
 
 use crate::{BuildContract, EditorBridge, ViewportContract};
 
 use super::model_helpers::string_model;
-
-pub(super) fn enabled_build_targets_for_project(
-    project_root: &Path,
-) -> Result<Vec<&'static PlatformBuildTargetSpec>, String> {
-    let manifest = ProjectManifest::load(project_root).map_err(|err| err.to_string())?;
-    let packages = manifest
-        .resolve_engine_packages()
-        .map_err(|err| err.to_string())?;
-    Ok(enabled_platform_build_targets(&packages))
-}
 
 fn build_target_labels_for_project(project_root: &Path) -> Result<Vec<String>, String> {
     Ok(enabled_build_targets_for_project(project_root)?
@@ -40,54 +29,6 @@ pub(super) fn build_target_for_project(
         .get(index)
         .copied()
         .ok_or_else(|| format!("build target index {index} is out of range"))
-}
-
-fn resolved_engine_packages_for_project(
-    project_root: &Path,
-) -> Result<ResolvedEnginePackages, String> {
-    let manifest = ProjectManifest::load(project_root).map_err(|err| err.to_string())?;
-    manifest
-        .resolve_engine_packages()
-        .map_err(|err| err.to_string())
-}
-
-pub(super) fn panel_availability_for_project(project_root: &Path) -> PanelAvailability {
-    resolved_engine_packages_for_project(project_root)
-        .map(|packages| PanelAvailability::for_packages(&packages))
-        .unwrap_or_else(|err| {
-            tracing::error!("failed to resolve editor package panels: {err}");
-            let core = acacia_engine_packages::resolve_engine_packages(std::iter::empty::<&str>())
-                .expect("required editor packages resolve");
-            PanelAvailability::for_packages(&core)
-        })
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct EditorPackageCapabilities {
-    pub(super) can_open_build_window: bool,
-    pub(super) can_create_material: bool,
-    pub(super) can_create_shader_graph: bool,
-    pub(super) can_create_animation_clip: bool,
-    pub(super) can_create_timeline: bool,
-    pub(super) can_create_ui_document: bool,
-    pub(super) can_create_primitive_mesh: bool,
-}
-
-pub(super) fn editor_package_capabilities_for_project(
-    project_root: &Path,
-) -> EditorPackageCapabilities {
-    let Ok(packages) = resolved_engine_packages_for_project(project_root) else {
-        return EditorPackageCapabilities::default();
-    };
-    EditorPackageCapabilities {
-        can_open_build_window: packages.contains(PLATFORM_BUILD_PACKAGE),
-        can_create_material: packages.contains("acacia-rendering"),
-        can_create_shader_graph: packages.contains("acacia-graph"),
-        can_create_animation_clip: packages.contains("acacia-animation3d"),
-        can_create_timeline: packages.contains("acacia-timeline"),
-        can_create_ui_document: packages.contains("acacia-ui"),
-        can_create_primitive_mesh: packages.contains("acacia-rendering3d"),
-    }
 }
 
 pub(super) fn sync_package_capabilities_for_project(
@@ -143,26 +84,6 @@ fn sync_render_authoring_capabilities_for_project(
     }
 }
 
-fn navigation_overlay_capability_for_project(project_root: &Path) -> Result<bool, String> {
-    let packages = resolved_engine_packages_for_project(project_root)?;
-    Ok(packages_support_navigation_overlay(&packages))
-}
-
-fn packages_support_navigation_overlay(packages: &ResolvedEnginePackages) -> bool {
-    packages.contains("acacia-rendering3d") && packages.contains("acacia-navigation3d")
-}
-
-pub(super) fn render_authoring_capabilities_for_project(
-    project_root: &Path,
-) -> Result<(bool, bool, bool), String> {
-    let packages = resolved_engine_packages_for_project(project_root)?;
-    Ok((
-        packages.contains("acacia-rendering"),
-        packages.contains("acacia-rendering2d"),
-        packages.contains("acacia-rendering3d"),
-    ))
-}
-
 pub(super) fn can_create_world_dimension(bridge: &EditorBridge, dimension: NodeDimension) -> bool {
     match dimension {
         NodeDimension::General => true,
@@ -208,6 +129,14 @@ pub(super) fn host_target_index(project_root: &Path) -> Option<i32> {
         })
 }
 
-#[cfg(test)]
-#[path = "../tests/app/project_capabilities/navigation_overlay_tests/mod.rs"]
-mod navigation_overlay_tests;
+pub(super) fn initial_panel_availability(
+    project_root: &Path,
+) -> acacia_editor::panels::PanelAvailability {
+    acacia_editor::project_capabilities::panel_availability_for_project(project_root)
+        .unwrap_or_else(|err| {
+            tracing::error!("failed to resolve editor package panels: {err}");
+            let core = acacia_engine_packages::resolve_engine_packages(std::iter::empty::<&str>())
+                .expect("required editor packages resolve");
+            acacia_editor::panels::PanelAvailability::for_packages(&core)
+        })
+}

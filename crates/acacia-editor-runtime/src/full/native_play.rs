@@ -71,11 +71,17 @@ pub(super) fn write_registries(
     data: Option<&NativeDataRegistry>,
     scripts_dir: &Path,
 ) -> Result<(), String> {
-    if let Some(registry) = scripts {
-        super::native_manifest::write_behavior(registry, scripts_dir)?;
+    let empty_scripts = NativeScriptRegistry::new();
+    let empty_data = NativeDataRegistry::new();
+    let document = acacia_script_rs::manifest_json::render_manifest_from_registries(
+        scripts.unwrap_or(&empty_scripts),
+        data.unwrap_or(&empty_data),
+    );
+    if scripts.is_some() {
+        acacia_editor_manifest::native_manifest::write_behavior(&document.scripts, scripts_dir)?;
     }
-    if let Some(registry) = data {
-        super::native_manifest::write_data(registry, scripts_dir)?;
+    if data.is_some() {
+        acacia_editor_manifest::native_manifest::write_data(&document.data, scripts_dir)?;
     }
     Ok(())
 }

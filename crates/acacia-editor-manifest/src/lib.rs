@@ -15,6 +15,10 @@
 //! come first because it creates the registry and the downstream plugins only
 //! register their descriptors when the registry already exists.
 
+pub mod native_manifest;
+mod native_refresh;
+pub use native_refresh::{refresh_native_script_manifest, NativeScriptManifestRefresh};
+
 mod settings;
 pub use settings::{project_settings_metadata, ProjectSettingsMetadata};
 

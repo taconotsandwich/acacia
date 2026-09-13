@@ -216,7 +216,7 @@ impl BuildWork {
 /// plugin with no document yet leaves the previous list in place, as does a
 /// failure, which is reported. The build itself succeeded either way.
 fn refresh_native_scripts(tick: &BuildTick<'_>, project_dir: &Path) -> Vec<EditorRefreshHint> {
-    if let Err(error) = acacia_editor_runtime::refresh_native_script_manifest(project_dir) {
+    if let Err(error) = acacia_editor_manifest::refresh_native_script_manifest(project_dir) {
         tick.session
             .borrow_mut()
             .push_console_entry(ConsoleEntry::warn(

@@ -8,6 +8,10 @@ pub mod graph_projection;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod project_init;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod project_packages;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_window;
 #[cfg(all(
     feature = "editor-package-acacia-editor",

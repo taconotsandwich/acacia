@@ -3,18 +3,16 @@ use std::path::{Path, PathBuf};
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
-use acacia_editor_manifest::{build_builtin_manifest, build_project_component_manifest};
-use acacia_editor_runtime::NativeScriptManifestRefresh;
+use acacia_editor_host::project_init::{empty_editor, open_project};
 use acacia_paths::bundle::bundled_macos_contents_dir_from_executable;
 
-use super::project_settings::project_settings_categories;
 use super::startup_report::report_startup_failed;
 
 pub(super) fn build_startup_editor(
     project_root: &Path,
     strict: bool,
 ) -> Result<(EditorHost, EditorSession), Box<dyn std::error::Error>> {
-    match build_editor(project_root) {
+    match open_project(project_root) {
         Ok(editor) => Ok(editor),
         Err(err) if strict => Err(err),
         Err(err) => {
@@ -22,69 +20,12 @@ pub(super) fn build_startup_editor(
             // project, which is exactly why the launcher cannot read a window
             // as a successful open: it has to be told the world never loaded.
             report_startup_failed(&err.to_string());
-            let mut session = EditorSession::new();
-            session.set_component_manifest_resolver(build_project_component_manifest);
-            session.set_component_manifest(build_builtin_manifest()?);
+            let (host, mut session) = empty_editor()?;
             session.push_console_entry(ConsoleEntry::error(
                 format!("Startup project failed to load: {err}"),
                 "project",
             ));
-            Ok((EditorHost::new(), session))
-        }
-    }
-}
-
-/// Build the in-process editor host from the startup project. The built-in
-/// component manifest is injected after construction so the inspector renders
-/// typed component rows, and it is re-applied by the host across project
-/// open/create. Opening is read-only display; the world is never saved.
-fn build_editor(
-    project_root: &Path,
-) -> Result<(EditorHost, EditorSession), Box<dyn std::error::Error>> {
-    // A project's Rust scripts reach the inspector through the native behaviour
-    // manifest, so rewrite it before the open reads it - from the script
-    // manifests the project's plugins published when the project was last built.
-    // Nothing of the project is compiled or loaded here; the documents are read,
-    // the plugins are not. A plugin that has published none yet simply keeps the
-    // manifest it already had.
-    let refresh = acacia_editor_runtime::refresh_native_script_manifest(project_root);
-    let (session, _info) = EditorSession::open_project(project_root).map_err(|err| {
-        std::io::Error::other(format!(
-            "could not open editor project at {}: {err}",
-            project_root.display()
-        ))
-    })?;
-    let mut session = session.with_settings_categories(project_settings_categories());
-    report_native_script_refresh(&mut session, refresh);
-    session.set_component_manifest_resolver(build_project_component_manifest);
-    session.set_component_manifest(build_project_component_manifest(project_root)?);
-    Ok((EditorHost::new(), session))
-}
-
-/// Console the outcome of the pre-open manifest refresh. Only a hard failure is a
-/// warning: a project with no plugins, or with plugins nobody has built yet, is a
-/// normal state the play flow already prompts about.
-fn report_native_script_refresh(
-    session: &mut EditorSession,
-    refresh: Result<NativeScriptManifestRefresh, String>,
-) {
-    match refresh {
-        Ok(NativeScriptManifestRefresh::NoPlugins)
-        | Ok(NativeScriptManifestRefresh::Written { .. }) => {}
-        Ok(NativeScriptManifestRefresh::NotBuilt { plugin }) => {
-            session.push_console_entry(ConsoleEntry::info(
-                format!(
-                    "Rust plugin '{plugin}' has published no script manifest; its scripts \
-                     stay out of the attach list until the project is built."
-                ),
-                "scripting",
-            ));
-        }
-        Err(error) => {
-            session.push_console_entry(ConsoleEntry::warn(
-                format!("Rust script manifest refresh failed: {error}"),
-                "scripting",
-            ));
+            Ok((host, session))
         }
     }
 }
