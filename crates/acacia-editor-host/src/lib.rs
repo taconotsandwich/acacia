@@ -4,6 +4,8 @@
 pub mod builds;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod control;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod frame_diagnostics;
 pub mod game_view_metrics;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub mod graph_projection;
@@ -12,6 +14,8 @@ pub mod import_watcher;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod model_thumbnails;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_runtime;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_init;
@@ -19,6 +23,8 @@ pub mod project_init;
 pub mod project_packages;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_window;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod render_coordinator;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
     any(test, feature = "route-samples")
@@ -42,7 +48,11 @@ pub mod viewport;
 pub mod viewport_base;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_contract;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod viewport_preview;
 pub mod viewport_preview_key;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod viewport_startup;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"

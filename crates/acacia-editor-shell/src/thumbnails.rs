@@ -11,6 +11,7 @@
 //! `PartialEq`-clean. Decoding runs in the shell sync layer and remains separate
 //! from editor-session mutation.
 
+use acacia_editor::authoring_source::is_image_path;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -161,19 +162,6 @@ impl Default for ThumbnailCache {
     fn default() -> Self {
         Self::new()
     }
-}
-
-/// Whether `path` names a decodable image (matches the workspace `image`
-/// features). The subasset fragment, if any, is ignored.
-pub(crate) fn is_image_path(path: &str) -> bool {
-    let path = path.split('#').next().unwrap_or(path);
-    matches!(
-        path.rsplit('.')
-            .next()
-            .map(str::to_ascii_lowercase)
-            .as_deref(),
-        Some("png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr")
-    )
 }
 
 fn decode_thumbnail(project_path: &str, asset_path: &str) -> Option<Image> {

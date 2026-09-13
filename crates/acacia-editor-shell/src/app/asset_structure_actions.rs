@@ -6,10 +6,10 @@ use super::action_surface::ActionSurface;
 use super::model_helpers::{id_vec, string_model};
 use super::surface_sync::{sync_hierarchies_surfaces, sync_inspector_surfaces};
 #[cfg(feature = "editor-package-acacia-ui")]
-use super::viewport_preview::is_ui_document_preview_asset;
-#[cfg(feature = "editor-package-acacia-ui")]
 use super::VIEWPORT_SETTLE_FRAME_REQUESTS;
 use super::{ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor_host::viewport_preview::is_ui_document_preview_asset;
 
 pub(super) fn wire_asset_structure_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();

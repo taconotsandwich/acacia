@@ -16,9 +16,9 @@ use super::live_response::live_error_response;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::live_response::live_success_response;
 #[cfg(feature = "editor-package-acacia-timeline")]
-use super::summarize;
-#[cfg(feature = "editor-package-acacia-timeline")]
 use super::viewport_reflect::finish_timeline_scrub;
+#[cfg(feature = "editor-package-acacia-timeline")]
+use acacia_editor_host::frame_diagnostics::summarize;
 
 /// Drive one step of the remote timeline scrub lifecycle. Begin and update return
 /// the sampled viewport frame; end always releases viewport ownership and restores

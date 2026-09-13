@@ -7,9 +7,9 @@ use crate::{GameViewContract, MainWindow};
 use super::action_context::ActionContext;
 use super::game_view_metrics::{game_view_render_metrics_with_fallback, ViewportSurfaceMetrics};
 use super::live_response::{encode_png, live_error_response, live_success_response};
-use super::render_coordinator::GameViewCapture;
-use super::summarize;
 use super::viewport_surfaces::game_view_size_from_surfaces;
+use acacia_editor_host::frame_diagnostics::summarize;
+use acacia_editor_host::render_coordinator::GameViewCapture;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum LiveSurface {

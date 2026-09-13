@@ -73,3 +73,10 @@ pub struct ImportedAssetRefresh {
     pub meshes: usize,
     pub materials: usize,
 }
+
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+pub use crate::viewport::ViewportRenderer;
+#[cfg(not(feature = "editor-package-acacia-rendering3d"))]
+pub use crate::viewport_base::{GizmoTool, ViewportRenderer};
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+pub use acacia_gizmos::GizmoTool;

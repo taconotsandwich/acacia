@@ -17,11 +17,11 @@ use crate::{BuildContract, MainWindow};
 
 use super::console::{log_entry_to_console, push_console_error, push_console_info, sync_console};
 use super::play_actions::presentation::PlayPresentation;
-use super::render_coordinator::RenderCoordinator;
 use super::surface_sync::sync_hints_surfaces;
 use super::ui_resources::UiResources;
 use super::viewport_reflect::reflect_world_to_viewport;
 use super::VIEWPORT_SETTLE_FRAME_REQUESTS;
+use acacia_editor_host::render_coordinator::RenderCoordinator;
 
 mod builds;
 mod model_thumbnails;
@@ -29,11 +29,11 @@ mod model_thumbnails;
 use acacia_editor_host::import_watcher::{
     build_import_watcher, ImportWatcher, ImportedAssetActionTracker,
 };
+use acacia_editor_host::model_thumbnails::ModelThumbnails;
 use builds::{BuildTick, BuildWork};
-use model_thumbnails::{drive_thumbnail_surface, ThumbnailQueue};
+use model_thumbnails::drive_thumbnail_surface;
 
 const IMPORT_ACTION_SCAN_INTERVAL: Duration = Duration::from_millis(400);
-pub(super) const THUMBNAIL_RENDER_SIZE: u32 = 128;
 
 struct BackgroundWorkState {
     logs: LogCollectorReceiver,
@@ -41,8 +41,7 @@ struct BackgroundWorkState {
     import_watcher: Option<ImportWatcher>,
     imported_asset_actions: ImportedAssetActionTracker,
     last_import_action_scan: Instant,
-    thumbnail_renderer: ViewportRenderer,
-    thumbnail_queue: ThumbnailQueue,
+    model_thumbnails: ModelThumbnails,
     project_windows: Rc<ProjectWindowCoordinator>,
 }
 
@@ -75,8 +74,7 @@ impl BackgroundWorkCoordinator {
                 import_watcher: build_import_watcher(&session.borrow(), project_root),
                 imported_asset_actions: ImportedAssetActionTracker::new(&initial_assets),
                 last_import_action_scan: Instant::now(),
-                thumbnail_renderer,
-                thumbnail_queue: ThumbnailQueue::new(),
+                model_thumbnails: ModelThumbnails::new(thumbnail_renderer),
                 project_windows,
             })),
         }
@@ -285,15 +283,13 @@ impl BackgroundWorkCoordinator {
             state.last_import_action_scan = now;
         }
         if !asset_changes.is_empty() {
-            let refresh_result = tick
+            let visible_refresh = tick
                 .render
-                .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed)
-                .and_then(|()| {
-                    state
-                        .thumbnail_renderer
-                        .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed)
-                        .map(|_| ())
-                });
+                .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
+            let thumbnail_refresh = state
+                .model_thumbnails
+                .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
+            let refresh_result = visible_refresh.and(thumbnail_refresh);
             if let Err(error) = refresh_result {
                 push_console_error(
                     tick.window,
@@ -303,7 +299,6 @@ impl BackgroundWorkCoordinator {
                     "assets",
                 );
             }
-            state.thumbnail_queue.invalidate_all();
             tick.ui.thumbnails().clear_renders();
             let snapshot = tick.session.borrow().snapshot();
             sync_hints_surfaces(
@@ -326,8 +321,7 @@ impl BackgroundWorkCoordinator {
         drive_thumbnail_surface(
             tick.window,
             tick.session,
-            &mut state.thumbnail_renderer,
-            &mut state.thumbnail_queue,
+            &mut state.model_thumbnails,
             tick.ui.floating_windows(),
             tick.ui.thumbnails(),
         );

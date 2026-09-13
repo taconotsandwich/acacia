@@ -1,7 +1,7 @@
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
 
-use crate::thumbnails::is_image_path;
+use acacia_editor::authoring_source::is_image_path;
 
 use super::PanelSurfaces;
 

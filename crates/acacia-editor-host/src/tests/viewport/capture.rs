@@ -7,6 +7,35 @@ use acacia_render3d::Camera3D;
 use super::*;
 
 #[test]
+fn gpu_target_rendering_does_not_start_cpu_readback() {
+    let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
+        return;
+    };
+    let mut renderer = ViewportRenderer::new_with_gpu(32, 16, gpu);
+    let first = renderer
+        .render_to_target(ViewportSurfaceKind::RuntimeGameView)
+        .unwrap();
+    assert_eq!((first.target.width, first.target.height), (32, 16));
+    assert!(!renderer.has_pending_readback());
+    assert_eq!(renderer.completed_readbacks, 0);
+
+    renderer.resize(64, 32);
+    let resized = renderer
+        .render_to_target(ViewportSurfaceKind::RuntimeGameView)
+        .unwrap();
+    assert_eq!((resized.target.width, resized.target.height), (64, 32));
+    assert_ne!(resized.target.texture, first.target.texture);
+    assert!(!renderer.has_pending_readback());
+    assert_eq!(renderer.completed_readbacks, 0);
+
+    let pixels = renderer
+        .capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(2))
+        .unwrap();
+    assert_eq!(pixels.len(), 64 * 32 * 4);
+    assert_eq!(renderer.completed_readbacks, 1);
+}
+
+#[test]
 fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
     let mut renderer = ViewportRenderer::new(64, 64);
     assert!(

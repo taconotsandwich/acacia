@@ -43,8 +43,7 @@ fn background_work_coordinator_owns_the_shell_background_state() {
         "import_watcher: Option<ImportWatcher>,",
         "imported_asset_actions: ImportedAssetActionTracker,",
         "last_import_action_scan: Instant,",
-        "thumbnail_renderer: ViewportRenderer,",
-        "thumbnail_queue: ThumbnailQueue,",
+        "model_thumbnails: ModelThumbnails,",
         "project_windows: Rc<ProjectWindowCoordinator>,",
     ] {
         assert!(
@@ -66,13 +65,6 @@ fn background_work_coordinator_owns_the_shell_background_state() {
     }
     assert!(builds.contains("worker: Option<JoinHandle<()>>,"));
     assert!(watcher.contains("worker_threads: Vec<JoinHandle<()>>,"));
-    assert_eq!(
-        coordinator
-            .matches("thumbnail_renderer: ViewportRenderer,")
-            .count(),
-        2,
-        "the thumbnail renderer may appear only as owned state and its constructor input"
-    );
     assert!(owner.contains("state: RefCell<Option<BackgroundWorkState>>,"));
     assert!(
         !owner.contains("Rc<"),

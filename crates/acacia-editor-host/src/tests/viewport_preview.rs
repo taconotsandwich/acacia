@@ -1,14 +1,19 @@
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use super::super::viewport_preview_key::{
-    viewport_source_stamp, ViewportPreviewKey, ViewportSourceStamp,
-};
 use super::*;
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+use crate::viewport_preview_key::{viewport_source_stamp, ViewportPreviewKey, ViewportSourceStamp};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use std::path::Path;
 
 #[test]
 fn missing_world_document_leaves_authoring_preview_idle() {
-    let session = Rc::new(RefCell::new(EditorSession::new()));
+    let session = EditorSession::new();
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
+        return;
+    };
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    let mut renderer = ViewportRenderer::new_with_gpu(64, 64, gpu);
+    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
     let mut renderer = ViewportRenderer::new(64, 64);
     let mut active_key = None;
 

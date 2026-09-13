@@ -1,3 +1,4 @@
+use crate::viewport_contract::ViewportRenderer;
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor::viewport::{
     ViewportFrameRetention, ViewportOverlayPlane, ViewportPayloadRoute, ViewportPixelFormat,

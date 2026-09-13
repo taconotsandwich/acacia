@@ -183,3 +183,16 @@ pub enum LinkedStylesheetError {
 #[cfg(test)]
 #[path = "tests/authoring_source.rs"]
 mod tests;
+
+/// Whether `path` names a decodable image (matches the workspace `image`
+/// features). The subasset fragment, if any, is ignored.
+pub fn is_image_path(path: &str) -> bool {
+    let path = path.split('#').next().unwrap_or(path);
+    matches!(
+        path.rsplit('.')
+            .next()
+            .map(str::to_ascii_lowercase)
+            .as_deref(),
+        Some("png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr")
+    )
+}

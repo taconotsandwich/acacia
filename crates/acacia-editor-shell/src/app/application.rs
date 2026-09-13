@@ -22,9 +22,7 @@ use crate::{BuildContract, EditorBridge, GameViewContract, MainWindow, ViewportC
 use super::action_context::{ActionContext, ActionState};
 use super::action_registry::wire_actions;
 use super::action_surface::ActionSurface;
-use super::app_state::{
-    ProfilerUiState, INITIAL_DOCK_H, INITIAL_DOCK_W, VIEWPORT_SETTLE_FRAME_REQUESTS,
-};
+use super::app_state::{ProfilerUiState, INITIAL_DOCK_H, INITIAL_DOCK_W};
 use super::background_work::BackgroundWorkCoordinator;
 use super::game_view::seed_game_view_profiles;
 use super::gpu_context::EditorGpuContext;
@@ -40,7 +38,6 @@ use super::project_capabilities::{
 };
 use super::project_paths::loaded_project_root;
 use super::recent_projects::refresh_recent_project_rows;
-use super::render_coordinator::RenderCoordinator;
 use super::render_timer::start_viewport_timer;
 use super::shell_actions::wire_main_window_close_guard;
 use super::smoke_mode::run_smoke_mode;
@@ -53,6 +50,7 @@ use super::viewport_input::ViewportInput;
 use super::viewport_startup::create_startup_renderers;
 use super::wheel_scroll::install_wheel_scroll_hook;
 use super::window_lifecycle::request_startup_maximize;
+use acacia_editor_host::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 
 use acacia_editor_host::project_packages::validate_startup_editor_package_support;
 

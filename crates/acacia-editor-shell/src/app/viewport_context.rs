@@ -7,10 +7,10 @@ use crate::dock::bind::DockState;
 use crate::MainWindow;
 
 use super::floating_windows::FloatingWindows;
-use super::render_coordinator::RenderCoordinator;
 use super::surface_sync::sync_hierarchies_surfaces;
 use super::viewport_surfaces::set_viewport_context_kind_surfaces;
 use super::VIEWPORT_SINGLE_FRAME_REQUEST;
+use acacia_editor_host::render_coordinator::RenderCoordinator;
 
 pub(super) fn sync_viewport_context_from_dock(
     window: &MainWindow,

@@ -1,9 +1,9 @@
-use super::super::render_coordinator::{
+use crate::viewport_contract::ViewportDebugStats;
+use acacia_editor_host::frame_diagnostics::viewport_content_ready;
+use acacia_editor_host::render_coordinator::{
     consume_frame_request, editor_surface_should_render, request_frames,
     viewport_needs_startup_render,
 };
-use super::super::viewport_startup::viewport_content_ready;
-use crate::viewport_contract::ViewportDebugStats;
 
 #[test]
 fn editor_surface_render_predicate_redraws_visible_live_frames() {

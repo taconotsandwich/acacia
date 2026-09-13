@@ -1,47 +1,38 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use acacia_editor::session::EditorSession;
 use acacia_editor::viewport::{
     ViewportOverlayPlane, ViewportPayloadRoute, ViewportPixelFormat, ViewportRowStride,
     ViewportSurfaceKind,
 };
 use glam::Vec3;
-use slint::Image;
 
-use crate::thumbnails::ThumbnailCache;
-use crate::viewport::{
-    presentation::poll_pending_presentation,
-    rendering::{render_presented, render_runtime_presented},
-};
-use crate::viewport_contract::{ViewportPresentation, ViewportRenderer};
-use crate::MainWindow;
+use super::readback::{capture_presentation, ViewportReadbackFrame};
+use crate::viewport_contract::ViewportRenderer;
 
-use super::super::game_view_metrics::{
-    viewport_render_metrics, RenderBufferMetrics, ViewportSurfaceMetrics,
-};
-use super::super::viewport_preview::{
-    asset_preview_runtime_surface_size, asset_preview_uses_runtime_surface,
-    selected_static_image_preview_asset, static_image_preview_key, sync_asset_preview,
-    sync_authoring_viewport_preview,
-};
-use super::super::viewport_preview_key::ViewportPreviewKey;
-use super::super::{VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST};
 use super::{
     consume_frame_request, editor_surface_should_render, request_frames,
     viewport_needs_startup_render, RenderCoordinator, RenderState,
 };
+use super::{VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST};
+use crate::game_view_metrics::{
+    viewport_render_metrics, RenderBufferMetrics, ViewportSurfaceMetrics,
+};
+use crate::viewport_preview::{
+    asset_preview_runtime_surface_size, asset_preview_uses_runtime_surface,
+    selected_static_image_preview_asset, static_image_preview_key, sync_asset_preview,
+    sync_authoring_viewport_preview,
+};
+use crate::viewport_preview_key::ViewportPreviewKey;
 use acacia_editor::session::PlayFrame;
 
 struct AssetPreviewSurfaceTick {
-    frame: Option<ViewportPresentation>,
-    image: Option<Image>,
+    frame: Option<ViewportReadbackFrame>,
+    image: Option<acacia_editor::state::AssetEntry>,
     error: Option<String>,
     advanced: bool,
 }
 
 struct WorldViewportSurfaceTick {
-    frame: Option<ViewportPresentation>,
+    frame: Option<ViewportReadbackFrame>,
     view_mode: Option<crate::viewport_contract::ViewportViewMode>,
     play_error: Option<String>,
     preview_error: Option<String>,
@@ -49,72 +40,68 @@ struct WorldViewportSurfaceTick {
 }
 
 struct GameViewSurfaceTick {
-    frame: Option<ViewportPresentation>,
+    frame: Option<ViewportReadbackFrame>,
     camera_status: Option<String>,
     play_error: Option<String>,
     advanced: bool,
 }
 
-pub(in crate::app) struct VisibleSurfaceDrive<'a> {
-    pub(in crate::app) world: WorldViewportSurfaceDrive<'a>,
-    pub(in crate::app) asset_preview: AssetPreviewSurfaceDrive<'a>,
-    pub(in crate::app) game_view: GameViewSurfaceDrive<'a>,
+pub struct VisibleSurfaceDrive<'a> {
+    pub world: WorldViewportSurfaceDrive<'a>,
+    pub asset_preview: AssetPreviewSurfaceDrive<'a>,
+    pub game_view: GameViewSurfaceDrive<'a>,
 }
 
-pub(in crate::app) struct WorldViewportSurfaceDrive<'a> {
-    pub(in crate::app) session: &'a Rc<RefCell<EditorSession>>,
-    pub(in crate::app) visible: bool,
-    pub(in crate::app) surface: Option<ViewportSurfaceMetrics>,
-    pub(in crate::app) scale: f32,
-    pub(in crate::app) profiler_drives_render: bool,
-    pub(in crate::app) camera_flying: bool,
-    pub(in crate::app) fly_dir: Vec3,
-    pub(in crate::app) dt: f32,
-    pub(in crate::app) preview_target: Option<RenderBufferMetrics>,
-    pub(in crate::app) live_frame: Option<&'a PlayFrame>,
-    pub(in crate::app) live_snapshot_enabled: bool,
-    pub(in crate::app) live_frame_available: bool,
-    pub(in crate::app) playing: bool,
+pub struct WorldViewportSurfaceDrive<'a> {
+    pub session: &'a EditorSession,
+    pub visible: bool,
+    pub surface: Option<ViewportSurfaceMetrics>,
+    pub scale: f32,
+    pub profiler_drives_render: bool,
+    pub camera_flying: bool,
+    pub fly_dir: Vec3,
+    pub dt: f32,
+    pub preview_target: Option<RenderBufferMetrics>,
+    pub live_frame: Option<&'a PlayFrame>,
+    pub live_snapshot_enabled: bool,
+    pub live_frame_available: bool,
+    pub playing: bool,
 }
 
-pub(in crate::app) struct AssetPreviewSurfaceDrive<'a> {
-    pub(in crate::app) window: &'a MainWindow,
-    pub(in crate::app) session: &'a Rc<RefCell<EditorSession>>,
-    pub(in crate::app) thumbnails: &'a ThumbnailCache,
-    pub(in crate::app) visible: bool,
-    pub(in crate::app) surface: Option<ViewportSurfaceMetrics>,
-    pub(in crate::app) scale: f32,
-    pub(in crate::app) preview_target: Option<RenderBufferMetrics>,
-    pub(in crate::app) playing: bool,
+pub struct AssetPreviewSurfaceDrive<'a> {
+    pub selection: &'a crate::viewport_preview::AssetPreviewSelection,
+    pub session: &'a EditorSession,
+    pub visible: bool,
+    pub surface: Option<ViewportSurfaceMetrics>,
+    pub scale: f32,
+    pub preview_target: Option<RenderBufferMetrics>,
+    pub playing: bool,
 }
 
-pub(in crate::app) struct GameViewSurfaceDrive<'a> {
-    pub(in crate::app) session: &'a Rc<RefCell<EditorSession>>,
-    pub(in crate::app) visible: bool,
-    pub(in crate::app) render_surface: Option<RenderBufferMetrics>,
-    pub(in crate::app) stepping: bool,
-    pub(in crate::app) live_frame: Option<&'a PlayFrame>,
-    pub(in crate::app) playing: bool,
+pub struct GameViewSurfaceDrive<'a> {
+    pub session: &'a EditorSession,
+    pub visible: bool,
+    pub render_surface: Option<RenderBufferMetrics>,
+    pub stepping: bool,
+    pub live_frame: Option<&'a PlayFrame>,
+    pub playing: bool,
 }
 
-pub(in crate::app) struct VisibleSurfaceTick {
-    pub(in crate::app) world_frame: Option<ViewportPresentation>,
-    pub(in crate::app) viewport_view_mode: Option<crate::viewport_contract::ViewportViewMode>,
-    pub(in crate::app) asset_preview_frame: Option<ViewportPresentation>,
-    pub(in crate::app) asset_preview_image: Option<Image>,
-    pub(in crate::app) game_view_frame: Option<ViewportPresentation>,
-    pub(in crate::app) play_error: Option<String>,
-    pub(in crate::app) viewport_error: Option<String>,
-    pub(in crate::app) asset_preview_error: Option<String>,
-    pub(in crate::app) game_view_camera_status: Option<String>,
-    pub(in crate::app) renderer_advanced: bool,
+pub struct VisibleSurfaceTick {
+    pub world_frame: Option<ViewportReadbackFrame>,
+    pub viewport_view_mode: Option<crate::viewport_contract::ViewportViewMode>,
+    pub asset_preview_frame: Option<ViewportReadbackFrame>,
+    pub asset_preview_image: Option<acacia_editor::state::AssetEntry>,
+    pub game_view_frame: Option<ViewportReadbackFrame>,
+    pub play_error: Option<String>,
+    pub viewport_error: Option<String>,
+    pub asset_preview_error: Option<String>,
+    pub game_view_camera_status: Option<String>,
+    pub renderer_advanced: bool,
 }
 
 impl RenderCoordinator {
-    pub(in crate::app) fn drive_visible_surfaces(
-        &self,
-        input: VisibleSurfaceDrive<'_>,
-    ) -> VisibleSurfaceTick {
+    pub fn drive_visible_surfaces(&self, input: VisibleSurfaceDrive<'_>) -> VisibleSurfaceTick {
         let VisibleSurfaceDrive {
             world: world_input,
             asset_preview: asset_input,
@@ -175,7 +162,7 @@ impl RenderCoordinator {
 }
 
 fn assert_live_surface_projection(
-    frame: Option<&ViewportPresentation>,
+    frame: Option<&ViewportReadbackFrame>,
     expected_kind: Option<ViewportSurfaceKind>,
 ) {
     let Some(frame) = frame else {
@@ -198,8 +185,10 @@ fn assert_live_surface_projection(
         ViewportSurfaceKind::RuntimeGameView => ViewportOverlayPlane::None,
     };
     debug_assert_eq!(frame.surface.overlay_plane, expected_overlay);
-    debug_assert_eq!(frame.surface.width, frame.image.size().width);
-    debug_assert_eq!(frame.surface.height, frame.image.size().height);
+    debug_assert_eq!(
+        frame.pixels.len(),
+        frame.surface.width as usize * frame.surface.height as usize * 4
+    );
 }
 
 fn drive_world_viewport_surface(
@@ -259,7 +248,7 @@ fn drive_world_viewport_surface(
         live_frame_available,
     );
     if !should_render {
-        let frame = poll_pending_presentation(renderer).filter(|_| visible);
+        let frame = capture_presentation(renderer, None).filter(|_| visible);
         return WorldViewportSurfaceTick {
             frame,
             view_mode: None,
@@ -294,7 +283,7 @@ fn drive_world_viewport_surface(
 
     consume_frame_request(frame_requests, drive_continuously);
 
-    let frame = render_presented(renderer);
+    let frame = capture_presentation(renderer, Some(ViewportSurfaceKind::EditorWorld));
     WorldViewportSurfaceTick {
         frame: frame.filter(|_| visible),
         view_mode: Some(renderer.view_mode()),
@@ -311,9 +300,8 @@ fn drive_asset_preview_surface(
     active_key: &mut Option<ViewportPreviewKey>,
 ) -> AssetPreviewSurfaceTick {
     let AssetPreviewSurfaceDrive {
-        window,
+        selection,
         session,
-        thumbnails,
         visible,
         surface,
         scale,
@@ -321,7 +309,7 @@ fn drive_asset_preview_surface(
         playing,
     } = input;
     if visible {
-        let snapshot = session.borrow().snapshot();
+        let snapshot = session.snapshot();
         if let Some(asset) = selected_static_image_preview_asset(&snapshot) {
             let key = static_image_preview_key(asset);
             if active_key.as_ref() == Some(&key) {
@@ -332,7 +320,7 @@ fn drive_asset_preview_surface(
                     advanced: false,
                 };
             }
-            let image = thumbnails.image_preview_for(asset, &snapshot.project_path);
+            let image = Some(asset.clone());
             *active_key = Some(key);
             return AssetPreviewSurfaceTick {
                 frame: None,
@@ -375,7 +363,7 @@ fn drive_asset_preview_surface(
     let requested_frames = *frame_requests;
     let should_render = drive_continuously || (visible && (requested_frames > 0 || size_changed));
     if !should_render {
-        let frame = poll_pending_presentation(renderer).filter(|_| visible);
+        let frame = capture_presentation(renderer, None).filter(|_| visible);
         return AssetPreviewSurfaceTick {
             frame,
             image: None,
@@ -386,7 +374,7 @@ fn drive_asset_preview_surface(
 
     let mut error = None;
     if !playing {
-        match sync_asset_preview(window, session, renderer, active_key) {
+        match sync_asset_preview(selection, session, renderer, active_key) {
             Ok(changed) => {
                 if changed {
                     request_frames(frame_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
@@ -414,9 +402,9 @@ fn drive_asset_preview_surface(
         .as_ref()
         .is_some_and(asset_preview_uses_runtime_surface);
     let frame = if uses_runtime_surface {
-        render_runtime_presented(renderer)
+        capture_presentation(renderer, Some(ViewportSurfaceKind::RuntimeGameView))
     } else {
-        render_presented(renderer)
+        capture_presentation(renderer, Some(ViewportSurfaceKind::EditorWorld))
     };
     AssetPreviewSurfaceTick {
         frame: frame.filter(|_| visible),
@@ -464,7 +452,7 @@ fn drive_game_view_surface(
         live_frame_available,
     );
     if !should_render {
-        let frame = poll_pending_presentation(renderer).filter(|_| visible);
+        let frame = capture_presentation(renderer, None).filter(|_| visible);
         return GameViewSurfaceTick {
             frame,
             camera_status: None,
@@ -479,7 +467,7 @@ fn drive_game_view_surface(
             play_error = Some(format!("game view snapshot apply failed: {err}"));
         }
     } else if !playing && !scrubbing {
-        match session.borrow().to_node_file() {
+        match session.to_node_file() {
             Ok(world) => {
                 if let Err(err) = renderer.reload_runtime_world(&world) {
                     play_error = Some(format!("game view reload failed: {err}"));
@@ -493,7 +481,7 @@ fn drive_game_view_surface(
 
     consume_frame_request(frame_requests, drive_continuously);
 
-    let frame = render_runtime_presented(renderer);
+    let frame = capture_presentation(renderer, Some(ViewportSurfaceKind::RuntimeGameView));
     GameViewSurfaceTick {
         frame: frame.filter(|_| visible),
         camera_status: Some(renderer.runtime_camera_status()),

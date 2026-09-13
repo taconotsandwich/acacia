@@ -15,47 +15,48 @@ use crate::viewport_contract::{
     ViewportViewMode,
 };
 
-use super::game_view_metrics::RenderBufferMetrics;
-use super::viewport_preview_key::ViewportPreviewKey;
+use crate::game_view_metrics::RenderBufferMetrics;
+use crate::viewport_preview_key::ViewportPreviewKey;
 
-pub(super) struct VisibleRenderers {
-    pub(super) viewport: ViewportRenderer,
-    pub(super) asset_preview: ViewportRenderer,
-    pub(super) game_view: ViewportRenderer,
+pub struct VisibleRenderers {
+    pub viewport: ViewportRenderer,
+    pub asset_preview: ViewportRenderer,
+    pub game_view: ViewportRenderer,
 }
 
-pub(super) mod surfaces;
+pub mod readback;
+pub mod surfaces;
 
-pub(super) enum GameViewCapture<'a> {
+pub enum GameViewCapture<'a> {
     Play(&'a PlayFrame),
     Authoring(&'a NodeFile),
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct TimelineScrubState {
+pub struct TimelineScrubState {
     active: bool,
 }
 
 impl TimelineScrubState {
     #[cfg(feature = "editor-package-acacia-timeline")]
-    pub(super) fn begin(&mut self) {
+    pub fn begin(&mut self) {
         self.active = true;
     }
 
-    pub(super) fn is_active(&self) -> bool {
+    pub fn is_active(&self) -> bool {
         self.active
     }
 
-    pub(super) fn end(&mut self) -> bool {
+    pub fn end(&mut self) -> bool {
         std::mem::take(&mut self.active)
     }
 }
 
-/// Sole owner of the shell's engine-backed render surfaces and their scheduling
+/// Sole owner of the editor's engine-backed render surfaces and their scheduling
 /// state. Clones share this coordinator; individual renderers and redraw budgets
 /// never escape as independently-owned handles.
 #[derive(Clone)]
-pub(super) struct RenderCoordinator {
+pub struct RenderCoordinator {
     state: Rc<RefCell<Option<RenderState>>>,
 }
 
@@ -72,7 +73,7 @@ struct RenderState {
 }
 
 impl RenderCoordinator {
-    pub(super) fn new(renderers: VisibleRenderers, initial_requests: u8) -> Self {
+    pub fn new(renderers: VisibleRenderers, initial_requests: u8) -> Self {
         let VisibleRenderers {
             viewport,
             asset_preview,
@@ -105,53 +106,49 @@ impl RenderCoordinator {
         })
     }
 
-    pub(super) fn shutdown(&self) {
+    pub fn shutdown(&self) {
         drop(self.state.borrow_mut().take());
     }
 
-    pub(super) fn frame_viewport_selection(&self) -> bool {
+    pub fn frame_viewport_selection(&self) -> bool {
         self.state_mut().viewport.frame_selected()
     }
 
-    pub(super) fn selected_viewport_node_id(&self) -> Option<String> {
+    pub fn selected_viewport_node_id(&self) -> Option<String> {
         self.state().viewport.selected_node_id().map(str::to_string)
     }
 
-    pub(super) fn frame_viewport_node(&self, node_id: &str) -> bool {
+    pub fn frame_viewport_node(&self, node_id: &str) -> bool {
         self.state_mut().viewport.frame_node(node_id)
     }
 
-    pub(super) fn frame_viewport_origin(&self) {
+    pub fn frame_viewport_origin(&self) {
         self.state_mut().viewport.frame_origin();
     }
 
-    pub(super) fn set_viewport_view_mode(&self, mode: ViewportViewMode) {
+    pub fn set_viewport_view_mode(&self, mode: ViewportViewMode) {
         self.state_mut().viewport.set_view_mode(mode);
     }
 
-    pub(super) fn set_navigation_overlay_visible(&self, visible: bool) {
+    pub fn set_navigation_overlay_visible(&self, visible: bool) {
         self.state_mut()
             .viewport
             .set_navigation_overlay_visible(visible);
     }
 
-    pub(super) fn begin_gizmo_drag(&self, x: f64, y: f64, start: TransformValues) -> bool {
+    pub fn begin_gizmo_drag(&self, x: f64, y: f64, start: TransformValues) -> bool {
         self.state_mut().viewport.try_begin_gizmo_drag(x, y, start)
     }
 
-    pub(super) fn pick_viewport_node(&self, x: f32, y: f32) -> Option<String> {
+    pub fn pick_viewport_node(&self, x: f32, y: f32) -> Option<String> {
         self.state().viewport.pick_node_at(x, y)
     }
 
-    pub(super) fn end_gizmo_drag(&self) {
+    pub fn end_gizmo_drag(&self) {
         self.state_mut().viewport.end_gizmo_drag();
     }
 
-    pub(super) fn update_gizmo_drag(
-        &self,
-        x: f64,
-        y: f64,
-    ) -> (Option<TransformValues>, Option<String>) {
+    pub fn update_gizmo_drag(&self, x: f64, y: f64) -> (Option<TransformValues>, Option<String>) {
         let state = self.state();
         (
             state.viewport.gizmo_drag_to(x, y),
@@ -159,23 +156,23 @@ impl RenderCoordinator {
         )
     }
 
-    pub(super) fn orbit_viewport(&self, dx: f32, dy: f32) {
+    pub fn orbit_viewport(&self, dx: f32, dy: f32) {
         self.state_mut().viewport.orbit_view(dx, dy);
     }
 
-    pub(super) fn pan_viewport(&self, dx: f32, dy: f32) {
+    pub fn pan_viewport(&self, dx: f32, dy: f32) {
         self.state_mut().viewport.pan_view(dx, dy);
     }
 
-    pub(super) fn look_viewport(&self, dx: f32, dy: f32) {
+    pub fn look_viewport(&self, dx: f32, dy: f32) {
         self.state_mut().viewport.look_view(dx, dy);
     }
 
-    pub(super) fn zoom_viewport(&self, delta: f32) {
+    pub fn zoom_viewport(&self, delta: f32) {
         self.state_mut().viewport.zoom_view(delta);
     }
 
-    pub(super) fn viewport_drop_position(&self, x: f32, y: f32) -> [f32; 3] {
+    pub fn viewport_drop_position(&self, x: f32, y: f32) -> [f32; 3] {
         self.state().viewport.drop_position_at(x, y)
     }
 
@@ -183,42 +180,42 @@ impl RenderCoordinator {
         feature = "editor-package-acacia-ui",
         feature = "editor-package-acacia-rendering3d"
     ))]
-    pub(super) fn pick_asset_preview_element(&self, normalized: [f32; 2]) -> Option<String> {
+    pub fn pick_asset_preview_element(&self, normalized: [f32; 2]) -> Option<String> {
         self.state()
             .asset_preview
             .ui_document_element_at_normalized(normalized)
     }
 
-    pub(super) fn profiler_snapshot(&self, selected: Option<u64>) -> ProfilerSnapshot {
+    pub fn profiler_snapshot(&self, selected: Option<u64>) -> ProfilerSnapshot {
         self.state().viewport.profiler_snapshot(selected)
     }
 
-    pub(super) fn request_viewport(&self, frames: u8) {
+    pub fn request_viewport(&self, frames: u8) {
         request_frames(&mut self.state_mut().viewport_requests, frames);
     }
 
-    pub(super) fn request_asset_preview(&self, frames: u8) {
+    pub fn request_asset_preview(&self, frames: u8) {
         request_frames(&mut self.state_mut().asset_preview_requests, frames);
     }
 
-    pub(super) fn request_game_view(&self, frames: u8) {
+    pub fn request_game_view(&self, frames: u8) {
         request_frames(&mut self.state_mut().game_view_requests, frames);
     }
 
-    pub(super) fn invalidate_asset_preview(&self) {
+    pub fn invalidate_asset_preview(&self) {
         self.state_mut().active_asset_preview = None;
     }
 
-    pub(super) fn timeline_scrub_active(&self) -> bool {
+    pub fn timeline_scrub_active(&self) -> bool {
         self.state().timeline_scrub.is_active()
     }
 
     #[cfg(feature = "editor-package-acacia-timeline")]
-    pub(super) fn end_timeline_scrub(&self) -> bool {
+    pub fn end_timeline_scrub(&self) -> bool {
         self.state_mut().timeline_scrub.end()
     }
 
-    pub(super) fn reload_authoring_world(&self, world: &NodeFile) -> Result<(), String> {
+    pub fn reload_authoring_world(&self, world: &NodeFile) -> Result<(), String> {
         let mut state = self.state_mut();
         let viewport_reload = state.viewport.reload_world(world).map(|()| {
             state.active_viewport_preview = Some(ViewportPreviewKey::World);
@@ -232,32 +229,26 @@ impl RenderCoordinator {
         if let Err(error) = game_view_reload {
             return Err(format!("reflect game view reload failed: {error}"));
         }
-        request_frames(
-            &mut state.viewport_requests,
-            super::VIEWPORT_SETTLE_FRAME_REQUESTS,
-        );
+        request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         request_frames(
             &mut state.game_view_requests,
-            super::VIEWPORT_SETTLE_FRAME_REQUESTS,
+            VIEWPORT_SETTLE_FRAME_REQUESTS,
         );
         Ok(())
     }
 
     #[cfg(feature = "editor-package-acacia-timeline")]
-    pub(super) fn preview_timeline_world(&self, world: &NodeFile) -> bool {
+    pub fn preview_timeline_world(&self, world: &NodeFile) -> bool {
         let mut state = self.state_mut();
         let viewport_loaded = state.viewport.reload_world(world).is_ok();
         if viewport_loaded {
-            request_frames(
-                &mut state.viewport_requests,
-                super::VIEWPORT_SETTLE_FRAME_REQUESTS,
-            );
+            request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         }
         let game_view_loaded = state.game_view.reload_runtime_world(world).is_ok();
         if game_view_loaded {
             request_frames(
                 &mut state.game_view_requests,
-                super::VIEWPORT_SETTLE_FRAME_REQUESTS,
+                VIEWPORT_SETTLE_FRAME_REQUESTS,
             );
         }
         if viewport_loaded || game_view_loaded {
@@ -266,11 +257,11 @@ impl RenderCoordinator {
         viewport_loaded || game_view_loaded
     }
 
-    pub(super) fn clear_timeline_scrub(&self) {
+    pub fn clear_timeline_scrub(&self) {
         self.state_mut().timeline_scrub.end();
     }
 
-    pub(super) fn refresh_imported_assets(
+    pub fn refresh_imported_assets(
         &self,
         changed: &[AssetId],
         removed: &[AssetId],
@@ -284,7 +275,7 @@ impl RenderCoordinator {
         Ok(())
     }
 
-    pub(super) fn reset_asset_preview_and_request_all(&self, frames: u8) {
+    pub fn reset_asset_preview_and_request_all(&self, frames: u8) {
         let mut state = self.state_mut();
         state.active_asset_preview = None;
         request_frames(&mut state.viewport_requests, frames);
@@ -292,19 +283,19 @@ impl RenderCoordinator {
         request_frames(&mut state.game_view_requests, frames);
     }
 
-    pub(super) fn execute_viewport_command(&self, command: &str) -> CommandResult {
+    pub fn execute_viewport_command(&self, command: &str) -> CommandResult {
         self.state_mut().viewport.execute_command(command)
     }
 
-    pub(super) fn set_profiling_enabled(&self, enabled: bool) {
+    pub fn set_profiling_enabled(&self, enabled: bool) {
         self.state_mut().viewport.set_profiling_enabled(enabled);
     }
 
-    pub(super) fn export_trace(&self) -> String {
+    pub fn export_trace(&self) -> String {
         self.state().viewport.export_trace()
     }
 
-    pub(super) fn set_viewport_tool(&self, tool: &EditorTool) -> i32 {
+    pub fn set_viewport_tool(&self, tool: &EditorTool) -> i32 {
         let mut state = self.state_mut();
         let renderer = &mut state.viewport;
         match tool {
@@ -330,11 +321,11 @@ impl RenderCoordinator {
         }
     }
 
-    pub(super) fn set_viewport_selection(&self, selection: Option<String>) {
+    pub fn set_viewport_selection(&self, selection: Option<String>) {
         self.state_mut().viewport.set_selection(selection);
     }
 
-    pub(super) fn apply_play_snapshot(&self, frame: &PlayFrame) -> Result<(), String> {
+    pub fn apply_play_snapshot(&self, frame: &PlayFrame) -> Result<(), String> {
         let mut state = self.state_mut();
         state
             .viewport
@@ -344,18 +335,12 @@ impl RenderCoordinator {
             .game_view
             .apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
             .map_err(|error| format!("step game view snapshot apply failed: {error}"))?;
-        request_frames(
-            &mut state.viewport_requests,
-            super::VIEWPORT_SINGLE_FRAME_REQUEST,
-        );
-        request_frames(
-            &mut state.game_view_requests,
-            super::VIEWPORT_SINGLE_FRAME_REQUEST,
-        );
+        request_frames(&mut state.viewport_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+        request_frames(&mut state.game_view_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
         Ok(())
     }
 
-    pub(super) fn seed_play_world(&self, world: &NodeFile) -> Result<(), String> {
+    pub fn seed_play_world(&self, world: &NodeFile) -> Result<(), String> {
         let mut state = self.state_mut();
         state
             .viewport
@@ -365,18 +350,12 @@ impl RenderCoordinator {
             .game_view
             .reload_runtime_world(world)
             .map_err(|error| format!("enter-play game view seed failed: {error}"))?;
-        request_frames(
-            &mut state.viewport_requests,
-            super::VIEWPORT_SINGLE_FRAME_REQUEST,
-        );
-        request_frames(
-            &mut state.game_view_requests,
-            super::VIEWPORT_SINGLE_FRAME_REQUEST,
-        );
+        request_frames(&mut state.viewport_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+        request_frames(&mut state.game_view_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
         Ok(())
     }
 
-    pub(super) fn restore_play_world(&self, world: &NodeFile) -> Result<(), String> {
+    pub fn restore_play_world(&self, world: &NodeFile) -> Result<(), String> {
         let mut state = self.state_mut();
         state
             .viewport
@@ -386,22 +365,16 @@ impl RenderCoordinator {
             .game_view
             .reload_runtime_world(world)
             .map_err(|error| format!("exit-play game view reload failed: {error}"))?;
-        request_frames(
-            &mut state.viewport_requests,
-            super::VIEWPORT_SETTLE_FRAME_REQUESTS,
-        );
+        request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         request_frames(
             &mut state.game_view_requests,
-            super::VIEWPORT_SETTLE_FRAME_REQUESTS,
+            VIEWPORT_SETTLE_FRAME_REQUESTS,
         );
         Ok(())
     }
 
     #[cfg(feature = "editor-package-acacia-timeline")]
-    pub(super) fn render_timeline_frame(
-        &self,
-        world: &NodeFile,
-    ) -> Result<(Vec<u8>, u32, u32), String> {
+    pub fn render_timeline_frame(&self, world: &NodeFile) -> Result<(Vec<u8>, u32, u32), String> {
         let mut state = self.state_mut();
         state.viewport.reload_world(world)?;
         state.timeline_scrub.begin();
@@ -410,14 +383,11 @@ impl RenderCoordinator {
             .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2));
         let width = state.viewport.width();
         let height = state.viewport.height();
-        request_frames(
-            &mut state.viewport_requests,
-            super::VIEWPORT_SETTLE_FRAME_REQUESTS,
-        );
+        request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         capture.map(|bytes| (bytes, width, height))
     }
 
-    pub(super) fn capture_viewport(
+    pub fn capture_viewport(
         &self,
         width: Option<u32>,
         height: Option<u32>,
@@ -450,17 +420,17 @@ impl RenderCoordinator {
         capture.map(|bytes| (bytes, captured_size.0, captured_size.1))
     }
 
-    pub(super) fn game_view_size(&self) -> (u32, u32) {
+    pub fn game_view_size(&self) -> (u32, u32) {
         let state = self.state();
         (state.game_view.width(), state.game_view.height())
     }
 
-    pub(super) fn viewport_size(&self) -> (u32, u32) {
+    pub fn viewport_size(&self) -> (u32, u32) {
         let state = self.state();
         (state.viewport.width(), state.viewport.height())
     }
 
-    pub(super) fn capture_game_view(
+    pub fn capture_game_view(
         &self,
         width: Option<u32>,
         height: Option<u32>,
@@ -498,17 +468,17 @@ impl RenderCoordinator {
     }
 }
 
-pub(super) fn request_frames(pending: &mut u8, frames: u8) {
+pub fn request_frames(pending: &mut u8, frames: u8) {
     *pending = (*pending).max(frames);
 }
 
-pub(super) fn consume_frame_request(pending: &mut u8, drive_continuously: bool) {
+pub fn consume_frame_request(pending: &mut u8, drive_continuously: bool) {
     if !drive_continuously && *pending > 0 {
         *pending -= 1;
     }
 }
 
-pub(super) fn editor_surface_should_render(
+pub fn editor_surface_should_render(
     drive_continuously: bool,
     visible: bool,
     requested_frames: u8,
@@ -519,7 +489,7 @@ pub(super) fn editor_surface_should_render(
         || (visible && (requested_frames > 0 || size_changed || live_frame_available))
 }
 
-pub(super) fn viewport_needs_startup_render(stats: &ViewportDebugStats) -> bool {
+pub fn viewport_needs_startup_render(stats: &ViewportDebugStats) -> bool {
     if stats.asset_loading > 0 {
         return true;
     }
@@ -532,3 +502,6 @@ pub(super) fn viewport_needs_startup_render(stats: &ViewportDebugStats) -> bool 
         && stats.prepared_viewable_atlases == 0
         && stats.prepared_tile_viewable_atlases == 0
 }
+
+pub const VIEWPORT_SINGLE_FRAME_REQUEST: u8 = 1;
+pub const VIEWPORT_SETTLE_FRAME_REQUESTS: u8 = 8;

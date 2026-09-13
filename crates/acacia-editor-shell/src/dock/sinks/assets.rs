@@ -5,8 +5,9 @@ use acacia_editor::state::{AssetEntry, AssetLifecycleState, EditorPanelSnapshot}
 use slint::SharedString;
 
 use super::{vec_model, PanelSurfaces};
-use crate::thumbnails::{is_image_path, is_video_asset, ThumbnailCache};
+use crate::thumbnails::{is_video_asset, ThumbnailCache};
 use crate::{AssetRow, FolderRow, ReferenceOptionRow};
+use acacia_editor::authoring_source::is_image_path;
 
 /// Map an asset `kind` (the registry type name, or a path-inferred kind like
 /// "Image") to a Heroicon token. The token names a vendored icon the

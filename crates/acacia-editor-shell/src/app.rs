@@ -73,7 +73,6 @@ mod project_capabilities;
 mod project_paths;
 mod recent_projects;
 mod refresh;
-mod render_coordinator;
 mod render_timer;
 mod script_build;
 mod selection_helpers;
@@ -93,7 +92,6 @@ mod viewport_context;
 mod viewport_input;
 mod viewport_play_input;
 mod viewport_preview;
-mod viewport_preview_key;
 mod viewport_reflect;
 mod viewport_startup;
 mod viewport_surfaces;
@@ -135,7 +133,6 @@ use self::project_capabilities::{
 #[cfg(test)]
 use self::project_paths::{save_world_as_filename_seed, world_open_argument};
 use self::refresh::apply_refresh;
-use self::render_coordinator::RenderCoordinator;
 use self::startup_report::{report_startup_failed, report_startup_ready};
 #[cfg(test)]
 use self::template_presets::{default_new_project_template_id, template_preset_rows};
@@ -143,9 +140,9 @@ use self::template_presets::{default_new_project_template_id, template_preset_ro
 use self::toast::{append_toast, remove_toast, ToastKind};
 #[cfg(test)]
 use self::viewport_play_input::{play_key_name, play_text_input};
-#[cfg(all(test, feature = "editor-package-acacia-ui"))]
-use self::viewport_preview::ui_document_preview_world;
-use self::viewport_startup::summarize;
+use acacia_editor_host::render_coordinator::{
+    RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
+};
 
 #[cfg(test)]
 use acacia_editor_host::project_init::project_settings_categories;

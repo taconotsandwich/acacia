@@ -22,7 +22,49 @@ enum SurfaceUpdate {
 pub type PreparedViewportFrame<'frame> =
     (ViewportPresentationSurface, &'frame [u8], Option<Vec<u8>>);
 
+pub struct ViewportGpuFrame {
+    pub target: acacia_render::frame_target::FrameTarget,
+    pub view: acacia_gpu::api::TextureView,
+    pub surface: ViewportSurfaceKind,
+    pub scale_factor: f64,
+}
+
 impl ViewportRenderer {
+    /// Render into the engine target without submitting or polling a CPU capture.
+    /// The view retains the texture across resizes and uses this renderer's device.
+    /// CPU authoring overlays are available through the separate capture path.
+    pub fn render_to_target(
+        &mut self,
+        surface: ViewportSurfaceKind,
+    ) -> Result<ViewportGpuFrame, String> {
+        let render_surface = match surface {
+            ViewportSurfaceKind::EditorWorld => RenderSurface::Editor,
+            ViewportSurfaceKind::RuntimeGameView => RenderSurface::Runtime,
+        };
+        match self.update_surface(render_surface) {
+            SurfaceUpdate::Rendered => {}
+            SurfaceUpdate::Unavailable => return Err("viewport frame could not render".into()),
+            SurfaceUpdate::FrozenAfterDeviceLoss => {
+                return Err("viewport GPU device was lost".into())
+            }
+        }
+        let textures = self
+            .app
+            .world
+            .get_resource::<TextureStore>()
+            .ok_or("viewport texture store is unavailable")?;
+        let view = textures
+            .view(self.target.texture)
+            .map_err(|error| error.to_string())?
+            .clone();
+        Ok(ViewportGpuFrame {
+            target: self.target.clone(),
+            view,
+            surface,
+            scale_factor: self.scale_factor,
+        })
+    }
+
     /// Render one frame from the current editor camera and return the last
     /// completed capture pixels as tightly packed RGBA8.
     pub fn render(&mut self) -> Vec<u8> {

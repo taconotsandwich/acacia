@@ -1,7 +1,7 @@
 use acacia_editor::viewport::ViewportPresentationSurface;
 
 pub use acacia_editor_host::viewport_contract::{
-    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportViewMode,
+    TransformValues, ViewportDebugStats, ViewportViewMode,
 };
 
 #[derive(Clone)]

@@ -130,6 +130,7 @@ pub use readback::opaque_black;
 use readback::PendingViewportReadback;
 #[cfg(test)]
 use readback::{is_debug_magenta_contaminated, is_debug_magenta_frame, is_transparent_frame};
+pub use rendering::ViewportGpuFrame;
 use screen_camera_preview::ScreenCameraPreviewTarget;
 
 #[cfg(test)]

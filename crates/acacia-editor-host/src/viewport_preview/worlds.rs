@@ -1,29 +1,24 @@
-use super::super::viewport_preview_key::{viewport_source_stamp, ViewportPreviewKey};
 use super::*;
+use crate::viewport_preview_key::{viewport_source_stamp, ViewportPreviewKey};
 
 pub(super) fn asset_preview_world(
-    preview: &AssetPreviewContract,
-    structure: &AssetStructureContract,
+    selection: &AssetPreviewSelection,
     snapshot: &EditorPanelSnapshot,
 ) -> Result<ViewportPreviewWorld, String> {
-    let Some(asset) = asset_preview_target_asset(structure, snapshot) else {
+    let Some(asset) = asset_preview_target_asset(selection, snapshot) else {
         return Ok(empty_viewport_preview_world("asset"));
     };
 
     if is_node_preview_asset(asset) {
-        node_asset_preview_world(
-            asset,
-            snapshot,
-            structure.get_asset_structure_selected_id().as_str(),
-        )
+        node_asset_preview_world(asset, snapshot, &selection.element_id)
     } else {
         #[cfg(feature = "editor-package-acacia-ui")]
         if is_ui_document_preview_asset(asset) {
             return ui_document_preview_surface_world(
                 asset,
                 snapshot,
-                structure.get_asset_structure_selected_id().as_str(),
-                UiDocumentPreviewMode::from_bridge_value(preview.get_asset_preview_ui_mode()),
+                &selection.element_id,
+                selection.ui_mode,
             );
         }
         Ok(empty_viewport_preview_world("asset"))
@@ -178,7 +173,7 @@ fn toml_value_as_f32(value: &acacia_binary::Value) -> Option<f32> {
 
 #[cfg(feature = "editor-package-acacia-ui")]
 #[cfg_attr(not(test), allow(dead_code))]
-pub(in crate::app) fn ui_document_preview_world(
+pub fn ui_document_preview_world(
     asset: &AssetEntry,
     preview_mode: UiDocumentPreviewMode,
 ) -> Result<NodeFile, String> {
@@ -363,19 +358,3 @@ fn ui_preview_world_placement_node() -> NodeData {
         overrides: None,
     }
 }
-
-// ===========================================================================
-// Model thumbnail preview world (C5)
-//
-// A rendered asset-browser thumbnail is produced by loading the model's
-// `<source>#node.acacia` fragment (with its real materials) as an `instance`
-// node into a dedicated 128x128 renderer and capturing a single Game View
-// frame. The synthetic preview world below assembles that instance under a
-// framed authored `Camera3D` and a `DirectionalLight3D`, so `render_runtime`
-// draws the model exactly the way the drag-to-instantiate path would.
-//
-// A bare `MeshFilter3D`/`MeshRenderer3D` node (the literal C5 sketch) renders
-// blank here because a mesh with no loaded material is skipped by the draw-list
-// pass, and a synthetic mesh carries no material — hence the instance-of-node
-// approach, which hydrates the model's authored materials.
-// ===========================================================================

@@ -20,8 +20,6 @@ use super::{
     EditorCommandResult, EditorPackageCapabilities, EditorSession, LiveArguments, PlayAction,
     RenderBufferMetrics, TimelineScrubAction, ToastKind, ViewportSurfaceMetrics,
 };
-#[cfg(feature = "editor-package-acacia-ui")]
-use super::{ui_document_preview_world, UiDocumentPreviewMode};
 use crate::managed_editor::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
     ComponentTypeDeclaration, EditorOverlayDeclaration, EditorToolDeclaration,
@@ -32,6 +30,8 @@ use acacia_editor::play::PlaySessionState;
 use acacia_editor::project_paths::{node_asset_stem, unique_asset_stem, unique_folder_name};
 use acacia_editor::session::{EditorCommandErrorKind, EditorRefreshHint};
 use acacia_editor::state::{ComponentArrayOp, NewNodeParent, NodeDimension};
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor_host::viewport_preview::{ui_document_preview_world, UiDocumentPreviewMode};
 use slint::Model;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

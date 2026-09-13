@@ -119,7 +119,7 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     let asset_structure_actions_src = include_str!("../../app/asset_structure_actions.rs");
     let viewport_preview_src = [
         include_str!("../../app/viewport_preview.rs"),
-        include_str!("../../app/viewport_preview/worlds.rs"),
+        include_str!("../../../../acacia-editor-host/src/viewport_preview/worlds.rs"),
     ]
     .concat();
     let viewport_input_src = include_str!("../../app/viewport_input.rs");

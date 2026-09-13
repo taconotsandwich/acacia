@@ -18,10 +18,6 @@ use acacia_editor::session::PlayFrame;
 
 use super::play_runtime::step_play_world;
 use super::play_session::{play_should_step_state, viewport_should_consume_play_snapshot};
-use super::render_coordinator::surfaces::{
-    AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive, VisibleSurfaceTick,
-    WorldViewportSurfaceDrive,
-};
 use super::surface_sync::{sync_game_view_camera_status_surfaces, sync_profiler_surfaces};
 use super::viewport_input::ViewportInput;
 use super::viewport_surfaces::{
@@ -30,6 +26,10 @@ use super::viewport_surfaces::{
     viewport_size_from_surfaces,
 };
 use super::EDITOR_VIEWPORT_FRAME_INTERVAL_MS;
+use acacia_editor_host::render_coordinator::surfaces::{
+    AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive, VisibleSurfaceTick,
+    WorldViewportSurfaceDrive,
+};
 
 pub(super) fn start_viewport_timer(
     window: &MainWindow,
@@ -135,6 +135,8 @@ pub(super) fn start_viewport_timer(
                 let viewport_live_frame_available =
                     live_frame_available && viewport_live_snapshot_enabled;
 
+                let selection = super::viewport_preview::asset_preview_selection(&window);
+                let read_session = session.borrow();
                 let VisibleSurfaceTick {
                     world_frame: world_frame_to_sync,
                     viewport_view_mode,
@@ -148,7 +150,7 @@ pub(super) fn start_viewport_timer(
                     renderer_advanced,
                 } = render.drive_visible_surfaces(VisibleSurfaceDrive {
                     world: WorldViewportSurfaceDrive {
-                        session,
+                        session: &read_session,
                         visible: viewport_visible,
                         surface: world_surface,
                         scale,
@@ -163,9 +165,8 @@ pub(super) fn start_viewport_timer(
                         playing: playing_now,
                     },
                     asset_preview: AssetPreviewSurfaceDrive {
-                        window: &window,
-                        session,
-                        thumbnails: actions.ui().thumbnails(),
+                        selection: &selection,
+                        session: &read_session,
                         visible: asset_preview_visible,
                         surface: asset_surface,
                         scale,
@@ -173,7 +174,7 @@ pub(super) fn start_viewport_timer(
                         playing: playing_now,
                     },
                     game_view: GameViewSurfaceDrive {
-                        session,
+                        session: &read_session,
                         visible: game_view_visible,
                         render_surface: play_render_surface,
                         stepping,
@@ -181,6 +182,7 @@ pub(super) fn start_viewport_timer(
                         playing: playing_now,
                     },
                 });
+                drop(read_session);
                 if let Some(err) = surface_play_error {
                     play_error = Some(err);
                 }
@@ -213,7 +215,7 @@ pub(super) fn start_viewport_timer(
                         "asset preview",
                     );
                 }
-                if let Some(ViewportPresentation { image, overlay, .. }) = world_frame_to_sync {
+                if let Some(ViewportPresentation { image, overlay, .. }) = world_frame_to_sync.map(crate::viewport::present_frame) {
                     sync_viewport_frame_surfaces(&window, floating_windows, image, overlay);
                 }
                 if let Some(mode) = viewport_view_mode {
@@ -223,10 +225,11 @@ pub(super) fn start_viewport_timer(
                         mode,
                     );
                 }
-                if let Some(ViewportPresentation { image, overlay, .. }) = asset_preview_frame_to_sync {
+                if let Some(ViewportPresentation { image, overlay, .. }) = asset_preview_frame_to_sync.map(crate::viewport::present_frame) {
                     sync_asset_preview_frame_surfaces(&window, floating_windows, image, overlay);
                 }
-                if let Some(image) = asset_preview_image_to_sync {
+                if let Some(asset) = asset_preview_image_to_sync {
+                    if let Some(image) = actions.ui().thumbnails().image_preview_for(&asset, session.borrow().project_path()) {
                     sync_asset_preview_frame_surfaces(
                         &window,
                         floating_windows,
@@ -234,7 +237,8 @@ pub(super) fn start_viewport_timer(
                         slint::Image::default(),
                     );
                 }
-                if let Some(ViewportPresentation { image, .. }) = play_frame_to_sync {
+                }
+                if let Some(ViewportPresentation { image, .. }) = play_frame_to_sync.map(crate::viewport::present_frame) {
                     sync_game_view_frame_surfaces(&window, floating_windows, image);
                 }
                 if let Some(status) = play_camera_status {

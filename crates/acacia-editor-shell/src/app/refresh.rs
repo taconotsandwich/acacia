@@ -3,9 +3,11 @@ use acacia_editor::session::EditorRefreshHint;
 use crate::MainWindow;
 
 use super::action_context::ActionContext;
-use super::app_state::{VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST};
 use super::surface_sync::sync_hints_surfaces;
 use super::viewport_reflect::reflect_world_to_viewport;
+use acacia_editor_host::render_coordinator::{
+    VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
+};
 
 /// The single repaint seam after an editor state write. Reads a fresh snapshot,
 /// updates the hinted panels, and reflects world-affecting edits through the

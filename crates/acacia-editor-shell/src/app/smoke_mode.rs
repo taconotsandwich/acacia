@@ -1,3 +1,4 @@
+use acacia_editor_host::frame_diagnostics::{center_pixel, summarize};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -10,16 +11,14 @@ use crate::dock::bind::DockState;
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::thumbnails::ThumbnailCache;
 use crate::viewport_contract::ViewportRenderer;
-use crate::{thumbnails, EditorBridge, MainWindow};
+use crate::{EditorBridge, MainWindow};
 
 use super::app_state::{INITIAL_DOCK_H, INITIAL_DOCK_W, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
 use super::floating_windows::FloatingWindows;
 use super::managed_declarations::managed_window_panels;
 use super::smoke_checks::{smoke_assert_dock_float_round_trip, smoke_assert_inspector_paths};
-use super::viewport_startup::{
-    center_pixel, configure_viewport_project_assets, load_initial_world, summarize,
-    viewport_content_ready,
-};
+use acacia_editor_host::frame_diagnostics::viewport_content_ready;
+use acacia_editor_host::viewport_startup::{configure_viewport_project_assets, load_initial_world};
 
 pub(super) fn run_smoke_mode(
     window: &MainWindow,
@@ -50,7 +49,7 @@ pub(super) fn run_smoke_mode(
     let browsable = acacia_editor::asset_tree::assets_in_folder(&snapshot.assets, "", true);
     let thumbs_image = browsable
         .iter()
-        .filter(|asset| thumbnails::is_image_path(&asset.path))
+        .filter(|asset| acacia_editor::authoring_source::is_image_path(&asset.path))
         .count();
     let thumbs_placeholder = browsable.len() - thumbs_image;
     println!(
@@ -93,7 +92,7 @@ pub(super) fn run_smoke_mode(
     if let Err(err) = configure_viewport_project_assets(&mut renderer, project_root.as_ref()) {
         println!("acacia-editor-shell smoke: viewport runtime assets unavailable: {err}");
     }
-    let Some(world) = load_initial_world(session)
+    let Some(world) = load_initial_world(&session.borrow())
         .map_err(|err| std::io::Error::other(format!("acacia-editor-shell smoke: {err}")))?
     else {
         return Err(std::io::Error::other(
