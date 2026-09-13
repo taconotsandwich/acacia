@@ -24,6 +24,22 @@ fn repository_discovery_rejects_unregistered_sources_projects_and_cases() {
     )];
     validate_managed_discovery(root.path(), &projects, &contracts).unwrap();
 
+    for directory in ["caches/archive", "builds/export"] {
+        let generated_directory = root.path().join(directory);
+        fs::create_dir_all(&generated_directory).unwrap();
+        fs::copy(
+            registered_directory.join("Registered.csproj"),
+            generated_directory.join("Registered.csproj"),
+        )
+        .unwrap();
+        fs::copy(
+            registered_directory.join("Registered.cs"),
+            generated_directory.join("Registered.cs"),
+        )
+        .unwrap();
+    }
+    validate_managed_discovery(root.path(), &projects, &contracts).unwrap();
+
     let linked_worktree = root.path().join("linked-worktree");
     fs::create_dir_all(&linked_worktree).unwrap();
     fs::write(linked_worktree.join(".git"), "gitdir: elsewhere").unwrap();
