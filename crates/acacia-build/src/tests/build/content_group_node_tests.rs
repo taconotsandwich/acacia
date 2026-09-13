@@ -4,7 +4,7 @@
 // decodes descriptor ids only.
 
 /// The 2D camera fixture, authored with the human-readable `Camera2D`
-/// component name exactly as `samples/2d-minimal` writes it. `zoom` is
+/// component name exactly as `samples/sample-2d-minimal` writes it. `zoom` is
 /// parameterized so a test can prove the authored value survives staging.
 fn authored_camera_node(zoom: f64) -> acacia_node::NodeFile {
     acacia_node::parse_node_file(&format!(

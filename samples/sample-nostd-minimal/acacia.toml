@@ -1,5 +1,5 @@
 [project]
-name = "rust-minimal"
+name = "sample-nostd-minimal"
 version = "0.1.0"
 
 [engine]
@@ -10,6 +10,14 @@ enabled = ["acacia-script-rs"]
 
 [build]
 startup_world = "assets/worlds/main.acacia"
+
+[build.host]
+default = "handheld"
+
+[build.host.handheld]
+kind = "no-std"
+target = "aarch64-unknown-none"
+heap_bytes = 8388608
 
 [native_plugins]
 game-scripts = { path = "assets/scripts/rust", importers = false }

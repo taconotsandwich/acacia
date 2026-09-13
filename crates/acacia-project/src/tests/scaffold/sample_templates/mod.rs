@@ -9,15 +9,15 @@ fn workspace_catalog_is_exact_and_ordered() {
         .map(|template| template.id.as_str())
         .collect::<Vec<_>>();
 
-    assert_eq!(catalog.default, "3d-minimal");
+    assert_eq!(catalog.default, "sample-3d-minimal");
     assert_eq!(
         ids,
         [
-            "3d-minimal",
-            "2d-minimal",
-            "core",
-            "rust-minimal",
-            "nostd-minimal"
+            "sample-3d-minimal",
+            "sample-2d-minimal",
+            "sample-core",
+            "sample-rust-minimal",
+            "sample-nostd-minimal"
         ]
     );
 }

@@ -138,10 +138,10 @@ fn bench_encode_decode_tile(c: &mut Criterion) {
 }
 
 fn benchmark_suite(c: &mut Criterion) {
-    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["3d-minimal"])
-        .expect("3d-minimal sample must be valid before terrain benchmarks run");
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-3d-minimal"])
+        .expect("sample-3d-minimal sample must be valid before terrain benchmarks run");
     SAMPLE_SEED
-        .set(samples.workload_seed("3d-minimal").unwrap())
+        .set(samples.workload_seed("sample-3d-minimal").unwrap())
         .expect("benchmark sample seed is initialized once");
     bench_sample_height_bilinear(c);
     bench_try_sample_height_with_holes(c);

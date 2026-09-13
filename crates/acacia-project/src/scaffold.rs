@@ -55,8 +55,8 @@ pub struct EnginePaths {
 /// the result is guaranteed to be a legal C# identifier: an empty result, or one
 /// that would begin with anything other than an ASCII letter, is prefixed
 /// with `Project`. A project may legally be named with a leading digit (e.g.
-/// `3d-minimal`), but a C# namespace may not begin with one, so `3d-minimal`
-/// becomes `Project3dMinimal`.
+/// `3d-game`), but a C# namespace may not begin with one, so `3d-game`
+/// becomes `Project3dGame`.
 ///
 /// This is the single derivation for the scripts-build pipeline: the scaffolded
 /// `RootNamespace`, `.csproj`/`.sln` stems and `SampleBehaviour.cs`, and
@@ -102,7 +102,7 @@ impl Default for ScaffoldOptions<'_> {
     fn default() -> Self {
         Self {
             force: false,
-            template_id: "3d-minimal".to_string(),
+            template_id: "sample-3d-minimal".to_string(),
             skip_git_init: false,
             engine_paths: None,
         }
@@ -143,13 +143,13 @@ fn sample_id_for_packages(engine_packages: &ResolvedEnginePackages) -> &'static 
     // request that mixes Rust scripting with a renderer still gets exactly the
     // packages it asked for.
     if engine_packages.contains("acacia-script-rs") {
-        "rust-minimal"
+        "sample-rust-minimal"
     } else if engine_packages.contains("acacia-rendering3d") {
-        "3d-minimal"
+        "sample-3d-minimal"
     } else if engine_packages.contains("acacia-rendering2d") {
-        "2d-minimal"
+        "sample-2d-minimal"
     } else {
-        "core"
+        "sample-core"
     }
 }
 

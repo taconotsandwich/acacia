@@ -11,8 +11,8 @@ public class JoinTicketReplayCacheBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        BenchmarkFixture sample = BenchmarkSamples.Require("core");
-        _nonceScope = sample.WorkloadSeed("core");
+        BenchmarkFixture sample = BenchmarkSamples.Require("sample-core");
+        _nonceScope = sample.WorkloadSeed("sample-core");
         _cache = new JoinTicketReplayCache(Capacity);
     }
 

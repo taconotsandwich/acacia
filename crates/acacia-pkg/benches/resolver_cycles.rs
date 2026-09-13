@@ -15,9 +15,9 @@ fn registry_dependency(version: &str) -> PackageDependency {
 }
 
 fn benchmark_suite(c: &mut Criterion) {
-    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["core"])
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before package resolver benchmarks run");
-    let sample_seed = samples.workload_seed("core").unwrap();
+    let sample_seed = samples.workload_seed("sample-core").unwrap();
     let package_a = format!("A{:x}", sample_seed & 0xffff);
     let package_b = format!("B{:x}", sample_seed & 0xffff);
 

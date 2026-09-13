@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn project_relative_path_rebases_paths_inside_the_project() {
-    let root = PathBuf::from("/projects/samples/3d-minimal");
+    let root = PathBuf::from("/projects/samples/sample-3d-minimal");
     let picked = root.join("assets/x.wav");
     assert_eq!(
         project_relative_path(&root, &picked),
@@ -12,14 +12,14 @@ fn project_relative_path_rebases_paths_inside_the_project() {
 
 #[test]
 fn project_relative_path_rejects_paths_outside_the_project() {
-    let root = PathBuf::from("/projects/samples/3d-minimal");
+    let root = PathBuf::from("/projects/samples/sample-3d-minimal");
     let picked = Path::new("/elsewhere/x.wav");
     assert_eq!(project_relative_path(&root, picked), None);
 }
 
 #[test]
 fn project_relative_path_joins_nested_subdirectories() {
-    let root = PathBuf::from("/projects/samples/3d-minimal");
+    let root = PathBuf::from("/projects/samples/sample-3d-minimal");
     let picked = root.join("assets/audio/sfx/jump.wav");
     assert_eq!(
         project_relative_path(&root, &picked),

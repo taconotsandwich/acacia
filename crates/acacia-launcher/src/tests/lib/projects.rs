@@ -112,21 +112,21 @@ fn create_project_rejects_duplicate_slug() {
 
 #[test]
 fn template_presets_resolve_to_project_package_sets() {
-    assert_eq!(packages_for_template("core").unwrap(), Vec::<String>::new());
+    assert_eq!(packages_for_template("sample-core").unwrap(), Vec::<String>::new());
     assert_eq!(
-        packages_for_template("2d-minimal").unwrap(),
+        packages_for_template("sample-2d-minimal").unwrap(),
         ["acacia-rendering2d"]
     );
     assert_eq!(
-        packages_for_template("3d-minimal").unwrap(),
+        packages_for_template("sample-3d-minimal").unwrap(),
         ["acacia-rendering3d"]
     );
     assert_eq!(
-        packages_for_template("rust-minimal").unwrap(),
+        packages_for_template("sample-rust-minimal").unwrap(),
         ["acacia-script-rs"]
     );
     assert_eq!(
-        packages_for_template("nostd-minimal").unwrap(),
+        packages_for_template("sample-nostd-minimal").unwrap(),
         ["acacia-script-rs"]
     );
 }
@@ -154,7 +154,7 @@ fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli(
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
     let info =
-        create_project_from_template(&store, &mut config, "preset-2d", "2d-minimal").unwrap();
+        create_project_from_template(&store, &mut config, "preset-2d", "sample-2d-minimal").unwrap();
 
     assert!(info
         .engine_packages

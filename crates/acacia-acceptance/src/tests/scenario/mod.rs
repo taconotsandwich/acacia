@@ -533,7 +533,7 @@ fn plan_rejects_a_different_fixture_selection() {
     let (scope, _) = installed_scope("falling_body");
 
     let error = scope
-        .fixture_identity(FixtureSourceKind::Shared, "core")
+        .fixture_identity(FixtureSourceKind::Shared, "sample-core")
         .unwrap_err();
 
     assert!(error.contains("rather than shared fixture `core`"));

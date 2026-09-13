@@ -210,7 +210,7 @@ fn host_create_parses_options_and_maps_spawn_failure_to_io() {
             "location".to_string(),
             temp.path().display().to_string().into(),
         ),
-        ("templateId".to_string(), "core".into()),
+        ("templateId".to_string(), "sample-core".into()),
     ]));
     let request = EditorHostRequest::new(api::LAUNCHER_LAUNCHER_CREATE_PROJECT)
         .with_argument("options", options);

@@ -190,9 +190,9 @@ fn bench_world_exclusive_only(c: &mut Criterion, sample_bias: u32) {
 }
 
 fn benchmark_suite(c: &mut Criterion) {
-    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["core"])
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before ECS schedule benchmarks run");
-    let sample_bias = u32::try_from(samples.workload_seed("core").unwrap() % 997).unwrap();
+    let sample_bias = u32::try_from(samples.workload_seed("sample-core").unwrap() % 997).unwrap();
     bench_declared_systems_without_barriers(c, sample_bias);
     bench_schedule_thread_systems(c, sample_bias);
     bench_serialized_declared_systems(c, sample_bias);

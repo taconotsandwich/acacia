@@ -15,7 +15,7 @@ fn parse_test_manifest(toml: &str) -> ProjectManifest {
 
 #[test]
 fn project_names_require_lowercase_kebab_case() {
-    for name in ["project-name", "game", "3d-minimal", "level-42"] {
+    for name in ["project-name", "game", "3d-game", "level-42"] {
         let manifest = parse_test_manifest(&format!("[project]\nname = {name:?}\n"));
         assert_eq!(manifest.project.name, name);
     }

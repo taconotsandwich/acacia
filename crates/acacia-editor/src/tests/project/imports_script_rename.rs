@@ -5,7 +5,7 @@ fn rename_project_script_asset_renames_matching_csharp_class() {
     let mut state = EditorState::default();
 
     let (_, service) =
-        create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string()))
+        create_project_into_state(&mut state, &project_dir, Some("sample-2d-minimal".to_string()))
             .unwrap();
     enable_test_engine_package(&project_dir, "acacia-script-cs");
     create_project_script_asset(&service, &mut state, "PlayerController").unwrap();
@@ -54,7 +54,7 @@ fn rename_project_script_asset_warns_when_class_rewrite_is_unsafe() {
     let mut state = EditorState::default();
 
     let (_, service) =
-        create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string()))
+        create_project_into_state(&mut state, &project_dir, Some("sample-2d-minimal".to_string()))
             .unwrap();
     std::fs::create_dir_all(project_dir.join("assets/scripts/csharp")).unwrap();
     std::fs::write(

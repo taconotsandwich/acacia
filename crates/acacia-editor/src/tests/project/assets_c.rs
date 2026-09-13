@@ -158,7 +158,7 @@ fn refresh_project_assets_skips_generated_and_hidden_source_dirs() {
     let mut state = EditorState::default();
 
     let (_, service) =
-        create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string()))
+        create_project_into_state(&mut state, &project_dir, Some("sample-2d-minimal".to_string()))
             .unwrap();
     std::fs::create_dir_all(project_dir.join("assets/scripts/csharp/obj")).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/scripts/csharp/bin")).unwrap();

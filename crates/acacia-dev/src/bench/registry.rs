@@ -25,11 +25,11 @@ const REQUIRED_SETS: [&str; 8] = [
     "build",
 ];
 const SAMPLE_IDS: [&str; 5] = [
-    "core",
-    "2d-minimal",
-    "3d-minimal",
-    "rust-minimal",
-    "nostd-minimal",
+    "sample-core",
+    "sample-2d-minimal",
+    "sample-3d-minimal",
+    "sample-rust-minimal",
+    "sample-nostd-minimal",
 ];
 const CAPABILITIES: [&str; 1] = ["gpu"];
 const BENCHMARK_MANIFEST_SCHEMA_V1: u32 = 1;

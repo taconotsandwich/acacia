@@ -7,9 +7,9 @@ mod helpers;
 mod query_benchmarks;
 
 fn benchmark_suite(c: &mut Criterion) {
-    let samples = BenchmarkSamples::require(&["core"])
+    let samples = BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before ECS benchmarks run");
-    let sample_bias = u32::try_from(samples.workload_seed("core").unwrap() % 997).unwrap();
+    let sample_bias = u32::try_from(samples.workload_seed("sample-core").unwrap() % 997).unwrap();
 
     change_benchmarks::run(c, sample_bias);
     dynamic_benchmarks::run(c, sample_bias);

@@ -424,7 +424,7 @@ fn explicit_csharp_package_creates_csharp_project() {
     assert_eq!(
         std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap(),
         std::fs::read_to_string(
-            sample_project_path("3d-minimal")
+            sample_project_path("sample-3d-minimal")
                 .unwrap()
                 .join("assets/worlds/main.acacia")
         )

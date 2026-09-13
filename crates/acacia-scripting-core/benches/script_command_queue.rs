@@ -607,9 +607,9 @@ fn bench_transform_command_queue(c: &mut Criterion, sample_seed: u64) {
 }
 
 fn benchmark_suite(c: &mut Criterion) {
-    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["core"])
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before scripting benchmarks run");
-    let sample_seed = samples.workload_seed("core").unwrap();
+    let sample_seed = samples.workload_seed("sample-core").unwrap();
     bench_transform_command_queue(c, sample_seed);
     bench_marker_structural_transitions(c, sample_seed);
     bench_managed_script_store(c, sample_seed);

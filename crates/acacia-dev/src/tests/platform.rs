@@ -55,8 +55,8 @@ fn mac_ui_native_editor_smoke() {
         .prefix("acacia-mac-ui-project-")
         .tempdir_in(std::env::temp_dir())
         .expect("create mac UI smoke project staging dir");
-    let source_project = root.join("samples/3d-minimal");
-    let project = staged_project.path().join("3d-minimal");
+    let source_project = root.join("samples/sample-3d-minimal");
+    let project = staged_project.path().join("sample-3d-minimal");
     copy_dir_recursive(&source_project, &project)
         .expect("stage scaffold project outside macOS protected user folders");
     let artifact_dir = root

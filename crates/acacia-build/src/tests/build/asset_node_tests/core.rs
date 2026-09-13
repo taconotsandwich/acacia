@@ -159,8 +159,8 @@ parent = "Master"
 #[test]
 fn scaffold_project_registry_and_world_refs_are_valid() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("3d-minimal");
-    let fixture = acacia_project::scaffold::sample_project_path("3d-minimal").unwrap();
+    let project_dir = temp.path().join("sample-3d-minimal");
+    let fixture = acacia_project::scaffold::sample_project_path("sample-3d-minimal").unwrap();
     copy_dir_recursive(&fixture, &project_dir).unwrap();
 
     let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();

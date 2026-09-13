@@ -1,12 +1,14 @@
 [project]
-name = "core"
+name = "sample-3d-minimal"
 version = "0.1.0"
 
 [engine]
 version = "0.1.0"
 
 [engine.packages]
-enabled = []
+enabled = [
+  "acacia-rendering3d",
+]
 
 [build]
 startup_world = "assets/worlds/main.acacia"

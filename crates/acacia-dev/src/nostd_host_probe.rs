@@ -62,8 +62,8 @@ fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
             .current_dir(&out)
             .arg("new")
             .arg(PROJECT_DIR)
-            .args(["--template", "nostd-minimal", "--no-git"]),
-        "scaffold nostd-minimal project",
+            .args(["--template", "sample-nostd-minimal", "--no-git"]),
+        "scaffold sample-nostd-minimal project",
     )?;
 
     if host == ProbeHost::Bare {
@@ -75,7 +75,7 @@ fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
             .current_dir(&project)
             .env_remove("CARGO_BUILD_TARGET")
             .args(probe_build_args(host)),
-        "build nostd-minimal project",
+        "build sample-nostd-minimal project",
     )?;
 
     let artifacts = match host {

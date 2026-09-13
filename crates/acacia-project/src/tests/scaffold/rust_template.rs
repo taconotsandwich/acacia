@@ -7,7 +7,7 @@ fn template_rust_minimal_absolutizes_plugin_dependency_paths() {
         &project_path,
         "template-rust",
         ScaffoldOptions {
-            template_id: "rust-minimal".to_string(),
+            template_id: "sample-rust-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -64,7 +64,7 @@ fn template_rust_minimal_plugin_links_into_the_embedded_host() {
         &project_path,
         "template-rust-crate-type",
         ScaffoldOptions {
-            template_id: "rust-minimal".to_string(),
+            template_id: "sample-rust-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -94,7 +94,7 @@ fn template_nostd_minimal_scaffolds_a_no_std_plugin_crate() {
         &project_path,
         "template-nostd",
         ScaffoldOptions {
-            template_id: "nostd-minimal".to_string(),
+            template_id: "sample-nostd-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -162,11 +162,11 @@ fn package_driven_script_rs_scaffold_keeps_the_plugin_crate() {
 #[test]
 fn rust_scripting_selects_the_rust_sample_over_a_renderer() {
     let script_rs = resolve_engine_packages(["acacia-script-rs"]).unwrap();
-    assert_eq!(sample_id_for_packages(&script_rs), "rust-minimal");
+    assert_eq!(sample_id_for_packages(&script_rs), "sample-rust-minimal");
 
     let with_renderer =
         resolve_engine_packages(["acacia-script-rs", "acacia-rendering3d"]).unwrap();
-    assert_eq!(sample_id_for_packages(&with_renderer), "rust-minimal");
+    assert_eq!(sample_id_for_packages(&with_renderer), "sample-rust-minimal");
 }
 
 fn scaffold_script_dependency(project_path: &Path) -> toml::Value {

@@ -5,7 +5,13 @@ fn creates_project_structure() {
     let dir = tempfile::tempdir().unwrap();
     let project_name = dir.path().join("test-project");
 
-    cmd_new(project_name.to_str().unwrap(), false, "3d-minimal", true).unwrap();
+    cmd_new(
+        project_name.to_str().unwrap(),
+        false,
+        "sample-3d-minimal",
+        true,
+    )
+    .unwrap();
 
     assert!(project_name.join("acacia.toml").exists());
     assert!(project_name.join("assets/worlds/main.acacia").exists());
@@ -16,7 +22,13 @@ fn manifest_is_parseable() {
     let dir = tempfile::tempdir().unwrap();
     let project_name = dir.path().join("parse-test");
 
-    cmd_new(project_name.to_str().unwrap(), false, "3d-minimal", true).unwrap();
+    cmd_new(
+        project_name.to_str().unwrap(),
+        false,
+        "sample-3d-minimal",
+        true,
+    )
+    .unwrap();
 
     let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
     assert_eq!(
@@ -31,7 +43,12 @@ fn existing_dir_without_force_fails() {
     let project_name = dir.path().join("existing");
     std::fs::create_dir_all(&project_name).unwrap();
 
-    let result = cmd_new(project_name.to_str().unwrap(), false, "3d-minimal", true);
+    let result = cmd_new(
+        project_name.to_str().unwrap(),
+        false,
+        "sample-3d-minimal",
+        true,
+    );
     assert!(result.is_err());
 }
 
@@ -41,7 +58,12 @@ fn force_flag_allows_overwrite() {
     let project_name = dir.path().join("force-test");
     std::fs::create_dir_all(&project_name).unwrap();
 
-    let result = cmd_new(project_name.to_str().unwrap(), true, "3d-minimal", true);
+    let result = cmd_new(
+        project_name.to_str().unwrap(),
+        true,
+        "sample-3d-minimal",
+        true,
+    );
     assert!(result.is_ok());
     assert!(project_name.join("acacia.toml").exists());
 }
@@ -51,7 +73,13 @@ fn template_2d_scaffolds_the_2d_flavored_package_set() {
     let dir = tempfile::tempdir().unwrap();
     let project_name = dir.path().join("two-d-project");
 
-    cmd_new(project_name.to_str().unwrap(), false, "2d-minimal", true).unwrap();
+    cmd_new(
+        project_name.to_str().unwrap(),
+        false,
+        "sample-2d-minimal",
+        true,
+    )
+    .unwrap();
 
     let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
     assert!(manifest
@@ -70,13 +98,23 @@ fn template_2d_scaffolds_the_2d_flavored_package_set() {
 
 #[test]
 fn templates_do_not_infer_host_platform_targets() {
-    for template in ["2d-minimal", "3d-minimal", "rust-minimal", "nostd-minimal"] {
+    for template in [
+        "sample-core",
+        "sample-2d-minimal",
+        "sample-3d-minimal",
+        "sample-rust-minimal",
+        "sample-nostd-minimal",
+    ] {
         let dir = tempfile::tempdir().unwrap();
         let project_name = dir.path().join(format!("platform-neutral-{template}"));
 
         cmd_new(project_name.to_str().unwrap(), false, template, true).unwrap();
 
         let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
+        assert_eq!(
+            manifest.project.name,
+            format!("platform-neutral-{template}")
+        );
         let enabled = &manifest.engine.packages.enabled;
         assert!(
             !enabled.iter().any(|id| id.starts_with("acacia-platform-")),
@@ -90,7 +128,13 @@ fn template_rust_minimal_scaffolds_a_buildable_plugin_crate() {
     let dir = tempfile::tempdir().unwrap();
     let project_name = dir.path().join("rust-project");
 
-    cmd_new(project_name.to_str().unwrap(), false, "rust-minimal", true).unwrap();
+    cmd_new(
+        project_name.to_str().unwrap(),
+        false,
+        "sample-rust-minimal",
+        true,
+    )
+    .unwrap();
 
     let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
     assert_eq!(manifest.engine.packages.enabled, ["acacia-script-rs"]);
@@ -131,7 +175,12 @@ fn template_id_is_case_sensitive() {
     let dir = tempfile::tempdir().unwrap();
     let project_name = dir.path().join("upper-case-template");
 
-    let result = cmd_new(project_name.to_str().unwrap(), false, "2D-MINIMAL", true);
+    let result = cmd_new(
+        project_name.to_str().unwrap(),
+        false,
+        "SAMPLE-2D-MINIMAL",
+        true,
+    );
 
     assert!(result.is_err());
 }

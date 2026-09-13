@@ -83,7 +83,7 @@ pub(super) fn scaffold(
     command
         .arg("new")
         .arg(&project)
-        .args(["--template", "nostd-minimal", "--no-git"]);
+        .args(["--template", "sample-nostd-minimal", "--no-git"]);
     let output = run_cli_with_timeout(
         scope,
         "nostd-scaffold-cli",

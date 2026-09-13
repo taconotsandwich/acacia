@@ -21,7 +21,7 @@ fn registry_accepts_manifest_defined_set_extensions() {
             1,
         );
     let extended = format!(
-            "{extended}\n\n[[targets]]\nid = \"smoke-case\"\nowner = \"smoke\"\nrunner = \"cargo-criterion\"\npackage = \"acacia-ecs\"\nbench = \"ecs_benchmarks\"\nsamples = [\"core\"]\ncases = [\"smoke.case\"]\n\n[[sets]]\nid = \"smoke\"\nexpected_count = 1\ntargets = [\"smoke-case\"]\n"
+            "{extended}\n\n[[targets]]\nid = \"smoke-case\"\nowner = \"smoke\"\nrunner = \"cargo-criterion\"\npackage = \"acacia-ecs\"\nbench = \"ecs_benchmarks\"\nsamples = [\"sample-core\"]\ncases = [\"smoke.case\"]\n\n[[sets]]\nid = \"smoke\"\nexpected_count = 1\ntargets = [\"smoke-case\"]\n"
         );
     let registry = BenchmarkRegistry::parse(&extended).unwrap();
     assert_eq!(registry.select("smoke").unwrap().case_count(), 1);
@@ -34,7 +34,7 @@ fn duplicate_case_and_unknown_sample_are_rejected() {
     let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
     let duplicate = text.replacen("ecs.change-readers.32", "ecs.change-readers.0", 1);
     assert!(BenchmarkRegistry::parse(&duplicate).is_err());
-    let unknown = text.replacen("samples = [\"core\"]", "samples = [\"unknown\"]", 1);
+    let unknown = text.replacen("samples = [\"sample-core\"]", "samples = [\"unknown\"]", 1);
     assert!(BenchmarkRegistry::parse(&unknown).is_err());
 }
 
@@ -57,22 +57,22 @@ fn committed_targets_use_the_canonical_sample_contract() {
     let registry = BenchmarkRegistry::load(&root).unwrap();
     let expected = BTreeMap::from([
         ("bundle-size", Vec::new()),
-        ("ecs-core", vec!["core"]),
-        ("ecs-schedule", vec!["core"]),
-        ("gpu-hot-paths", vec!["3d-minimal"]),
-        ("navigation-hot-paths", vec!["3d-minimal"]),
-        ("network-authority-validation", vec!["core"]),
-        ("network-replay-cache", vec!["core"]),
-        ("network-replication", vec!["core"]),
-        ("network-replication-delta", vec!["core"]),
-        ("package-resolver", vec!["core"]),
-        ("render3d-frame-preparation", vec!["3d-minimal"]),
-        ("scripting-cs-managed", vec!["core"]),
-        ("scripting-rs-command-queue", vec!["core"]),
-        ("scripting-rs-dispatch", vec!["core"]),
-        ("terrain-hot-paths", vec!["3d-minimal"]),
-        ("tilemap-collision", vec!["2d-minimal"]),
-        ("transform-scale", vec!["2d-minimal", "3d-minimal"]),
+        ("ecs-core", vec!["sample-core"]),
+        ("ecs-schedule", vec!["sample-core"]),
+        ("gpu-hot-paths", vec!["sample-3d-minimal"]),
+        ("navigation-hot-paths", vec!["sample-3d-minimal"]),
+        ("network-authority-validation", vec!["sample-core"]),
+        ("network-replay-cache", vec!["sample-core"]),
+        ("network-replication", vec!["sample-core"]),
+        ("network-replication-delta", vec!["sample-core"]),
+        ("package-resolver", vec!["sample-core"]),
+        ("render3d-frame-preparation", vec!["sample-3d-minimal"]),
+        ("scripting-cs-managed", vec!["sample-core"]),
+        ("scripting-rs-command-queue", vec!["sample-core"]),
+        ("scripting-rs-dispatch", vec!["sample-core"]),
+        ("terrain-hot-paths", vec!["sample-3d-minimal"]),
+        ("tilemap-collision", vec!["sample-2d-minimal"]),
+        ("transform-scale", vec!["sample-2d-minimal", "sample-3d-minimal"]),
     ]);
     for (id, samples) in expected {
         assert_eq!(registry.targets[id].samples, samples, "{id}");

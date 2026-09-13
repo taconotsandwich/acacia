@@ -2,9 +2,18 @@ use super::*;
 
 #[test]
 fn minimal_cli_commands_parse_without_optional_features() {
-    let new_project = Cli::try_parse_from(["acacia", "new", "fixture"])
-        .expect("new should remain available without optional features");
-    assert!(matches!(new_project.command, Commands::New { .. }));
+    let new_project = Cli::try_parse_from([
+        "acacia",
+        "new",
+        "my-game",
+        "--template",
+        "sample-3d-minimal",
+    ])
+    .expect("new should remain available without optional features");
+    assert!(
+        matches!(new_project.command, Commands::New { name, template, .. }
+        if name == "my-game" && template == "sample-3d-minimal")
+    );
 
     let merge = Cli::try_parse_from(["acacia", "merge-tool", "base", "ours", "theirs"])
         .expect("merge-tool should remain available without optional features");

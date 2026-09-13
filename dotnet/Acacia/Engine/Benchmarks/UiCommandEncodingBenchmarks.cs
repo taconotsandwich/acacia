@@ -14,8 +14,8 @@ public class UiCommandEncodingBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        BenchmarkFixture sample = BenchmarkSamples.Require("core");
-        _canvas = 1 + (sample.WorkloadSeed("core") & 0xffffUL);
+        BenchmarkFixture sample = BenchmarkSamples.Require("sample-core");
+        _canvas = 1 + (sample.WorkloadSeed("sample-core") & 0xffffUL);
         var text = "Health: 100 / 100 | Shield: 75 / 100 | 玩家状态: Ready";
         var fields = Enumerable.Range(0, 16).Select(i => new UiBindingWrite(new((uint)i + 1), new UiValue.Number(i))).ToArray();
         var rows = Enumerable.Range(0, 100).Select(i => new UiCollectionRecord(new(UiCollectionKeyKind.Integer, i, ""),

@@ -82,7 +82,7 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
     .unwrap();
     assert_eq!(fixtures.len(), 39);
     assert_eq!(fixtures["runtime-play-reset-001"].name, "falling_body");
-    assert_eq!(fixtures["runtime-play-lifecycle-001"].name, "core");
+    assert_eq!(fixtures["runtime-play-lifecycle-001"].name, "sample-core");
     assert_eq!(
         fixtures["import-supported-gltf-001"].name,
         "c9_import_workflows"

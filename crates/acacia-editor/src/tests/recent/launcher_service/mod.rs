@@ -60,7 +60,7 @@ fn launcher_service_create_project_threads_template() {
 
     let default_result = service.create_project(&default_project, None).unwrap();
     let two_d_result = service
-        .create_project(&two_d_project, Some("2d-minimal".to_string()))
+        .create_project(&two_d_project, Some("sample-2d-minimal".to_string()))
         .unwrap();
 
     // Both creations are recorded in recents (most-recent first).

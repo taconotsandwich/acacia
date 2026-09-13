@@ -380,7 +380,7 @@ fn open_fresh_project_without_scripts_reports_manifest_as_info() {
         .filter(|asset| asset.kind == "acacia.asset.script")
         .collect::<Vec<_>>();
 
-    assert!(script_assets.is_empty(), "3d-minimal must not seed scripts");
+    assert!(script_assets.is_empty(), "sample-3d-minimal must not seed scripts");
     let levels = scripting_console_levels(&state);
     assert!(
         levels.contains(&ConsoleLevel::Info),
@@ -494,13 +494,13 @@ fn create_default_template_skips_csharp_scripts() {
         !project_dir
             .join("assets/scripts/csharp/DefaultGame.csproj")
             .exists(),
-        "3d-minimal must not scaffold a .csproj"
+        "sample-3d-minimal must not scaffold a .csproj"
     );
     assert!(
         !project_dir
             .join("assets/scripts/csharp/SampleBehaviour.cs")
             .exists(),
-        "3d-minimal must not scaffold SampleBehaviour.cs"
+        "sample-3d-minimal must not scaffold SampleBehaviour.cs"
     );
 }
 
@@ -510,7 +510,7 @@ fn create_2d_template_skips_csharp_scripts() {
     let project_dir = temp.path().join("TwoDGame");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string())).unwrap();
+    create_project_into_state(&mut state, &project_dir, Some("sample-2d-minimal".to_string())).unwrap();
 
     assert!(
         !project_dir.join("assets/scripts/csharp/TwoDGame.csproj").exists(),

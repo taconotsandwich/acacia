@@ -19,7 +19,7 @@ internal static class BenchmarkSamples
 {
     private const string EnvironmentName = "ACACIA_BENCH_SAMPLES";
     private static readonly HashSet<string> KnownIds =
-        new(StringComparer.Ordinal) { "core", "2d-minimal", "3d-minimal" };
+        new(StringComparer.Ordinal) { "sample-core", "sample-2d-minimal", "sample-3d-minimal" };
 
     internal static BenchmarkFixture Require(params string[] ids)
     {

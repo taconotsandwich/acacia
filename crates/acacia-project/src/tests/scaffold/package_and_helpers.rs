@@ -18,7 +18,7 @@ fn package_driven_scaffold_with_no_rendering_packages_uses_core_world() {
     assert_eq!(
         world,
         std::fs::read_to_string(
-            sample_project_path("core")
+            sample_project_path("sample-core")
                 .unwrap()
                 .join("assets/worlds/main.acacia")
         )
@@ -70,7 +70,7 @@ fn scaffold_options_default_uses_3d_minimal() {
         &explicit_path,
         "explicit-3d",
         ScaffoldOptions {
-            template_id: "3d-minimal".to_string(),
+            template_id: "sample-3d-minimal".to_string(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -81,7 +81,7 @@ fn scaffold_options_default_uses_3d_minimal() {
     let explicit_manifest = crate::manifest::ProjectManifest::load(&explicit_path).unwrap();
     assert_eq!(
         default_manifest.engine.packages.enabled, explicit_manifest.engine.packages.enabled,
-        "ScaffoldOptions::default must use the catalog's 3d-minimal template"
+        "ScaffoldOptions::default must use the catalog's sample-3d-minimal template"
     );
 
     let default_world =
@@ -114,11 +114,11 @@ fn create_project_rejects_an_unknown_template_id() {
         "error must name the unknown template: {message}"
     );
     for template_id in [
-        "core",
-        "2d-minimal",
-        "3d-minimal",
-        "rust-minimal",
-        "nostd-minimal",
+        "sample-core",
+        "sample-2d-minimal",
+        "sample-3d-minimal",
+        "sample-rust-minimal",
+        "sample-nostd-minimal",
     ] {
         assert!(
             message.contains(template_id),
@@ -272,7 +272,7 @@ fn ensure_sln_finds_existing() {
 fn csharp_project_namespace_sanitizes_identifiers() {
     // A digit-leading name is a legal project but an illegal C# namespace, so it
     // gains a letter prefix to keep the derived name in PascalCase.
-    assert_eq!(csharp_project_namespace("3d-minimal"), "Project3dMinimal");
+    assert_eq!(csharp_project_namespace("3d-game"), "Project3dGame");
     // A normal kebab name pascal-cases through unchanged.
     assert_eq!(csharp_project_namespace("my-game"), "MyGame");
     assert_eq!(csharp_project_namespace("audio-bus-test"), "AudioBusTest");
@@ -282,7 +282,7 @@ fn csharp_project_namespace_sanitizes_identifiers() {
     assert_eq!(csharp_project_namespace("_"), "Project");
 
     // Whatever the input, the first character is always a legal identifier start.
-    for name in ["3d-minimal", "", "9lives", "_", "1a-2b", "über"] {
+    for name in ["3d-game", "", "9lives", "_", "1a-2b", "über"] {
         let namespace = csharp_project_namespace(name);
         let first = namespace
             .chars()
@@ -301,19 +301,19 @@ fn ensure_csproj_sanitizes_digit_leading_project_name() {
     let project_path = dir.path().join("digit-leading");
     std::fs::create_dir_all(&project_path).unwrap();
 
-    let path = ensure_csproj(&project_path, "3d-minimal").unwrap();
-    assert_eq!(path.file_name().unwrap(), "Project3dMinimal.csproj");
+    let path = ensure_csproj(&project_path, "3d-game").unwrap();
+    assert_eq!(path.file_name().unwrap(), "Project3dGame.csproj");
 
     let csproj = std::fs::read_to_string(&path).unwrap();
     assert!(
-        csproj.contains("<RootNamespace>Project3dMinimal</RootNamespace>"),
+        csproj.contains("<RootNamespace>Project3dGame</RootNamespace>"),
         "digit-leading name must produce a valid C# RootNamespace: {csproj}"
     );
 
     let cs =
         std::fs::read_to_string(project_path.join("assets/scripts/csharp/SampleBehaviour.cs")).unwrap();
     assert!(
-        cs.contains("namespace Project3dMinimal.Scripts;"),
+        cs.contains("namespace Project3dGame.Scripts;"),
         "generated namespace must be a valid C# identifier: {cs}"
     );
 }

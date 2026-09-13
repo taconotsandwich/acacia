@@ -134,7 +134,7 @@ enum Commands {
         #[arg(long)]
         force: bool,
 
-        #[arg(long, default_value = "3d-minimal", help = template_help())]
+        #[arg(long, default_value = "sample-3d-minimal", help = template_help())]
         template: String,
 
         /// Skip the `git init` step the scaffold runs by default.

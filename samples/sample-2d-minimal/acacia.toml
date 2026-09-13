@@ -1,5 +1,5 @@
 [project]
-name = "2d-minimal"
+name = "sample-2d-minimal"
 version = "0.1.0"
 
 [engine]
