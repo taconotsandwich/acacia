@@ -8,9 +8,9 @@
 //! Skips cleanly when no GPU adapter is available (headless CI); runs on Metal.
 
 use acacia_gpu::{
-    read_texture_rgba8, test_helpers::try_init_gpu, Extent3d, RuntimeTextureFormat, Tex2DRegistry,
-    TexelCopyBufferLayout, TextureDescriptor, TextureDimension, TextureFormat, TextureStore,
-    TextureUsages,
+    read_texture_rgba8, test_helpers::try_init_gpu, Extent3d, GpuError, RuntimeTextureFormat,
+    Tex2DRegistry, TexelCopyBufferLayout, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureStore, TextureUsages, TextureViewDescriptor,
 };
 
 #[test]
@@ -49,6 +49,20 @@ fn read_texture_rgba8_strips_row_padding() {
             dimension: TextureDimension::D2,
         },
     );
+
+    assert_eq!(
+        textures.texture(handle).unwrap().usage(),
+        TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
+        "copy-only textures retain exactly the requested usage"
+    );
+    assert!(matches!(
+        textures.view(handle),
+        Err(GpuError::Rhi(acacia_rhi::RhiError::UsageMismatch { .. }))
+    ));
+    assert!(matches!(
+        textures.create_texture_view(handle, &TextureViewDescriptor::default()),
+        Err(GpuError::Rhi(acacia_rhi::RhiError::UsageMismatch { .. }))
+    ));
 
     textures
         .write(

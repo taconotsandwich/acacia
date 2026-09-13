@@ -15,7 +15,7 @@ use crate::{
 
 pub struct TextureEntry {
     pub texture: Texture,
-    pub view: TextureView,
+    pub view: Option<TextureView>,
     pub format: TextureFormat,
     pub size: Extent3d,
     pub mip_level_count: u32,
@@ -93,8 +93,14 @@ impl TextureStore {
         size: Extent3d,
         sample_count: u32,
     ) -> TextureHandle {
-        let view = texture.create_view(&TextureViewDescriptor::default());
         let usage = texture.usage();
+        let view = usage
+            .intersects(
+                TextureUsages::TEXTURE_BINDING
+                    | TextureUsages::STORAGE_BINDING
+                    | TextureUsages::RENDER_ATTACHMENT,
+            )
+            .then(|| texture.create_view(&TextureViewDescriptor::default()));
         let mip_level_count = texture.mip_level_count();
         self.slots.insert(TextureEntry {
             texture,
@@ -149,7 +155,13 @@ impl TextureStore {
     }
 
     pub fn view(&self, handle: TextureHandle) -> Result<&TextureView, GpuError> {
-        Ok(&self.slots.get(handle)?.view)
+        self.slots.get(handle)?.view.as_ref().ok_or_else(|| {
+            acacia_rhi::RhiError::UsageMismatch {
+                reason: "texture views require sampling, storage, or render-attachment usage"
+                    .to_string(),
+            }
+            .into()
+        })
     }
 
     pub fn texture(&self, handle: TextureHandle) -> Result<&Texture, GpuError> {
@@ -195,6 +207,7 @@ impl TextureStore {
         texture_handle: TextureHandle,
         desc: &TextureViewDescriptor<'_>,
     ) -> Result<TextureViewHandle, GpuError> {
+        self.view(texture_handle)?;
         let view = self.slots.get(texture_handle)?.texture.create_view(desc);
         Ok(self.views.insert(view))
     }
