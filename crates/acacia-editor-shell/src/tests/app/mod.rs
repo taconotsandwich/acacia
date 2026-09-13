@@ -8,10 +8,10 @@ use super::selection_helpers::{
 };
 use super::{
     append_toast, build_target_for_project, default_new_project_template_id,
-    editor_package_capabilities_for_project, enabled_build_targets_for_project, encode_png,
-    game_view_profile, game_view_profile_labels, game_view_render_metrics,
-    game_view_render_metrics_with_fallback, host_target_index, host_target_token,
-    managed_menu_entries, missing_editor_packages_for_project, node_create_menu_entries,
+    editor_package_capabilities_for_project, enabled_build_targets_for_project, game_view_profile,
+    game_view_profile_labels, game_view_render_metrics, game_view_render_metrics_with_fallback,
+    host_target_index, host_target_token, managed_menu_entries,
+    missing_editor_packages_for_project, node_create_menu_entries,
     note_settings_apply_on_next_play, panel_point_to_buffer_px, parse_labels,
     play_can_step_one_state, play_key_name, play_should_step_state, play_text_input,
     project_settings_categories, remove_toast, render_authoring_capabilities_for_project,

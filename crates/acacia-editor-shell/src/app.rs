@@ -60,7 +60,6 @@ mod live_control;
 mod live_editor_control;
 mod live_endpoint;
 mod live_game_view_control;
-mod live_response;
 mod live_timeline_control;
 mod managed_declarations;
 mod model_helpers;
@@ -118,8 +117,6 @@ use self::game_view_metrics::{
 };
 #[cfg(test)]
 use self::live_control::{resolve_control_route, ControlRoute};
-#[cfg(test)]
-use self::live_response::encode_png;
 #[cfg(test)]
 use self::managed_declarations::{managed_menu_entries, node_create_menu_entries};
 #[cfg(test)]

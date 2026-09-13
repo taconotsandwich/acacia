@@ -12,6 +12,8 @@ pub mod graph_projection;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod import_watcher;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod live_response;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod logs;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod managed_editor;

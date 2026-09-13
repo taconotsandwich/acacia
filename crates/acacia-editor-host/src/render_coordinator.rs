@@ -26,6 +26,8 @@ pub struct VisibleRenderers {
 
 pub mod readback;
 pub mod surfaces;
+mod timeline;
+pub use timeline::{TimelineScrubEnd, TimelineScrubUpdate};
 
 pub enum GameViewCapture<'a> {
     Play(&'a PlayFrame),
@@ -210,11 +212,6 @@ impl RenderCoordinator {
         self.state().timeline_scrub.is_active()
     }
 
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    pub fn end_timeline_scrub(&self) -> bool {
-        self.state_mut().timeline_scrub.end()
-    }
-
     pub fn reload_authoring_world(&self, world: &NodeFile) -> Result<(), String> {
         let mut state = self.state_mut();
         let viewport_reload = state.viewport.reload_world(world).map(|()| {
@@ -238,7 +235,7 @@ impl RenderCoordinator {
     }
 
     #[cfg(feature = "editor-package-acacia-timeline")]
-    pub fn preview_timeline_world(&self, world: &NodeFile) -> bool {
+    fn preview_timeline_world(&self, world: &NodeFile) -> bool {
         let mut state = self.state_mut();
         let viewport_loaded = state.viewport.reload_world(world).is_ok();
         if viewport_loaded {
@@ -374,7 +371,7 @@ impl RenderCoordinator {
     }
 
     #[cfg(feature = "editor-package-acacia-timeline")]
-    pub fn render_timeline_frame(&self, world: &NodeFile) -> Result<(Vec<u8>, u32, u32), String> {
+    fn render_timeline_frame(&self, world: &NodeFile) -> Result<(Vec<u8>, u32, u32), String> {
         let mut state = self.state_mut();
         state.viewport.reload_world(world)?;
         state.timeline_scrub.begin();

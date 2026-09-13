@@ -1,15 +1,14 @@
 use acacia_editor_protocol::EditorHostResponse;
-use base64::Engine as _;
 use slint::ComponentHandle;
 
 use crate::{GameViewContract, MainWindow};
 
 use super::action_context::ActionContext;
 use super::game_view_metrics::{game_view_render_metrics_with_fallback, ViewportSurfaceMetrics};
-use super::live_response::{encode_png, live_error_response, live_success_response};
 use super::viewport_surfaces::game_view_size_from_surfaces;
-use acacia_editor_host::frame_diagnostics::summarize;
-use acacia_editor_host::render_coordinator::GameViewCapture;
+use acacia_editor_host::frame_diagnostics::encode_frame;
+use acacia_editor_host::live_response::{live_error_response, live_success_response};
+use acacia_editor_host::render_coordinator::readback::capture_size;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum LiveSurface {
@@ -29,24 +28,18 @@ pub(super) fn live_render_frame(
 ) -> EditorHostResponse {
     let captured = match surface {
         LiveSurface::Viewport => live_render_viewport_frame(window, actions, width, height),
-        LiveSurface::GameView => live_render_game_view_frame(window, actions, width, height),
+        LiveSurface::GameView => actions.render().capture_session_game_view(
+            &mut actions.session().borrow_mut(),
+            width,
+            height,
+        ),
     };
     let (bytes, width, height) = match captured {
         Ok(captured) => captured,
         Err(err) => return live_error_response(&err),
     };
-    match encode_png(&bytes, width, height) {
-        Ok(png) => {
-            let (non_blank, mean_luma) = summarize(&bytes);
-            let encoded = base64::engine::general_purpose::STANDARD.encode(&png);
-            live_success_response(serde_json::json!({
-                "width": width,
-                "height": height,
-                "nonBlank": non_blank,
-                "meanLuma": mean_luma,
-                "pngBase64": encoded,
-            }))
-        }
+    match encode_frame(&bytes, width, height) {
+        Ok(frame) => live_success_response(frame),
         Err(err) => live_error_response(&format!("render_frame encode failed: {err}")),
     }
 }
@@ -79,43 +72,3 @@ fn live_render_viewport_frame(
         .render()
         .capture_viewport(width, height, preview_target)
 }
-
-fn live_render_game_view_frame(
-    _window: &MainWindow,
-    actions: &ActionContext,
-    width: Option<u32>,
-    height: Option<u32>,
-) -> Result<(Vec<u8>, u32, u32), String> {
-    let (capture_width, capture_height) =
-        capture_size(width, height, actions.render().game_view_size());
-    if actions.session().borrow().play_session_state().is_active() {
-        let frame = {
-            let mut session = actions.session().borrow_mut();
-            session.set_play_viewport_size(capture_width, capture_height)?;
-            session.play_frame()?
-        };
-        actions
-            .render()
-            .capture_game_view(width, height, GameViewCapture::Play(&frame))
-    } else {
-        let world = actions
-            .session()
-            .borrow()
-            .to_node_file()
-            .map_err(|err| format!("game view serialize failed: {err}"))?;
-        actions
-            .render()
-            .capture_game_view(width, height, GameViewCapture::Authoring(&world))
-    }
-}
-
-fn capture_size(width: Option<u32>, height: Option<u32>, current: (u32, u32)) -> (u32, u32) {
-    match (width, height) {
-        (Some(width), Some(height)) => (width.clamp(1, 4096), height.clamp(1, 4096)),
-        _ => current,
-    }
-}
-
-#[cfg(test)]
-#[path = "../tests/app/live_capture/mod.rs"]
-mod tests;

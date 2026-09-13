@@ -139,7 +139,10 @@ editor-package-acacia-tilemap = [
     "dep:acacia-tilemap",
     "acacia-editor-manifest?/editor-package-acacia-tilemap",
 ]
-editor-package-acacia-timeline = ["acacia-editor-manifest?/editor-package-acacia-timeline"]
+editor-package-acacia-timeline = [
+    "acacia-editor-manifest?/editor-package-acacia-timeline",
+    "acacia-editor?/editor-package-acacia-timeline",
+]
 editor-package-acacia-tweening = ["acacia-editor-manifest?/editor-package-acacia-tweening"]
 editor-package-acacia-ui = [
     "editor-package-acacia-window",
@@ -212,6 +215,8 @@ acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-world-hydrate = { path = "../acacia-world-hydrate" }
+image.workspace = true
+base64.workspace = true
 glam = { workspace = true }
 pollster.workspace = true
 serde_json = { workspace = true }
@@ -230,7 +235,6 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-window = { path = "../acacia-window" }
-image = { workspace = true }
 insta = { workspace = true }
 tempfile = { workspace = true }
 uuid = { workspace = true }
