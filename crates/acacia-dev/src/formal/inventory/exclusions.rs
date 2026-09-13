@@ -332,6 +332,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-scripting-ffi benchmark `dispatch_index` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-shader-aot",
+        target: "generate_compute_fixtures",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-shader-aot example `generate_compute_fixtures` is excluded from release correctness evidence because it manually rewrites baked compute test artifacts; the required acacia-gpu library step executes the generated fixtures and supplies runtime compute evidence.",
+    },
+    ExclusionRow {
         package: "acacia-terrain",
         target: "terrain_hot_paths",
         target_kind: "bench",
