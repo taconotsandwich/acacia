@@ -1,9 +1,67 @@
 #[test]
+#[ignore = "requires the pinned .NET SDK"]
+fn output_props_build_project_references_without_engine_dlls() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("managed project");
+    create_package_project(&project, "managed-project", &["acacia-script-cs"]);
+    let entry = project.join("assets/scripts/Game/Game.csproj");
+    let library = project.join("assets/scripts/Core/Core.csproj");
+    for (csproj, reference) in [
+        (
+            &entry,
+            r#"<ItemGroup><ProjectReference Include="../Core/Core.csproj" /></ItemGroup>"#,
+        ),
+        (&library, ""),
+    ] {
+        std::fs::create_dir_all(csproj.parent().unwrap()).unwrap();
+        std::fs::write(csproj, format!(
+            r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>{reference}</Project>"#
+        )).unwrap();
+    }
+    std::fs::write(library.with_file_name("Core.cs"), "public class Core { }").unwrap();
+    std::fs::write(
+        entry.with_file_name("Game.cs"),
+        "public class Game : Core { }",
+    )
+    .unwrap();
+    let output = std::process::Command::new("dotnet")
+        .current_dir(&project)
+        .args([
+            "build",
+            "--nologo",
+            "--disable-build-servers",
+            "-v",
+            "quiet",
+        ])
+        .arg(&entry)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let cache = acacia_paths::project_cache_dir(&project).join("scripts");
+    for csproj in [&entry, &library] {
+        let name = csproj.file_stem().unwrap().to_str().unwrap();
+        assert!(cache
+            .join(format!("bin/{name}/Debug/net10.0/{name}.dll"))
+            .is_file());
+        assert!(cache
+            .join(format!("obj/{name}/project.assets.json"))
+            .is_file());
+        assert!(!csproj.parent().unwrap().join("bin").exists());
+        assert!(!csproj.parent().unwrap().join("obj").exists());
+    }
+}
+
+#[test]
 #[ignore = "requires the pinned .NET SDK; run breadth.acacia-project.managed-output-exclusions"]
 fn redirected_outputs_exclude_conventional_bin_and_obj_compile_items() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("managed output exclusions");
-    let scripts = project_path.join("assets/scripts");
+    let scripts = project_path.join("assets/scripts/csharp");
     let entry = scripts.join("Game.csproj");
     let library = scripts.join("Core/Moment.Core.csproj");
     for csproj in [&entry, &library] {
@@ -39,7 +97,7 @@ fn redirected_outputs_exclude_conventional_bin_and_obj_compile_items() {
     for source in authored.iter().chain(&generated).chain(&[
         "Excluded.cs",
         "Core/Excluded.cs",
-        "tests/GameTests.cs",
+        "Tests/GameTests.cs",
     ]) {
         let path = scripts.join(source);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -110,7 +168,7 @@ fn redirected_outputs_exclude_conventional_bin_and_obj_compile_items() {
                 ]
             };
             if test_assembly && csproj == &entry {
-                expected.push("tests/GameTests.cs".to_string());
+                expected.push("Tests/GameTests.cs".to_string());
             }
             compile.sort();
             expected.sort();

@@ -270,8 +270,9 @@ fn finalize_sample_project(
                 )?;
             }
             None => {
+                dotnet_project::generate_output_build_props(project_dir)?;
                 tracing::warn!(
-                    "Engine DLLs not found — Directory.Build.props not generated. \
+                    "Engine DLLs not found — only build output paths were configured. \
                      The C# project will not build until engine DLLs are available. \
                      Re-open the project in the editor to auto-generate it."
                 );
@@ -461,8 +462,9 @@ fn create_project_package_driven(
                 &[],
             )?,
             None => {
+                dotnet_project::generate_output_build_props(project_dir)?;
                 tracing::warn!(
-                    "Engine DLLs not found — Directory.Build.props not generated. \
+                    "Engine DLLs not found — only build output paths were configured. \
                      The C# project will not build until engine DLLs are available. \
                      Re-open the project in the editor to auto-generate it."
                 );
