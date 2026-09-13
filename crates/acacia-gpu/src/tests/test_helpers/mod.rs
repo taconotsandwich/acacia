@@ -1,8 +1,5 @@
 use super::*;
 
-#[cfg(not(target_arch = "wasm32"))]
-mod teardown;
-
 const FAILURE_CLASSES: [GpuProbeFailureClass; 5] = [
     GpuProbeFailureClass::BackendUnavailable,
     GpuProbeFailureClass::AdapterEnumerationFailed,

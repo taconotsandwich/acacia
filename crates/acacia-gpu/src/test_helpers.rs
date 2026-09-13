@@ -1,6 +1,9 @@
 use std::ffi::OsStr;
 use std::sync::{Mutex, Once, OnceLock};
 
+mod exit_teardown;
+pub use exit_teardown::{register_exit_teardown, track_gpu_test_thread};
+
 use crate::{
     adapter::{self, GpuAdapterPolicyParseError},
     GpuDevice, GpuError, GraphicsConfig, SelectionFailure, SelectionOutcome, SoftwareAdapterPolicy,
@@ -263,37 +266,6 @@ pub enum GpuProbeEvidence<'a> {
 
 static GPU: OnceLock<Result<AvailableGpu, GpuProbeFailure>> = OnceLock::new();
 static REPORTED: Once = Once::new();
-static EXIT_TEARDOWNS: Mutex<Vec<fn()>> = Mutex::new(Vec::new());
-
-extern "C" {
-    fn atexit(callback: extern "C" fn()) -> std::os::raw::c_int;
-}
-
-pub fn register_exit_teardown(teardown: fn()) {
-    EXIT_TEARDOWNS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .push(teardown);
-    // Later devices can initialize backend globals with their own exit handlers.
-    // Register after each device so the newest hook drains all masters first;
-    // earlier hooks then find an empty registry.
-    unsafe {
-        let _ = atexit(run_exit_teardowns);
-    }
-}
-
-extern "C" fn run_exit_teardowns() {
-    // Exit teardown must continue even when a test panic poisoned the registry mutex.
-    let teardowns: Vec<_> = EXIT_TEARDOWNS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .drain(..)
-        .collect();
-    for teardown in teardowns {
-        let _ = std::panic::catch_unwind(teardown);
-    }
-}
-
 fn drop_gpu_device() {
     let Some(Ok(available)) = GPU.get() else {
         return;
@@ -326,6 +298,7 @@ pub fn try_init_gpu() -> Option<GpuDevice> {
     REPORTED.call_once(|| report_probe(result));
     match classify_probe(requirement, result) {
         GpuProbeDisposition::Run => result.as_ref().ok().and_then(|available| {
+            track_gpu_test_thread();
             // A test panic must not prevent later callers or exit teardown from reaching the master.
             available
                 .device

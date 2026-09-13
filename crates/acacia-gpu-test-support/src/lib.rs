@@ -50,6 +50,7 @@ impl GpuTestHarness {
         self.reported.call_once(|| report_probe(result));
         match classify_probe(requirement, result) {
             GpuProbeDisposition::Run => {
+                acacia_gpu::test_helpers::track_gpu_test_thread();
                 let Ok(available) = result else {
                     unreachable!("a failed probe cannot have a run disposition");
                 };
