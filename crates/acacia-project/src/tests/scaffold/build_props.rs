@@ -1,4 +1,5 @@
 #[test]
+#[ignore = "requires the pinned .NET SDK; run breadth.acacia-project.managed-output-exclusions"]
 fn redirected_outputs_exclude_conventional_bin_and_obj_compile_items() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("managed output exclusions");
@@ -17,6 +18,8 @@ fn redirected_outputs_exclude_conventional_bin_and_obj_compile_items() {
         )
         .unwrap();
     }
+    write_dotnet_global_json(&project_path).unwrap();
+    let sdk_policy: serde_json::Value = serde_json::from_str(PINNED_GLOBAL_JSON).unwrap();
     let authored = [
         "Game.cs",
         "Properties/AssemblyInfo.cs",
@@ -73,7 +76,7 @@ fn redirected_outputs_exclude_conventional_bin_and_obj_compile_items() {
                 .args(["msbuild", "-nologo", "-maxCpuCount:1", "-nodeReuse:false"])
                 .arg(csproj)
                 .arg("-getItem:Compile")
-                .arg("-getProperty:BaseOutputPath,BaseIntermediateOutputPath,GenerateAssemblyInfo,GenerateTargetFrameworkAttribute")
+                .arg("-getProperty:BaseOutputPath,BaseIntermediateOutputPath,GenerateAssemblyInfo,GenerateTargetFrameworkAttribute,NETCoreSdkVersion")
                 .arg(format!("-p:DirectoryBuildPropsPath={}", wrapper.display()))
                 .arg(format!("-p:AcaciaTestAssembly={test_assembly}"))
                 .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
@@ -118,6 +121,10 @@ fn redirected_outputs_exclude_conventional_bin_and_obj_compile_items() {
                 csproj.display()
             );
             let properties = &evaluated["Properties"];
+            assert_eq!(
+                properties["NETCoreSdkVersion"], sdk_policy["sdk"]["version"],
+                "MSBuild must evaluate with Acacia's pinned SDK"
+            );
             for (property, directory) in [
                 ("BaseOutputPath", "bin"),
                 ("BaseIntermediateOutputPath", "obj"),
