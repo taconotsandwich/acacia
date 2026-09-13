@@ -66,17 +66,17 @@ pub(super) enum ImportWorkerMessage {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(in crate::app::background_work) struct ImportedAssetChanges {
-    pub(in crate::app::background_work) changed: Vec<AssetId>,
-    pub(in crate::app::background_work) removed: Vec<AssetId>,
+pub struct ImportedAssetChanges {
+    pub changed: Vec<AssetId>,
+    pub removed: Vec<AssetId>,
 }
 
 impl ImportedAssetChanges {
-    pub(in crate::app::background_work) fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.changed.is_empty() && self.removed.is_empty()
     }
 
-    pub(in crate::app::background_work) fn extend(&mut self, other: Self) {
+    pub fn extend(&mut self, other: Self) {
         self.changed.extend(other.changed);
         self.removed.extend(other.removed);
         self.changed.sort_by_key(ToString::to_string);
@@ -86,21 +86,18 @@ impl ImportedAssetChanges {
     }
 }
 
-pub(in crate::app::background_work) struct ImportedAssetActionTracker {
+pub struct ImportedAssetActionTracker {
     action_digests: HashMap<AssetId, String>,
 }
 
 impl ImportedAssetActionTracker {
-    pub(in crate::app::background_work) fn new(assets: &[AssetEntry]) -> Self {
+    pub fn new(assets: &[AssetEntry]) -> Self {
         Self {
             action_digests: asset_action_digests(assets),
         }
     }
 
-    pub(in crate::app::background_work) fn update(
-        &mut self,
-        assets: &[AssetEntry],
-    ) -> ImportedAssetChanges {
+    pub fn update(&mut self, assets: &[AssetEntry]) -> ImportedAssetChanges {
         let next = asset_action_digests(assets);
         let mut changes = ImportedAssetChanges {
             changed: next

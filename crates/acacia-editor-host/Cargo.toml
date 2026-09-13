@@ -69,6 +69,7 @@ editor-package-acacia-editor = [
     "dep:acacia-editor-protocol",
     "dep:acacia-editor-manifest",
     "acacia-editor-manifest?/editor-package-acacia-editor",
+    "dep:acacia-import",
 ]
 editor-package-acacia-graph = [
     "dep:acacia-graph",
@@ -77,10 +78,11 @@ editor-package-acacia-graph = [
 editor-package-acacia-http = ["acacia-editor-manifest?/editor-package-acacia-http"]
 editor-package-acacia-import-aseprite = [
     "acacia-editor-manifest?/editor-package-acacia-import-aseprite",
+    "acacia-import?/acacia-import-aseprite",
 ]
-editor-package-acacia-import-fbx = []
-editor-package-acacia-import-gltf = []
-editor-package-acacia-import-obj = []
+editor-package-acacia-import-fbx = ["acacia-import?/acacia-import-fbx"]
+editor-package-acacia-import-gltf = ["acacia-import?/acacia-import-gltf"]
+editor-package-acacia-import-obj = ["acacia-import?/acacia-import-obj"]
 editor-package-acacia-input = ["acacia-editor-manifest?/editor-package-acacia-input"]
 editor-package-acacia-lighting2d = ["acacia-editor-manifest?/editor-package-acacia-lighting2d"]
 editor-package-acacia-navigation2d = [
@@ -178,6 +180,7 @@ acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"], optional = true }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-line = { path = "../acacia-line", optional = true }
@@ -216,6 +219,7 @@ toml = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-play-child = { path = "../acacia-play-child", default-features = false }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["authoring"] }

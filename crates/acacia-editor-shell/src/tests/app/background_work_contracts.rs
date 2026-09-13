@@ -26,7 +26,7 @@ fn app_rust_sources(root: &std::path::Path, sources: &mut Vec<std::path::PathBuf
 fn background_work_coordinator_owns_the_shell_background_state() {
     let coordinator = include_str!("../../app/background_work.rs");
     let builds = include_str!("../../app/background_work/builds.rs");
-    let watcher = include_str!("../../app/background_work/import_watcher.rs");
+    let watcher = include_str!("../../../../acacia-editor-host/src/import_watcher.rs");
     let application = include_str!("../../app/application.rs");
     let state = struct_body(coordinator, "struct BackgroundWorkState {");
     let owner = struct_body(coordinator, "pub(super) struct BackgroundWorkCoordinator {");

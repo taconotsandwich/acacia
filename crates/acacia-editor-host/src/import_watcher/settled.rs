@@ -108,5 +108,5 @@ impl SettledChanges {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/app/background_work/import_watcher/settled/mod.rs"]
+#[path = "../tests/import_watcher/settled/mod.rs"]
 mod tests;

@@ -1,6 +1,3 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use acacia_editor::session::{EditorJobId, EditorJobStatus, EditorSession};
 use acacia_import::{ImportBatchActionCompletion, ImportBatchProgress};
 
@@ -91,24 +88,16 @@ fn prepublication_percent(completed: usize, total: usize) -> u8 {
         .min(99) as u8
 }
 
-pub(super) fn job_progress_percent(
-    session: &Rc<RefCell<EditorSession>>,
-    job_id: EditorJobId,
-) -> u8 {
+pub(super) fn job_progress_percent(session: &EditorSession, job_id: EditorJobId) -> u8 {
     session
-        .borrow()
         .jobs()
         .iter()
         .find(|job| job.id == job_id)
         .map_or(0, |job| job.progress_percent)
 }
 
-pub(super) fn job_status(
-    session: &Rc<RefCell<EditorSession>>,
-    job_id: EditorJobId,
-) -> Option<EditorJobStatus> {
+pub(super) fn job_status(session: &EditorSession, job_id: EditorJobId) -> Option<EditorJobStatus> {
     session
-        .borrow()
         .jobs()
         .iter()
         .find(|job| job.id == job_id)
@@ -116,7 +105,7 @@ pub(super) fn job_status(
 }
 
 pub(super) fn flush_pending_progress(
-    session: &Rc<RefCell<EditorSession>>,
+    session: &mut EditorSession,
     pending: &mut Option<PendingJobProgress>,
 ) -> bool {
     let Some(pending) = pending.take() else {
@@ -125,14 +114,10 @@ pub(super) fn flush_pending_progress(
     if job_status(session, pending.job_id) != Some(EditorJobStatus::Running) {
         return false;
     }
-    session.borrow_mut().update_job_progress(
-        pending.job_id,
-        pending.progress_percent,
-        pending.message,
-    );
+    session.update_job_progress(pending.job_id, pending.progress_percent, pending.message);
     true
 }
 
 #[cfg(test)]
-#[path = "../../../tests/app/background_work/import_watcher/progress/mod.rs"]
+#[path = "../tests/import_watcher/progress/mod.rs"]
 mod tests;

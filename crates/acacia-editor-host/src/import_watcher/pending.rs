@@ -248,5 +248,5 @@ impl PendingReconciliation {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/app/background_work/import_watcher/pending/mod.rs"]
+#[path = "../tests/import_watcher/pending/mod.rs"]
 mod tests;

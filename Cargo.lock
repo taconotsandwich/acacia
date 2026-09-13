@@ -758,6 +758,7 @@ dependencies = [
  "acacia-gpu-test-support",
  "acacia-graph",
  "acacia-image",
+ "acacia-import",
  "acacia-light3d",
  "acacia-line",
  "acacia-loader",

@@ -136,5 +136,5 @@ pub(super) fn spawn_dependency_index_refresh(
 }
 
 #[cfg(test)]
-#[path = "../../../tests/app/background_work/import_watcher/workers/mod.rs"]
+#[path = "../tests/import_watcher/workers/mod.rs"]
 mod tests;

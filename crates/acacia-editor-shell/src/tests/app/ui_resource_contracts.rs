@@ -325,7 +325,7 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
     let surface_sync = include_str!("../../app/surface_sync.rs");
     let viewport_reflect = include_str!("../../app/viewport_reflect.rs");
     let viewport_startup = include_str!("../../app/viewport_startup.rs");
-    let import_events = include_str!("../../app/background_work/import_watcher/events.rs");
+    let import_events = include_str!("../../../../acacia-editor-host/src/import_watcher/events.rs");
     let toasts = include_str!("../../app/toast.rs");
     let thumbnails = include_str!("../../thumbnails.rs");
 
@@ -374,7 +374,7 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
         ),
         (
             "import_watcher",
-            include_str!("../../app/background_work/import_watcher.rs"),
+            include_str!("../../../../acacia-editor-host/src/import_watcher.rs"),
         ),
         ("import_events", import_events),
         (

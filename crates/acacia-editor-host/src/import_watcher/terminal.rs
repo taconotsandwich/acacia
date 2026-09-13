@@ -172,5 +172,5 @@ fn reduce_background_import_apply(
 }
 
 #[cfg(test)]
-#[path = "../../../tests/app/background_work/import_watcher/terminal/mod.rs"]
+#[path = "../tests/import_watcher/terminal/mod.rs"]
 mod tests;

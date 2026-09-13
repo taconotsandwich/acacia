@@ -5,18 +5,13 @@ use super::settled::settled_changes;
 use super::*;
 
 impl ImportWatcher {
-    pub(super) fn drain_fs_events(
-        &mut self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        floating_windows: &FloatingWindows,
-    ) {
+    pub(super) fn drain_fs_events(&mut self, session: &mut EditorSession) {
         let changes = settled_changes(&self.watch_root, self.watcher.drain());
         if changes.rescan {
             self.reconciliation.request();
         }
         for error in changes.errors {
-            self.report_watch_error(window, session, floating_windows, &error);
+            self.report_watch_error(session, &error);
         }
         self.absorb_paths(changes.paths);
     }
@@ -63,13 +58,7 @@ impl ImportWatcher {
         }
     }
 
-    pub(super) fn reconcile_filesystem(
-        &mut self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache,
-    ) {
+    pub(super) fn reconcile_filesystem(&mut self, session: &mut EditorSession) {
         if !self.reconciliation.is_pending() {
             return;
         }
@@ -84,12 +73,8 @@ impl ImportWatcher {
                 candidates.extend(self.dependency_index.values().flatten().cloned());
                 candidates.extend(self.pending_imports.pending_paths());
                 candidates.extend(self.held_retries.paths().cloned());
-                let paths = scan_project(
-                    &mut session.borrow_mut(),
-                    &self.project_dir,
-                    &self.watch_root,
-                    &candidates,
-                )?;
+                let paths =
+                    scan_project(session, &self.project_dir, &self.watch_root, &candidates)?;
                 Ok((watcher, paths))
             },
         );
@@ -97,31 +82,21 @@ impl ImportWatcher {
             Ok(Some((watcher, paths))) => {
                 self.watcher = watcher;
                 self.absorb_paths(paths);
-                sync_hints(
-                    window,
-                    session,
-                    floating_windows,
-                    thumbnails,
+                record_refresh(
+                    &mut self.refresh_hints,
                     &[EditorRefreshHint::Assets, EditorRefreshHint::Console],
                 );
             }
-            Err(error) => self.report_watch_error(window, session, floating_windows, &error),
+            Err(error) => self.report_watch_error(session, &error),
             Ok(None) => {}
         }
     }
 
-    fn report_watch_error(
-        &self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        floating_windows: &FloatingWindows,
-        error: &str,
-    ) {
-        eprintln!("acacia-editor-shell: auto-import watcher reconciliation pending: {error}");
-        push_console_entry_synced(
-            window,
+    fn report_watch_error(&mut self, session: &mut EditorSession, error: &str) {
+        eprintln!("acacia-editor-host: auto-import watcher reconciliation pending: {error}");
+        record_console(
             session,
-            floating_windows,
+            &mut self.refresh_hints,
             ConsoleEntry::warn(
                 format!("Auto-import watcher reconciliation pending: {error}"),
                 "assets",

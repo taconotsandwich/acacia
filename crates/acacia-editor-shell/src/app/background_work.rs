@@ -23,12 +23,12 @@ use super::viewport_reflect::reflect_world_to_viewport;
 use super::VIEWPORT_SETTLE_FRAME_REQUESTS;
 
 mod builds;
-mod import_watcher;
 mod model_thumbnails;
 
+use acacia_editor_host::import_watcher::{
+    build_import_watcher, ImportWatcher, ImportedAssetActionTracker,
+};
 use builds::{BuildTick, BuildWork};
-use import_watcher::events::ImportedAssetActionTracker;
-use import_watcher::{build_import_watcher, ImportWatcher};
 use model_thumbnails::{drive_thumbnail_surface, ThumbnailQueue};
 
 const IMPORT_ACTION_SCAN_INTERVAL: Duration = Duration::from_millis(400);
@@ -77,7 +77,7 @@ impl BackgroundWorkCoordinator {
             state: RefCell::new(Some(BackgroundWorkState {
                 logs,
                 builds: BuildWork::new(),
-                import_watcher: build_import_watcher(session, project_root),
+                import_watcher: build_import_watcher(&session.borrow(), project_root),
                 imported_asset_actions: ImportedAssetActionTracker::new(&initial_assets),
                 last_import_action_scan: Instant::now(),
                 thumbnail_renderer,
@@ -267,18 +267,21 @@ impl BackgroundWorkCoordinator {
         });
 
         let now = Instant::now();
-        let mut asset_changes = state
+        let update = state
             .import_watcher
             .as_mut()
-            .map(|watcher| {
-                watcher.tick(
-                    tick.window,
-                    tick.session,
-                    tick.ui.floating_windows(),
-                    tick.ui.thumbnails(),
-                )
-            })
+            .map(|watcher| watcher.tick(&mut tick.session.borrow_mut()))
             .unwrap_or_default();
+        if !update.refresh_hints.is_empty() {
+            sync_hints_surfaces(
+                tick.window,
+                &tick.session.borrow().snapshot(),
+                &update.refresh_hints,
+                tick.ui.floating_windows(),
+                tick.ui.thumbnails(),
+            );
+        }
+        let mut asset_changes = update.changes;
         let scan_due =
             now.duration_since(state.last_import_action_scan) >= IMPORT_ACTION_SCAN_INTERVAL;
         if !asset_changes.is_empty() || scan_due {

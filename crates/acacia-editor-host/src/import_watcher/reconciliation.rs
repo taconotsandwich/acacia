@@ -65,5 +65,5 @@ fn reconcile_paths(
 }
 
 #[cfg(test)]
-#[path = "../../../tests/app/background_work/import_watcher/reconciliation/mod.rs"]
+#[path = "../tests/import_watcher/reconciliation/mod.rs"]
 mod tests;

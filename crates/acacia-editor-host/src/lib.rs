@@ -6,6 +6,8 @@ pub mod game_view_metrics;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub mod graph_projection;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod import_watcher;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod project_init;

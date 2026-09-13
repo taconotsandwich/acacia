@@ -7,10 +7,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
-use std::rc::Rc;
 use std::thread::JoinHandle;
-
-use std::cell::RefCell;
 
 use acacia_editor::project;
 use acacia_editor::session::EditorSession;
@@ -21,17 +18,11 @@ use acacia_import::{
     ProjectImportService,
 };
 
-use crate::thumbnails::ThumbnailCache;
-use crate::MainWindow;
-
-use super::super::console::push_console_entry_synced;
-use super::super::floating_windows::FloatingWindows;
-use super::super::surface_sync::sync_hints_surfaces;
-
 mod build;
-pub(super) use build::build_import_watcher;
-pub(super) mod events;
+pub use build::build_import_watcher;
+mod events;
 use events::*;
+pub use events::{ImportedAssetActionTracker, ImportedAssetChanges};
 mod flight;
 use flight::ImportFlight;
 mod progress;
@@ -60,7 +51,8 @@ use workers::{
 /// Owns the OS watch, the pending source set, the single in-flight slot, and the
 /// worker channel. The background-work coordinator drives it once per UI tick
 /// via [`ImportWatcher::tick`].
-pub(super) struct ImportWatcher {
+pub struct ImportWatcher {
+    refresh_hints: Vec<EditorRefreshHint>,
     watcher: AssetWatcher,
     /// The project directory (== `EditorSession::project_path`), used to resolve
     /// relative paths for the worker.
@@ -98,6 +90,7 @@ impl ImportWatcher {
         let watcher = AssetWatcher::new(&watch_root).map_err(|err| err.to_string())?;
         let (tx, rx) = std::sync::mpsc::channel();
         Ok(Self {
+            refresh_hints: Vec::new(),
             watcher,
             project_dir,
             watch_root,
@@ -120,18 +113,12 @@ impl ImportWatcher {
 
     /// Drive one tick: absorb events, resolve completed workers, and spawn the
     /// next batch when the slot is free.
-    pub(super) fn tick(
-        &mut self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache,
-    ) -> ImportedAssetChanges {
+    pub fn tick(&mut self, session: &mut EditorSession) -> ImportWatchUpdate {
         reap_finished_threads(&mut self.worker_threads);
-        let changes = self.drain_worker_messages(window, session, floating_windows, thumbnails);
+        let changes = self.drain_worker_messages(session);
         self.refresh_package_importers();
-        self.drain_fs_events(window, session, floating_windows);
-        self.reconcile_filesystem(window, session, floating_windows, thumbnails);
+        self.drain_fs_events(session);
+        self.reconcile_filesystem(session);
         if let Some(batch) = self.pending_imports.next_batch(
             self.in_flight.is_some()
                 || self.dependency_index_retry_in_flight
@@ -139,10 +126,13 @@ impl ImportWatcher {
         ) {
             let batch = self.held_retries.merge_if_intersects(batch);
             if !batch.is_empty() {
-                self.spawn_batch(window, session, floating_windows, thumbnails, batch);
+                self.spawn_batch(session, batch);
             }
         }
-        changes
+        ImportWatchUpdate {
+            changes,
+            refresh_hints: std::mem::take(&mut self.refresh_hints),
+        }
     }
 
     fn refresh_package_importers(&mut self) {
@@ -156,7 +146,7 @@ impl ImportWatcher {
         ) {
             Ok(changed) => changed,
             Err(error) => {
-                eprintln!("acacia-editor-shell: auto-import importer reload failed: {error}");
+                eprintln!("acacia-editor-host: auto-import importer reload failed: {error}");
                 return;
             }
         };
@@ -178,27 +168,14 @@ impl ImportWatcher {
         }
     }
 
-    fn spawn_batch(
-        &mut self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache,
-        batch: Vec<String>,
-    ) {
+    fn spawn_batch(&mut self, session: &mut EditorSession, batch: Vec<String>) {
         let job_id = {
-            let mut session = session.borrow_mut();
+            let session = &mut *session;
             session.enqueue_job(EditorJobKind::ImportAssets, auto_import_label(&batch))
         };
         let cancel = ImportBatchCancellation::new();
         self.in_flight = Some(ImportFlight::new(job_id, cancel.clone(), batch.clone()));
-        sync_hints(
-            window,
-            session,
-            floating_windows,
-            thumbnails,
-            &[EditorRefreshHint::Jobs],
-        );
+        record_refresh(&mut self.refresh_hints, &[EditorRefreshHint::Jobs]);
         let worker = spawn_import_worker(
             self.tx.clone(),
             job_id,
@@ -209,7 +186,7 @@ impl ImportWatcher {
         self.worker_threads.push(worker);
     }
 
-    pub(super) fn request_cancel(&mut self, job_id: EditorJobId) -> bool {
+    pub fn request_cancel(&mut self, job_id: EditorJobId) -> bool {
         self.in_flight
             .as_ref()
             .is_some_and(|flight| flight.request_cancel(job_id))
@@ -237,38 +214,23 @@ impl ImportWatcher {
 
     fn finish_failed_import(
         &mut self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache,
+        session: &mut EditorSession,
         job_id: EditorJobId,
         failure: BackgroundWorkerFailure,
     ) -> bool {
         let Some(flight) = self.finish_flight(job_id) else {
             return false;
         };
-        let effect = apply_background_import_failure(&mut session.borrow_mut(), flight, failure);
+        let effect = apply_background_import_failure(session, flight, failure);
         if let Some(batch) = effect.retry_batch {
             self.held_retries
                 .hold_with_unavailable(batch.paths, batch.unavailable);
         }
-        sync_hints(
-            window,
-            session,
-            floating_windows,
-            thumbnails,
-            &effect.refresh_hints,
-        );
+        record_refresh(&mut self.refresh_hints, &effect.refresh_hints);
         true
     }
 
-    fn drain_worker_messages(
-        &mut self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        floating_windows: &FloatingWindows,
-        thumbnails: &ThumbnailCache,
-    ) -> ImportedAssetChanges {
+    fn drain_worker_messages(&mut self, session: &mut EditorSession) -> ImportedAssetChanges {
         let mut changes = ImportedAssetChanges::default();
         let mut pending_progress: Option<PendingJobProgress> = None;
         let mut jobs_dirty = false;
@@ -283,14 +245,13 @@ impl ImportWatcher {
                         continue;
                     }
                     {
-                        let mut session = session.borrow_mut();
+                        let session = &mut *session;
                         session.start_job(job_id);
                     }
                     jobs_dirty = true;
-                    push_console_entry_synced(
-                        window,
+                    record_console(
                         session,
-                        floating_windows,
+                        &mut self.refresh_hints,
                         ConsoleEntry::info(
                             format!("Auto-importing {count} asset(s) in the background."),
                             "assets",
@@ -355,10 +316,7 @@ impl ImportWatcher {
                                     }
                                 }
                                 Err(error) => {
-                                    push_console_entry_synced(
-                                        window,
-                                        session,
-                                        floating_windows,
+                                    record_console(session, &mut self.refresh_hints,
                                         ConsoleEntry::warn(
                                             format!(
                                                 "Auto-import dependency tracking refresh failed: {error}"
@@ -370,7 +328,7 @@ impl ImportWatcher {
                                 }
                             }
                             let apply = {
-                                let mut session = session.borrow_mut();
+                                let session = &mut *session;
                                 let apply =
                                     session.apply_background_import(&outcomes, &generation_sha256);
                                 if apply.is_success() {
@@ -379,7 +337,7 @@ impl ImportWatcher {
                                 apply
                             };
                             let effect = apply_background_import_terminal(
-                                &mut session.borrow_mut(),
+                                session,
                                 flight,
                                 BackgroundImportResult::Published {
                                     outcomes: &outcomes,
@@ -391,19 +349,13 @@ impl ImportWatcher {
                                 self.held_retries
                                     .hold_with_unavailable(batch.paths, batch.unavailable);
                             }
-                            sync_hints(
-                                window,
-                                session,
-                                floating_windows,
-                                thumbnails,
-                                &effect.refresh_hints,
-                            );
+                            record_refresh(&mut self.refresh_hints, &effect.refresh_hints);
                             jobs_dirty = true;
                             jobs_synced = true;
                         }
                         (ImportBatchCompletion::Cancelled, None) => {
                             let effect = apply_background_import_terminal(
-                                &mut session.borrow_mut(),
+                                session,
                                 flight,
                                 BackgroundImportResult::Cancelled,
                             );
@@ -412,13 +364,7 @@ impl ImportWatcher {
                                     .hold_with_unavailable(batch.paths, batch.unavailable);
                             }
                             jobs_dirty = true;
-                            sync_hints(
-                                window,
-                                session,
-                                floating_windows,
-                                thumbnails,
-                                &effect.refresh_hints,
-                            );
+                            record_refresh(&mut self.refresh_hints, &effect.refresh_hints);
                             jobs_synced = true;
                         }
                         _ => unreachable!(
@@ -429,10 +375,7 @@ impl ImportWatcher {
                 ImportWorkerMessage::ImportFailed { job_id, failure } => {
                     jobs_dirty |= flush_pending_progress(session, &mut pending_progress);
                     let completed = self.finish_failed_import(
-                        window,
                         session,
-                        floating_windows,
-                        thumbnails,
                         job_id,
                         BackgroundWorkerFailure::Import(failure),
                     );
@@ -442,10 +385,7 @@ impl ImportWatcher {
                 ImportWorkerMessage::WorkerFailed { job_id, error } => {
                     jobs_dirty |= flush_pending_progress(session, &mut pending_progress);
                     let completed = self.finish_failed_import(
-                        window,
                         session,
-                        floating_windows,
-                        thumbnails,
                         job_id,
                         BackgroundWorkerFailure::Infrastructure(error),
                     );
@@ -471,10 +411,9 @@ impl ImportWatcher {
                             }
                         }
                         Err(error) => {
-                            push_console_entry_synced(
-                                window,
+                            record_console(
                                 session,
-                                floating_windows,
+                                &mut self.refresh_hints,
                                 ConsoleEntry::warn(
                                     format!(
                                         "Auto-import dependency tracking retry failed: {error}"
@@ -482,13 +421,7 @@ impl ImportWatcher {
                                     "assets",
                                 ),
                             );
-                            sync_hints(
-                                window,
-                                session,
-                                floating_windows,
-                                thumbnails,
-                                &[EditorRefreshHint::Console],
-                            );
+                            record_refresh(&mut self.refresh_hints, &[EditorRefreshHint::Console]);
                         }
                     }
                 }
@@ -496,13 +429,7 @@ impl ImportWatcher {
         }
         jobs_dirty |= flush_pending_progress(session, &mut pending_progress);
         if jobs_dirty && !jobs_synced {
-            sync_hints(
-                window,
-                session,
-                floating_windows,
-                thumbnails,
-                &[EditorRefreshHint::Jobs],
-            );
+            record_refresh(&mut self.refresh_hints, &[EditorRefreshHint::Jobs]);
         }
         changes
     }
@@ -516,7 +443,7 @@ impl ImportWatcher {
         self.worker_threads.push(worker);
     }
 
-    pub(super) fn shutdown(&mut self) {
+    pub fn shutdown(&mut self) {
         cancel_and_join_threads(&mut self.in_flight, &mut self.worker_threads);
         self.dependency_index_retry_in_flight = false;
     }
@@ -527,30 +454,41 @@ impl Drop for ImportWatcher {
         self.shutdown();
     }
 }
-
-fn sync_hints(
-    window: &MainWindow,
-    session: &Rc<RefCell<EditorSession>>,
-    floating_windows: &FloatingWindows,
-    thumbnails: &ThumbnailCache,
-    hints: &[EditorRefreshHint],
-) {
-    let snapshot = session.borrow().snapshot();
-    sync_hints_surfaces(window, &snapshot, hints, floating_windows, thumbnails);
-}
-
 #[cfg(test)]
-#[path = "../../tests/app/background_work/import_watcher/atomic_batch_tests/mod.rs"]
+#[path = "tests/import_watcher/atomic_batch_tests/mod.rs"]
 mod atomic_batch_tests;
 #[cfg(test)]
-#[path = "../../tests/app/background_work/import_watcher/package_reload_tests/mod.rs"]
+#[path = "tests/import_watcher/package_reload_tests/mod.rs"]
 mod package_reload_tests;
 #[cfg(test)]
-#[path = "../../tests/app/background_work/import_watcher/queue_tests/mod.rs"]
+#[path = "tests/import_watcher/queue_tests/mod.rs"]
 mod queue_tests;
 #[cfg(test)]
-#[path = "../../tests/app/background_work/import_watcher/test_support/mod.rs"]
+#[path = "tests/import_watcher/test_support/mod.rs"]
 mod test_support;
 #[cfg(test)]
-#[path = "../../tests/app/background_work/import_watcher/mod.rs"]
+#[path = "tests/import_watcher/mod.rs"]
 mod tests;
+
+#[derive(Default)]
+pub struct ImportWatchUpdate {
+    pub changes: ImportedAssetChanges,
+    pub refresh_hints: Vec<EditorRefreshHint>,
+}
+
+fn record_console(
+    session: &mut EditorSession,
+    hints: &mut Vec<EditorRefreshHint>,
+    entry: ConsoleEntry,
+) {
+    session.push_console_entry(entry);
+    record_refresh(hints, &[EditorRefreshHint::Console]);
+}
+
+fn record_refresh(pending: &mut Vec<EditorRefreshHint>, hints: &[EditorRefreshHint]) {
+    for hint in hints {
+        if !pending.contains(hint) {
+            pending.push(hint.clone());
+        }
+    }
+}
