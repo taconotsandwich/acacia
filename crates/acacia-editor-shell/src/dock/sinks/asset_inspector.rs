@@ -11,20 +11,20 @@ use slint::SharedString;
 use crate::InspectorRow;
 
 #[cfg(feature = "editor-package-acacia-ui")]
-use super::asset_structure::{
-    css_structure_id_exists, is_css_stylesheet_asset, read_css_asset_source,
-};
-use super::asset_structure::{is_node_asset, read_node_asset_nodes};
+use super::asset_structure::css_structure_id_exists;
 use super::hierarchy::preorder_indices;
 use super::options::component_display_name;
 use super::{blank_inspector_row, inspector_row, section_header_row, InspectorOptions};
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor::authoring_source::{is_css_stylesheet_asset, read_css_asset_source};
+use acacia_editor::authoring_source::{is_node_asset, read_node_asset_nodes};
 
 pub(super) fn node_asset_inspector_rows(
     snapshot: &EditorPanelSnapshot,
     requested_node_id: &str,
 ) -> Option<Vec<InspectorRow>> {
     let asset = node_asset_target_asset(snapshot)?;
-    let nodes = match read_node_asset_nodes(snapshot, asset) {
+    let nodes = match read_node_asset_nodes(&snapshot.project_path, asset) {
         Ok(nodes) => nodes,
         Err(message) => return Some(vec![node_asset_detail_row("Error", message.as_str())]),
     };
@@ -354,7 +354,7 @@ pub(super) fn css_asset_inspector_rows(
     selected_structure_id: &str,
 ) -> Option<Vec<InspectorRow>> {
     let asset = css_asset_target_asset(snapshot)?;
-    let (_source_file, css) = match read_css_asset_source(snapshot, asset) {
+    let (_source_file, css) = match read_css_asset_source(&snapshot.project_path, asset) {
         Ok(source) => source,
         Err(message) => return Some(vec![css_asset_note_row(asset, "Error", message.as_str())]),
     };

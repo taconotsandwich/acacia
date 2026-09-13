@@ -314,43 +314,22 @@ fn resolve_ui_stylesheet_source_file(
     asset_id: &str,
     href: &str,
 ) -> Result<PathBuf, EditorProjectError> {
-    let href = href.trim();
-    let href_path = Path::new(href);
-    let extension = href_path
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default();
-    if href.is_empty()
-        || href.contains("://")
-        || href.contains('?')
-        || href.contains('#')
-        || !href_path.is_relative()
-        || !extension.eq_ignore_ascii_case("css")
+    use crate::authoring_source::{resolve_linked_stylesheet_file, LinkedStylesheetError};
+    resolve_linked_stylesheet_file(project_dir, ui_document_file, href).map_err(|error| match error
     {
-        return Err(EditorProjectError::InvalidUiStylesheetHref {
-            asset: asset_id.to_string(),
-            href: href.to_string(),
-        });
-    }
-
-    let document_dir = ui_document_file.parent().unwrap_or(project_dir);
-    let candidate = document_dir.join(href_path);
-    if !candidate.is_file() {
-        return Err(EditorProjectError::UiStylesheetNotFound {
-            asset: asset_id.to_string(),
-            href: href.to_string(),
-        });
-    }
-
-    let project_root = project_dir.canonicalize()?;
-    let canonical = candidate.canonicalize()?;
-    if !canonical.starts_with(&project_root) {
-        return Err(EditorProjectError::InvalidUiStylesheetHref {
-            asset: asset_id.to_string(),
-            href: href.to_string(),
-        });
-    }
-    Ok(candidate)
+        LinkedStylesheetError::InvalidHref | LinkedStylesheetError::OutsideProject => {
+            EditorProjectError::InvalidUiStylesheetHref {
+                asset: asset_id.into(),
+                href: href.trim().into(),
+            }
+        }
+        LinkedStylesheetError::Missing { href } => EditorProjectError::UiStylesheetNotFound {
+            asset: asset_id.into(),
+            href,
+        },
+        LinkedStylesheetError::ResolveProject(source)
+        | LinkedStylesheetError::ResolveStylesheet { source, .. } => source.into(),
+    })
 }
 
 fn ui_style_source_buffers(

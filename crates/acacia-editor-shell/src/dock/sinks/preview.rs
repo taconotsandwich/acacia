@@ -5,12 +5,13 @@ use crate::thumbnails::is_image_path;
 
 use super::PanelSurfaces;
 
-#[cfg(feature = "editor-package-acacia-ui")]
-use super::asset_structure::{is_css_stylesheet_asset, read_css_asset_source};
-use super::asset_structure::{is_node_asset, read_node_asset_nodes, selected_asset};
+use super::asset_structure::selected_asset;
 use super::hierarchy::{hierarchy_row_name, preorder_indices};
 #[cfg(feature = "editor-package-acacia-ui")]
-use super::ui_document::is_ui_document_asset;
+use acacia_editor::authoring_source::is_ui_document_asset;
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor::authoring_source::{is_css_stylesheet_asset, read_css_asset_source};
+use acacia_editor::authoring_source::{is_node_asset, read_node_asset_nodes};
 
 pub(super) fn set_viewport_context(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let bridge = surfaces.bridge();
@@ -151,7 +152,7 @@ fn node_asset_preview_component_summary(
     if !is_node_asset(asset) {
         return String::new();
     }
-    let Ok(nodes) = read_node_asset_nodes(snapshot, asset) else {
+    let Ok(nodes) = read_node_asset_nodes(&snapshot.project_path, asset) else {
         return String::new();
     };
     let selected_id = if nodes.iter().any(|node| node.id == selected_node_id) {
@@ -215,7 +216,7 @@ pub(super) fn css_source_preview(
     if !is_css_stylesheet_asset(asset) {
         return None;
     }
-    let text = match read_css_asset_source(snapshot, asset) {
+    let text = match read_css_asset_source(&snapshot.project_path, asset) {
         Ok((_source_file, css)) => truncate_source_preview(css),
         Err(message) => message,
     };

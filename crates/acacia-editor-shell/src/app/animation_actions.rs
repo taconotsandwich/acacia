@@ -5,8 +5,8 @@ use crate::EditorBridge;
 
 use super::action_surface::ActionSurface;
 use super::command_helpers::{asset_id_for_path, reveal_created_asset, run_command};
-use super::project_paths::unique_asset_stem;
 use super::ActionContext;
+use acacia_editor::project_paths::unique_asset_stem;
 
 pub(super) fn wire_animation_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();

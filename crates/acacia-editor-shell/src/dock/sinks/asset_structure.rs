@@ -1,5 +1,3 @@
-use std::path::{Path, PathBuf};
-
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
 
@@ -16,18 +14,16 @@ mod node_asset;
 #[path = "asset_structure/ui_document.rs"]
 mod ui_document;
 
+use acacia_editor::authoring_source::is_node_asset;
+
 #[cfg(feature = "editor-package-acacia-ui")]
 #[allow(unused_imports)]
 pub(super) use css_stylesheet::flatten_css_structure;
 #[cfg(feature = "editor-package-acacia-ui")]
-pub(super) use css_stylesheet::{
-    css_structure_id_exists, is_css_stylesheet_asset, read_css_asset_source,
-    set_css_stylesheet_structure,
-};
-pub(crate) use node_asset::is_node_asset;
+pub(super) use css_stylesheet::{css_structure_id_exists, set_css_stylesheet_structure};
 #[allow(unused_imports)]
 pub(super) use node_asset::selected_node_asset_row;
-pub(super) use node_asset::{read_node_asset_nodes, set_node_asset_structure};
+pub(super) use node_asset::set_node_asset_structure;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[allow(unused_imports)]
 pub(super) use ui_document::flatten_ui_structure;
@@ -97,16 +93,6 @@ pub(super) fn selected_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEnt
         .assets
         .iter()
         .find(|asset| asset.id == snapshot.selected_asset_id)
-}
-
-fn project_source_file(project_path: &str, source: &str) -> Option<PathBuf> {
-    let project_dir = Path::new(project_path);
-    [
-        project_dir.join(source),
-        project_dir.join("assets").join(source),
-    ]
-    .into_iter()
-    .find(|candidate| candidate.is_file())
 }
 
 #[cfg(test)]

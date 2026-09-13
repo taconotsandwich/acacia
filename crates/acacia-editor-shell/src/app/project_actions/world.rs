@@ -8,13 +8,12 @@ use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::console::push_console_error;
 use super::super::project_capabilities::{can_create_world_dimension, dimension_title};
-use super::super::project_paths::{
-    project_relative_path, save_world_as_filename_seed, world_open_argument,
-};
+use super::super::project_paths::{save_world_as_filename_seed, world_open_argument};
 use super::super::toast::ToastKind;
 use super::super::viewport_input::sync_active_tool_projection;
 use super::super::world_lifecycle::confirm_discard_unsaved_world;
 use super::super::{ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
+use acacia_editor::project_paths::project_relative_path;
 
 pub(super) fn wire_world_file_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();

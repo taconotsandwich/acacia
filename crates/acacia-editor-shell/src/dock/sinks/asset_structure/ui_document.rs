@@ -5,8 +5,8 @@ use slint::SharedString;
 
 use crate::HierarchyRow;
 
-use super::super::ui_document::{is_ui_document_asset, read_ui_document_outline};
 use super::super::{id_set, vec_model, PanelSurfaces};
+use acacia_editor::authoring_source::{is_ui_document_asset, read_ui_document_outline};
 
 pub fn set_ui_document_structure(
     surfaces: &PanelSurfaces,
@@ -21,7 +21,7 @@ pub fn set_ui_document_structure(
     structure.set_asset_structure_target_name(SharedString::from(asset.name.as_str()));
     structure.set_asset_structure_kind(SharedString::from("UI Document"));
 
-    match read_ui_document_outline(snapshot, asset) {
+    match read_ui_document_outline(&snapshot.project_path, asset) {
         Ok(outline) => {
             structure.set_asset_structure_authorable(true);
             let selected = selected_ui_structure_row(

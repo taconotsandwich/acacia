@@ -41,12 +41,8 @@ fn node_asset_preview_world(
 
     let source = node_asset_source_path(&asset.path)
         .ok_or_else(|| format!("Asset {} is not a Node asset source.", asset.id))?;
-    let source_file = project_source_file(&snapshot.project_path, &source)
-        .ok_or_else(|| format!("Node asset source '{source}' was not found."))?;
-    let content = std::fs::read_to_string(&source_file)
-        .map_err(|err| format!("Failed to read {}: {err}", source_file.display()))?;
-    let world = acacia_node::parse_node_file(&content)
-        .map_err(|err| format!("Failed to parse {}: {err}", source_file.display()))?;
+    let (source_file, world) =
+        acacia_editor::authoring_source::read_node_asset(&snapshot.project_path, asset)?;
     let selected_node_id = selected_node_id.to_string();
     Ok(ViewportPreviewWorld {
         key: ViewportPreviewKey::NodeAsset {

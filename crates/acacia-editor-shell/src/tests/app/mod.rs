@@ -11,12 +11,11 @@ use super::{
     editor_package_capabilities_for_project, enabled_build_targets_for_project, encode_png,
     game_view_profile, game_view_profile_labels, game_view_render_metrics,
     game_view_render_metrics_with_fallback, host_target_index, host_target_token,
-    managed_menu_entries, missing_editor_packages_for_project, node_asset_stem,
-    node_create_menu_entries, note_settings_apply_on_next_play, panel_point_to_buffer_px,
-    parse_labels, play_can_step_one_state, play_key_name, play_should_step_state, play_text_input,
-    project_path_matches_current, project_relative_path, project_settings_categories, remove_toast,
-    render_authoring_capabilities_for_project, resolve_control_route, save_world_as_filename_seed,
-    template_preset_rows, unique_asset_stem, unique_folder_name,
+    managed_menu_entries, missing_editor_packages_for_project, node_create_menu_entries,
+    note_settings_apply_on_next_play, panel_point_to_buffer_px, parse_labels,
+    play_can_step_one_state, play_key_name, play_should_step_state, play_text_input,
+    project_settings_categories, remove_toast, render_authoring_capabilities_for_project,
+    resolve_control_route, save_world_as_filename_seed, template_preset_rows,
     viewport_should_consume_play_snapshot, world_open_argument, AssetEntry, ControlRoute,
     EditorCommandResult, EditorPackageCapabilities, EditorSession, LiveArguments, PlayAction,
     RenderBufferMetrics, TimelineScrubAction, ToastKind, ViewportSurfaceMetrics,
@@ -30,6 +29,7 @@ use crate::managed_editor::{
     ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
 };
 use acacia_editor::play::PlaySessionState;
+use acacia_editor::project_paths::{node_asset_stem, unique_asset_stem, unique_folder_name};
 use acacia_editor::session::{EditorCommandErrorKind, EditorRefreshHint};
 use acacia_editor::state::{ComponentArrayOp, NewNodeParent, NodeDimension};
 use slint::Model;

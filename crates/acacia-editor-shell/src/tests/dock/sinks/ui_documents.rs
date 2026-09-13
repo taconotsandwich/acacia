@@ -210,7 +210,7 @@ fn css_asset_structure_and_inspector_rows_edit_stylesheet_fields() {
 
     let snapshot = state.snapshot();
     let asset = selected_asset(&snapshot).expect("selected CSS asset");
-    let (_source_file, css) = read_css_asset_source(&snapshot, asset).unwrap();
+    let (_source_file, css) = read_css_asset_source(&snapshot.project_path, asset).unwrap();
     let rules = acacia_editor::ui_document::stylesheet_rules(&css);
     let rows = flatten_css_structure(&rules, "decl:0:0", &HashSet::new(), "");
 
@@ -390,7 +390,7 @@ fn asset_structure_uses_selected_html_asset_without_inspector_target() {
         .expect("Asset Structure should use the selected HTML asset");
     assert_eq!(asset.id, "ui-asset");
 
-    let outline = read_ui_document_outline(&snapshot, asset)
+    let outline = read_ui_document_outline(&snapshot.project_path, asset)
         .expect("selected HTML asset should expose Asset Structure rows");
     assert_eq!(outline.len(), 2);
     assert_eq!(outline[0].id, "menu");
@@ -437,7 +437,8 @@ dimension = "general"
     state.select_asset("node-asset");
 
     let snapshot = state.snapshot();
-    let nodes = read_node_asset_nodes(&snapshot, &asset).expect("read node asset nodes");
+    let nodes =
+        read_node_asset_nodes(&snapshot.project_path, &asset).expect("read node asset nodes");
     let selected = selected_node_asset_row(&nodes, "", "node-asset", "");
     let selected_ids = HashSet::new();
     let rows = flatten_hierarchy(

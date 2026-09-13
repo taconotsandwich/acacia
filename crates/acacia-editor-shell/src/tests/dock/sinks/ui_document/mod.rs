@@ -29,10 +29,6 @@ fn ui_document_sink_rows_are_split_by_concern() {
 
     for helper in [
         "ui_document_target_asset",
-        "is_ui_document_asset",
-        "ui_document_source_path",
-        "read_ui_document_outline",
-        "read_ui_document_source",
         "selected_ui_element",
         "ui_document_header_row",
         "ui_document_element_row",
@@ -54,8 +50,6 @@ fn ui_document_sink_rows_are_split_by_concern() {
 
     for helper in [
         "ui_document_stylesheet_rows",
-        "read_linked_stylesheet",
-        "resolve_linked_stylesheet_file",
         "ui_stylesheet_header_row",
         "ui_stylesheet_field_row",
         "ui_stylesheet_note_row",

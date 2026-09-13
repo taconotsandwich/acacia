@@ -133,12 +133,7 @@ use self::project_capabilities::{
     build_target_for_project, host_target_index, host_target_token, sync_build_targets_for_project,
 };
 #[cfg(test)]
-use self::project_paths::{node_asset_stem, unique_asset_stem};
-#[cfg(test)]
-use self::project_paths::{
-    project_path_matches_current, project_relative_path, save_world_as_filename_seed,
-    unique_folder_name, world_open_argument,
-};
+use self::project_paths::{save_world_as_filename_seed, world_open_argument};
 use self::refresh::apply_refresh;
 use self::render_coordinator::RenderCoordinator;
 use self::startup_report::{report_startup_failed, report_startup_ready};
@@ -151,6 +146,7 @@ use self::viewport_play_input::{play_key_name, play_text_input};
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use self::viewport_preview::ui_document_preview_world;
 use self::viewport_startup::summarize;
+
 #[cfg(test)]
 use acacia_editor_host::project_init::project_settings_categories;
 #[cfg(test)]

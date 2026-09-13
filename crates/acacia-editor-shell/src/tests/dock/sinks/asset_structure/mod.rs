@@ -19,12 +19,7 @@ fn asset_kind_builders_are_split_from_asset_structure_root() {
         );
     }
 
-    for helper in [
-        "set_node_asset_structure",
-        "is_node_asset",
-        "read_node_asset_nodes",
-        "selected_node_asset_row",
-    ] {
+    for helper in ["set_node_asset_structure", "selected_node_asset_row"] {
         let signature = format!("{}{}", "fn ", helper);
         assert!(
             !root_src.contains(&signature),
@@ -56,8 +51,6 @@ fn asset_kind_builders_are_split_from_asset_structure_root() {
 
     for helper in [
         "set_css_stylesheet_structure",
-        "is_css_stylesheet_asset",
-        "read_css_asset_source",
         "selected_css_structure_row",
         "css_structure_id_exists",
         "flatten_css_structure",

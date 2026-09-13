@@ -8,8 +8,8 @@ use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::{
     asset_id_for_path, merge_command_hints, reveal_created_asset, run_command,
 };
-use super::super::project_paths::{unique_asset_stem, unique_folder_name};
 use super::super::ActionContext;
+use acacia_editor::project_paths::{unique_asset_stem, unique_folder_name};
 
 pub(super) fn wire_core_asset_create_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();

@@ -5,9 +5,9 @@ use crate::AssetsContract;
 
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
-use super::super::project_paths::project_relative_path;
 use super::super::surface_sync::sync_hints_surfaces;
 use super::super::ActionContext;
+use acacia_editor::project_paths::project_relative_path;
 
 pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();

@@ -21,13 +21,13 @@ use super::super::command_helpers::asset_id_for_path;
     feature = "editor-package-acacia-ui"
 ))]
 use super::super::command_helpers::{reveal_created_asset, run_command};
+use super::super::ActionContext;
 #[cfg(any(
     feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-rendering3d",
     feature = "editor-package-acacia-ui"
 ))]
-use super::super::project_paths::unique_asset_stem;
-use super::super::ActionContext;
+use acacia_editor::project_paths::unique_asset_stem;
 
 pub(super) fn wire_package_asset_create_actions(
     surface: ActionSurface<'_>,

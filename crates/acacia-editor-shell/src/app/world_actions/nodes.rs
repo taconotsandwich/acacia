@@ -7,9 +7,9 @@ use super::super::command_helpers::{
     apply_live_node_edit, asset_id_for_path, reveal_created_asset, run_command,
 };
 use super::super::console::push_console_error;
-use super::super::project_paths::{node_asset_stem, unique_asset_stem};
 use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::ActionContext;
+use acacia_editor::project_paths::{node_asset_stem, unique_asset_stem};
 
 pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();

@@ -206,7 +206,7 @@ pub(super) fn smoke_assert_inspector_paths(
             asset.id.clone(),
             asset.name.clone(),
             asset.kind.clone(),
-            crate::dock::sinks::is_node_asset(asset),
+            acacia_editor::authoring_source::is_node_asset(asset),
         )
     };
 

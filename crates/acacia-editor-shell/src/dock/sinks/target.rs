@@ -4,11 +4,11 @@ use slint::SharedString;
 use super::PanelSurfaces;
 
 use super::asset_inspector::node_asset_target_asset;
-use super::asset_structure::read_node_asset_nodes;
 use super::assets::{asset_data_type_label, asset_icon};
 use super::hierarchy::preorder_indices;
 #[cfg(feature = "editor-package-acacia-ui")]
 pub(super) use super::ui_document::UiElementInspectorTarget;
+use acacia_editor::authoring_source::read_node_asset_nodes;
 #[cfg(not(feature = "editor-package-acacia-ui"))]
 pub(super) struct UiElementInspectorTarget;
 
@@ -74,7 +74,7 @@ pub(super) fn set_inspector_target(
     }
 
     if let Some(asset) = node_asset_target_asset(snapshot) {
-        if let Ok(nodes) = read_node_asset_nodes(snapshot, asset) {
+        if let Ok(nodes) = read_node_asset_nodes(&snapshot.project_path, asset) {
             let requested_node_id = surfaces
                 .asset_structure()
                 .get_asset_structure_selected_id()

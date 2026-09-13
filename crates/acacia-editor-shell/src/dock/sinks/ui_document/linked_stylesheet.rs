@@ -1,18 +1,17 @@
-use std::path::{Path, PathBuf};
-
+use acacia_editor::authoring_source::read_linked_stylesheet;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
 
 use crate::InspectorRow;
 
 use super::super::blank_inspector_row;
-use super::outline::read_ui_document_source;
+use acacia_editor::authoring_source::read_ui_document_source;
 
 pub(super) fn ui_document_stylesheet_rows(
     snapshot: &EditorPanelSnapshot,
     asset: &AssetEntry,
 ) -> Vec<InspectorRow> {
-    let Ok((source_file, markup)) = read_ui_document_source(snapshot, asset) else {
+    let Ok((source_file, markup)) = read_ui_document_source(&snapshot.project_path, asset) else {
         return Vec::new();
     };
     let source = acacia_editor::ui_document::ui_source(&markup);
@@ -61,55 +60,6 @@ pub(super) fn ui_document_stylesheet_rows(
         }
     }
     rows
-}
-
-pub(super) fn read_linked_stylesheet(
-    project_path: &str,
-    ui_document_file: &Path,
-    href: &str,
-) -> Result<String, String> {
-    let stylesheet_file = resolve_linked_stylesheet_file(project_path, ui_document_file, href)?;
-    std::fs::read_to_string(&stylesheet_file)
-        .map_err(|err| format!("Failed to read {}: {err}", stylesheet_file.display()))
-}
-
-pub(super) fn resolve_linked_stylesheet_file(
-    project_path: &str,
-    ui_document_file: &Path,
-    href: &str,
-) -> Result<PathBuf, String> {
-    let href = href.trim();
-    let href_path = Path::new(href);
-    let extension = href_path
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default();
-    if href.is_empty()
-        || href.contains("://")
-        || href.contains('?')
-        || href.contains('#')
-        || !href_path.is_relative()
-        || !extension.eq_ignore_ascii_case("css")
-    {
-        return Err("Only project-local relative .css stylesheet hrefs are editable.".to_string());
-    }
-
-    let project_dir = Path::new(project_path);
-    let document_dir = ui_document_file.parent().unwrap_or(project_dir);
-    let candidate = document_dir.join(href_path);
-    if !candidate.is_file() {
-        return Err(format!("Stylesheet file '{href}' was not found."));
-    }
-    let project_root = project_dir
-        .canonicalize()
-        .map_err(|err| format!("Failed to resolve project path: {err}"))?;
-    let canonical = candidate
-        .canonicalize()
-        .map_err(|err| format!("Failed to resolve stylesheet '{href}': {err}"))?;
-    if !canonical.starts_with(project_root) {
-        return Err("Stylesheet href must stay inside the project.".to_string());
-    }
-    Ok(candidate)
 }
 
 pub(super) fn ui_stylesheet_header_row(

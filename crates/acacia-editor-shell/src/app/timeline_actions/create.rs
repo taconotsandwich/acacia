@@ -4,8 +4,8 @@ use crate::EditorBridge;
 
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::{asset_id_for_path, reveal_created_asset, run_command};
-use super::super::project_paths::unique_asset_stem;
 use super::super::ActionContext;
+use acacia_editor::project_paths::unique_asset_stem;
 
 pub(super) fn wire_timeline_create_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();

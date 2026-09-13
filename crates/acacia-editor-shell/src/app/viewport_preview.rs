@@ -1,5 +1,7 @@
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor::authoring_source::ui_document_source_path;
+use acacia_editor::authoring_source::{node_asset_source_path, project_source_file};
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use acacia_core::AssetId;
@@ -225,33 +227,6 @@ pub(super) fn is_ui_document_preview_asset(asset: &AssetEntry) -> bool {
 #[cfg(not(feature = "editor-package-acacia-ui"))]
 pub(super) fn is_ui_document_preview_asset(_asset: &AssetEntry) -> bool {
     false
-}
-
-fn node_asset_source_path(path: &str) -> Option<String> {
-    let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
-    let ext = Path::new(source)
-        .extension()
-        .and_then(|value| value.to_str())?;
-    matches!(ext, "acacia").then(|| source.to_string())
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
-fn ui_document_source_path(path: &str) -> Option<String> {
-    let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
-    let ext = Path::new(source)
-        .extension()
-        .and_then(|value| value.to_str())?;
-    matches!(ext, "html" | "htm").then(|| source.to_string())
-}
-
-fn project_source_file(project_path: &str, source: &str) -> Option<PathBuf> {
-    let project_dir = Path::new(project_path);
-    [
-        project_dir.join(source),
-        project_dir.join("assets").join(source),
-    ]
-    .into_iter()
-    .find(|candidate| candidate.is_file())
 }
 
 mod worlds;

@@ -1,5 +1,5 @@
+use acacia_editor::authoring_source::read_node_asset_nodes;
 use std::collections::HashSet;
-use std::path::Path;
 
 use acacia_editor::state::{editor_diagnostics_for_nodes, AssetEntry, EditorPanelSnapshot, Node};
 use slint::SharedString;
@@ -8,7 +8,6 @@ use crate::HierarchyRow;
 
 use super::super::hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
 use super::super::{id_set, vec_model, PanelSurfaces};
-use super::project_source_file;
 
 pub fn set_node_asset_structure(
     surfaces: &PanelSurfaces,
@@ -24,7 +23,7 @@ pub fn set_node_asset_structure(
     structure.set_asset_structure_kind(SharedString::from("Node Asset"));
     structure.set_asset_structure_authorable(false);
 
-    match read_node_asset_nodes(snapshot, asset) {
+    match read_node_asset_nodes(&snapshot.project_path, asset) {
         Ok(nodes) => {
             let selected = selected_node_asset_row(
                 &nodes,
@@ -67,37 +66,6 @@ pub fn set_node_asset_structure(
             structure.set_asset_structure_status(SharedString::from(message.as_str()));
         }
     }
-}
-
-pub fn is_node_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.node.nodeasset" || node_asset_source_path(&asset.path).is_some()
-}
-
-fn node_asset_source_path(path: &str) -> Option<String> {
-    let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
-    let ext = Path::new(source)
-        .extension()
-        .and_then(|value| value.to_str())?;
-    matches!(ext, "acacia").then(|| source.to_string())
-}
-
-pub fn read_node_asset_nodes(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Result<Vec<Node>, String> {
-    let source = node_asset_source_path(&asset.path)
-        .ok_or_else(|| format!("Asset {} is not a Node asset source.", asset.id))?;
-    let source_file = project_source_file(&snapshot.project_path, &source)
-        .ok_or_else(|| format!("Node asset source '{source}' was not found."))?;
-    let content = std::fs::read_to_string(&source_file)
-        .map_err(|err| format!("Failed to read {}: {err}", source_file.display()))?;
-    let node_file = acacia_node::parse_node_file(&content).map_err(|err| err.to_string())?;
-    let format_version = node_file.header.format_version;
-    Ok(node_file
-        .nodes
-        .into_iter()
-        .map(|node| Node::from_node_data(node, format_version))
-        .collect())
 }
 
 pub fn selected_node_asset_row(

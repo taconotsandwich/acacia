@@ -10,9 +10,9 @@ use slint::{Color, SharedString};
 use crate::InspectorRow;
 
 use super::super::{blank_inspector_row, parse_swatch_color, vec_model};
-use super::linked_stylesheet::read_linked_stylesheet;
 use super::style_specs::UI_STYLE_GROUPS;
 use super::UiDocumentStyleSource;
+use acacia_editor::authoring_source::read_linked_stylesheet;
 
 pub(super) fn ui_document_style_sources(
     snapshot: &EditorPanelSnapshot,

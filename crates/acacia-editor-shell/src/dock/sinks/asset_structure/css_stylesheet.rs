@@ -1,5 +1,5 @@
+use acacia_editor::authoring_source::{is_css_stylesheet_asset, read_css_asset_source};
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
 
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
@@ -7,7 +7,6 @@ use slint::SharedString;
 use crate::HierarchyRow;
 
 use super::super::{id_set, vec_model, PanelSurfaces};
-use super::project_source_file;
 
 pub fn set_css_stylesheet_structure(
     surfaces: &PanelSurfaces,
@@ -23,7 +22,7 @@ pub fn set_css_stylesheet_structure(
     structure.set_asset_structure_kind(SharedString::from("CSS Stylesheet"));
     structure.set_asset_structure_authorable(false);
 
-    match read_css_asset_source(snapshot, asset) {
+    match read_css_asset_source(&snapshot.project_path, asset) {
         Ok((_source_file, css)) => {
             let rules = acacia_editor::ui_document::stylesheet_rules(&css);
             let selected = selected_css_structure_row(
@@ -54,34 +53,8 @@ pub fn set_css_stylesheet_structure(
     }
 }
 
-pub fn is_css_stylesheet_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.uicore.cascadingstylesheets"
-        || css_stylesheet_source_path(&asset.path).is_some()
-}
-
 pub fn is_css_stylesheet_asset_cfg(asset: &AssetEntry) -> bool {
     is_css_stylesheet_asset(asset)
-}
-
-fn css_stylesheet_source_path(path: &str) -> Option<String> {
-    let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
-    let ext = Path::new(source)
-        .extension()
-        .and_then(|value| value.to_str())?;
-    matches!(ext, "css").then(|| source.to_string())
-}
-
-pub fn read_css_asset_source(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Result<(PathBuf, String), String> {
-    let source = css_stylesheet_source_path(&asset.path)
-        .ok_or_else(|| format!("Asset {} is not a CSS stylesheet source.", asset.id))?;
-    let source_file = project_source_file(&snapshot.project_path, &source)
-        .ok_or_else(|| format!("CSS stylesheet source '{source}' was not found."))?;
-    let css = std::fs::read_to_string(&source_file)
-        .map_err(|err| format!("Failed to read {}: {err}", source_file.display()))?;
-    Ok((source_file, css))
 }
 
 fn selected_css_structure_row(

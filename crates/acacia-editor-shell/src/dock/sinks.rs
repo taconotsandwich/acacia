@@ -18,7 +18,7 @@ mod activity;
 mod asset_inspector;
 #[path = "sinks/asset_structure.rs"]
 mod asset_structure;
-pub(crate) use asset_structure::is_node_asset;
+
 #[path = "sinks/assets.rs"]
 mod assets;
 #[path = "sinks/hierarchy.rs"]
@@ -80,6 +80,10 @@ use crate::{
     WorldHierarchyContract,
 };
 
+#[cfg(all(test, feature = "editor-package-acacia-ui"))]
+use acacia_editor::authoring_source::read_ui_document_outline;
+#[cfg(test)]
+use acacia_editor::authoring_source::{read_css_asset_source, read_node_asset_nodes};
 #[cfg(test)]
 use activity::{
     debugger_rows, log_row, task_rows, task_status_label, visible_log_entries, LogOptions,
@@ -90,8 +94,7 @@ use asset_inspector::{css_asset_inspector_rows, node_asset_inspector_rows};
 use asset_structure::set_asset_structure;
 #[cfg(test)]
 use asset_structure::{
-    flatten_css_structure, flatten_ui_structure, read_css_asset_source, read_node_asset_nodes,
-    selected_asset, selected_node_asset_row,
+    flatten_css_structure, flatten_ui_structure, selected_asset, selected_node_asset_row,
 };
 #[cfg(test)]
 pub(crate) use assets::asset_kind_icon;
@@ -141,7 +144,7 @@ use timeline::{animation_rows, animation_selected_key, animation_selected_key_in
 use timeline::{set_animation, set_timeline};
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use ui_document::{
-    css_swatch_color, read_ui_document_outline, ui_document_error_row, ui_document_inspector_rows,
+    css_swatch_color, ui_document_error_row, ui_document_inspector_rows,
     ui_document_prepare_authoring_row, ui_document_target_asset,
 };
 

@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use acacia_editor::authoring_source::is_ui_document_asset;
 
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
@@ -37,51 +37,6 @@ pub fn ui_document_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&Asset
         }
         _ => None,
     }
-}
-
-pub fn is_ui_document_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.uicore.compileduidocument"
-        || ui_document_source_path(&asset.path).is_some()
-}
-
-pub(super) fn ui_document_source_path(path: &str) -> Option<String> {
-    let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
-    let ext = Path::new(source)
-        .extension()
-        .and_then(|value| value.to_str())?;
-    matches!(ext, "html" | "htm").then(|| source.to_string())
-}
-
-pub fn read_ui_document_outline(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Result<Vec<acacia_editor::ui_document::UiDocumentOutlineRow>, String> {
-    let (_source_file, markup) = read_ui_document_source(snapshot, asset)?;
-    let source = acacia_editor::ui_document::ui_source(&markup);
-    Ok(acacia_editor::ui_document::outline_rows(&source))
-}
-
-pub(super) fn read_ui_document_source(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Result<(PathBuf, String), String> {
-    let source = ui_document_source_path(&asset.path)
-        .ok_or_else(|| format!("Asset {} is not a UIDocument source.", asset.id))?;
-    let source_file = project_source_file(&snapshot.project_path, &source)
-        .ok_or_else(|| format!("UI document source '{source}' was not found."))?;
-    let markup = std::fs::read_to_string(&source_file)
-        .map_err(|err| format!("Failed to read {}: {err}", source_file.display()))?;
-    Ok((source_file, markup))
-}
-
-pub(super) fn project_source_file(project_path: &str, source: &str) -> Option<PathBuf> {
-    let project_dir = Path::new(project_path);
-    [
-        project_dir.join(source),
-        project_dir.join("assets").join(source),
-    ]
-    .into_iter()
-    .find(|candidate| candidate.is_file())
 }
 
 /// The element the inspector edits. Only an element carrying an authoring

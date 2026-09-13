@@ -17,18 +17,17 @@ mod style_facts;
 mod style_rows;
 
 pub(super) use outline::{
-    is_ui_document_asset, read_ui_document_outline, ui_document_error_row,
-    ui_document_prepare_authoring_row, ui_document_target_asset,
+    ui_document_error_row, ui_document_prepare_authoring_row, ui_document_target_asset,
 };
 #[allow(unused_imports)]
 pub(super) use style_rows::css_swatch_color;
 
+use acacia_editor::authoring_source::read_ui_document_source;
 use authoring::ui_document_authoring_rows;
 use linked_stylesheet::ui_document_stylesheet_rows;
 use outline::ui_document_element_detail_rows;
 use outline::{
-    read_ui_document_source, selected_ui_element, ui_document_element_row, ui_document_header_row,
-    MISSING_AUTHORING_IDS,
+    selected_ui_element, ui_document_element_row, ui_document_header_row, MISSING_AUTHORING_IDS,
 };
 use style_facts::ui_document_style_fact_rows;
 use style_rows::{ui_document_style_property_rows, ui_document_style_sources};
@@ -84,7 +83,7 @@ pub(super) fn ui_document_inspector_rows(
     let mut focused_element = false;
 
     if !collapsed {
-        match read_ui_document_source(snapshot, asset) {
+        match read_ui_document_source(&snapshot.project_path, asset) {
             Ok((source_file, markup)) => {
                 let source = acacia_editor::ui_document::ui_source(&markup);
                 let outline = acacia_editor::ui_document::outline_rows(&source);
