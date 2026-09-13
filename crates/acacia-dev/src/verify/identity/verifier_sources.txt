@@ -1,6 +1,7 @@
 .cargo/config.toml
 .config/just/coverage.just
 .config/just/maintenance.just
+.config/nextest.toml
 Cargo.lock
 Cargo.toml
 crates/acacia-acceptance/Cargo.toml
@@ -358,7 +359,9 @@ crates/acacia-dev/src/verify/evidence/acceptance_catalog.rs
 crates/acacia-dev/src/verify/evidence/configuration.rs
 crates/acacia-dev/src/verify/evidence/configuration/selection.rs
 crates/acacia-dev/src/verify/evidence/configuration/selection/command.rs
+crates/acacia-dev/src/verify/evidence/configuration/selection/command/harness.rs
 crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory.rs
+crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/catalog.rs
 crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/deferred_targets.tsv
 crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/generated_catalog.rs
 crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/model.rs
@@ -377,6 +380,7 @@ crates/acacia-dev/src/verify/evidence/libtest/error.rs
 crates/acacia-dev/src/verify/evidence/libtest/qualification.rs
 crates/acacia-dev/src/verify/evidence/libtest/tolerated_failures.rs
 crates/acacia-dev/src/verify/evidence/libtest_contract.rs
+crates/acacia-dev/src/verify/evidence/nextest.rs
 crates/acacia-dev/src/verify/evidence/step_id.rs
 crates/acacia-dev/src/verify/identity.rs
 crates/acacia-dev/src/verify/identity/verifier_sources.txt
@@ -400,6 +404,7 @@ crates/acacia-dev/src/verify/step.rs
 crates/acacia-dev/src/verify/step/completion.rs
 crates/acacia-dev/src/verify/step/configuration.rs
 crates/acacia-dev/src/verify/step/environment.rs
+crates/acacia-dev/src/verify/step/nextest.rs
 crates/acacia-dev/src/verify/step/review.rs
 crates/acacia-dev/src/verify/step/scheduling.rs
 crates/acacia-dev/src/verify/step_support.rs

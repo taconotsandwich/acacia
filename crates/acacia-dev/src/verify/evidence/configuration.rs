@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 
-use super::{AcceptanceCatalog, ArtifactInspectionCommand, CargoTestTarget, LibtestTarget};
+use super::{
+    AcceptanceCatalog, ArtifactInspectionCommand, CargoTestTarget, LibtestRunner, LibtestTarget,
+};
 
 mod selection;
 
@@ -19,7 +21,10 @@ pub(crate) use self::selection::{
 
 pub(crate) fn is_test_command(program: &str, args: &[&str]) -> bool {
     match program {
-        "cargo" => cargo_command(args).is_some_and(|(command, _)| command == "test"),
+        "cargo" => {
+            cargo_command(args).is_some_and(|(command, _)| command == "test")
+                || args.starts_with(&["nextest", "run"])
+        }
         "dotnet" => args.first().copied() == Some("test"),
         _ => false,
     }
@@ -266,8 +271,46 @@ pub(super) fn libtest_configuration_error(
     args: &[&str],
     target: &LibtestTarget,
 ) -> Option<String> {
-    if program != "cargo" || args.first().copied() != Some("test") {
-        return Some("libtest-target evidence requires a cargo test command".to_string());
+    let prefix: &[&str] = match target.runner {
+        LibtestRunner::Cargo => &["test"],
+        LibtestRunner::Nextest => &["nextest", "run"],
+    };
+    if program != "cargo" || !args.starts_with(prefix) {
+        return Some(format!(
+            "libtest-target evidence requires cargo {}",
+            prefix.join(" ")
+        ));
+    }
+    if target.runner == LibtestRunner::Nextest {
+        if target.selection.package_wide
+            || target
+                .required_suites
+                .iter()
+                .any(|suite| matches!(suite.target, CargoTestTarget::DocTests(_)))
+        {
+            return Some(
+                "nextest evidence requires explicit binary targets; doctests use Cargo".into(),
+            );
+        }
+        if args.iter().any(|arg| {
+            [
+                "--profile",
+                "--jobs",
+                "-j",
+                "--test-threads",
+                "--format",
+                "--nocapture",
+                "--shuffle",
+                "--color",
+                "--message-format",
+            ]
+            .iter()
+            .any(|option| *arg == *option || arg.starts_with(&format!("{option}=")))
+        }) {
+            return Some(
+                "nextest execution and output options are owned by the verifier profile".into(),
+            );
+        }
     }
     if target.required_suites.is_empty() {
         return Some("libtest-target requires at least one exact suite identity".to_string());

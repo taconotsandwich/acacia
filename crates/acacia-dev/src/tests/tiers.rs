@@ -33,7 +33,8 @@ fn physics_tier_gates_all_four_backend_crates() {
     assert!(
         steps.iter().any(|step| step.args
             == vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-physics3d",
                 "--no-default-features",
@@ -47,7 +48,8 @@ fn physics_tier_gates_all_four_backend_crates() {
     assert!(
         steps.iter().any(|step| step.args
             == vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-physics2d",
                 "--no-default-features",

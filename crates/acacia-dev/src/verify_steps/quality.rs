@@ -47,10 +47,10 @@ fn quality_toolchain_pin_step() -> Step {
 }
 
 fn quality_dependency_contract_step() -> Step {
-    libtest_step(
+    nextest_step(
         "quality.dependency-contract",
         "workspace dependency boundary contract",
-        vec!["test", "-p", "acacia-dev", "--test", "dependency_contract"],
+        vec!["nextest", "run", "-p", "acacia-dev", "--test", "dependency_contract"],
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-dev",
@@ -62,11 +62,12 @@ fn quality_dependency_contract_step() -> Step {
 }
 
 fn quality_managed_abi_contract_step() -> Step {
-    libtest_step(
+    nextest_step(
         "quality.managed-abi-contract",
         "managed ABI generated-artifact parity",
         vec![
-            "test",
+            "nextest",
+            "run",
             "-p",
             "acacia-bindgen",
             "--test",

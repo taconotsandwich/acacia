@@ -48,6 +48,7 @@ fn subjects_for_suite(
     targets: &CargoInventory,
 ) -> BTreeSet<WorkspaceSubject> {
     let target = LibtestTarget {
+        runner: crate::verify::LibtestRunner::Cargo,
         packages: vec!["fixture"],
         selection: LibtestSelection::new(None, false, false),
         required_suites: vec![LibtestSuite::new("fixture", suite_target)],

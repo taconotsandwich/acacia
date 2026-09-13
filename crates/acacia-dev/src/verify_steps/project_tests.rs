@@ -43,11 +43,12 @@ fn project_test_fast_steps() -> Vec<Step> {
     .collect::<Vec<_>>();
     steps.extend(project_test_doc_steps());
     steps.extend([
-        libtest_step(
+        nextest_step(
             "fast.test-framework-runner",
             "project test worker transport, selection, and report contracts",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "--locked",
                 "-p",
                 "acacia-test-runner",
@@ -61,11 +62,12 @@ fn project_test_fast_steps() -> Vec<Step> {
             )],
         )
         .with_timeout(Duration::from_secs(900)),
-        libtest_step(
+        nextest_step(
             "fast.test-framework-cli",
             "project test CLI selection, progress, and reports",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "--locked",
                 "-p",
                 "acacia-cli",
@@ -84,11 +86,12 @@ fn project_test_fast_steps() -> Vec<Step> {
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(1_200)),
-        libtest_step(
+        nextest_step(
             "fast.test-framework-cli-process",
             "project test CLI process cancellation and typed failure responses",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "--locked",
                 "-p",
                 "acacia-cli",

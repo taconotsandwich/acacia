@@ -35,11 +35,12 @@ pub(crate) fn video_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(900)),
         video_conformance_step(),
-        libtest_step(
+        nextest_step(
             "video.importer",
             "video importer tests",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-import",
                 "--lib",
@@ -192,11 +193,12 @@ fn packed_lifecycle_command(id: &'static str, name: &'static str) -> Step {
 fn video_conformance_step() -> Step {
     const SELECTION: &str = "conformance::tests::";
 
-    libtest_step(
+    nextest_step(
         "video.decode-conformance",
         "video decode backend conformance",
         vec![
-            "test",
+            "nextest",
+            "run",
             "--locked",
             "-p",
             "acacia-video-fixtures",

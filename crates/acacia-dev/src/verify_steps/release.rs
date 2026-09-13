@@ -1,20 +1,21 @@
 pub(crate) fn release_steps() -> Vec<Step> {
     vec![
-        libtest_step(
+        nextest_step(
             "release.build-target-profile-contracts",
             "build target and profile contract tests",
-            vec!["test", "-p", "acacia-build", "--lib", "platform::tests::"],
+            vec!["nextest", "run", "-p", "acacia-build", "--lib", "platform::tests::"],
             LibtestSelection::new(Some("platform::tests::"), false, false),
             vec![LibtestSuite::new(
                 "acacia-build",
                 CargoTestTarget::Lib)],
         )
         .with_timeout(Duration::from_secs(180)),
-        libtest_step(
+        nextest_step(
             "release.desktop-bundle-contracts",
             "desktop bundle contract tests",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-build",
                 "--lib",

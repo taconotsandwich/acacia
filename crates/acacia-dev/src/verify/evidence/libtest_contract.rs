@@ -235,8 +235,15 @@ impl LibtestSelection {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum LibtestRunner {
+    Cargo,
+    Nextest,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct LibtestTarget {
+    pub(crate) runner: LibtestRunner,
     pub(crate) packages: Vec<&'static str>,
     pub(crate) selection: LibtestSelection,
     pub(crate) required_suites: Vec<LibtestSuite>,
@@ -255,7 +262,8 @@ impl LibtestTarget {
 
     pub(super) fn descriptor(&self) -> String {
         format!(
-            "package={}:target={}:selection={:?}:suites={:?}:selected-host={}",
+            "runner={:?}:package={}:target={}:selection={:?}:suites={:?}:selected-host={}",
+            self.runner,
             self.packages.join(","),
             self.cargo_target().descriptor(),
             self.selection,
@@ -267,6 +275,7 @@ impl LibtestTarget {
     pub(super) fn to_json(&self) -> Value {
         json!({
             "kind": "libtest-target",
+            "runner": match self.runner { LibtestRunner::Cargo => "cargo", LibtestRunner::Nextest => "nextest" },
             "packages": self.packages,
             "target": self.cargo_target().to_json(),
             "expectation": "executing",

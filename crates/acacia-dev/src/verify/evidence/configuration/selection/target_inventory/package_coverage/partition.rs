@@ -149,7 +149,7 @@ fn executing_named_step_packages(steps: &[Step]) -> BTreeSet<String> {
     for step in steps {
         if step.id.as_str().starts_with("breadth.")
             || step.program != "cargo"
-            || step.args.first().copied() != Some("test")
+            || !crate::verify::evidence::is_test_command(step.program, &step.args)
         {
             continue;
         }

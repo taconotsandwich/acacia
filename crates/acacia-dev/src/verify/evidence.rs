@@ -10,6 +10,7 @@ mod dotnet_contract;
 mod error;
 mod libtest;
 mod libtest_contract;
+pub(crate) mod nextest;
 mod step_id;
 
 use self::acceptance::qualify_acceptance_artifact;
@@ -34,8 +35,8 @@ pub(crate) use self::dotnet_contract::{DotnetTestCommand, DotnetTestTarget, Dotn
 pub(crate) use self::error::EvidenceError;
 use self::libtest::qualify_libtest;
 pub(crate) use self::libtest_contract::{
-    current_host_triple, CargoTestTarget, HostExpectations, LibtestSelection, LibtestSuite,
-    LibtestTarget, ModeledHostScope,
+    current_host_triple, CargoTestTarget, HostExpectations, LibtestRunner, LibtestSelection,
+    LibtestSuite, LibtestTarget, ModeledHostScope,
 };
 pub(crate) use self::step_id::{valid_step_id, StepId};
 use super::capability::RequiredCapabilityKind;
@@ -169,10 +170,24 @@ impl EvidencePolicy {
             }
         }
         Self::LibtestTarget(LibtestTarget {
+            runner: LibtestRunner::Cargo,
             packages,
             selection,
             required_suites,
         })
+    }
+
+    pub(crate) fn nextest(selection: LibtestSelection, suites: Vec<LibtestSuite>) -> Self {
+        let mut policy = Self::libtest(selection, suites);
+        if let Self::LibtestTarget(target) = &mut policy {
+            target.runner = LibtestRunner::Nextest;
+        }
+        policy
+    }
+
+    pub(crate) fn uses_nextest(&self) -> bool {
+        self.libtest_target()
+            .is_some_and(|target| target.runner == LibtestRunner::Nextest)
     }
 
     pub(crate) fn dotnet_test(command: DotnetTestCommand) -> Self {
@@ -515,10 +530,15 @@ impl EvidencePolicy {
         match self {
             Self::MaintenanceCommand => Ok("qualified by command exit contract".to_string()),
             Self::CompileOnly => Ok("qualified as compile-only; no tests claimed".to_string()),
-            Self::LibtestTarget(target) => {
-                qualify_libtest(step_id, target, process_success, stdout, stderr)
-                    .map_err(Into::into)
-            }
+            Self::LibtestTarget(target) => match target.runner {
+                LibtestRunner::Cargo => {
+                    qualify_libtest(step_id, target, process_success, stdout, stderr)
+                        .map_err(Into::into)
+                }
+                LibtestRunner::Nextest => {
+                    nextest::qualify(target, process_success, artifacts).map_err(Into::into)
+                }
+            },
             Self::DotnetTestTarget(target) => {
                 qualify_dotnet_test(target, stdout, stderr, artifacts).map_err(Into::into)
             }

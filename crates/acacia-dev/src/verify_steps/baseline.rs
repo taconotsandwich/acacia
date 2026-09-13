@@ -156,11 +156,12 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(1_200)),
         dev_test_step(),
-        libtest_step(
+        nextest_step(
             "fast.cli-command-output",
             "CLI help, version, and failure output contracts",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "--locked",
                 "-p",
                 "acacia-cli",
@@ -181,11 +182,12 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         script_rs_doc_test_step(),
         import_fixture_worker_step(),
         import_format_contract_step(),
-        libtest_step(
+        nextest_step(
             "fast.sprite-atlas-option-rejection",
             "sprite atlas option rejection contract",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-import",
                 "--lib",
@@ -214,19 +216,20 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         linked_project_play_step(),
         editor_managed_declarations_step(),
         editor_host_package_test_step(),
-        libtest_step(
+        nextest_step(
             "fast.managed-source-tests",
             "managed source ownership regression tests",
-            vec!["test", "-p", "acacia-engine-packages", "--lib", "managed_sources::tests::"],
+            vec!["nextest", "run", "-p", "acacia-engine-packages", "--lib", "managed_sources::tests::"],
             LibtestSelection::new(Some("managed_sources::tests::"), false, false),
             vec![LibtestSuite::new("acacia-engine-packages", CargoTestTarget::Lib)],
         )
         .with_timeout(Duration::from_secs(900)),
-        libtest_step(
+        nextest_step(
             "fast.managed-engine-sniff",
             "editor managed engine assembly sniff",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-engine-packages",
                 "--lib",
@@ -241,11 +244,12 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         // cargo's artifact-directory lock; the budget covers the wait, the
         // test itself runs in seconds.
         .with_timeout(Duration::from_secs(900)),
-        libtest_step(
+        nextest_step(
             "fast.runtime-pending-script-diagnostics",
             "runtime pending-script diagnostic contract",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-runtime",
                 "--no-default-features",
@@ -403,27 +407,28 @@ pub(crate) fn fast_steps() -> Vec<Step> {
 
 pub(crate) fn tilemap_steps() -> Vec<Step> {
     vec![
-        libtest_step(
+        nextest_step(
             "tilemap.visible-range",
             "tilemap visible range tests",
-            vec!["test", "-p", "acacia-tilemap", "--lib", "visible_range"],
+            vec!["nextest", "run", "-p", "acacia-tilemap", "--lib", "visible_range"],
             LibtestSelection::new(Some("visible_range"), false, false),
             tilemap_filtered_lib_suite(),
         )
         .with_timeout(Duration::from_secs(180)),
-        libtest_step(
+        nextest_step(
             "tilemap.frame-prep",
             "tilemap frame prep tests",
-            vec!["test", "-p", "acacia-tilemap", "--lib", "frame_prep"],
+            vec!["nextest", "run", "-p", "acacia-tilemap", "--lib", "frame_prep"],
             LibtestSelection::new(Some("frame_prep"), false, false),
             tilemap_filtered_lib_suite(),
         )
         .with_timeout(Duration::from_secs(180)),
-        libtest_step(
+        nextest_step(
             "tilemap.isometric-picking",
             "tilemap isometric picking tests",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-tilemap",
                 "--lib",
@@ -437,11 +442,12 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             tilemap_filtered_lib_suite(),
         )
         .with_timeout(Duration::from_secs(180)),
-        libtest_step(
+        nextest_step(
             "tilemap.viewport-end-to-end",
             "tilemap end-to-end viewport tests",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-tilemap",
                 "--test",
@@ -456,11 +462,12 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             )],
         )
         .with_timeout(Duration::from_secs(240)),
-        libtest_step(
+        nextest_step(
             "tilemap.collision-integration",
             "tilemap collision integration tests",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-tilemap",
                 "--test",
@@ -475,11 +482,12 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             )],
         )
         .with_timeout(Duration::from_secs(240)),
-        libtest_step(
+        nextest_step(
             "tilemap.collision-invalidation",
             "tilemap collision invalidation tests",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-tilemap",
                 "--test",
@@ -494,11 +502,12 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             )],
         )
         .with_timeout(Duration::from_secs(240)),
-        libtest_step(
+        nextest_step(
             "tilemap.shader-parse",
             "tilemap shader parse tests",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-tilemap",
                 "--test",
@@ -526,11 +535,12 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             library_and_docs_suites("acacia-physics3d", "acacia_physics3d"),
         )
         .with_timeout(Duration::from_secs(240)),
-        libtest_step(
+        nextest_step(
             "physics.3d-ffi",
             "physics 3D FFI domain tests",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-physics3d",
                 "--no-default-features",
@@ -554,11 +564,12 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             library_and_docs_suites("acacia-physics2d", "acacia_physics2d"),
         )
         .with_timeout(Duration::from_secs(240)),
-        libtest_step(
+        nextest_step(
             "physics.2d-ffi",
             "physics 2D FFI domain tests",
             vec![
-                "test",
+                "nextest",
+                "run",
                 "-p",
                 "acacia-physics2d",
                 "--no-default-features",
