@@ -58,6 +58,7 @@ impl EditorState {
         diagnostics.extend(self.asset_import_diagnostics().cloned());
         EditorPanelSnapshot {
             presentation: crate::presentation::EditorPresentation::default(),
+            log_panel: crate::presentation::activity::LogPanel::default(),
             project_name: self.project_name.clone(),
             project_path: self.project_path.clone(),
             nodes: self.expanded_nodes.clone(),

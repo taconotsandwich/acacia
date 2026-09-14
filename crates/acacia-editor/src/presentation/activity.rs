@@ -1,3 +1,6 @@
+mod log_view;
+pub use log_view::{LogPanel, LogView};
+
 use std::collections::HashSet;
 
 use crate::session::{EditorJobSnapshot, EditorJobStatus, ScriptChangePolicy, ScriptReloadState};

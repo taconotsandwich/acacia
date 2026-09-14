@@ -1,41 +1,30 @@
 use super::{vec_model, PanelSurfaces};
-use acacia_editor::presentation::activity::{
-    debugger_rows, log_row, task_rows, visible_log_entries, LogOptions,
-};
-use acacia_editor::presentation::activity::{log_level_label, log_summary, selected_log_index};
+use acacia_editor::presentation::activity::{debugger_rows, task_rows};
 use acacia_editor::state::EditorPanelSnapshot;
 use slint::SharedString;
 
 pub(super) fn set_log(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let log = surfaces.log();
-    let options = LogOptions {
-        show_info: log.get_log_show_info(),
-        show_warn: log.get_log_show_warn(),
-        show_error: log.get_log_show_error(),
-        collapse_duplicates: log.get_log_collapse_duplicates(),
-    };
-    let visible = visible_log_entries(snapshot, options);
-    let requested = log.get_selected_log_index();
-    let selected_index = selected_log_index(&visible, requested);
-    log.set_selected_log_index(selected_index);
-
-    let rows = visible
-        .iter()
-        .map(|(index, entry)| log_row(*index, entry, *index as i32 == selected_index).into())
-        .collect::<Vec<crate::LogRow>>();
-    log.set_log_rows(vec_model(rows));
-
-    if selected_index >= 0 {
-        if let Some((_, entry)) = visible
+    let panel = &snapshot.log_panel;
+    log.set_log_show_info(panel.options.show_info);
+    log.set_log_show_warn(panel.options.show_warn);
+    log.set_log_show_error(panel.options.show_error);
+    log.set_log_collapse_duplicates(panel.options.collapse_duplicates);
+    log.set_selected_log_index(panel.selected.as_ref().map(|row| row.index).unwrap_or(-1));
+    log.set_log_rows(vec_model(
+        panel
+            .rows
             .iter()
-            .find(|(index, _)| *index as i32 == selected_index)
-        {
-            log.set_selected_log_level(SharedString::from(log_level_label(&entry.level)));
-            log.set_selected_log_summary(SharedString::from(log_summary(&entry.message)));
-            log.set_selected_log_detail(SharedString::from(entry.message.as_str()));
-            log.set_selected_log_source(SharedString::from(entry.source.as_str()));
-            return;
-        }
+            .cloned()
+            .map(Into::into)
+            .collect::<Vec<crate::LogRow>>(),
+    ));
+    if let Some(row) = &panel.selected {
+        log.set_selected_log_level(row.level.as_str().into());
+        log.set_selected_log_summary(row.summary.as_str().into());
+        log.set_selected_log_detail(row.detail.as_str().into());
+        log.set_selected_log_source(row.source.as_str().into());
+        return;
     }
     log.set_selected_log_level(SharedString::new());
     log.set_selected_log_summary(SharedString::new());

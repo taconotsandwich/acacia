@@ -20,7 +20,7 @@ pub(super) fn wire_console_actions(surface: ActionSurface<'_>, context: &ActionC
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            window.global::<LogContract>().set_selected_log_index(index);
+            context.session().borrow().log_view().select(index);
             sync_console(&window, context.session(), context.ui().floating_windows());
         }
     });
@@ -32,11 +32,14 @@ pub(super) fn wire_console_actions(surface: ActionSurface<'_>, context: &ActionC
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let log = window.global::<LogContract>();
-            log.set_log_show_info(info);
-            log.set_log_show_warn(warn);
-            log.set_log_show_error(error);
-            log.set_log_collapse_duplicates(collapse);
+            context.session().borrow_mut().log_view_mut().set_options(
+                acacia_editor::presentation::activity::LogOptions {
+                    show_info: info,
+                    show_warn: warn,
+                    show_error: error,
+                    collapse_duplicates: collapse,
+                },
+            );
             sync_console(&window, context.session(), context.ui().floating_windows());
         }
     });
@@ -48,7 +51,6 @@ pub(super) fn wire_console_actions(surface: ActionSurface<'_>, context: &ActionC
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            window.global::<LogContract>().set_selected_log_index(-1);
             run_command(&context, &window, |session| session.clear_console());
         }
     });

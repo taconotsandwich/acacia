@@ -137,3 +137,38 @@ fn debugger_rows_include_reload_state_policy_and_runtime_errors() {
     }));
     assert!(!rows.iter().any(|row| row.label.as_str() == "import"));
 }
+
+#[test]
+fn published_log_selection_survives_new_entries_and_resolves_filtered_rows() {
+    let mut session = crate::session::EditorSession::new();
+    session.push_console_entry(ConsoleEntry::info("First", "test"));
+    session.push_console_entry(ConsoleEntry::warn("Second", "test"));
+    let first = session.snapshot().log_panel;
+    assert_eq!(first.selected.as_ref().unwrap().summary, "Second");
+    session.push_console_entry(ConsoleEntry::error("Third", "test"));
+    assert_eq!(
+        session
+            .snapshot()
+            .log_panel
+            .selected
+            .as_ref()
+            .unwrap()
+            .summary,
+        "Second"
+    );
+    session.log_view_mut().set_options(LogOptions {
+        show_info: false,
+        show_warn: false,
+        show_error: true,
+        collapse_duplicates: true,
+    });
+    let filtered = session.snapshot_handle().read().snapshot;
+    assert_eq!(filtered.log_panel.rows.len(), 1);
+    assert_eq!(
+        filtered.log_panel.selected.as_ref().unwrap().summary,
+        "Third"
+    );
+    assert_eq!(first.selected.as_ref().unwrap().summary, "Second");
+    session.clear_console();
+    assert!(session.snapshot().log_panel.selected.is_none());
+}

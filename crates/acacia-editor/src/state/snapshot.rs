@@ -19,6 +19,7 @@ use crate::session::InspectorEditorDescriptor;
 #[derive(Clone, Debug, PartialEq)]
 pub struct EditorPanelSnapshot {
     pub presentation: crate::presentation::EditorPresentation,
+    pub log_panel: crate::presentation::activity::LogPanel,
     pub project_name: String,
     pub project_path: String,
     pub nodes: Vec<Node>,

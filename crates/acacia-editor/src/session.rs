@@ -184,6 +184,7 @@ impl EditorCommandResult {
 #[derive(Debug)]
 pub struct EditorSession {
     presentation: crate::presentation::EditorPresentation,
+    log_view: crate::presentation::activity::LogView,
     workspace: WorkspaceDomain,
     snapshots: SnapshotHandle,
     launcher: LauncherService,
@@ -210,6 +211,7 @@ impl Default for EditorSession {
         Self {
             workspace,
             presentation: crate::presentation::EditorPresentation::default(),
+            log_view: crate::presentation::activity::LogView::default(),
             snapshots,
             launcher: LauncherService::new(),
             extensions: ExtensionDomain::default(),
@@ -385,8 +387,17 @@ impl EditorSession {
         )
     }
 
+    pub fn log_view(&self) -> &crate::presentation::activity::LogView {
+        &self.log_view
+    }
+
+    pub fn log_view_mut(&mut self) -> &mut crate::presentation::activity::LogView {
+        &mut self.log_view
+    }
+
     pub fn clear_console(&mut self) -> EditorCommandResult {
         self.workspace.state.clear_console();
+        self.log_view.clear_selection();
         EditorCommandResult::succeeded(
             "Console cleared.",
             "console",

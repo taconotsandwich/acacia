@@ -90,8 +90,7 @@ export component LogPanel inherits Rectangle {
                         control-height: Theme.field-height;
                         active: LogContract.log-show-info;
                         clicked => {
-                            LogContract.log-show-info = !LogContract.log-show-info;
-                            LogContract.set-log-options(LogContract.log-show-info, LogContract.log-show-warn, LogContract.log-show-error, LogContract.log-collapse-duplicates);
+                            LogContract.set-log-options(!LogContract.log-show-info, LogContract.log-show-warn, LogContract.log-show-error, LogContract.log-collapse-duplicates);
                         }
                     }
                     FlatButton {
@@ -100,8 +99,7 @@ export component LogPanel inherits Rectangle {
                         control-height: Theme.field-height;
                         active: LogContract.log-show-warn;
                         clicked => {
-                            LogContract.log-show-warn = !LogContract.log-show-warn;
-                            LogContract.set-log-options(LogContract.log-show-info, LogContract.log-show-warn, LogContract.log-show-error, LogContract.log-collapse-duplicates);
+                            LogContract.set-log-options(LogContract.log-show-info, !LogContract.log-show-warn, LogContract.log-show-error, LogContract.log-collapse-duplicates);
                         }
                     }
                     FlatButton {
@@ -110,8 +108,7 @@ export component LogPanel inherits Rectangle {
                         control-height: Theme.field-height;
                         active: LogContract.log-show-error;
                         clicked => {
-                            LogContract.log-show-error = !LogContract.log-show-error;
-                            LogContract.set-log-options(LogContract.log-show-info, LogContract.log-show-warn, LogContract.log-show-error, LogContract.log-collapse-duplicates);
+                            LogContract.set-log-options(LogContract.log-show-info, LogContract.log-show-warn, !LogContract.log-show-error, LogContract.log-collapse-duplicates);
                         }
                     }
                     MonoCheck {
@@ -120,8 +117,7 @@ export component LogPanel inherits Rectangle {
                         control-height: Theme.field-height;
                         checked: LogContract.log-collapse-duplicates;
                         toggled(value) => {
-                            LogContract.log-collapse-duplicates = value;
-                            LogContract.set-log-options(LogContract.log-show-info, LogContract.log-show-warn, LogContract.log-show-error, LogContract.log-collapse-duplicates);
+                            LogContract.set-log-options(LogContract.log-show-info, LogContract.log-show-warn, LogContract.log-show-error, value);
                         }
                     }
                     FlatField {
