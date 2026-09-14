@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use super::{floating_windows::FloatingWindows, push_console_error, RenderCoordinator};
+use super::{console::push_console_error, floating_windows::FloatingWindows, RenderCoordinator};
 use crate::MainWindow;
 use acacia_editor::session::EditorSession;
 

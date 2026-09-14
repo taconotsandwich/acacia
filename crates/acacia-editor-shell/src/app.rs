@@ -93,7 +93,6 @@ mod world_lifecycle;
 use self::action_context::ActionContext;
 use self::app_state::*;
 use self::application::EditorApplication;
-use self::console::push_console_error;
 #[cfg(test)]
 use self::managed_declarations::{managed_menu_entries, node_create_menu_entries};
 #[cfg(test)]
