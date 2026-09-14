@@ -14,10 +14,12 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     std::fs::create_dir_all(&bin_dir).unwrap();
     let launcher_bin = bin_dir.join("acacia-launcher");
     let editor_bin = bin_dir.join("acacia-editor-shell");
+    let play_child_bin = bin_dir.join("acacia-play-child");
     let cli_bin = bin_dir.join("acacia");
     let import_worker_bin = bin_dir.join("acacia-import-worker");
     std::fs::write(&launcher_bin, b"LAUNCHER").unwrap();
     std::fs::write(&editor_bin, b"EDITOR-SHELL").unwrap();
+    std::fs::write(&play_child_bin, b"PLAY-CHILD").unwrap();
     std::fs::write(&cli_bin, b"CLI").unwrap();
     std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
     std::fs::create_dir_all(root.join("samples")).unwrap();
@@ -32,6 +34,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
+            play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
             dotnet_config: "Debug",
@@ -62,6 +65,10 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     );
     assert_eq!(std::fs::read_link(&helper_executable).unwrap(), editor_bin);
     assert_eq!(
+        std::fs::read(helper_executable.with_file_name("acacia-play-child")).unwrap(),
+        b"PLAY-CHILD"
+    );
+    assert_eq!(
         std::fs::read_to_string(helper_app.join("Contents/PkgInfo")).unwrap(),
         "APPL????\n"
     );
@@ -70,6 +77,40 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     assert_plist_string(&plist, "CFBundleIdentifier", "dev.acacia.editor");
     assert_plist_string(&plist, "CFBundleName", "Acacia Editor");
     assert_plist_string(&plist, "CFBundleExecutable", "acacia-editor-shell");
+}
+
+#[cfg(unix)]
+#[test]
+fn missing_play_child_preserves_the_previous_bundle() {
+    for stage_bundle in [stage_macos_acacia_bundle, stage_linux_acacia_bundle] {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let binary = root.join("binary");
+        std::fs::write(&binary, b"EXECUTABLE").unwrap();
+        let missing_child = root.join("acacia-play-child");
+        let bundle = root.join("bundle");
+        std::fs::create_dir(&bundle).unwrap();
+        let previous = bundle.join("previous");
+        std::fs::write(&previous, b"PREVIOUS").unwrap();
+        let error = stage_bundle(
+            &bundle,
+            AcaciaBundleStage {
+                identity: &acacia_engine_identity::compiled(),
+                root,
+                launcher_bin: &binary,
+                editor_bin: &binary,
+                play_child_bin: &missing_child,
+                cli_bin: &binary,
+                import_worker_bin: &binary,
+                dotnet_config: "Debug",
+                manifest_path: &root.join("manifest.json"),
+                artifacts: &[],
+            },
+        )
+        .unwrap_err();
+        assert!(error.contains("missing play child binary"), "{error}");
+        assert_eq!(std::fs::read(&previous).unwrap(), b"PREVIOUS");
+    }
 }
 
 /// CLI-staging invariant, staging layer (headless profile, both platforms):

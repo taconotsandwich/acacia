@@ -44,6 +44,7 @@ pub(super) struct AcaciaBundleStage<'a> {
     pub(super) root: &'a Path,
     pub(super) launcher_bin: &'a Path,
     pub(super) editor_bin: &'a Path,
+    pub(super) play_child_bin: &'a Path,
     pub(super) cli_bin: &'a Path,
     pub(super) import_worker_bin: &'a Path,
     pub(super) dotnet_config: &'a str,
@@ -60,6 +61,7 @@ pub(super) fn stage_macos_acacia_bundle(
         root,
         launcher_bin,
         editor_bin,
+        play_child_bin,
         cli_bin,
         import_worker_bin,
         dotnet_config,
@@ -74,6 +76,12 @@ pub(super) fn stage_macos_acacia_bundle(
     }
     if !editor_bin.is_file() {
         return Err(format!("missing editor binary: {}", editor_bin.display()));
+    }
+    if !play_child_bin.is_file() {
+        return Err(format!(
+            "missing play child binary: {}",
+            play_child_bin.display()
+        ));
     }
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
@@ -113,6 +121,10 @@ pub(super) fn stage_macos_acacia_bundle(
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia"))?;
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher"))?;
     symlink_file_replace(editor_bin, &macos_editor_helper_executable_path(app_dir))?;
+    symlink_file_replace(
+        play_child_bin,
+        &editor_helper_macos_dir.join(binary_name("acacia-play-child")),
+    )?;
     symlink_file_replace(cli_bin, &macos_dir.join("acacia-cli"))?;
     symlink_file_replace(
         import_worker_bin,
@@ -145,6 +157,7 @@ pub(super) fn stage_linux_acacia_bundle(
         root,
         launcher_bin,
         editor_bin,
+        play_child_bin,
         cli_bin,
         import_worker_bin,
         dotnet_config,
@@ -159,6 +172,12 @@ pub(super) fn stage_linux_acacia_bundle(
     }
     if !editor_bin.is_file() {
         return Err(format!("missing editor binary: {}", editor_bin.display()));
+    }
+    if !play_child_bin.is_file() {
+        return Err(format!(
+            "missing play child binary: {}",
+            play_child_bin.display()
+        ));
     }
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
@@ -181,6 +200,10 @@ pub(super) fn stage_linux_acacia_bundle(
     // dispatcher binary is staged.
     symlink_file_replace(launcher_bin, &bin_dir.join("acacia-launcher"))?;
     symlink_file_replace(editor_bin, &bin_dir.join("acacia-editor-shell"))?;
+    symlink_file_replace(
+        play_child_bin,
+        &bin_dir.join(binary_name("acacia-play-child")),
+    )?;
     symlink_file_replace(cli_bin, &bin_dir.join("acacia"))?;
     symlink_file_replace(
         import_worker_bin,

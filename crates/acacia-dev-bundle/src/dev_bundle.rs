@@ -230,12 +230,14 @@ fn build_bundle_with_options(
     remove_alternate_macos_stage(&root, &app_dir, target, headed)?;
     let staged = if headed {
         let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
+        let play_child_bin = profile_dir.join(binary_name("acacia-play-child"));
         let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
         let stage = AcaciaBundleStage {
             identity: &engine_identity,
             root: &root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
+            play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
             dotnet_config,
@@ -257,6 +259,7 @@ fn build_bundle_with_options(
                     &[
                         (launcher_bin.as_path(), "dev.acacia"),
                         (editor_bin.as_path(), "dev.acacia.editor"),
+                        (play_child_bin.as_path(), "dev.acacia.play-child"),
                         (cli_bin.as_path(), "dev.acacia.cli"),
                         (import_worker_bin.as_path(), "dev.acacia.import-worker"),
                     ],
@@ -385,6 +388,7 @@ fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static st
     let mut packages = Vec::new();
     if artifacts.contains(&BundleArtifact::EditorShell) {
         packages.push("acacia-editor-shell");
+        packages.push("acacia-play-child");
     }
     if artifacts.contains(&BundleArtifact::Launcher) {
         packages.push("acacia-launcher");

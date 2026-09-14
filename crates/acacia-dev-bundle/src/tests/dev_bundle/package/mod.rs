@@ -62,6 +62,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     std::fs::create_dir_all(&bin_dir).unwrap();
     let launcher_bin = compile_macho(&bin_dir, "acacia-launcher");
     let editor_bin = compile_macho(&bin_dir, "acacia-editor-shell");
+    let play_child_bin = compile_macho(&bin_dir, "acacia-play-child");
     let cli_bin = compile_macho(&bin_dir, "acacia");
     let import_worker_bin = compile_macho(&bin_dir, "acacia-import-worker");
     std::fs::create_dir_all(root.join("samples")).unwrap();
@@ -76,6 +77,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
+            play_child_bin: &play_child_bin,
             cli_bin: &cli_bin,
             import_worker_bin: &import_worker_bin,
             dotnet_config: "Debug",
@@ -105,6 +107,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
         "Contents/MacOS/acacia",
         "Contents/MacOS/acacia-launcher",
         "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-shell",
+        "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-play-child",
         "Contents/MacOS/acacia-cli",
         "Contents/MacOS/acacia-import-worker",
     ] {

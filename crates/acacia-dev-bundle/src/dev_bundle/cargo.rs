@@ -63,6 +63,24 @@ pub(super) fn build_bundle_bins(
 ) -> Result<(), String> {
     let args = bundle_cargo_args(release, cargo_features, artifacts);
     run_engine_cargo(root, &args, identity)?;
+    if artifacts.contains(&BundleArtifact::EditorShell) {
+        // The child's native-play feature must not be unified into the editor
+        // runtime linked by the shell.
+        let mut child_args = vec![
+            "build".to_string(),
+            "-p".to_string(),
+            "acacia-play-child".to_string(),
+            "--bin".to_string(),
+            "acacia-play-child".to_string(),
+            "--no-default-features".to_string(),
+            "--features".to_string(),
+            "play-backend".to_string(),
+        ];
+        if release {
+            child_args.push("--release".to_string());
+        }
+        run_engine_cargo(root, &child_args, identity)?;
+    }
     if requires_import_worker(artifacts) {
         let worker_args = import_worker_cargo_args(release, import_features);
         run_engine_cargo(root, &worker_args, identity)?;
