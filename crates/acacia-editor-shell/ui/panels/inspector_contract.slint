@@ -75,10 +75,10 @@ export global InspectorContract {
     in-out property <[string]> reference-collapsed-folders;
 
     // --- Actions ---
-    // Per-row active/visibility toggle: (id, active).
+    // Node commands carry the displayed inspector target stamp.
     callback set-node-active(string, bool);
-    callback apply-node-asset();
-    callback unpack-node-instance();
+    callback apply-node-asset(string);
+    callback unpack-node-instance(string);
     // The displayed row identity selects the authoring target in editor core.
     callback edit-field(string, string);
     callback edit-channel(string, int, string);
@@ -116,20 +116,20 @@ export global InspectorContract {
     // Select an asset referenced by an Inspector object slot. This is an explicit
     // navigation action; object slots do not auto-follow references on selection.
     callback open-reference-asset(string);
-    callback attach-component(string, string);
-    callback remove-component(string);
-    callback reset-component(string);
-    callback detach-script(string);
-    callback set-section-enabled(string, bool);
+    callback attach-component(string, string, string);
+    callback remove-component(string, string);
+    callback reset-component(string, string);
+    callback detach-script(string, string);
+    callback set-section-enabled(string, string, bool);
     // Toggle / set the collapsed state of inspector sections (routes through the
     // editor core, which owns the fold state).
     callback toggle-section-fold(string);
     callback set-all-sections-folded(bool);
     // Revert one overridden node-instance property: (component, field-key). The
-    // entity is the current selection, resolved in the Rust handler.
-    callback revert-field(string, string);
+    // entity is resolved from the original inspector stamp in editor core.
+    callback revert-field(string, string, string);
     // Revert every override on the selected node's node instance.
-    callback revert-all();
+    callback revert-all(string);
     callback rename-target(string, string);
     callback set-asset-labels(string, string);
 }

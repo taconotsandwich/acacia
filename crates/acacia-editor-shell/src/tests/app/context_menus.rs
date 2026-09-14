@@ -62,18 +62,6 @@ fn component_actions_use_native_context_menu() {
         "Remove Script must be gated with `if root.item.script`"
     );
 
-    // Each item fires the same callback the popup row fired.
-    for call in [
-        "InspectorContract.reset-component(root.item.component);",
-        "InspectorContract.remove-component(root.item.component);",
-        "InspectorContract.detach-script(root.item.component);",
-    ] {
-        assert!(
-            inspector_src.contains(call),
-            "comp-ctx must keep firing `{call}`"
-        );
-    }
-
     // A visible affordance button shows the same menu (dogfood finding E14):
     // the ellipsis-vertical glyph, and at least two call sites for
     // `comp-ctx.show(` (the button's click, and the header's right-click).

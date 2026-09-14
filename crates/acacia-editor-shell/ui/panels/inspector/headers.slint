@@ -9,6 +9,7 @@ import { ListView } from "std-widgets.slint";
 import { InspectorBadge, InspectorText, ReadOnlyValue } from "primitives.slint";
 
 export component InspectorHeader inherits Rectangle {
+    property <string> menu-stamp;
     property <bool> node-target: EditorBridge.inspector-target-type == "node";
     property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
     property <bool> has-target: EditorBridge.has-inspector-selection;
@@ -52,20 +53,20 @@ export component InspectorHeader inherits Rectangle {
             MenuItem {
                 title: "Apply All to Asset";
                 activated => {
-                    InspectorContract.apply-node-asset();
+                    InspectorContract.apply-node-asset(root.menu-stamp);
                 }
             }
             MenuItem {
                 title: "Revert All";
                 activated => {
-                    InspectorContract.revert-all();
+                    InspectorContract.revert-all(root.menu-stamp);
                 }
             }
             MenuSeparator { }
             MenuItem {
                 title: "Unpack Instance";
                 activated => {
-                    InspectorContract.unpack-node-instance();
+                    InspectorContract.unpack-node-instance(root.menu-stamp);
                 }
             }
         }
@@ -88,7 +89,7 @@ export component InspectorHeader inherits Rectangle {
             ? "Multiple nodes selected"
             : (InspectorContract.inspector-target-enabled ? "Selected node is enabled" : "Selected node is disabled");
         toggled(value) => {
-            InspectorContract.set-node-active(EditorBridge.inspector-target-id, value);
+            InspectorContract.set-node-active(InspectorContract.inspector-target-stamp, value);
         }
     }
 
@@ -183,6 +184,7 @@ export component InspectorHeader inherits Rectangle {
         tooltip: "Manage node asset overrides";
         clicked => {
             Tooltips.tooltip-text = "";
+            root.menu-stamp = InspectorContract.inspector-target-stamp;
             overrides-ctx.show({
                 x: self.absolute-position.x - overrides-ctx.absolute-position.x,
                 y: self.absolute-position.y - overrides-ctx.absolute-position.y + self.height,
@@ -358,7 +360,7 @@ export component SectionHeader inherits Rectangle {
         enabled: !root.multi-node-target;
         tooltip: root.multi-node-target ? "Multiple nodes selected" : ((root.item.enabled ? "Disable " : "Enable ") + root.item.group);
         toggled(value) => {
-            InspectorContract.set-section-enabled(root.item.field-key, value);
+            InspectorContract.set-section-enabled(InspectorContract.inspector-target-stamp, root.item.field-key, value);
         }
     }
 
@@ -405,6 +407,8 @@ export component SectionHeader inherits Rectangle {
     // always the last statement (the native NSMenu blocks synchronously). Only
     // node-target sections that are removable and not a multi-node selection
     // expose the menu.
+    property <string> menu-stamp;
+    property <string> menu-component;
     comp-ctx := ContextMenuArea {
         enabled: false;
         Menu {
@@ -415,19 +419,19 @@ export component SectionHeader inherits Rectangle {
             if !root.item.script: MenuItem {
                 title: "Reset Component";
                 activated => {
-                    InspectorContract.reset-component(root.item.component);
+                    InspectorContract.reset-component(root.menu-stamp, root.menu-component);
                 }
             }
             if !root.item.script: MenuItem {
                 title: "Remove Component";
                 activated => {
-                    InspectorContract.remove-component(root.item.component);
+                    InspectorContract.remove-component(root.menu-stamp, root.menu-component);
                 }
             }
             if root.item.script: MenuItem {
                 title: "Remove Script";
                 activated => {
-                    InspectorContract.detach-script(root.item.component);
+                    InspectorContract.detach-script(root.menu-stamp, root.menu-component);
                 }
             }
         }
@@ -446,6 +450,8 @@ export component SectionHeader inherits Rectangle {
         tooltip: "Component actions";
         clicked => {
             Tooltips.tooltip-text = "";
+            root.menu-stamp = InspectorContract.inspector-target-stamp;
+            root.menu-component = root.item.component;
             comp-ctx.show({
                 x: self.absolute-position.x - comp-ctx.absolute-position.x,
                 y: self.absolute-position.y - comp-ctx.absolute-position.y + self.height,
@@ -479,7 +485,9 @@ export component SectionHeader inherits Rectangle {
                 // LAST statement here. absolute-position is fresh inside a pointer
                 // callback (synchronous), so the local coords are safe to read.
                 Tooltips.tooltip-text = "";
-                comp-ctx.show({
+                root.menu-stamp = InspectorContract.inspector-target-stamp;
+            root.menu-component = root.item.component;
+            comp-ctx.show({
                     x: self.absolute-position.x - comp-ctx.absolute-position.x + self.mouse-x,
                     y: self.absolute-position.y - comp-ctx.absolute-position.y + self.mouse-y,
                 });

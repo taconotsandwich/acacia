@@ -1,10 +1,8 @@
-use slint::{ComponentHandle, SharedString};
-
-use crate::{EditorBridge, InspectorContract};
-
 use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::ActionContext;
+use acacia_editor::session::InspectorNodeAction;
+use slint::ComponentHandle;
 
 pub(super) fn wire_component_inspector_actions(
     surface: ActionSurface<'_>,
@@ -12,118 +10,83 @@ pub(super) fn wire_component_inspector_actions(
 ) {
     let window = surface.main_window();
     let panel = surface.global::<crate::InspectorContract>();
-
     panel.on_attach_component({
         let context = context.clone();
         let weak = window.as_weak();
-        move |kind, value| {
+        move |stamp, kind, value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let kind = kind.to_string();
-            let value = value.to_string();
-            let node_id = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            if node_id.is_empty() {
-                return;
-            }
-            window
-                .global::<InspectorContract>()
-                .set_component_filter(SharedString::new());
-            if kind == "Script" {
-                run_command(&context, &window, move |session| {
-                    session.attach_script_to_node(&node_id, &value)
-                });
-            } else {
-                run_command(&context, &window, move |session| {
-                    session.attach_component_to_node(&node_id, &value)
-                });
-            }
+            let action = match kind.as_str() {
+                "Script" => InspectorNodeAction::AttachScript(value.as_str()),
+                "Component" => InspectorNodeAction::AttachComponent(value.as_str()),
+                _ => return,
+            };
+            run_command(&context, &window, |session| {
+                session.act_on_inspector_node(stamp.as_str(), action)
+            });
         }
     });
-
     panel.on_detach_script({
         let context = context.clone();
         let weak = window.as_weak();
-        move |script| {
+        move |stamp, script| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let script = script.to_string();
-            let node_id = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            if node_id.is_empty() {
-                return;
-            }
-            run_command(&context, &window, move |session| {
-                session.detach_script_from_node(&node_id, &script)
+            run_command(&context, &window, |session| {
+                session.act_on_inspector_node(
+                    stamp.as_str(),
+                    InspectorNodeAction::DetachScript(script.as_str()),
+                )
             });
         }
     });
-
     panel.on_remove_component({
         let context = context.clone();
         let weak = window.as_weak();
-        move |component| {
+        move |stamp, component| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let component = component.to_string();
-            let node_id = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            if node_id.is_empty() {
-                return;
-            }
-            run_command(&context, &window, move |session| {
-                session.remove_component_from_node(&node_id, &component)
+            run_command(&context, &window, |session| {
+                session.act_on_inspector_node(
+                    stamp.as_str(),
+                    InspectorNodeAction::RemoveComponent(component.as_str()),
+                )
             });
         }
     });
-
     panel.on_reset_component({
         let context = context.clone();
         let weak = window.as_weak();
-        move |component| {
+        move |stamp, component| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let component = component.to_string();
-            let node_id = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            if node_id.is_empty() {
-                return;
-            }
-            run_command(&context, &window, move |session| {
-                session.reset_component_on_node(&node_id, &component)
+            run_command(&context, &window, |session| {
+                session.act_on_inspector_node(
+                    stamp.as_str(),
+                    InspectorNodeAction::ResetComponent(component.as_str()),
+                )
             });
         }
     });
-
     panel.on_set_section_enabled({
         let context = context.clone();
         let weak = window.as_weak();
-        move |section, enabled| {
+        move |stamp, section, enabled| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let section = section.to_string();
-            let node_id = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            if node_id.is_empty() {
-                return;
-            }
-            run_command(&context, &window, move |session| {
-                session.set_section_enabled_on_node(&node_id, &section, enabled)
+            run_command(&context, &window, |session| {
+                session.act_on_inspector_node(
+                    stamp.as_str(),
+                    InspectorNodeAction::SetSectionEnabled {
+                        section: section.as_str(),
+                        enabled,
+                    },
+                )
             });
         }
     });

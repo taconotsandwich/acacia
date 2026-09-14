@@ -209,3 +209,57 @@ fn locked_asset_metadata_and_commits_follow_the_inspector() {
     assert_eq!(other.path, "assets/second.txt");
     assert!(other.labels.is_empty());
 }
+
+#[test]
+fn node_action_uses_locked_target_and_is_undoable() {
+    let mut session = session("/tmp/inspector-node-action");
+    session.set_inspector_locked(true);
+    let stamp = panel(&session).target.stamp;
+    session.select_node("b");
+    assert!(session
+        .act_on_inspector_node(&stamp, InspectorNodeAction::SetActive(false))
+        .is_success());
+    let snapshot = session.snapshot();
+    assert_eq!(snapshot.selected_node_id, "b");
+    assert!(
+        !snapshot
+            .nodes
+            .iter()
+            .find(|node| node.id == "a")
+            .unwrap()
+            .active
+    );
+    assert!(
+        snapshot
+            .nodes
+            .iter()
+            .find(|node| node.id == "b")
+            .unwrap()
+            .active
+    );
+    session.undo();
+    assert!(session.snapshot().nodes.iter().all(|node| node.active));
+}
+
+#[test]
+fn node_action_rejects_stale_selection_and_project_without_creating_history() {
+    let mut first = session("/tmp/inspector-action-first");
+    let stamp = panel(&first).target.stamp;
+    first.select_node("b");
+    let before = first.snapshot();
+    assert!(!first
+        .act_on_inspector_node(&stamp, InspectorNodeAction::SetActive(false))
+        .is_success());
+    assert!(first.snapshot().nodes.iter().all(|node| node.active));
+    assert_eq!(first.snapshot().undo_label, before.undo_label);
+    first.undo();
+    assert_eq!(first.snapshot().selected_node_id, "a");
+    let mut second = session("/tmp/inspector-action-second");
+    let before = second.snapshot();
+    assert!(!second
+        .act_on_inspector_node(&stamp, InspectorNodeAction::SetActive(false))
+        .is_success());
+    assert!(second.snapshot().nodes.iter().all(|node| node.active));
+    assert_eq!(second.snapshot().can_undo, before.can_undo);
+    assert_eq!(second.snapshot().undo_label, before.undo_label);
+}

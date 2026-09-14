@@ -4,10 +4,11 @@ use slint::ComponentHandle;
 use crate::EditorBridge;
 
 use super::super::action_surface::ActionSurface;
-use super::super::command_helpers::{apply_live_node_edit, run_command};
+use super::super::command_helpers::run_command;
 use super::super::console::push_console_error;
 use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::ActionContext;
+use acacia_editor::session::InspectorNodeAction;
 
 pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
@@ -166,19 +167,12 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
     inspector.on_apply_node_asset({
         let context = context.clone();
         let weak = window.as_weak();
-        move || {
+        move |stamp| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let entity = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            if entity.is_empty() {
-                return;
-            }
             run_command(&context, &window, move |session| {
-                session.apply_node_asset_overrides(&entity)
+                session.act_on_inspector_node(stamp.as_str(), InspectorNodeAction::ApplyNodeAsset)
             });
         }
     });
@@ -186,19 +180,12 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
     inspector.on_unpack_node_instance({
         let context = context.clone();
         let weak = window.as_weak();
-        move || {
+        move |stamp| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let entity = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            if entity.is_empty() {
-                return;
-            }
             run_command(&context, &window, move |session| {
-                session.unpack_node_instance(&entity)
+                session.act_on_inspector_node(stamp.as_str(), InspectorNodeAction::UnpackNodeAsset)
             });
         }
     });
@@ -231,16 +218,14 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
     inspector.on_set_node_active({
         let context = context.clone();
         let weak = window.as_weak();
-        move |id, active| {
+        move |stamp, active| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let id = id.to_string();
-            let live_node_id = id.clone();
-            let result = run_command(&context, &window, move |session| {
-                session.set_node_active(&id, active)
+            run_command(&context, &window, |session| {
+                session
+                    .act_on_inspector_node(stamp.as_str(), InspectorNodeAction::SetActive(active))
             });
-            apply_live_node_edit(&window, &context, &live_node_id, &result);
         }
     });
 }

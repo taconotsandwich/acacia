@@ -178,7 +178,7 @@ export component FieldValueEditors inherits Rectangle {
         icon: Icons.undo;
         tooltip: "Revert " + root.item.name;
         clicked => {
-            InspectorContract.revert-field(root.item.component, root.item.field-key);
+            InspectorContract.revert-field(InspectorContract.inspector-target-stamp, root.item.component, root.item.field-key);
         }
     }
 }

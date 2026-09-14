@@ -87,7 +87,7 @@ pub enum EditorCommandStatus {
 }
 
 mod inspector;
-pub use inspector::InspectorFieldEdit;
+pub use inspector::{InspectorFieldEdit, InspectorNodeAction};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditorCommandErrorKind {

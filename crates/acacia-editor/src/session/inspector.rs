@@ -10,7 +10,75 @@ pub enum InspectorFieldEdit<'a> {
     LayerBit { bit: u8, checked: bool },
 }
 
+pub enum InspectorNodeAction<'a> {
+    AttachComponent(&'a str),
+    AttachScript(&'a str),
+    RemoveComponent(&'a str),
+    ResetComponent(&'a str),
+    DetachScript(&'a str),
+    SetSectionEnabled { section: &'a str, enabled: bool },
+    SetActive(bool),
+    RevertProperty { component: &'a str, field: &'a str },
+    RevertAll,
+    ApplyNodeAsset,
+    UnpackNodeAsset,
+}
+
 impl EditorSession {
+    pub fn act_on_inspector_node(
+        &mut self,
+        stamp: &str,
+        action: InspectorNodeAction<'_>,
+    ) -> EditorCommandResult {
+        let snapshot = self.snapshot();
+        let panel = InspectorPanel::from_snapshot(
+            &snapshot,
+            &AssetStructurePanel::from_snapshot(&snapshot),
+        );
+        if panel.target.stamp != stamp
+            || panel.target.target_type != "node"
+            || snapshot.inspector_selection_count > 1
+        {
+            return rejected("Inspector node changed or is not individually editable.");
+        }
+        let node = &panel.target.id;
+        let update_live = matches!(action, InspectorNodeAction::SetActive(_));
+        let mut result = match action {
+            InspectorNodeAction::AttachComponent(component) => {
+                self.presentation.inspector.component_filter.clear();
+                self.attach_component_to_node(node, component)
+            }
+            InspectorNodeAction::AttachScript(script) => {
+                self.presentation.inspector.component_filter.clear();
+                self.attach_script_to_node(node, script)
+            }
+            InspectorNodeAction::RemoveComponent(component) => {
+                self.remove_component_from_node(node, component)
+            }
+            InspectorNodeAction::ResetComponent(component) => {
+                self.reset_component_on_node(node, component)
+            }
+            InspectorNodeAction::DetachScript(script) => self.detach_script_from_node(node, script),
+            InspectorNodeAction::SetSectionEnabled { section, enabled } => {
+                self.set_section_enabled_on_node(node, section, enabled)
+            }
+            InspectorNodeAction::SetActive(active) => self.set_node_active(node, active),
+            InspectorNodeAction::RevertProperty { component, field } => {
+                self.revert_instance_property(node, component, field)
+            }
+            InspectorNodeAction::RevertAll => self.revert_all_instance_overrides(node),
+            InspectorNodeAction::ApplyNodeAsset => self.apply_node_asset_overrides(node),
+            InspectorNodeAction::UnpackNodeAsset => self.unpack_node_instance(node),
+        };
+        if update_live && result.is_success() {
+            if let Err(error) = self.apply_live_node_edit(node) {
+                self.push_console_entry(ConsoleEntry::warn(error, "play"));
+                result.extend_refresh([EditorRefreshHint::Console]);
+            }
+        }
+        result
+    }
+
     pub fn rename_inspector_target(&mut self, stamp: &str, name: &str) -> EditorCommandResult {
         let snapshot = self.snapshot();
         let panel = InspectorPanel::from_snapshot(

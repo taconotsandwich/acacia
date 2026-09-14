@@ -96,7 +96,7 @@ mod world_lifecycle;
 use self::action_context::ActionContext;
 use self::app_state::*;
 use self::application::EditorApplication;
-use self::console::{push_console_entry_synced, push_console_error};
+use self::console::push_console_error;
 #[cfg(test)]
 use self::game_view_metrics::{
     game_view_profile, game_view_profile_labels, panel_point_to_buffer_px, RenderBufferMetrics,

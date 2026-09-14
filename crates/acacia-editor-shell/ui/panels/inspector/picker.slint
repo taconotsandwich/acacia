@@ -75,6 +75,7 @@ export component ComponentOptionItem inherits Rectangle {
     }
 }
 export component ComponentPickerButton inherits Rectangle {
+    property <string> target-stamp;
     height: Theme.icon-button-size;
 
     // Mirrors the hierarchy row context menu's request-open-component-picker
@@ -88,6 +89,7 @@ export component ComponentPickerButton inherits Rectangle {
             EditorActions.focus-window-root();
             InspectorContract.component-filter = "";
             InspectorContract.component-filter-changed("");
+            root.target-stamp = InspectorContract.inspector-target-stamp;
             component-picker.show();
         }
         EditorBridge.request-open-component-picker = false;
@@ -112,6 +114,7 @@ export component ComponentPickerButton inherits Rectangle {
                 EditorActions.focus-window-root();
                 InspectorContract.component-filter = "";
                 InspectorContract.component-filter-changed("");
+                root.target-stamp = InspectorContract.inspector-target-stamp;
                 component-picker.show();
             }
         }
@@ -216,7 +219,7 @@ export component ComponentPickerButton inherits Rectangle {
                         width: parent.width;
                         option: option;
                         clicked => {
-                            InspectorContract.attach-component(option.kind, option.value);
+                            InspectorContract.attach-component(root.target-stamp, option.kind, option.value);
                             component-picker.close();
                         }
                     }
