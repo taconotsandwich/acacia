@@ -12,13 +12,7 @@ pub(super) fn wire_platform_build_actions(surface: ActionSurface<'_>, context: &
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            context.background().start_platform_build(
-                &window,
-                context.session(),
-                context.ui(),
-                context.project_root().as_path(),
-                run,
-            );
+            super::super::background_work::start_platform_build(&window, &context, run);
         }
     });
 }

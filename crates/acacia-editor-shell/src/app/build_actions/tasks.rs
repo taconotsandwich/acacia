@@ -18,10 +18,7 @@ pub(super) fn wire_build_task_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let start =
-                context
-                    .background()
-                    .start_script_build(&window, context.session(), context.ui());
+            let start = super::super::background_work::start_script_build(&window, &context, false);
             if start.job_id.is_none() {
                 push_console_error(
                     &window,
@@ -41,11 +38,15 @@ pub(super) fn wire_build_task_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            context.background().cancel_job(
+            let hints = context.background().cancel_job(
+                &mut context.session().borrow_mut(),
+                EditorJobId::from_u64(id as u64),
+            );
+            super::super::background_work::sync_hints(
                 &window,
                 context.session(),
                 context.ui(),
-                EditorJobId::from_u64(id as u64),
+                &hints,
             );
         }
     });

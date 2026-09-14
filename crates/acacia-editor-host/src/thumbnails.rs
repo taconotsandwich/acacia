@@ -115,10 +115,10 @@ impl<I: Clone> ThumbnailCache<I> {
     }
 
     /// Store a freshly rendered 3D thumbnail for `(asset_id, import_action_sha256)`.
-    pub fn insert_render(&self, asset_id: &str, import_action_sha256: &str, image: I) {
+    pub fn insert_render(&self, asset_id: &str, import_action_sha256: &str, image: RgbaImage) {
         self.renders.borrow_mut().insert(
             (asset_id.to_string(), import_action_sha256.to_string()),
-            image,
+            (self.image_from_rgba)(image),
         );
     }
 

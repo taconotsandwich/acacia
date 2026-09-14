@@ -23,7 +23,6 @@ use super::action_context::{ActionContext, ActionState};
 use super::action_registry::wire_actions;
 use super::action_surface::ActionSurface;
 use super::app_state::{INITIAL_DOCK_H, INITIAL_DOCK_W};
-use super::background_work::BackgroundWorkCoordinator;
 use super::game_view::seed_game_view_profiles;
 use super::gpu_context::EditorGpuContext;
 use super::live_control::LiveDispatcher;
@@ -49,6 +48,7 @@ use super::viewport_context::sync_viewport_context_from_dock;
 use super::viewport_startup::create_startup_renderers;
 use super::wheel_scroll::install_wheel_scroll_hook;
 use super::window_lifecycle::request_startup_maximize;
+use acacia_editor_host::background_work::BackgroundWorkCoordinator;
 use acacia_editor_host::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 use acacia_editor_host::viewport_input::ViewportInput;
 
@@ -197,7 +197,7 @@ impl EditorApplication {
         let background = BackgroundWorkCoordinator::new(
             log_rx,
             thumbnail_renderer,
-            &session,
+            &session.borrow(),
             project_root.as_path(),
             Rc::clone(&project_windows),
         );

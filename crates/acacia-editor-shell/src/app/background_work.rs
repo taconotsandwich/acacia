@@ -1,54 +1,22 @@
-use acacia_editor_host::builds::{BuildService, ScriptBuildStart};
-use acacia_editor_host::logs::LogService;
 use std::cell::RefCell;
-use std::path::Path;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use acacia_console::LogCollectorReceiver;
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorRefreshHint, EditorSession,
-};
-use acacia_editor_host::project_window::ProjectWindowCoordinator;
+use super::play_actions::presentation::PlayPresentation;
+use super::project_capabilities::build_target_for_project;
+use super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
+use super::ui_resources::UiResources;
+use super::ActionContext;
+use crate::managed_editor::ManagedEditorDeclarations;
+use crate::{BuildContract, MainWindow};
+use acacia_editor::session::{EditorRefreshHint, EditorSession};
+use acacia_editor_host::background_work::BackgroundWorkCoordinator;
+use acacia_editor_host::builds::{BuildFollowUp, ScriptBuildStart};
+use acacia_editor_host::render_coordinator::RenderCoordinator;
 use slint::ComponentHandle;
 
-use crate::managed_editor::ManagedEditorDeclarations;
-use crate::viewport_contract::ViewportRenderer;
-use crate::{BuildContract, MainWindow};
-
-use super::console::{push_console_error, push_console_info, sync_console};
-use super::play_actions::presentation::PlayPresentation;
-use super::surface_sync::sync_hints_surfaces;
-use super::ui_resources::UiResources;
-use super::viewport_reflect::reflect_world_to_viewport;
-use super::VIEWPORT_SETTLE_FRAME_REQUESTS;
-use acacia_editor_host::render_coordinator::RenderCoordinator;
-
 mod builds;
-mod model_thumbnails;
-
-use acacia_editor_host::import_watcher::{
-    build_import_watcher, ImportWatcher, ImportedAssetActionTracker,
-};
-use acacia_editor_host::model_thumbnails::ModelThumbnails;
-use builds::BuildTick;
-use model_thumbnails::drive_thumbnail_surface;
-
-const IMPORT_ACTION_SCAN_INTERVAL: Duration = Duration::from_millis(400);
-
-struct BackgroundWorkState {
-    logs: LogService,
-    builds: BuildService,
-    import_watcher: Option<ImportWatcher>,
-    imported_asset_actions: ImportedAssetActionTracker,
-    last_import_action_scan: Instant,
-    model_thumbnails: ModelThumbnails,
-    project_windows: Rc<ProjectWindowCoordinator>,
-}
-
-pub(super) struct BackgroundWorkCoordinator {
-    state: RefCell<Option<BackgroundWorkState>>,
-}
+use builds::BuildSurfaces;
 
 pub(super) struct BackgroundWorkTick<'a> {
     pub(super) window: &'a MainWindow,
@@ -59,289 +27,112 @@ pub(super) struct BackgroundWorkTick<'a> {
     pub(super) ui: &'a UiResources,
 }
 
-impl BackgroundWorkCoordinator {
-    pub(super) fn new(
-        logs: LogCollectorReceiver,
-        thumbnail_renderer: ViewportRenderer,
-        session: &Rc<RefCell<EditorSession>>,
-        project_root: &Path,
-        project_windows: Rc<ProjectWindowCoordinator>,
-    ) -> Self {
-        let initial_assets = session.borrow().snapshot().assets;
-        Self {
-            state: RefCell::new(Some(BackgroundWorkState {
-                logs: LogService::new(logs),
-                builds: BuildService::new(),
-                import_watcher: build_import_watcher(&session.borrow(), project_root),
-                imported_asset_actions: ImportedAssetActionTracker::new(&initial_assets),
-                last_import_action_scan: Instant::now(),
-                model_thumbnails: ModelThumbnails::new(thumbnail_renderer),
-                project_windows,
-            })),
-        }
-    }
+pub(super) fn start_script_build(
+    window: &MainWindow,
+    context: &ActionContext,
+    defer_play: bool,
+) -> ScriptBuildStart {
+    let start = context
+        .background()
+        .start_script_build(&mut context.session().borrow_mut(), defer_play);
+    sync_build_start(window, context, &start);
+    start
+}
 
-    pub(super) fn start_script_build(
-        &self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        ui: &UiResources,
-    ) -> ScriptBuildStart {
-        self.start_script_build_inner(window, session, ui, false)
-    }
+pub(super) fn start_native_plugin_build(
+    window: &MainWindow,
+    context: &ActionContext,
+    follow_up: BuildFollowUp,
+) -> ScriptBuildStart {
+    let start = context
+        .background()
+        .start_native_plugin_build(&mut context.session().borrow_mut(), follow_up);
+    sync_build_start(window, context, &start);
+    start
+}
 
-    pub(super) fn start_script_build_for_play(
-        &self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        ui: &UiResources,
-    ) -> ScriptBuildStart {
-        self.start_script_build_inner(window, session, ui, true)
-    }
-
-    fn start_script_build_inner(
-        &self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        ui: &UiResources,
-        defer_play: bool,
-    ) -> ScriptBuildStart {
-        let mut owner = self.state.borrow_mut();
-        match owner.as_mut() {
-            Some(state) => builds::start_script_build(
-                &mut state.builds,
-                window,
-                session,
-                ui.floating_windows(),
-                ui.thumbnails(),
-                defer_play,
-            ),
-            None => ScriptBuildStart {
-                result: EditorCommandResult::failed(
-                    "Background work is shut down.",
-                    "build",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Jobs],
-                ),
-                job_id: None,
-                worker_started: false,
-            },
-        }
-    }
-
-    /// Start the Build Plugins job with play deferred until it succeeds.
-    ///
-    /// `follow_up_script_build` chains a Build Scripts job onto the plugin build
-    /// and passes the deferred play on to it, so a project that authors both C#
-    /// and Rust reaches play with both halves current from a single decision.
-    pub(super) fn start_native_plugin_build_for_play(
-        &self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        ui: &UiResources,
-        follow_up_script_build: bool,
-    ) -> ScriptBuildStart {
-        let mut owner = self.state.borrow_mut();
-        match owner.as_mut() {
-            Some(state) => builds::start_native_plugin_build(
-                &mut state.builds,
-                window,
-                session,
-                ui.floating_windows(),
-                ui.thumbnails(),
-                true,
-                follow_up_script_build,
-            ),
-            None => ScriptBuildStart {
-                result: EditorCommandResult::failed(
-                    "Background work is shut down.",
-                    "build",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Jobs],
-                ),
-                job_id: None,
-                worker_started: false,
-            },
-        }
-    }
-
-    pub(super) fn start_platform_build(
-        &self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        ui: &UiResources,
-        project_root: &Path,
-        run: bool,
+pub(super) fn start_platform_build(window: &MainWindow, context: &ActionContext, run: bool) {
+    let build = window.global::<BuildContract>();
+    let target = match build_target_for_project(
+        context.project_root().as_path(),
+        build.get_build_target_index(),
     ) {
-        let mut owner = self.state.borrow_mut();
-        if let Some(state) = owner.as_mut() {
-            builds::start_platform_build(
-                &mut state.builds,
-                window,
-                session,
-                ui.floating_windows(),
-                ui.thumbnails(),
-                project_root,
-                run,
-            );
-        } else {
-            window
-                .global::<BuildContract>()
-                .set_build_window_error("Background work is shut down.".into());
-        }
-    }
-
-    pub(super) fn cancel_job(
-        &self,
-        window: &MainWindow,
-        session: &Rc<RefCell<EditorSession>>,
-        ui: &UiResources,
-        job_id: EditorJobId,
-    ) {
-        let mut owner = self.state.borrow_mut();
-        if let Some(state) = owner.as_mut() {
-            if builds::cancel_job(
-                &mut state.builds,
-                window,
-                session,
-                ui.floating_windows(),
-                ui.thumbnails(),
-                job_id,
-            ) {
-                return;
-            }
-            if state
-                .import_watcher
-                .as_mut()
-                .is_some_and(|watcher| watcher.request_cancel(job_id))
-            {
-                push_console_info(
-                    window,
-                    session,
-                    ui.floating_windows(),
-                    "Auto-import cancellation requested; waiting for the import service's terminal result.".to_string(),
-                    "assets",
-                );
-                return;
-            }
-            push_console_info(
-                window,
-                session,
-                ui.floating_windows(),
-                format!(
-                    "Job {} has no cancellable background worker.",
-                    job_id.as_u64()
-                ),
-                "jobs",
-            );
-        }
-    }
-
-    pub(super) fn tick(&self, tick: BackgroundWorkTick<'_>) {
-        let mut owner = self.state.borrow_mut();
-        let Some(state) = owner.as_mut() else {
+        Ok(target) => target,
+        Err(error) => {
+            build.set_build_window_error(error.into());
             return;
-        };
-
-        if state.logs.drain_into(&mut tick.session.borrow_mut(), 256) > 0 {
-            sync_console(tick.window, tick.session, tick.ui.floating_windows());
         }
+    };
+    let profile = if build.get_build_release_mode() {
+        "release"
+    } else {
+        "dev"
+    };
+    let start = context.background().start_platform_build(
+        &mut context.session().borrow_mut(),
+        target,
+        profile,
+        run,
+    );
+    build.set_build_window_error(if start.result.is_success() {
+        "".into()
+    } else {
+        start.result.message.clone().into()
+    });
+    sync_build_start(window, context, &start);
+}
 
-        builds::tick(
-            &mut state.builds,
-            BuildTick {
-                render: tick.render,
-                window: tick.window,
-                session: tick.session,
-                play_presentation: tick.play_presentation,
-                managed_editor: tick.managed_editor,
-                floating_windows: tick.ui.floating_windows(),
-                thumbnails: tick.ui.thumbnails(),
-                toasts: tick.ui.toasts(),
-            },
+fn sync_build_start(window: &MainWindow, context: &ActionContext, start: &ScriptBuildStart) {
+    set_is_building_surfaces(
+        window,
+        context.ui().floating_windows(),
+        context.background().is_building(),
+    );
+    sync_hints(
+        window,
+        context.session(),
+        context.ui(),
+        &start.result.refresh_hints,
+    );
+}
+
+pub(super) fn sync_hints(
+    window: &MainWindow,
+    session: &Rc<RefCell<EditorSession>>,
+    ui: &UiResources,
+    hints: &[EditorRefreshHint],
+) {
+    if !hints.is_empty() {
+        sync_hints_surfaces(
+            window,
+            &session.borrow().snapshot(),
+            hints,
+            ui.floating_windows(),
+            ui.thumbnails(),
         );
-
-        let now = Instant::now();
-        let update = state
-            .import_watcher
-            .as_mut()
-            .map(|watcher| watcher.tick(&mut tick.session.borrow_mut()))
-            .unwrap_or_default();
-        if !update.refresh_hints.is_empty() {
-            sync_hints_surfaces(
-                tick.window,
-                &tick.session.borrow().snapshot(),
-                &update.refresh_hints,
-                tick.ui.floating_windows(),
-                tick.ui.thumbnails(),
-            );
-        }
-        let mut asset_changes = update.changes;
-        let scan_due =
-            now.duration_since(state.last_import_action_scan) >= IMPORT_ACTION_SCAN_INTERVAL;
-        if !asset_changes.is_empty() || scan_due {
-            let assets = tick.session.borrow().snapshot().assets;
-            asset_changes.extend(state.imported_asset_actions.update(&assets));
-            state.last_import_action_scan = now;
-        }
-        if !asset_changes.is_empty() {
-            let visible_refresh = tick
-                .render
-                .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
-            let thumbnail_refresh = state
-                .model_thumbnails
-                .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
-            let refresh_result = visible_refresh.and(thumbnail_refresh);
-            if let Err(error) = refresh_result {
-                push_console_error(
-                    tick.window,
-                    tick.session,
-                    tick.ui.floating_windows(),
-                    error,
-                    "assets",
-                );
-            }
-            tick.ui.thumbnails().clear_renders();
-            let snapshot = tick.session.borrow().snapshot();
-            sync_hints_surfaces(
-                tick.window,
-                &snapshot,
-                &[EditorRefreshHint::Assets],
-                tick.ui.floating_windows(),
-                tick.ui.thumbnails(),
-            );
-            tick.render
-                .reset_asset_preview_and_request_all(VIEWPORT_SETTLE_FRAME_REQUESTS);
-            reflect_world_to_viewport(
-                tick.window,
-                tick.session,
-                tick.render,
-                tick.ui.floating_windows(),
-            );
-        }
-
-        drive_thumbnail_surface(
-            tick.window,
-            tick.session,
-            &mut state.model_thumbnails,
-            tick.ui.floating_windows(),
-            tick.ui.thumbnails(),
-        );
-        state.project_windows.reap_finished();
-    }
-
-    pub(super) fn shutdown(&self) {
-        let Some(mut state) = self.state.borrow_mut().take() else {
-            return;
-        };
-        state.builds.shutdown();
-        if let Some(watcher) = state.import_watcher.as_mut() {
-            watcher.shutdown();
-        }
-        state.project_windows.reap_finished();
     }
 }
 
-#[cfg(test)]
-#[path = "../tests/app/background_work/mod.rs"]
-mod tests;
+pub(super) fn tick(background: &BackgroundWorkCoordinator, tick: BackgroundWorkTick<'_>) {
+    let update = background.tick(
+        &mut tick.session.borrow_mut(),
+        tick.render,
+        &mut tick.managed_editor.borrow_mut(),
+        tick.ui.thumbnails(),
+        Instant::now(),
+    );
+    builds::present(
+        update.builds,
+        update.is_building,
+        BuildSurfaces {
+            window: tick.window,
+            session: tick.session,
+            play_presentation: tick.play_presentation,
+            managed_editor: tick.managed_editor,
+            floating_windows: tick.ui.floating_windows(),
+            thumbnails: tick.ui.thumbnails(),
+            toasts: tick.ui.toasts(),
+        },
+    );
+    sync_hints(tick.window, tick.session, tick.ui, &update.refresh_hints);
+}

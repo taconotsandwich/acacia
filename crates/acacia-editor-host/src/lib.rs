@@ -1,6 +1,8 @@
 //! This crate holds the frontend-neutral editor runtime.
 
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod background_work;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod builds;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod control;

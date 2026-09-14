@@ -14,7 +14,7 @@ use super::script_prompt::{
     check_play_builds, install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
     PendingPlayBuilds,
 };
-use acacia_editor_host::builds::ScriptBuildStart;
+use acacia_editor_host::builds::{BuildFollowUp, ScriptBuildStart};
 use acacia_editor_host::play_runtime::play_error_requires_native_plugin_build;
 
 /// Report a started-or-not build on the console in the wording the play flow uses:
@@ -50,10 +50,7 @@ fn report_build_start(
 /// recovery both use, with play deferred until the build succeeds, and report the
 /// outcome on the console.
 fn start_script_build_then_play(window: &MainWindow, context: &ActionContext, reason: &str) {
-    let start =
-        context
-            .background()
-            .start_script_build_for_play(window, context.session(), context.ui());
+    let start = super::super::background_work::start_script_build(window, context, true);
     report_build_start(window, context, reason, "Build Scripts", &start);
 }
 
@@ -66,12 +63,13 @@ fn start_native_plugin_build_then_play(
     reason: &str,
     follow_up_script_build: bool,
 ) {
-    let start = context.background().start_native_plugin_build_for_play(
-        window,
-        context.session(),
-        context.ui(),
-        follow_up_script_build,
-    );
+    let follow_up = if follow_up_script_build {
+        BuildFollowUp::ScriptsThenPlay
+    } else {
+        BuildFollowUp::Play
+    };
+    let start =
+        super::super::background_work::start_native_plugin_build(window, context, follow_up);
     let label = if follow_up_script_build {
         "Build Plugins and Build Scripts"
     } else {

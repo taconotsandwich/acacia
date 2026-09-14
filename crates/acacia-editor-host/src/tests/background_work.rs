@@ -1,0 +1,74 @@
+use super::*;
+use crate::render_coordinator::VisibleRenderers;
+use acacia_console::{LogCollector, LogEntry, LogLevel, LogSource};
+
+#[test]
+fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
+    let project = tempfile::tempdir().unwrap();
+    let mut session = EditorSession::new();
+    let (sender, receiver) = LogCollector::channel();
+    let background = BackgroundWorkCoordinator::new(
+        receiver,
+        ViewportRenderer::new(1, 1),
+        &session,
+        project.path(),
+        Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
+    );
+    let render = RenderCoordinator::new(
+        VisibleRenderers {
+            viewport: ViewportRenderer::new(1, 1),
+            asset_preview: ViewportRenderer::new(1, 1),
+            game_view: ViewportRenderer::new(1, 1),
+        },
+        0,
+    );
+    let thumbnails = ThumbnailCache::new(|image| image);
+    let mut managed = ManagedEditorDeclarations::default();
+    for id in 0..300 {
+        sender.send(LogEntry {
+            id,
+            timestamp_ms: 0.0,
+            frame_number: 0,
+            level: LogLevel::Log,
+            category: "background-test".into(),
+            message: format!("entry-{id}").into(),
+            source: LogSource::Engine,
+            stack_trace: None,
+            context_entity: None,
+        });
+    }
+    let now = Instant::now();
+    let first = background.tick(&mut session, &render, &mut managed, &thumbnails, now);
+    assert!(first.refresh_hints.contains(&EditorRefreshHint::Console));
+    assert_eq!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .filter(|e| e.source == "background-test")
+            .count(),
+        256
+    );
+    background.tick(&mut session, &render, &mut managed, &thumbnails, now);
+    assert_eq!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .filter(|e| e.source == "background-test")
+            .count(),
+        300
+    );
+    let idle = background.tick(&mut session, &render, &mut managed, &thumbnails, now);
+    assert!(idle.refresh_hints.is_empty());
+    background.shutdown();
+    background.shutdown();
+    assert!(!background.is_building());
+    let start = background.start_script_build(&mut session, true);
+    assert!(!start.result.is_success());
+    assert!(!start.worker_started);
+    assert!(session.jobs().is_empty());
+    let closed = background.tick(&mut session, &render, &mut managed, &thumbnails, now);
+    assert!(!closed.builds.enter_play);
+    assert!(closed.refresh_hints.is_empty());
+}

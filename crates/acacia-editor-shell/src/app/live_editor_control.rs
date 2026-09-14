@@ -41,9 +41,7 @@ pub(super) fn live_build_scripts(
     window: &MainWindow,
     actions: &ActionContext,
 ) -> EditorHostResponse {
-    let start = actions
-        .background()
-        .start_script_build(window, actions.session(), actions.ui());
+    let start = super::background_work::start_script_build(window, actions, false);
     if start.result.status == EditorCommandStatus::Failed {
         return live_error_response(&start.result.message);
     }

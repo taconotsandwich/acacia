@@ -1,0 +1,249 @@
+use std::cell::RefCell;
+use std::path::Path;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use acacia_console::LogCollectorReceiver;
+use acacia_editor::session::{
+    EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorRefreshHint, EditorSession,
+};
+use acacia_editor::state::ConsoleEntry;
+use acacia_engine_packages::PlatformBuildTargetSpec;
+
+use crate::builds::{BuildFollowUp, BuildService, BuildUpdate, ScriptBuildStart};
+use crate::import_watcher::{build_import_watcher, ImportWatcher, ImportedAssetActionTracker};
+use crate::logs::LogService;
+use crate::managed_editor::ManagedEditorDeclarations;
+use crate::model_thumbnails::ModelThumbnails;
+use crate::project_window::ProjectWindowCoordinator;
+use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
+use crate::thumbnails::ThumbnailCache;
+use crate::viewport_contract::ViewportRenderer;
+
+const IMPORT_ACTION_SCAN_INTERVAL: Duration = Duration::from_millis(400);
+
+struct BackgroundWorkState {
+    logs: LogService,
+    builds: BuildService,
+    import_watcher: Option<ImportWatcher>,
+    imported_asset_actions: ImportedAssetActionTracker,
+    last_import_action_scan: Instant,
+    model_thumbnails: ModelThumbnails,
+    project_windows: Rc<ProjectWindowCoordinator>,
+}
+
+pub struct BackgroundWorkCoordinator {
+    state: RefCell<Option<BackgroundWorkState>>,
+}
+
+#[derive(Default)]
+pub struct BackgroundWorkUpdate {
+    pub builds: BuildUpdate,
+    pub refresh_hints: Vec<EditorRefreshHint>,
+    pub is_building: bool,
+}
+
+impl BackgroundWorkCoordinator {
+    pub fn new(
+        logs: LogCollectorReceiver,
+        thumbnail_renderer: ViewportRenderer,
+        session: &EditorSession,
+        project_root: &Path,
+        project_windows: Rc<ProjectWindowCoordinator>,
+    ) -> Self {
+        Self {
+            state: RefCell::new(Some(BackgroundWorkState {
+                logs: LogService::new(logs),
+                builds: BuildService::new(),
+                import_watcher: build_import_watcher(session, project_root),
+                imported_asset_actions: ImportedAssetActionTracker::new(&session.snapshot().assets),
+                last_import_action_scan: Instant::now(),
+                model_thumbnails: ModelThumbnails::new(thumbnail_renderer),
+                project_windows,
+            })),
+        }
+    }
+
+    pub fn is_building(&self) -> bool {
+        self.state
+            .borrow()
+            .as_ref()
+            .is_some_and(|state| state.builds.is_building())
+    }
+
+    pub fn start_script_build(
+        &self,
+        session: &mut EditorSession,
+        defer_play: bool,
+    ) -> ScriptBuildStart {
+        self.state
+            .borrow_mut()
+            .as_mut()
+            .map_or_else(shut_down, |state| {
+                state.builds.start_scripts(session, defer_play)
+            })
+    }
+
+    pub fn start_native_plugin_build(
+        &self,
+        session: &mut EditorSession,
+        follow_up: BuildFollowUp,
+    ) -> ScriptBuildStart {
+        self.state
+            .borrow_mut()
+            .as_mut()
+            .map_or_else(shut_down, |state| {
+                state.builds.start_native_plugins(session, follow_up)
+            })
+    }
+
+    pub fn start_platform_build(
+        &self,
+        session: &mut EditorSession,
+        target: &PlatformBuildTargetSpec,
+        profile: &str,
+        run: bool,
+    ) -> ScriptBuildStart {
+        self.state
+            .borrow_mut()
+            .as_mut()
+            .map_or_else(shut_down, |state| {
+                state.builds.start_platform(session, target, profile, run)
+            })
+    }
+
+    pub fn cancel_job(
+        &self,
+        session: &mut EditorSession,
+        job_id: EditorJobId,
+    ) -> Vec<EditorRefreshHint> {
+        let mut owner = self.state.borrow_mut();
+        let Some(state) = owner.as_mut() else {
+            return Vec::new();
+        };
+        if state.builds.cancel_job(session, job_id) {
+            return vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console];
+        }
+        let (message, source) = if state
+            .import_watcher
+            .as_mut()
+            .is_some_and(|watcher| watcher.request_cancel(job_id))
+        {
+            ("Auto-import cancellation requested; waiting for the import service's terminal result.".to_string(), "assets")
+        } else {
+            (
+                format!(
+                    "Job {} has no cancellable background worker.",
+                    job_id.as_u64()
+                ),
+                "jobs",
+            )
+        };
+        session.push_console_entry(ConsoleEntry::info(message, source));
+        vec![EditorRefreshHint::Console]
+    }
+
+    pub fn tick<I: Clone>(
+        &self,
+        session: &mut EditorSession,
+        render: &RenderCoordinator,
+        managed_editor: &mut ManagedEditorDeclarations,
+        thumbnails: &ThumbnailCache<I>,
+        now: Instant,
+    ) -> BackgroundWorkUpdate {
+        let mut owner = self.state.borrow_mut();
+        let Some(state) = owner.as_mut() else {
+            return BackgroundWorkUpdate::default();
+        };
+        let mut update = BackgroundWorkUpdate::default();
+        if state.logs.drain_into(session, 256) > 0 {
+            update.refresh_hints.push(EditorRefreshHint::Console);
+        }
+        update.builds = state.builds.poll(session, render, managed_editor);
+        update.is_building = state.builds.is_building();
+        let imports = state
+            .import_watcher
+            .as_mut()
+            .map(|watcher| watcher.tick(session))
+            .unwrap_or_default();
+        extend_hints(&mut update.refresh_hints, &imports.refresh_hints);
+        let mut asset_changes = imports.changes;
+        let scan_due = now.saturating_duration_since(state.last_import_action_scan)
+            >= IMPORT_ACTION_SCAN_INTERVAL;
+        if !asset_changes.is_empty() || scan_due {
+            asset_changes.extend(
+                state
+                    .imported_asset_actions
+                    .update(&session.snapshot().assets),
+            );
+            state.last_import_action_scan = now;
+        }
+        if !asset_changes.is_empty() {
+            let visible =
+                render.refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
+            let thumbnail = state
+                .model_thumbnails
+                .refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);
+            if let Err(error) = visible.and(thumbnail) {
+                session.push_console_entry(ConsoleEntry::error(error, "assets"));
+                extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
+            }
+            thumbnails.clear_renders();
+            extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Assets]);
+            render.reset_asset_preview_and_request_all(VIEWPORT_SETTLE_FRAME_REQUESTS);
+            if let Err(error) = render.reflect_authoring(session) {
+                session.push_console_entry(ConsoleEntry::error(error, "editor"));
+                extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
+            }
+        }
+        let thumbnail_update = state.model_thumbnails.poll(session);
+        if let Some(live) = thumbnail_update.live_keys {
+            thumbnails.retain_renders(&live);
+        }
+        if let Some(frame) = thumbnail_update.completed {
+            if let Some(image) = image::RgbaImage::from_raw(frame.width, frame.height, frame.pixels)
+            {
+                thumbnails.insert_render(&frame.asset_id, &frame.import_action_sha256, image);
+                extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Assets]);
+            }
+        }
+        state.project_windows.reap_finished();
+        update
+    }
+
+    pub fn shutdown(&self) {
+        let Some(mut state) = self.state.borrow_mut().take() else {
+            return;
+        };
+        state.builds.shutdown();
+        if let Some(watcher) = state.import_watcher.as_mut() {
+            watcher.shutdown();
+        }
+        state.project_windows.reap_finished();
+    }
+}
+
+fn shut_down() -> ScriptBuildStart {
+    ScriptBuildStart {
+        result: EditorCommandResult::failed(
+            "Background work is shut down.",
+            "build",
+            EditorCommandErrorKind::State,
+            vec![EditorRefreshHint::Jobs],
+        ),
+        job_id: None,
+        worker_started: false,
+    }
+}
+
+fn extend_hints(target: &mut Vec<EditorRefreshHint>, hints: &[EditorRefreshHint]) {
+    for hint in hints {
+        if !target.contains(hint) {
+            target.push(hint.clone());
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/background_work.rs"]
+mod tests;

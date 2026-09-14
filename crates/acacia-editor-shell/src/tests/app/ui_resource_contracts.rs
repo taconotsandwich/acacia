@@ -335,10 +335,6 @@ fn ui_lifetime_resources_are_owned_by_the_application_graph() {
             include_str!("../../../../acacia-editor-host/src/import_watcher.rs"),
         ),
         ("import_events", import_events),
-        (
-            "model_thumbnails",
-            include_str!("../../app/background_work/model_thumbnails.rs"),
-        ),
         ("script_build", include_str!("../../app/script_build.rs")),
         ("smoke_checks", include_str!("../../app/smoke_checks.rs")),
         ("smoke_mode", include_str!("../../app/smoke_mode.rs")),

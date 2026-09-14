@@ -8,12 +8,14 @@ enum BuildFixture {
 }
 
 use super::*;
+use acacia_editor_host::builds::{BuildFollowUp, BuildService};
+use std::path::Path;
 
 use acacia_editor::session::InspectorEditorDescriptor;
 use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{Platform, WindowAdapter};
-use slint::Model;
+use slint::{ComponentHandle, Model};
 use std::path::PathBuf;
 
 use crate::viewport_contract::ViewportRenderer;
@@ -73,25 +75,17 @@ fn project() -> tempfile::TempDir {
     project
 }
 
-fn run_build(work: &mut BuildService, tick: BuildTick<'_>, kind: BuildFixture) -> EditorJobStatus {
+fn run_build(
+    work: &mut BuildService,
+    tick: BuildSurfaces<'_>,
+    render: &RenderCoordinator,
+    kind: BuildFixture,
+) -> EditorJobStatus {
     let start = match kind {
-        BuildFixture::NativePlugins => start_native_plugin_build(
-            work,
-            tick.window,
-            tick.session,
-            tick.floating_windows,
-            tick.thumbnails,
-            false,
-            false,
-        ),
-        BuildFixture::Scripts => start_script_build(
-            work,
-            tick.window,
-            tick.session,
-            tick.floating_windows,
-            tick.thumbnails,
-            false,
-        ),
+        BuildFixture::NativePlugins => {
+            work.start_native_plugins(&mut tick.session.borrow_mut(), BuildFollowUp::None)
+        }
+        BuildFixture::Scripts => work.start_scripts(&mut tick.session.borrow_mut(), false),
     };
     assert!(start.worker_started, "{:?}", start.result);
     let job_id = start.job_id.unwrap();
@@ -101,7 +95,12 @@ fn run_build(work: &mut BuildService, tick: BuildTick<'_>, kind: BuildFixture) -
             std::time::Instant::now() < deadline,
             "build worker did not settle"
         );
-        super::tick(work, BuildTick { ..tick });
+        let update = work.poll(
+            &mut tick.session.borrow_mut(),
+            render,
+            &mut tick.managed_editor.borrow_mut(),
+        );
+        super::present(update, work.is_building(), BuildSurfaces { ..tick });
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     let status = tick
@@ -245,8 +244,7 @@ impl Shell {
     fn rebuild(&mut self, kind: BuildFixture) -> EditorJobStatus {
         run_build(
             &mut self.work,
-            BuildTick {
-                render: &self.render,
+            BuildSurfaces {
                 window: &self.window,
                 session: &self.session,
                 play_presentation: &self.play,
@@ -255,6 +253,7 @@ impl Shell {
                 thumbnails: &self.thumbnails,
                 toasts: &self.toasts,
             },
+            &self.render,
             kind,
         )
     }
