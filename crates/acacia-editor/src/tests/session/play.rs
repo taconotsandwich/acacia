@@ -125,3 +125,44 @@ fn installing_a_backend_cannot_replace_the_running_backend() {
     assert!(session.play_session_state().is_active());
     session.exit_play_mode().unwrap();
 }
+
+#[test]
+fn settings_edits_report_next_play_only_when_changed_during_active_play() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(&temp.path().join("settings-project"), None).unwrap();
+    session.set_settings_categories(super::player_settings_categories());
+    let notices = |session: &EditorSession| {
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .filter(|entry| entry.message == "Settings change applies on next play.")
+            .count()
+    };
+    assert!(session
+        .set_project_setting("player/default_width", "1280")
+        .is_success());
+    assert_eq!(notices(&session), 0);
+    session
+        .install_play_backend(LifecycleBackend::with_enter_error_log())
+        .unwrap();
+    session.enter_play_mode().unwrap();
+    assert!(session
+        .set_project_setting("player/default_width", "1600")
+        .is_success());
+    assert_eq!(notices(&session), 1);
+    session.set_project_setting("player/default_width", "1600");
+    session.set_project_setting("player/default_width", "invalid");
+    assert_eq!(notices(&session), 1);
+    session.pause_play_mode().unwrap();
+    assert!(session
+        .set_project_setting("player/default_width", "1920")
+        .is_success());
+    assert_eq!(notices(&session), 2);
+    session.exit_play_mode().unwrap();
+    assert!(session
+        .set_project_setting("player/default_width", "2560")
+        .is_success());
+    assert_eq!(notices(&session), 2);
+}

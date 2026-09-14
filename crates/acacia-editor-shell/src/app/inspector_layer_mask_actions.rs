@@ -4,7 +4,7 @@ use slint::ComponentHandle;
 use crate::EditorBridge;
 
 use super::action_surface::ActionSurface;
-use super::command_helpers::{note_settings_apply_on_next_play, run_command};
+use super::command_helpers::run_command;
 use super::inspector_helpers::layer_mask_bit_set;
 use super::ActionContext;
 
@@ -39,7 +39,6 @@ pub(super) fn wire_layer_mask_actions(surface: ActionSurface<'_>, context: &Acti
                 .global::<EditorBridge>()
                 .get_inspector_target_id()
                 .to_string();
-            let playing_now = context.session().borrow().play_session_state().is_active();
             run_command(&context, &window, move |session| {
                 let needs_target = route != "project-settings";
                 if needs_target && target_id.is_empty() {
@@ -54,11 +53,7 @@ pub(super) fn wire_layer_mask_actions(surface: ActionSurface<'_>, context: &Acti
                         session.set_node_script_field(&target_id, &component, &field_key, &value)
                     }
                     "asset" => session.set_asset_field(&target_id, &field_key, &value),
-                    "project-settings" => {
-                        let result = session.set_project_setting(&field_key, &value);
-                        note_settings_apply_on_next_play(session, &result, playing_now);
-                        result
-                    }
+                    "project-settings" => session.set_project_setting(&field_key, &value),
                     _ => {
                         session.set_node_component_field(&target_id, &component, &field_key, &value)
                     }

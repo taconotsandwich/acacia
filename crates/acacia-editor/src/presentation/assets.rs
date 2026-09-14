@@ -372,3 +372,15 @@ pub fn selected_asset_fields(snapshot: &EditorPanelSnapshot) -> SelectedAssetFie
         })
         .unwrap_or_default()
 }
+
+/// Split a comma-separated labels string into individual labels: trim each entry
+/// and drop the empties so trailing commas or stray whitespace never produce a
+/// blank label. The session normalizes (dedupes/sorts) on its side.
+pub fn parse_labels(input: &str) -> Vec<String> {
+    input
+        .split(',')
+        .map(str::trim)
+        .filter(|label| !label.is_empty())
+        .map(str::to_string)
+        .collect()
+}

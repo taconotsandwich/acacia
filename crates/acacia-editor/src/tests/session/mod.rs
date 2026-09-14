@@ -183,3 +183,5 @@ fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory>
     )
     .with_scope(SettingsScope::Player)]
 }
+
+mod asset_browser;

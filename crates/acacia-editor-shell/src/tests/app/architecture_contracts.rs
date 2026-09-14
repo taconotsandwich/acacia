@@ -544,22 +544,6 @@ fn node_asset_stem_falls_back_when_nothing_usable_remains() {
 }
 
 #[test]
-fn parse_labels_trims_and_drops_empties() {
-    assert_eq!(
-        parse_labels(" hero ,  enemy,prop "),
-        vec!["hero".to_string(), "enemy".to_string(), "prop".to_string()]
-    );
-    // Trailing/leading commas and whitespace-only entries never yield a blank
-    // label; an all-empty input collapses to no labels (clears them).
-    assert_eq!(
-        parse_labels("a,,b, ,"),
-        vec!["a".to_string(), "b".to_string()]
-    );
-    assert!(parse_labels("").is_empty());
-    assert!(parse_labels("   ,  , ").is_empty());
-}
-
-#[test]
 fn unique_folder_name_skips_existing_sibling_folders() {
     let assets = [
         asset_at("assets/NewFolder/a.txt"),

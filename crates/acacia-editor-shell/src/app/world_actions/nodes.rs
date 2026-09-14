@@ -1,15 +1,13 @@
+use acacia_editor::project_paths::unique_asset_stem;
 use slint::ComponentHandle;
 
 use crate::EditorBridge;
 
 use super::super::action_surface::ActionSurface;
-use super::super::command_helpers::{
-    apply_live_node_edit, asset_id_for_path, reveal_created_asset, run_command,
-};
+use super::super::command_helpers::{apply_live_node_edit, run_command};
 use super::super::console::push_console_error;
 use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::ActionContext;
-use acacia_editor::project_paths::{node_asset_stem, unique_asset_stem};
 
 pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
@@ -146,24 +144,8 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let (node_id, assets, node_name) = {
-                let snapshot = context.session().borrow().snapshot();
-                (
-                    snapshot.selected_node_id,
-                    snapshot.assets,
-                    snapshot.selected_node_name,
-                )
-            };
-            if node_id.is_empty() {
-                return;
-            }
-            let name = unique_asset_stem(&assets, "node-assets", &node_asset_stem(&node_name));
-            run_command(&context, &window, move |session| {
-                let (result, path) = session.create_node_asset(&node_id, &name);
-                let asset_id = path
-                    .map(|path| asset_id_for_path(session, &path))
-                    .unwrap_or_default();
-                reveal_created_asset(session, result, "node-assets", &asset_id)
+            run_command(&context, &window, |session| {
+                session.create_and_select_asset(acacia_editor::session::AssetCreation::SelectedNode)
             });
         }
     });

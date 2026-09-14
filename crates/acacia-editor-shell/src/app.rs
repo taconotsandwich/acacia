@@ -101,10 +101,6 @@ mod world_lifecycle;
 use self::action_context::ActionContext;
 use self::app_state::*;
 use self::application::EditorApplication;
-#[cfg(test)]
-use self::command_helpers::note_settings_apply_on_next_play;
-#[cfg(test)]
-use self::command_helpers::parse_labels;
 use self::console::{push_console_entry_synced, push_console_error};
 #[cfg(test)]
 use self::game_view_metrics::{

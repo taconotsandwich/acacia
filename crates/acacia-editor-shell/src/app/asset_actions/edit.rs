@@ -2,10 +2,11 @@ use acacia_editor::state::ConsoleEntry;
 use slint::ComponentHandle;
 
 use super::super::action_surface::ActionSurface;
-use super::super::command_helpers::{parse_labels, run_command};
+use super::super::command_helpers::run_command;
 use super::super::console::{push_console_entry_synced, push_console_info};
 use super::super::project_paths::selected_asset_paths;
 use super::super::ActionContext;
+use acacia_editor::presentation::assets::parse_labels;
 use acacia_editor::project_paths::project_relative_path;
 
 pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &ActionContext) {

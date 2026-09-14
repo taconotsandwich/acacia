@@ -17,6 +17,12 @@ impl EditorSession {
                 ];
                 if operation.has_effect() {
                     self.workspace.record_settings_operation(operation);
+                    if self.play_session_state().is_active() {
+                        self.push_console_entry(crate::state::ConsoleEntry::info(
+                            "Settings change applies on next play.",
+                            "settings",
+                        ));
+                    }
                     EditorCommandResult::succeeded(
                         format!("Edited setting {field_key}."),
                         "settings",

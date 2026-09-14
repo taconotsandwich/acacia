@@ -414,3 +414,19 @@ fn browser_density_has_one_authoritative_zoom_and_mode() {
     assert_eq!(view.zoom(), 1.0);
     assert_eq!(view.filter, "texture");
 }
+
+#[test]
+fn parse_labels_trims_and_drops_empties() {
+    assert_eq!(
+        parse_labels(" hero ,  enemy,prop "),
+        vec!["hero".to_string(), "enemy".to_string(), "prop".to_string()]
+    );
+    // Trailing/leading commas and whitespace-only entries never yield a blank
+    // label; an all-empty input collapses to no labels (clears them).
+    assert_eq!(
+        parse_labels("a,,b, ,"),
+        vec!["a".to_string(), "b".to_string()]
+    );
+    assert!(parse_labels("").is_empty());
+    assert!(parse_labels("   ,  , ").is_empty());
+}

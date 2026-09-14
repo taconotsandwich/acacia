@@ -3,7 +3,7 @@ use acacia_editor::state::{AssetEntry, ConsoleEntry};
 use slint::ComponentHandle;
 
 use super::super::action_surface::ActionSurface;
-use super::super::command_helpers::{merge_command_hints, run_command};
+use super::super::command_helpers::run_command;
 use super::super::console::push_console_entry_synced;
 use super::super::ActionContext;
 
@@ -122,7 +122,7 @@ pub(super) fn wire_asset_world_actions(surface: ActionSurface<'_>, context: &Act
                             "world",
                             vec![EditorRefreshHint::World, EditorRefreshHint::Console],
                         );
-                        merge_command_hints(&mut result, session.select_node(&new_node_id));
+                        result.extend_refresh(session.select_node(&new_node_id).refresh_hints);
                         result
                     }
                     Err(result) => result,
@@ -215,7 +215,9 @@ pub(super) fn wire_asset_world_actions(surface: ActionSurface<'_>, context: &Act
                                     "world",
                                     vec![EditorRefreshHint::World, EditorRefreshHint::Console],
                                 );
-                                merge_command_hints(&mut result, session.select_node(&new_node_id));
+                                result.extend_refresh(
+                                    session.select_node(&new_node_id).refresh_hints,
+                                );
                                 result
                             }
                             Err(result) => result,
@@ -286,7 +288,9 @@ pub(super) fn wire_asset_world_actions(surface: ActionSurface<'_>, context: &Act
                                     "world",
                                     vec![EditorRefreshHint::World, EditorRefreshHint::Console],
                                 );
-                                merge_command_hints(&mut result, session.select_node(&new_node_id));
+                                result.extend_refresh(
+                                    session.select_node(&new_node_id).refresh_hints,
+                                );
                                 result
                             }
                             Err(result) => result,

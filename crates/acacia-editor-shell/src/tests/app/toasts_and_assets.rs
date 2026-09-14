@@ -240,47 +240,11 @@ fn assets_browser_context_menu_groups_create_import_and_view_as_separate_submenu
 #[test]
 fn create_script_stamps_a_pending_rename_path_that_the_name_field_consumes_once() {
     let bridge_src = super::bridge_ui_source();
-    let core_src = include_str!("../../app/asset_create_actions/core.rs");
     let inspector_src = super::inspector_ui_source();
 
     assert!(
         bridge_src.contains("in-out property <string> pending-asset-rename-path;"),
         "EditorBridge must expose a pending-asset-rename-path transient property"
-    );
-
-    assert!(
-        core_src.contains("set_pending_asset_rename_path(SharedString::from(path))"),
-        "on_create_script must stamp the freshly created script's path onto \
-         pending-asset-rename-path after revealing it"
-    );
-
-    // A failed create must not leave the flag lingering: it would later steal
-    // focus into the rename editor on an unrelated selection that happens to
-    // match the never-created path. `on_create_script` must capture the
-    // `run_command` result and only stamp behind the same
-    // `status != EditorCommandStatus::Failed` gate `on_create_folder` and
-    // `on_create_data_asset` (via `reveal_created_asset`) already use.
-    let script_fn_start = core_src
-        .find("bridge.on_create_script({")
-        .expect("on_create_script wiring not found in core.rs");
-    let script_fn_end = script_fn_start
-        + core_src[script_fn_start..]
-            .find("\n    });\n")
-            .expect("on_create_script wiring never closes");
-    let script_fn_body = &core_src[script_fn_start..script_fn_end];
-    assert!(
-        script_fn_body.contains("let result = run_command("),
-        "on_create_script must capture the run_command result instead of discarding it"
-    );
-    let stamp_pos = script_fn_body
-        .find("set_pending_asset_rename_path(SharedString::from(path));")
-        .expect("on_create_script must still stamp pending_asset_rename_path");
-    let guard_pos = script_fn_body
-        .rfind("if result.status != EditorCommandStatus::Failed {")
-        .expect("on_create_script must gate the stamp on the create having succeeded");
-    assert!(
-        guard_pos < stamp_pos,
-        "the success gate must wrap the pending-rename-path stamp"
     );
 
     assert!(

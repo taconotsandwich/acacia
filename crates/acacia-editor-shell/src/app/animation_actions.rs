@@ -4,9 +4,9 @@ use slint::ComponentHandle;
 use crate::EditorBridge;
 
 use super::action_surface::ActionSurface;
-use super::command_helpers::{asset_id_for_path, reveal_created_asset, run_command};
+use super::command_helpers::run_command;
 use super::ActionContext;
-use acacia_editor::project_paths::unique_asset_stem;
+use acacia_editor::session::AssetCreation;
 
 pub(super) fn wire_animation_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
@@ -29,14 +29,8 @@ pub(super) fn wire_animation_actions(surface: ActionSurface<'_>, context: &Actio
                 );
                 return;
             }
-            let assets = context.session().borrow().snapshot().assets;
-            let name = unique_asset_stem(&assets, "animations", "AnimationClip");
-            run_command(&context, &window, move |session| {
-                let (result, path) = session.create_animation_clip(&name, 1.0, 30.0);
-                let asset_id = path
-                    .map(|path| asset_id_for_path(session, &path))
-                    .unwrap_or_default();
-                reveal_created_asset(session, result, "animations", &asset_id)
+            run_command(&context, &window, |session| {
+                session.create_and_select_asset(AssetCreation::AnimationClip)
             });
         }
     });

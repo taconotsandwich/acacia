@@ -18,8 +18,10 @@ use crate::state::{EditorState, NodeDimension};
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "session/animation.rs"]
 mod animation;
+mod asset_browser;
 #[path = "session/assets.rs"]
 mod assets;
+pub use asset_browser::AssetCreation;
 #[path = "session/build.rs"]
 mod build;
 #[cfg(feature = "editor-package-acacia-ui")]
