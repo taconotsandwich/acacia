@@ -2,7 +2,7 @@ use acacia_editor::viewport::ViewportPresentationSurface;
 #[cfg(test)]
 pub use acacia_editor_host::viewport_contract::ViewportDebugStats;
 
-pub use acacia_editor_host::viewport_contract::{TransformValues, ViewportViewMode};
+pub use acacia_editor_host::viewport_contract::ViewportViewMode;
 
 #[derive(Clone)]
 pub struct ViewportPresentation {

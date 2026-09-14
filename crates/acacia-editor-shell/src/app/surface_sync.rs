@@ -7,9 +7,9 @@ use acacia_editor_host::thumbnails::ThumbnailCache;
 
 use super::floating_windows::FloatingWindows;
 use super::surface_projection::copy_panel_view_state;
-use super::viewport_input::active_tool_index;
 use super::viewport_surfaces::sync_active_tool_surfaces;
 use super::window_lifecycle::set_main_window_document_edited;
+use acacia_editor_host::viewport_input::active_tool_index;
 
 pub(super) fn sync_all_surfaces(
     window: &MainWindow,

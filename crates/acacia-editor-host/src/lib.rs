@@ -60,6 +60,8 @@ pub mod viewport_base;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_contract;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod viewport_input;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_preview;
 pub mod viewport_preview_key;
 #[cfg(feature = "editor-package-acacia-editor")]

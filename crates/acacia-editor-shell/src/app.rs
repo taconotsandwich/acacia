@@ -2,7 +2,7 @@
 use std::path::Path;
 
 #[cfg(test)]
-use acacia_editor::session::{EditorCommandResult, EditorSession};
+use acacia_editor::session::EditorSession;
 #[cfg(test)]
 use acacia_editor::state::AssetEntry;
 #[cfg(test)]
@@ -88,7 +88,6 @@ mod toast;
 mod ui_resources;
 mod viewport_context;
 mod viewport_input;
-mod viewport_play_input;
 mod viewport_preview;
 mod viewport_reflect;
 mod viewport_startup;
@@ -130,8 +129,6 @@ use self::startup_report::{report_startup_failed, report_startup_ready};
 use self::template_presets::{default_new_project_template_id, template_preset_rows};
 #[cfg(test)]
 use self::toast::{append_toast, remove_toast, ToastKind};
-#[cfg(test)]
-use self::viewport_play_input::{play_key_name, play_text_input};
 use acacia_editor_host::render_coordinator::{
     RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
 };

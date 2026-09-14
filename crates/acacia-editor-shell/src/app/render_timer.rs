@@ -19,7 +19,6 @@ use acacia_editor::session::PlayFrame;
 use super::play_runtime::step_play_world;
 use super::play_session::{play_should_step_state, viewport_should_consume_play_snapshot};
 use super::surface_sync::{sync_game_view_camera_status_surfaces, sync_profiler_surfaces};
-use super::viewport_input::ViewportInput;
 use super::viewport_surfaces::{
     asset_preview_size_from_surfaces, game_view_size_from_surfaces,
     sync_asset_preview_frame_surfaces, sync_game_view_frame_surfaces, sync_viewport_frame_surfaces,
@@ -30,6 +29,7 @@ use acacia_editor_host::render_coordinator::surfaces::{
     AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive, VisibleSurfaceTick,
     WorldViewportSurfaceDrive,
 };
+use acacia_editor_host::viewport_input::ViewportInput;
 
 pub(super) fn start_viewport_timer(
     window: &MainWindow,

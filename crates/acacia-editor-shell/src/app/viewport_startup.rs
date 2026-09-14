@@ -42,7 +42,7 @@ pub(super) fn create_startup_renderers(
         create_viewport_renderer(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE, gpu_context);
 
     let active_tool = session.borrow().snapshot().active_tool;
-    let index = super::viewport_input::apply_active_tool(&mut renderer, &active_tool);
+    let index = acacia_editor_host::viewport_input::apply_active_tool(&mut renderer, &active_tool);
     super::viewport_surfaces::sync_active_tool_surfaces(window, floating_windows, index);
 
     if loaded_project_supports_render(session) {

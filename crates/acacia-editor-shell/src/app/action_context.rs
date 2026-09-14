@@ -11,8 +11,8 @@ use acacia_editor::dock::controller::DockState;
 use super::background_work::BackgroundWorkCoordinator;
 use super::play_actions::presentation::PlayPresentation;
 use super::ui_resources::UiResources;
-use super::viewport_input::ViewportInput;
 use super::RenderCoordinator;
+use acacia_editor_host::viewport_input::ViewportInput;
 
 #[derive(Clone)]
 pub(super) struct ActionContext(Rc<ActionState>);

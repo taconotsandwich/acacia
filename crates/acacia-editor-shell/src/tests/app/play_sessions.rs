@@ -221,17 +221,3 @@ fn editor_application_is_the_sole_lifecycle_root() {
         "the shell must not create a second play authority"
     );
 }
-
-#[test]
-fn game_view_keyboard_bridge_separates_text_from_key_names() {
-    assert_eq!(play_key_name("w").as_deref(), Some("W"));
-    assert_eq!(play_key_name("7").as_deref(), Some("Alpha7"));
-    assert_eq!(play_key_name("Return").as_deref(), Some("Enter"));
-    assert_eq!(play_key_name("Hero"), None);
-
-    assert_eq!(play_text_input("Hero").as_deref(), Some("Hero"));
-    assert_eq!(play_text_input("w").as_deref(), Some("w"));
-    assert_eq!(play_text_input(" ").as_deref(), Some(" "));
-    assert_eq!(play_text_input("Return"), None);
-    assert_eq!(play_text_input("\n"), None);
-}

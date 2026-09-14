@@ -11,8 +11,7 @@ use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
 
 use crate::viewport_contract::{
-    GizmoTool, ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportRenderer,
-    ViewportViewMode,
+    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportRenderer, ViewportViewMode,
 };
 
 use crate::game_view_metrics::RenderBufferMetrics;
@@ -293,29 +292,7 @@ impl RenderCoordinator {
     }
 
     pub fn set_viewport_tool(&self, tool: &EditorTool) -> i32 {
-        let mut state = self.state_mut();
-        let renderer = &mut state.viewport;
-        match tool {
-            EditorTool::Select => {
-                renderer.set_gizmo_visible(false);
-                0
-            }
-            EditorTool::Rotate => {
-                renderer.set_gizmo_visible(true);
-                renderer.set_gizmo_tool(GizmoTool::Rotate);
-                2
-            }
-            EditorTool::Scale => {
-                renderer.set_gizmo_visible(true);
-                renderer.set_gizmo_tool(GizmoTool::Scale);
-                3
-            }
-            EditorTool::Move => {
-                renderer.set_gizmo_visible(true);
-                renderer.set_gizmo_tool(GizmoTool::Move);
-                1
-            }
-        }
+        crate::viewport_input::apply_active_tool(&mut self.state_mut().viewport, tool)
     }
 
     pub fn set_viewport_selection(&self, selection: Option<String>) {
