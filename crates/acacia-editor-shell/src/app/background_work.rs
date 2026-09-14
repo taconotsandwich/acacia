@@ -9,7 +9,7 @@ use crate::managed_editor::ManagedEditorDeclarations;
 use crate::MainWindow;
 use acacia_editor::session::{EditorRefreshHint, EditorSession};
 use acacia_editor_host::background_work::BackgroundWorkCoordinator;
-use acacia_editor_host::builds::{BuildFollowUp, ScriptBuildStart};
+use acacia_editor_host::builds::ScriptBuildStart;
 use acacia_editor_host::play_presentation::PlayPresentation;
 use acacia_editor_host::render_coordinator::RenderCoordinator;
 
@@ -37,18 +37,6 @@ pub(super) fn start_script_build(
     start
 }
 
-pub(super) fn start_native_plugin_build(
-    window: &MainWindow,
-    context: &ActionContext,
-    follow_up: BuildFollowUp,
-) -> ScriptBuildStart {
-    let start = context
-        .background()
-        .start_native_plugin_build(&mut context.session().borrow_mut(), follow_up);
-    sync_build_start(window, context, &start);
-    start
-}
-
 pub(super) fn start_platform_build(window: &MainWindow, context: &ActionContext, run: bool) {
     let start = context
         .background()
@@ -56,7 +44,11 @@ pub(super) fn start_platform_build(window: &MainWindow, context: &ActionContext,
     sync_build_start(window, context, &start);
 }
 
-fn sync_build_start(window: &MainWindow, context: &ActionContext, start: &ScriptBuildStart) {
+pub(super) fn sync_build_start(
+    window: &MainWindow,
+    context: &ActionContext,
+    start: &ScriptBuildStart,
+) {
     set_is_building_surfaces(
         window,
         context.ui().floating_windows(),

@@ -6,7 +6,10 @@ use acacia_editor::play::PlayError;
 use acacia_editor::session::{EditorCommandResult, EditorSession, PlayStatus};
 use acacia_editor_protocol::routes::PlayAction;
 
+use crate::background_work::BackgroundWorkCoordinator;
+use crate::builds::{BuildFollowUp, ScriptBuildStart};
 use crate::game_view_metrics::RenderBufferMetrics;
+use crate::play_builds::PendingPlayBuilds;
 use crate::play_runtime::{enter_play, exit_play, PlayActionError};
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 
@@ -57,6 +60,90 @@ impl PlayPresentation {
 
     pub fn cancel_build_check(&self) {
         self.build_gate.borrow_mut().cancel();
+    }
+
+    pub fn build_then_play(
+        &self,
+        background: &BackgroundWorkCoordinator,
+        pending: PendingPlayBuilds,
+        surface: Option<RenderBufferMetrics>,
+    ) -> Result<Option<ScriptBuildStart>, PlayActionError> {
+        let mut start = {
+            let mut session = self.session.borrow_mut();
+            if pending.native_plugins {
+                background.start_native_plugin_build(
+                    &mut session,
+                    if pending.scripts {
+                        BuildFollowUp::ScriptsThenPlay
+                    } else {
+                        BuildFollowUp::Play
+                    },
+                )
+            } else if pending.scripts {
+                background.start_script_build(&mut session, true)
+            } else {
+                drop(session);
+                self.apply(surface, PlayAction::Enter)?;
+                return Ok(None);
+            }
+        };
+        if !start.worker_started && start.result.is_success() {
+            // Packages can change while the rebuild prompt is open. A successful
+            // empty build still completes the user's request to enter Play.
+            self.apply(surface, PlayAction::Enter)?;
+        } else {
+            let label = match (pending.native_plugins, pending.scripts) {
+                (true, true) => "Build Plugins and Build Scripts",
+                (true, false) => "Build Plugins",
+                _ => "Build Scripts",
+            };
+            let entry = if start.worker_started {
+                acacia_editor::state::ConsoleEntry::info(
+                    format!("Play needs an up-to-date build; running {label} first."),
+                    "play",
+                )
+            } else {
+                acacia_editor::state::ConsoleEntry::error(
+                    format!(
+                        "Play needs an up-to-date build, but {}",
+                        start.result.message
+                    ),
+                    "play",
+                )
+            };
+            self.session.borrow_mut().push_console_entry(entry);
+            start
+                .result
+                .extend_refresh([acacia_editor::session::EditorRefreshHint::Console]);
+        }
+        Ok(Some(start))
+    }
+
+    /// Recover an unbuilt native plugin through its build job. Managed script
+    /// rebuilds remain an explicit choice in the rebuild prompt.
+    pub fn enter_or_build_native_plugins(
+        &self,
+        background: &BackgroundWorkCoordinator,
+        surface: Option<RenderBufferMetrics>,
+    ) -> Result<Option<ScriptBuildStart>, PlayActionError> {
+        match self.apply(surface, PlayAction::Enter) {
+            Ok(_) => Ok(None),
+            Err(error)
+                if crate::play_runtime::play_error_requires_native_plugin_build(
+                    error.play_error(),
+                ) =>
+            {
+                self.build_then_play(
+                    background,
+                    PendingPlayBuilds {
+                        native_plugins: true,
+                        scripts: false,
+                    },
+                    surface,
+                )
+            }
+            Err(error) => Err(error),
+        }
     }
 
     pub fn game_view_profile_index(&self) -> i32 {

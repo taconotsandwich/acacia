@@ -82,3 +82,61 @@ fn failed_enter_and_backend_death_leave_no_active_backend() {
     assert!(play.status().state.can_enter());
     play.render.shutdown();
 }
+
+#[test]
+fn an_empty_rebuild_enters_play_but_a_closed_build_service_does_not() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        r#"[project]
+name = "play-build"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    let play = controller(Backend::default());
+    // Keep the in-memory world and backend while giving the build service a
+    // project whose script package was disabled after the rebuild prompt.
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("play-build", project.path().to_string_lossy(), "ready");
+    state.new_world("assets/worlds/main.acacia");
+    let mut session = EditorSession::from_state(state);
+    session.install_play_backend(Backend::default()).unwrap();
+    *play.session.borrow_mut() = session;
+    let (_, logs) = acacia_console::LogCollector::channel();
+    let background = BackgroundWorkCoordinator::new(
+        logs,
+        ViewportRenderer::new(1, 1),
+        &play.session.borrow(),
+        project.path(),
+        Rc::new(crate::project_window::ProjectWindowCoordinator::from_current_process().unwrap()),
+    );
+    let pending = PendingPlayBuilds {
+        native_plugins: false,
+        scripts: true,
+    };
+    let start = play
+        .build_then_play(&background, pending, None)
+        .unwrap()
+        .unwrap();
+    assert!(start.result.is_success());
+    assert!(!start.worker_started);
+    assert!(play.status().backend_active);
+    assert!(play.dock().borrow().is_game_view_visible());
+    play.exit().unwrap();
+    background.shutdown();
+    let start = play
+        .build_then_play(&background, pending, None)
+        .unwrap()
+        .unwrap();
+    assert!(!start.result.is_success());
+    assert!(!play.status().backend_active);
+    assert!(start
+        .result
+        .refresh_hints
+        .contains(&acacia_editor::session::EditorRefreshHint::Console));
+    play.render.shutdown();
+}

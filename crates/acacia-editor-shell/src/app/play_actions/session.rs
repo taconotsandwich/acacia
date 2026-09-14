@@ -6,122 +6,40 @@ use slint::ComponentHandle;
 use crate::MainWindow;
 
 use super::super::action_surface::ActionSurface;
-use super::super::console::{push_console_error, push_console_info};
+use super::super::console::push_console_error;
 use super::super::ActionContext;
 use super::script_prompt::{install_script_rebuild_decisions, prompt_play_rebuild_if_needed};
-use acacia_editor_host::builds::{BuildFollowUp, ScriptBuildStart};
-use acacia_editor_host::play_builds::{PendingPlayBuilds, PlayBuildPoll};
-use acacia_editor_host::play_runtime::play_error_requires_native_plugin_build;
+use acacia_editor_host::play_builds::PlayBuildPoll;
 
-/// Report a started-or-not build on the console in the wording the play flow uses:
-/// the reason it was needed, then either the build that is now running or why it
-/// could not start.
-fn report_build_start(
+fn present_build_result(
     window: &MainWindow,
     context: &ActionContext,
-    reason: &str,
-    label: &str,
-    start: &ScriptBuildStart,
+    result: Result<
+        Option<acacia_editor_host::builds::ScriptBuildStart>,
+        acacia_editor_host::play_runtime::PlayActionError,
+    >,
 ) {
-    if start.worker_started {
-        push_console_info(
+    match result {
+        Ok(Some(start)) => super::super::background_work::sync_build_start(window, context, &start),
+        Ok(None) => {}
+        Err(error) => push_console_error(
             window,
             context.session(),
             context.ui().floating_windows(),
-            format!("{reason}; running {label} first."),
+            error.to_string(),
             "play",
-        );
-    } else {
-        push_console_error(
-            window,
-            context.session(),
-            context.ui().floating_windows(),
-            format!("{reason}, but {}", start.result.message),
-            "play",
-        );
+        ),
     }
 }
 
-/// Start the Build Scripts job that the stale-build prompt and the post-failure
-/// recovery both use, with play deferred until the build succeeds, and report the
-/// outcome on the console.
-fn start_script_build_then_play(window: &MainWindow, context: &ActionContext, reason: &str) {
-    let start = super::super::background_work::start_script_build(window, context, true);
-    report_build_start(window, context, reason, "Build Scripts", &start);
-}
-
-/// Start the Build Plugins job with play deferred until it succeeds, optionally
-/// chaining a Build Scripts job behind it when the project's managed half is out
-/// of date too.
-fn start_native_plugin_build_then_play(
-    window: &MainWindow,
-    context: &ActionContext,
-    reason: &str,
-    follow_up_script_build: bool,
-) {
-    let follow_up = if follow_up_script_build {
-        BuildFollowUp::ScriptsThenPlay
-    } else {
-        BuildFollowUp::Play
-    };
-    let start =
-        super::super::background_work::start_native_plugin_build(window, context, follow_up);
-    let label = if follow_up_script_build {
-        "Build Plugins and Build Scripts"
-    } else {
-        "Build Plugins"
-    };
-    report_build_start(window, context, reason, label, &start);
-}
-
-/// Run whichever builds the proactive prompt found out of date, with play deferred
-/// until they succeed. Both halves stale means one chained run, so the user is
-/// asked once and play waits for the whole thing.
-fn start_pending_builds_then_play(
-    window: &MainWindow,
-    context: &ActionContext,
-    pending: PendingPlayBuilds,
-) {
-    let reason = "Play needs an up-to-date build";
-    if pending.native_plugins {
-        start_native_plugin_build_then_play(window, context, reason, pending.scripts);
-    } else if pending.scripts {
-        start_script_build_then_play(window, context, "Play needs an up-to-date script build");
-    }
-}
-
-/// Enter play against the compiled output as it stands, recovering through the
-/// native plugin build when the backend reports an unbuilt plugin. A refusal
-/// over missing compiled scripts is reported instead of rebuilt: the script
-/// build is the C# package's own action and is never started behind the user.
 fn apply_play_enter(window: &MainWindow, context: &ActionContext) {
     let result = super::presentation::present(
         window,
         context.ui().floating_windows(),
         context.play_presentation(),
-        |play, surface| play.apply(surface, PlayAction::Enter),
+        |play, surface| play.enter_or_build_native_plugins(context.background(), surface),
     );
-    match result {
-        Ok(_) => {}
-        Err(err) => {
-            if play_error_requires_native_plugin_build(err.play_error()) {
-                start_native_plugin_build_then_play(
-                    window,
-                    context,
-                    "Play requires compiled native plugins",
-                    false,
-                );
-            } else {
-                push_console_error(
-                    window,
-                    context.session(),
-                    context.ui().floating_windows(),
-                    err.to_string(),
-                    "play",
-                );
-            }
-        }
-    }
+    present_build_result(window, context, result);
 }
 
 pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &ActionContext) {
@@ -136,7 +54,15 @@ pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &Ac
             let context = context.clone();
             move |window| {
                 if let Some(pending) = context.play_presentation().take_pending_builds() {
-                    start_pending_builds_then_play(window, &context, pending);
+                    let result = super::presentation::present(
+                        window,
+                        context.ui().floating_windows(),
+                        context.play_presentation(),
+                        |play, surface| {
+                            play.build_then_play(context.background(), pending, surface)
+                        },
+                    );
+                    present_build_result(window, &context, result);
                 }
             }
         },
