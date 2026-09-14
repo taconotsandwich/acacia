@@ -1,7 +1,7 @@
 use acacia_editor::state::DropPosition;
-use slint::{ComponentHandle, Model, SharedString};
+use slint::{ComponentHandle, Model};
 
-use crate::{AssetStructureContract, EditorBridge};
+use crate::AssetStructureContract;
 
 use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
@@ -23,12 +23,12 @@ pub(super) fn wire_ui_document_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            let panel = window.global::<AssetStructureContract>();
-            panel.set_asset_structure_selected_asset_id(asset.clone());
-            panel.set_asset_structure_selected_id(element.clone());
-            bridge.set_ui_document_selected_asset_id(asset);
-            bridge.set_ui_document_selected_element_id(element);
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .select_ui_element(asset.as_str(), element.as_str());
+
             let snapshot = context.session().borrow().snapshot();
             sync_inspector_surfaces(&window, context.ui().floating_windows(), &snapshot);
             sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
@@ -45,12 +45,12 @@ pub(super) fn wire_ui_document_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            let panel = window.global::<AssetStructureContract>();
-            bridge.set_ui_document_selected_asset_id(asset.clone());
-            bridge.set_ui_document_selected_element_id(element.clone());
-            panel.set_asset_structure_selected_asset_id(asset.clone());
-            panel.set_asset_structure_selected_id(element.clone());
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .select_ui_element(asset.as_str(), element.as_str());
+
             let asset = asset.to_string();
             let element = element.to_string();
             let field = field.to_string();
@@ -68,10 +68,19 @@ pub(super) fn wire_ui_document_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            let panel = window.global::<AssetStructureContract>();
-            bridge.set_ui_document_selected_asset_id(asset.clone());
-            panel.set_asset_structure_selected_asset_id(asset.clone());
+            {
+                let mut session = context.session().borrow_mut();
+                let selection = &session.presentation().inspector.ui_document.selection;
+                let element = if selection.asset_id == asset.as_str() {
+                    selection.element_id.clone()
+                } else {
+                    String::new()
+                };
+                session
+                    .presentation_mut()
+                    .select_ui_element(asset.as_str(), &element);
+            }
+
             let asset = asset.to_string();
             let href = href.to_string();
             let field = field.to_string();
@@ -89,12 +98,12 @@ pub(super) fn wire_ui_document_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            let panel = window.global::<AssetStructureContract>();
-            bridge.set_ui_document_selected_asset_id(asset.clone());
-            bridge.set_ui_document_selected_element_id(element.clone());
-            panel.set_asset_structure_selected_asset_id(asset.clone());
-            panel.set_asset_structure_selected_id(element.clone());
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .select_ui_element(asset.as_str(), element.as_str());
+
             let asset = asset.to_string();
             let element = element.to_string();
             let property = property.to_string();
@@ -112,9 +121,12 @@ pub(super) fn wire_ui_document_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let panel = window.global::<AssetStructureContract>();
-            panel.set_asset_structure_selected_asset_id(asset.clone());
-            panel.set_asset_structure_selected_id(field.clone());
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .select_structure(asset.as_str(), field.as_str());
+
             let asset = asset.to_string();
             let field = field.to_string();
             let value = value.to_string();
@@ -131,8 +143,6 @@ pub(super) fn wire_ui_document_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            let panel = window.global::<AssetStructureContract>();
             let asset_id = asset.to_string();
             let parent_id = parent.to_string();
             let template_key = template.to_string();
@@ -142,14 +152,11 @@ pub(super) fn wire_ui_document_inspector_actions(
             };
             if result.is_success() {
                 if let Some(inserted_id) = inserted_id {
-                    bridge.set_ui_document_selected_asset_id(SharedString::from(asset_id.as_str()));
-                    bridge.set_ui_document_selected_element_id(SharedString::from(
-                        inserted_id.as_str(),
-                    ));
-                    panel.set_asset_structure_selected_asset_id(SharedString::from(
-                        asset_id.as_str(),
-                    ));
-                    panel.set_asset_structure_selected_id(SharedString::from(inserted_id.as_str()));
+                    context
+                        .session()
+                        .borrow_mut()
+                        .presentation_mut()
+                        .select_ui_element(&asset_id, &inserted_id);
                 }
             }
             apply_refresh(&window, &context, &result.refresh_hints);
@@ -165,7 +172,7 @@ pub(super) fn wire_ui_document_inspector_actions(
             };
             let panel = window.global::<AssetStructureContract>();
             panel.set_ui_element_drag_active(false);
-            let asset_id = panel.get_asset_structure_selected_asset_id().to_string();
+            let asset_id = context.session().borrow().snapshot().selected_asset_id;
             let source_id = source_id.to_string();
             let Some(target) = panel
                 .get_asset_structure_rows()
@@ -213,8 +220,6 @@ pub(super) fn wire_ui_document_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            let panel = window.global::<AssetStructureContract>();
             let asset_id = asset.to_string();
             let element_id = element.to_string();
             if asset_id.is_empty() || element_id.is_empty() {
@@ -226,12 +231,11 @@ pub(super) fn wire_ui_document_inspector_actions(
             };
             if result.is_success() {
                 if let Some(new_id) = new_id {
-                    bridge.set_ui_document_selected_asset_id(SharedString::from(asset_id.as_str()));
-                    bridge.set_ui_document_selected_element_id(SharedString::from(new_id.as_str()));
-                    panel.set_asset_structure_selected_asset_id(SharedString::from(
-                        asset_id.as_str(),
-                    ));
-                    panel.set_asset_structure_selected_id(SharedString::from(new_id.as_str()));
+                    context
+                        .session()
+                        .borrow_mut()
+                        .presentation_mut()
+                        .select_ui_element(&asset_id, &new_id);
                 }
             }
             apply_refresh(&window, &context, &result.refresh_hints);
@@ -245,9 +249,13 @@ pub(super) fn wire_ui_document_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let panel = window.global::<AssetStructureContract>();
-            let asset = panel.get_asset_structure_selected_asset_id().to_string();
-            let element = panel.get_asset_structure_selected_id().to_string();
+            let snapshot = context.session().borrow().snapshot();
+            let structure =
+                acacia_editor::presentation::asset_structure::AssetStructurePanel::from_snapshot(
+                    &snapshot,
+                );
+            let asset = structure.asset_id;
+            let element = structure.selected_id;
             if asset.is_empty() || element.is_empty() {
                 return;
             }
@@ -279,8 +287,10 @@ pub(super) fn wire_ui_document_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_ui_document_section_collapsed(!bridge.get_ui_document_section_collapsed());
+            let mut session = context.session().borrow_mut();
+            let view = &mut session.presentation_mut().inspector.ui_document;
+            view.collapsed = !view.collapsed;
+            drop(session);
             let snapshot = context.session().borrow().snapshot();
             sync_inspector_surfaces(&window, context.ui().floating_windows(), &snapshot);
         }

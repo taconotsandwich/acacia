@@ -5,6 +5,7 @@ pub mod assets;
 pub mod hierarchy;
 pub mod inspector;
 pub mod options;
+pub mod preview;
 #[cfg(feature = "editor-package-acacia-ui")]
 pub mod ui_document;
 
@@ -17,7 +18,10 @@ pub struct EditorPresentation {
     pub hierarchy: TreeView,
     pub inspector: InspectorView,
     pub asset_structure: TreeView,
+    pub structure_selection: AssetElementSelection,
     pub profiler: ProfilerView,
+    #[cfg(feature = "editor-package-acacia-ui")]
+    pub ui_preview_mode: preview::UiDocumentPreviewMode,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -39,6 +43,7 @@ impl TreeView {
 pub struct InspectorView {
     pub component_filter: String,
     pub reference: ReferencePicker,
+    pub ui_document: UiDocumentView,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -85,3 +90,51 @@ impl ProfilerView {
 #[cfg(test)]
 #[path = "tests/presentation/mod.rs"]
 mod tests;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AssetElementSelection {
+    pub asset_id: String,
+    pub element_id: String,
+}
+
+impl AssetElementSelection {
+    pub fn select(&mut self, asset_id: &str, element_id: &str) {
+        self.asset_id = asset_id.to_owned();
+        self.element_id = element_id.to_owned();
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UiDocumentView {
+    pub selection: AssetElementSelection,
+    pub collapsed: bool,
+}
+
+impl EditorPresentation {
+    pub(crate) fn reconcile_selection(&mut self, snapshot: &crate::state::EditorPanelSnapshot) {
+        if self.structure_selection.asset_id != snapshot.selected_asset_id {
+            self.structure_selection
+                .select(&snapshot.selected_asset_id, "");
+        }
+        #[cfg(feature = "editor-package-acacia-ui")]
+        if let Some(asset) = ui_document::ui_document_target_asset(snapshot) {
+            if self.inspector.ui_document.selection.asset_id != asset.id {
+                self.inspector.ui_document.selection.select(&asset.id, "");
+            }
+        } else {
+            self.inspector.ui_document = UiDocumentView::default();
+        }
+    }
+
+    pub fn select_structure(&mut self, asset_id: &str, element_id: &str) {
+        self.structure_selection.select(asset_id, element_id);
+    }
+
+    pub fn select_ui_element(&mut self, asset_id: &str, element_id: &str) {
+        self.select_structure(asset_id, element_id);
+        self.inspector
+            .ui_document
+            .selection
+            .select(asset_id, element_id);
+    }
+}

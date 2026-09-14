@@ -1,0 +1,93 @@
+use crate::authoring_source::read_node_asset_nodes;
+use crate::presentation::asset_inspector::node_asset_target_asset;
+use crate::presentation::assets::{asset_data_type_label, asset_icon};
+use crate::presentation::hierarchy::preorder_indices;
+use crate::state::EditorPanelSnapshot;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InspectorTarget {
+    pub id: String,
+    pub name: String,
+    pub target_type: String,
+    pub kind: String,
+    pub data_type: String,
+    pub icon: String,
+    pub source: String,
+    pub has_selection: bool,
+    pub can_rename: bool,
+    pub has_enabled_toggle: bool,
+    pub enabled: bool,
+}
+
+impl InspectorTarget {
+    pub(super) fn from_snapshot(
+        snapshot: &EditorPanelSnapshot,
+        selected_structure_id: &str,
+    ) -> Self {
+        let mut target = Self {
+            id: snapshot.inspector_target_id.clone(),
+            ..Self::default()
+        };
+        if snapshot.inspector_target_type == "project-settings" {
+            target.has_selection = true;
+            target.name = "Project Settings".into();
+            target.source = "Project".into();
+            target.target_type = "project-settings".into();
+            target.enabled = true;
+            return target;
+        }
+        if let Some(node) = snapshot
+            .nodes
+            .iter()
+            .find(|node| node.id == snapshot.inspector_target_id)
+        {
+            target.has_selection = true;
+            target.name = node.name.clone();
+            target.source = "World Node".into();
+            target.target_type = "node".into();
+            target.can_rename = true;
+            target.has_enabled_toggle = true;
+            target.enabled = node.active;
+            return target;
+        }
+        if let Some(asset) = node_asset_target_asset(snapshot) {
+            if let Ok(nodes) = read_node_asset_nodes(&snapshot.project_path, asset) {
+                let selected = nodes
+                    .iter()
+                    .find(|node| node.id == selected_structure_id)
+                    .or_else(|| preorder_indices(&nodes).first().map(|index| &nodes[*index]));
+                if let Some(node) = selected {
+                    target.has_selection = true;
+                    target.id = node.id.clone();
+                    target.name = node.name.clone();
+                    target.kind = node.dimension.as_serialized_key().into();
+                    target.icon = "node".into();
+                    target.source = format!("Node Asset: {}", asset.name);
+                    target.target_type = "node-asset".into();
+                    target.enabled = node.active;
+                    return target;
+                }
+            }
+        }
+        if let Some(asset) = snapshot
+            .assets
+            .iter()
+            .find(|asset| asset.id == snapshot.inspector_target_id)
+        {
+            target.has_selection = true;
+            target.name = asset.name.clone();
+            target.kind = asset.kind.clone();
+            target.data_type = asset_data_type_label(asset);
+            target.icon = asset_icon(asset).into();
+            target.source = "Asset".into();
+            target.target_type = "asset".into();
+            target.can_rename = true;
+            target.enabled = true;
+            return target;
+        }
+        Self {
+            target_type: "none".into(),
+            ..Self::default()
+        }
+    }
+}

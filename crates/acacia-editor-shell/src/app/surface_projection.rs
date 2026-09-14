@@ -57,8 +57,6 @@ fn copy_asset_structure_view_state(
     source: &AssetStructureContract<'_>,
     target: &AssetStructureContract<'_>,
 ) {
-    target.set_asset_structure_selected_asset_id(source.get_asset_structure_selected_asset_id());
-    target.set_asset_structure_selected_id(source.get_asset_structure_selected_id());
     target.set_asset_structure_authorable(source.get_asset_structure_authorable());
 }
 
@@ -78,7 +76,6 @@ fn copy_asset_preview_view_state(
     target.set_asset_preview_message(source.get_asset_preview_message());
     target.set_asset_preview_has_preview(source.get_asset_preview_has_preview());
     target.set_asset_preview_ui_document(source.get_asset_preview_ui_document());
-    target.set_asset_preview_ui_mode(source.get_asset_preview_ui_mode());
     target.set_asset_preview_frame(source.get_asset_preview_frame());
     target.set_asset_preview_overlay_frame(source.get_asset_preview_overlay_frame());
 }
@@ -141,9 +138,6 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_panel_drag_active(source.get_panel_drag_active());
     target.set_panel_drag_panel_id(source.get_panel_drag_panel_id());
     target.set_panel_drag_title(source.get_panel_drag_title());
-    target.set_ui_document_selected_asset_id(source.get_ui_document_selected_asset_id());
-    target.set_ui_document_selected_element_id(source.get_ui_document_selected_element_id());
-    target.set_ui_document_section_collapsed(source.get_ui_document_section_collapsed());
     target.set_reparent_mark_status(source.get_reparent_mark_status());
     target.set_reparent_marked_node_id(source.get_reparent_marked_node_id());
     target.set_can_create_world_2d(source.get_can_create_world_2d());

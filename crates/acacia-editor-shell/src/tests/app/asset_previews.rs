@@ -1,58 +1,5 @@
 use super::*;
 
-#[test]
-fn asset_preview_context_has_real_preview_paths() {
-    let app_src = include_str!("../../app.rs");
-    let app_state_src = include_str!("../../app/app_state.rs");
-    let application_src = include_str!("../../app/application.rs");
-    let render_coordinator_src =
-        include_str!("../../../../acacia-editor-host/src/render_coordinator.rs");
-    let render_timer_src = include_str!("../../app/render_timer.rs");
-    let preview_src = [
-        include_str!("../../app/viewport_preview.rs"),
-        include_str!("../../../../acacia-editor-host/src/viewport_preview.rs"),
-        include_str!("../../../../acacia-editor-host/src/viewport_preview_key.rs"),
-        include_str!("../../../../acacia-editor-host/src/viewport_preview/worlds.rs"),
-    ]
-    .concat();
-    let viewport_startup_src = include_str!("../../app/viewport_startup.rs");
-    let viewport_surfaces_src = include_str!("../../app/viewport_surfaces.rs");
-    let shell_src = format!(
-        "{app_src}\n{app_state_src}\n{application_src}\n{render_coordinator_src}\n{render_timer_src}\n{preview_src}\n{viewport_startup_src}\n{viewport_surfaces_src}"
-    );
-    let sinks_src = include_str!("../../dock/sinks.rs");
-    for token in [
-        "enum ViewportPreviewKey",
-        "fn sync_authoring_viewport_preview",
-        "fn sync_asset_preview",
-        "asset_preview_renderer",
-        "asset_preview_requests",
-        "fn sync_asset_preview_frame_surfaces",
-        "fn asset_preview_target_asset",
-        "fn asset_preview_world",
-        "fn node_asset_preview_world",
-        "fn ui_document_preview_surface_world",
-        "fn ui_document_preview_world",
-        "UiDocumentPreviewMode",
-        "preview_mode",
-    ] {
-        assert!(
-            shell_src.contains(token),
-            "shell app source must keep `{token}` for isolated Node/UI Viewport rendering"
-        );
-    }
-    assert!(
-        !sinks_src.contains("preview is not implemented"),
-        "Asset Preview context copy must not advertise an unimplemented Asset Structure preview"
-    );
-    assert!(
-            shell_src.contains("get_asset_structure_selected_asset_id")
-                && shell_src.contains("selected_asset_preview_asset(snapshot)")
-                && !shell_src.contains(&["get_ui", "_hierarchy_selected_asset_id"].concat()),
-            "Asset Preview must route through selected asset structure state, not old UI hierarchy state"
-        );
-}
-
 /// Every panel the editor registry knows must reach a real Slint component. The
 /// dispatch clauses are checked against the registry itself, so a panel added to
 /// `acacia_editor::panels` cannot silently fall through to the empty placeholder

@@ -1,93 +1,22 @@
-pub(super) use acacia_editor::presentation::assets::selected_asset;
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-use acacia_editor::state::AssetEntry;
-use acacia_editor::state::EditorPanelSnapshot;
-use slint::SharedString;
-
-use crate::{AssetStructureContract, HierarchyRow};
-
 use super::{vec_model, PanelSurfaces};
-
-#[cfg(feature = "editor-package-acacia-ui")]
-#[path = "asset_structure/css_stylesheet.rs"]
-mod css_stylesheet;
-#[path = "asset_structure/node_asset.rs"]
-mod node_asset;
-#[cfg(feature = "editor-package-acacia-ui")]
-#[path = "asset_structure/ui_document.rs"]
-mod ui_document;
-
-use acacia_editor::authoring_source::is_node_asset;
-
-#[cfg(feature = "editor-package-acacia-ui")]
-pub(super) use css_stylesheet::set_css_stylesheet_structure;
-pub(super) use node_asset::set_node_asset_structure;
-#[cfg(feature = "editor-package-acacia-ui")]
-pub(super) use ui_document::set_ui_document_structure;
-
-#[cfg(feature = "editor-package-acacia-ui")]
-use css_stylesheet::is_css_stylesheet_asset_cfg;
-#[cfg(feature = "editor-package-acacia-ui")]
-use ui_document::is_ui_document_asset_cfg;
+use acacia_editor::presentation::asset_structure::AssetStructurePanel;
+pub(super) use acacia_editor::presentation::assets::selected_asset;
+use acacia_editor::state::EditorPanelSnapshot;
 
 pub(super) fn set_asset_structure(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let panel = AssetStructurePanel::from_snapshot(snapshot);
     let view = &snapshot.presentation.asset_structure;
-    surfaces
-        .asset_structure()
-        .set_asset_structure_filter(view.filter.as_str().into());
-    surfaces
-        .asset_structure()
-        .set_asset_structure_collapsed(vec_model(
-            view.collapsed.iter().map(|id| id.as_str().into()).collect(),
-        ));
-    let Some(asset) = selected_asset(snapshot) else {
-        clear_asset_structure(
-            surfaces.asset_structure(),
-            "Select an asset to inspect its structure.",
-        );
-        return;
-    };
-
-    if is_node_asset(asset) {
-        set_node_asset_structure(surfaces, snapshot, asset);
-    } else if cfg!(feature = "editor-package-acacia-ui") && is_ui_document_asset_cfg(asset) {
-        #[cfg(feature = "editor-package-acacia-ui")]
-        set_ui_document_structure(surfaces, snapshot, asset);
-    } else if cfg!(feature = "editor-package-acacia-ui") && is_css_stylesheet_asset_cfg(asset) {
-        #[cfg(feature = "editor-package-acacia-ui")]
-        set_css_stylesheet_structure(surfaces, snapshot, asset);
-    } else {
-        clear_asset_structure(surfaces.asset_structure(), asset_structure_empty_message());
-    }
-}
-
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-fn is_ui_document_asset_cfg(_asset: &AssetEntry) -> bool {
-    false
-}
-
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-fn is_css_stylesheet_asset_cfg(_asset: &AssetEntry) -> bool {
-    false
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
-fn asset_structure_empty_message() -> &'static str {
-    "Select a Node asset, UI document, or CSS stylesheet."
-}
-
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-fn asset_structure_empty_message() -> &'static str {
-    "Select a Node asset to inspect its structure."
-}
-
-fn clear_asset_structure(structure: &AssetStructureContract, status: &str) {
-    structure.set_asset_structure_rows(vec_model(Vec::<HierarchyRow>::new()));
-    structure.set_asset_structure_target_name(SharedString::new());
-    structure.set_asset_structure_status(SharedString::from(status));
-    structure.set_asset_structure_kind(SharedString::new());
-    structure.set_asset_structure_selected_asset_id(SharedString::new());
-    structure.set_asset_structure_selected_id(SharedString::new());
-    structure.set_asset_structure_selected_html_id(SharedString::new());
-    structure.set_asset_structure_authorable(false);
+    let structure = surfaces.asset_structure();
+    structure.set_asset_structure_filter(view.filter.as_str().into());
+    structure.set_asset_structure_collapsed(vec_model(
+        view.collapsed.iter().map(|id| id.as_str().into()).collect(),
+    ));
+    structure.set_asset_structure_rows(vec_model(panel.rows.into_iter().map(Into::into).collect()));
+    structure.set_asset_structure_target_name(panel.name.into());
+    structure.set_asset_structure_status(panel.status.into());
+    structure.set_asset_structure_kind(panel.kind.label().into());
+    structure.set_asset_structure_selected_asset_id(panel.asset_id.into());
+    structure.set_asset_structure_selected_id(panel.selected_id.into());
+    structure.set_asset_structure_selected_html_id(panel.selected_html_id.into());
+    structure.set_asset_structure_authorable(panel.authorable);
 }

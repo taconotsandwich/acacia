@@ -162,6 +162,7 @@ impl EditorSession {
         });
         #[cfg(feature = "editor-package-acacia-graph")]
         self.reload_graph_after_history_replay(history_replay.as_ref());
+        self.reconcile_presentation_selection();
         EditorCommandResult::succeeded(
             "Undo requested.",
             "history",
@@ -189,6 +190,7 @@ impl EditorSession {
         });
         #[cfg(feature = "editor-package-acacia-graph")]
         self.reload_graph_after_history_replay(history_replay.as_ref());
+        self.reconcile_presentation_selection();
         EditorCommandResult::succeeded(
             "Redo requested.",
             "history",

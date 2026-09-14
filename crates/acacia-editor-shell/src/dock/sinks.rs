@@ -60,6 +60,12 @@ use crate::{
     WorldHierarchyContract,
 };
 
+#[cfg(test)]
+use acacia_editor::presentation::preview::asset_has_preview;
+#[cfg(all(test, feature = "editor-package-acacia-ui"))]
+use acacia_editor::presentation::preview::css_source_preview;
+#[cfg(test)]
+use acacia_editor::presentation::preview::world_viewport_context;
 use activity::{set_debugger, set_log, set_tasks};
 use asset_structure::set_asset_structure;
 #[cfg(test)]
@@ -67,12 +73,6 @@ use assets::asset_row;
 use assets::{set_asset_browser_folder, set_asset_child_folders, set_assets, set_folders};
 use hierarchy::set_world_hierarchy;
 use inspector::set_inspector;
-#[cfg(test)]
-use preview::asset_has_preview;
-#[cfg(all(test, feature = "editor-package-acacia-ui"))]
-use preview::css_source_preview;
-#[cfg(test)]
-use preview::world_viewport_context;
 use preview::{set_asset_preview_context, set_viewport_context};
 pub use profiler::sync_profiler;
 #[cfg(test)]
@@ -91,11 +91,9 @@ use timeline::{set_animation, set_timeline};
 ///
 /// Slint globals are per-component-instance, so a panel's contract global on a
 /// floating window is a different property set from MAIN's. Resolving them as
-/// one bundle keeps a whole sync pass on a single window's copies: the
-/// asset-structure sink publishes into the same instance that `set_inspector`
-/// and `set_asset_preview_context` read back later in the pass. Moving a panel
-/// group off `EditorBridge` adds its contract global here and changes no sink
-/// signature.
+/// one bundle keeps a whole sync pass on a single window's copies. Panel
+/// projections resolve their state from the snapshot independently of these
+/// widget properties.
 pub struct PanelSurfaces<'a> {
     bridge: EditorBridge<'a>,
     world_hierarchy: WorldHierarchyContract<'a>,
@@ -271,13 +269,9 @@ pub fn sync_all(
 /// match used: same-pass membership, not sequence, is the observable contract.
 /// Every sink projects the same immutable snapshot onto its own surface
 /// properties, and Slint defers `changed` callbacks to the event loop, so no
-/// panel can observe an intermediate state of the pass. The one exception is
-/// ordered by construction: `set_asset_structure` publishes the
-/// `asset-structure-*` and `ui-document-selected-*` properties that
-/// `set_inspector` and `set_asset_preview_context` read back, and the table
-/// below keeps the asset-structure panel ahead of both, exactly as the arms did.
-/// The whole pass runs against one window's [`PanelSurfaces`], so those readers
-/// read the very instance the asset-structure sink just wrote.
+/// panel can observe an intermediate state of the pass. Inspector and asset
+/// preview projections resolve structure selection from the snapshot, so they
+/// can also run independently of the Asset Structure sink.
 pub fn sync_hints(
     window: &impl BridgeSurface,
     snapshot: &EditorPanelSnapshot,

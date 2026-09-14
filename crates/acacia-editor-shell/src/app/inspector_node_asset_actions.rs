@@ -1,7 +1,5 @@
 use slint::ComponentHandle;
 
-use crate::AssetStructureContract;
-
 use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::ActionContext;
@@ -20,9 +18,11 @@ pub(super) fn wire_node_asset_inspector_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let panel = window.global::<AssetStructureContract>();
-            panel.set_asset_structure_selected_asset_id(asset.clone());
-            panel.set_asset_structure_selected_id(node.clone());
+            context
+                .session()
+                .borrow_mut()
+                .presentation_mut()
+                .select_structure(asset.as_str(), node.as_str());
             let asset = asset.to_string();
             let node = node.to_string();
             let field = field.to_string();

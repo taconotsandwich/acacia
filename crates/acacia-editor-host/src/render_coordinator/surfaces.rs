@@ -69,7 +69,7 @@ pub struct WorldViewportSurfaceDrive<'a> {
 }
 
 pub struct AssetPreviewSurfaceDrive<'a> {
-    pub selection: &'a crate::viewport_preview::AssetPreviewSelection,
+    pub selection: &'a acacia_editor::presentation::preview::AssetPreviewSelection,
     pub session: &'a EditorSession,
     pub visible: bool,
     pub surface: Option<ViewportSurfaceMetrics>,

@@ -2,7 +2,6 @@ use std::collections::HashSet;
 
 use acacia_editor::presentation::hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
 use acacia_editor::state::EditorPanelSnapshot;
-use slint::{Model, ModelRc};
 
 use super::{vec_model, PanelSurfaces};
 use crate::HierarchyRow;
@@ -26,18 +25,6 @@ pub(super) fn set_world_hierarchy(surfaces: &PanelSurfaces, snapshot: &EditorPan
         &issue_summaries,
     );
     panel.set_world_hierarchy_rows(vec_model(rows.into_iter().map(Into::into).collect()));
-}
-
-pub(super) fn hierarchy_row_name(
-    rows: &ModelRc<HierarchyRow>,
-    selected_id: &str,
-) -> Option<String> {
-    if selected_id.is_empty() {
-        return None;
-    }
-    rows.iter()
-        .find(|row| row.id == selected_id)
-        .map(|row| row.name.to_string())
 }
 
 impl From<acacia_editor::presentation::hierarchy::HierarchyRow> for HierarchyRow {

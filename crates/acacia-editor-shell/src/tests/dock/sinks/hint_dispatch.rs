@@ -90,32 +90,6 @@ fn registry_dispatch_runs_exactly_the_hand_written_hint_arms() {
 }
 
 #[test]
-fn asset_structure_publishes_before_the_sinks_that_read_it() {
-    // Setter order inside a pass is otherwise free, but `set_inspector` and
-    // `set_asset_preview_context` read the `asset-structure-*` and
-    // `ui-document-selected-*` properties `set_asset_structure` publishes, so
-    // the asset-structure panel has to stay ahead of both in the table. The
-    // deleted arms had the same order. Publisher and readers cross the one
-    // `PanelSurfaces` the pass resolved, so they read the same window's instance
-    // of `AssetStructureContract` (and publish onto that window's own
-    // `InspectorContract` / `AssetPreviewContract`), and the read-back is live.
-    for hint in every_hint() {
-        let names = dispatched(&hint);
-        let Some(structure) = names.iter().position(|name| *name == "set_asset_structure") else {
-            continue;
-        };
-        for reader in ["set_inspector", "set_asset_preview_context"] {
-            if let Some(index) = names.iter().position(|name| *name == reader) {
-                assert!(
-                    structure < index,
-                    "{hint:?} hint runs {reader} before set_asset_structure publishes: {names:?}"
-                );
-            }
-        }
-    }
-}
-
-#[test]
 fn every_registry_panel_binds_its_sinks() {
     assert_eq!(verify_panel_sink_bindings(), Ok(()));
 

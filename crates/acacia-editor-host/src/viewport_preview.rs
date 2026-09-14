@@ -3,6 +3,9 @@ use acacia_editor::authoring_source::node_asset_source_path;
 use acacia_editor::authoring_source::project_source_file;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor::authoring_source::ui_document_source_path;
+use acacia_editor::presentation::preview::AssetPreviewSelection;
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor::presentation::preview::UiDocumentPreviewMode;
 
 use acacia_core::AssetId;
 use acacia_editor::session::EditorSession;
@@ -20,36 +23,6 @@ use crate::viewport_preview_key::ViewportPreviewKey;
 pub const UI_PREVIEW_REFERENCE_WIDTH: u32 = 960;
 #[cfg(feature = "editor-package-acacia-ui")]
 pub const UI_PREVIEW_REFERENCE_HEIGHT: u32 = 448;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg(feature = "editor-package-acacia-ui")]
-pub enum UiDocumentPreviewMode {
-    #[default]
-    Document,
-    Overlay,
-    Camera2D,
-    World2D,
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
-impl UiDocumentPreviewMode {
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Document => "document",
-            Self::Overlay => "overlay",
-            Self::Camera2D => "camera2d",
-            Self::World2D => "world2d",
-        }
-    }
-
-    pub fn render_mode(self) -> &'static str {
-        match self {
-            Self::Document | Self::Overlay => "ScreenSpaceOverlay",
-            Self::Camera2D => "ScreenSpaceCamera",
-            Self::World2D => "WorldSpace",
-        }
-    }
-}
 
 struct ViewportPreviewWorld {
     key: ViewportPreviewKey,
@@ -533,11 +506,3 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 #[path = "tests/viewport_preview.rs"]
 mod tests;
-
-#[derive(Clone, Debug, Default)]
-pub struct AssetPreviewSelection {
-    pub asset_id: String,
-    pub element_id: String,
-    #[cfg(feature = "editor-package-acacia-ui")]
-    pub ui_mode: UiDocumentPreviewMode,
-}

@@ -135,8 +135,8 @@ pub(super) fn start_viewport_timer(
                 let viewport_live_frame_available =
                     live_frame_available && viewport_live_snapshot_enabled;
 
-                let selection = super::viewport_preview::asset_preview_selection(&window);
                 let read_session = session.borrow();
+                let selection = acacia_editor::presentation::preview::AssetPreviewSelection::from_snapshot(&read_session.snapshot());
                 let VisibleSurfaceTick {
                     world_frame: world_frame_to_sync,
                     viewport_view_mode,

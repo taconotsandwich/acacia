@@ -44,26 +44,6 @@ pub struct UiDocumentRows {
 }
 
 #[derive(Debug)]
-pub struct UiElementInspectorTarget {
-    pub name: String,
-    pub source: String,
-}
-
-impl From<&UiDocumentRows> for UiElementInspectorTarget {
-    fn from(rows: &UiDocumentRows) -> Self {
-        let source = if rows.selected_asset_path.is_empty() {
-            format!("UI Document: {}", rows.selected_asset_name)
-        } else {
-            rows.selected_asset_path.clone()
-        };
-        Self {
-            name: rows.selected_element_label.clone(),
-            source,
-        }
-    }
-}
-
-#[derive(Debug)]
 pub(super) struct UiDocumentStyleSource {
     kind: crate::ui_document::UiStyleSourceKind,
     key: String,

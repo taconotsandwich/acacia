@@ -27,11 +27,13 @@ use crate::managed_editor::{
     ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
 };
 use acacia_editor::play::PlaySessionState;
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_editor::presentation::preview::UiDocumentPreviewMode;
 use acacia_editor::project_paths::{node_asset_stem, unique_asset_stem, unique_folder_name};
 use acacia_editor::session::{EditorCommandErrorKind, EditorRefreshHint};
 use acacia_editor::state::{ComponentArrayOp, NewNodeParent, NodeDimension};
 #[cfg(feature = "editor-package-acacia-ui")]
-use acacia_editor_host::viewport_preview::{ui_document_preview_world, UiDocumentPreviewMode};
+use acacia_editor_host::viewport_preview::ui_document_preview_world;
 use slint::Model;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

@@ -1,3 +1,8 @@
+mod panel;
+mod target;
+pub use panel::InspectorPanel;
+pub use target::InspectorTarget;
+
 use super::assets::{asset_kind_icon, asset_object_label};
 use super::options::entity_label;
 use crate::state::{
