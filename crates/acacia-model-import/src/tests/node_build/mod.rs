@@ -2,6 +2,8 @@ use std::f32::consts::PI;
 
 use super::*;
 
+mod names;
+
 #[test]
 fn skinned_mesh_import_uses_registered_renderer_key() {
     let mut components = acacia_binary::Table::new();

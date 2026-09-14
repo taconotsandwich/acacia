@@ -32,6 +32,7 @@ pub mod lazy;
 pub mod load;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod merge;
+pub mod name;
 pub mod node_component;
 pub mod node_instance;
 pub mod operation;

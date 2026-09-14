@@ -17,7 +17,7 @@ use acacia_node::{NodeFile, NODE_FILE_FORMAT};
 use acacia_node::{NodeHeader, NodeSettings, TransformData3D};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-const MAX_NODE_NAME_LEN: usize = 256;
+const MAX_NODE_NAME_LEN: usize = acacia_node::name::MAX_BYTES;
 const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
 
 #[path = "state/asset_model.rs"]

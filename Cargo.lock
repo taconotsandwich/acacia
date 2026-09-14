@@ -1559,6 +1559,7 @@ dependencies = [
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
+ "acacia-ecs",
  "acacia-light3d",
  "acacia-mesh",
  "acacia-node",
