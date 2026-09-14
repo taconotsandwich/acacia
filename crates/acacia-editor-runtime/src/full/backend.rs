@@ -136,7 +136,22 @@ impl RuntimePlayBackend {
                         ))
                     },
                 )?;
+            if app
+                .world
+                .get_resource::<acacia_loader::AssetServer>()
+                .is_none()
+            {
+                app.add_plugin(acacia_loader::AssetLoaderPlugin);
+            }
             Self::apply_project_engine_packages(&mut app, project_root)?;
+            acacia_loader::development::mount_project_imports(
+                &mut app.world.resource_mut::<acacia_loader::AssetServer>(),
+                project_root,
+                acacia_asset::ImportTarget::default(),
+            )
+            .map_err(|error| {
+                PlayError::backend(format!("failed to mount imported Play assets: {error}"))
+            })?;
 
             // Apply the project's authored settings before the world loads, exactly as
             // a real `acacia run` does in `boot_project`: the authored-settings loader runs each

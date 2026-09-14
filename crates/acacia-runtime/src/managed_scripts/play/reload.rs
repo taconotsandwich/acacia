@@ -198,6 +198,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             drop(world_guard);
             activation?;
 
+            super::cache_play_data(world)?;
             let attach = attach_pending_managed_scripts_report(world);
             if attach.failed > 0 {
                 return Err(format!(

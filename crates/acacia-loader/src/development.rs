@@ -7,6 +7,11 @@ use crate::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
 use crate::error::AssetError;
 use crate::provider::AssetProvider;
 
+#[cfg(feature = "authoring")]
+mod project_import;
+#[cfg(feature = "authoring")]
+pub use project_import::mount_project_imports;
+
 // ---------------------------------------------------------------------------
 // DevelopmentCatalog
 // ---------------------------------------------------------------------------
@@ -90,8 +95,11 @@ impl crate::catalog::Catalog for DevelopmentCatalog {
         self.by_key.get(key).map(|&i| &self.entries[i])
     }
 
-    fn resolve_label(&self, _label: &str) -> Vec<&CatalogEntry> {
-        Vec::new()
+    fn resolve_label(&self, label: &str) -> Vec<&CatalogEntry> {
+        self.entries
+            .iter()
+            .filter(|entry| entry.labels.iter().any(|value| value == label))
+            .collect()
     }
 
     fn group_descriptor(&self, id: GroupId) -> Option<&GroupDescriptor> {

@@ -89,9 +89,19 @@ fn coreclr_script_executes_and_mutates_transform() {
         project.join("assets/scripts/csharp/TransformMover.cs"),
         r#"using Acacia.Engine;
 
-public sealed partial class TransformMover : AcaciaScript3D, IUpdate
+public sealed class StepData : AcaciaData
 {
-    private const float StepX = 0.5f;
+    public float Step;
+}
+
+public sealed partial class TransformMover : AcaciaScript3D, IAwake, IUpdate
+{
+    private float StepX;
+    public void Awake()
+    {
+        using var data = Assets.Load(Assets.Resolve<StepData>("project://assets/step.acaciadata"));
+        StepX = data.Asset.Step;
+    }
     public void Update()
     {
         var p = Transform3D.LocalPosition;
@@ -101,6 +111,11 @@ public sealed partial class TransformMover : AcaciaScript3D, IUpdate
     }
 }
 "#,
+    )
+    .unwrap();
+    std::fs::write(
+        project.join("assets/step.acaciadata"),
+        "type = \"StepData\"\nStep = 0.5\n",
     )
     .unwrap();
     std::fs::write(
@@ -139,6 +154,12 @@ order = 0
         skip_or_fail(format!("dotnet build unavailable: {built:?}"));
         return;
     }
+    let imported = session.import_asset("assets/step.acaciadata");
+    assert_eq!(
+        imported.status,
+        acacia_editor::session::EditorCommandStatus::Succeeded,
+        "import Play data: {imported:?}"
+    );
 
     // Drive the real play backend on the live authoring world.
     let world = session.to_node_file().unwrap();
@@ -208,5 +229,6 @@ order = 0
         second_step.logs
     );
 
+    backend.exit().unwrap();
     let _ = std::fs::remove_dir_all(&project);
 }
