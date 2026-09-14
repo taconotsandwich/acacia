@@ -153,6 +153,13 @@ fn published_document(project: &Path, crate_dir: &Path) -> std::path::PathBuf {
     let editor_declarations = image_dir.join("editor-declarations.json");
     std::fs::write(&editor_declarations, "{}").unwrap();
     let image = ProjectPlayImage {
+        engine_source: acacia_project::native_plugins::EngineSource {
+            root: Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .canonicalize()
+                .unwrap(),
+            identity: acacia_engine_identity::compiled(),
+        },
         executable,
         editor_declarations,
         manifest: manifest.clone(),

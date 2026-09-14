@@ -10,9 +10,12 @@ use acacia_asset::{hash_file, Sha256Digest};
 use crate::manifest::ProjectManifest;
 
 mod cargo_graph;
+mod engine_source;
+mod image_manifest;
 pub mod play_image;
 mod runtime_build;
 
+pub use engine_source::EngineSource;
 pub use runtime_build::build_runtime_plugins;
 
 #[derive(Clone, Debug)]

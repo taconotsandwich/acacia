@@ -157,7 +157,14 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
 #[test]
 fn only_editor_play_links_the_backend_and_exports_host_symbols() {
     for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-        let (manifest, _) = render(&[], false, mode, false).unwrap();
+        let (manifest, _) = render(
+            &EngineSource::editor_root().unwrap(),
+            &[],
+            false,
+            mode,
+            false,
+        )
+        .unwrap();
         let manifest: toml::Table = toml::from_str(&manifest).unwrap();
         let child = &manifest["dependencies"]["acacia-play-child"];
         assert_eq!(child["default-features"].as_bool(), Some(false));
@@ -380,10 +387,10 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
         std::fs::read(build.root.join("current.json")).unwrap(),
         publication
     );
-    assert_eq!(
-        ProjectPlayImage::load(project.path()).unwrap().executable,
-        image.executable
-    );
+    assert!(ProjectPlayImage::load(project.path())
+        .unwrap_err()
+        .contains("identity changed"));
+    assert!(image.executable.is_file());
 }
 
 #[test]
@@ -468,7 +475,14 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
     for server in [false, true] {
         for tests in [false, true] {
             for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-                let (manifest, _) = render(&[plugin.clone()], server, mode, tests).unwrap();
+                let (manifest, _) = render(
+                    &EngineSource::editor_root().unwrap(),
+                    &[plugin.clone()],
+                    server,
+                    mode,
+                    tests,
+                )
+                .unwrap();
                 let manifest: toml::Table = toml::from_str(&manifest).unwrap();
                 let dependency = &manifest["dependencies"]["project_script_0"];
                 let selected = dependency
@@ -507,7 +521,14 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
         }
     }
     plugin.cargo_manifest = toml::from_str("[features]\nserver = []\n").unwrap();
-    let (manifest, _) = render(&[plugin], false, ScriptImageMode::Play, true).unwrap();
+    let (manifest, _) = render(
+        &EngineSource::editor_root().unwrap(),
+        &[plugin],
+        false,
+        ScriptImageMode::Play,
+        true,
+    )
+    .unwrap();
     let manifest: toml::Table = toml::from_str(&manifest).unwrap();
     assert!(manifest["dependencies"]["project_script_0"]
         .get("features")
@@ -532,7 +553,14 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
             .into_iter()
             .filter(|plugin| plugin.needs_script_host(tests))
             .collect::<Vec<_>>();
-        let (manifest, main) = render(&selected, false, ScriptImageMode::Play, tests).unwrap();
+        let (manifest, main) = render(
+            &EngineSource::editor_root().unwrap(),
+            &selected,
+            false,
+            ScriptImageMode::Play,
+            tests,
+        )
+        .unwrap();
         let manifest: toml::Table = toml::from_str(&manifest).unwrap();
         let dependency = manifest["dependencies"].get("project_script_0");
         assert_eq!(dependency.is_some(), tests);

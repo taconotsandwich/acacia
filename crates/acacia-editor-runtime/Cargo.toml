@@ -420,6 +420,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 
 [dev-dependencies]
+acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-fbx = { path = "../acacia-fbx", features = ["mesh", "animation"] }

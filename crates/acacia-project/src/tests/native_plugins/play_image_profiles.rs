@@ -1,9 +1,24 @@
+use super::EngineSource;
 use super::{inherit_profiles, render, ScriptImageMode};
 
 #[test]
 fn rendered_inspection_keeps_shared_profiles_and_omits_runtime_overrides() {
-    let (play, _) = render(&[], false, ScriptImageMode::Play, false).unwrap();
-    let (inspection, _) = render(&[], false, ScriptImageMode::Inspection, false).unwrap();
+    let (play, _) = render(
+        &EngineSource::editor_root().unwrap(),
+        &[],
+        false,
+        ScriptImageMode::Play,
+        false,
+    )
+    .unwrap();
+    let (inspection, _) = render(
+        &EngineSource::editor_root().unwrap(),
+        &[],
+        false,
+        ScriptImageMode::Inspection,
+        false,
+    )
+    .unwrap();
     let play: toml::Table = toml::from_str(&play).unwrap();
     let inspection: toml::Table = toml::from_str(&inspection).unwrap();
     let play_packages = play["profile"]["dev"]["package"].as_table().unwrap();
